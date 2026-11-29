@@ -397,6 +397,12 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     '"No pain today" creates no pain note and no pain link'
   );
 
+  const renamedWorkouts = envWorkouts.map((w) => ({ ...w, exercises: w.exercises.map((e) => ({ ...e, name: `${e.name} (my gym)` })) }));
+  assert(
+    deriveContraindicationEdges([], SEED_EXERCISES, kgFor(renamedWorkouts)).length === deriveContraindicationEdges([], SEED_EXERCISES, forward).length,
+    'Renaming an exercise keeps its joint-load caution (matched by id, not name)'
+  );
+
   // 11. Multi-turn: "swap it" resolves to the exercise the conversation is about.
   const focusDay = createTodaysActiveWorkout();
   const first = focusDay.exercises[0];

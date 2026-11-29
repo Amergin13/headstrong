@@ -438,7 +438,11 @@ export function deriveContraindicationEdges(
     for (const j of kg.joints) {
       if (j.status === 'Optimal') continue;
       for (const contributor of j.topContributors.slice(0, 2)) {
-        const def = exerciseCatalog.find((d) => d.name.toLowerCase() === contributor.toLowerCase());
+        // Match by id through the graph's links, so a renamed exercise keeps its warning.
+        const linkedId = kg.links?.find((l) => l.relation === 'INVOLVES' && l.to === j.joint && l.fromLabel === contributor)?.from;
+        const def =
+          (linkedId ? exerciseCatalog.find((d) => d.id === linkedId) : undefined) ??
+          exerciseCatalog.find((d) => d.name.toLowerCase() === contributor.toLowerCase());
         if (!def) continue;
         const key = `HIGH_JOINT_STRAIN:${def.id}`;
         if (seen.has(key)) continue;
