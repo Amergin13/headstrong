@@ -1,6 +1,6 @@
 # Treise coherence plan
 
-**Status:** in progress on branch `claude/coherence` · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
+**Status:** stages 1–5 done on branch `claude/coherence` (not merged); see [Re-evaluation](#re-evaluation-2026-11-29) · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
 **Sources:** Claude's code review and probes, revised after Gemini's review of the same repo.
 
 Read this before any refactor, by any tool (Claude, Gemini/Antigravity or another). When you finish a task, tick it in the same pull request. If code and this file disagree, the code wins and this file gets fixed.
@@ -173,3 +173,36 @@ Tool-neutral checks that should fail CI when coherence regresses:
 - Type check (`npx tsc --noEmit -p .`) passed on `55fa6014`.
 - Engine and API test suites were not run during the review.
 - Probes used demo data and stubbed model replies. They show how the app handles replies, not how often a real model produces them. No real Gemini calls or UI checks were made.
+
+## Re-evaluation (2026-11-29)
+
+Rerun of the original probes on `claude/coherence`, plus a browser smoke test of the demo (swap, Progress tab).
+
+| Finding | Before | After |
+|---|---|---|
+| Warning symptoms reaching the model ("chest pains", "lightheaded", "pinching", "killing me") | All 4 | None |
+| "No pain today" triggering the pain reply | Yes | No |
+| Cloud prompt carrying age, body fat, waist, HRV/Whoop, note or memory wording on a general question | Yes | No; policy now lists exactly what is sent |
+| Prompt cut off by the server | At 1 extra memory | Fits with 31 memories |
+| Invented "4 hours" / "20 grams" shown | Yes | Rejected |
+| Model changing data in answer to a question | Yes | Never |
+| "Safety fit" swaps with no saved injury | Yes | Never |
+| Joint contributors depending on workout order | Yes | No |
+| Stale cache after a change | 5 of 5 cases | 0 |
+| 90-day-old recovery reading treated as today's | Yes (app-wide) | No |
+| "swap it" after discussing an exercise | Failed | Swaps it |
+| Coach vs sheet swap starting weights | Different code | Same action, same weights |
+| Copies of "completed working set" | 20 in 16 files | 1 |
+| Swap rankers | 5 | 1 ranking + 1 picker |
+| Object declarations nothing obeyed | 6 | 1 model; context validated against schemas |
+| `AGENTS.md` | 23.6 KB, 3 dead names | 11 KB, names checked by test |
+
+Checks: 1,694 assertions pass, including suite 85 (40 coherence checks) and suite 86 (28 conversations, all passing). Type check and API tests pass.
+
+**Next, in order:**
+1. Run `npm run eval:coach` against the deployed app to get the first real-model scorecard.
+2. Grow suite 86 towards 100–200 scenarios, adding one per coach bug.
+3. Slim the deterministic router in `aiAssistantService.ts`, using suite 86 as the safety net.
+4. Route the remaining screen actions (log set, add exercise, reorder) through shared action functions, as swaps now are.
+5. Review exercise joint data with a coach or physio and mark it `reviewed`; build a hand-checked set of real training weeks for graph accuracy tests.
+6. Support typed "undo that" / "put it back" in chat (undo exists only as a button).
