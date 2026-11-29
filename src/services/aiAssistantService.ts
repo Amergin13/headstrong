@@ -1066,6 +1066,7 @@ function buildEstimatedMaxAnswer(
       }
       for (const st of ex.sets) {
         if (!st.completed || st.isWarmup || st.setType === 'warmup') continue;
+        if (st.actualDurationSeconds || st.targetDurationSeconds) continue;
         const added = st.actualWeightKg ?? st.targetWeightKg ?? 0;
         const reps = st.actualReps ?? st.targetReps ?? 0;
         if (reps === 1 && added > bestSingleKg) {

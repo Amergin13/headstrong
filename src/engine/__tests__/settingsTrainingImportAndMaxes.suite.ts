@@ -429,6 +429,8 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
     'Full Body - Realization,2025-12-08,,,0.00,,,,TRX Row Or KB RDL,"10, 10, 10 rep x 209.44, 209.44, 209.44 kilogram",',
     'Full Body - Realization,2025-12-08,,,0.00,,,,Pin Press,"10, 10 rep x 44.09, 44.09 kilogram",Dumbbell press',
     'Full Body - Realization,2025-12-08,,,0.00,,,,Romanian Deadlift,"5, 5 rep x 242.51, 242.51 kilogram",Left shoulder felt weak on grip',
+    // Timed weighted circuit ("40, 40 second x ...") -> MUST NOT fabricate a false 1-rep max!
+    'Full Body - Realization,2025-12-08,,,0.00,,,,Alternate Arm Incline DB Bench Press,"40, 40 second x 38.58, 27.56 kilogram",',
   ].join('\n');
 
   const readinessSurveyCsv = [
@@ -480,8 +482,9 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
       dec08Chin?.sets[0]?.actualWeightKg === 0 &&
       dec08Trx?.sets[0]?.actualWeightKg === 0 &&
       dec08DbPress?.sets[0]?.actualWeightKg === 20 &&
-      dec08RdlMax?.heaviestSetWeightKg === 110,
-    'TrainHeroic data-export .zip skips uncompleted & previewed sessions, auto-corrects lb-as-kg floats (67.5 kg bench, 110 kg RDL), normalizes 24x2 DB rows, strips echoed bodyweight, and maps readiness surveys'
+      dec08RdlMax?.heaviestSetWeightKg === 110 &&
+      realThImported.summary.testedOneRepMaxCount === 0,
+    'TrainHeroic data-export .zip skips uncompleted & previewed sessions, auto-corrects lb-as-kg floats (67.5 kg bench, 110 kg RDL), normalizes 24x2 DB rows, never mistakes timed circuits for 1RMs, and maps readiness surveys'
   );
 
   // 9. Universal Multi-Structure Schemas (`Sets × Reps × Weight`, Wide `Set 1..N`, Flat JSON) & Knowledge Graph + AI Coach Grounding

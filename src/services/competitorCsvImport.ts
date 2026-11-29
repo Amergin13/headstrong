@@ -1404,7 +1404,9 @@ function parseTrainHeroicDataExportRows(rows: string[][]): {
           weightKg: disambiguated.weightKg,
           reps: st.reps,
           durationSeconds: st.durationSeconds,
-          rir: st.rir ?? (st.reps === 1 && disambiguated.weightKg > 0 ? 0 : undefined),
+          rir:
+            st.rir ??
+            (!st.durationSeconds && st.reps === 1 && disambiguated.weightKg > 0 ? 0 : undefined),
         });
       }
     }
@@ -1610,7 +1612,12 @@ export function computeImportedExerciseMaxes(
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
       const doneWorking = ex.sets.filter(
-        (s) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? s.targetReps ?? 0) > 0
+        (s) =>
+          s.completed &&
+          !s.isWarmup &&
+          s.setType !== 'warmup' &&
+          !(s.actualDurationSeconds || s.targetDurationSeconds) &&
+          (s.actualReps ?? s.targetReps ?? 0) > 0
       );
       if (doneWorking.length === 0) continue;
 
@@ -1642,6 +1649,8 @@ export function computeImportedExerciseMaxes(
       }
 
       for (const s of doneWorking) {
+        const isTimedSet = Boolean(s.actualDurationSeconds || s.targetDurationSeconds);
+        if (isTimedSet) continue;
         entry.setsCount++;
         const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
         const reps = s.actualReps ?? s.targetReps ?? 0;
@@ -2346,7 +2355,7 @@ export function parseCompetitorCsv(
     const exercises: ExerciseSession[] = byExerciseOrder.map(({ def, rows: exRows }, exIdx) => {
       const meta = getExerciseBiomechanicalMeta(def);
       const isTwoDb = def.equipment === 'dumbbell' && !usesOneDumbbell(def);
-      const timed = Boolean(def.isTimed) || exRows.every((r) => Boolean(r.durationSeconds) && r.weightKg === 0);
+      const timed = Boolean(def.isTimed) || exRows.every((r) => Boolean(r.durationSeconds));
 
       // Strip TrainHeroic echoed total bodyweight (>= 55 kg) on pure bodyweight & core drills,
       // and detect ramp-up warm-up feeder sets on compound lifts (>= 4 sets & top weight >= 40 kg).
@@ -2378,7 +2387,8 @@ export function parseCompetitorCsv(
           storedWeightKg <= peakWeightKg * 0.58;
         const effectiveSetType: NormalizedRow['setType'] =
           r.setType === 'warmup' || isRampWarmup ? 'warmup' : r.setType;
-        const rir = r.rir ?? (r.reps === 1 && storedWeightKg > 0 ? 0 : 2);
+        const rir =
+          r.rir ?? (!r.durationSeconds && r.reps === 1 && storedWeightKg > 0 ? 0 : 2);
         return {
           id: `imp-${format}-${first.date}-${exIdx}-${sIdx}`,
           setNumber: sIdx + 1,

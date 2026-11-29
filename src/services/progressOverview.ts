@@ -69,7 +69,7 @@ export function buildPersonalBests(
     const sessionBw = emaLookup ? emaLookup(w.date, fallbackBw) : fallbackBw;
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
-      const sets = ex.sets.filter(done);
+      const sets = ex.sets.filter((s) => done(s) && !(s.actualDurationSeconds || s.targetDurationSeconds));
       if (!sets.length) continue;
       const isCalisthenic =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
@@ -87,6 +87,7 @@ export function buildPersonalBests(
       entry.sessions += 1;
       entry.exerciseName = ex.name;
       for (const s of sets) {
+        if (s.actualDurationSeconds || s.targetDurationSeconds) continue;
         const kg = weightOf(s);
         const reps = s.actualReps ?? 0;
         const setDate = w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;

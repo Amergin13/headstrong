@@ -653,7 +653,7 @@ export function buildExerciseDetailModel(params: {
       const bestE1rmKg = timed
         ? Math.max(...doneSets.map((s) => s.durationSeconds ?? 0), 0)
         : doneSets.reduce((best, s) => {
-            if (s.reps <= 0) return best;
+            if (s.reps <= 0 || s.durationSeconds) return best;
             const e1rm = calculateE1RM(
               s.weightKg,
               s.reps,
@@ -721,6 +721,7 @@ export function buildExerciseDetailModel(params: {
   if (!timed) {
     for (const sess of loggedSessions) {
       for (const st of sess.sets) {
+        if (st.durationSeconds) continue;
         if (st.weightKg > heaviestWeightKg || (st.weightKg === heaviestWeightKg && st.reps > heaviestReps)) {
           heaviestWeightKg = st.weightKg;
           heaviestReps = st.reps;

@@ -813,6 +813,7 @@ function analyzeExerciseHistoryAndStalls(
       let topReps = 0;
       let session1rm = 0;
       for (const s of sets) {
+        if (s.actualDurationSeconds || s.targetDurationSeconds) continue;
         const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
         const reps = s.actualReps ?? s.targetReps ?? 0;
         if (reps === 1 && wt > session1rm) {
