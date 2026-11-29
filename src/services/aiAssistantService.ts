@@ -44,6 +44,8 @@ import {
   UserProfile,
   WorkoutSession,
   WorkoutSet,
+  CoachAnswerSource,
+  CoachRejectionReason,
 } from '../engine/types';
 import {
   AthleteKnowledgeGraph,
@@ -310,6 +312,7 @@ export async function processAssistantMessage(
         sender: 'assistant',
         text: safety,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        answerSource: 'safety',
         suggestedActions: buildSuggestedActions({
           envelope,
           place: input.place,
@@ -881,6 +884,23 @@ function claimsInventedPastResults(answer: string): boolean {
   return claimsPastResults(scrubbed);
 }
 
+/** A rejected answer's problem, as a low-cardinality code for quality telemetry. */
+function rejectionCode(problem: string): CoachRejectionReason {
+  if (/voice gate/.test(problem)) return 'voice';
+  if (/surveillance/.test(problem)) return 'surveillance';
+  if (/third person/.test(problem)) return 'third_person';
+  if (/number, weight or percentage/.test(problem)) return 'unsupported_number';
+  if (/weekly sets/.test(problem)) return 'muscle_status';
+  if (/past sets or reps/.test(problem)) return 'past_results';
+  if (/equipment/.test(problem)) return 'equipment';
+  if (/choose or change a weight/.test(problem)) return 'plan_weight';
+  if (/recovery/.test(problem)) return 'recovery';
+  if (/rep target/.test(problem)) return 'rep_target';
+  if (/every day|4 sessions/.test(problem)) return 'schedule';
+  if (/empty/.test(problem)) return 'empty';
+  return 'other';
+}
+
 /** How an exercise note is described to the cloud model, without the athlete's own wording. */
 const NOTE_CATEGORY_WORDS: Record<ExerciseNoteCategory, string> = {
   pain_discomfort: 'noted pain or discomfort',
@@ -1068,6 +1088,22 @@ export function acceptCoachAnswer(answer: string, grounding: string): boolean {
       if (!new RegExp(`(^|[^\\d.])${value.replace('.', '\\.')}\\s*${unit === '%' ? '%' : `${unit}s?\\b`}`, 'i').test(grounding)) return false;
     } else if (!known.has(value) && parseFloat(value) > 3) {
       return false;
+    }
+  }
+  // A time, food or energy amount ("4 hours", "20 grams", "300 kcal") must appear with that same unit
+  // in the facts; finding the bare number elsewhere in the prompt isn't enough.
+  const UNIT_GROUPS: Array<{ re: string; fact: string }> = [
+    { re: 'h(?:ou)?rs?', fact: '(?:h|hrs?|hours?)' },
+    { re: 'min(?:ute)?s?', fact: '(?:min|mins|minutes?)' },
+    { re: 'sec(?:ond)?s?', fact: '(?:s|sec|secs|seconds?)' },
+    { re: 'g(?:rams?)?|mg|milligrams?', fact: '(?:g|grams?|mg|milligrams?)' },
+    { re: 'kcal|calories', fact: '(?:kcal|calories)' },
+    { re: 'litres?|liters?|ml', fact: '(?:litres?|liters?|ml)' },
+  ];
+  for (const { re, fact } of UNIT_GROUPS) {
+    for (const um of answer.matchAll(new RegExp(`\\b(\\d+(?:\\.\\d+)?)\\s*(?:${re})\\b`, 'gi'))) {
+      const escaped = um[1].replace('.', '\\.');
+      if (!new RegExp(`(?<![\\d.])${escaped}(?:\\s*[-–]\\s*\\d+(?:\\.\\d+)?)?\\s*${fact}\\b`, 'i').test(grounding)) return false;
     }
   }
   // A figure (> 3) that only appears in grounding as a weight (kg/lb) or percentage (%) cannot be repurposed as reps, sets, workouts, days or weeks.
@@ -1272,8 +1308,14 @@ async function processAssistantMessageCore(
   let navigateDetail: { detail?: string; goalId?: string; exerciseId?: string } | undefined;
   let toolNameUsed: CoachToolName | undefined;
   let modelSuggestedActions: CoachSuggestedAction[] | undefined;
+  let answerSource: CoachAnswerSource = 'fixed';
+  const rejectedReasons: CoachRejectionReason[] = [];
+  const noteRejection = (problem: string | null | undefined) => {
+    if (problem) rejectedReasons.push(rejectionCode(problem));
+  };
 
   const applyToolOutcome = (outcome: CoachToolOutcome) => {
+    answerSource = 'tool';
     toolNameUsed = outcome.toolName;
     mutationStatus = outcome.mutationStatus;
     stateDiff = outcome.stateDiff;
@@ -3315,6 +3357,7 @@ async function processAssistantMessageCore(
             if (!structured?.text) return;
 
             let problem = problemWith(structured.text);
+            noteRejection(problem);
             if (problem) {
               forgetLastFlashLiteExchange();
               if (Date.now() - startedAt < RETRY_IF_FASTER_THAN_MS) {
@@ -3329,12 +3372,14 @@ async function processAssistantMessageCore(
                   return;
                 }
                 problem = structured?.text ? problemWith(structured.text) : 'empty reply';
+                noteRejection(problem);
                 if (problem && structured?.text) {
                   forgetLastFlashLiteExchange();
                 }
               }
             }
             if (!problem && !nanoHandled && structured?.text) {
+              answerSource = 'cloud';
               answerText = structured.text;
               modelSuggestedActions = structured.suggestedActions;
               flashHistoryRecorded = true;
@@ -3369,6 +3414,7 @@ async function processAssistantMessageCore(
               onDownloadProgress: input.onDownloadProgress,
             });
             let problem = nanoAnswer ? problemWith(nanoAnswer) : null;
+            noteRejection(problem);
             if (nanoAnswer && problem) {
               forgetOnDeviceExchange();
               input.onPartial?.('');
@@ -3380,6 +3426,7 @@ async function processAssistantMessageCore(
                   { onPartial: showWhileSound }
                 );
                 problem = nanoAnswer ? problemWith(nanoAnswer) : null;
+                noteRejection(problem);
                 if (nanoAnswer && problem) {
                   forgetOnDeviceExchange();
                   input.onPartial?.('');
@@ -3387,6 +3434,7 @@ async function processAssistantMessageCore(
               }
             }
             if (nanoAnswer && !problem) {
+              answerSource = 'on_device';
               answerText = nanoAnswer;
               nanoHandled = true;
 
@@ -3826,6 +3874,8 @@ async function processAssistantMessageCore(
     navigateDetail,
     suggestedActions,
     knowledgeGraphCitations: citations.length > 0 ? citations : undefined,
+    answerSource,
+    ...(rejectedReasons.length > 0 ? { rejectedReasons } : {}),
     scientificPrinciplesCited:
       scientificPrinciplesCited.length > 0 ? scientificPrinciplesCited : undefined,
   };

@@ -205,7 +205,8 @@ export function registerFallbackOnDeviceModel(model: FallbackModel | null): void
  * been rejected (forgetOnDeviceExchange), so a rejected answer is never remembered.
  */
 let chat: { base: any; pending: any | null; systemPrompt: string; exchanges: number } | null = null;
-const MAX_REMEMBERED_EXCHANGES = 4;
+/** Question-and-answer pairs a chat remembers, on device and in the cloud fallback alike. */
+export const MAX_REMEMBERED_EXCHANGES = 4;
 const destroy = (session: any) => {
   try {
     session?.destroy?.();

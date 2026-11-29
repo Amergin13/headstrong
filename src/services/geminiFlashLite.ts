@@ -9,7 +9,7 @@
  */
 import { CoachSuggestedAction, CoachToolName } from '../engine/types';
 import type { GeminiFunctionDeclaration } from './coachTools';
-import { withoutLastExchange } from './onDeviceModel';
+import { MAX_REMEMBERED_EXCHANGES, withoutLastExchange } from './onDeviceModel';
 
 export interface FlashLiteFunctionCall {
   name: CoachToolName;
@@ -30,7 +30,6 @@ const FAILURE_STATUS_TTL_MS = 15 * 1000;
 const TRANSIENT_FAILURE_TTL_MS = 3 * 1000;
 const STATUS_TIMEOUT_MS = 4500;
 const REQUEST_TIMEOUT_MS = 20_000;
-const MAX_REMEMBERED_EXCHANGES = 4;
 
 let cachedStatus: { configured: boolean; at: number; ttlMs: number } | null = null;
 let inFlightStatus: Promise<boolean> | null = null;

@@ -19,6 +19,7 @@ import {
 import {
   CoachThreadMemory,
   createEmptyThreadMemory,
+  readConfirmationReply,
 } from '../../services/coachPersonalization';
 import { formatStateDiffText } from '../../services/coachTools';
 import { resetFlashLiteConversation } from '../../services/geminiFlashLite';
@@ -519,13 +520,14 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
 
     // Natural-language confirmation / cancellation when a HITL confirmation card is active.
     if (activePendingMessage?.pendingConfirmation) {
-      const lower = text.toLowerCase().replace(/[!.?]+$/, '').trim();
-      if (/^(yes|yeah|yep|yup|confirm|apply|apply it|do it|go ahead|sounds good|ok|okay|sure|proceed)$/.test(lower)) {
+      // Read by meaning ("yes please", "no thanks, keep it"); anything unclear is a new message.
+      const reply = readConfirmationReply(text);
+      if (reply === 'yes') {
         setInputMessage('');
         await handleConfirmPendingAction(activePendingMessage.id, activePendingMessage.pendingConfirmation);
         return;
       }
-      if (/^(no|nope|nah|cancel|never mind|nevermind|keep|keep it|keep current|skip|don't|dont|stop)$/.test(lower)) {
+      if (reply === 'no') {
         setInputMessage('');
         handleCancelPendingAction(activePendingMessage.id, activePendingMessage.pendingConfirmation.tool_name);
         return;
@@ -607,9 +609,13 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         const toolName = result.actionTaken?.type || result.message.pendingConfirmation?.tool_name;
         trackMetric('coach.message_processed', 1, {
           transport,
+          answer_source: result.message.answerSource ?? 'fixed',
           has_action: String(Boolean(result.actionTaken)),
           ...(toolName ? { tool_name: toolName } : {}),
         });
+        for (const reason of result.message.rejectedReasons ?? []) {
+          trackMetric('coach.answer_rejected', 1, { transport, reason });
+        }
       }
 
       if (

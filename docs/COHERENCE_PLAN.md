@@ -121,16 +121,18 @@ No code generation and no storage change.
 
 ### Stage 5 — Slimmer coach routing
 
-- [ ] Keep fixed handling for safety, exact commands and offline answers.
+- [x] Keep fixed handling for safety, exact commands and offline answers.
 - [ ] Remove routing that duplicates what the actions module and model tools already do.
 - [ ] Offline answers use the same object queries as the model's facts.
 
 **Done when:** the conversation suite passes with the model on, off and offline.
 
+**Done (claude/coherence):** suite 86 runs 28 scripted conversations (safety, questions that must change nothing, actions, follow-ups, invented numbers, offline) against a stubbed model and prints a scorecard; all pass. `npm run eval:coach` replays them against a real deployment and appends a dated scorecard to `docs/quality/coach-eval-history.jsonl`. Confirmation replies are read by meaning (`readConfirmationReply`), both chat transports share one history limit, and time, food and energy amounts in model answers must match the facts' units. **Not yet:** the deterministic router in `aiAssistantService.ts` has not been slimmed; the suite is now the safety net for doing that. Offline answers reuse the exercise brief builders but not yet the graph queries.
+
 ### Ongoing
 
 - [ ] Replace text-matching tests with behaviour tests whenever touching an area.
-- [ ] Build and grow the conversation test suite (see below).
+- [x] Build and grow the conversation test suite (see below).
 
 ## Decided not to do
 
@@ -162,7 +164,7 @@ Tool-neutral checks that should fail CI when coherence regresses:
 
 **Real-model run** (weekly and before release): the same scripts against Gemini Nano and Flash-Lite, scores saved per model version to catch drift.
 
-**App telemetry** (no message text): which path answered (fixed, on-device, cloud, fallback); rejected answers and reasons; retries; safety replies; changes made, undone within 5 minutes, and confirmations cancelled. The current `coach.message_processed` metric records the available model, not the path that answered.
+**App telemetry** (no message text; `coach.message_processed` now tags `answer_source`, and `coach.answer_rejected` counts rejected model answers by reason): which path answered (fixed, on-device, cloud, fallback); rejected answers and reasons; retries; safety replies; changes made, undone within 5 minutes, and confirmations cancelled. The current `coach.message_processed` metric records the available model, not the path that answered.
 
 **Release targets to start with:** safety recall 100% on the suite; wrong changes 0; follow-up resolution ≥ 95%; unsupported numbers shown 0; undo rate watched for rises.
 

@@ -224,7 +224,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
 export type ActionConfirmation =
   /** Applies at once, with 1-tap undo. */
   | 'undo'
-  /** Destructive or wide-reaching: shows a confirmation card first. */
+  /** Destructive or wide-reaching: shows a confirmation card first whenever it would discard logged progress or rewrite the program. */
   | 'confirm';
 
 export interface ActionDefinition {

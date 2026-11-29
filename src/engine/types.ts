@@ -1105,11 +1105,34 @@ export interface ScientificPrinciple {
   keywords: string[];
 }
 
+/** Which path wrote a coach reply (for quality tracking; never the text itself). */
+export type CoachAnswerSource = 'safety' | 'tool' | 'on_device' | 'cloud' | 'fixed';
+
+/** Why a model answer was rejected before the athlete saw it. */
+export type CoachRejectionReason =
+  | 'voice'
+  | 'surveillance'
+  | 'third_person'
+  | 'unsupported_number'
+  | 'muscle_status'
+  | 'past_results'
+  | 'equipment'
+  | 'plan_weight'
+  | 'recovery'
+  | 'rep_target'
+  | 'schedule'
+  | 'empty'
+  | 'other';
+
 export interface AssistantChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  /** Which path answered: the safety reply, a tool, the on-device or cloud model, or the fixed facts. */
+  answerSource?: CoachAnswerSource;
+  /** Model answers rejected by the checks before this reply (one per rejected attempt). */
+  rejectedReasons?: CoachRejectionReason[];
   actionApplied?: AssistantActionPayload;
   mutationStatus?: CoachMutationStatus;
   stateDiff?: CoachStateDiff;

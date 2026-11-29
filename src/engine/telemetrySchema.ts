@@ -65,6 +65,7 @@ export type TelemetryMetricName =
   // AI Coach, Wearables, Backup & Navigation
   | 'coach.opened'
   | 'coach.message_processed'
+  | 'coach.answer_rejected'
   | 'coach.action_applied'
   | 'coach.action_undone'
   | 'wearable.synced'
@@ -195,6 +196,7 @@ export const PRODUCT_TELEMETRY_GOALS: readonly TelemetryGoalDefinition[] = [
     metrics: [
       'coach.opened',
       'coach.message_processed',
+      'coach.answer_rejected',
       'coach.action_applied',
       'coach.action_undone',
       'wearable.synced',
@@ -499,9 +501,17 @@ export const TELEMETRY_METRIC_DEFINITIONS: Record<TelemetryMetricName, Telemetry
     name: 'coach.message_processed',
     goalId: 'coach_and_ecosystem',
     kind: 'counter',
-    description: 'AI Coach prompt answered (records transport tier and whether a tool ran; never prompt text).',
+    description: 'AI Coach prompt answered (records transport tier, which path answered, and whether a tool ran; never prompt text).',
     maxValue: 100,
-    allowedTags: ['platform', 'transport', 'has_action', 'tool_name'],
+    allowedTags: ['platform', 'transport', 'answer_source', 'has_action', 'tool_name'],
+  },
+  'coach.answer_rejected': {
+    name: 'coach.answer_rejected',
+    goalId: 'coach_and_ecosystem',
+    kind: 'counter',
+    description: 'A model answer failed the fact or voice checks before the athlete saw it (reason code only; never text).',
+    maxValue: 100,
+    allowedTags: ['platform', 'transport', 'reason'],
   },
   'coach.action_applied': {
     name: 'coach.action_applied',
@@ -742,6 +752,7 @@ export interface TelemetryGoalsSummary {
   coachAndEcosystem: {
     coachOpened: number;
     coachMessagesProcessed: number;
+    coachAnswersRejected: number;
     coachActionsApplied: number;
     coachActionsUndone: number;
     coachActionRetentionRatePct: number | null;
@@ -858,6 +869,7 @@ export function computeTelemetryGoalsSummary(params: {
     coachAndEcosystem: {
       coachOpened: c('coach.opened'),
       coachMessagesProcessed: c('coach.message_processed'),
+      coachAnswersRejected: c('coach.answer_rejected'),
       coachActionsApplied,
       coachActionsUndone,
       coachActionRetentionRatePct:

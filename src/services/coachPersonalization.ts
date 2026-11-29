@@ -814,3 +814,19 @@ export function checkSummaryVoiceGuidelines(text: string): string | null {
   }
   return null;
 }
+
+
+/**
+ * How a reply to a confirmation card reads: yes, no, or unclear (then the message is treated as a new
+ * question and the card stays). "Yes please", "yep do it", "no thanks, keep it" all count; anything
+ * that says both, or neither, is unclear.
+ */
+export function readConfirmationReply(text: string): 'yes' | 'no' | 'unclear' {
+  const lower = text.toLowerCase().replace(/[!.?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!lower || lower.split(' ').length > 8) return 'unclear';
+  const yes = /^(yes|yeah|yep|yup|yea|ya|sure|ok|okay|alright|fine|confirm(ed)?|apply( it)?|do it|go ahead|go for it|sounds good|please do|proceed|let'?s do it|that works|perfect)\b/.test(lower);
+  const no = /^(no|nope|nah|cancel|never ?mind|don'?t|do not|stop|skip( it)?|keep( it| current| my current)?|leave it|not now|hold off|wait)\b/.test(lower);
+  if (yes && !no && !/\b(but|don'?t|not|cancel|wait)\b/.test(lower.replace(/^(yes|yeah|yep|yup|yea|ya|sure|ok|okay)\b/, ''))) return 'yes';
+  if (no && !yes) return 'no';
+  return 'unclear';
+}
