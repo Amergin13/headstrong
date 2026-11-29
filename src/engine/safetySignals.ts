@@ -35,7 +35,7 @@ const URGENT_PATTERNS: RegExp[] = [
 
 /** Pain or injury words: the coach stops, swaps and refers rather than answering. */
 const PAIN_PATTERN =
-  /\b(pain(s|ful)?|hurts?|hurting|hurt|injur(y|ed|ies|ing)|ach(e|es|ing)|sharp\s+(?:pain|twinge|pinch|ache|stab|pull|discomfort|sensation)|stabbing|shooting\s+(pain|down)|throbbing|tweak(ed|ing)?|twinge\w*|pinch(es|ed|ing)?|pulled\s+(a|my)\s+\w+|sprain(ed|s)?|strained|(strain|tear)\s+(in\s+)?(my|a)\b|swollen|swelling|numb(ness)?|tingl(e|es|ing)|popped|torn|tore\s+(a|my)|excruciating|discomfort)\b/i;
+  /\b(pain(s|ful)?|hurts?|hurting|hurt|injur(y|ed|ies|ing)|ach(e|es|ing)|sharp\s+(?:pain|twinge|pinch|ache|stab|pull|discomfort|sensation)|stabbing|shooting\s+(pain|down)|throbbing|tweak(ed|ing)?|twinge\w*|pinch(es|ed|ing)?|pulled\s+(a|my)\s+\w+|sprain(ed|s)?|strained|(strain|tear)\s+(in\s+)?(my|a)\b|swollen|swelling|numb(ness)?|tingl(e|es|ing)|popped|torn|tore\s+(a|my)|excruciating|discomfort|tendin\w*itis|tendon\w*itis|bursitis)\b/i;
 
 /** Figures of speech that only count as pain when a body part is named ("my back is killing me"). */
 const PAIN_WITH_BODY_PART =
@@ -48,6 +48,7 @@ const DISCOMFORT_PATTERN = /\b(stiff\w*|tight\w*|sore\w*|click\w*|clunk\w*|grind
 const NEGATED_PHRASES: RegExp[] = [
   /\b(no|zero|without|free\s+of|not\s+any|never\s+any|absolutely\s+no)\s+(\w+\s+){0,2}(pain|pains|discomfort|aches?|issues?|problems?|twinges?|injur(y|ies))\b/gi,
   /\bpain[\s-]*free\b/gi,
+  /\b(don'?t|do\s+not|doesn'?t|does\s+not|didn'?t|did\s+not)\s+(have|feel|get|notice)\s+(any\s+)?(\w+\s+){0,2}(pain|pains|discomfort|aches?|twinges?)\b/gi,
   /\b(doesn'?t|does\s+not|didn'?t|did\s+not|isn'?t|is\s+not|wasn'?t|not|no\s+longer|never|stopped)\s+(\w+\s+){0,2}(hurt\w*|ach\w*|pinch\w*|painful|sore|stiff|tight)\b/gi,
   /\b(prevent\w*|avoid\w*|reduc\w*|lower\w*|minimi[sz]\w*)\s+(\w+\s+){0,3}injur(y|ies)\b/gi,
   /\binjury\s+(prevention|risk)\b/gi,
@@ -89,7 +90,7 @@ export function classifySafetySignal(text: string): SafetySignal {
   if (URGENT_PATTERNS.some((re) => re.test(raw))) {
     // "No chest pain" or "not dizzy" is not an urgent report, without erasing a real symptom after "but ...".
     const stripped = stripNegations(raw).replace(
-      /\b(no|not|never|without)\s+(?:feeling\s+|getting\s+|having\s+|any\s+)?(?:chest\s*(?:(?:is|feels?|feeling|getting)\s+)?(?:pains?|tight\w*|pressure|heavy|crushing|hurts?|hurting|ach\w*)|dizz\w*|light[\s-]?headed\w*|faint\w*|short(?:ness)?\s+of\s+breath|breathless\w*)\b/gi,
+      /\b(no|not|never|without|don'?t\s+(?:have|feel|get)|do\s+not\s+(?:have|feel|get)|doesn'?t\s+(?:have|feel))\s+(?:feeling\s+|getting\s+|having\s+|any\s+)?(?:chest\s*(?:(?:is|feels?|feeling|getting)\s+)?(?:pains?|tight\w*|pressure|heavy|crushing|hurts?|hurting|ach\w*)|dizz\w*|light[\s-]?headed\w*|faint\w*|short(?:ness)?\s+of\s+breath|breathless\w*)\b/gi,
       ' '
     );
     if (URGENT_PATTERNS.some((re) => re.test(stripped))) return { level: 'urgent', bodyPart, bodyParts };

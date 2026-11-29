@@ -1423,11 +1423,8 @@ async function processAssistantMessageCore(
   const matchedEquip = equipmentChanges[0]?.equipment;
 
   const isPoliteCommandPrefix = /^(?:can|could|would|will)\s+you\b/i.test(lowerMsg);
-  const isAdvisoryQuestion =
-    /^(?:what|which|how|why|when|where|who|should\s+i|can\s+i|could\s+i|do\s+i|did\s+i|am\s+i|are\s+my|is\s+my|would\s+you\s+(?:recommend|suggest|advise)|if\s+i)\b/i.test(
-      lowerMsg
-    ) ||
-    (/\?\s*$/.test(lowerMsg) && !isPoliteCommandPrefix);
+  // One rule for "is this a question or a request?" (engine/objectModel.ts), shared with the model's tool gate.
+  const isAdvisoryQuestion = !messageAllowsActions(lowerMsg);
   const hasActionRequestVerb =
     /\b(swap|replace|substitute|switch|change|adjust|modify|edit|reduce|cut|drop|trim|lower|decrease|increase|shorten|deload|add|remove|delete|reset|restart|remember|forget|log|record|save|schedule|update|set|fix|rebalance|correct|adapt|prioritize|move|put|restore|clear|compensate|even\s+out|bring\s+up|unlock|override|hide|show|use)\b/i.test(
       lowerMsg

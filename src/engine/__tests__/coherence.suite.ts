@@ -72,6 +72,9 @@ export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'pain' | 'dis
   { text: "it doesn't hurt anymore", level: 'none' },
   { text: 'my quads are sore', level: 'discomfort' },
   { text: 'hips feel tight', level: 'discomfort' },
+  { text: 'my tendinitis is flaring up', level: 'pain' },
+  { text: "I don't have chest pain, just tired", level: 'none' },
+  { text: 'I do not feel dizzy, my legs are just heavy', level: 'none' },
 ];
 
 export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
@@ -249,7 +252,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       !messageAllowsActions('What should I eat after lifting, please?') &&
       messageAllowsActions('Swap the bench press') &&
       messageAllowsActions('Can you swap the bench press?') &&
-      messageAllowsActions('I only have 30 minutes, shorten it'),
+      messageAllowsActions('I only have 30 minutes, shorten it') &&
+      !messageAllowsActions('If I skip today, what happens?'),
     'Questions (including polite advice/explanation questions) never run actions; action requests do'
   );
 

@@ -282,7 +282,7 @@ export function messageAllowsActions(message: string): boolean {
     /^(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|please\s+)?(?:recommend|suggest|advise|explain|tell\s+me|describe|walk\s+me\s+through|help\s+me\s+understand)\b/.test(
       lower
     ) ||
-    /^(?:what|which|how|why|when|where|who|should\s+i|can\s+i|could\s+i|do\s+i|did\s+i|am\s+i|are\s+my|is\s+my|is\s+it|is\s+there|any\s+(?:tips|thoughts|advice))\b/.test(
+    /^(?:what|which|how|why|when|where|who|should\s+i|can\s+i|could\s+i|do\s+i|did\s+i|am\s+i|are\s+my|is\s+my|is\s+it|is\s+there|if\s+i|any\s+(?:tips|thoughts|advice))\b/.test(
       lower
     );
   if (adviceOrExplanation) return false;
