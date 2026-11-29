@@ -651,9 +651,7 @@ export async function runContinuitySwappingSuite(assert: AssertFn): Promise<void
     !fs.existsSync(path.join(process.cwd(), 'src/components/train/EnvironmentOverlaySheet.tsx')) &&
       !progCardSrc75.includes('Training environment') &&
       !progCardSrc75.includes('Temporary environment') &&
-      trainTabSrc75.includes("label: 'Gym'") &&
-      trainTabSrc75.includes("label: 'Home'") &&
-      trainTabSrc75.includes("label: 'Bodyweight / No equipment'") &&
+      trainTabSrc75.includes('TRAINING_LOCATION_OPTIONS') &&
       !parserSrc75.includes('/api/coach') &&
       !parserSrc75.includes('fetch(') &&
       !exCardSrc75.includes('Why this works') &&

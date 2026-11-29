@@ -417,9 +417,7 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
       !progCardSrc.includes('Training environment') &&
       !progCardSrc.includes('Temporary environment') &&
       !fs.existsSync(path.join(process.cwd(), 'src/components/train/EnvironmentOverlaySheet.tsx')) &&
-      trainTabSrc.includes("label: 'Gym'") &&
-      trainTabSrc.includes("label: 'Home'") &&
-      trainTabSrc.includes("label: 'Bodyweight / No equipment'") &&
+      trainTabSrc.includes('TRAINING_LOCATION_OPTIONS') &&
       settingsSrc.includes('Available home equipment') &&
       trainTabSrc.includes('evaluateSingleExerciseContinuitySwap') &&
       trainTabSrc.includes('<PastWorkoutModal'),

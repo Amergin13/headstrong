@@ -86,11 +86,12 @@ import { detectGoalChange } from './coachGoals';
 import { GOOGLE_AUTH_CONFIG, isSupabaseConfigured } from './googleAuthService';
 import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
-import { prepareSessionForAthlete, startingWeightForNewExercise } from './sessionPreparation';
+import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
 import { loadAuthUser, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation, generateSmartWorkoutSession, getFirstSplitDayForProgram } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { trainingLocationLabel } from '../engine/contentStrategy';
 
 // ============================================================================
 // 1. Gemini Function Calling / Tool Declarations (Strict JSON Schema)
@@ -1402,131 +1403,6 @@ function findBestReplacementExercise(
   });
 }
 
-function buildSwappedExerciseSession(
-  targetEx: ExerciseSession,
-  replacement: ExerciseDefinition,
-  context: CoachToolExecutionContext
-): {
-  replacementEx: ExerciseSession;
-  completedSets: WorkoutSet[];
-  targetWeightKg: number;
-} {
-  const { activeWorkout } = context;
-  const unit = context.profile.weightUnit || 'kg';
-  const completedSets = targetEx.sets.filter((s) => s.completed);
-  const completedWorkingCount = completedSets.filter((s) => isWorkingSet(s)).length;
-  const totalWorkingCount = Math.max(1, targetEx.sets.filter((s) => isWorkingSet(s)).length);
-  const remainingWorkingCount = Math.max(1, totalWorkingCount - completedWorkingCount);
-
-  const rx = prescribeExerciseSwap({
-    sourceExercise: targetEx,
-    targetDef: replacement,
-    workouts: context.workouts,
-    readinessState: context.readinessState,
-    goalPhase: context.profile.goalPhase,
-    bodyweightEmaKg: context.bodyweightEmaKg,
-    location: activeWorkout.location || context.profile.activeLocation || 'gym',
-    unit,
-  });
-
-  const timed = rx.isTimed;
-  const holdSecs = replacement.defaultDurationSeconds || 45;
-  const targetWeightKg = rx.isPureBodyweight ? 0 : rx.targetWeightKg;
-  const targetReps = timed ? 1 : rx.targetReps;
-  const meta = getExerciseBiomechanicalMeta(replacement);
-
-  const baseReplacement: ExerciseSession = {
-    id: completedSets.length > 0 ? `${targetEx.id}-swap-${Date.now()}` : targetEx.id,
-    exerciseId: replacement.id,
-    name: replacement.name,
-    pillar: replacement.pillar,
-    equipment: replacement.equipment,
-    isRdl: replacement.isRdl,
-    isWeightedCalisthenic: replacement.isWeightedCalisthenic,
-    isIsolation: meta.isIsolation,
-    movementFamily: getMovementVectorId(replacement),
-    movementFamilyLabel: getMovementFamilyLabel(replacement),
-    resistanceProfile: meta.resistanceProfile,
-    sfrScore: meta.sfrScore,
-    minReps: timed ? 1 : replacement.defaultRepRange[0],
-    maxReps: timed ? 1 : replacement.defaultRepRange[1],
-    tempo: replacement.isIsolation ? '2-1-1-0' : '3-0-1-0',
-    ...(timed
-      ? {
-          repTargetType: 'duration' as const,
-          durationSeconds: holdSecs,
-          tempo: `${holdSecs}sec`,
-        }
-      : {}),
-    notes: timed
-      ? rx.rationale
-      : rx.tempoCue
-      ? `${rx.tempoCue}. ${rx.rationale}.`
-      : meta.resistanceProfile === 'lengthened'
-      ? `${rx.rationale}. Focus on a controlled stretch at the bottom of each rep.`
-      : `${rx.rationale}. Keep a steady, controlled pace on every rep.`,
-    sets: Array.from({ length: remainingWorkingCount }, (_, idx) => ({
-      id: `swap-${replacement.id}-${Date.now()}-${idx}`,
-      setNumber: idx + 1,
-      setType: 'working' as const,
-      targetWeightKg,
-      actualWeightKg: targetWeightKg,
-      targetReps,
-      actualReps: targetReps,
-      targetRir: context.readinessState === 'Amber Shield' ? 2 : 2,
-      actualRir: 2,
-      ...(timed ? { targetDurationSeconds: holdSecs, actualDurationSeconds: holdSecs } : {}),
-      completed: false,
-    })),
-  };
-
-  const preparedSingle = prepareSessionForAthlete(
-    { ...activeWorkout, exercises: [baseReplacement] },
-    {
-      history: context.workouts,
-      bodyweightKg: context.bodyweightEmaKg,
-      readinessState: context.readinessState,
-      gender: context.profile.gender,
-      experienceLevel: context.profile.experienceLevel,
-      unit,
-      isProgramPlan: isPlanProgram(context.profile.programType),
-    }
-  ).exercises[0];
-
-  const continuity = evaluateSingleExerciseContinuitySwap({
-    currentExercise: targetEx,
-    replacementDef: replacement,
-    historicalWorkouts: context.workouts,
-    exerciseCatalog: context.exerciseCatalog,
-    storedProgressionStates: context.profile.exerciseProgressionStates,
-    activeOverlay: resolveActiveOverlay(context.profile.activeEnvironmentOverlay).active,
-    userBodyweightKg: context.bodyweightEmaKg,
-    unit,
-    planId: getSessionPlanId(activeWorkout) ?? 'default',
-    splitDay: activeWorkout.splitDay,
-  });
-
-  const replacementEx: ExerciseSession = {
-    ...preparedSingle,
-    slotId: targetEx.slotId ?? targetEx.orderCode ?? targetEx.id,
-    anchorExerciseId: targetEx.anchorExerciseId ?? targetEx.exerciseId,
-    anchorExerciseName: targetEx.anchorExerciseName ?? targetEx.name,
-    anchorReferenceLabel: continuity.anchorReferenceLabel,
-    calibrationSource: timed ? undefined : continuity.prescription.calibrationSource,
-    continuityRationaleKind: timed ? undefined : continuity.prescription.rationaleKind,
-    coarseJumpPct: timed ? undefined : continuity.prescription.coarseJumpPct,
-    setupLabel: timed ? undefined : continuity.prescription.setupLabel,
-    bodyweightLoadPct: timed ? undefined : continuity.prescription.bodyweightLoadPct,
-    leverageTier: timed ? undefined : continuity.targetMetadata.leverageTier,
-    sets: preparedSingle.sets.map((st, idx) =>
-      targetWeightKg > 0 && (st.targetWeightKg ?? 0) <= 0
-        ? { ...st, setNumber: idx + 1, targetWeightKg, actualWeightKg: targetWeightKg }
-        : { ...st, setNumber: idx + 1 }
-    ),
-  };
-
-  return { replacementEx, completedSets, targetWeightKg };
-}
 
 export async function executeSwapExercise(
   rawArgs: SwapExerciseArgs,
@@ -1560,29 +1436,30 @@ export async function executeSwapExercise(
     };
   }
 
-  const { replacementEx: finalReplacement, completedSets } = buildSwappedExerciseSession(
-    targetEx,
-    replacement,
-    context
-  );
-
-  const updatedWorkout: WorkoutSession = {
-    ...activeWorkout,
-    exercises:
-      completedSets.length === 0
-        ? activeWorkout.exercises.map((ex) => (ex.id === targetEx.id ? finalReplacement : ex))
-        : activeWorkout.exercises.flatMap((ex) =>
-            ex.id === targetEx.id
-              ? [
-                  {
-                    ...targetEx,
-                    sets: completedSets.map((st, idx) => ({ ...st, setNumber: idx + 1 })),
-                  },
-                  finalReplacement,
-                ]
-              : [ex]
-          ),
-  };
+  // The same swap action as the workout sheet (sessionPreparation.ts), so starting weights match.
+  const swapped = swapExerciseInWorkout({
+    workout: activeWorkout,
+    exerciseSessionId: targetEx.id,
+    newDef: replacement,
+    workouts: context.workouts,
+    exerciseCatalog,
+    profile: context.profile,
+    readinessState: context.readinessState,
+    bodyweightEmaKg: context.bodyweightEmaKg,
+    unit: context.profile.weightUnit || 'kg',
+    planId: getSessionPlanId(activeWorkout) ?? 'default',
+  });
+  if (!swapped) {
+    return {
+      toolName: 'swap_exercise',
+      actionType: 'SWAP_EXERCISE',
+      mutationStatus: 'error',
+      summaryText: `Couldn't swap **${targetEx.name}** right now. No exercises were changed.`,
+      errorMessage: 'Swap could not be built.',
+    };
+  }
+  const finalReplacement = swapped.replacement;
+  const updatedWorkout: WorkoutSession = swapped.workout;
 
   const reasonSuffix = rawArgs.reason ? ` (${rawArgs.reason})` : '';
   const swapWhy = buildSwapWhyThisWorksForExercise({
@@ -2107,9 +1984,9 @@ export async function executeModifyWorkoutExercises(
 }
 
 const LOCATION_LABELS: Record<TrainingLocation, string> = {
-  gym: 'Gym',
-  home: 'Home',
-  travel: 'Bodyweight / No equipment',
+  gym: trainingLocationLabel('gym'),
+  home: trainingLocationLabel('home'),
+  travel: trainingLocationLabel('travel'),
 };
 
 export interface SwitchLocationArgs {
@@ -3115,29 +2992,31 @@ function syncActiveWorkoutWithOverrides(
           (ov.targetExerciseName && e.name.toLowerCase() === ov.targetExerciseName.toLowerCase())
       );
       if (replacementDef && targetEx) {
-        const { replacementEx, completedSets } = buildSwappedExerciseSession(targetEx, replacementDef, {
-          ...context,
-          activeWorkout: current,
-        });
         const alreadyHasRep = current.exercises.some(
           (e) => e.exerciseId === replacementDef.id && e.id !== targetEx.id
         );
-        current = {
-          ...current,
-          exercises:
-            completedSets.length === 0
-              ? alreadyHasRep
-                ? current.exercises.filter((e) => e.id !== targetEx.id)
-                : current.exercises.map((e) => (e.id === targetEx.id ? replacementEx : e))
-              : current.exercises.flatMap((e) =>
-                  e.id === targetEx.id
-                    ? [
-                        { ...targetEx, sets: completedSets.map((st, idx) => ({ ...st, setNumber: idx + 1 })) },
-                        ...(alreadyHasRep ? [] : [replacementEx]),
-                      ]
-                    : [e]
-                ),
-        };
+        const hasLogged = targetEx.sets.some((st) => st.completed);
+        const swappedSession = swapExerciseInWorkout({
+          workout: current,
+          exerciseSessionId: targetEx.id,
+          newDef: replacementDef,
+          workouts: context.workouts,
+          exerciseCatalog,
+          profile: context.profile,
+          readinessState: context.readinessState,
+          bodyweightEmaKg: context.bodyweightEmaKg,
+          unit: context.profile.weightUnit || 'kg',
+          scope: 'permanent',
+          planId: getSessionPlanId(current) ?? 'default',
+        });
+        current = alreadyHasRep
+          ? {
+              ...current,
+              exercises: hasLogged
+                ? current.exercises.map((e) => (e.id === targetEx.id ? { ...e, sets: e.sets.filter((st) => st.completed) } : e))
+                : current.exercises.filter((e) => e.id !== targetEx.id),
+            }
+          : swappedSession?.workout ?? current;
         touched = true;
       }
     } else if (ov.kind === 'add_exercise' && ov.replacementExerciseId) {

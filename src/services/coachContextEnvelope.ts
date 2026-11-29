@@ -280,6 +280,7 @@ export const OOUX_OBJECT_SCHEMAS = {
       phase_name: { type: 'string' },
       cycle_started_at: { type: ['string', 'null'] },
       overrides_count: { type: 'number' },
+      active_overrides: { type: 'array', items: { type: 'string' } },
     },
   },
   Workout: {

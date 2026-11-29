@@ -863,6 +863,7 @@ import {
   getSplitDaysForProgram,
   PROGRAM_OPTIONS,
 } from '../../services/workoutGenerator';
+import { TRAINING_LOCATION_OPTIONS } from '../contentStrategy';
 
 console.log('\n[14. Product Governance Model & Competitor Comparison Matrix]');
 assert(
@@ -970,9 +971,8 @@ assert(
     !trainTabSrc.includes('Adjust Gear / Split') &&
     !trainTabSrc.includes('EnvironmentOverlaySheet') &&
     !trainTabSrc.includes('Training environment') &&
-    trainTabSrc.includes("label: 'Gym'") &&
-    trainTabSrc.includes("label: 'Home'") &&
-    trainTabSrc.includes("label: 'Bodyweight / No equipment'"),
+    trainTabSrc.includes('TRAINING_LOCATION_OPTIONS') &&
+    TRAINING_LOCATION_OPTIONS.map((o) => o.label).join(' | ') === 'Gym | Home | Bodyweight / No equipment',
   `TrainTab has 1 single canonical 3-dot Location menu (Gym | Home | Bodyweight / No equipment) with no duplicate inline drawers or separate Training environment sheets`
 );
 
@@ -10169,8 +10169,24 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         );
       }) as typeof fetch;
 
-      const geminiToolReply = await ask51({
+      // A question never changes data: the model's tool call is ignored (engine/objectModel.ts).
+      const questionReply = await ask51({
         userMessage: 'What helps me stay locked in mentally tonight?',
+        profile: s51Profile,
+        activeWorkout: s51Active,
+        workouts: s51Workouts,
+        biometrics: [],
+        exerciseCatalog: SEED_EXERCISES,
+        bodyweightEmaKg: 84,
+        readinessState: 'Normal',
+      });
+      assert(
+        questionReply.message.mutationStatus === undefined && !questionReply.actionTaken && !questionReply.message.memorySaved,
+        `A question never runs the model's tool call (got status=${questionReply.message.mutationStatus})`
+      );
+      resetFlashLiteState();
+      const geminiToolReply = await ask51({
+        userMessage: 'Note my preference for longer rests on isolation work',
         profile: s51Profile,
         activeWorkout: s51Active,
         workouts: s51Workouts,

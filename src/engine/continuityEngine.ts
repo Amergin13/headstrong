@@ -38,6 +38,7 @@ import {
 import { localDateString } from '../utils/date';
 import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
+import { trainingLocationLabel } from './contentStrategy';
 
 // ============================================================================
 // Constants (Spec REQ-1 .. REQ-5)
@@ -507,7 +508,7 @@ export function createPresetOverlay(
     return {
       overlayId: id,
       activeProfileType: 'BODYWEIGHT',
-      label: options?.label ?? 'Bodyweight / No equipment',
+      label: options?.label ?? trainingLocationLabel('travel'),
       availableEquipment: ['NONE'],
       maxDumbbellKg: null,
       dumbbellStepKg: null,
@@ -613,7 +614,7 @@ export function createOverlayForTrainingLocation(
     return createPresetOverlay('BODYWEIGHT', scope, {
       nowMs,
       expiresAtEpochMs,
-      label: 'Bodyweight / No equipment',
+      label: trainingLocationLabel('travel'),
     });
   }
   const tags =
@@ -2260,7 +2261,7 @@ export function buildSessionContinuitySummary(params: {
     (session.environmentProfileType === 'HOTEL_DUMBBELLS'
       ? 'Hotel Dumbbells'
       : session.environmentProfileType === 'BODYWEIGHT'
-      ? 'Bodyweight / No equipment'
+      ? trainingLocationLabel('travel')
       : session.environmentProfileType === 'CUSTOM'
       ? 'Home'
       : session.environmentProfileType === 'TIME_CONSTRAINED'

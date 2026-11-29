@@ -7,11 +7,15 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from '../engine/types';
-import { SingleExerciseSwapPreview } from '../engine/continuityEngine';
+import {
+  evaluateSingleExerciseContinuitySwap,
+  resolveActiveOverlay,
+  SingleExerciseSwapPreview,
+} from '../engine/continuityEngine';
 import { snapWeightToInventory } from '../engine/equipmentInventory';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { personalizeSessionLoads } from '../engine/loadPersonalization';
-import { getMovementFamilyLabel, getMovementVectorId, SwapPrescription } from '../engine/progression';
+import { getMovementFamilyLabel, getMovementVectorId, prescribeExerciseSwap, SwapPrescription } from '../engine/progression';
 import { calculateWarmupPrescription, generateWarmupSets, isFirstCompoundForPillar } from '../engine/warmup';
 import { getTemplateDefaultWeight } from './workoutGenerator';
 import { snapLoadKg, WeightUnit } from '../utils/units';
@@ -277,4 +281,86 @@ export function buildSwappedSessionExercises(params: {
     if (loggedSets.length === 0) return [replacement];
     return [{ ...ex, sets: loggedSets }, { ...replacement, id: `${ex.id}-swap-${nowMs}` }];
   });
+}
+
+
+export interface SwapExerciseInWorkoutParams {
+  workout: WorkoutSession;
+  /** The session exercise (ExerciseSession.id) being replaced. */
+  exerciseSessionId: string;
+  newDef: ExerciseDefinition;
+  /** Saved workouts, for weight carry-over and continuity bridging. */
+  workouts: WorkoutSession[];
+  exerciseCatalog: ExerciseDefinition[];
+  profile: UserProfile;
+  readinessState: ReadinessState;
+  bodyweightEmaKg: number;
+  unit: WeightUnit;
+  scope?: 'today' | 'permanent';
+  activeInventory?: EquipmentInventory;
+  planId?: string;
+  /** A prescription already shown to the athlete (the swap sheet's preview). */
+  explicitPrescription?: SwapPrescription;
+  /** Starting weight when there is no history to carry over. */
+  fallbackTargetWeightKg?: number;
+  nowMs?: number;
+}
+
+/**
+ * The one swap action: prescription, continuity bridging (anchor weights, machine calibration) and
+ * the rebuilt session. The swap sheet, the coach's swap tool and program-wide swaps all call it,
+ * so a swap gives the same starting weights wherever it is made.
+ */
+export function swapExerciseInWorkout(params: SwapExerciseInWorkoutParams): {
+  workout: WorkoutSession;
+  replacement: ExerciseSession;
+  rx: SwapPrescription;
+  continuity: SingleExerciseSwapPreview;
+} | null {
+  const { workout, exerciseSessionId, newDef, workouts, profile, unit } = params;
+  const current = workout.exercises.find((e) => e.id === exerciseSessionId);
+  if (!current) return null;
+  const location = workout.location || profile.activeLocation || 'gym';
+  const rx =
+    params.explicitPrescription ??
+    prescribeExerciseSwap({
+      sourceExercise: current,
+      targetDef: newDef,
+      workouts,
+      readinessState: params.readinessState,
+      goalPhase: profile.goalPhase,
+      bodyweightEmaKg: params.bodyweightEmaKg,
+      location,
+      unit,
+      ...(params.fallbackTargetWeightKg && params.fallbackTargetWeightKg > 0
+        ? { fallbackTargetWeightKg: params.fallbackTargetWeightKg }
+        : {}),
+    });
+  const continuity = evaluateSingleExerciseContinuitySwap({
+    currentExercise: current,
+    replacementDef: newDef,
+    historicalWorkouts: workouts,
+    exerciseCatalog: params.exerciseCatalog,
+    storedProgressionStates: profile.exerciseProgressionStates,
+    activeOverlay: resolveActiveOverlay(profile.activeEnvironmentOverlay).active,
+    userBodyweightKg: params.bodyweightEmaKg,
+    unit,
+    planId: params.planId ?? 'default',
+    splitDay: workout.splitDay,
+  });
+  const exercises = buildSwappedSessionExercises({
+    exercises: workout.exercises,
+    swappingExerciseId: exerciseSessionId,
+    newDef,
+    rx,
+    continuity,
+    scope: params.scope ?? 'today',
+    unit,
+    activeInventory: params.activeInventory,
+    nowMs: params.nowMs,
+  });
+  const replacement =
+    exercises.find((e) => e.exerciseId === newDef.id && (e.id === exerciseSessionId || e.id.startsWith(`${exerciseSessionId}-swap-`))) ??
+    exercises.find((e) => e.exerciseId === newDef.id)!;
+  return { workout: { ...workout, exercises }, replacement, rx, continuity };
 }

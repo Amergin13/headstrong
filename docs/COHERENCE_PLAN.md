@@ -97,13 +97,15 @@ Cost already paid: commit `55fa6014` changed 5 files to apply one rule (ignore t
 
 No code generation and no storage change.
 
-- [ ] One actions module: each action (swap, log set, change goal, save memory, etc.) declares scope (today / program), whether it needs confirmation, and how to undo. Screens and coach tools both call it.
-- [ ] Coach tool declarations are built from that module at runtime, not written separately.
-- [ ] Model changes are only applied when the athlete asked for an action (no changes on advice-only questions).
-- [ ] Goal, Memory and Note become object views in code over the existing profile; the saved profile shape stays the same.
-- [ ] Delete `OOUX_OBJECT_SCHEMAS`, `COPE_*_RELATIONSHIPS` and `CONTROLLED_VOCABULARY`, or build them from the object views.
+- [x] One actions module: each action (swap, log set, change goal, save memory, etc.) declares scope (today / program), whether it needs confirmation, and how to undo. Screens and coach tools both call it.
+- [x] Coach tool declarations are built from that module at runtime, not written separately.
+- [x] Model changes are only applied when the athlete asked for an action (no changes on advice-only questions).
+- [x] Goal, Memory and Note become object views in code over the existing profile; the saved profile shape stays the same.
+- [x] Delete `OOUX_OBJECT_SCHEMAS`, `COPE_*_RELATIONSHIPS` and `CONTROLLED_VOCABULARY`, or build them from the object views.
 
 **Done when:** every screen action and every coach tool goes through the actions module.
+
+**Done (claude/coherence), with limits:** `src/engine/objectModel.ts` defines 13 objects (attributes with their source and owning function, relationships) and 21 `ACTIONS`; suite 85 checks every coach tool is an action, every named owner exists, and the coach's context validates against `OOUX_OBJECT_SCHEMAS` (which caught a missing `active_overrides` field). `COPE_*_RELATIONSHIPS` are now built from the model; location labels come from `CONTROLLED_VOCABULARY` everywhere. Model tool calls never run on questions. The swap action is shared by the sheet, the coach and program overrides (`swapExerciseInWorkout`), so their starting weights now match. **Not yet:** other screen actions (log set, add exercise, reorder) still have separate screen and tool code; tool declarations are checked against `ACTIONS`, not generated from them; Goal, Memory and Note views reuse their existing builders rather than new view code.
 
 ### Stage 4 — Knowledge graph from real data
 

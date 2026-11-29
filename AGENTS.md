@@ -40,12 +40,17 @@ These exist because earlier sessions broke them. A change that violates one is w
 
 The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`; read it there. Owners at a glance:
 
+- Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`).
 - Safety wording and body parts: `src/engine/safetySignals.ts`
-- E1RM and load multipliers: `src/engine/e1rm.ts`
+- What a logged set means: `src/engine/sets.ts` (`isWorkingSet`, `isStrengthSet`, `setWeightKg`)
+- Shared labels: `CONTROLLED_VOCABULARY` / `trainingLocationLabel` in `src/engine/contentStrategy.ts`
+- E1RM and load multipliers: `src/engine/e1rm.ts` (`bestSessionE1rmKg` for a session's best)
 - Progression and load carry-over: `src/engine/progressionRules.ts`, `src/engine/progression.ts`, `src/engine/loadPersonalization.ts`
-- Swap ranking: `rankSwapRecommendations` in `src/services/swapRecommendations.ts`, shown only by `src/components/train/ExerciseSwapModal.tsx`
+- Swap ranking: `rankSwapRecommendations` / `pickSafeReplacement` in `src/services/swapRecommendations.ts`, shown only by `src/components/train/ExerciseSwapModal.tsx`
+- Performing a swap: `swapExerciseInWorkout` in `src/services/sessionPreparation.ts` (sheet, coach tool and program overrides)
+- Exercise names in messages: `findExerciseNamed` in `src/services/coachAnswers.ts`
 - Cross-environment continuity: `src/engine/continuityEngine.ts`
-- Weekly volume landmarks: `src/engine/hypertrophyVolume.ts`, `src/services/storage.ts`
+- Weekly volume landmarks and muscle keys: `src/engine/hypertrophyVolume.ts` (`MUSCLE_TO_VOLUME_KEY`), `src/services/storage.ts`
 - Recovery and readiness: `src/engine/recovery.ts`, `src/engine/readiness.ts`
 - Strength standards and balance: `src/engine/kilgoreStandards.ts`, `src/engine/strengthStandards.ts`, `src/services/movementStandards.ts`
 - Knowledge graph and science library: `src/engine/knowledgeGraph.ts`

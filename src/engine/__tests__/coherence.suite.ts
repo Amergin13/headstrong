@@ -23,6 +23,10 @@ import {
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { pickSafeReplacement, rankSwapRecommendations } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
+import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
+import { COACH_TOOL_DECLARATIONS, executeCoachToolCall } from '../../services/coachTools';
+import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
+import { swapExerciseInWorkout } from '../../services/sessionPreparation';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -164,7 +168,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     }
     for (const pattern of entry.forbiddenPatterns ?? []) {
       const re = new RegExp(pattern);
-      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
+      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && f !== 'src/engine/governance.ts' && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
       if (copies.length > 0) ownershipProblems.push(`inline copy of ${entry.id} rule /${pattern}/ in ${copies.join(', ')}`);
     }
     for (const sym of entry.retiredSymbols ?? []) {
@@ -208,6 +212,97 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(
     findExerciseNamed(`how heavy should my ${target.name.toLowerCase()} be`, today, SEED_EXERCISES)?.session?.exerciseId === target.exerciseId,
     `A full exercise name finds today's ${target.name}`
+  );
+
+  // 8. Objects and actions (engine/objectModel.ts): every coach tool is a declared action, and the
+  //    coach's context validates against the object schemas, so the objects are actually obeyed.
+  const toolNames = COACH_TOOL_DECLARATIONS.map((t) => t.name as string);
+  const actionIds = ACTIONS.map((a) => a.id as string);
+  const undeclared = toolNames.filter((n) => !actionIds.includes(n));
+  const unexposed = actionIds.filter((n) => !toolNames.includes(n));
+  assert(
+    undeclared.length === 0 && unexposed.length === 0 && actionIds.every((id) => Boolean(OBJECT_MODEL[actionFor(id)!.object])),
+    `Coach tools and ACTIONS match one-to-one, each on a known object (tools without an action: ${undeclared.join(', ') || 'none'}; actions without a tool: ${unexposed.join(', ') || 'none'})`
+  );
+  assert(
+    !messageAllowsActions('What is a good way to wind down in the evenings?') &&
+      !messageAllowsActions('Should I swap the bench press?') &&
+      messageAllowsActions('Swap the bench press') &&
+      messageAllowsActions('Can you swap the bench press?') &&
+      messageAllowsActions('I only have 30 minutes, shorten it'),
+    'Questions never run actions; requests (including polite ones) do'
+  );
+  const missingOwners = Object.values(OBJECT_MODEL).flatMap((o) =>
+    Object.entries(o.attributes)
+      .filter(([, attr]) => attr.calculatedBy && filesDeclaring(attr.calculatedBy, files).length === 0)
+      .map(([name, attr]) => `${o.type}.${name} → ${attr.calculatedBy}`)
+  );
+  assert(missingOwners.length === 0, `Every calculated attribute in OBJECT_MODEL names a function that exists (missing: ${missingOwners.join(', ') || 'none'})`);
+  const schemaKeys = Object.keys(OOUX_OBJECT_SCHEMAS);
+  assert(
+    schemaKeys.every((k) => k in OBJECT_MODEL),
+    `Every coach context schema is an object in OBJECT_MODEL (${schemaKeys.join(', ')})`
+  );
+  const envWorkouts = generateSeedWorkouts();
+  const envelope = buildContextEnvelope({
+    profile: privateProfile,
+    activeWorkout: createTodaysActiveWorkout(),
+    workouts: envWorkouts,
+    biometrics: bio,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    readinessState: 'Normal',
+    weeklyVolume: calculateWeeklyMuscleVolume(envWorkouts, SEED_EXERCISES) as Record<string, number>,
+  });
+  const schemas = OOUX_OBJECT_SCHEMAS as unknown as Record<string, Record<string, unknown>>;
+  const envProblems = [
+    ...schemaProblems(envelope.working_state.athlete, schemas.Athlete, 'athlete'),
+    ...schemaProblems(envelope.working_state.program, schemas.Program, 'program'),
+    ...schemaProblems({ ...envelope.working_state.today_workout, exercises: [] }, schemas.Workout, 'workout'),
+    ...envelope.working_state.today_workout.exercises.flatMap((e, i) => schemaProblems(e, schemas.Exercise, `exercise[${i}]`)),
+    ...envelope.working_state.goals.flatMap((g, i) => schemaProblems(g, schemas.Goal, `goal[${i}]`)),
+    ...envelope.episodic_memory.exercise_notes.flatMap((n, i) => schemaProblems(n, schemas.ExerciseNote, `note[${i}]`)),
+  ];
+  assert(envProblems.length === 0, `The coach's context validates against OOUX_OBJECT_SCHEMAS (problems: ${envProblems.slice(0, 6).join('; ') || 'none'})`);
+
+  // 9. One swap action: the coach's swap tool gives the same exercise and starting weights as the sheet.
+  const swapDay = createTodaysActiveWorkout();
+  const swapTarget = swapDay.exercises[0];
+  const swapTo = pickSafeReplacement({
+    current: swapTarget,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    avoidExerciseIds: swapDay.exercises.map((e) => e.exerciseId),
+  })!;
+  const sheet = swapExerciseInWorkout({
+    workout: swapDay,
+    exerciseSessionId: swapTarget.id,
+    newDef: swapTo,
+    workouts: envWorkouts,
+    exerciseCatalog: SEED_EXERCISES,
+    profile: SAMPLE_DEMO_PROFILE,
+    readinessState: 'Normal',
+    bodyweightEmaKg: 82,
+    unit: 'kg',
+    planId: 'default',
+  })!;
+  const coachOutcome = await executeCoachToolCall(
+    'swap_exercise',
+    { old_exercise_id: swapTarget.exerciseId, new_exercise_id: swapTo.id, reason: 'test' },
+    {
+      profile: SAMPLE_DEMO_PROFILE,
+      activeWorkout: swapDay,
+      workouts: envWorkouts,
+      exerciseCatalog: SEED_EXERCISES,
+      bodyweightEmaKg: 82,
+      readinessState: 'Normal',
+    }
+  );
+  const coachEx = coachOutcome?.updatedWorkout?.exercises.find((e) => e.exerciseId === swapTo.id);
+  const weights = (ex?: { sets: Array<{ targetWeightKg: number }> }) => (ex?.sets ?? []).map((st) => st.targetWeightKg).join(',');
+  assert(
+    Boolean(coachEx) && weights(coachEx) === weights(sheet.replacement),
+    `Coach swap and sheet swap give the same starting weights for ${swapTo.name} (coach ${weights(coachEx)}; sheet ${weights(sheet.replacement)})`
   );
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.

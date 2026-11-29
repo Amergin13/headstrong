@@ -58,6 +58,7 @@ import {
   buildSwappedSessionExercises,
   prepareSessionForAthlete,
   startingWeightForNewExercise,
+  swapExerciseInWorkout,
 } from '../../services/sessionPreparation';
 import { useUnits } from '../../utils/unitsContext';
 import {
@@ -125,6 +126,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../../engine/sets';
+import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
 
 interface TrainTabProps {
   /** The athlete's 6-week plan (see resolveActivePlan). */
@@ -745,43 +747,26 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     scope: ExerciseSwapScope = 'today'
   ) => {
     if (!swappingExercise) return;
-    const rx =
-      explicitPrescription ??
-      prescribeExerciseSwap({
-        sourceExercise: swappingExercise,
-        targetDef: newDef,
-        workouts,
-        readinessState: readiness.state,
-        goalPhase: profile.goalPhase,
-        bodyweightEmaKg,
-        location: activeWorkout.location || profile.activeLocation || 'gym',
-        unit: units.unit,
-        fallbackTargetWeightKg: convertedWeightKg > 0 ? convertedWeightKg : resolveNewExerciseFallbackWeight(newDef),
-      });
-
-    const continuity = evaluateSingleExerciseContinuitySwap({
-      currentExercise: swappingExercise,
-      replacementDef: newDef,
-      historicalWorkouts: workouts,
-      exerciseCatalog,
-      storedProgressionStates: profile.exerciseProgressionStates,
-      activeOverlay: resolveActiveOverlay(profile.activeEnvironmentOverlay).active,
-      userBodyweightKg: bodyweightEmaKg,
-      unit: units.unit,
-      planId: trainingPlan?.id ?? getSessionPlanId(activeWorkout) ?? 'default',
-      splitDay: activeWorkout.splitDay,
-    });
-
-    const nextExercises = buildSwappedSessionExercises({
-      exercises: activeWorkout.exercises,
-      swappingExerciseId: swappingExercise.id,
+    // The one swap action (sessionPreparation.ts), shared with the AI Coach's swap tool.
+    const swapped = swapExerciseInWorkout({
+      workout: activeWorkout,
+      exerciseSessionId: swappingExercise.id,
       newDef,
-      rx,
-      continuity,
-      scope,
+      workouts,
+      exerciseCatalog,
+      profile,
+      readinessState: readiness.state,
+      bodyweightEmaKg,
       unit: units.unit,
+      scope,
       activeInventory,
+      planId: trainingPlan?.id ?? getSessionPlanId(activeWorkout) ?? 'default',
+      explicitPrescription,
+      fallbackTargetWeightKg: convertedWeightKg > 0 ? convertedWeightKg : resolveNewExerciseFallbackWeight(newDef),
     });
+    if (!swapped) return;
+    const { continuity, rx } = swapped;
+    const nextExercises = swapped.workout.exercises;
 
     onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
     trackMetric('workout.exercise_swapped', 1, {
@@ -1019,11 +1004,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       ? profile.homeEquipment.map((t) => HOME_GEAR_LABELS[t] || t).join(', ')
       : 'Configured in Settings';
 
-  const LOCATION_CONFIG: Array<{ id: TrainingLocation; label: string; detail: string }> = [
-    { id: 'gym', label: 'Gym', detail: 'Barbell, dumbbells & machines' },
-    { id: 'home', label: 'Home', detail: homeGearDetail },
-    { id: 'travel', label: 'Bodyweight / No equipment', detail: 'Zero-equipment variations' },
-  ];
+  const LOCATION_CONFIG: Array<{ id: TrainingLocation; label: string; detail: string }> = TRAINING_LOCATION_OPTIONS.map((o) =>
+    o.id === 'home' ? { ...o, detail: homeGearDetail } : o
+  );
 
   const hasRecoveryMechanism = Boolean(
     isWearableConnected(profile) || profile.whoopAccessToken || profile.fitbitAccessToken

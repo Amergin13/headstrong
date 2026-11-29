@@ -17,6 +17,7 @@ import {
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
 import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
+import { actionFor, messageAllowsActions } from '../engine/objectModel';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   AssistantActionPayload,
@@ -64,7 +65,7 @@ import { calculateWarmupPrescription } from '../engine/warmup';
 import { PROGRESSION_RULES } from '../engine/progressionRules';
 import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
-import { runReadAloudQaGate, VOICE_TONE_MATRIX } from '../engine/contentStrategy';
+import { runReadAloudQaGate, VOICE_TONE_MATRIX, trainingLocationLabel } from '../engine/contentStrategy';
 import { buildExerciseInsight } from './exerciseInsight';
 import { spelledNumberNotInFacts } from './factChecks';
 import { detectGoalChange } from './coachGoals';
@@ -719,7 +720,7 @@ export function buildCoachSystemPrompt(
   const activeOverlay = resolveActiveOverlay(profile.activeEnvironmentOverlay).active;
   const overlayClause = activeOverlay ? ` (${activeOverlay.label})` : '';
   const head = `You are ${VOICE_TONE_MATRIX.steadyVoice.replace(/^The /, 'the ').replace(/\.$/, '')}, speaking directly to ${athleteName || 'the athlete'} using "I" and "you". ${voicePersonaContract} ${personalizationContract} Front-load one direct sentence answering the question with the key figure or outcome first (no greeting, and never repeat visible set tables). Keep each paragraph to 1-2 short sentences, and use concise bold-lead bullets (- **Topic:** detail) for multi-part guidance unless the athlete asked for plain prose. For anything about their plan, weights, sets or progress, use only the facts below. When the athlete asks you to do something (even politely, "Can you..."), call the matching tool; when they only ask a question, answer it and change nothing. Training locations are named Gym, Home, Bodyweight / No equipment. Ask clarifying questions only when an essential target cannot be inferred. Never claim a mutation happened unless a tool call succeeded. For general training questions (timing, motivation, habits, technique, recovery, sleep, food), give practical, widely accepted advice in your own words without inventing numbers (avoid ungrounded weights, reps, sets, percentages, minutes, seconds, or hours—say "a short rest" or "a focused session" instead). Never say the plan or the facts don't cover something. Never call a muscle's sets enough unless it is on target. High recovery means today's targets stand. Don't praise effort the facts don't show. Never guess or invent how individual sets or reps went in past workouts. The plan sets weights and raises them itself when every set reaches the top of the range; never tell them to change the weight. When explaining a swapped or substituted lift, state plainly what it replaces, which muscle keeps growing, and that the original lift's progression stays intact—never use vague idioms like "standing in for" or "covering <exercise>". No hype, cheerleading or percentages; say why something works in one plain clause.
-Athlete: ${hasWeighIn ? `${formatWeight(bodyweightEmaKg, unit)}, ` : ''}${athleteAge && !cloud ? `age ${athleteAge}, ` : ''}location ${profile.activeLocation === 'travel' ? 'Bodyweight / No equipment' : profile.activeLocation === 'home' ? 'Home' : 'Gym'}${overlayClause}, home gear: ${homeGearList}, goal ${goalLabel}, week ${planPos.week}/${planPos.totalWeeks}, recovery ${recovery}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}${readinessZClause}${
+Athlete: ${hasWeighIn ? `${formatWeight(bodyweightEmaKg, unit)}, ` : ''}${athleteAge && !cloud ? `age ${athleteAge}, ` : ''}location ${trainingLocationLabel(profile.activeLocation)}${overlayClause}, home gear: ${homeGearList}, goal ${goalLabel}, week ${planPos.week}/${planPos.totalWeeks}, recovery ${recovery}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}${readinessZClause}${
     latestBio && latestBio.sleepHours > 0 ? `, slept ${latestBio.sleepHours} h` : ''
   }.${placeFacts.length ? `\nViewing: ${placeFacts.join(' ')}.` : ''}`;
   const middle = [
@@ -2352,7 +2353,7 @@ async function processAssistantMessageCore(
       citations.push({
         label: `Week ${targetWeek} Plan`,
         metric: 'Location Override',
-        value: targetLoc === 'travel' ? 'Bodyweight / No equipment' : targetLoc === 'home' ? 'Home' : 'Gym',
+        value: trainingLocationLabel(targetLoc),
       });
     }
   }
@@ -3268,6 +3269,9 @@ async function processAssistantMessageCore(
                   ? [res.functionCall]
                   : [];
               if (calls.length === 0) return false;
+              // A question never changes data (engine/objectModel.ts): ignore the model's tool calls
+              // and answer from its text, or from the facts.
+              if (!messageAllowsActions(userMessage) || calls.some((c) => !actionFor(c.name))) return false;
               const toolOutcome =
                 calls.length > 1
                   ? await executeCoachToolCalls(calls, toolCtx)
@@ -3703,7 +3707,7 @@ async function processAssistantMessageCore(
             const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps to spare' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} to spare` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps to spare`;
 
             const briefPos = planPosition(profile, workouts, input.activities ?? []);
-            answerText = `Today's session is **${activeWorkout?.name || 'Workout'}**${activeWorkout?.programWorkoutNumber ? '' : ` (**${activeWorkout?.splitDay || 'Scheduled'} Day**)`} in **Week ${briefPos.week} of ${briefPos.totalWeeks}** (${activeWorkout?.location === 'travel' ? 'Bodyweight / No equipment' : activeWorkout?.location === 'home' ? 'Home' : 'Gym'} mode).\n\nPlanned Movements:\n${plannedList}${swapWhySection}\n\n${
+            answerText = `Today's session is **${activeWorkout?.name || 'Workout'}**${activeWorkout?.programWorkoutNumber ? '' : ` (**${activeWorkout?.splitDay || 'Scheduled'} Day**)`} in **Week ${briefPos.week} of ${briefPos.totalWeeks}** (${trainingLocationLabel(activeWorkout?.location)} mode).\n\nPlanned Movements:\n${plannedList}${swapWhySection}\n\n${
               readinessState === 'Primed'
                 ? `Your recovery is high today${recoveryReadingsClause(latestBio)}, so it's a good day to push your first working sets.`
                 : readinessState === 'Amber Shield'

@@ -37,6 +37,7 @@ import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
+import { trainingLocationLabel } from '../engine/contentStrategy';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -1285,7 +1286,7 @@ export function answerWeeklySchedule(
   const liftingPerWeek = hasActiveSlot ? Math.max(1, p.plan.workoutsPerWeek - 1) : p.plan.workoutsPerWeek;
   const scheduled = profile.scheduledWeekLocations ?? {};
   const plannedWeeks = Object.entries(scheduled)
-    .map(([wk, loc]) => `Week ${wk}: ${loc === 'travel' ? 'Bodyweight / No equipment' : loc === 'home' ? 'Home' : 'Gym'}`)
+    .map(([wk, loc]) => `Week ${wk}: ${trainingLocationLabel(loc)}`)
     .join(', ');
   const activePart = hasActiveSlot
     ? ` plus 1 active day (20+ min walk, run, ride, swim, class, or sport)`

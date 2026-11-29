@@ -694,7 +694,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const sessionPrepSrc = read('src/services/sessionPreparation.ts');
   assert(
     sessionPrepSrc.includes('export function buildSwappedSessionExercises(') &&
-      trainTabSrc.includes('buildSwappedSessionExercises(') &&
+      trainTabSrc.includes('swapExerciseInWorkout(') &&
+      sessionPrepSrc.includes('export function swapExerciseInWorkout(') &&
       fs.existsSync(path.join(root, 'src/engine/__tests__/continuitySwapping.suite.ts')),
     'Pure exercise swap session construction lives in canonical sessionPreparation.ts and Suite 75 is modularized into continuitySwapping.suite.ts'
   );

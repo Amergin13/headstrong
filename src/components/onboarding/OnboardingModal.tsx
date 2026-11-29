@@ -60,6 +60,7 @@ import {
   RestartIllustration,
   SessionsIllustration,
 } from './OnboardingIllustrations';
+import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
 
 export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6;
 export const ONBOARDING_TOTAL_STEPS = 6;
@@ -180,11 +181,16 @@ const buildScreens = (total: number, perWeek: number, isIos = false): ScreenCopy
   },
 ];
 
-const LOCATIONS: { id: TrainingLocation; label: string; detail: string }[] = [
-  { id: 'gym', label: 'Gym', detail: 'Full equipment' },
-  { id: 'home', label: 'Home', detail: 'Your own gear' },
-  { id: 'travel', label: 'Bodyweight / No equipment', detail: 'Zero-equipment variations' },
-];
+// Onboarding keeps its own short descriptions; the labels are the shared ones.
+const ONBOARDING_LOCATION_DETAIL: Record<TrainingLocation, string> = {
+  gym: 'Full equipment',
+  home: 'Your own gear',
+  travel: 'Zero-equipment variations',
+};
+const LOCATIONS: { id: TrainingLocation; label: string; detail: string }[] = TRAINING_LOCATION_OPTIONS.map((o) => ({
+  ...o,
+  detail: ONBOARDING_LOCATION_DETAIL[o.id],
+}));
 
 const HOME_EQUIPMENT_OPTIONS: { id: HomeEquipmentTag; label: string }[] = [
   { id: 'dumbbells', label: 'Dumbbells' },

@@ -27,6 +27,7 @@ import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
 import { WeightUnit } from '../../utils/units';
 import { isWorkingSet } from '../../engine/sets';
+import { trainingLocationLabel } from '../../engine/contentStrategy';
 
 export type ExerciseSwapScope = 'today' | 'permanent';
 
@@ -379,9 +380,9 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
         >
           {(
             [
-              { id: 'travel', label: 'Bodyweight / No equipment' },
-              { id: 'home', label: 'Home' },
-              { id: 'gym', label: 'Gym' },
+              { id: 'travel', label: trainingLocationLabel('travel') },
+              { id: 'home', label: trainingLocationLabel('home') },
+              { id: 'gym', label: trainingLocationLabel('gym') },
             ] as const
           ).map((loc) => {
             const isSelected = selectedLocation === loc.id;

@@ -12,6 +12,7 @@
 import { ExerciseSession, Gender, ReadinessState, StrengthPillar, WorkoutSession, WorkoutSet } from './types';
 import { formatWeight, kgToUnit, roundDisplayWeight, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from './sets';
+import { objectRelationships } from './objectModel';
 
 // ============================================================================
 // 1. Core Content Vision & Winning Aspiration
@@ -279,6 +280,7 @@ export function buildExerciseBriefContractPrompt(): string {
 // 4. Domain & Structured Content Model (COPE Architecture)
 // ============================================================================
 
+// The object model lives in engine/objectModel.ts; these are views of it kept for existing callers.
 export type CopeCoreObject =
   | 'Athlete'
   | 'Program'
@@ -289,41 +291,31 @@ export type CopeCoreObject =
   | 'ActiveDay'
   | 'BiometricReading'
   | 'Goal';
-export type CopePhysiologicalObject =
-  | CopeCoreObject
-  | 'Muscle'
-  | 'Joint'
-  | 'StrengthStandard';
+export type CopePhysiologicalObject = CopeCoreObject | 'Muscle' | 'Joint' | 'StrengthStandard';
+
+const COPE_CORE: CopeCoreObject[] = ['Athlete', 'Program', 'Workout', 'Exercise', 'Set', 'ExerciseNote', 'ActiveDay', 'BiometricReading', 'Goal'];
 
 export interface CopeDomainRelationship {
   from: CopeCoreObject;
   to: CopeCoreObject;
-  cardinality: '1:many' | 'many:many';
+  cardinality: '1:1' | '1:many' | 'many:many';
 }
 
-export const COPE_DOMAIN_RELATIONSHIPS: CopeDomainRelationship[] = [
-  { from: 'Athlete', to: 'Goal', cardinality: '1:many' },
-  { from: 'Athlete', to: 'Program', cardinality: '1:many' },
-  { from: 'Program', to: 'Workout', cardinality: '1:many' },
-  { from: 'Workout', to: 'Exercise', cardinality: 'many:many' },
-  { from: 'Athlete', to: 'ActiveDay', cardinality: '1:many' },
-  { from: 'Exercise', to: 'Set', cardinality: '1:many' },
-  { from: 'Exercise', to: 'ExerciseNote', cardinality: '1:many' },
-];
+/** Relationships between the core objects, from OBJECT_MODEL. */
+export const COPE_DOMAIN_RELATIONSHIPS: CopeDomainRelationship[] = objectRelationships(COPE_CORE).filter(
+  (r) => r.to !== 'BiometricReading' && r.from !== 'BiometricReading'
+) as CopeDomainRelationship[];
 
 export interface CopePhysiologicalRelationship {
   from: CopePhysiologicalObject;
   to: CopePhysiologicalObject;
-  cardinality: '1:many' | 'many:many';
+  cardinality: '1:1' | '1:many' | 'many:many';
 }
 
-export const COPE_PHYSIOLOGICAL_RELATIONSHIPS: CopePhysiologicalRelationship[] = [
-  { from: 'Athlete', to: 'BiometricReading', cardinality: '1:many' },
-  { from: 'Athlete', to: 'StrengthStandard', cardinality: '1:many' },
-  { from: 'Exercise', to: 'Muscle', cardinality: 'many:many' },
-  { from: 'Exercise', to: 'Joint', cardinality: 'many:many' },
-  { from: 'BiometricReading', to: 'Workout', cardinality: '1:many' },
-];
+/** Relationships involving body, measurement and standards objects, from OBJECT_MODEL. */
+export const COPE_PHYSIOLOGICAL_RELATIONSHIPS: CopePhysiologicalRelationship[] = objectRelationships().filter((r) =>
+  ['Muscle', 'Joint', 'StrengthStandard', 'BiometricReading'].some((t) => r.to === t || r.from === t)
+) as CopePhysiologicalRelationship[];
 
 /**
  * Single Controlled Vocabulary across UI surfaces, AI Coach prompts, and Design System specs.
@@ -351,6 +343,18 @@ export const CONTROLLED_VOCABULARY = {
   },
   deprecatedTerms: ['Travel', 'Non-training day', 'Log a session', 'Change exercise'] as const,
 } as const;
+
+export type TrainingLocationId = keyof typeof CONTROLLED_VOCABULARY.locations;
+
+/** The one label for a training location ("Gym", "Home", "Bodyweight / No equipment"). */
+export function trainingLocationLabel(location: TrainingLocationId | undefined | null): string {
+  return CONTROLLED_VOCABULARY.locations[location ?? 'gym']?.label ?? CONTROLLED_VOCABULARY.locations.gym.label;
+}
+
+/** Location choices in the standard order, with their labels and default descriptions. */
+export const TRAINING_LOCATION_OPTIONS: Array<{ id: TrainingLocationId; label: string; detail: string }> = (
+  ['gym', 'home', 'travel'] as TrainingLocationId[]
+).map((id) => ({ id, label: CONTROLLED_VOCABULARY.locations[id].label, detail: CONTROLLED_VOCABULARY.locations[id].detail }));
 
 export interface ConceptDefinitionSpec {
   concept: string;
