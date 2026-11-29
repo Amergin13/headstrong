@@ -14,6 +14,7 @@ import {
   stripFillerOpeners,
   stripReflexiveSignOffs,
   updateThreadMemoryFromTurn,
+  resolveExerciseReference,
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
 import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
@@ -51,6 +52,7 @@ import {
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
   getExerciseBiomechanicalMeta,
   queryDesignSystemComponents,
+  queryExerciseInGraph,
   queryExerciseScienceKnowledgeBase,
 } from '../engine/knowledgeGraph';
 import { forgetOnDeviceExchange, getOnDeviceModelStatus, isOnDeviceModelReady, promptOnDeviceModel } from './onDeviceModel';
@@ -260,8 +262,13 @@ function isProtectiveInjuryActionCommand(message: string): {
  * and formulates direct tactical coaching responses via on-device Prompt API, stateless Flash-Lite, or offline rules.
  */
 export async function processAssistantMessage(
-  input: AssistantProcessInput
+  rawInput: AssistantProcessInput
 ): Promise<AssistantProcessResult> {
+  // "Swap it" means the exercise this conversation is about (thread memory), resolved before anything reads the message.
+  const resolvedMessage = resolveExerciseReference(rawInput.userMessage, rawInput.threadMemory, (text) =>
+    Boolean(findExerciseNamed(text.toLowerCase(), rawInput.activeWorkout, rawInput.exerciseCatalog))
+  );
+  const input = resolvedMessage === rawInput.userMessage ? rawInput : { ...rawInput, userMessage: resolvedMessage };
   // Safety first: urgent symptoms and pain/injury messages NEVER go to the model.
   // Explicit deterministic protective actions (swapping a painful movement, saving/forgetting an injury constraint)
   // execute deterministically without the LLM and carry the fixed safety guidance when active pain is present.
@@ -631,6 +638,16 @@ export function buildCoachSystemPrompt(
       if (latestFfm !== undefined) bc.push(`lean mass ${formatWeight(latestFfm, unit)}`);
       kgFacts.push(`Body composition: ${bc.join(', ')}.`);
     }
+  }
+  // The exercise in focus (opened, named, or from earlier in this conversation): its graph facts.
+  const focusExerciseId =
+    input.place?.exerciseId ??
+    findExerciseNamed(queryLower, activeWorkout, exerciseCatalog)?.session?.exerciseId ??
+    findExerciseNamed(queryLower, activeWorkout, exerciseCatalog)?.def?.id ??
+    input.threadMemory?.focusedExerciseId;
+  if (focusExerciseId) {
+    const about = queryExerciseInGraph(kg, focusExerciseId, { noteWords: (c) => NOTE_CATEGORY_WORDS[c] });
+    if (about.facts.length) kgFacts.push(`About ${about.name}: ${about.facts.join('; ')}.`);
   }
   if ((!isFloorSlice || asksWidgets) && profile.progressWidgets && profile.progressWidgets.length > 0) {
     kgFacts.push(`Pinned Progress widgets: ${profile.progressWidgets.join(', ')}.`);
@@ -3765,6 +3782,23 @@ async function processAssistantMessageCore(
     typeof stateDiff?.new_state?.display === 'string'
       ? { from: stateDiff.previous_state.display, to: stateDiff.new_state.display }
       : undefined;
+  // Remember which exercise the conversation is about: the one just swapped in, else the one named
+  // or opened. A later "swap it" or "how heavy should that be?" resolves to it.
+  const swappedIn = lastSwap ? updatedWorkout?.exercises.find((e) => e.name === lastSwap.to) : undefined;
+  const namedNow = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog);
+  const openedNow = input.place?.exerciseId
+    ? activeWorkout?.exercises.find((e) => e.exerciseId === input.place?.exerciseId || e.id === input.place?.exerciseId) ??
+      exerciseCatalog.find((d) => d.id === input.place?.exerciseId)
+    : undefined;
+  const focus =
+    (swappedIn && { id: swappedIn.exerciseId, name: swappedIn.name }) ||
+    (namedNow?.session && { id: namedNow.session.exerciseId, name: namedNow.session.name }) ||
+    (namedNow?.def && { id: namedNow.def.id, name: namedNow.def.name }) ||
+    (openedNow && { id: 'exerciseId' in openedNow ? openedNow.exerciseId : openedNow.id, name: openedNow.name });
+  if (focus && updatedThreadMemory) {
+    updatedThreadMemory.focusedExerciseId = focus.id;
+    updatedThreadMemory.focusedExerciseName = focus.name;
+  }
   const suggestedActions = buildSuggestedActions({
     toolName: toolNameUsed,
     mutationStatus: effectiveStatus,

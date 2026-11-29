@@ -245,6 +245,9 @@ export interface CoachThreadMemory {
   nameUsedInThread: boolean;
   /** Number of completed assistant turns in this thread. */
   turnCount: number;
+  /** The exercise this conversation is about, so "swap it" or "how heavy should that be?" resolve. */
+  focusedExerciseId?: string;
+  focusedExerciseName?: string;
 }
 
 export function createEmptyThreadMemory(): CoachThreadMemory {
@@ -642,7 +645,29 @@ export function updateThreadMemoryFromTurn(
       pendingActionSummary !== undefined ? pendingActionSummary : base.pendingActionSummary,
     nameUsedInThread: base.nameUsedInThread || usedNameNow,
     turnCount: nextTurnCount,
+    focusedExerciseId: base.focusedExerciseId,
+    focusedExerciseName: base.focusedExerciseName,
   };
+}
+
+/** Words that point back to the exercise already being discussed. */
+const EXERCISE_REFERENCE = /\b(it|that one|this one|that exercise|this exercise|that lift|this lift|that move|the same one)\b/i;
+
+/**
+ * Replaces a reference ("swap it", "how heavy should that one be?") with the focused exercise's name,
+ * so every later step (safety, commands, the model) reads the same, explicit message. Unchanged when
+ * nothing is focused or the message already names an exercise (`namesExercise`).
+ */
+export function resolveExerciseReference(
+  message: string,
+  memory: CoachThreadMemory | undefined,
+  namesExercise: (text: string) => boolean
+): string {
+  const name = memory?.focusedExerciseName;
+  if (!name || !EXERCISE_REFERENCE.test(message) || namesExercise(message)) return message;
+  // Only messages about doing or adjusting an exercise ("is it normal to be sore?" is left alone).
+  if (!/\b(swap|replace|change|remove|skip|drop|add|move|reorder|log|put|how\s+(heavy|many|much)|weight|reps?|sets?|form|cue|tips?|technique|warm[\s-]?up|rest)\b/i.test(message)) return message;
+  return message.replace(EXERCISE_REFERENCE, name);
 }
 
 /**

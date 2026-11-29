@@ -1,5 +1,6 @@
 import { BiometricLog, ReadinessState, WearableProvider, WorkoutSession } from './types';
 import { isDoneWorkingSet } from './sets';
+import { localDateString } from '../utils/date';
 
 /** Multi-day rolling window used to separate genuine recovery suppression from single-day wearable noise. */
 export const MULTI_DAY_SUPPRESSION_WINDOW = 5;
@@ -633,4 +634,22 @@ export function calculateDailyReadiness(
     scoreLabel: 'Readiness',
     ...steadyTrend,
   };
+}
+
+
+/** A recovery reading older than this many days is not used for today's readiness. */
+export const RECOVERY_READING_MAX_AGE_DAYS = 1;
+
+/**
+ * The reading today's readiness is judged from: the newest one dated today or yesterday (overnight
+ * syncs land a day early). Undefined when the newest reading is older, so a weeks-old Whoop score
+ * never says "good day to push".
+ */
+export function currentRecoveryLog(biometrics: BiometricLog[], now: Date = new Date()): BiometricLog | undefined {
+  if (biometrics.length === 0) return undefined;
+  const cutoff = new Date(now.getTime());
+  cutoff.setDate(cutoff.getDate() - RECOVERY_READING_MAX_AGE_DAYS);
+  const cutoffStr = localDateString(cutoff);
+  const newest = [...biometrics].sort((a, b) => a.date.localeCompare(b.date))[biometrics.length - 1];
+  return newest.date >= cutoffStr ? newest : undefined;
 }

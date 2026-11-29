@@ -109,13 +109,15 @@ No code generation and no storage change.
 
 ### Stage 4 — Knowledge graph from real data
 
-- [ ] Fix the graph's accuracy bugs: rank joint contributors by load; only saved injuries or reported pain create "avoid"; no "add sets" above target or with no data; refresh on every input change; no hard-coded scores.
+- [x] Fix the graph's accuracy bugs: rank joint contributors by load; only saved injuries or reported pain create "avoid"; no "add sets" above target or with no data; refresh on every input change; no hard-coded scores.
 - [ ] Add reviewed joint data, starting with exercises in the plans; show "unknown" otherwise.
-- [ ] Replace the 6 fixed nodes and edges with links built from logged data, keyed by ID, each with evidence.
-- [ ] The coach context becomes queries over those links, choosing facts relevant to the question (also fixes the prompt cut-off).
-- [ ] Chat remembers focused object IDs, so "swap it" and "the second one" resolve.
+- [x] Replace the 6 fixed nodes and edges with links built from logged data, keyed by ID, each with evidence.
+- [x] The coach context becomes queries over those links, choosing facts relevant to the question (also fixes the prompt cut-off).
+- [x] Chat remembers focused object IDs, so "swap it" and "the second one" resolve.
 
 **Done when:** graph accuracy tests pass against a hand-checked set of real training weeks.
+
+**Done (claude/coherence):** the graph hashes every input (display-only fields excepted), ranks joint contributors by load with stable ties, measures strength per exercise over 6 weeks, computes weekly sets itself when not given, and drops hard-coded scores and confidence values. Nodes and edges are built from `links` (exercise → muscle, exercise → joint, note → exercise, each dated with an amount). Load estimates are only ever a caution; recent pain notes add a `REPORTED_PAIN` caution. `currentRecoveryLog` (readiness.ts) means a reading older than a day never sets today's readiness, app-wide. Curls no longer count as shoulder load. The coach gets `queryExerciseInGraph` facts for the exercise in focus, and thread memory resolves "swap it" (`resolveExerciseReference`). **Not yet:** joint data is still inferred, not reviewed (`Exercise.joints` source `inferred`), and there is no hand-checked set of real training weeks to test against.
 
 ### Stage 5 — Slimmer coach routing
 

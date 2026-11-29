@@ -402,10 +402,20 @@ const pkg = buildAthleteKnowledgeGraph(
   },
   { SideDelts: 18, Calves: 18, Chest: 14, Back: 16, Quads: 14, Hamstrings: 12 }
 );
-assert(pkg.nodes.length === 6, `PKG contains 6 core physiological nodes (got ${pkg.nodes.length})`);
-assert(pkg.edges.length === 6, `PKG contains 6 weighted causal edges (got ${pkg.edges.length})`);
+// The graph is built from the athlete's data: every edge joins real nodes, and every muscle node
+// has sets this week (docs/COHERENCE_PLAN.md stage 4).
+const pkgNodeIds = new Set(pkg.nodes.map((n) => n.id));
+assert(
+  pkg.nodes.some((n) => n.id === 'node-athlete') &&
+    pkg.nodes.filter((n) => n.category === 'muscle').every((n) => n.subtitle && !n.subtitle.startsWith('0 of')),
+  `PKG nodes come from the data: athlete plus muscles with sets this week (got ${pkg.nodes.length} nodes)`
+);
+assert(
+  pkg.edges.every((e) => pkgNodeIds.has(e.source) && pkgNodeIds.has(e.target) && e.weight >= 0.1 && e.weight <= 1),
+  `PKG edges join existing nodes with evidence weights (got ${pkg.edges.length} edges)`
+);
 assert(pkg.joints.length === 5, `PKG tracks all 5 articular joint structures (got ${pkg.joints.length})`);
-assert(pkg.insights.length === 4, `PKG mines 4 longitudinal causal insights (got ${pkg.insights.length})`);
+
 
 // Historical Double Progression Lookup on an uncompleted active session:
 const uncompletedActiveBench: ExerciseSession = {
@@ -2818,7 +2828,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   const biometricsWithWhoop: BiometricLog[] = [
     ...mockBiometrics,
     {
-      date: '2026-10-21',
+      date: localDateString(),
       bodyweightKg: 81.8,
       hrvRmssd: 58,
       restingHr: 54,

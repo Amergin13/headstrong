@@ -11,9 +11,11 @@ import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
 import {
   buildCoachSystemPrompt,
   buildSafetyResponse,
+  processAssistantMessage,
   COACH_SYSTEM_PROMPT_MAX_CHARS,
 } from '../../services/aiAssistantService';
 import {
+  NEW_USER_PROFILE,
   SAMPLE_DEMO_PROFILE,
   SEED_EXERCISES,
   createTodaysActiveWorkout,
@@ -27,6 +29,11 @@ import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems 
 import { COACH_TOOL_DECLARATIONS, executeCoachToolCall } from '../../services/coachTools';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
 import { swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta } from '../knowledgeGraph';
+import { detectCoachInterventions } from '../../services/coachInterventions';
+import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
+import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
+import { localDateString } from '../../utils/date';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -303,6 +310,116 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(
     Boolean(coachEx) && weights(coachEx) === weights(sheet.replacement),
     `Coach swap and sheet swap give the same starting weights for ${swapTo.name} (coach ${weights(coachEx)}; sheet ${weights(sheet.replacement)})`
+  );
+
+  // 10. Knowledge graph (stage 4): built from data, order-independent, fresh, and never alarmist.
+  const kgFor = (w = envWorkouts, b = bio, p: UserProfile = SAMPLE_DEMO_PROFILE) => {
+    clearKnowledgeGraphCache();
+    return buildAthleteKnowledgeGraph(w, b, SEED_EXERCISES, p, {});
+  };
+  const forward = kgFor();
+  const reversed = kgFor([...envWorkouts].reverse());
+  assert(
+    JSON.stringify(forward.joints.map((j) => j.topContributors)) === JSON.stringify(reversed.joints.map((j) => j.topContributors)),
+    'Reordering the same workouts gives the same joint contributors'
+  );
+  const shoulder = forward.joints.find((j) => j.joint === 'Shoulder Capsule')!;
+  const contributorLoad = (name: string) =>
+    forward.links.filter((l) => l.relation === 'INVOLVES' && l.to === 'Shoulder Capsule' && l.fromLabel === name).reduce((a, l) => a + (l.amount ?? 0), 0);
+  const allShoulder = [...new Set(forward.links.filter((l) => l.relation === 'INVOLVES' && l.to === 'Shoulder Capsule').map((l) => l.fromLabel))];
+  assert(
+    shoulder.topContributors.every((n) => allShoulder.every((o) => shoulder.topContributors.includes(o) || contributorLoad(o) <= contributorLoad(n))),
+    `Joint contributors are the biggest loaders (${shoulder.topContributors.join(', ')})`
+  );
+  const interventions = detectCoachInterventions({
+    profile: { ...SAMPLE_DEMO_PROFILE, athleteMemories: [] },
+    activeWorkout: createTodaysActiveWorkout(),
+    workouts: envWorkouts,
+    biometrics: bio,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    readinessState: 'Normal',
+    weeklyVolume: {},
+    knowledgeGraph: forward,
+  } as any);
+  assert(
+    !interventions.some((i) => i.kind === 'contraindication_conflict'),
+    `With no saved injury, joint-load estimates never produce a "Safety fit" swap (got ${interventions.filter((i) => i.kind === 'contraindication_conflict').length})`
+  );
+  const fresh = kgFor([], [], NEW_USER_PROFILE);
+  assert(
+    fresh.insights.every((i) => !['pkg-insight-1', 'pkg-insight-2', 'pkg-insight-3'].includes(i.id)) &&
+      fresh.nodes.every((n) => n.category !== 'muscle') &&
+      fresh.edges.length === 0 &&
+      fresh.nodes.find((n) => n.id === 'node-athlete')?.metrics.Recovery === '—',
+    `A new athlete gets no training insights, no muscle nodes, no edges and no made-up recovery (insights: ${fresh.insights.map((i) => i.id).join(', ') || 'none'})`
+  );
+  const nodeIds = new Set(forward.nodes.map((n) => n.id));
+  assert(
+    forward.links.length > 0 && forward.edges.every((e) => nodeIds.has(e.source) && nodeIds.has(e.target)),
+    `Graph edges come from ${forward.links.length} logged links and join real nodes`
+  );
+  const old = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+  const staleOnly = kgFor([], [{ ...bio[bio.length - 1], date: localDateString(old), recoveryScore: 88, strain: 9 }]);
+  assert(
+    staleOnly.recoveryEfficiencyScore === 0 && !staleOnly.insights.some((i) => i.id === 'pkg-insight-whoop-strain'),
+    'A 90-day-old recovery reading never describes today'
+  );
+  const wristCurl = SEED_EXERCISES.find((d) => /wrist curl/i.test(d.name));
+  const curls = SEED_EXERCISES.filter((d) => d.primaryMuscle === 'Biceps' && /curl/i.test(d.name));
+  assert(
+    Boolean(wristCurl) &&
+      !getExerciseBiomechanicalMeta(wristCurl!).primaryJoints.includes('Shoulder Capsule') &&
+      curls.every((d) => !getExerciseBiomechanicalMeta(d).primaryJoints.includes('Shoulder Capsule')),
+    `Curls and wrist curls add nothing to shoulder load (${curls.length} curls checked)`
+  );
+  clearKnowledgeGraphCache();
+  const before = buildAthleteKnowledgeGraph(envWorkouts, bio, SEED_EXERCISES, SAMPLE_DEMO_PROFILE, {});
+  const renamed = buildAthleteKnowledgeGraph(envWorkouts, bio, SEED_EXERCISES, { ...SAMPLE_DEMO_PROFILE, name: 'Zed' }, {});
+  const sleepScore = buildAthleteKnowledgeGraph(
+    envWorkouts,
+    bio.map((b, i) => (i === bio.length - 1 ? { ...b, sleepPerformance: 61 } : b)),
+    SEED_EXERCISES,
+    { ...SAMPLE_DEMO_PROFILE, name: 'Zed' },
+    {}
+  );
+  assert(
+    before.nodes[0].label !== renamed.nodes[0].label && sleepScore.whoopSummary.sleepPerformance === 61,
+    'Any change to the athlete or a reading refreshes the graph (no stale cache)'
+  );
+  const noPainWorkouts = envWorkouts.map((w, i) =>
+    i === envWorkouts.length - 1 ? { ...w, exercises: w.exercises.map((e, j) => (j === 0 ? { ...e, athleteNotes: 'No pain today, felt great' } : e)) } : w
+  );
+  const noPainKg = kgFor(noPainWorkouts);
+  assert(
+    !noPainKg.exerciseNotesHistory.some((n) => n.category === 'pain_discomfort') &&
+      !deriveContraindicationEdges([], SEED_EXERCISES, noPainKg).some((e) => e.relation === 'REPORTED_PAIN'),
+    '"No pain today" creates no pain note and no pain link'
+  );
+
+  // 11. Multi-turn: "swap it" resolves to the exercise the conversation is about.
+  const focusDay = createTodaysActiveWorkout();
+  const first = focusDay.exercises[0];
+  const turnArgs = {
+    profile: SAMPLE_DEMO_PROFILE,
+    activeWorkout: focusDay,
+    workouts: envWorkouts,
+    biometrics: bio,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    readinessState: 'Normal' as const,
+  };
+  const turn1 = await processAssistantMessage({ ...turnArgs, userMessage: `Tell me about ${first.name} today`, threadMemory: createEmptyThreadMemory() });
+  const turn2 = await processAssistantMessage({ ...turnArgs, userMessage: 'swap it for something else', threadMemory: turn1.updatedThreadMemory });
+  assert(
+    turn1.updatedThreadMemory?.focusedExerciseId === first.exerciseId &&
+      turn2.message.mutationStatus === 'success' &&
+      !turn2.updatedWorkout?.exercises.some((e) => e.exerciseId === first.exerciseId && e.sets.some((st) => !st.completed)),
+    `"swap it" after discussing ${first.name} swaps ${first.name} (status ${turn2.message.mutationStatus}: ${turn2.message.text.slice(0, 80)})`
+  );
+  assert(
+    resolveExerciseReference('is it normal to be sore?', turn1.updatedThreadMemory, () => false) === 'is it normal to be sore?',
+    'A general "it" ("is it normal to be sore?") is left alone'
   );
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.

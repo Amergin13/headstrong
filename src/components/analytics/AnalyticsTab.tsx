@@ -1178,7 +1178,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               stats={[
                 {
                   label: 'Recovery',
-                  value: knowledgeGraph.recoveryEfficiencyScore > 0 ? `${knowledgeGraph.recoveryEfficiencyScore}` : 'Ready',
+                  value: knowledgeGraph.recoveryEfficiencyScore > 0 ? `${knowledgeGraph.recoveryEfficiencyScore}` : '—',
                   unit: knowledgeGraph.recoveryEfficiencyScore > 0 ? '/100' : undefined,
                 },
                 {

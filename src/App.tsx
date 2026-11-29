@@ -43,7 +43,7 @@ import {
 } from './services/workoutHistoryEdits';
 import { resetFlashLiteConversation } from './services/geminiFlashLite';
 import { resetOnDeviceConversation } from './services/onDeviceModel';
-import { calculateDailyReadiness } from './engine/readiness';
+import { calculateDailyReadiness, currentRecoveryLog } from './engine/readiness';
 import { getLatestBodyweightEma } from './engine/ema';
 import { snapLoadKg } from './utils/units';
 import { computeTrainingStreak, evaluateSessionRecovery } from './engine/recovery';
@@ -331,7 +331,17 @@ export const App: React.FC = () => {
 
   const activeWearable = getActiveWearableProvider(profile);
 
-  const readiness = calculateDailyReadiness(latestBiometrics, biometrics, activeWearable);
+  // Today's readiness only uses a reading from today or yesterday (engine/readiness.ts).
+  const recoveryLog: BiometricLog = currentRecoveryLog(biometrics) ?? {
+    date: localDateString(),
+    bodyweightKg: 0,
+    hrvRmssd: 0,
+    restingHr: 0,
+    sleepHours: 0,
+    steps: 0,
+    activeZoneMinutes: 0,
+  };
+  const readiness = calculateDailyReadiness(recoveryLog, biometrics, activeWearable);
   // Everyone is on a 6-week plan: the starter plan for their goal, or the muscle plan on the owner's account.
   const activePlan = resolveActivePlan(profile);
   useDialogKeyboard();

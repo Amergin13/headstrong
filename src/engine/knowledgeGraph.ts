@@ -21,8 +21,10 @@ import { AthleteGoal, buildAthleteGoals } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
 import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
-import { calculateDailyReadiness, displayRecoveryScore } from './readiness';
+import { calculateDailyReadiness, currentRecoveryLog, displayRecoveryScore } from './readiness';
 import { reportsPainOrDiscomfort } from './safetySignals';
+import { calculateWeeklyMuscleVolume } from '../services/storage';
+import { bestSessionE1rmKg } from './e1rm';
 import {
   BODY_MEASUREMENT_SITES,
   RENPHO_SCALE_METRICS,
@@ -76,7 +78,6 @@ export interface CausalInsight {
   id: string;
   category: 'Biomechanical' | 'Autonomic' | 'Hypertrophy' | 'Joint Health';
   title: string;
-  confidence: number; // e.g. 94%
   impactMetric: string;
   narrative: string;
   actionableStep: string;
@@ -186,9 +187,34 @@ export interface ExerciseNoteEntry {
   topReps?: number;
 }
 
+/**
+ * One relationship observed in the athlete's own data, with its evidence: an exercise trained a
+ * muscle or involved a joint on a date, or a note was written about an exercise.
+ */
+export interface KgLink {
+  /** Exercise id (or, for NOTED, the workout id the note belongs to). */
+  from: string;
+  fromLabel: string;
+  relation: 'TRAINS' | 'INVOLVES' | 'NOTED';
+  /** Muscle volume key, joint name, or exercise id. */
+  to: string;
+  toLabel: string;
+  /** Hard sets (TRAINS), joint-load points added to the joint's weekly score (INVOLVES); undefined for notes. */
+  amount?: number;
+  date: string;
+  /** logged: the athlete's own record; inferred: library joint/muscle data not yet reviewed. */
+  source: 'logged' | 'inferred';
+  /** For NOTED links: the note's category. */
+  noteCategory?: ExerciseNoteCategory;
+}
+
 export interface AthleteKnowledgeGraph {
+  /** Nodes for the objects present in the athlete's data this week (athlete, muscles, joints, exercises). */
   nodes: KgNode[];
+  /** Edges built from `links` (one per distinct relationship, weighted by evidence). */
   edges: KgEdge[];
+  /** Every relationship observed in the athlete's data, with dates and amounts. */
+  links: KgLink[];
   joints: JointStrainProfile[];
   muscleProfiles: MuscleAdaptationProfile[];
   /**
@@ -1943,7 +1969,17 @@ export function getExerciseBiomechanicalMeta(ex: ExerciseDefinition): {
   }
 
   // Articular Joint mapping
+  // Inferred, not reviewed (OBJECT_MODEL Exercise.joints): declare primaryJoints on an exercise to override.
   let primaryJoints: JointType[] = ex.primaryJoints || [];
+  const isArmIsolation =
+    isIsolation &&
+    (ex.primaryMuscle === 'Biceps' ||
+      ex.primaryMuscle === 'Triceps' ||
+      /curl(?!.*leg)|wrist|forearm|kickback|tricep.*extension|overhead.*extension/.test(name));
+  if (primaryJoints.length === 0 && isArmIsolation && !/leg[\s-]?curl|nordic/.test(id + ' ' + name)) {
+    // Curls and triceps isolation load the elbow, not the shoulder capsule.
+    primaryJoints = ['Elbow Tendons'];
+  }
   if (primaryJoints.length === 0) {
     if (ex.pillar === 'Horizontal Push' || ex.pillar === 'Vertical Push') {
       primaryJoints = id.includes('lateral') || id.includes('fly')
@@ -2033,55 +2069,49 @@ function lruSet<V>(cache: Map<string, V>, key: string, value: V): void {
   }
 }
 
+// Fingerprints hash every field, so any change to a reading, workout or setting rebuilds the graph
+// (hand-picked field lists went stale whenever a new field was added).
 function biometricsFingerprint(biometrics: BiometricLog[]): string {
-  const parts: string[] = [String(biometrics.length)];
-  for (const b of biometrics) {
-    parts.push(
-      `${b.date}:${b.bodyweightKg ?? ''}:${b.bodyFatPct ?? ''}:${b.fatFreeMassKg ?? ''}:${b.muscleMassKg ?? ''}:${b.waistCm ?? ''}:${b.hipsCm ?? ''}:${b.chestCm ?? ''}:${b.bicepLeftCm ?? ''}:${b.bicepRightCm ?? ''}:${b.thighLeftCm ?? ''}:${b.thighRightCm ?? ''}:${b.calfLeftCm ?? ''}:${b.calfRightCm ?? ''}:${b.hrvRmssd ?? ''}:${b.restingHr ?? ''}:${b.sleepHours ?? ''}:${b.steps ?? ''}:${b.recoveryScore ?? ''}:${b.strain ?? ''}:${b.workoutStrain ?? ''}:${b.heightCm ?? ''}:${b.source ?? ''}`
-    );
-  }
-  return hashKeyStr(parts.join('|'));
+  return hashKeyStr(JSON.stringify(biometrics));
 }
 
 function workoutsFingerprint(workouts: WorkoutSession[]): string {
-  const parts: string[] = [String(workouts.length)];
-  for (const w of workouts) {
-    const exSig = w.exercises
-      .map((ex) => {
-        const setsSig = ex.sets
-          .map(
-            (s) =>
-              `${s.completed ? 1 : 0}:${setWeightKg(s)}:${s.actualReps ?? s.targetReps ?? 0}:${s.actualRir ?? s.targetRir ?? ''}:${s.actualDurationSeconds ?? ''}:${s.setType ?? ''}`
-          )
-          .join(',');
-        return `${ex.exerciseId}[${setsSig}]${ex.athleteNotes ? `~${ex.athleteNotes}` : ''}`;
-      })
-      .join(';');
-    parts.push(`${w.id}:${w.date}:${w.completed ? 1 : 0}:${w.completedAt ?? ''}:${w.programWorkoutNumber ?? ''}:${w.planId ?? ''}:${exSig}`);
-  }
-  return hashKeyStr(parts.join('|'));
+  return hashKeyStr(JSON.stringify(workouts));
 }
 
+/** Profile fields that never affect the graph (display choices, sign-in tokens, sync timestamps). */
+const PROFILE_FIELDS_NOT_IN_GRAPH = new Set<string>([
+  'progressWidgets',
+  'workoutDisplay',
+  'telemetryOptOut',
+  'fitbitAccessToken',
+  'fitbitRefreshToken',
+  'fitbitTokenExpiresAt',
+  'whoopAccessToken',
+  'whoopRefreshToken',
+  'whoopTokenExpiresAt',
+  'stravaAccessToken',
+  'stravaRefreshToken',
+  'stravaTokenExpiresAt',
+  'healthConnectLastSync',
+  'lastLoginAt',
+  'avatarUrl',
+  'cloudBackup',
+]);
+
 function profileDomainFingerprint(profile: UserProfile): string {
-  return hashKeyStr(
-    JSON.stringify({
-      g: profile.gender,
-      a: profile.age,
-      ae: profile.ageEntered,
-      gp: profile.goalPhase,
-      pt: profile.programType,
-      wu: profile.weightUnit,
-      mh: profile.measuredHeightCm,
-      h: profile.heightCm,
-      ws: profile.wearableSource,
-      wc: profile.whoopConnected,
-      gs: profile.goalSettings,
-      po: profile.programOverrides,
-      di: profile.dismissedInterventions,
-      ha: profile.habitAnchor,
-      em: profile.email,
-    })
-  );
+  // Every other field counts, so a new profile field can never leave the graph stale.
+  return hashKeyStr(JSON.stringify(profile, (key, value) => (PROFILE_FIELDS_NOT_IN_GRAPH.has(key) ? undefined : value)));
+}
+
+const catalogHashes = new WeakMap<ExerciseDefinition[], string>();
+function catalogFingerprint(catalog: ExerciseDefinition[]): string {
+  let h = catalogHashes.get(catalog);
+  if (!h) {
+    h = hashKeyStr(JSON.stringify(catalog));
+    catalogHashes.set(catalog, h);
+  }
+  return h;
 }
 
 export function getKnowledgeGraphCacheStats() {
@@ -2417,17 +2447,22 @@ export function buildAthleteKnowledgeGraph(
   biometrics: BiometricLog[],
   exerciseCatalog: ExerciseDefinition[],
   profile: UserProfile,
-  weeklyVolume: Record<string, number> = {},
+  weeklyVolumeInput: Record<string, number> = {},
   /** Active days (rides, runs…), which count toward the weekly sessions goal. */
   activities: ActivityLog[] = []
 ): AthleteKnowledgeGraph {
+  // Weekly sets always come from the one volume engine; callers that pass nothing get real numbers.
+  const weeklyVolume =
+    Object.keys(weeklyVolumeInput).length > 0 || workouts.length === 0
+      ? weeklyVolumeInput
+      : (calculateWeeklyMuscleVolume(workouts, exerciseCatalog) as unknown as Record<string, number>);
   const cacheDayKey = localDateString();
   const volSig = Object.keys(weeklyVolume)
     .sort()
     .map((k) => `${k}:${weeklyVolume[k]}`)
     .join(',');
   const actSig = activities.map((a) => `${a.id}:${a.date}:${a.minutes ?? 0}`).join(',');
-  const catSig = `${exerciseCatalog.length}:${exerciseCatalog[0]?.id ?? ''}:${exerciseCatalog[exerciseCatalog.length - 1]?.id ?? ''}`;
+  const catSig = catalogFingerprint(exerciseCatalog);
   const kgCacheKey = `${cacheDayKey}|${workoutsFingerprint(workouts)}|${biometricsFingerprint(biometrics)}|${catSig}|${profileDomainFingerprint(profile)}|${volSig}|${hashKeyStr(actSig)}`;
   const cachedKg = lruGet(athleteKgCache, kgCacheKey);
   if (cachedKg) {
@@ -2449,13 +2484,15 @@ export function buildAthleteKnowledgeGraph(
   const recentWorkouts = workouts.filter((w) => w.date >= weekStartStr);
 
   // 1. Compute Joint Strain & Systemic Axial Load
-  const jointRawStrain: Record<JointType, { strain: number; contributors: Set<string> }> = {
-    'Shoulder Capsule': { strain: 0, contributors: new Set() },
-    'Elbow Tendons': { strain: 0, contributors: new Set() },
-    'Lumbar Spine': { strain: 0, contributors: new Set() },
-    'Knee / Patellar': { strain: 0, contributors: new Set() },
-    'Ankle / Achilles': { strain: 0, contributors: new Set() },
+  const jointRawStrain: Record<JointType, { strain: number; contributors: Map<string, number> }> = {
+    'Shoulder Capsule': { strain: 0, contributors: new Map() },
+    'Elbow Tendons': { strain: 0, contributors: new Map() },
+    'Lumbar Spine': { strain: 0, contributors: new Map() },
+    'Knee / Patellar': { strain: 0, contributors: new Map() },
+    'Ankle / Achilles': { strain: 0, contributors: new Map() },
   };
+  const jointLinks: KgLink[] = [];
+  const muscleLinks: KgLink[] = [];
 
   let totalWeeklyAxialUnits = 0;
   let totalHardSetsWeek = 0;
@@ -2505,7 +2542,8 @@ export function buildAthleteKnowledgeGraph(
       for (const j of meta.primaryJoints) {
         const jointIncrement = weightedJointSets * (meta.isIsolation ? 2.4 : 4.2);
         jointRawStrain[j].strain += jointIncrement;
-        jointRawStrain[j].contributors.add(ex.name);
+        jointRawStrain[j].contributors.set(ex.name, (jointRawStrain[j].contributors.get(ex.name) ?? 0) + jointIncrement);
+        jointLinks.push({ from: ex.exerciseId, fromLabel: ex.name, relation: 'INVOLVES', to: j, toLabel: j, amount: jointIncrement, date: w.date, source: 'inferred' });
       }
 
       // Attribute lengthened profile to muscle key
@@ -2515,6 +2553,7 @@ export function buildAthleteKnowledgeGraph(
         muscleLengthenedSets[mKey] = { lengthened: 0, total: 0, sfrSum: 0 };
       }
       muscleLengthenedSets[mKey].total += hardSets;
+      muscleLinks.push({ from: ex.exerciseId, fromLabel: ex.name, relation: 'TRAINS', to: mKey, toLabel: HYPERTROPHY_VOLUME_LANDMARKS[mKey]?.displayName ?? mKey, amount: hardSets, date: w.date, source: 'logged' });
       muscleLengthenedSets[mKey].sfrSum += hardSets * meta.sfrScore;
       if (meta.resistanceProfile === 'lengthened') {
         muscleLengthenedSets[mKey].lengthened += hardSets;
@@ -2533,7 +2572,11 @@ export function buildAthleteKnowledgeGraph(
         ? 'Moderate Load'
         : 'Optimal';
 
-    const topContributors = Array.from(raw.contributors).slice(0, 3);
+    // The exercises that loaded the joint most, not the first ones seen.
+    const topContributors = [...raw.contributors.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+      .map(([name]) => name);
 
     let biomechanicalAdvice = 'Joint load is well within a healthy, comfortable range this week.';
     if (joint === 'Shoulder Capsule' && strainScore >= 45) {
@@ -2565,40 +2608,27 @@ export function buildAthleteKnowledgeGraph(
   // 2. Calculate 6-Week E1RM Velocity per Movement / Muscle
   const sortedWorkouts = [...workouts].filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
   const bwEmaAt = buildBodyweightEmaLookup(biometrics);
-  const firstHalf = sortedWorkouts.slice(0, Math.max(1, Math.floor(sortedWorkouts.length / 2)));
-  const secondHalf = sortedWorkouts.slice(Math.floor(sortedWorkouts.length / 2));
 
-  const getAvgE1rmForPillar = (subset: WorkoutSession[], pillar: string): number => {
-    let best = 0;
-    for (const w of subset) {
+  const sixWeeksAgo = localDateString(new Date(now.getTime() - 42 * 24 * 60 * 60 * 1000));
+  const strengthChangePctForMuscle = (muscleKey: string): number => {
+    const byExercise = new Map<string, number[]>();
+    for (const w of sortedWorkouts) {
+      if (w.date < sixWeeksAgo) continue;
       const sessionBw = bwEmaAt(w.date, 0);
       for (const ex of w.exercises) {
-        if (ex.pillar === pillar) {
-          for (const s of ex.sets) {
-            if (s.completed && s.actualReps) {
-              const extLoad = setWeightKg(s);
-              // Never fabricate bodyweight if no weigh-in has been recorded.
-              if ((ex.isWeightedCalisthenic || ex.equipment === 'bodyweight') && extLoad === 0 && sessionBw <= 0) {
-                continue;
-              }
-              const e1rm = calculateE1RM(
-                extLoad,
-                s.actualReps,
-                s.actualRir ?? 2,
-                ex.equipment,
-                ex.isRdl,
-                ex.isWeightedCalisthenic,
-                sessionBw,
-                ex.exerciseId,
-                ex.pillar
-              );
-              if (e1rm > best) best = e1rm;
-            }
-          }
-        }
+        const def = exMap.get(ex.exerciseId);
+        if (!def || MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] !== muscleKey) continue;
+        // Never fabricate bodyweight: bodyweight lifts only count once a weigh-in exists.
+        if ((ex.isWeightedCalisthenic || ex.equipment === 'bodyweight') && sessionBw <= 0) continue;
+        const best = bestSessionE1rmKg(ex, sessionBw);
+        if (best > 0) byExercise.set(ex.exerciseId, [...(byExercise.get(ex.exerciseId) ?? []), best]);
       }
     }
-    return best;
+    const changes = [...byExercise.values()]
+      .filter((series) => series.length >= 2)
+      .map((series) => (series[series.length - 1] - series[0]) / series[0]);
+    if (changes.length === 0) return 0;
+    return Math.round((changes.reduce((a, c) => a + c, 0) / changes.length) * 1000) / 10;
   };
 
   // 3. Build Muscle Adaptation Profiles with Personalized Landmarks across all 12 tracked muscles
@@ -2631,23 +2661,9 @@ export function buildAthleteKnowledgeGraph(
     const personalMin = Math.round(lm.mavMin * phaseModifier);
     const personalMax = Math.round(lm.mavMax * phaseModifier);
 
-    // Map muscle to pillar for velocity estimation
-    const pillarForMuscle =
-      mKey === 'Chest' || mKey === 'Triceps'
-        ? 'Horizontal Push'
-        : mKey === 'Back' || mKey === 'Biceps' || mKey === 'RearDelts'
-        ? 'Vertical Pull'
-        : mKey === 'Quads' || mKey === 'Calves' || mKey === 'Core'
-        ? 'Squat'
-        : mKey === 'Hamstrings' || mKey === 'Glutes'
-        ? 'Hinge'
-        : 'Vertical Push';
-
-    // Strength change between the first and second half of the athlete's history; 0 = not enough data.
-    const earlyBest = sortedWorkouts.length >= 2 ? getAvgE1rmForPillar(firstHalf, pillarForMuscle) : 0;
-    const lateBest = sortedWorkouts.length >= 2 ? getAvgE1rmForPillar(secondHalf, pillarForMuscle) : 0;
-    const e1rmVelocityPct =
-      earlyBest > 0 && lateBest > 0 ? Math.round(((lateBest - earlyBest) / earlyBest) * 1000) / 10 : 0;
+    // Strength change over the last 6 weeks for the exercises that train this muscle: each exercise's
+    // first and latest best estimated max, averaged. 0 = fewer than two sessions of any such exercise.
+    const e1rmVelocityPct = strengthChangePctForMuscle(mKey);
 
     let recommendation =
       e1rmVelocityPct > 0
@@ -2706,7 +2722,8 @@ export function buildAthleteKnowledgeGraph(
     recentWhoopStrain.length > 0
       ? Math.round((recentWhoopStrain.reduce((a, b) => a + b, 0) / recentWhoopStrain.length) * 10) / 10
       : latestBio?.workoutStrain || latestBio?.strain;
-  const latestRecoveryScore = latestBio?.recoveryScore;
+  // Only today's (or last night's) Whoop recovery describes today.
+  const latestRecoveryScore = currentRecoveryLog(biometrics)?.recoveryScore;
 
   // Map daily steps telemetry chronologically.
   const todayStr = localDateString();
@@ -2836,19 +2853,21 @@ export function buildAthleteKnowledgeGraph(
   const lengthenedStimulusRatio =
     totalHardSetsWeek > 0 ? Math.round((lengthenedSetsCount / totalHardSetsWeek) * 100) : 0;
   // The same score as the recovery card (0 = nothing measured today).
-  const recoveryEfficiencyScore = latestBio
-    ? displayRecoveryScore(calculateDailyReadiness(latestBio, biometrics, profile.wearableSource), latestBio) ?? 0
+  const freshBio = currentRecoveryLog(biometrics);
+  const recoveryEfficiencyScore = freshBio
+    ? displayRecoveryScore(calculateDailyReadiness(freshBio, biometrics, profile.wearableSource), freshBio) ?? 0
     : 0;
 
   // 6. Generate Plain-English Coaching Insights
   const highestStrainJoint = [...joints].sort((a, b) => b.strainScore - a.strainScore)[0];
   const fastestMuscle = [...muscleProfiles].sort((a, b) => b.e1rmVelocityPct - a.e1rmVelocityPct)[0];
+  // Only a fast-recovering muscle that is actually below its weekly range, in a week with training.
   const underVolumeHighResponder =
-    muscleProfiles.find(
-      (m) =>
-        (m.muscleKey === 'SideDelts' || m.muscleKey === 'Calves') &&
-        m.weeklySets < m.personalizedMav[1] - 2
-    ) || muscleProfiles[0];
+    totalHardSetsWeek > 0
+      ? muscleProfiles.find(
+          (m) => (m.muscleKey === 'SideDelts' || m.muscleKey === 'Calves') && m.weeklySets < m.personalizedMav[0]
+        )
+      : undefined;
 
   const insights: CausalInsight[] = [];
 
@@ -2865,7 +2884,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-whoop-strain',
       category: 'Autonomic',
       title: 'Recovery and Workout Strain',
-      confidence: 97,
       impactMetric: `${recVal}% Recovery • ${strainVal} Strain`,
       narrative: isGreen
         ? `Your recovery is ${recVal}% (green) after ${strainVal} workout strain. You're well recovered, so it's a good day to push for more reps or weight.`
@@ -2880,21 +2898,20 @@ export function buildAthleteKnowledgeGraph(
     });
   }
 
-  insights.push(
+  if (underVolumeHighResponder) insights.push(
     {
       id: 'pkg-insight-1',
       category: 'Hypertrophy',
       title: `${underVolumeHighResponder.displayName} Can Handle More Sets`,
-      confidence: 96,
       impactMetric: `Fast Recovery`,
       narrative: `${underVolumeHighResponder.displayName} recover in about 24 hours and put zero strain on your lower back. You are at ${underVolumeHighResponder.weeklySets} sets this week (target range: ${underVolumeHighResponder.personalizedMav[0]}–${underVolumeHighResponder.personalizedMav[1]} sets).`,
       actionableStep: `Add 1–2 extra sets of ${underVolumeHighResponder.displayName} at the end of your workout for faster growth.`,
-    },
+    });
+  insights.push(
     {
       id: 'pkg-insight-2',
       category: 'Biomechanical',
       title: `Full-Stretch Exercises (${lengthenedStimulusRatio}% of Sets)`,
-      confidence: 93,
       impactMetric: `${lengthenedStimulusRatio}% Full Stretch`,
       narrative: `Out of your weekly sets, ${lengthenedStimulusRatio}% work the muscle in a deep stretch (like Romanian Deadlifts, Incline Dumbbell Press, and Calf Raises), which is proven to build muscle faster.`,
       actionableStep:
@@ -2902,11 +2919,12 @@ export function buildAthleteKnowledgeGraph(
           ? `Great exercise mix—keep controlling the lowering phase for 2 seconds on every rep.`
           : `Include more full-stretch movements like Incline Dumbbell Press or Seated Leg Curls.`,
     },
+  );
+  if (highestStrainJoint.strainScore > 0) insights.push(
     {
       id: 'pkg-insight-3',
       category: 'Joint Health',
       title: `${highestStrainJoint.joint} Check (${highestStrainJoint.strainScore}/100)`,
-      confidence: 91,
       impactMetric: highestStrainJoint.status,
       narrative: `Most of the load on your ${highestStrainJoint.joint.toLowerCase()} this week came from ${highestStrainJoint.topContributors.join(', ')}.`,
       actionableStep: highestStrainJoint.biomechanicalAdvice,
@@ -2917,7 +2935,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-4',
       category: 'Autonomic',
       title: `Your sleep: ${avgSleep}h a night`,
-      confidence: 80,
       impactMetric: avgSleep >= 7 ? 'On track' : 'Below 7 hours',
       narrative: `Over your last ${sleepDays.length} nights with watch data you averaged ${avgSleep} hours of sleep. Most lifters recover best with 7–9 hours.`,
       actionableStep:
@@ -2950,7 +2967,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-body-composition',
       category: 'Hypertrophy',
       title: 'Body Composition & Tape Trends',
-      confidence: 95,
       impactMetric:
         bfTrend?.latest !== undefined
           ? `${bfTrend.latest}% BF${ffmTrend?.latest ? ` • ${bodyFmt.weight(ffmTrend.latest)} FFM` : ''}`
@@ -2974,7 +2990,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-travel-bw',
       category: 'Hypertrophy',
       title: 'Bodyweight Mechanical Tension Progression',
-      confidence: 94,
       impactMetric: 'Effective Tension',
       narrative:
         'Without gym weights, muscles still grow from higher rep targets (up to 30 reps, stopping 1–2 reps short of failure) and slow 3-second lowering, which keeps tension on the muscle at its longest.',
@@ -3087,7 +3102,6 @@ export function buildAthleteKnowledgeGraph(
         entries.length >= 2
           ? `Recurring Note: ${flaggedName}`
           : `Discomfort Note: ${flaggedName}`,
-      confidence: entries.length >= 2 ? 93 : 84,
       impactMetric: `${entries.length} ${entries.length === 1 ? 'note' : 'notes'}`,
       narrative:
         entries.length >= 2
@@ -3105,7 +3119,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-notes-fatigue',
       category: 'Autonomic',
       title: 'Exercise Notes Show Elevated Fatigue',
-      confidence: 88,
       impactMetric: `${fatigueNotes.length} heavy logs`,
       narrative:
         lowRecoveryMatches > 0
@@ -3123,7 +3136,6 @@ export function buildAthleteKnowledgeGraph(
       id: 'pkg-insight-notes-log',
       category: 'Biomechanical',
       title: 'Exercise Notes & Cues Tracked',
-      confidence: 90,
       impactMetric: `${exerciseNotesHistory.length} ${exerciseNotesHistory.length === 1 ? 'note' : 'notes'}`,
       narrative: `Latest on ${latestNote.exerciseName} (${latestNote.date}): "${latestNote.note}" across ${uniqueExCount} ${uniqueExCount === 1 ? 'exercise' : 'exercises'}.`,
       actionableStep:
@@ -3135,23 +3147,42 @@ export function buildAthleteKnowledgeGraph(
   const latestFfm = bodyComposition.scaleTrends.find((t) => t.id === 'fat_free_mass')?.latest;
   const latestWaist = bodyComposition.tapeTrends.find((t) => t.id === 'waist')?.latest;
 
-  // 7. Construct Graph Nodes & Edges for Interactive Visualization
+  // 7. Nodes and edges built from the athlete's own data (no fixed nodes, no fixed weights).
+  const noteLinks: KgLink[] = exerciseNotesHistory.map((n) => ({
+    from: n.workoutId,
+    fromLabel: `Note on ${n.date}`,
+    relation: 'NOTED' as const,
+    to: n.exerciseId,
+    toLabel: n.exerciseName,
+    date: n.date,
+    source: 'logged' as const,
+    noteCategory: n.category,
+  }));
+  const links: KgLink[] = [...muscleLinks, ...jointLinks, ...noteLinks];
+
+  const statusForRange = (sets: number, range: [number, number]): KgNode['status'] =>
+    sets < range[0] ? 'under' : sets > range[1] ? 'elevated' : 'optimal';
+  const statusForJoint = (score: number): KgNode['status'] => (score >= 72 ? 'warning' : score >= 45 ? 'elevated' : 'optimal');
+  const athleteStatus: KgNode['status'] =
+    recoveryEfficiencyScore === 0 ? 'under' : recoveryEfficiencyScore >= 67 ? 'optimal' : recoveryEfficiencyScore >= 34 ? 'elevated' : 'warning';
+
   const nodes: KgNode[] = [
     {
       id: 'node-athlete',
       label: (profile.name || 'You').split(' ')[0] || 'You',
       category: 'athlete',
       score: recoveryEfficiencyScore,
-      status: 'optimal',
-      subtitle: `Week ${profile.mesocycleWeek || 3}`,
+      status: athleteStatus,
+      subtitle: `${activitySummary.completedWorkouts} ${activitySummary.completedWorkouts === 1 ? 'workout' : 'workouts'} logged`,
       metrics: {
-        'Recovery': recoveryEfficiencyScore > 0 ? `${recoveryEfficiencyScore}/100` : 'No watch data',
-        ...(avgWorkoutStrain ? { 'Workout Strain': `${avgWorkoutStrain}` } : { 'Back Load': `${systemicAxialLoadScore}%` }),
-        'Full Stretch': `${lengthenedStimulusRatio}%`,
+        Recovery: recoveryEfficiencyScore > 0 ? `${recoveryEfficiencyScore}/100` : '—',
+        ...(avgWorkoutStrain ? { 'Workout Strain': `${avgWorkoutStrain}` } : {}),
+        'Hard sets (7d)': `${totalHardSetsWeek}`,
+        'Full Stretch': totalHardSetsWeek > 0 ? `${lengthenedStimulusRatio}%` : '—',
         ...(stepsSummary.avg7d !== undefined ? { 'Steps (7d avg)': stepsSummary.avg7d.toLocaleString() } : {}),
         ...(activitySummary.activitiesLast7d > 0 ? { 'Active Days (7d)': `${activitySummary.activitiesLast7d}` } : {}),
       },
-      detailText: `Your overall training balance across 6 weeks of workouts, sleep, daily movement, and weekly set targets.`,
+      detailText: 'Your training, recovery and daily movement, from what you have logged.',
     },
     {
       id: 'node-biometrics',
@@ -3201,126 +3232,87 @@ export function buildAthleteKnowledgeGraph(
         ? `Your 14-day sleep and heart rate recovery trend. It adjusts your daily effort targets.`
         : `Connect a watch to see your sleep and heart rate recovery here.`,
     },
-    {
-      id: 'node-delts-calves',
-      label: 'Shoulders & Calves',
-      category: 'muscle',
-      score: 92,
-      status:
-        (weeklyVolume.SideDelts || 0) >= 16 && (weeklyVolume.Calves || 0) >= 16
-          ? 'optimal'
-          : 'under',
-      subtitle: `${weeklyVolume.SideDelts || 0} / ${weeklyVolume.Calves || 0} sets`,
-      metrics: {
-        'Side Shoulders': `${weeklyVolume.SideDelts || 0} / 16–26 sets`,
-        'Calves': `${weeklyVolume.Calves || 0} / 16–24 sets`,
-        'Recovery Speed': '24 Hours',
-      },
-      detailText: `Fast-recovering muscles that cause zero lower-back fatigue and grow best with 16–26 sets per week.`,
-    },
-    {
-      id: 'node-anterior-chain',
-      label: 'Chest & Quads',
-      category: 'muscle',
-      score: 88,
-      status: 'optimal',
-      subtitle: `${weeklyVolume.Chest || 0} / ${weeklyVolume.Quads || 0} sets`,
-      metrics: {
-        'Chest': `${weeklyVolume.Chest || 0} / 12–18 sets`,
-        'Quads': `${weeklyVolume.Quads || 0} / 12–18 sets`,
-        'Strength Gain': fastestMuscle.e1rmVelocityPct > 0 ? `+${fastestMuscle.e1rmVelocityPct}%` : '—',
-      },
-      detailText: `Pushing and squatting muscles. Best trained with 12–18 quality sets per week and 48–60 hours of rest between heavy sessions.`,
-    },
-    {
-      id: 'node-posterior-chain',
-      label: 'Back & Hams',
-      category: 'muscle',
-      score: 86,
-      status: (weeklyVolume.Hamstrings || 0) > 18 ? 'warning' : 'optimal',
-      subtitle: `${weeklyVolume.Back || 0} / ${weeklyVolume.Hamstrings || 0} sets`,
-      metrics: {
-        'Back & Lats': `${weeklyVolume.Back || 0} / 14–22 sets`,
-        'Hamstrings': `${weeklyVolume.Hamstrings || 0} / 10–16 sets`,
-        'Recovery Speed': '48–72 Hours',
-      },
-      detailText: `Pulling and hinge muscles. Hamstrings take up to 72 hours to recover after heavy deadlifts, so 10–16 sets is the ideal weekly target.`,
-    },
-    {
-      id: 'node-joints',
-      label: 'Joint Health',
-      category: 'joint',
-      score: 100 - Math.round(highestStrainJoint.strainScore * 0.5),
-      status:
-        highestStrainJoint.strainScore >= 72
-          ? 'warning'
-          : highestStrainJoint.strainScore >= 45
-          ? 'elevated'
-          : 'optimal',
-      subtitle: `${highestStrainJoint.joint.split(' ')[0]} ${highestStrainJoint.strainScore}%`,
-      metrics: {
-        'Most Loaded': highestStrainJoint.joint,
-        'Joint Load': `${highestStrainJoint.strainScore}/100`,
-        'Lower Back': `${systemicAxialLoadScore}%`,
-      },
-      detailText: highestStrainJoint.biomechanicalAdvice,
-    },
+    ...muscleProfiles
+      .filter((m) => m.weeklySets > 0)
+      .map((m): KgNode => ({
+        id: `muscle-${m.muscleKey}`,
+        label: m.displayName,
+        category: 'muscle',
+        score: Math.min(100, Math.round((m.weeklySets / Math.max(1, m.personalizedMav[0])) * 100)),
+        status: statusForRange(m.weeklySets, m.personalizedMav),
+        subtitle: `${m.weeklySets} of ${m.personalizedMav[0]}–${m.personalizedMav[1]} sets`,
+        metrics: {
+          'Weekly sets': `${m.weeklySets}`,
+          Target: `${m.personalizedMav[0]}–${m.personalizedMav[1]}`,
+          ...(m.e1rmVelocityPct !== 0 ? { 'Strength (6 wk)': `${m.e1rmVelocityPct > 0 ? '+' : ''}${m.e1rmVelocityPct}%` } : {}),
+        },
+        detailText: m.recommendation,
+      })),
+    ...joints
+      .filter((j) => j.strainScore > 0)
+      .map((j): KgNode => ({
+        id: `joint-${j.joint.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+        label: j.joint,
+        category: 'joint',
+        score: j.strainScore,
+        status: statusForJoint(j.strainScore),
+        subtitle: `${j.strainScore}/100 this week`,
+        metrics: { 'Main exercises': j.topContributors.join(', ') },
+        detailText: j.biomechanicalAdvice,
+      })),
   ];
 
-  const edges: KgEdge[] = [
-    {
-      id: 'e-bio-ath',
-      source: 'node-biometrics',
-      target: 'node-athlete',
-      relation: 'MODULATES_RECOVERY',
-      weight: 0.9,
-      label: 'Daily Recovery Check',
-    },
-    {
-      id: 'e-dc-ath',
-      source: 'node-delts-calves',
-      target: 'node-athlete',
-      relation: 'STIMULATES',
-      weight: 0.85,
-      label: 'Fast Recovery Muscles',
-    },
-    {
-      id: 'e-ant-ath',
-      source: 'node-anterior-chain',
-      target: 'node-athlete',
-      relation: 'DRIVES_ADAPTATION',
-      weight: 0.92,
-      label: 'Squat & Bench Strength',
-    },
-    {
-      id: 'e-post-ath',
-      source: 'node-posterior-chain',
-      target: 'node-athlete',
-      relation: 'DRIVES_ADAPTATION',
-      weight: 0.88,
-      label: 'Pull & Deadlift Strength',
-    },
-    {
-      id: 'e-ant-joint',
-      source: 'node-anterior-chain',
-      target: 'node-joints',
-      relation: 'LOADS_JOINT',
-      weight: 0.65,
-      label: 'Shoulder & Knee Load',
-    },
-    {
-      id: 'e-post-joint',
-      source: 'node-posterior-chain',
-      target: 'node-joints',
-      relation: 'LOADS_JOINT',
-      weight: 0.72,
-      label: 'Lower Back Load',
-    },
-  ];
+  // Edges: one per distinct exercise → muscle / exercise → joint relationship this week, weighted by
+  // its share of that muscle's sets or that joint's load; plus recovery → athlete when measured.
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const aggregate = new Map<string, { source: string; target: string; relation: KgEdge['relation']; amount: number; label: string }>();
+  for (const l of links) {
+    if (l.relation === 'NOTED') continue;
+    const target = l.relation === 'TRAINS' ? `muscle-${l.to}` : `joint-${l.to.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+    if (!nodeIds.has(target)) continue;
+    const key = `${l.from}>${target}`;
+    const prev = aggregate.get(key);
+    aggregate.set(key, {
+      source: `exercise-${l.from}`,
+      target,
+      relation: l.relation === 'TRAINS' ? 'STIMULATES' : 'LOADS_JOINT',
+      amount: (prev?.amount ?? 0) + (l.amount ?? 0),
+      label: l.fromLabel,
+    });
+  }
+  const totals = new Map<string, number>();
+  for (const a of aggregate.values()) totals.set(a.target, (totals.get(a.target) ?? 0) + a.amount);
+  for (const a of aggregate.values()) {
+    if (!nodeIds.has(a.source)) {
+      nodes.push({
+        id: a.source,
+        label: a.label,
+        category: 'pillar',
+        score: 0,
+        status: 'optimal',
+        subtitle: 'Trained this week',
+        metrics: {},
+        detailText: `${a.label}: trained in the last 7 days.`,
+      });
+      nodeIds.add(a.source);
+    }
+  }
+  const edges: KgEdge[] = [...aggregate.values()].map((a) => ({
+    id: `e-${a.source}-${a.target}`,
+    source: a.source,
+    target: a.target,
+    relation: a.relation,
+    weight: Math.max(0.1, Math.min(1, Math.round((a.amount / Math.max(0.0001, totals.get(a.target) ?? 1)) * 100) / 100)),
+    label: a.relation === 'STIMULATES' ? `${Math.round(a.amount * 10) / 10} sets` : `${Math.round(a.amount)} load points`,
+  }));
+  if (recoveryEfficiencyScore > 0) {
+    edges.push({ id: 'e-bio-ath', source: 'node-biometrics', target: 'node-athlete', relation: 'MODULATES_RECOVERY', weight: 1, label: "Today's recovery" });
+  }
 
   const builtGraph: AthleteKnowledgeGraph = {
     nodes,
     edges,
+    links,
     joints,
     muscleProfiles,
     goals: buildAthleteGoals({
@@ -3345,4 +3337,36 @@ export function buildAthleteKnowledgeGraph(
   };
   lruSet(athleteKgCache, kgCacheKey, builtGraph);
   return builtGraph;
+}
+
+/**
+ * Facts the graph holds about one exercise, each backed by logged evidence: which muscles it trained
+ * and which joints it involved this week, and the notes written on it. The coach's context asks this
+ * for the exercise in focus instead of being handed every fact.
+ */
+export function queryExerciseInGraph(
+  kg: AthleteKnowledgeGraph,
+  exerciseId: string,
+  opts: { noteWords?: (category: ExerciseNoteCategory) => string } = {}
+): { name?: string; facts: string[] } {
+  const own = kg.links.filter((l) => (l.relation === 'NOTED' ? l.to === exerciseId : l.from === exerciseId));
+  if (own.length === 0) return { facts: [] };
+  const name = own.find((l) => l.relation !== 'NOTED')?.fromLabel ?? own.find((l) => l.relation === 'NOTED')?.toLabel;
+  const sum = (relation: KgLink['relation']) => {
+    const totals = new Map<string, number>();
+    for (const l of own) if (l.relation === relation) totals.set(l.toLabel, (totals.get(l.toLabel) ?? 0) + (l.amount ?? 0));
+    return [...totals.entries()].map(([label, amount]) => `${label} (${Math.round(amount * 10) / 10})`);
+  };
+  const facts: string[] = [];
+  const trains = sum('TRAINS');
+  if (trains.length) facts.push(`hard sets this week by muscle: ${trains.join(', ')}`);
+  const involves = sum('INVOLVES');
+  if (involves.length) facts.push(`joint load points this week: ${involves.join(', ')}`);
+  const notes = own.filter((l) => l.relation === 'NOTED').sort((a, b) => b.date.localeCompare(a.date));
+  if (notes.length) {
+    const latest = notes[0];
+    const words = latest.noteCategory && opts.noteWords ? opts.noteWords(latest.noteCategory) : 'left a note';
+    facts.push(`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, latest ${latest.date} (${words})`);
+  }
+  return { name, facts };
 }

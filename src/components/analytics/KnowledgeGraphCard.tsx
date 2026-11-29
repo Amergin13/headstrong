@@ -73,7 +73,7 @@ export const KnowledgeGraphCard: React.FC<KnowledgeGraphCardProps> = ({
             Recovery &amp; body insights
           </h2>
           <span className="wk-pill shrink-0">
-            {pkg.recoveryEfficiencyScore > 0 ? `${pkg.recoveryEfficiencyScore}/100` : 'Ready'}
+            {pkg.recoveryEfficiencyScore > 0 ? `${pkg.recoveryEfficiencyScore}/100` : '—'}
           </span>
         </div>
 

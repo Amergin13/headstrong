@@ -15,7 +15,7 @@ import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/kno
 import { buildPlanOverview, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { computeTrainingStreak, getWorkoutCompletedAt } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
-import { detectBodyParts, exerciseStressesBodyPart, reportsPainOrDiscomfort } from '../engine/safetySignals';
+import { detectBodyParts, exerciseStressesBodyPart, needsSafetyReply, reportsPainOrDiscomfort } from '../engine/safetySignals';
 import { calculateSessionTonnage } from '../engine/wci';
 import {
   AthleteMemoryCategory,
@@ -136,7 +136,7 @@ export interface OouxGoal {
 
 export interface AthleteExerciseEdge {
   from: 'Athlete';
-  relation: 'CONTRAINDICATED_WITH' | 'AVOIDS' | 'HIGH_JOINT_STRAIN';
+  relation: 'CONTRAINDICATED_WITH' | 'AVOIDS' | 'HIGH_JOINT_STRAIN' | 'REPORTED_PAIN';
   to_exercise_id: string;
   to_exercise_name: string;
   reason: string;
@@ -449,9 +449,26 @@ export function deriveContraindicationEdges(
           to_exercise_id: def.id,
           to_exercise_name: def.name,
           reason: `${j.joint} load ${j.strainScore}/100 (${j.status})`,
-          severity: j.status === 'High Strain Alert' ? 'avoid' : 'caution',
+          // A load estimate alone never rules an exercise out; only a saved injury does.
+          severity: 'caution',
         });
       }
+    }
+    // Pain the athlete reported in an exercise note in the last 3 weeks: a caution on that exercise.
+    const since = localDateString(new Date(Date.now() - 21 * 24 * 60 * 60 * 1000));
+    for (const n of kg.exerciseNotesHistory ?? []) {
+      if (n.date < since || !needsSafetyReply(n.note)) continue;
+      const key = `REPORTED_PAIN:${n.exerciseId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      edges.push({
+        from: 'Athlete',
+        relation: 'REPORTED_PAIN',
+        to_exercise_id: n.exerciseId,
+        to_exercise_name: n.exerciseName,
+        reason: `Pain noted on ${n.date}`,
+        severity: 'caution',
+      });
     }
   }
 
