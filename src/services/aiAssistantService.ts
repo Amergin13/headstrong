@@ -125,7 +125,7 @@ import {
   promptFlashLiteStructured,
   recordFlashLiteExchange,
 } from './geminiFlashLite';
-import { isDoneWorkingSet, isTimedSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { isDoneWorkingSet, isTimedSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
 
 export { exerciseNamedIn };
 
@@ -1128,8 +1128,7 @@ function buildEstimatedMaxAnswer(
         continue;
       }
       for (const st of ex.sets) {
-        if (!isDoneWorkingSet(st)) continue;
-        if (isTimedSet(st)) continue;
+        if (!isStrengthSet(st)) continue;
         const added = setWeightKg(st);
         const reps = st.actualReps ?? st.targetReps ?? 0;
         if (reps === 1 && added > bestSingleKg) {

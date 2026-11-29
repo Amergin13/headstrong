@@ -13,7 +13,7 @@
  * 3. Outcome: tape measurements for the muscle (arm, chest, thigh, calf, hips, shoulders), when the
  *    athlete has logged them.
  */
-import { calculateE1RM, HARD_SET_MAX_RIR, isTimedExercise } from '../engine/e1rm';
+import { calculateE1RM, HARD_SET_MAX_RIR, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import {
   calculateFractionalVolumeByEquipment,
   classifyTravelBridgeWeeks,
@@ -107,24 +107,6 @@ export interface MuscleProgress {
 }
 
 
-function bestE1rm(ex: WorkoutSession['exercises'][number], bodyweightKg: number): number {
-  return ex.sets
-    .filter((s) => s.completed && isWorking(s) && (s.actualReps ?? 0) > 0 && (s.actualReps ?? 0) <= MAX_STRENGTH_REPS)
-    .reduce((best, s) => {
-      const e = calculateE1RM(
-        setWeightKg(s),
-        s.actualReps ?? 0,
-        s.actualRir ?? s.targetRir ?? 2,
-        ex.equipment,
-        ex.isRdl,
-        ex.isWeightedCalisthenic,
-        bodyweightKg,
-        ex.exerciseId,
-        ex.pillar
-      );
-      return Math.max(best, e);
-    }, 0);
-}
 
 function measurementSeries(key: string, biometrics: BiometricLog[]): MuscleProgress['measurement'] {
   const tape = TAPE[key];
@@ -214,7 +196,7 @@ export function buildMuscleProgress(input: {
           const usesBw =
             ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
           if (usesBw && sessionBw <= 0) continue;
-          const e = bestE1rm(ex, sessionBw);
+          const e = bestSessionE1rmKg(ex, sessionBw, { maxReps: MAX_STRENGTH_REPS });
           if (e <= 0) continue;
           best.set(ex.exerciseId, Math.max(best.get(ex.exerciseId) ?? 0, e));
           lastDate = w.date;

@@ -12,7 +12,7 @@
  * Progress is tracked as the best set's estimated one-rep max per session (RIR-adjusted Epley,
  * the app's E1RM formula). Built only from completed sets.
  */
-import { calculateE1RM, getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
+import { calculateE1RM, getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
@@ -683,23 +683,6 @@ const doneForExercise = (ex: ExerciseSession, s: WorkoutSet) =>
   done(s) || (s.completed && isWorking(s) && isTimedExercise(ex) && durationOf(ex, s) > 0);
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-function bestE1rm(ex: ExerciseSession, bodyweightKg: number): number {
-  return ex.sets.filter(done).reduce((best, s) => {
-    const e = calculateE1RM(
-      weightOf(s),
-      s.actualReps ?? 0,
-      s.actualRir ?? s.targetRir ?? 2,
-      ex.equipment,
-      ex.isRdl,
-      ex.isWeightedCalisthenic,
-      bodyweightKg,
-      ex.exerciseId,
-      ex.pillar,
-      ex.name
-    );
-    return Math.max(best, e);
-  }, 0);
-}
 
 function bestWorkingSet(ex: ExerciseSession): { weightKg: number; reps: number; rir?: number } | null {
   const completed = ex.sets.filter(done);
@@ -739,7 +722,7 @@ function computeAnchorLiftProgress(
     .sort((a, b) => getWorkoutCompletedAt(a.w) - getWorkoutCompletedAt(b.w))
     .slice(-maxSessions);
   const series = anchorPast
-    .map(({ w, ex }) => round1(bestE1rm(ex, bwForDate(w.date))))
+    .map(({ w, ex }) => round1(bestSessionE1rmKg(ex, bwForDate(w.date))))
     .filter((v) => v > 0);
   if (series.length === 0) return undefined;
   const firstE1rmKg = series[0];
@@ -1075,7 +1058,7 @@ export function buildExerciseInsight(
 
   const history = past
     .map(({ w, ex }) => {
-      const e1rm = round1(bestE1rm(ex, bwForDate(w.date)));
+      const e1rm = round1(bestSessionE1rmKg(ex, bwForDate(w.date)));
       return { at: getWorkoutCompletedAt(w), e1rmKg: e1rm, value: e1rm };
     })
     .filter((h) => h.e1rmKg > 0);

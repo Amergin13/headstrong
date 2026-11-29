@@ -40,7 +40,7 @@ import { localDateString } from '../utils/date';
 import { LB_PER_KG } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
-import { isTimedSet, setWeightKg, isDoneWorkingSet, isWorkingSet } from '../engine/sets';
+import { isTimedSet, setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet } from '../engine/sets';
 
 export type CompetitorAppFormat =
   | 'trainheroic'
@@ -1612,13 +1612,7 @@ export function computeImportedExerciseMaxes(
     if (!w.completed) continue;
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
-      const doneWorking = ex.sets.filter(
-        (s) =>
-          s.completed &&
-          isWorkingSet(s) &&
-          !(isTimedSet(s)) &&
-          (s.actualReps ?? s.targetReps ?? 0) > 0
-      );
+      const doneWorking = ex.sets.filter(isStrengthSet);
       if (doneWorking.length === 0) continue;
 
       let entry = byEx.get(ex.exerciseId);
@@ -1649,7 +1643,6 @@ export function computeImportedExerciseMaxes(
       }
 
       for (const s of doneWorking) {
-        if (isTimedSet(s)) continue;
         entry.setsCount++;
         const kg = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;

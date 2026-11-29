@@ -36,7 +36,7 @@ import { formatWeight } from '../utils/units';
 import { buildAthleteGoals } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
-import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, isTimedSet, setWeightKg } from '../engine/sets';
+import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, isTimedSet, setWeightKg, isStrengthSet } from '../engine/sets';
 
 // ============================================================================
 // 1. STRICT OOUX DOMAIN OBJECTS
@@ -759,14 +759,13 @@ function analyzeExerciseHistoryAndStalls(
     const bw = hasRealBw ? emaLookup(w.date, bodyweightEmaKg) : 0;
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
-      const sets = ex.sets.filter(isDoneWorking);
+      const sets = ex.sets.filter(isStrengthSet);
       if (sets.length === 0) continue;
       let topE1rm = 0;
       let topWeight = 0;
       let topReps = 0;
       let session1rm = 0;
       for (const s of sets) {
-        if (isTimedSet(s)) continue;
         const wt = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;
         if (reps === 1 && wt > session1rm) {

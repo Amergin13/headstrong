@@ -1,5 +1,5 @@
 import { EquipmentType, WorkoutSession } from './types';
-import { setWeightKg, isDoneWorkingSet, isWorkingSet } from './sets';
+import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet, SetShape } from './sets';
 
 /** Above this many reps from failure, rep-max equations stop being reliable. */
 export const MAX_E1RM_REPS_FROM_FAILURE = 15;
@@ -1063,4 +1063,46 @@ export function detectLikelyCombinedTwoDumbbellImport(
     exampleWeightKg: Math.round(worst.weightKg * 10) / 10,
     flaggedExerciseCount: flaggedNames.size,
   };
+}
+
+/** The exercise fields the best-set estimate reads (a logged session of one exercise). */
+export interface E1rmSessionShape {
+  exerciseId: string;
+  name?: string;
+  equipment: EquipmentType;
+  pillar?: string;
+  isRdl?: boolean;
+  isWeightedCalisthenic?: boolean;
+  sets: Array<SetShape & { actualRir?: number; targetRir?: number }>;
+}
+
+/**
+ * The best estimated max across one exercise's logged working sets (timed sets never count).
+ * The one rule for "best E1RM this session" on every screen, summary and AI fact.
+ */
+export function bestSessionE1rmKg(
+  ex: E1rmSessionShape,
+  bodyweightKg: number,
+  opts: { maxReps?: number } = {}
+): number {
+  let best = 0;
+  for (const s of ex.sets) {
+    if (!isStrengthSet(s)) continue;
+    const reps = s.actualReps ?? 0;
+    if (opts.maxReps !== undefined && reps > opts.maxReps) continue;
+    const e = calculateE1RM(
+      setWeightKg(s),
+      reps,
+      s.actualRir ?? s.targetRir ?? 2,
+      ex.equipment,
+      ex.isRdl,
+      ex.isWeightedCalisthenic,
+      bodyweightKg,
+      ex.exerciseId,
+      ex.pillar,
+      ex.name
+    );
+    if (e > best) best = e;
+  }
+  return best;
 }

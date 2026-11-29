@@ -419,7 +419,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/sets.ts'],
     additiveRule: 'Read warm-up, done, timed and load status of a set only through sets.ts; never write the checks inline.',
-    ownedSymbols: ['isWorkingSet', 'isDoneWorkingSet', 'isLoggedWorkingSet', 'isTimedSet', 'setWeightKg', 'setRepCount'],
+    ownedSymbols: ['isWorkingSet', 'isDoneWorkingSet', 'isLoggedWorkingSet', 'isTimedSet', 'isStrengthSet', 'setWeightKg', 'setRepCount'],
     retiredSymbols: ['isWorkingDone', 'isCompletedWorkingSet', 'getSetWeightKg'],
     forbiddenPatterns: [
       "\\.isWarmup\\s*&&|!\\s*\\w+\\.isWarmup|\\.isWarmup\\s*\\|\\|\\s*\\w+\\.setType",
@@ -433,7 +433,9 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'E1RM, Equipment Multipliers & Calisthenic Load Scaling',
     kind: 'engine',
     canonicalFiles: ['src/engine/e1rm.ts'],
-    additiveRule: 'Extend calculateE1RM and equipment helpers in src/engine/e1rm.ts; never re-implement E1RM or dumbbell/RDL/assisted math elsewhere.',
+    additiveRule: 'Extend calculateE1RM and equipment helpers in src/engine/e1rm.ts; never re-implement E1RM or dumbbell/RDL/assisted math elsewhere. A session\'s best estimate is bestSessionE1rmKg.',
+    ownedSymbols: ['calculateE1RM', 'bestSessionE1rmKg'],
+    retiredSymbols: ['bestE1rm'],
   },
   {
     id: 'canon-progression-and-swaps',

@@ -45,3 +45,11 @@ export function setWeightKg(s: SetShape): number {
 export function setRepCount(s: SetShape): number {
   return s.actualReps ?? s.targetReps ?? 0;
 }
+
+/**
+ * A set that counts towards strength figures (estimated max, personal bests, imported maxes):
+ * a logged working set that isn't timed. Every max and best-set builder filters with this.
+ */
+export function isStrengthSet(s: SetShape): boolean {
+  return isLoggedWorkingSet(s) && !isTimedSet(s);
+}

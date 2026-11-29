@@ -3,7 +3,7 @@
  * of their program, strength and muscle growth over time. Built only from logged sets and the
  * athlete's knowledge graph; anything not measured is left out rather than estimated.
  */
-import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise } from '../engine/e1rm';
+import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import { calculateSessionTonnage } from '../engine/wci';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
@@ -90,25 +90,6 @@ export interface SessionProgressReport {
 }
 
 
-function bestE1rm(ex: ExerciseSession, bodyweightKg: number): number {
-  let best = 0;
-  for (const s of ex.sets) {
-    if (!isLoggedWorkingSet(s)) continue;
-    const e = calculateE1RM(
-      setWeight(s),
-      s.actualReps ?? 0,
-      s.actualRir ?? s.targetRir ?? 2,
-      ex.equipment,
-      ex.isRdl,
-      ex.isWeightedCalisthenic,
-      bodyweightKg,
-      ex.exerciseId,
-      ex.pillar
-    );
-    if (e > best) best = e;
-  }
-  return best;
-}
 
 function heaviestSet(ex: ExerciseSession): number {
   return ex.sets.filter(isLoggedWorkingSet).reduce((max, s) => Math.max(max, setWeight(s)), 0);
@@ -178,7 +159,7 @@ export function buildSessionProgressReport(input: {
     const isCalisthenic =
       ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
     const bwRatio = isCalisthenic ? getBodyweightLoadRatio(ex.exerciseId, ex.pillar) : 0;
-    const nowE1rm = bestE1rm(ex, sessionBw);
+    const nowE1rm = bestSessionE1rmKg(ex, sessionBw);
     if (history.length === 0) {
       firstTimeExercises.push(ex.name);
       continue;
@@ -186,7 +167,7 @@ export function buildSessionProgressReport(input: {
     // Bodyweight moves can't be compared as total-mass weights without a logged bodyweight.
     const canEstimate = !isCalisthenic || sessionBw > 0;
     if (!canEstimate) continue;
-    const prevE1rm = Math.max(...history.map((h) => bestE1rm(h.ex, bwForDate(h.date))));
+    const prevE1rm = Math.max(...history.map((h) => bestSessionE1rmKg(h.ex, bwForDate(h.date))));
     const prevHeaviest = Math.max(...history.map((h) => heaviestSet(h.ex)));
     const nowHeaviest = heaviestSet(ex);
     const prevReps = Math.max(...history.map((h) => mostReps(h.ex)));
@@ -199,7 +180,7 @@ export function buildSessionProgressReport(input: {
     } else if (!isBodyweightOnlyWithoutCountedBw && nowE1rm > prevE1rm + 0.25) {
       records.push({ exerciseName: ex.name, kind: 'stronger', isBodyweight: isCalisthenic, newKg: nowE1rm, previousKg: prevE1rm });
     }
-    const firstE1rm = bestE1rm(history[0].ex, bwForDate(history[0].date));
+    const firstE1rm = bestSessionE1rmKg(history[0].ex, bwForDate(history[0].date));
     // Count bodyweight calisthenic trends in E1RM whenever bodyweight is logged (never for zero-ratio bands/holds).
     if (!isBodyweightOnlyWithoutCountedBw && firstE1rm > 0 && nowE1rm > 0 && Math.abs(nowE1rm - firstE1rm) / firstE1rm >= 0.005) {
       trends.push({
