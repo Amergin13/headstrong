@@ -1399,10 +1399,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     readinessState: 'Normal',
   });
   assert(
-    /Don't train through shoulder pain/.test(painReply.message.text) &&
-      /physiotherapist|doctor/.test(painReply.message.text) &&
-      !/healthy|comfortable range/i.test(painReply.message.text),
-    'Shoulder pain triggers the safety reply with a swap suggestion and professional referral'
+    /Stop the exercise that's causing your shoulder pain/.test(painReply.message.text) &&
+      /doctor or physiotherapist/.test(painReply.message.text) &&
+      !/doesn't hurt|pain-free|healthy|comfortable range/i.test(painReply.message.text),
+    'Shoulder pain triggers the fixed reply: stop, always see a doctor or physiotherapist, no claim that an alternative is safe'
   );
   const urgentReply = buildSafetyResponse('I feel dizzy and have chest pain');
   assert(Boolean(urgentReply && /emergency/.test(urgentReply)), 'Chest pain or dizziness tells the athlete to stop and seek help');
@@ -5741,7 +5741,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const missed = await ask('i missed a week, what now');
       assert(/nothing to make up/.test(missed) && missed.includes(`${nextNumber} of ${plan.templates.length}`), 'Missed sessions: the plan waits at the same session, nothing to make up');
       const sore = await ask("i'm sore from yesterday");
-      assert(/soreness/i.test(sore) && /normal/.test(sore) && !/Planned Movements/.test(sore), 'Soreness gets a soreness answer with the recovery check');
+      assert(/soreness/i.test(sore) && /common/.test(sore) && /doctor or physiotherapist/.test(sore) && !/isn't damage/.test(sore) && !/Planned Movements/.test(sore), 'Soreness gets a soreness answer with the recovery check, and joint or sharp pain is referred to a doctor or physiotherapist');
       const cardio = await ask('should i do cardio');
       assert(/active day/.test(cardio) && !/Kaushal|Academic Citation/.test(cardio), 'Cardio is answered from the plan, not a science card');
       const how = await ask(`how do i do the ${firstEx.name.toLowerCase()}`);

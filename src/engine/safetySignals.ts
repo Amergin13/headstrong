@@ -7,7 +7,12 @@
  * Safety beats engagement (AGENTS.md rule 4): when unsure, text counts as a signal.
  */
 
-export type SafetyLevel = 'urgent' | 'pain' | 'discomfort' | 'none';
+/**
+ * urgent: warning symptoms (emergency reply). pain: pain or injury reported now. medical: a medical
+ * condition, rehab, medication, surgery or "is it safe to train with…" question. All three get a fixed
+ * reply recommending medical attention; the model never answers them (AGENTS.md rule 4).
+ */
+export type SafetyLevel = 'urgent' | 'pain' | 'medical' | 'discomfort' | 'none';
 
 export type BodyPart = 'shoulder' | 'elbow' | 'wrist' | 'knee' | 'back' | 'hip' | 'neck' | 'chest' | 'ankle';
 
@@ -40,6 +45,24 @@ const PAIN_PATTERN =
 /** Figures of speech that only count as pain when a body part is named ("my back is killing me"). */
 const PAIN_WITH_BODY_PART =
   /\b(killing\s+me|agony|in\s+bits|wrecked|messed\s+up|acting\s+up|playing\s+up|flar(e|es|ed|ing)\s+up|bother(s|ed|ing)\s+me|buckl(ed|ing)|lock(ed|ing)\s+up|gave\s+(out|way)|sharp)\b/i;
+
+/**
+ * Medical conditions and clinical topics: Treise is never a medical practitioner, so these always get
+ * the referral reply, even without pain words ("what exercises are good for tennis elbow?").
+ */
+const MEDICAL_TOPIC_PATTERNS: RegExp[] = [
+  /\b(tennis|golfer'?s?)\s+elbow\b|\bfrozen\s+shoulder\b|\brunner'?s\s+knee\b|\bjumper'?s\s+knee\b|\bshin\s+splints\b|\bplantar\s+fasci\w*/i,
+  /\b(herniat\w*|bulging|slipped|prolapsed)\s+discs?\b|\bdisc\s+(herniation|bulge|prolapse)\b|\bsciatica\b|\bspondylo\w*|\bscoliosis\b|\bstenosis\b/i,
+  /\b(osteo|rheumatoid\s+)?arthritis\b|\bosteoporosis\b|\bgout\b|\bbursitis\b|\bfasciitis\b|\bhernia\b|\bconcussion\b|\bfracture[ds]?\b|\bdislocat\w*|\bsubluxat\w*/i,
+  /\b(acl|mcl|pcl|meniscus|labrum|labral|rotator\s+cuff|achilles)\s+(tear|torn|rupture|repair|reconstruction|surgery|injury|issue|problem)\b|\b(torn|ruptured|repaired)\s+(acl|mcl|pcl|meniscus|labrum|rotator\s+cuff|achilles)\b/i,
+  /\brehab\w*\b|\bphysio(therapy)?\s+(exercises?|program\w*|plan)\b|\bprehab\s+for\s+(my|an?)\s+\w*\s*(injury|tear|condition)\b/i,
+  /\b(surgery|operation|post[\s-]?op|operated\s+on|stitches)\b/i,
+  /\b(medication|meds|painkillers?|ibuprofen|paracetamol|acetaminophen|naproxen|anti[\s-]?inflammator\w*|steroids?\s+(injection|shot)|cortisone|prescri(bed|ption)\s+(medication|meds|drugs|pills|painkillers?|antibiotics))\b/i,
+  /\b(pregnan\w*|postpartum|post[\s-]partum|diastasis)\b/i,
+  /\b(high|low)\s+blood\s+pressure\b|\bhypertension\b|\bdiabet\w*|\basthma\b|\bepilep\w*|\bseizures?\b|\bheart\s+(condition|disease|problem|murmur|surgery)\b|\bpacemaker\b|\bstroke\b/i,
+  /\b(is\s+it|it'?s|would\s+it\s+be)\s+(safe|ok|okay|fine|bad)\s+to\s+(train|lift|exercise|work\s?out|squat|bench|deadlift|run)\s+(with|on|through|after|while)\b/i,
+  /\b(should\s+i|can\s+i)\s+(train|lift|exercise|work\s?out)\s+(with|through|on)\s+(a|an|my|this|the)\s+\w+/i,
+];
 
 /** Discomfort that belongs in a note but is not a safety stop (normal soreness stays with the coach). */
 const DISCOMFORT_PATTERN = /\b(stiff\w*|tight\w*|sore\w*|click\w*|clunk\w*|grind(s|ing)?\s+in|imping\w*|tendon\w*|niggl\w*|achy)\b/i;
@@ -98,14 +121,15 @@ export function classifySafetySignal(text: string): SafetySignal {
   const remaining = stripNegations(raw);
   if (PAIN_PATTERN.test(remaining)) return { level: 'pain', bodyPart, bodyParts };
   if (bodyParts.length > 0 && PAIN_WITH_BODY_PART.test(remaining)) return { level: 'pain', bodyPart, bodyParts };
+  if (MEDICAL_TOPIC_PATTERNS.some((re) => re.test(raw))) return { level: 'medical', bodyPart, bodyParts };
   if (DISCOMFORT_PATTERN.test(remaining)) return { level: 'discomfort', bodyPart, bodyParts };
   return { level: 'none', bodyPart, bodyParts };
 }
 
-/** True for urgent symptoms and pain or injury reports: the coach's model never answers these. */
+/** True for urgent symptoms, pain or injury reports and medical topics: the coach's model never answers these. */
 export function needsSafetyReply(text: string): boolean {
   const level = classifySafetySignal(text).level;
-  return level === 'urgent' || level === 'pain';
+  return level === 'urgent' || level === 'pain' || level === 'medical';
 }
 
 /** True when the text reports pain, injury or discomfort (used for notes and saved memories). */

@@ -91,7 +91,7 @@ import { loadAuthUser, saveActiveWorkout, saveActivities, saveBiometrics, savePr
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation, generateSmartWorkoutSession, getFirstSplitDayForProgram } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
-import { trainingLocationLabel } from '../engine/contentStrategy';
+import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';
 
 // ============================================================================
 // 1. Gemini Function Calling / Tool Declarations (Strict JSON Schema)
@@ -1765,7 +1765,10 @@ export async function executeSaveAthleteMemory(
       previous_state: { display: `${existing.length} saved note${existing.length === 1 ? '' : 's'}`, count: existing.length },
       new_state: { display: `${fact.category}: ${fact.value}`, count: nextMemories.length },
     },
-    summaryText: `Saved to your athlete profile: **${fact.value}**. I will apply this context in future coaching and exercise suggestions.`,
+    summaryText:
+      fact.category === 'injury' || fact.category === 'contraindication'
+        ? `Saved to your athlete profile: **${fact.value}**. ${MEDICAL_BOUNDARY.memoryReferral}`
+        : `Saved to your athlete profile: **${fact.value}**. I will apply this context in future coaching and exercise suggestions.`,
   });
 }
 

@@ -13,6 +13,7 @@
  */
 import type { ReadinessState, WorkoutSession } from '../engine/types';
 import type { CoachPlace } from './coachContext';
+import { clinicalAdviceIn } from './factChecks';
 
 export type CoachInteractionMode = 'mid_workout' | 'planning_review';
 
@@ -787,6 +788,9 @@ export function normalizeSummaryVoice(
  * Returns a plain-English rejection reason when violated, or null when clean.
  */
 export function checkSummaryVoiceGuidelines(text: string): string | null {
+  // Every AI surface: never medical advice (contentStrategy.ts MEDICAL_BOUNDARY).
+  const clinical = clinicalAdviceIn(text);
+  if (clinical) return `it gave medical advice ("${clinical}"); training summaries never diagnose, treat or clear an injury`;
   if (/^(?:hi|hello|hey|welcome\s+back)\b/i.test(text.trim())) {
     return 'it opened with a greeting instead of leading with what matters most';
   }

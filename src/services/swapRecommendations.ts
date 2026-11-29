@@ -713,7 +713,7 @@ function asSession(current: ExerciseSession | ExerciseDefinition): ExerciseSessi
 /**
  * The one way to choose a single replacement exercise (coach chat, coach tools, program-wide
  * safety swaps). Uses the same ranking as ExerciseSwapModal, then falls back to the same movement
- * pillar and muscle, then to a joint-friendly neighbour when the whole pillar is ruled out.
+ * pillar and muscle, then to a neighbouring movement when the athlete has ruled out the whole pillar.
  */
 export function pickSafeReplacement(params: PickSafeReplacementParams): ExerciseDefinition | undefined {
   const { current, exerciseCatalog, location = 'gym', homeEquipment = [], avoidEquipment } = params;
@@ -736,7 +736,8 @@ export function pickSafeReplacement(params: PickSafeReplacementParams): Exercise
   return (
     exerciseCatalog.find((d) => ok(d) && d.pillar === pillar && (!muscle || d.primaryMuscle === muscle)) ??
     exerciseCatalog.find((d) => ok(d) && d.pillar === pillar) ??
-    // The whole pillar is ruled out (e.g. overhead pressing for a saved shoulder injury): a joint-friendly neighbour.
+    // The athlete ruled out the whole pillar (e.g. asked to avoid overhead pressing): a neighbouring movement.
+    // This only matches muscles; it is never a judgement about what is safe for an injury.
     exerciseCatalog.find(
       (d) =>
         ok(d) &&

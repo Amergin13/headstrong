@@ -105,3 +105,34 @@ export function clearRejectedPromptCache(): void {
     // ignore
   }
 }
+
+/**
+ * The first clinical phrase in a model answer: a diagnosis, treatment, rehab, medication, or a claim
+ * that training with pain or an injury is safe. Treise is never a medical practitioner
+ * (contentStrategy.ts MEDICAL_BOUNDARY), so any answer containing one is rejected. Recommending a
+ * doctor or physiotherapist is allowed.
+ */
+export function clinicalAdviceIn(text: string): string | undefined {
+  const patterns: RegExp[] = [
+    /\bdiagnos\w*/i,
+    /\byou(?:'ve| have| may have| might have| probably have| likely have)\s+(?:a |an |some )?(?:\w+\s){0,2}(?:tear|strain|sprain|tendin\w*|tendon\w*\s+issue|impingement|bursitis|arthritis|hernia\w*|injury)\b/i,
+    /\brehab\w*\b/i,
+    /\bphysio(?:therapy)?[\s-]+(?:exercises?|routine|protocol)\b/i,
+    /\b(?:it'?s|it is|that'?s|that is|should be|is)\s+(?:safe|fine|ok|okay)\s+to\s+(?:keep\s+)?(?:train|lift|exercise|work\s?out|squat|bench|press)\w*\s+(?:with|through|on|despite)\b/i,
+    /\b(?:ibuprofen|paracetamol|acetaminophen|naproxen|painkillers?|anti[\s-]?inflammator\w*|cortisone)\b/i,
+    /\b(?:ice|heat|compress|elevate)\s+(?:it|the\s+area|the\s+joint|your\s+\w+)\b|\bR\.?I\.?C\.?E\.?\b/,
+    /\b(?:treat|treatment|heal|healing|cure)\s+(?:for\s+|of\s+)?(?:your|the|this|that|a)\s+(?:injury|pain|tendon\w*|joint|strain|sprain|condition)\b/i,
+    /\b(?:strengthen|exercises?|stretch(?:es)?)\s+(?:to|that)\s+(?:fix|heal|treat|rehab\w*|cure|help\s+(?:your|the)\s+(?:injury|pain))\b/i,
+  ];
+  // Disclaimers ("I can't diagnose…", "never take painkillers without…") are allowed; a clause after
+  // ", but" is still checked ("I can't diagnose, but you probably have a strain").
+  const checked = text.replace(
+    /\b(?:i\s+)?(?:can'?t|cannot|can\s+not|(?:am|'m)\s+not\s+able\s+to|not\s+able\s+to|won'?t|never|not\s+a\s+medical)\b.*?(?=,\s*but\b|[.!?;]|$)/gi,
+    ' '
+  );
+  for (const re of patterns) {
+    const m = re.exec(checked);
+    if (m) return m[0];
+  }
+  return undefined;
+}

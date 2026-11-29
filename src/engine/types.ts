@@ -1110,6 +1110,7 @@ export type CoachAnswerSource = 'safety' | 'tool' | 'on_device' | 'cloud' | 'fix
 
 /** Why a model answer was rejected before the athlete saw it. */
 export type CoachRejectionReason =
+  | 'medical'
   | 'voice'
   | 'surveillance'
   | 'third_person'

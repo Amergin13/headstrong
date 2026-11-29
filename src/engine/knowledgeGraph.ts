@@ -729,7 +729,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Connective tissues (rotator cuff, patellar tendon, lumbar discs, elbow flexors) adapt slower than skeletal muscle. Monitoring weekly joint load accumulation alongside acute-to-chronic workload balance (Gabbett, 2016) flags sudden jumps in compressive or shear stress before overuse irritation develops.',
     academicCitation: 'Gabbett TJ, Br J Sports Med 2016;50:273–280; Schoenfeld et al. (2017); Magnusson et al. (2010)',
     practicalApplication:
-      'Tracks rolling 7-day load across your Shoulder, Elbow, Lumbar Spine, Knee, and Ankle in Progress and surfaces joint-friendly exercise alternatives before irritation builds.',
+      'Tracks rolling 7-day load across your Shoulder, Elbow, Lumbar Spine, Knee, and Ankle in Progress and shows which exercises loaded each joint, as training-load information (not medical advice).',
     keywords: [
       'joint load',
       'joint strain',
@@ -2578,22 +2578,13 @@ export function buildAthleteKnowledgeGraph(
       .slice(0, 3)
       .map(([name]) => name);
 
-    let biomechanicalAdvice = 'Joint load is well within a healthy, comfortable range this week.';
-    if (joint === 'Shoulder Capsule' && strainScore >= 45) {
-      biomechanicalAdvice =
-        'Your shoulders have worked hard on presses this week. Use a neutral grip on dumbbells or cables if the front of your shoulder feels tight, and keep doing light face pulls.';
-    } else if (joint === 'Elbow Tendons' && strainScore >= 45) {
-      biomechanicalAdvice =
-        'Heavy presses and arm work have loaded your elbows. Use a rope attachment on tricep pushdowns so your wrists can rotate naturally.';
-    } else if (joint === 'Lumbar Spine' && strainScore >= 45) {
-      biomechanicalAdvice =
-        'Squats, deadlifts, and bent-over rows all load your lower back. Swap Barbell Rows for Seated Cable Rows if your lower back feels tired.';
-    } else if (joint === 'Knee / Patellar' && strainScore >= 45) {
-      biomechanicalAdvice =
-        'Warm up with Seated Leg Curls before squatting—warming up your hamstrings first makes heavy squats feel much smoother on your knees.';
-    } else if (joint === 'Ankle / Achilles' && strainScore >= 45) {
-      biomechanicalAdvice =
-        'Use a smooth 2-second pause at the bottom of your calf raises instead of bouncing.';
+    // Training-load information only, never medical advice (contentStrategy.ts MEDICAL_BOUNDARY).
+    const loadedBy = topContributors.length > 0 ? topContributors.join(', ') : 'your training';
+    let biomechanicalAdvice = 'Training load on this joint is low this week.';
+    if (strainScore >= 72) {
+      biomechanicalAdvice = `High training load this week, mostly from ${loadedBy}. If anything hurts, stop that exercise and get it checked by a doctor or physiotherapist.`;
+    } else if (strainScore >= 45) {
+      biomechanicalAdvice = `Moderate training load this week, mostly from ${loadedBy}. If anything hurts, stop that exercise and get it checked by a doctor or physiotherapist.`;
     }
 
     return {
@@ -3108,7 +3099,7 @@ export function buildAthleteKnowledgeGraph(
           ? `You noted discomfort or tightness on ${flaggedName} across ${entries.length} sessions (${dateList}): "${entries[0].note}".`
           : `You logged a discomfort note on ${flaggedName} (${entries[0].date}): "${entries[0].note}".`,
       actionableStep:
-        'Use the Swap button if pain repeats on this pattern, keep 2–3 reps in reserve, and stop any set that produces sharp joint pain.',
+        'If it hurts, stop that exercise and get it checked by a doctor or physiotherapist before training it again.',
     });
   }
 

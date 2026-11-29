@@ -753,7 +753,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Normal muscle soreness (pain goes to the safety reply before this runs).
   if (/\b(sore|soreness|doms|stiff|aching|achy)\b/.test(msg)) {
-    return `Muscle soreness for a day or two after training is normal, especially with new exercises. It isn't damage, and it isn't a measure of a good workout. ${shouldTrain()} Sharp pain or pain in a joint is different: stop that movement and tell me.`;
+    return `Muscle soreness for a day or two after training is common, especially with new exercises, and it isn't a measure of a good workout. ${shouldTrain()} Sharp pain or pain in a joint is different: stop that movement and get it checked by a doctor or physiotherapist.`;
   }
 
   // Bad night, or feeling good.

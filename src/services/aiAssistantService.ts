@@ -69,9 +69,14 @@ import { calculateWarmupPrescription } from '../engine/warmup';
 import { PROGRESSION_RULES } from '../engine/progressionRules';
 import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
-import { runReadAloudQaGate, VOICE_TONE_MATRIX, trainingLocationLabel } from '../engine/contentStrategy';
+import {
+  runReadAloudQaGate,
+  VOICE_TONE_MATRIX,
+  trainingLocationLabel,
+  MEDICAL_BOUNDARY,
+} from '../engine/contentStrategy';
 import { buildExerciseInsight } from './exerciseInsight';
-import { spelledNumberNotInFacts } from './factChecks';
+import { spelledNumberNotInFacts, clinicalAdviceIn } from './factChecks';
 import { detectGoalChange } from './coachGoals';
 import { detectProgressWidgetChange } from './progressWidgets';
 import { buildExerciseNoteFacts } from './exerciseCoachNote';
@@ -411,22 +416,22 @@ export function buildSafetyResponse(message: string, activeWorkout?: WorkoutSess
       'emergency number. Please get checked by a doctor before your next workout.'
     );
   }
+  if (signal.level === 'medical') return MEDICAL_BOUNDARY.conditionReply;
   // "Sore" or "stiff" alone (normal muscle soreness) is handled by the regular coach.
   if (signal.level !== 'pain') return null;
   const part = signal.bodyPart;
   const affected =
     part && activeWorkout ? activeWorkout.exercises.filter((ex) => exerciseStressesBodyPart(ex, part)).map((e) => e.name) : [];
-  const exerciseLine =
+  // Never a diagnosis, a treatment or a "safe" alternative (contentStrategy.ts MEDICAL_BOUNDARY).
+  const choice =
     affected.length > 0
-      ? `In today's workout that means ${affected.slice(0, 3).join(', ')}. Tap "Swap exercise" on any of them (or ask me to swap it) to switch to a variation that doesn't hurt, or skip it today.`
-      : 'Skip any exercise that causes it, or tap "Swap exercise" (or ask me to swap it) to try a variation that is pain-free.';
+      ? `In today's workout that may include ${affected.slice(0, 3).join(', ')}. You can skip ${affected.length === 1 ? 'it' : 'them'} today. If you choose to swap instead, I can only match the muscle it trains; I can't tell you what is safe for your ${part}.`
+      : "You can skip any exercise that causes it. If you choose to swap one, I can only match the muscle it trains; I can't tell you what is safe to train with pain.";
   return (
-    `Don't train through ${part ? `${part} ` : ''}pain. Normal muscle burn and next-day soreness are fine, ` +
-    'but sharp, pinching or joint pain is a signal to stop that movement.\n\n' +
-    `${exerciseLine}\n\n` +
-    'If the pain is sharp, lasts more than a few days, or comes with swelling, numbness or weakness, see a doctor ' +
-    'or physiotherapist before loading it again. I can\'t diagnose injuries—before you go, note which lift triggered it, ' +
-    'the load and rep range from your Treise log, and when it started.'
+    `Stop the exercise that's causing ${part ? `your ${part} ` : ''}pain. ${MEDICAL_BOUNDARY.painReferral}\n\n` +
+    `${choice}\n\n` +
+    "If it gets worse, or comes with swelling, numbness, weakness, dizziness or chest pain, get medical help straight away. " +
+    "I can't diagnose or treat injuries; before you go, note which lift triggered it, the load and reps from your Treise log, and when it started."
   );
 }
 
@@ -739,7 +744,7 @@ export function buildCoachSystemPrompt(
       : '';
   const activeOverlay = resolveActiveOverlay(profile.activeEnvironmentOverlay).active;
   const overlayClause = activeOverlay ? ` (${activeOverlay.label})` : '';
-  const head = `You are ${VOICE_TONE_MATRIX.steadyVoice.replace(/^The /, 'the ').replace(/\.$/, '')}, speaking directly to ${athleteName || 'the athlete'} using "I" and "you". ${voicePersonaContract} ${personalizationContract} Front-load one direct sentence answering the question with the key figure or outcome first (no greeting, and never repeat visible set tables). Keep each paragraph to 1-2 short sentences, and use concise bold-lead bullets (- **Topic:** detail) for multi-part guidance unless the athlete asked for plain prose. For anything about their plan, weights, sets or progress, use only the facts below. When the athlete asks you to do something (even politely, "Can you..."), call the matching tool; when they only ask a question, answer it and change nothing. Training locations are named Gym, Home, Bodyweight / No equipment. Ask clarifying questions only when an essential target cannot be inferred. Never claim a mutation happened unless a tool call succeeded. For general training questions (timing, motivation, habits, technique, recovery, sleep, food), give practical, widely accepted advice in your own words without inventing numbers (avoid ungrounded weights, reps, sets, percentages, minutes, seconds, or hours—say "a short rest" or "a focused session" instead). Never say the plan or the facts don't cover something. Never call a muscle's sets enough unless it is on target. High recovery means today's targets stand. Don't praise effort the facts don't show. Never guess or invent how individual sets or reps went in past workouts. The plan sets weights and raises them itself when every set reaches the top of the range; never tell them to change the weight. When explaining a swapped or substituted lift, state plainly what it replaces, which muscle keeps growing, and that the original lift's progression stays intact—never use vague idioms like "standing in for" or "covering <exercise>". No hype, cheerleading or percentages; say why something works in one plain clause.
+  const head = `You are ${VOICE_TONE_MATRIX.steadyVoice.replace(/^The /, 'the ').replace(/\.$/, '')}, speaking directly to ${athleteName || 'the athlete'} using "I" and "you". ${voicePersonaContract} ${personalizationContract} Front-load one direct sentence answering the question with the key figure or outcome first (no greeting, and never repeat visible set tables). Keep each paragraph to 1-2 short sentences, and use concise bold-lead bullets (- **Topic:** detail) for multi-part guidance unless the athlete asked for plain prose. For anything about their plan, weights, sets or progress, use only the facts below. When the athlete asks you to do something (even politely, "Can you..."), call the matching tool; when they only ask a question, answer it and change nothing. Training locations are named Gym, Home, Bodyweight / No equipment. Ask clarifying questions only when an essential target cannot be inferred. Never claim a mutation happened unless a tool call succeeded. ${MEDICAL_BOUNDARY.promptLine} For general training questions (timing, motivation, habits, technique, recovery, sleep, food), give practical, widely accepted advice in your own words without inventing numbers (avoid ungrounded weights, reps, sets, percentages, minutes, seconds, or hours—say "a short rest" or "a focused session" instead). Never say the plan or the facts don't cover something. Never call a muscle's sets enough unless it is on target. High recovery means today's targets stand. Don't praise effort the facts don't show. Never guess or invent how individual sets or reps went in past workouts. The plan sets weights and raises them itself when every set reaches the top of the range; never tell them to change the weight. When explaining a swapped or substituted lift, state plainly what it replaces, which muscle keeps growing, and that the original lift's progression stays intact—never use vague idioms like "standing in for" or "covering <exercise>". No hype, cheerleading or percentages; say why something works in one plain clause.
 Athlete: ${hasWeighIn ? `${formatWeight(bodyweightEmaKg, unit)}, ` : ''}${athleteAge && !cloud ? `age ${athleteAge}, ` : ''}location ${trainingLocationLabel(profile.activeLocation)}${overlayClause}, home gear: ${homeGearList}, goal ${goalLabel}, week ${planPos.week}/${planPos.totalWeeks}, recovery ${recovery}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}${readinessZClause}${
     latestBio && latestBio.sleepHours > 0 ? `, slept ${latestBio.sleepHours} h` : ''
   }.${placeFacts.length ? `\nViewing: ${placeFacts.join(' ')}.` : ''}`;
@@ -886,6 +891,7 @@ function claimsInventedPastResults(answer: string): boolean {
 
 /** A rejected answer's problem, as a low-cardinality code for quality telemetry. */
 function rejectionCode(problem: string): CoachRejectionReason {
+  if (/medical advice/.test(problem)) return 'medical';
   if (/voice gate/.test(problem)) return 'voice';
   if (/surveillance/.test(problem)) return 'surveillance';
   if (/third person/.test(problem)) return 'third_person';
@@ -2241,7 +2247,7 @@ async function processAssistantMessageCore(
       .replace(/[?.!\s]+$/, '')
       .trim();
     const memorySignal = classifySafetySignal(cleanedFact);
-    const category: AthleteMemoryCategory = memorySignal.level === 'pain' || memorySignal.level === 'urgent'
+    const category: AthleteMemoryCategory = memorySignal.level === 'pain' || memorySignal.level === 'urgent' || memorySignal.level === 'medical'
       ? 'injury'
       : memorySignal.bodyParts.length > 0 || /\b(avoid|skip|sensitive|impingement|issue)\b/i.test(cleanedFact)
         ? 'contraindication'
@@ -3273,6 +3279,10 @@ async function processAssistantMessageCore(
             }
             if (/\bTreise\s+(?:thinks|recommends|suggests|believes|wants|says|tailors)\b/i.test(answer)) {
               return 'it referred to Treise in the third person; speak directly as "I" and "you"';
+            }
+            const clinical = clinicalAdviceIn(answer);
+            if (clinical) {
+              return `it gave medical advice ("${clinical}"); you are not a medical practitioner, so recommend a doctor or physiotherapist instead`;
             }
             if (!acceptCoachAnswer(answer, `${systemPrompt} ${questionWithFacts}`)) {
               return 'it used a number, weight or percentage that is not in the facts';

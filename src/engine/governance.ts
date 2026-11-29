@@ -410,7 +410,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/safetySignals.ts'],
     additiveRule: 'Decide what counts as urgent, pain or discomfort, and which body part text names, only in safetySignals.ts; the safety gate, note classifier, memory categories and contraindications call it.',
-    ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart'],
+    ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart', 'MEDICAL_TOPIC_PATTERNS'],
     retiredSymbols: ['URGENT_SYMPTOMS', 'PAIN_WORDS', 'CONTRAINDICATION_RULES', 'BODY_PART_EXERCISE_HINTS'],
   },
   {
