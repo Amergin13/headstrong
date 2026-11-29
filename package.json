@@ -16,7 +16,8 @@
     "verify:playstore": "node scripts/verifyPlayStoreReady.mjs",
     "verify:all": "npm run test:engine && npm run test:api && npm run build && npm run verify:playstore",
     "test:api": "tsc tests/apiProxies.test.ts --rootDir . --outDir .dist-api-test --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop && echo '{\"type\":\"commonjs\"}' > .dist-api-test/package.json && node .dist-api-test/tests/apiProxies.test.js; status=$?; rm -rf .dist-api-test; exit $status",
-    "eval:coach": "tsc scripts/coachEval.ts --rootDir . --outDir .dist-coach-eval --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop && echo '{\"type\":\"commonjs\"}' > .dist-coach-eval/package.json && node .dist-coach-eval/scripts/coachEval.js; status=$?; rm -rf .dist-coach-eval; exit $status"
+    "eval:coach": "tsc scripts/coachEval.ts --rootDir . --outDir .dist-coach-eval --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop && echo '{\"type\":\"commonjs\"}' > .dist-coach-eval/package.json && node .dist-coach-eval/scripts/coachEval.js; status=$?; rm -rf .dist-coach-eval; exit $status",
+    "audit:swaps": "tsc scripts/swapAudit.ts --rootDir . --outDir .dist-swap-audit --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop && echo '{\"type\":\"commonjs\"}' > .dist-swap-audit/package.json && node .dist-swap-audit/scripts/swapAudit.js; status=$?; rm -rf .dist-swap-audit; exit $status"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.0",

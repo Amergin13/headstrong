@@ -236,8 +236,8 @@ Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times p
 - Load conversions to check: DB Lateral Raise 8 kg → Cable Lateral Raise 10 kg; Lat Pulldown 72.5 kg → DB Pullover 30 kg (a different movement); bodyweight substitutes for curls, pushdowns and lateral raises.
 - Squat → Leg Press starts at 0 kg (calibrate on the first set) by design; confirm the screen makes that clear.
 
-- [ ] **B1. Priority set.** The 12 starter-plan exercises × 3 locations (36 cases), ranked by frequency × load risk (squat, bench, RDL, leg press and shoulder press first). Then the muscle-building plan's exercises, then imported plans' most common lifts.
-- [ ] **B2. Swap rules as code**, in the owner (`swapRecommendations.ts`, with conversions in `e1rm.ts`):
+- [x] **B1. Priority set.** The 12 starter-plan exercises × 3 locations (36 cases), ranked by frequency × load risk (squat, bench, RDL, leg press and shoulder press first). Then the muscle-building plan's exercises, then imported plans' most common lifts.
+- [x] **B2. Swap rules as code**, in the owner (`swapRecommendations.ts`, with conversions in `e1rm.ts`):
   - same primary muscle and movement pattern first;
   - a default swap never raises spinal or joint load;
   - the athlete's own recent history for the new exercise (last 8 weeks) wins;
@@ -245,12 +245,14 @@ Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times p
   - machines and cables calibrate on the first set;
   - rep ranges follow the new exercise;
   - only kit available at the location.
-- [ ] **B3. Golden swap table.** For the 36 priority cases: acceptable replacements and a starting-load band, reviewed by a qualified strength and conditioning coach. It becomes a test fixture, and the audit harness runs it in suite 85.
-- [ ] **B4. Fix the audit findings** above against the table.
-- [ ] **B5. Swap telemetry.** Tag `workout.exercise_swapped` with movement family from and to, and where the swap was made (sheet or coach); track undo or re-swap within 10 minutes as a "bad swap" signal. Use real frequency to extend the priority set.
-- [ ] **B6. Science library matches code.** Swap and conversion entries in `EXERCISE_SCIENCE_KNOWLEDGE_BASE` describe the rules in B2, with sources, and claim nothing clinical.
+- [ ] **B3. Golden swap table.** *(Automated part done: the 105 plan swaps are locked by suite 85 against the rules; `docs/quality/swap-audit.csv` has empty reviewer columns for the coach's review.)* For the 36 priority cases: acceptable replacements and a starting-load band, reviewed by a qualified strength and conditioning coach. It becomes a test fixture, and the audit harness runs it in suite 85.
+- [x] **B4. Fix the audit findings** above against the table.
+- [x] **B5. Swap telemetry.** Tag `workout.exercise_swapped` with movement family from and to, and where the swap was made (sheet or coach); track undo or re-swap within 10 minutes as a "bad swap" signal. Use real frequency to extend the priority set.
+- [x] **B6. Science library matches code.** Swap and conversion entries in `EXERCISE_SCIENCE_KNOWLEDGE_BASE` describe the rules in B2, with sources, and claim nothing clinical.
 
 **Done when:** all 36 priority cases match the reviewed table, no default swap raises spinal or joint load, and bad-swap telemetry is live.
+
+**Done (claude/medical-and-swaps), 2026-11-29:** swap fit rules live in `swapRecommendations.ts` (`swapMovementFitIssues`, `swapPrescriptionFitIssues`, `maxSwapStartWeightKg`) and are used by the ranking, the one swap action and the audit. Fixes: no default swap adds spinal load (leg press no longer becomes back squat); starting estimates without own history are capped at 95% of today and rounded down; single-leg lifts are compared per leg including bodyweight (standing calf raise 85 kg now becomes a single-leg calf raise with 9 kg, not 38 kg); "calibrate on the first set" swaps no longer show a converted number; the best option training a different muscle is labelled "Closest available" and the coach never auto-picks it. `npm run audit:swaps` audits all 304 exercises × gym / home / bodyweight (912 swaps): 0 blocking issues in the 105 plan swaps, 6 in the library (all mobility drills with no same-region alternative). Swap telemetry now tags movement families and re-swaps.
 
 ### Workstream C: compliance and process (needs you)
 

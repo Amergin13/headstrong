@@ -20,6 +20,8 @@ import { calculateWarmupPrescription, generateWarmupSets, isFirstCompoundForPill
 import { getTemplateDefaultWeight } from './workoutGenerator';
 import { snapLoadKg, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
+import { maxSwapStartWeightKg } from './swapRecommendations';
+import { loadIncrementFor } from '../engine/progressionRules';
 
 export interface SessionPreparationContext {
   history: WorkoutSession[];
@@ -105,6 +107,8 @@ export function buildSwappedSessionExercises(params: {
   unit: WeightUnit;
   activeInventory?: EquipmentInventory;
   nowMs?: number;
+  /** Athlete bodyweight for the starting-load limit (bodyweight-loaded lifts). */
+  bodyweightKg?: number;
 }): ExerciseSession[] {
   const {
     exercises,
@@ -116,7 +120,9 @@ export function buildSwappedSessionExercises(params: {
     unit,
     activeInventory,
     nowMs = Date.now(),
+    bodyweightKg = 80,
   } = params;
+  const usedOwnHistory = rx.usedOwnHistory || continuity.prescription.calibrationSource === 'OWN_HISTORY';
   const meta = getExerciseBiomechanicalMeta(newDef);
   const isPureBw = rx.isPureBodyweight;
   const timed = rx.isTimed;
@@ -168,16 +174,34 @@ export function buildSwappedSessionExercises(params: {
           : effectiveTargetWeight;
       const setReps = timed ? 1 : (contSet?.targetRepsMin ?? defaultTargetReps);
       const setRir = timed ? rx.targetRir : (contSet?.targetRir ?? rx.targetRir);
+      // Without the athlete's own history, never start above today's estimate (swapRecommendations.ts
+      // maxSwapStartWeightKg): round down to the next real increment.
+      let startWeight = setWeight;
+      // "Calibrate on the first set" means no number: a converted guess would contradict the label.
+      if (!usedOwnHistory && !timed && continuity.prescription.calibrationSource === 'EFFORT_ONLY') startWeight = 0;
+      if (!usedOwnHistory && !timed && startWeight > 0) {
+        const cap = maxSwapStartWeightKg({
+          source: ex,
+          replacement: { ...ex, exerciseId: newDef.id, name: newDef.name, pillar: newDef.pillar, equipment: newDef.equipment, isRdl: newDef.isRdl, isWeightedCalisthenic: newDef.isWeightedCalisthenic, repTargetType: 'reps' },
+          reps: setReps,
+          rir: setRir,
+          bodyweightKg,
+        });
+        if (cap !== undefined && startWeight > cap) {
+          const step = loadIncrementFor(newDef.equipment, unit);
+          startWeight = Math.max(0, Math.floor(cap / step) * step);
+        }
+      }
       return {
         ...s,
         setNumber: sIdx + 1,
-        targetWeightKg: setWeight,
-        actualWeightKg: setWeight,
+        targetWeightKg: startWeight,
+        actualWeightKg: startWeight,
         targetReps: setReps,
         actualReps: setReps,
         targetRir: setRir,
         actualRir: setRir,
-        isWeightEstimated: !timed && Boolean(contSet?.isWeightEstimated) && setWeight > 0,
+        isWeightEstimated: !timed && (Boolean(contSet?.isWeightEstimated) || startWeight !== setWeight) && startWeight > 0,
         setupLabel: timed ? null : (contSet?.setupLabel ?? null),
         calibrationSource: timed ? undefined : (contSet?.calibrationSource ?? continuity.prescription.calibrationSource),
         ...(timed
@@ -358,6 +382,7 @@ export function swapExerciseInWorkout(params: SwapExerciseInWorkoutParams): {
     unit,
     activeInventory: params.activeInventory,
     nowMs: params.nowMs,
+    bodyweightKg: params.bodyweightEmaKg,
   });
   const replacement =
     exercises.find((e) => e.exerciseId === newDef.id && (e.id === exerciseSessionId || e.id.startsWith(`${exerciseSessionId}-swap-`))) ??

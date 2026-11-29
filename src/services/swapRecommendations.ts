@@ -30,7 +30,7 @@ import {
 } from '../engine/continuityEngine';
 
 export type SingleExerciseContinuitySwapResult = ReturnType<typeof evaluateSingleExerciseContinuitySwap>;
-import { isUnilateralExercise } from '../engine/e1rm';
+import { calculateE1RM, isTimedExercise, isUnilateralExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import {
   canPerformExerciseInLocation,
@@ -337,9 +337,11 @@ function buildRecommendationReasons(params: {
     reasons.push(
       'Pick a moderate pin weight on Set 1—Sets 2 and 3 calibrate automatically from your effort.'
     );
+  } else if (continuity.prescription.calibrationSource === 'EFFORT_ONLY') {
+    reasons.push('Pick a weight that feels moderate on Set 1; the next sets calibrate from your effort.');
   } else if (isAnchorEstimate) {
     reasons.push(
-      'Starting load is estimated from your current lift and dials in automatically after Set 1.'
+      'Starting load is estimated from your current lift, a little lighter to be safe, and dials in automatically after Set 1.'
     );
   }
 
@@ -347,7 +349,7 @@ function buildRecommendationReasons(params: {
   if (isContraindicated && cautionReason) {
     reasons.push(`Heads up: matches a flagged note (${cautionReason}).`);
   } else if (sidesteppedContraindication) {
-    reasons.push('Avoids the joint stress flagged in your saved training notes.');
+    reasons.push("Avoids the exercise you asked to avoid. It only matches the muscle trained; I can't say what is safe for an injury.");
   } else if (recoveryFriendly) {
     reasons.push(
       'Higher external stability and lower systemic fatigue suit your lower recovery day.'
@@ -366,7 +368,7 @@ function buildRecommendationReasons(params: {
   const badgeLabel = recoveryFriendly
     ? 'Recovery-friendly pick'
     : sidesteppedContraindication
-    ? 'Joint-friendly pick'
+    ? 'Avoids your flagged exercise'
     : 'Recommended swap';
 
   const highlightTag = hasOwnHistory
@@ -532,6 +534,16 @@ export function rankSwapRecommendations(
       if (isJointSparingVariation(cand)) score += 8;
     }
 
+    // 1b. Swap fit rules (swapMovementFitIssues): never add spinal load, change muscle or add a joint by default.
+    if (currentDef) {
+      for (const issue of swapMovementFitIssues(currentDef, cand, location, homeEquipment)) {
+        if (issue.code === 'more_spinal_load') score -= issue.severity === 'block' ? 80 : 30;
+        else if (issue.code === 'different_muscle') score -= issue.severity === 'block' ? 40 : 10;
+        else if (issue.code === 'muscle_secondary_only') score -= 20;
+        else if (issue.code === 'adds_joint') score -= 12;
+      }
+    }
+
     // 2. Movement family & muscle continuity
     score += isRelatedPattern ? 8 : 34;
     if (currentDef && cand.primaryMuscle === currentDef.primaryMuscle) {
@@ -677,6 +689,18 @@ export function rankSwapRecommendations(
     return a.exercise.name.localeCompare(b.exercise.name);
   });
 
+  // When even the best option trains a different muscle, say so instead of calling it a match.
+  const top = ranked[0];
+  if (top && currentDef && swapMovementFitIssues(currentDef, top.exercise, location, homeEquipment).some((i) => i.code === 'different_muscle' && i.severity === 'block')) {
+    ranked[0] = {
+      ...top,
+      badgeLabel: 'Closest available',
+      reasons: [
+        `There's no closer match here: ${top.exercise.name} trains ${top.exercise.primaryMuscle.toLowerCase()}, not ${currentDef.primaryMuscle.toLowerCase()}.`,
+        ...top.reasons,
+      ],
+    };
+  }
   const [recommended, ...otherOptions] = ranked;
   return {
     recommended: recommended ?? null,
@@ -727,7 +751,14 @@ export function pickSafeReplacement(params: PickSafeReplacementParams): Exercise
     currentExercise: session,
     excludeExerciseIds: [...(params.excludeExerciseIds ?? []), ...avoid],
   });
-  const best = ranked.allRanked.find((r) => !r.isContraindicated && ok(r.exercise));
+  // Never pick a replacement that trains a different muscle on the athlete's behalf.
+  const sourceDef = exerciseCatalog.find((d) => d.id === session.exerciseId);
+  const best = ranked.allRanked.find(
+    (r) =>
+      !r.isContraindicated &&
+      ok(r.exercise) &&
+      !(sourceDef && swapMovementFitIssues(sourceDef, r.exercise, location, homeEquipment).some((i) => i.code === 'different_muscle' && i.severity === 'block'))
+  );
   if (best) return best.exercise;
 
   const currentDef = exerciseCatalog.find((d) => d.id === session.exerciseId);
@@ -750,4 +781,184 @@ export function pickSafeReplacement(params: PickSafeReplacementParams): Exercise
           (pillar === 'Hinge' && d.id === 'ex-leg-curl'))
     )
   );
+}
+
+// ============================================================================
+// Swap fit rules: the one definition of a sound swap. Ranking penalises them, the swap action caps
+// starting loads with them, and suite 85 / scripts/swapAudit.ts audit every exercise against them.
+// ============================================================================
+
+/** A default swap may raise spinal (axial) load by at most this much before it is penalised. */
+export const SWAP_MAX_SPINAL_INCREASE = 0.15;
+/** Without the athlete's own history, a swap's starting estimate stays at or below this share of today's. */
+export const SWAP_MAX_START_LOAD_RATIO = 0.95;
+
+export type SwapFitCode =
+  | 'no_equipment'
+  | 'different_muscle'
+  | 'muscle_secondary_only'
+  | 'role_change'
+  | 'more_spinal_load'
+  | 'adds_joint'
+  | 'load_too_high'
+  | 'load_too_low'
+  | 'reps_out_of_range'
+  | 'timed_mismatch';
+
+export interface SwapFitIssue {
+  code: SwapFitCode;
+  /** block: the swap is wrong as a default; warn: acceptable but a person should check it. */
+  severity: 'block' | 'warn';
+  detail: string;
+}
+
+/** The movement facts that decide whether a replacement fits (no loads involved). */
+export function swapMovementFitIssues(
+  sourceDef: ExerciseDefinition,
+  candidate: ExerciseDefinition,
+  location: TrainingLocation,
+  homeEquipment: HomeEquipmentTag[] = []
+): SwapFitIssue[] {
+  const issues: SwapFitIssue[] = [];
+  if (!canPerformExerciseInLocation(candidate, location, homeEquipment)) {
+    issues.push({ code: 'no_equipment', severity: 'block', detail: `${candidate.name} needs kit not available at ${location}` });
+  }
+  // Conditioning (carries, ergs, sprints) is matched by purpose, not by one muscle.
+  const bothConditioning =
+    getMovementVectorId(sourceDef) === 'vector-carry-conditioning' && getMovementVectorId(candidate) === 'vector-carry-conditioning';
+  if (!bothConditioning && candidate.primaryMuscle !== sourceDef.primaryMuscle) {
+    const secondary = (candidate.secondaryMuscles ?? []).includes(sourceDef.primaryMuscle);
+    // Within the same movement pattern (e.g. two hip hinges labelled Back and Hamstrings) the muscles
+    // overlap, so a different main-muscle label is a warning for review, not a wrong swap.
+    // Mobility drills target one region, so a drill for another region never counts as the same pattern.
+    const samePattern =
+      getMovementVectorId(sourceDef) === getMovementVectorId(candidate) && getMovementVectorId(sourceDef) !== 'vector-mobility-prehab';
+    issues.push(
+      secondary
+        ? { code: 'muscle_secondary_only', severity: 'warn', detail: `${sourceDef.primaryMuscle} is only a secondary muscle of ${candidate.name}` }
+        : {
+            code: 'different_muscle',
+            severity: samePattern ? 'warn' : 'block',
+            detail: `${candidate.name} trains ${candidate.primaryMuscle}, not ${sourceDef.primaryMuscle}${samePattern ? ' (same movement pattern)' : ''}`,
+          }
+    );
+  }
+  const s = getExerciseBiomechanicalMeta(sourceDef);
+  const c = getExerciseBiomechanicalMeta(candidate);
+  if (s.isIsolation !== c.isIsolation) {
+    issues.push({ code: 'role_change', severity: 'warn', detail: `${s.isIsolation ? 'isolation' : 'compound'} → ${c.isIsolation ? 'isolation' : 'compound'}` });
+  }
+  const spinal = c.axialLoadIndex - s.axialLoadIndex;
+  if (spinal > SWAP_MAX_SPINAL_INCREASE) {
+    issues.push({
+      code: 'more_spinal_load',
+      severity: spinal > 0.3 ? 'block' : 'warn',
+      detail: `spinal load index ${s.axialLoadIndex.toFixed(2)} → ${c.axialLoadIndex.toFixed(2)}`,
+    });
+  }
+  const added = c.primaryJoints.filter((j) => !s.primaryJoints.includes(j));
+  if (added.length > 0) {
+    issues.push({ code: 'adds_joint', severity: 'warn', detail: `also loads ${added.join(', ')}` });
+  }
+  return issues;
+}
+
+type LoadShape = Pick<ExerciseSession, 'exerciseId' | 'name' | 'pillar' | 'equipment' | 'isRdl' | 'isWeightedCalisthenic'>;
+
+/**
+ * Standing lower-body lifts carry bodyweight as well as the bar or dumbbells, and single-leg versions
+ * put most of it on one leg. Comparing their external loads alone made a single-leg calf raise with
+ * a 38 kg dumbbell look lighter than an 85 kg two-leg calf raise; per leg it is about 40% heavier.
+ */
+function standingLowerBody(ex: LoadShape): { bodyweightShare: number; legShare: number } | undefined {
+  const name = `${ex.exerciseId} ${ex.name}`.toLowerCase();
+  if (/leg[\s-]?press|hack|extension|seated|lying|sled|belt[\s-]?squat|smith|leg[\s-]?curl|hip[\s-]?thrust|bridge|nordic/.test(name)) return undefined;
+  const standing = ex.pillar === 'Squat' || /calf|lunge|split[\s-]?squat|bulgarian|step[\s-]?up|pistol|cossack/.test(name);
+  if (!standing) return undefined;
+  const unilateral = isUnilateralExercise(ex);
+  const singleLeg = /single[\s-]?leg|one[\s-]?leg|pistol/.test(name);
+  // Bodyweight above the working legs is about 85% of total; split stances keep ~15% on the back leg.
+  return { bodyweightShare: 0.85, legShare: !unilateral ? 0.5 : singleLeg ? 1 : 0.85 };
+}
+
+/**
+ * Estimated max of a set, comparable across lifts: barbell-equivalent for upper body and hinges
+ * (handles dumbbells, RDLs and bodyweight moves), per working leg including bodyweight for standing
+ * lower-body lifts.
+ */
+function setEstimate(ex: LoadShape, weightKg: number, reps: number, rir: number, bodyweightKg: number): number {
+  const lower = standingLowerBody(ex);
+  if (lower) {
+    const external = weightKg * (ex.equipment === 'dumbbell' && usesTwoDumbbells(ex) ? 2 : 1);
+    const perLeg = (external + bodyweightKg * lower.bodyweightShare) * lower.legShare;
+    return perLeg * (1 + Math.min(reps + rir, 15) / 30);
+  }
+  return calculateE1RM(weightKg, reps, rir, ex.equipment, ex.isRdl, ex.isWeightedCalisthenic, bodyweightKg, ex.exerciseId, ex.pillar, ex.name);
+}
+
+/** True when both lifts are externally loaded strength sets, so their estimated maxes compare. */
+function loadsCompare(a: ExerciseSession, b: ExerciseSession): boolean {
+  const loaded = (e: ExerciseSession) =>
+    e.equipment !== 'bodyweight' && !e.isWeightedCalisthenic && !isTimedExercise(e) && e.repTargetType !== 'duration';
+  return loaded(a) && loaded(b);
+}
+
+/** The prescription facts: starting load, reps and timing of the rebuilt exercise. */
+export function swapPrescriptionFitIssues(params: {
+  source: ExerciseSession;
+  replacement: ExerciseSession;
+  candidate: ExerciseDefinition;
+  usedOwnHistory: boolean;
+  bodyweightKg: number;
+}): SwapFitIssue[] {
+  const { source, replacement, candidate, usedOwnHistory, bodyweightKg } = params;
+  const issues: SwapFitIssue[] = [];
+  const src = source.sets.find((st) => isWorkingSet(st));
+  const dst = replacement.sets.find((st) => isWorkingSet(st));
+  const candTimed = isTimedExercise(candidate);
+  if (candTimed !== Boolean(dst?.targetDurationSeconds)) {
+    issues.push({ code: 'timed_mismatch', severity: 'block', detail: candTimed ? 'timed exercise prescribed without a hold time' : 'rep exercise prescribed as a hold' });
+  }
+  if (dst && !candTimed) {
+    const [lo, hi] = candidate.defaultRepRange;
+    if (dst.targetReps < lo - 2 || dst.targetReps > Math.max(hi + 2, replacement.maxReps)) {
+      issues.push({ code: 'reps_out_of_range', severity: 'warn', detail: `${dst.targetReps} reps vs ${lo}–${hi}` });
+    }
+  }
+  if (src && dst && !usedOwnHistory && loadsCompare(source, replacement) && src.targetWeightKg > 0 && dst.targetWeightKg > 0) {
+    const before = setEstimate(source, src.targetWeightKg, src.targetReps, src.targetRir ?? 2, bodyweightKg);
+    const after = setEstimate(replacement, dst.targetWeightKg, dst.targetReps, dst.targetRir ?? 2, bodyweightKg);
+    if (before > 0 && after > 0) {
+      const ratio = after / before;
+      if (ratio > 1.0) issues.push({ code: 'load_too_high', severity: 'block', detail: `starting estimate ×${ratio.toFixed(2)} of today's` });
+      else if (ratio < 0.4) issues.push({ code: 'load_too_low', severity: 'warn', detail: `starting estimate ×${ratio.toFixed(2)} of today's` });
+    }
+  }
+  return issues;
+}
+
+/**
+ * The highest starting weight a swap may use without the athlete's own history for the new
+ * exercise: its estimated max stays at or below SWAP_MAX_START_LOAD_RATIO of today's planned set.
+ * Undefined when the loads don't compare (bodyweight, timed, or nothing planned).
+ */
+export function maxSwapStartWeightKg(params: {
+  source: ExerciseSession;
+  replacement: Pick<ExerciseSession, 'exerciseId' | 'name' | 'pillar' | 'equipment' | 'isRdl' | 'isWeightedCalisthenic' | 'repTargetType' | 'sets'>;
+  reps: number;
+  rir: number;
+  bodyweightKg: number;
+}): number | undefined {
+  const { source, replacement, reps, rir, bodyweightKg } = params;
+  if (!loadsCompare(source, replacement as ExerciseSession)) return undefined;
+  const src = source.sets.find((st) => isWorkingSet(st) && st.targetWeightKg > 0);
+  if (!src) return undefined;
+  const limit = setEstimate(source, src.targetWeightKg, src.targetReps, src.targetRir ?? 2, bodyweightKg) * SWAP_MAX_START_LOAD_RATIO;
+  if (!(limit > 0)) return undefined;
+  // Largest weight whose estimate fits under the limit (estimates are linear in weight for loaded
+  // lifts, with a bodyweight offset for standing lower-body lifts).
+  const atZero = standingLowerBody(replacement) ? setEstimate(replacement, 0, reps, rir, bodyweightKg) : 0;
+  const per = setEstimate(replacement, 1, reps, rir, bodyweightKg) - atZero;
+  if (!(per > 0)) return undefined;
+  return Math.max(0, (limit - atZero) / per);
 }

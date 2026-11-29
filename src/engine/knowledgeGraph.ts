@@ -255,6 +255,19 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     keywords: ['e1rm', '1rm', 'epley', 'lombardi', 'e1rm formula', 'reps in reserve', 'rir', 'one rep max', 'one-rep max', 'rep max', 'estimate max', 'estimated max', 'estimated 1rm', 'estimated strength', 'calculate max', 'strength formula'],
   },
   {
+    id: 'sp-swap-rules',
+    topic: 'Exercise Swaps',
+    title: 'How Treise Chooses a Swap and Its Starting Weight',
+    formula:
+      'Same muscle and movement first; no added spinal load by default; your own history for the new exercise wins; otherwise starting estimate <= 95% of today\'s, rounded down; single-leg lifts compared per leg including bodyweight; machines and cables calibrate on the first set',
+    scientificRationale:
+      'A swap should keep training the same muscle with a similar movement, so progress carries over. Loads only transfer approximately between implements (dumbbell bench is roughly 17% below barbell), and single-leg lifts carry bodyweight on the working leg, so conversions start a little lighter than today and are corrected after the first set. Machines and cables vary between gyms, so their weights are never converted. A swap only matches the muscle trained; it is never a judgement about what is safe for pain or an injury.',
+    academicCitation: 'Saeterbakken, van den Tillaar & Fimland (2011); Škarabot et al. (2016) on the bilateral deficit',
+    practicalApplication:
+      'When you swap, Treise suggests the closest match for the same muscle with what is available where you are. If you have done the new exercise before, it uses your own numbers; otherwise it starts slightly lighter than today and adjusts after your first set. If nothing close exists, it labels the option "Closest available". If something hurts, stop and see a doctor or physiotherapist rather than swapping around it.',
+    keywords: ['swap', 'swaps', 'swap exercise', 'substitute', 'substitution', 'replacement', 'alternative exercise', 'starting weight after swap', 'why this swap', 'new weight', 'swap weight'],
+  },
+  {
     id: 'sp-db-multiplier',
     topic: 'Cross-Implement Continuity',
     title: 'Dumbbell Stabilizer Multiplier (1.18x)',

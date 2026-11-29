@@ -333,9 +333,9 @@ export const TELEMETRY_METRIC_DEFINITIONS: Record<TelemetryMetricName, Telemetry
     name: 'workout.exercise_swapped',
     goalId: 'workout_customization',
     kind: 'counter',
-    description: 'Exercise swapped via ExerciseSwapModal or AI Coach.',
+    description: 'Exercise swapped via ExerciseSwapModal or AI Coach (movement families, not exercise names; is_reswap marks swapping a replacement again, a sign the first swap was wrong).',
     maxValue: 100,
-    allowedTags: [...COMMON_CONTEXT_TAGS, 'scope', 'calibration', 'source'],
+    allowedTags: [...COMMON_CONTEXT_TAGS, 'scope', 'calibration', 'source', 'from_family', 'to_family', 'is_reswap'],
   },
   'workout.location_switched': {
     name: 'workout.location_switched',

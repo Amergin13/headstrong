@@ -24,12 +24,14 @@ import {
   generateSeedWorkouts,
 } from '../../services/seedData';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
-import { pickSafeReplacement, rankSwapRecommendations } from '../../services/swapRecommendations';
+import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
 import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
 import { COACH_TOOL_DECLARATIONS, executeCoachToolCall } from '../../services/coachTools';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
 import { swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swapAudit.support';
+import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
 import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta } from '../knowledgeGraph';
 import { detectCoachInterventions } from '../../services/coachInterventions';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
@@ -457,6 +459,58 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(
     resolveExerciseReference('is it normal to be sore?', turn1.updatedThreadMemory, () => false) === 'is it normal to be sore?',
     'A general "it" ("is it normal to be sore?") is left alone'
+  );
+
+  // 12. Swap science (docs/quality/swap-audit.md): every exercise × gym / home / bodyweight, checked
+  //     against the same rules the app uses.
+  const audit = auditAllSwaps();
+  const blocks = (rows: SwapAuditRow[]) => rows.filter((r) => r.issues.some((i) => i.severity === 'block'));
+  const planRows = priorityRows(audit);
+  assert(
+    planRows.length >= 100 && blocks(planRows).length === 0,
+    `All ${planRows.length} plan swaps (exercises in the built-in plans × 3 locations) pass every blocking rule (failing: ${blocks(planRows).map((r) => `${r.location} ${r.exerciseName} → ${r.pickName}`).join('; ') || 'none'})`
+  );
+  const loadOrTiming = audit.filter((r) => r.issues.some((i) => ['load_too_high', 'timed_mismatch', 'no_equipment', 'more_spinal_load'].includes(i.code) && i.severity === 'block'));
+  assert(
+    loadOrTiming.length === 0,
+    `No swap in the whole library (${audit.length}) starts heavier than today, mixes up timed and rep sets, needs missing kit, or adds heavy spinal load (failing: ${loadOrTiming.map((r) => `${r.location} ${r.exerciseName}`).join('; ') || 'none'})`
+  );
+  const wrongMuscle = audit.filter((r) => r.issues.some((i) => i.code === 'different_muscle' && i.severity === 'block'));
+  // Avoidable = a same-muscle option exists among the movements a swap may use (same or related pattern).
+  const avoidableWrongMuscle = wrongMuscle.filter((r) => {
+    const src = SEED_EXERCISES.find((d) => d.id === r.exerciseId)!;
+    const kit = r.location === 'home' ? AUDIT_HOME_KIT : [];
+    const pool = new Set([
+      ...SEED_EXERCISES.filter((d) => getMovementVectorId(d) === getMovementVectorId(src)).map((d) => d.id),
+      ...getRelatedSwapAlternatives(src, SEED_EXERCISES, r.location, kit).map((d) => d.id),
+    ]);
+    return SEED_EXERCISES.some(
+      (d) =>
+        d.id !== src.id &&
+        pool.has(d.id) &&
+        d.primaryMuscle === src.primaryMuscle &&
+        swapMovementFitIssues(src, d, r.location, kit).every((i) => i.severity !== 'block')
+    );
+  });
+  assert(
+    avoidableWrongMuscle.length === 0,
+    `A different-muscle swap is only ever offered when the library has no same-muscle option there (${wrongMuscle.length} library gaps; avoidable: ${avoidableWrongMuscle.map((r) => `${r.location} ${r.exerciseName} → ${r.pickName}`).join('; ') || 'none'})`
+  );
+  const calf = audit.find((r) => r.exerciseId === 'ex-standing-calf-raise' && r.location === 'home');
+  assert(
+    Boolean(calf && /single-leg/i.test(calf.pickName ?? '') && (calf.pickWeightKg ?? 0) <= 15),
+    `Single-leg swaps count bodyweight per leg (standing calf raise ${calf?.startWeightKg} kg → ${calf?.pickName} ${calf?.pickWeightKg} kg)`
+  );
+  const legPress = audit.find((r) => r.exerciseId === 'ex-leg-press' && r.location === 'gym');
+  assert(
+    Boolean(legPress && legPress.calibration === 'EFFORT_ONLY' ? (legPress.pickWeightKg ?? 0) === 0 : true) &&
+      audit.every((r) => r.calibration !== 'EFFORT_ONLY' || r.usedOwnHistory || (r.pickWeightKg ?? 0) === 0),
+    'A swap that calibrates on the first set never shows a converted starting weight'
+  );
+  const squatAtGym = audit.find((r) => r.exerciseId === 'ex-leg-press' && r.location === 'gym');
+  assert(
+    Boolean(squatAtGym && squatAtGym.pickId !== 'ex-barbell-squat'),
+    `Leg press is never replaced by a heavier-spine lift by default (gym pick: ${squatAtGym?.pickName})`
   );
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.

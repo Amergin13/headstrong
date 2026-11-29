@@ -776,6 +776,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       scope,
       calibration: continuity.prescription.calibrationSource || 'STANDARD',
       source: 'swap_modal',
+      from_family: getMovementVectorId(swappingExercise),
+      to_family: getMovementVectorId(newDef),
+      // Swapping an exercise that was itself a swap today suggests the first choice didn't fit.
+      is_reswap: String(Boolean(swappingExercise.anchorExerciseId && swappingExercise.anchorExerciseId !== swappingExercise.exerciseId)),
     });
 
     if (scope === 'permanent' && onUpdateProfile) {

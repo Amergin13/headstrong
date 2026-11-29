@@ -583,8 +583,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Choosing Replacement Exercises (Modal, Coach Chat, Coach Tools, Program Safety Swaps)',
     kind: 'engine',
     canonicalFiles: ['src/services/swapRecommendations.ts'],
-    additiveRule: 'Rank alternatives only with rankSwapRecommendations and pick a single replacement only with pickSafeReplacement; getRelatedSwapAlternatives (progression.ts) only supplies candidates.',
-    ownedSymbols: ['rankSwapRecommendations', 'pickSafeReplacement'],
+    additiveRule: 'Rank alternatives only with rankSwapRecommendations and pick a single replacement only with pickSafeReplacement; judge fit only with swapMovementFitIssues / swapPrescriptionFitIssues and cap starting loads with maxSwapStartWeightKg. getRelatedSwapAlternatives (progression.ts) only supplies candidates. Run npm run audit:swaps after any change.',
+    ownedSymbols: ['rankSwapRecommendations', 'pickSafeReplacement', 'swapMovementFitIssues', 'swapPrescriptionFitIssues', 'maxSwapStartWeightKg', 'SWAP_MAX_SPINAL_INCREASE', 'SWAP_MAX_START_LOAD_RATIO'],
     retiredSymbols: ['findSafeReplacement', 'recommendExerciseSwaps'],
   },
   {
