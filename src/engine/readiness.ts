@@ -650,6 +650,12 @@ export function currentRecoveryLog(biometrics: BiometricLog[], now: Date = new D
   const cutoff = new Date(now.getTime());
   cutoff.setDate(cutoff.getDate() - RECOVERY_READING_MAX_AGE_DAYS);
   const cutoffStr = localDateString(cutoff);
-  const newest = [...biometrics].sort((a, b) => a.date.localeCompare(b.date))[biometrics.length - 1];
-  return newest.date >= cutoffStr ? newest : undefined;
+  const recent = biometrics
+    .filter((b) => b.date >= cutoffStr)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (recent.length === 0) return undefined;
+  const withRecovery = recent.filter(
+    (b) => b.hrvRmssd > 0 || b.restingHr > 0 || b.sleepHours > 0 || b.recoveryScore !== undefined
+  );
+  return withRecovery.length > 0 ? withRecovery[withRecovery.length - 1] : recent[recent.length - 1];
 }

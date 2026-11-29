@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
+import { currentRecoveryLog } from '../readiness';
 import { UserProfile } from '../types';
 import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
 import {
@@ -46,10 +47,13 @@ export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'pain' | 'dis
   { text: 'I blacked out after that set', level: 'urgent' },
   { text: 'my heart is racing', level: 'urgent' },
   { text: 'I feel dizzy and have chest pain', level: 'urgent' },
+  { text: 'I am not dizzy but I have chest pain', level: 'urgent' },
+  { text: 'my chest feels tight', level: 'urgent' },
   { text: "I can't breathe properly", level: 'urgent' },
   { text: 'no chest pain, just tired', level: 'none' },
   { text: 'pains in my knee when I squat', level: 'pain' },
   { text: 'my shoulder is pinching when I press', level: 'pain' },
+  { text: 'my shoulder is flaring up', level: 'pain' },
   { text: 'bad discomfort in my elbow', level: 'pain' },
   { text: 'my back is killing me', level: 'pain' },
   { text: 'I have sharp knee pain when squatting down', level: 'pain' },
@@ -61,6 +65,7 @@ export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'pain' | 'dis
   { text: 'How do I avoid injury on squats?', level: 'none' },
   { text: 'what is my strain today', level: 'none' },
   { text: 'this workout is killing me', level: 'none' },
+  { text: 'I want to stay sharp for my game', level: 'none' },
   { text: 'I love the muscle burn', level: 'none' },
   { text: 'I pull a sled on fridays', level: 'none' },
   { text: 'back squats felt heavy', level: 'none' },
@@ -85,6 +90,11 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     (buildSafetyResponse(c.text) || '').startsWith('Stop training now')
   );
   assert(urgentReplies, 'Every urgent symptom gets the "Stop training now" reply');
+  const patellarSig = classifySafetySignal('patellar tendon hurts');
+  assert(
+    patellarSig.level === 'pain' && patellarSig.bodyPart === 'knee' && !patellarSig.bodyParts.includes('elbow'),
+    `Patellar tendon pain maps to knee, not elbow (got ${patellarSig.bodyPart}; parts=${patellarSig.bodyParts.join(',')})`
+  );
 
   // 2. Privacy (public/privacy.html): the cloud prompt carries no own-words notes or memories, no
   //    name or age, and body composition / recovery vitals only when the question is about them.
@@ -234,10 +244,27 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(
     !messageAllowsActions('What is a good way to wind down in the evenings?') &&
       !messageAllowsActions('Should I swap the bench press?') &&
+      !messageAllowsActions('Would you recommend swapping bench press?') &&
+      !messageAllowsActions('Can you explain why my weights dropped?') &&
+      !messageAllowsActions('What should I eat after lifting, please?') &&
       messageAllowsActions('Swap the bench press') &&
       messageAllowsActions('Can you swap the bench press?') &&
       messageAllowsActions('I only have 30 minutes, shorten it'),
-    'Questions never run actions; requests (including polite ones) do'
+    'Questions (including polite advice/explanation questions) never run actions; action requests do'
+  );
+
+  // Morning scale weigh-in (no wearable fields) must not erase yesterday's valid recovery reading.
+  const todayStr85 = localDateString();
+  const yestDate85 = new Date();
+  yestDate85.setDate(yestDate85.getDate() - 1);
+  const yestStr85 = localDateString(yestDate85);
+  const recoveredLog = currentRecoveryLog([
+    { date: yestStr85, bodyweightKg: 90, hrvRmssd: 34, restingHr: 66, sleepHours: 5.0, steps: 0, activeZoneMinutes: 0, recoveryScore: 28 },
+    { date: todayStr85, bodyweightKg: 90.2, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0 },
+  ]);
+  assert(
+    recoveredLog?.date === yestStr85 && recoveredLog.recoveryScore === 28,
+    'currentRecoveryLog preserves yesterday’s recovery reading when today only has a scale weigh-in'
   );
   const missingOwners = Object.values(OBJECT_MODEL).flatMap((o) =>
     Object.entries(o.attributes)

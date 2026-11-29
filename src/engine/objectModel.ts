@@ -276,12 +276,19 @@ export function actionFor(id: string): ActionDefinition | undefined {
  */
 export function messageAllowsActions(message: string): boolean {
   const lower = message.toLowerCase().trim();
+  // Pure advice, opinion, or explanation questions never trigger mutations — even when phrased politely
+  // ("Would you recommend...", "Can you explain...", "What should I eat, please?").
+  const adviceOrExplanation =
+    /^(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|please\s+)?(?:recommend|suggest|advise|explain|tell\s+me|describe|walk\s+me\s+through|help\s+me\s+understand)\b/.test(
+      lower
+    ) ||
+    /^(?:what|which|how|why|when|where|who|should\s+i|can\s+i|could\s+i|do\s+i|did\s+i|am\s+i|are\s+my|is\s+my|is\s+it|is\s+there|any\s+(?:tips|thoughts|advice))\b/.test(
+      lower
+    );
+  if (adviceOrExplanation) return false;
   const politeRequest = /^(?:can|could|would|will)\s+you\b|\bplease\b/.test(lower);
   if (politeRequest) return true;
-  const question =
-    /^(?:what|which|how|why|when|where|who|should\s+i|can\s+i|could\s+i|do\s+i|did\s+i|am\s+i|are\s+my|is\s+my|is\s+it|is\s+there|would\s+you\s+(?:recommend|suggest|advise)|any\s+(?:tips|thoughts|advice))\b/.test(lower) ||
-    /\?\s*$/.test(lower);
-  return !question;
+  return !/\?\s*$/.test(lower);
 }
 
 /** Relationships as from → to pairs (for the design-system showcase and the coach context). */

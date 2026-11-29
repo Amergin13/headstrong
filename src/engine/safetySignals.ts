@@ -21,7 +21,7 @@ export interface SafetySignal {
 
 /** Warning symptoms that always get the "stop now, get checked" reply. */
 const URGENT_PATTERNS: RegExp[] = [
-  /\bchest\s*(pains?|tight\w*|pressure|hurts?|hurting|ach\w*)\b/i,
+  /\bchest\s*(?:(?:is|feels?|feeling|getting)\s+)?(pains?|tight\w*|pressure|heavy|crushing|hurts?|hurting|ach\w*)\b/i,
   /\b(pain|pains|pressure|tightness|ache|aching)\s+(in|across|on)\s+(my\s+|the\s+)?chest\b/i,
   /\bheart\s*(attack|is\s*(racing|pounding)|racing|pounding|flutter\w*|skipp\w*)\b/i,
   /\b(palpitations?|irregular\s+heart\s*beat|arrhythmia)\b/i,
@@ -29,16 +29,17 @@ const URGENT_PATTERNS: RegExp[] = [
   /\b(dizz(y|iness)|light[\s-]?headed\w*|vertigo|room\s+(is\s+)?spinning)\b/i,
   /\b(can'?t|cannot|could\s*n'?t|struggling\s+to|hard\s+to)\s+breathe\b|\bshort(ness)?\s+of\s+breath\b|\bbreathless\w*\b/i,
   /\bnumb(ness)?\s+(in\s+)?(my\s+)?(left\s+|right\s+)?(arm|face|jaw)\b/i,
-  /\b(slurred\s+speech|blurred\s+vision|lost\s+vision|vision\s+went)\b/i,
+  /\b(slurred\s+speech|blurr(ed|y)\s+vision|vision\s+(?:is\s+blurr(ed|y)|went)|lost\s+vision)\b/i,
   /\b(coughing|vomiting|throwing\s+up)\s+blood\b/i,
 ];
 
 /** Pain or injury words: the coach stops, swaps and refers rather than answering. */
 const PAIN_PATTERN =
-  /\b(pain(s|ful)?|hurts?|hurting|hurt|injur(y|ed|ies|ing)|ach(e|es|ing)|sharp|stabbing|shooting\s+(pain|down)|throbbing|tweak(ed|ing)?|twinge\w*|pinch(es|ed|ing)?|pulled\s+(a|my)\s+\w+|sprain(ed|s)?|strained|(strain|tear)\s+(in\s+)?(my|a)\b|swollen|swelling|numb(ness)?|tingl(e|es|ing)|popped|torn|tore\s+(a|my)|excruciating|discomfort)\b/i;
+  /\b(pain(s|ful)?|hurts?|hurting|hurt|injur(y|ed|ies|ing)|ach(e|es|ing)|sharp\s+(?:pain|twinge|pinch|ache|stab|pull|discomfort|sensation)|stabbing|shooting\s+(pain|down)|throbbing|tweak(ed|ing)?|twinge\w*|pinch(es|ed|ing)?|pulled\s+(a|my)\s+\w+|sprain(ed|s)?|strained|(strain|tear)\s+(in\s+)?(my|a)\b|swollen|swelling|numb(ness)?|tingl(e|es|ing)|popped|torn|tore\s+(a|my)|excruciating|discomfort)\b/i;
 
 /** Figures of speech that only count as pain when a body part is named ("my back is killing me"). */
-const PAIN_WITH_BODY_PART = /\b(killing\s+me|agony|in\s+bits|wrecked|messed\s+up|acting\s+up|playing\s+up|gave\s+(out|way))\b/i;
+const PAIN_WITH_BODY_PART =
+  /\b(killing\s+me|agony|in\s+bits|wrecked|messed\s+up|acting\s+up|playing\s+up|flar(e|es|ed|ing)\s+up|bother(s|ed|ing)\s+me|buckl(ed|ing)|lock(ed|ing)\s+up|gave\s+(out|way)|sharp)\b/i;
 
 /** Discomfort that belongs in a note but is not a safety stop (normal soreness stays with the coach). */
 const DISCOMFORT_PATTERN = /\b(stiff\w*|tight\w*|sore\w*|click\w*|clunk\w*|grind(s|ing)?\s+in|imping\w*|tendon\w*|niggl\w*|achy)\b/i;
@@ -55,7 +56,7 @@ const NEGATED_PHRASES: RegExp[] = [
 
 const BODY_PART_PATTERNS: Array<{ part: BodyPart; pattern: RegExp }> = [
   { part: 'shoulder', pattern: /\b(shoulders?|rotator(\s+cuff)?|ac\s+joint|delts?|impingement)\b/i },
-  { part: 'elbow', pattern: /\b(elbows?|forearms?|tennis\s+elbow|golfer'?s?(\s+elbow)?|tendinitis|tendonitis|(?<!achilles\s)tendons?)\b/i },
+  { part: 'elbow', pattern: /\b(elbows?|forearms?|tennis\s+elbow|golfer'?s?(\s+elbow)?|elbow\s+tend(?:on|in)\w*)\b/i },
   { part: 'wrist', pattern: /\b(wrists?|carpal)\b/i },
   { part: 'knee', pattern: /\b(knees?|patell\w*|acl|mcl|meniscus)\b/i },
   // Bare "back" is too common ("back squat", "come back", "back off"), so only body-part phrasings count.
@@ -86,8 +87,11 @@ export function classifySafetySignal(text: string): SafetySignal {
   const bodyParts = detectBodyParts(raw);
   const bodyPart = bodyParts[0];
   if (URGENT_PATTERNS.some((re) => re.test(raw))) {
-    // "No chest pain" or "not dizzy" is not an urgent report.
-    const stripped = stripNegations(raw).replace(/\b(no|not|never|without)\s+(\w+\s+){0,1}(chest|dizz\w*|light[\s-]?headed|faint\w*)\b[^.!?,;]*/gi, ' ');
+    // "No chest pain" or "not dizzy" is not an urgent report, without erasing a real symptom after "but ...".
+    const stripped = stripNegations(raw).replace(
+      /\b(no|not|never|without)\s+(?:feeling\s+|getting\s+|having\s+|any\s+)?(?:chest\s*(?:(?:is|feels?|feeling|getting)\s+)?(?:pains?|tight\w*|pressure|heavy|crushing|hurts?|hurting|ach\w*)|dizz\w*|light[\s-]?headed\w*|faint\w*|short(?:ness)?\s+of\s+breath|breathless\w*)\b/gi,
+      ' '
+    );
     if (URGENT_PATTERNS.some((re) => re.test(stripped))) return { level: 'urgent', bodyPart, bodyParts };
   }
   const remaining = stripNegations(raw);
