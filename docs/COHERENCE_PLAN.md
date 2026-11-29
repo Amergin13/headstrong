@@ -1,6 +1,6 @@
 # Treise coherence plan
 
-**Status:** stages 1–5 done on branch `claude/coherence` (not merged); see [Re-evaluation](#re-evaluation-2026-11-29) · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
+**Status:** stages 1–5 merged to `main` (f070c115, with Gemini's review fixes); follow-up fixes on `claude/review-fixes`; see [Re-evaluation](#re-evaluation-2026-11-29) · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
 **Sources:** Claude's code review and probes, revised after Gemini's review of the same repo.
 
 Read this before any refactor, by any tool (Claude, Gemini/Antigravity or another). When you finish a task, tick it in the same pull request. If code and this file disagree, the code wins and this file gets fixed.
@@ -200,7 +200,7 @@ Rerun of the original probes on `claude/coherence`, plus a browser smoke test of
 Checks: 1,694 assertions pass, including suite 85 (40 coherence checks) and suite 86 (28 conversations, all passing). Type check and API tests pass.
 
 **Next, in order:**
-1. Run `npm run eval:coach` against the deployed app to get the first real-model scorecard.
+1. ~~Run `npm run eval:coach` against the deployed app~~ Done 2026-11-29: first baseline in `docs/quality/coach-eval-history.jsonl` (gemini-3.5-flash-lite, 39/39, 7 model calls, 0 errors). Most scenarios are answered by fixed rules, so grow the open-question set to measure the model more.
 2. Grow suite 86 towards 100–200 scenarios, adding one per coach bug.
 3. Slim the deterministic router in `aiAssistantService.ts`, using suite 86 as the safety net.
 4. Route the remaining screen actions (log set, add exercise, reorder) through shared action functions, as swaps now are.

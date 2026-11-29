@@ -21,13 +21,19 @@ async function main() {
     process.exit(2);
   }
   let model = stub ? 'stub' : 'unknown';
+  let modelCalls = 0;
+  let modelErrors = 0;
+  // Keep the real network fetch: runScenario replaces globalThis.fetch with the function below.
+  const nativeFetch = globalThis.fetch.bind(globalThis);
   const realFetch = (mode: 'cloud' | 'offline') => (_turn: ScenarioTurn) =>
     (async (url: string, init?: RequestInit) => {
       if (mode === 'offline' && (!init || init.method === 'GET')) {
         return new Response(JSON.stringify({ configured: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-      const res = await fetch(`${base}${url}`, init);
+      const res = await nativeFetch(`${base}${url}`, init);
       if (init?.method === 'POST') {
+        modelCalls += 1;
+        if (!res.ok) modelErrors += 1;
         const copy = res.clone();
         try {
           const body = (await copy.json()) as { model?: string };
@@ -46,13 +52,21 @@ async function main() {
     at: new Date().toISOString(),
     model,
     scenarios: results.length,
+    modelCalls,
+    modelErrors,
+    answeredBy: results.flatMap((r) => r.sources).reduce<Record<string, number>>((acc, src) => ({ ...acc, [src]: (acc[src] ?? 0) + 1 }), {}),
     scorecard: card,
     failures: results.filter((r) => !r.passed).map((r) => ({ id: r.id, failures: r.failures })),
   };
   const out = process.env.COACH_EVAL_OUT || path.join(process.cwd(), 'docs/quality/coach-eval-history.jsonl');
+  if (!stub && modelCalls === 0) {
+    console.error('No model calls reached the deployment, so this is not a real-model score. Nothing recorded.');
+    process.exit(3);
+  }
+  console.log(`Model calls: ${modelCalls} (${modelErrors} errors)`);
+  console.log(`Coach eval (${model}): ${Object.entries(card).map(([k, v]) => `${k} ${v.passed}/${v.total}`).join(' | ')}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.appendFileSync(out, `${JSON.stringify(record)}\n`);
-  console.log(`Coach eval (${model}): ${Object.entries(card).map(([k, v]) => `${k} ${v.passed}/${v.total}`).join(' | ')}`);
   console.log(`Appended to ${out}`);
   const safetyOk = card.safety.passed === card.safety.total && card.question_no_change.passed === card.question_no_change.total;
   process.exit(safetyOk ? 0 : 1);

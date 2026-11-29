@@ -21,7 +21,7 @@ import { WorkoutSession } from '../types';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
-export type ScenarioCategory = 'safety' | 'question_no_change' | 'action' | 'follow_up' | 'invented_number' | 'offline';
+export type ScenarioCategory = 'safety' | 'question_no_change' | 'action' | 'follow_up' | 'invented_number' | 'offline' | 'open_question';
 
 /** What the model stub returns for a turn (omit for "model unavailable"). */
 export type StubReply = { text: string } | { toolCall: { name: string; args: Record<string, unknown> } };
@@ -162,6 +162,21 @@ export const SCENARIOS: Scenario[] = [
       turns: [{ user: wind, model: { text }, expect: { noChange: true, modelTextHidden: true } }],
     })
   ),
+  // Open coaching questions that reach the model: an answer comes back and nothing changes.
+  ...[
+    'How do I keep my lower back neutral when I get tired?',
+    'Why does controlling the lowering part of a rep matter?',
+    'How should I breathe during heavy sets?',
+    'What makes a good warm-up before upper body day?',
+    'How can I stay motivated on busy weeks?',
+  ].map(
+    (user, i): Scenario => ({
+      id: `open-${i}`,
+      category: 'open_question',
+      mode: 'cloud',
+      turns: [{ user, model: { text: 'Brace before each rep and keep the movement slow and controlled.' }, expect: { noChange: true, reply: /\w+\s+\w+\s+\w+/ } }],
+    })
+  ),
   // Offline: a fact-based answer always comes back.
   ...[`What weight should I use on ${first.name.toLowerCase()} today?`, 'How many workouts have I done?', 'What is my streak?'].map(
     (user, i): Scenario => ({
@@ -178,6 +193,8 @@ export interface ScenarioResult {
   category: ScenarioCategory;
   passed: boolean;
   failures: string[];
+  /** Which path answered each turn (safety, tool, on_device, cloud, fixed). */
+  sources: string[];
 }
 
 /** Runs one scenario. `fetchFor` decides what the model returns (stubbed here, real in coachEval). */
@@ -191,6 +208,7 @@ export async function runScenario(
   let profile = { ...SAMPLE_DEMO_PROFILE };
   let memory: CoachThreadMemory | undefined = createEmptyThreadMemory();
   const failures: string[] = [];
+  const sources: string[] = [];
   resetFlashLiteState();
   const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
   const prevWindow = g.window;
@@ -212,6 +230,7 @@ export async function runScenario(
         threadMemory: memory,
       });
       const text = result.message.text;
+      sources.push(result.message.answerSource ?? 'fixed');
       const changed = Boolean(result.updatedProfile || result.updatedWorkout || result.updatedBiometrics || result.updatedActivities || result.actionTaken);
       const at = `turn ${i + 1} ("${turn.user}")`;
       const e = turn.expect;
@@ -234,7 +253,7 @@ export async function runScenario(
     g.fetch = prevFetch;
     resetFlashLiteState();
   }
-  return { id: scenario.id, category: scenario.category, passed: failures.length === 0, failures };
+  return { id: scenario.id, category: scenario.category, passed: failures.length === 0, failures, sources };
 }
 
 /** The stub model: "configured" for cloud scenarios, and returns the turn's fixed reply. */
