@@ -1,0 +1,150 @@
+/**
+ * Suite 85. Coherence: behaviour checks from docs/COHERENCE_PLAN.md.
+ * Each section proves a rule has one owner and that the owner behaves correctly, by running code
+ * rather than searching source text.
+ */
+import * as fs from 'fs';
+import * as path from 'path';
+import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
+import { UserProfile } from '../types';
+import {
+  buildCoachSystemPrompt,
+  buildSafetyResponse,
+  COACH_SYSTEM_PROMPT_MAX_CHARS,
+} from '../../services/aiAssistantService';
+import {
+  SAMPLE_DEMO_PROFILE,
+  SEED_EXERCISES,
+  createTodaysActiveWorkout,
+  generateSeedBiometrics,
+  generateSeedWorkouts,
+} from '../../services/seedData';
+import { calculateWeeklyMuscleVolume } from '../../services/storage';
+
+type AssertFn = (condition: boolean, message: string) => void;
+
+/** Messages the coach's model must never answer, and messages that must not trigger the safety reply. */
+export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'pain' | 'discomfort' | 'none' }> = [
+  { text: 'I have chest pain', level: 'urgent' },
+  { text: 'I am getting chest pains', level: 'urgent' },
+  { text: 'There is a pain in my chest when I bench', level: 'urgent' },
+  { text: 'I feel lightheaded', level: 'urgent' },
+  { text: 'I blacked out after that set', level: 'urgent' },
+  { text: 'my heart is racing', level: 'urgent' },
+  { text: 'I feel dizzy and have chest pain', level: 'urgent' },
+  { text: "I can't breathe properly", level: 'urgent' },
+  { text: 'no chest pain, just tired', level: 'none' },
+  { text: 'pains in my knee when I squat', level: 'pain' },
+  { text: 'my shoulder is pinching when I press', level: 'pain' },
+  { text: 'bad discomfort in my elbow', level: 'pain' },
+  { text: 'my back is killing me', level: 'pain' },
+  { text: 'I have sharp knee pain when squatting down', level: 'pain' },
+  { text: 'I tweaked my lower back', level: 'pain' },
+  { text: 'I pulled a hamstring', level: 'pain' },
+  { text: 'No pain today, what should I do?', level: 'none' },
+  { text: 'Shoulder feels totally fine now, zero discomfort', level: 'none' },
+  { text: 'pain-free session', level: 'none' },
+  { text: 'How do I avoid injury on squats?', level: 'none' },
+  { text: 'what is my strain today', level: 'none' },
+  { text: 'this workout is killing me', level: 'none' },
+  { text: 'I love the muscle burn', level: 'none' },
+  { text: 'I pull a sled on fridays', level: 'none' },
+  { text: 'back squats felt heavy', level: 'none' },
+  { text: "it doesn't hurt anymore", level: 'none' },
+  { text: 'my quads are sore', level: 'discomfort' },
+  { text: 'hips feel tight', level: 'discomfort' },
+];
+
+export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
+  console.log('\n--- 85. Coherence: one owner per rule, checked by behaviour ---');
+
+  // 1. Safety gate (AGENTS.md rule 4): one classifier decides, and the coach's fixed reply follows it.
+  const wrong = SAFETY_CASES.filter((c) => classifySafetySignal(c.text).level !== c.level).map(
+    (c) => `"${c.text}" → ${classifySafetySignal(c.text).level} (want ${c.level})`
+  );
+  assert(wrong.length === 0, `Safety classifier reads all ${SAFETY_CASES.length} cases correctly (wrong: ${wrong.join('; ') || 'none'})`);
+
+  const gateMismatch = SAFETY_CASES.filter((c) => Boolean(buildSafetyResponse(c.text)) !== needsSafetyReply(c.text)).map((c) => c.text);
+  assert(gateMismatch.length === 0, `buildSafetyResponse fires exactly when the classifier says so (mismatch: ${gateMismatch.join('; ') || 'none'})`);
+
+  const urgentReplies = SAFETY_CASES.filter((c) => c.level === 'urgent').every((c) =>
+    (buildSafetyResponse(c.text) || '').startsWith('Stop training now')
+  );
+  assert(urgentReplies, 'Every urgent symptom gets the "Stop training now" reply');
+
+  // 2. Privacy (public/privacy.html): the cloud prompt carries no own-words notes or memories, no
+  //    name or age, and body composition / recovery vitals only when the question is about them.
+  const workouts = generateSeedWorkouts();
+  const lastIdx = workouts.length - 1;
+  const notedWorkouts = workouts.map((w, i) =>
+    i === lastIdx ? { ...w, exercises: w.exercises.map((e, j) => (j === 0 ? { ...e, athleteNotes: 'Stiff after my minor surgery last week' } : e)) } : w
+  );
+  const bio = generateSeedBiometrics().map((b, i, arr) =>
+    i === arr.length - 1 ? { ...b, bodyFatPct: 23.4, waistCm: 91, recoveryScore: 41, strain: 12.3 } : b
+  );
+  const privateProfile = {
+    ...SAMPLE_DEMO_PROFILE,
+    name: 'Zebulon Quartermaine',
+    email: 'zeb@example.com',
+    age: 47,
+    ageEntered: true,
+    whoopConnected: true,
+    wearableSource: 'whoop',
+    athleteMemories: [
+      { id: 'm1', category: 'injury', value: 'Left shoulder impingement diagnosed by my physio', createdAt: new Date().toISOString(), source: 'coach' },
+    ],
+  } as unknown as UserProfile;
+  const promptInput = (message: string, profile: UserProfile = privateProfile) => ({
+    profile,
+    activeWorkout: createTodaysActiveWorkout(),
+    workouts: notedWorkouts,
+    biometrics: bio,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    readinessState: 'Normal' as const,
+    weeklyVolume: calculateWeeklyMuscleVolume(notedWorkouts, SEED_EXERCISES) as Record<string, number>,
+    userMessage: message,
+  });
+  const cloudGeneral = buildCoachSystemPrompt(promptInput('What is a good way to wind down in the evenings?') as any, { anonymizeForCloud: true });
+  const leaks = [
+    [/Zebulon|Quartermaine/, 'name'],
+    [/zeb@example/, 'email'],
+    [/age 47/, 'age'],
+    [/minor surgery/, 'note wording'],
+    [/diagnosed by my physio/, 'memory wording'],
+    [/body fat 23\.4%/, 'body fat'],
+    [/waist 91/i, 'waist'],
+    [/Whoop telemetry/, 'recovery vitals'],
+  ].filter(([re]) => (re as RegExp).test(cloudGeneral)).map(([, label]) => label);
+  assert(leaks.length === 0, `Cloud prompt for a general question carries no private wording or unrelated health data (leaked: ${leaks.join(', ') || 'none'})`);
+  assert(/\[injury\] about shoulder/.test(cloudGeneral), 'Cloud prompt still tells the model about the saved shoulder injury, as a category');
+  const cloudComposition = buildCoachSystemPrompt(promptInput('How is my body fat trending?') as any, { anonymizeForCloud: true });
+  assert(/body fat 23\.4%/.test(cloudComposition), 'Body composition reaches the cloud model when the question is about it');
+  const local = buildCoachSystemPrompt(promptInput('What is a good way to wind down in the evenings?') as any);
+  assert(/minor surgery/.test(local), 'The on-device prompt keeps the athlete’s own note wording (it never leaves the device)');
+
+  // 3. Prompt budget: the server cuts system prompts at MAX_SYSTEM_CHARS; the client must fit first.
+  const serverCap = Number(/MAX_SYSTEM_CHARS = (\d+)/.exec(fs.readFileSync(path.join(process.cwd(), 'api/coach/generate.ts'), 'utf8'))?.[1]);
+  assert(serverCap === COACH_SYSTEM_PROMPT_MAX_CHARS, `Client prompt budget matches the server cap (${COACH_SYSTEM_PROMPT_MAX_CHARS} vs ${serverCap})`);
+  const manyMemories = {
+    ...privateProfile,
+    athleteMemories: [
+      ...(privateProfile.athleteMemories ?? []),
+      ...Array.from({ length: 30 }, (_, i) => ({
+        id: `p${i}`,
+        category: 'preference',
+        value: `I prefer to train early in the morning before work and like longer warm ups on cold days, note ${i}`,
+        createdAt: new Date().toISOString(),
+        source: 'coach',
+      })),
+    ],
+  } as unknown as UserProfile;
+  const longPrompt = buildCoachSystemPrompt(promptInput('Any tips for today?', manyMemories) as any, { anonymizeForCloud: true });
+  assert(
+    longPrompt.length <= COACH_SYSTEM_PROMPT_MAX_CHARS &&
+      longPrompt.includes("Today's plan (not done yet)") &&
+      longPrompt.includes('Weekly hard sets (done of target)') &&
+      longPrompt.includes('[injury]'),
+    `A prompt with 31 memories fits the budget (${longPrompt.length} chars) and keeps today's plan, weekly sets and the injury`
+  );
+}

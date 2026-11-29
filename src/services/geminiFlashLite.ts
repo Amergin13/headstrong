@@ -158,12 +158,9 @@ export async function promptFlashLite(
     }
 
     const exchanges = conversation.length / 2;
-    if (lastSystemPrompt !== systemPrompt) {
-      lastSystemPrompt = systemPrompt;
-      if (conversation.length > 4) {
-        conversation = conversation.slice(-4);
-      }
-    }
+    // The system prompt is resent on every request, so a changed prompt (new facts for a new
+    // question) keeps the conversation; only the exchange cap trims history.
+    lastSystemPrompt = systemPrompt;
     if (exchanges >= MAX_REMEMBERED_EXCHANGES) {
       conversation = conversation.slice(-(MAX_REMEMBERED_EXCHANGES - 1) * 2);
     }
@@ -219,12 +216,7 @@ export async function promptFlashLiteStructured(
   if (!(await isFlashLiteReady())) return null;
   const systemPrompt = options.systemPrompt?.trim() || '';
   const exchanges = conversation.length / 2;
-  if (lastSystemPrompt !== systemPrompt) {
-    lastSystemPrompt = systemPrompt;
-    if (conversation.length > 4) {
-      conversation = conversation.slice(-4);
-    }
-  }
+  lastSystemPrompt = systemPrompt;
   if (exchanges >= MAX_REMEMBERED_EXCHANGES) {
     conversation = conversation.slice(-(MAX_REMEMBERED_EXCHANGES - 1) * 2);
   }

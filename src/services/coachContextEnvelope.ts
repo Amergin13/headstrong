@@ -15,6 +15,7 @@ import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/kno
 import { buildPlanOverview, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { computeTrainingStreak, getWorkoutCompletedAt } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
+import { detectBodyParts, exerciseStressesBodyPart, reportsPainOrDiscomfort } from '../engine/safetySignals';
 import { calculateSessionTonnage } from '../engine/wci';
 import {
   AthleteMemoryCategory,
@@ -389,54 +390,6 @@ function routeFromPlace(place?: CoachPlace): string {
   return '/train';
 }
 
-const CONTRAINDICATION_RULES: Array<{
-  pattern: RegExp;
-  label: string;
-  matchesExercise: (def: ExerciseDefinition) => boolean;
-}> = [
-  {
-    pattern: /\b(shoulder|rotator|impingement|ac joint)\b/i,
-    label: 'Shoulder sensitivity noted in athlete memory',
-    matchesExercise: (d) =>
-      d.pillar === 'Vertical Push' ||
-      d.primaryJoints?.includes('Shoulder Capsule') ||
-      /overhead|upright row|dip/i.test(d.name),
-  },
-  {
-    pattern: /\b(knee|patella|patellar|acl|meniscus)\b/i,
-    label: 'Knee sensitivity noted in athlete memory',
-    matchesExercise: (d) =>
-      d.pillar === 'Squat' ||
-      d.primaryJoints?.includes('Knee / Patellar') ||
-      /squat|lunge|split squat|leg extension/i.test(d.name),
-  },
-  {
-    pattern: /\b(lower back|lumbar|spine|disc|sciatica)\b/i,
-    label: 'Lower back sensitivity noted in athlete memory',
-    matchesExercise: (d) =>
-      d.pillar === 'Hinge' ||
-      d.primaryJoints?.includes('Lumbar Spine') ||
-      /deadlift|rdl|barbell row|back squat/i.test(d.name),
-  },
-  {
-    pattern: /\b(elbow|tendon|tendinitis|tennis elbow|golfer)\b/i,
-    label: 'Elbow tendon sensitivity noted in athlete memory',
-    matchesExercise: (d) =>
-      d.primaryJoints?.includes('Elbow Tendons') ||
-      /skullcrusher|extension|curl|chin-up|pull-up|dip/i.test(d.name),
-  },
-  {
-    pattern: /\b(wrist|carpal)\b/i,
-    label: 'Wrist sensitivity noted in athlete memory',
-    matchesExercise: (d) => /front squat|bench press|push-up|curl/i.test(d.name),
-  },
-  {
-    pattern: /\b(ankle|achilles)\b/i,
-    label: 'Ankle sensitivity noted in athlete memory',
-    matchesExercise: (d) => d.primaryJoints?.includes('Ankle / Achilles') || /calf|run|sprint/i.test(d.name),
-  },
-];
-
 export function deriveContraindicationEdges(
   memories: AthleteMemoryFact[],
   exerciseCatalog: ExerciseDefinition[],
@@ -450,13 +403,14 @@ export function deriveContraindicationEdges(
       continue;
     }
     const lowerVal = mem.value.toLowerCase();
+    // Body parts are read by the one shared safety vocabulary (engine/safetySignals.ts).
+    const memoryParts =
+      mem.category === 'injury' || mem.category === 'contraindication' ? detectBodyParts(lowerVal).filter((p) => p !== 'chest') : [];
     // Explicit exercise match from memory text or relatedExerciseIds
     for (const def of exerciseCatalog) {
       const explicitHit =
         mem.relatedExerciseIds?.includes(def.id) || lowerVal.includes(def.name.toLowerCase());
-      const patternHit =
-        (mem.category === 'injury' || mem.category === 'contraindication') &&
-        CONTRAINDICATION_RULES.some((r) => r.pattern.test(lowerVal) && r.matchesExercise(def));
+      const patternHit = memoryParts.some((part) => exerciseStressesBodyPart(def, part, 'avoid'));
 
       if (!explicitHit && !patternHit) continue;
       const relation: AthleteExerciseEdge['relation'] =
@@ -936,6 +890,19 @@ export interface SerializeEnvelopeOptions {
   mode?: CoachInteractionMode;
   scope?: CoachContextSliceScope;
   focusedExerciseId?: string;
+  /**
+   * For the cloud model: replace the athlete's own wording (notes, saved memories, injury reasons)
+   * with categories, body parts and exercise names. See public/privacy.html.
+   */
+  redactFreeText?: boolean;
+}
+
+/** A saved memory or note described by category, body parts and named exercises only. */
+function redactedFact(category: string, text: string, exerciseNames: string[]): string {
+  const parts = detectBodyParts(text);
+  const named = exerciseNames.filter((n) => text.toLowerCase().includes(n.toLowerCase()));
+  const about = [...parts, ...named].join(', ');
+  return about ? `[${category}] about ${about}` : `[${category}]`;
 }
 
 export function serializeContextEnvelopeForPrompt(
@@ -985,15 +952,22 @@ export function serializeContextEnvelopeForPrompt(
     scopedStalls.length > 0
       ? scopedStalls.map((s) => `${s.exercise_name} (${formatWeight(s.last_weight_kg, unit)}×${s.last_reps})`).join(', ')
       : 'none';
+  const knownExerciseNames = [
+    ...ws.today_workout.exercises.map((e) => e.name),
+    ...ws.athlete.contraindications.map((c) => c.to_exercise_name),
+    ...(sm.athlete_attributes.personal_bests ?? []).map((b) => b.exercise_name),
+  ];
   const memoriesText =
     sm.saved_memories.length > 0
-      ? sm.saved_memories.map((m) => `[${m.category}] ${m.value}`).join(' | ')
+      ? sm.saved_memories
+          .map((m) => (opts?.redactFreeText ? redactedFact(m.category, m.value, knownExerciseNames) : `[${m.category}] ${m.value}`))
+          .join(' | ')
       : 'none';
   const contraText =
     ws.athlete.contraindications.length > 0
       ? ws.athlete.contraindications
           .slice(0, 5)
-          .map((c) => `${c.to_exercise_name} (${c.relation}: ${c.reason})`)
+          .map((c) => (opts?.redactFreeText ? `${c.to_exercise_name} (${c.relation})` : `${c.to_exercise_name} (${c.relation}: ${c.reason})`))
           .join('; ')
       : 'none';
 
@@ -1010,7 +984,14 @@ export function serializeContextEnvelopeForPrompt(
   });
   const notesText =
     prioritizedNotes.length > 0
-      ? prioritizedNotes.slice(0, 4).map((n) => `${n.exercise_name} (${n.date}): "${n.note}"`).join('; ')
+      ? prioritizedNotes
+          .slice(0, 4)
+          .map((n) =>
+            opts?.redactFreeText
+              ? `${n.exercise_name} (${n.date}): ${reportsPainOrDiscomfort(n.note) ? 'noted pain or discomfort' : 'left a note'}`
+              : `${n.exercise_name} (${n.date}): "${n.note}"`
+          )
+          .join('; ')
       : 'none';
   const timedToday = ws.today_workout.exercises
     .filter((e) => e.is_timed)

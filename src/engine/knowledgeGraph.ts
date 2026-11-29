@@ -22,6 +22,7 @@ export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentC
 import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
 import { calculateDailyReadiness, displayRecoveryScore } from './readiness';
+import { reportsPainOrDiscomfort } from './safetySignals';
 import {
   BODY_MEASUREMENT_SITES,
   RENPHO_SCALE_METRICS,
@@ -491,7 +492,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     title: 'Private Coaching Architecture (On-Device & Stateless Proxy)',
     formula: 'On-Device Prompt API (when available) -> Stateless Gemini Flash-Lite Proxy (zero server storage) -> Offline Rule-Based Coach',
     scientificRationale:
-      'Training logs, body metrics, and program settings stay stored locally on your device. When Chrome provides an on-device language model, open coaching runs locally; otherwise Treise sends only anonymized training facts for the current turn to a stateless server proxy that stores no chat history, and deterministic actions and science rules still work offline.',
+      'Training logs, body metrics, and program settings stay stored locally on your device. When Chrome provides an on-device language model, open coaching runs locally; otherwise Treise sends your question, the last few messages and the training facts needed to answer it (never your name, email, age, or your notes and memories in your own words) to a stateless server proxy that stores nothing, and deterministic actions and science rules still work offline.',
     academicCitation: 'Treise Privacy & Stateless Coaching Specification',
     practicalApplication:
       'You can ask questions, adapt your program, and log workouts with your data remaining on your device and zero chat history saved on any server.',
@@ -2990,11 +2991,8 @@ export function buildAthleteKnowledgeGraph(
 
   // Extract athlete session notes across workouts and derive longitudinal insights
   const classifyExerciseNote = (note: string): ExerciseNoteCategory => {
-    if (
-      /\b(pain\w*|ach(?:e|es|ing)|sharp|pinch\w*|tweak\w*|twing\w*|stiff\w*|tight\w*|sore\w*|hurt\w*|strain\w*|click\w*|imping\w*|discomfort|tendon\w*|goose\w*)\b/i.test(
-        note
-      )
-    ) {
+    // Pain wording is decided once in safetySignals.ts, including "no pain" / "pain-free" negations.
+    if (reportsPainOrDiscomfort(note)) {
       return 'pain_discomfort';
     }
     if (
