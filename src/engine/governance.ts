@@ -429,6 +429,14 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     ],
   },
   {
+    id: 'canon-exercise-lookup',
+    domain: 'Which Exercise a Message Names',
+    kind: 'engine',
+    canonicalFiles: ['src/services/coachAnswers.ts'],
+    additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there.',
+    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn'],
+  },
+  {
     id: 'canon-e1rm',
     domain: 'E1RM, Equipment Multipliers & Calisthenic Load Scaling',
     kind: 'engine',

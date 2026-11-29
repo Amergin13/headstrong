@@ -3428,37 +3428,10 @@ async function processAssistantMessageCore(
 
         // B. On-Device Semantic Athletic Engine Fallback (Zero Latency, 100% Deterministic)
         if (!nanoHandled) {
-          const matchedWorkoutEx = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)?.session ?? workoutExercises.find((e) =>
-            lowerMsg.includes(e.name.toLowerCase()) ||
-            exerciseNamedIn(lowerMsg, e.name) ||
-            (lowerMsg.includes('bench') && e.name.toLowerCase().includes('bench')) ||
-            (lowerMsg.includes('incline') && e.name.toLowerCase().includes('incline')) ||
-            (lowerMsg.includes('squat') && e.name.toLowerCase().includes('squat')) ||
-            (lowerMsg.includes('deadlift') && e.name.toLowerCase().includes('deadlift')) ||
-            (lowerMsg.includes('rdl') && (e.name.toLowerCase().includes('rdl') || e.isRdl)) ||
-            (lowerMsg.includes('overhead') && e.name.toLowerCase().includes('overhead')) ||
-            (lowerMsg.includes('ohp') && (e.name.toLowerCase().includes('press') || e.pillar === 'Vertical Push')) ||
-            (lowerMsg.includes('pull up') && (e.name.toLowerCase().includes('pull-up') || e.name.toLowerCase().includes('chin'))) ||
-            (lowerMsg.includes('pulldown') && e.name.toLowerCase().includes('pulldown')) ||
-            (lowerMsg.includes('row') && e.name.toLowerCase().includes('row')) ||
-            (lowerMsg.includes('lateral raise') && e.name.toLowerCase().includes('lateral')) ||
-            (lowerMsg.includes('curl') && e.name.toLowerCase().includes('curl')) ||
-            (lowerMsg.includes('tricep') && e.name.toLowerCase().includes('tricep')) ||
-            (lowerMsg.includes('pushdown') && e.name.toLowerCase().includes('pushdown')) ||
-            (lowerMsg.includes('leg press') && e.name.toLowerCase().includes('leg press')) ||
-            (lowerMsg.includes('leg curl') && e.name.toLowerCase().includes('leg curl')) ||
-            (lowerMsg.includes('extension') && e.name.toLowerCase().includes('extension')) ||
-            (lowerMsg.includes('calf') && e.name.toLowerCase().includes('calf'))
-          );
-
-          const matchedCatalogEx = !matchedWorkoutEx
-            ? exerciseCatalog.find((e) =>
-                lowerMsg.includes(e.name.toLowerCase()) ||
-                (lowerMsg.includes('bench') && e.name.toLowerCase().includes('bench')) ||
-                (lowerMsg.includes('squat') && e.name.toLowerCase().includes('squat')) ||
-                (lowerMsg.includes('deadlift') && e.name.toLowerCase().includes('deadlift'))
-              )
-            : null;
+          // One matcher for exercise names (coachAnswers.ts findExerciseNamed), including movement words.
+          const namedInMessage = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog);
+          const matchedWorkoutEx = namedInMessage?.session;
+          const matchedCatalogEx = !matchedWorkoutEx ? namedInMessage?.def ?? null : null;
 
           const targetEx = matchedWorkoutEx || matchedCatalogEx;
 

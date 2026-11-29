@@ -341,8 +341,47 @@ export function findExerciseNamed(
     const last = exerciseCore(d.name).split(' ').pop() ?? '';
     return last.length >= 5 && !/^(press|raise|curl|extension|squat|deadlift|crunch|bridge|thrust)$/.test(last) && exerciseNamedIn(text, last);
   });
-  return byWord ? { def: byWord } : null;
+  if (byWord) return { def: byWord };
+  // Last resorts, for today's exercises only: the name's last word, then a movement word ("bench", "row").
+  const today = (e: ExerciseSession) => ({ session: e, def: exerciseCatalog.find((d) => d.id === e.exerciseId) });
+  const byLastWord = activeWorkout.exercises.find((e) => exerciseNamedIn(text, e.name));
+  if (byLastWord) return today(byLastWord);
+  const spokenWords = MOVEMENT_WORDS.filter(({ word }) => new RegExp(`\\b(${word})\\b`).test(text));
+  for (const { matches } of spokenWords) {
+    const hit = activeWorkout.exercises.find((e) => matches(e));
+    if (hit) return today(hit);
+  }
+  // Not in today's workout: the library exercise it most likely means (the barbell version first).
+  for (const { matches } of spokenWords) {
+    const fromLibrary = exerciseCatalog
+      .filter((d) => matches({ ...d, exerciseId: d.id } as unknown as ExerciseSession))
+      .sort((a, b) => Number(b.equipment === 'barbell') - Number(a.equipment === 'barbell'))[0];
+    if (fromLibrary) return { def: fromLibrary };
+  }
+  return null;
 }
+
+/** Movement words athletes use for an exercise, matched with word boundaries ("row" never matches "tomorrow"). */
+const MOVEMENT_WORDS: Array<{ word: string; matches: (e: ExerciseSession) => boolean }> = [
+  { word: 'bench', matches: (e) => /bench/i.test(e.name) },
+  { word: 'incline', matches: (e) => /incline/i.test(e.name) },
+  { word: 'squats?', matches: (e) => /squat/i.test(e.name) },
+  { word: 'deadlifts?', matches: (e) => /deadlift/i.test(e.name) },
+  { word: 'romanian deadlift', matches: (e) => /rdl|romanian/i.test(e.name) || Boolean(e.isRdl) },
+  { word: 'overhead', matches: (e) => /overhead/i.test(e.name) },
+  { word: 'overhead press', matches: (e) => /press/i.test(e.name) && e.pillar === 'Vertical Push' },
+  { word: 'pull-up', matches: (e) => /pull-?up|chin/i.test(e.name) },
+  { word: 'pulldowns?', matches: (e) => /pulldown/i.test(e.name) },
+  { word: 'rows?', matches: (e) => /\brow\b/i.test(e.name) },
+  { word: 'lateral raises?', matches: (e) => /lateral/i.test(e.name) },
+  { word: 'curls?', matches: (e) => /curl/i.test(e.name) },
+  { word: 'triceps?', matches: (e) => /tricep/i.test(e.name) },
+  { word: 'pushdowns?', matches: (e) => /pushdown/i.test(e.name) },
+  { word: 'leg press', matches: (e) => /leg press/i.test(e.name) },
+  { word: 'leg curls?', matches: (e) => /leg curl/i.test(e.name) },
+  { word: 'extensions?', matches: (e) => /extension/i.test(e.name) },
+  { word: 'calf|calves', matches: (e) => /calf/i.test(e.name) },
+];
 
 const KIT_WORDS: { re: RegExp; kit: string; label: string }[] = [
   { re: /\bbarbells?\b|\bbar\b/, kit: 'barbell', label: 'a barbell' },

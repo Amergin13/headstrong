@@ -81,15 +81,17 @@ Cost already paid: commit `55fa6014` changed 5 files to apply one rule (ignore t
 
 ### Stage 2 — One copy of each rule
 
-- [ ] Shared set helpers: completed working set, timed set, set weight. Migrate all callers.
-- [ ] One personal-best / max builder; migrate the others.
-- [ ] One swap ranker (`rankSwapRecommendations`); the other four delegate or are deleted.
-- [ ] One pain/injury classifier shared by the safety gate, note classifier and memory categoriser.
-- [ ] One muscle-name table; one exercise-trait function; one exercise-name matcher.
-- [ ] Register each owner in `CANONICAL_ARCHITECTURE_REGISTRY`.
-- [ ] Add a test per rule that fails if another file defines its own version.
+- [x] Shared set helpers: completed working set, timed set, set weight. Migrate all callers.
+- [x] One personal-best / max builder; migrate the others.
+- [x] One swap ranker (`rankSwapRecommendations`); the other four delegate or are deleted.
+- [x] One pain/injury classifier shared by the safety gate, note classifier and memory categoriser.
+- [x] One muscle-name table; one exercise-trait function; one exercise-name matcher.
+- [x] Register each owner in `CANONICAL_ARCHITECTURE_REGISTRY`.
+- [x] Add a test per rule that fails if another file defines its own version.
 
 **Done when:** each row of [Repeated rules](#repeated-rules) has one copy.
+
+**Done (claude/coherence):** `engine/sets.ts` (set rules, `isStrengthSet`), `bestSessionE1rmKg` in `engine/e1rm.ts`, `pickSafeReplacement` on top of `rankSwapRecommendations`, `MUSCLE_TO_VOLUME_KEY` in `engine/hypertrophyVolume.ts`, movement words inside `findExerciseNamed`. Registry entries declare `ownedSymbols`, `retiredSymbols` and `forbiddenPatterns`; suite 85 enforces them. Still separate on purpose: the personal-best and imported-max builders compute different outputs, but all filter with `isStrengthSet` and score with `calculateE1RM`. The two exercise-trait functions (`getExerciseBiomechanicalMeta`, `resolveExerciseMetadata`) describe different attributes and are combined in the stage 3 Exercise view.
 
 ### Stage 3 — Thin object and action layer
 

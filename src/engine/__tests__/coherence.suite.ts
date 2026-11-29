@@ -21,6 +21,8 @@ import {
   generateSeedWorkouts,
 } from '../../services/seedData';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
+import { pickSafeReplacement, rankSwapRecommendations } from '../../services/swapRecommendations';
+import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -171,6 +173,42 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     }
   }
   assert(ownershipProblems.length === 0, `Every registered rule has exactly one owner (problems: ${ownershipProblems.join('; ') || 'none'})`);
+
+  // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
+  const today = createTodaysActiveWorkout();
+  const target = today.exercises[0];
+  const ranked = rankSwapRecommendations({
+    currentExercise: target,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    location: 'gym',
+    homeEquipment: [],
+    excludeExerciseIds: today.exercises.map((e) => e.exerciseId),
+  }).allRanked.filter((r) => !r.isContraindicated);
+  const chat = answerSwapWithOptions(`swap ${target.name.toLowerCase()}`, today, SEED_EXERCISES, { bodyweightEmaKg: 82 });
+  const picked = pickSafeReplacement({
+    current: target,
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    location: 'gym',
+    homeEquipment: [],
+    avoidExerciseIds: today.exercises.map((e) => e.exerciseId),
+  });
+  assert(
+    Boolean(ranked[0]) && chat.options[0]?.id === ranked[0].exercise.id && picked?.id === ranked[0].exercise.id,
+    `Coach chat, coach tools and the swap sheet agree on the replacement for ${target.name} (${ranked[0]?.exercise.name}, chat ${chat.options[0]?.name}, picker ${picked?.name})`
+  );
+
+  // 7. Exercise names: one matcher, with word boundaries.
+  const rowDay = { ...today, exercises: today.exercises.filter((e) => !/row/i.test(e.name)) };
+  assert(
+    findExerciseNamed('what should i do tomorrow', rowDay, SEED_EXERCISES) === null,
+    '"tomorrow" never matches a row exercise'
+  );
+  assert(
+    findExerciseNamed(`how heavy should my ${target.name.toLowerCase()} be`, today, SEED_EXERCISES)?.session?.exerciseId === target.exerciseId,
+    `A full exercise name finds today's ${target.name}`
+  );
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.
   const agentsMd = fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf8');
