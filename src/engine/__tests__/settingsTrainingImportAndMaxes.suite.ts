@@ -22,11 +22,11 @@ import {
   parseTrainingImportArchiveOrText,
 } from '../../services/competitorCsvImport';
 import { buildPersonalBests } from '../../services/progressOverview';
-import {
-  buildExerciseDetailModel,
-  buildInspectExerciseSession,
-} from '../../services/exerciseDetails';
-import { SEED_EXERCISES } from '../../services/seedData';
+import { buildExerciseDetailModel, buildInspectExerciseSession } from '../../services/exerciseDetails';
+import { buildAthleteKnowledgeGraph } from '../knowledgeGraph';
+import { buildContextEnvelope, serializeContextEnvelopeForPrompt } from '../../services/coachContextEnvelope';
+import { buildCoachSystemPrompt, processAssistantMessage } from '../../services/aiAssistantService';
+import { NEW_USER_PROFILE, SEED_EXERCISES } from '../../services/seedData';
 import { PHASE_1_BT_SPREADSHEET_CSV } from '../../services/spreadsheetProgramImport';
 
 type AssertFn = (condition: boolean, message: string) => void;
@@ -408,5 +408,174 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
       appSrc.includes("tag: 'Program imported'") &&
       appSrc.includes("setProgressDetailRequest({ detail: 'bests'"),
     'Program 3-dots menu exposes separate Import training program & Import training history actions, importer auto-detects formats with zero manual pickers, and fires processing -> completion toasts'
+  );
+
+  // 8. Official TrainHeroic account.trainheroic.com/data-export .zip (`training_data.csv` + `readiness_survey_data.csv` + `user_info.csv`)
+  const realShapeTrainHeroicCsv = [
+    'WorkoutTitle,ScheduledDate,RescheduledDate,WorkoutNotes,BlockValue,BlockUnits,BlockInstructions,BlockNotes,ExerciseTitle,ExerciseData,ExerciseNotes',
+    // Session 1: Uncompleted calendar session (blank ExerciseData) -> MUST SKIP
+    'Lower Body - Accumulation,2023-11-18,,,0.00,,,,Back Squat, rep x  kilogram,',
+    'Lower Body - Accumulation,2023-11-18,,,0.00,,,,Plank, time x  ,',
+    // Session 2: Prescribed-only previewed session (left reps only, zero right numbers/notes/BlockValue) -> MUST SKIP
+    'Upper Body - Previewed Only,2023-11-19,,,0.00,,,,Bench Press,"6, 6, 6 rep x  kilogram",',
+    'Upper Body - Previewed Only,2023-11-19,,,0.00,,,,Fist Bumps & Out!,1:00 time x ,',
+    // Session 3: Performed session with lb-mislabeled-as-kilogram floats, ramp-up warmup, failure note, band note, echoed BW & 2xDB note
+    'Upper Body - Intensification,2023-11-21,,,0.00,,,,Bench Press,"5, 4, 3, 3, 3 rep x 66.14, 132.28, 143.3, 148.81, 132.28 kilogram",Failed on second rep of last set at 67.5',
+    'Upper Body - Intensification,2023-11-21,,,0.00,,,,Pull Up or Chin Up or SA DB Row,"6, 6, 6 rep x 209.44, 209.44, 209.44 kilogram",Black band',
+    'Upper Body - Intensification,2023-11-21,,,0.00,,,,DB / KB Bent Over Row,"8, 8, 8 rep x 105.82, 105.82, 105.82 kilogram",24 x 2',
+    'Upper Body - Intensification,2023-11-21,,,0.00,,,,Bench Press, rep x  kilogram,', // uncompleted extra block inside performed session -> skipped!
+    // Session 4: Performed session with echoed BW Chin-Up, SA DB Row load disambiguation, TRX Row vs KB RDL, and Pin Press -> DB Press note
+    'Full Body - Realization,2025-12-08,,,0.00,,,,Pull Up or Chin Up or SA DB Row,"5, 5, 5 rep x 209.44, 209.44, 209.44 kilogram",',
+    'Full Body - Realization,2025-12-08,,,0.00,,,,TRX Row Or KB RDL,"10, 10, 10 rep x 209.44, 209.44, 209.44 kilogram",',
+    'Full Body - Realization,2025-12-08,,,0.00,,,,Pin Press,"10, 10 rep x 44.09, 44.09 kilogram",Dumbbell press',
+    'Full Body - Realization,2025-12-08,,,0.00,,,,Romanian Deadlift,"5, 5 rep x 242.51, 242.51 kilogram",Left shoulder felt weak on grip',
+  ].join('\n');
+
+  const readinessSurveyCsv = [
+    'created_date,title,label',
+    '2023-11-21,sleep,Poor',
+    '2023-11-21,energy,Exhausted',
+    '2025-12-08,sleep,Great',
+    '2025-12-08,energy,Energized',
+  ].join('\n');
+
+  const userInfoCsv = ['FirstName,LastName,Weight', 'Ben,Taylor,198.42'].join('\n');
+
+  const officialThZip = buildTestZipArchive([
+    { name: 'training_data.csv', content: realShapeTrainHeroicCsv, compress: true },
+    { name: 'readiness_survey_data.csv', content: readinessSurveyCsv, compress: true },
+    { name: 'user_info.csv', content: userInfoCsv, compress: true },
+    { name: 'exercise_library.csv', content: 'No Data', compress: false },
+  ]);
+
+  const realThImported = await parseTrainingImportArchiveOrText(officialThZip, 'user-data.zip', {
+    exerciseCatalog: SEED_EXERCISES,
+    autoNormalizeTwoHandDumbbells: true,
+  });
+
+  const nov21Session = realThImported.workouts.find((w) => w.date === '2023-11-21');
+  const dec08Session = realThImported.workouts.find((w) => w.date === '2025-12-08');
+  const nov21Bench = nov21Session?.exercises.find((e) => e.exerciseId === 'ex-bench-press');
+  const nov21AssistChin = nov21Session?.exercises.find((e) => e.exerciseId === 'ex-assisted-chinup');
+  const nov21DbRow = nov21Session?.exercises.find((e) => e.exerciseId === 'ex-chest-supported-db-row');
+  const dec08Chin = dec08Session?.exercises.find((e) => e.exerciseId === 'ex-chinup');
+  const dec08Trx = dec08Session?.exercises.find((e) => e.exerciseId === 'ex-trx-inverted-row');
+  const dec08DbPress = dec08Session?.exercises.find((e) => e.exerciseId === 'ex-flat-db-press');
+  const dec08RdlMax = realThImported.exerciseMaxes.find((m) => m.exerciseId === 'ex-rdl');
+
+  assert(
+    realThImported.summary.workoutsCount === 2 &&
+      realThImported.summary.skippedUncompletedWorkoutsCount === 2 &&
+      realThImported.summary.correctedMislabeledLbAsKg === true &&
+      realThImported.summary.readinessDaysMappedCount === 2 &&
+      nov21Session?.readinessState === 'Amber Shield' &&
+      dec08Session?.readinessState === 'Primed' &&
+      nov21Bench?.sets.length === 5 &&
+      nov21Bench?.sets[0]?.actualWeightKg === 30 &&
+      nov21Bench?.sets[0]?.isWarmup === true &&
+      nov21Bench?.sets[3]?.actualWeightKg === 67.5 &&
+      nov21Bench?.sets[4]?.actualRir === 0 &&
+      Boolean(nov21AssistChin) &&
+      nov21DbRow?.sets[0]?.actualWeightKg === 24 &&
+      dec08Chin?.sets[0]?.actualWeightKg === 0 &&
+      dec08Trx?.sets[0]?.actualWeightKg === 0 &&
+      dec08DbPress?.sets[0]?.actualWeightKg === 20 &&
+      dec08RdlMax?.heaviestSetWeightKg === 110,
+    'TrainHeroic data-export .zip skips uncompleted & previewed sessions, auto-corrects lb-as-kg floats (67.5 kg bench, 110 kg RDL), normalizes 24x2 DB rows, strips echoed bodyweight, and maps readiness surveys'
+  );
+
+  // 9. Universal Multi-Structure Schemas (`Sets × Reps × Weight`, Wide `Set 1..N`, Flat JSON) & Knowledge Graph + AI Coach Grounding
+  const summarySetsCsv = [
+    'Date,Workout,Exercise,Sets,Reps,Weight (kg)',
+    '2026-11-20,Lower A,Barbell Back Squat,4,6,115',
+  ].join('\n');
+  const summarySetsParsed = await parseTrainingImportArchiveOrText(summarySetsCsv, 'trainerize.csv');
+  assert(
+    summarySetsParsed.summary.totalSetsCount === 4 &&
+      summarySetsParsed.exerciseMaxes[0]?.heaviestSetWeightKg === 115 &&
+      summarySetsParsed.exerciseMaxes[0]?.heaviestSetReps === 6,
+    'Universal tabular parser expands Sets × Reps × Weight summary sheets into exact completed working sets'
+  );
+
+  const wideSetsCsv = [
+    'Date,Exercise,Set 1,Set 2,Set 3',
+    '2026-11-22,Barbell Bench Press,82.5x8,82.5x8,82.5x7',
+  ].join('\n');
+  const wideSetsParsed = await parseTrainingImportArchiveOrText(wideSetsCsv, 'wide-log.csv');
+  assert(
+    wideSetsParsed.summary.totalSetsCount === 3 &&
+      wideSetsParsed.exerciseMaxes[0]?.heaviestSetWeightKg === 82.5 &&
+      wideSetsParsed.exerciseMaxes[0]?.heaviestSetReps === 8,
+    'Universal tabular parser intakes wide Set 1..N spreadsheets ("82.5x8") accurately'
+  );
+
+  const flatJsonLog = JSON.stringify([
+    { date: '2026-11-25', exercise: 'Overhead Press', weight: '62.5 kg', reps: 5 },
+    { date: '2026-11-25', exercise: 'Overhead Press', weight: '70 kg', reps: 1 },
+  ]);
+  const flatJsonParsed = await parseTrainingImportArchiveOrText(flatJsonLog, 'flat-log.json');
+  assert(
+    flatJsonParsed.exerciseMaxes[0]?.bestOneRepMaxKg === 70 &&
+      flatJsonParsed.exerciseMaxes[0]?.heaviestSetWeightKg === 70,
+    'Universal JSON parser intakes flat set-record JSON arrays and documents exact 1RM'
+  );
+
+  // Knowledge Graph + ContextEnvelope + AI Coach end-to-end verification over imported TrainHeroic history
+  const fullCatalog84 = [...SEED_EXERCISES, ...realThImported.addedExercises];
+  const profile84 = { ...NEW_USER_PROFILE, onboardingCompleted: true };
+  const kg84 = buildAthleteKnowledgeGraph(realThImported.workouts, [], fullCatalog84, profile84, {});
+  const activeWo84 = {
+    id: 'wo-active-84',
+    date: '2026-11-29',
+    name: 'Workout 1',
+    splitDay: 'Full Body' as const,
+    exercises: [],
+    completed: false,
+    readinessState: 'Normal' as const,
+    readinessZScore: 0,
+    location: 'gym' as const,
+  };
+  const env84 = buildContextEnvelope({
+    profile: profile84,
+    activeWorkout: activeWo84,
+    workouts: realThImported.workouts,
+    biometrics: [],
+    exerciseCatalog: fullCatalog84,
+    bodyweightEmaKg: 90,
+    readinessState: 'Normal',
+    routeName: 'analytics',
+  });
+  const envText84 = serializeContextEnvelopeForPrompt(env84);
+  const sysPrompt84 = buildCoachSystemPrompt({
+    userMessage: 'What are my personal bests?',
+    profile: profile84,
+    activeWorkout: activeWo84,
+    workouts: realThImported.workouts,
+    biometrics: [],
+    exerciseCatalog: fullCatalog84,
+    bodyweightEmaKg: 90,
+    readinessState: 'Normal',
+    routeName: 'analytics',
+  });
+  const coachReply84 = await processAssistantMessage({
+    userMessage: 'What are my personal bests?',
+    profile: profile84,
+    activeWorkout: activeWo84,
+    workouts: realThImported.workouts,
+    biometrics: [],
+    exerciseCatalog: fullCatalog84,
+    bodyweightEmaKg: 90,
+    readinessState: 'Normal',
+  });
+
+  assert(
+    kg84.exerciseNotesHistory.some((n) => n.category === 'fatigue_heavy') &&
+      (env84.semantic_memory.athlete_attributes.training_maxes_kg['ex-rdl'] ?? 0) > 125 &&
+      envText84.includes('All-time bests:') &&
+      envText84.includes('Romanian Deadlift (RDL) 110 kg×5') &&
+      sysPrompt84.includes('Documented personal bests:') &&
+      coachReply84.message.text.includes('Romanian Deadlift (RDL)') &&
+      coachReply84.message.text.includes('110 kg'),
+    'Imported TrainHeroic history maps directly into AthleteKnowledgeGraph, ContextEnvelope, AI Coach system prompt, and personal-bests Q&A'
   );
 }

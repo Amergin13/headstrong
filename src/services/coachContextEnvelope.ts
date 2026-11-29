@@ -141,6 +141,16 @@ export interface AthleteExerciseEdge {
   severity: 'caution' | 'avoid';
 }
 
+export interface OouxPersonalBestSummary {
+  exercise_id: string;
+  exercise_name: string;
+  heaviest_weight_kg: number;
+  heaviest_reps: number;
+  best_1rm_kg: number | null;
+  e1rm_kg: number;
+  sessions: number;
+}
+
 export interface OouxAthlete {
   id: string;
   name: string;
@@ -151,6 +161,7 @@ export interface OouxAthlete {
   identity_goal: string;
   bodyweight_kg: number | null;
   training_maxes_kg: Record<string, number>;
+  tested_1rms_kg?: Record<string, number>;
   home_equipment: HomeEquipmentTag[];
   active_location: TrainingLocation;
   adherence_streak_days: number;
@@ -206,6 +217,8 @@ export interface ContextEnvelope {
     athlete_attributes: {
       bodyweight_kg: number | null;
       training_maxes_kg: Record<string, number>;
+      tested_1rms_kg?: Record<string, number>;
+      personal_bests?: OouxPersonalBestSummary[];
       home_equipment: HomeEquipmentTag[];
       identity_goal: string;
       weight_unit: 'kg' | 'lb';
@@ -241,6 +254,7 @@ export const OOUX_OBJECT_SCHEMAS = {
       identity_goal: { type: 'string' },
       bodyweight_kg: { type: ['number', 'null'] },
       training_maxes_kg: { type: 'object' },
+      tested_1rms_kg: { type: 'object' },
       home_equipment: { type: 'array', items: { type: 'string' } },
       active_location: { type: 'string', enum: ['gym', 'home', 'travel'] },
       adherence_streak_days: { type: 'number' },
@@ -527,7 +541,7 @@ export function buildContextEnvelope(input: {
     .sort((a, b) => getWorkoutCompletedAt(b) - getWorkoutCompletedAt(a));
 
   const stallAnalysis = analyzeExerciseHistoryAndStalls(completedWorkouts, emaLookup, hasRealBw, bodyweightEmaKg);
-  const { trainingMaxesKg, recentPrs, stalledLifts, stalledIds } = stallAnalysis;
+  const { trainingMaxesKg, tested1rmsKg, personalBests, recentPrs, stalledLifts, stalledIds } = stallAnalysis;
 
   const unit = profile.weightUnit || 'kg';
   const recentWorkouts: EpisodicWorkoutSummary[] = completedWorkouts.slice(0, 5).map((w) => {
@@ -718,6 +732,7 @@ export function buildContextEnvelope(input: {
     identity_goal: GOAL_DISPLAY_NAME[profile.goalPhase] ?? profile.goalPhase,
     bodyweight_kg: hasRealBw ? Math.round(bodyweightEmaKg * 10) / 10 : null,
     training_maxes_kg: trainingMaxesKg,
+    tested_1rms_kg: tested1rmsKg,
     home_equipment: profile.homeEquipment || [],
     active_location: profile.activeLocation || 'gym',
     adherence_streak_days: streakDays,
@@ -763,6 +778,8 @@ export function buildContextEnvelope(input: {
       athlete_attributes: {
         bodyweight_kg: athleteObj.bodyweight_kg,
         training_maxes_kg: trainingMaxesKg,
+        tested_1rms_kg: tested1rmsKg,
+        personal_bests: personalBests,
         home_equipment: athleteObj.home_equipment,
         identity_goal: athleteObj.identity_goal,
         weight_unit: athleteObj.weight_unit,
@@ -782,7 +799,7 @@ function analyzeExerciseHistoryAndStalls(
 ) {
   const sessionsByEx = new Map<
     string,
-    Array<{ name: string; date: string; e1rmKg: number; weightKg: number; reps: number }>
+    Array<{ name: string; date: string; e1rmKg: number; weightKg: number; reps: number; best1rmKg: number }>
   >();
 
   for (const w of completedWorkouts) {
@@ -794,9 +811,13 @@ function analyzeExerciseHistoryAndStalls(
       let topE1rm = 0;
       let topWeight = 0;
       let topReps = 0;
+      let session1rm = 0;
       for (const s of sets) {
         const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
         const reps = s.actualReps ?? s.targetReps ?? 0;
+        if (reps === 1 && wt > session1rm) {
+          session1rm = wt;
+        }
         const e1 = calculateE1RM(
           wt,
           reps,
@@ -806,7 +827,8 @@ function analyzeExerciseHistoryAndStalls(
           ex.isWeightedCalisthenic,
           bw,
           ex.exerciseId,
-          ex.pillar
+          ex.pillar,
+          ex.name
         );
         if (e1 >= topE1rm) {
           topE1rm = Math.round(e1 * 10) / 10;
@@ -821,11 +843,14 @@ function analyzeExerciseHistoryAndStalls(
         e1rmKg: topE1rm,
         weightKg: topWeight,
         reps: topReps,
+        best1rmKg: session1rm,
       });
     }
   }
 
   const trainingMaxesKg: Record<string, number> = {};
+  const tested1rmsKg: Record<string, number> = {};
+  const personalBests: OouxPersonalBestSummary[] = [];
   const recentPrs: EpisodicPrSummary[] = [];
   const stalledLifts: EpisodicStallSummary[] = [];
   const stalledIds = new Set<string>();
@@ -833,8 +858,26 @@ function analyzeExerciseHistoryAndStalls(
   for (const [exerciseId, hist] of sessionsByEx.entries()) {
     if (hist.length === 0) continue;
     const best = hist.reduce((a, b) => (b.e1rmKg > a.e1rmKg ? b : a));
+    const heaviest = hist.reduce((a, b) =>
+      b.weightKg > a.weightKg || (b.weightKg === a.weightKg && b.reps > a.reps) ? b : a
+    );
+    const max1rm = hist.reduce((m, s) => Math.max(m, s.best1rmKg), 0);
     if (best.e1rmKg > 0) {
       trainingMaxesKg[exerciseId] = best.e1rmKg;
+    }
+    if (max1rm > 0) {
+      tested1rmsKg[exerciseId] = max1rm;
+    }
+    if (heaviest.weightKg > 0 || best.e1rmKg > 0) {
+      personalBests.push({
+        exercise_id: exerciseId,
+        exercise_name: best.name,
+        heaviest_weight_kg: heaviest.weightKg,
+        heaviest_reps: heaviest.reps,
+        best_1rm_kg: max1rm > 0 ? max1rm : null,
+        e1rm_kg: best.e1rmKg,
+        sessions: hist.length,
+      });
     }
     if (hist.length >= 2) {
       const latest = hist[0];
@@ -861,7 +904,18 @@ function analyzeExerciseHistoryAndStalls(
     }
   }
 
-  return { trainingMaxesKg, recentPrs, stalledLifts, stalledIds };
+  personalBests.sort(
+    (a, b) => b.heaviest_weight_kg - a.heaviest_weight_kg || b.e1rm_kg - a.e1rm_kg
+  );
+
+  return {
+    trainingMaxesKg,
+    tested1rmsKg,
+    personalBests: personalBests.slice(0, 15),
+    recentPrs,
+    stalledLifts,
+    stalledIds,
+  };
 }
 
 export function detectStalledExerciseIds(
@@ -984,9 +1038,22 @@ export function serializeContextEnvelopeForPrompt(
   } else if (swappedSlots) {
     lines.push(`Swapped slots today: ${swappedSlots}.`);
   }
+  const allTimeBests = (sm.athlete_attributes.personal_bests ?? [])
+    .filter((b) => b.heaviest_weight_kg > 0)
+    .slice(0, 6)
+    .map(
+      (b) =>
+        `${b.exercise_name} ${formatWeight(b.heaviest_weight_kg, unit)}×${b.heaviest_reps}${
+          b.best_1rm_kg ? ` (1RM ${formatWeight(b.best_1rm_kg, unit)})` : ''
+        }${b.e1rm_kg > 0 ? ` [E1RM ${formatWeight(b.e1rm_kg, unit)}]` : ''}`
+    )
+    .join('; ');
   if (!isFloorScoped) {
     lines.push(`Goals: ${goalsText}. Program overrides: ${overridesText}.`);
     lines.push(`Streak: ${ep.adherence_streak_days}d. Recent 5: ${recentText}. Active days: ${activeDaysText}.`);
+    if (allTimeBests) {
+      lines.push(`All-time bests: ${allTimeBests}.`);
+    }
   } else {
     lines.push(`Streak: ${ep.adherence_streak_days}d. Recent sessions: ${recentText}. Program overrides: ${overridesText}.`);
   }

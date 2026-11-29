@@ -90,6 +90,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
         bodyweightKg: bw,
         defaultWeightUnit: defaultUnit,
         autoNormalizeTwoHandDumbbells: true,
+        enableAiMapping: true,
       });
       const elapsed = Date.now() - startedAt;
       if (elapsed < MIN_PROCESSING_TOAST_MS) {

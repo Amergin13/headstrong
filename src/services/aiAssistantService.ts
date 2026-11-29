@@ -75,6 +75,7 @@ import type { CoachPlace } from './coachContext';
 import { computeTrainingStreak } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
 import { MUSCLE_TO_GRAPH_KEY } from './sessionReport';
+import { buildPersonalBests } from './progressOverview';
 import {
   answerAthleteMemories,
   answerBodyCompositionAndMeasurements,
@@ -530,11 +531,19 @@ export function buildCoachSystemPrompt(
   const isFloorSlice = Boolean(input.place) && (contextScope === 'exercise_focus' || contextScope === 'mid_workout');
   const asksSteps = /\b(steps?|walk\w*|cardio|active\s+day)\b/i.test(queryLower);
   const asksComposition = /\b(body\s*fat|composition|waist|tape|measure\w*|lean\s+mass|weight)\b/i.test(queryLower);
-  const asksStandards = /\b(standard|level|tier|kilgore|poliquin|imbalance|symmetr|strong|e1rm|1rm|max)\b/i.test(queryLower);
+  const asksStandards = /\b(standard|level|tier|kilgore|poliquin|imbalance|symmetr|strong|e1rm|1rm|max|pr|prs|personal\s*(?:best|record)|history|best|heaviest|imported)\b/i.test(queryLower);
   const asksWidgets = /\b(widget|progress\s+card|pin|hide\s+card)\b/i.test(queryLower);
 
+  const completedDates = workouts
+    .filter((w) => w.completed)
+    .map((w) => w.date)
+    .sort();
+  const historySpanClause =
+    completedDates.length > 5
+      ? `, history ${completedDates[0]} to ${completedDates[completedDates.length - 1]}`
+      : '';
   kgFacts.push(
-    `Plan: ${planPos.plan.name}, week ${planPos.week} of ${planPos.totalWeeks}, Phase ${planPos.phase.phaseNumber} (${planPos.phase.shortName}), ${planPos.overview.completedCount} of ${planPos.total} workouts in current run (${workouts.filter((w) => w.completed).length} workouts saved overall)${streakDays > 0 ? `, ${streakDays}-day streak` : ''}.`
+    `Plan: ${planPos.plan.name}, week ${planPos.week} of ${planPos.totalWeeks}, Phase ${planPos.phase.phaseNumber} (${planPos.phase.shortName}), ${planPos.overview.completedCount} of ${planPos.total} workouts in current run (${completedDates.length} workouts saved overall${historySpanClause})${streakDays > 0 ? `, ${streakDays}-day streak` : ''}.`
   );
   if ((!isFloorSlice || asksSteps) && (kg.stepsSummary.loggedDays > 0 || kg.stepsSummary.goalTarget)) {
     kgFacts.push(`Steps: ${kg.stepsSummary.summary}`);
@@ -570,6 +579,21 @@ export function buildCoachSystemPrompt(
       .map((l) => `${l.name} ${formatWeight(l.e1rmKg, unit)} E1RM (${l.tier}${l.subDivision ? ` ${l.subDivision}` : ''})`)
       .join(', ');
     if (liftSummary) kgFacts.push(`Strength levels: ${liftSummary}.`);
+
+    const pbs = buildPersonalBests(workouts, hasWeighIn ? bodyweightEmaKg : undefined, biometrics)
+      .filter((b) => !b.isBodyweight && b.weightKg > 0)
+      .slice(0, 8);
+    if (pbs.length > 0) {
+      const pbSummary = pbs
+        .map(
+          (b) =>
+            `${b.exerciseName} ${formatWeight(b.weightKg, unit)}×${b.reps}${
+              b.bestOneRepMaxKg ? ` (1RM ${formatWeight(b.bestOneRepMaxKg, unit)})` : ''
+            }${b.e1rmKg > 0 ? ` [${formatWeight(b.e1rmKg, unit)} E1RM]` : ''}`
+        )
+        .join(', ');
+      kgFacts.push(`Documented personal bests: ${pbSummary}.`);
+    }
   }
   if (kg.insights.length > 0 && !isFloorSlice) {
     kgFacts.push(
@@ -1005,10 +1029,29 @@ function buildEstimatedMaxAnswer(
     Boolean(matchedFullName && lowerMsg.includes(matchedFullName.toLowerCase())) || !liftWord;
   const namedId = explicitSpecificExercise ? namedMatch?.session?.exerciseId || namedMatch?.def?.id : undefined;
   const lift = explicitSpecificExercise && matchedFullName ? matchedFullName.toLowerCase() : liftWord;
-  if (!lift) return 'Which lift do you mean? Ask me for your bench, squat or deadlift, for example.';
+  if (!lift) {
+    const wantsAllMaxes = /\b(personal\s*(?:bests?|records?)|prs?|lift\s*max(?:es)?|1\s?rms|e1\s?rms|maxes|all\s+my)\b/i.test(
+      lowerMsg
+    );
+    if (wantsAllMaxes) {
+      const allBests = buildPersonalBests(workouts, bodyweightKg > 0 ? bodyweightKg : undefined, biometrics).filter(
+        (b) => !b.isBodyweight && b.weightKg > 0
+      );
+      if (allBests.length > 0) {
+        const lines = allBests.slice(0, 8).map((b) => {
+          const oneRmPart = b.bestOneRepMaxKg ? `, tested 1RM ${formatPreciseWeight(b.bestOneRepMaxKg, unit)}` : '';
+          const e1rmPart = b.e1rmKg > 0 ? ` (${formatPreciseWeight(b.e1rmKg, unit)} E1RM)` : '';
+          return `• **${b.exerciseName}**: ${formatPreciseWeight(b.weightKg, unit)} × ${b.reps}${oneRmPart}${e1rmPart}`;
+        });
+        return `Your top documented personal bests (${allBests.length} loaded lifts tracked):\n${lines.join('\n')}`;
+      }
+    }
+    return 'Which lift do you mean? Ask me for your bench, squat or deadlift, for example.';
+  }
   const spelled = lift.replace(' ', '-');
   const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
   let best: { name: string; kg: number; includesBodyweight: boolean; bestReps: number; bestAddedKg: number } | null = null;
+  let bestSingleKg = 0;
   let needsBodyweight = false;
   for (const w of workouts.filter((session) => session.completed)) {
     const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
@@ -1025,6 +1068,9 @@ function buildEstimatedMaxAnswer(
         if (!st.completed || st.isWarmup || st.setType === 'warmup') continue;
         const added = st.actualWeightKg ?? st.targetWeightKg ?? 0;
         const reps = st.actualReps ?? st.targetReps ?? 0;
+        if (reps === 1 && added > bestSingleKg) {
+          bestSingleKg = added;
+        }
         const kg = calculateE1RM(
           added,
           reps,
@@ -1050,6 +1096,9 @@ function buildEstimatedMaxAnswer(
   if (best.includesBodyweight) {
     const loadDesc = best.bestAddedKg > 0 ? `${formatPreciseWeight(best.bestAddedKg, unit)} added × ${best.bestReps}` : `${best.bestReps} bodyweight reps`;
     return `Your best estimated one-rep max is ${formatPreciseWeight(best.kg, unit)} on ${best.name} (total load: your bodyweight + added weight, from your best set of ${loadDesc}).`;
+  }
+  if (bestSingleKg > 0) {
+    return `Your best logged single-rep max on ${best.name} is ${formatPreciseWeight(bestSingleKg, unit)}, and your best estimated one-rep max across all sets is ${formatPreciseWeight(best.kg, unit)}.`;
   }
   return `Your best estimated one-rep max is ${formatPreciseWeight(best.kg, unit)} on ${best.name}. It's worked out from your best logged set, not a tested max.`;
 }
@@ -2709,7 +2758,10 @@ async function processAssistantMessageCore(
         );
       // "What's my bench 1RM?" and "what's my DOTS score?" ask for the athlete's own number, not a formula.
       const asksHowItWorks = /\b(why|how|formula|explain|science|research|calculat\w*|worked out|framework\w*|behind)\b/.test(lowerMsg);
-      const asksForOwnMax = /\bmy\b.*\b(e?1\s?rm|one[\s-]rep\s*max|estimated\s*max)\b/.test(lowerMsg) && !asksHowItWorks;
+      const asksForOwnMax =
+        /\bmy\b.*\b(e?1\s?rms?|one[\s-]rep\s*max(?:es)?|estimated\s*max(?:es)?|lift\s*max(?:es)?|personal\s*(?:bests?|records?)|prs?)\b/.test(
+          lowerMsg
+        ) && !asksHowItWorks;
       const asksForOwnScore = /\bmy\b.*\b(dots|strength\s*score)\b/.test(lowerMsg) && !asksHowItWorks;
       const asksOwnAttributes =
         /\b(my|what are my)\b.*\b(attributes?|stats|profile|overview|metrics|numbers)\b/.test(lowerMsg) &&

@@ -2415,7 +2415,7 @@ export function buildAthleteKnowledgeGraph(
   biometrics: BiometricLog[],
   exerciseCatalog: ExerciseDefinition[],
   profile: UserProfile,
-  weeklyVolume: Record<string, number>,
+  weeklyVolume: Record<string, number> = {},
   /** Active days (rides, runs…), which count toward the weekly sessions goal. */
   activities: ActivityLog[] = []
 ): AthleteKnowledgeGraph {
@@ -2464,11 +2464,21 @@ export function buildAthleteKnowledgeGraph(
 
   for (const w of recentWorkouts) {
     for (const ex of w.exercises) {
+      const fallbackMuscle: ExerciseDefinition['primaryMuscle'] =
+        ex.pillar === 'Squat'
+          ? 'Quads'
+          : ex.pillar === 'Hinge'
+          ? 'Hamstrings'
+          : ex.pillar === 'Vertical Pull' || ex.pillar === 'Horizontal Pull'
+          ? 'Back'
+          : ex.pillar === 'Vertical Push'
+          ? 'Shoulders'
+          : 'Chest';
       const def = exMap.get(ex.exerciseId) || {
         id: ex.exerciseId,
         name: ex.name,
         pillar: ex.pillar,
-        primaryMuscle: 'Chest',
+        primaryMuscle: fallbackMuscle,
         equipment: ex.equipment,
         isRdl: ex.isRdl,
         isWeightedCalisthenic: ex.isWeightedCalisthenic,
@@ -2980,16 +2990,32 @@ export function buildAthleteKnowledgeGraph(
 
   // Extract athlete session notes across workouts and derive longitudinal insights
   const classifyExerciseNote = (note: string): ExerciseNoteCategory => {
-    if (/\b(pain|ache|aching|sharp|pinch|tweak|twinge|stiff|tight|sore|hurt|strain|clicking|impinge|discomfort|tendon)\b/i.test(note)) {
+    if (
+      /\b(pain\w*|ach(?:e|es|ing)|sharp|pinch\w*|tweak\w*|twing\w*|stiff\w*|tight\w*|sore\w*|hurt\w*|strain\w*|click\w*|imping\w*|discomfort|tendon\w*|goose\w*)\b/i.test(
+        note
+      )
+    ) {
       return 'pain_discomfort';
     }
-    if (/\b(heavy|grind|ground out|exhaust|fatigue|tired|weak|struggl|failed|slipping|grip gave)\b/i.test(note)) {
+    if (
+      /\b(heavy|grind\w*|ground out|exhaust\w*|fatigu\w*|tired|weak\w*|struggl\w*|fail\w*|gass\w*|tough|sloppy|slipping|grip gave)\b/i.test(
+        note
+      )
+    ) {
       return 'fatigue_heavy';
     }
-    if (/\b(easy|light|smooth|fast|crisp|snappy|explosive|felt strong|room for more|move up|increase weight)\b/i.test(note)) {
+    if (
+      /\b(easy|light|smooth|fast|crisp|snappy|explosive|felt strong|room for more|could go heavier|move up|increase weight)\b/i.test(
+        note
+      )
+    ) {
       return 'strong_easy';
     }
-    if (/\b(pin|seat|hole|bench|notch|rack|grip width|stance|belt|straps|hook|cable|attachment|setting)\b/i.test(note)) {
+    if (
+      /\b(pin|seat|hole|bench|notch|rack|grip width|stance|belt|straps|hook|cable|attachment|setting|bands?|kettlebells?|dumbbells?|trx)\b/i.test(
+        note
+      )
+    ) {
       return 'equipment_setup';
     }
     if (/\b(pause|slow|tempo|eccentric|stretch|lockout|depth|form|cue|brace|arch|elbow|scapula|control)\b/i.test(note)) {
@@ -3121,7 +3147,7 @@ export function buildAthleteKnowledgeGraph(
   const nodes: KgNode[] = [
     {
       id: 'node-athlete',
-      label: profile.name.split(' ')[0] || 'You',
+      label: (profile.name || 'You').split(' ')[0] || 'You',
       category: 'athlete',
       score: recoveryEfficiencyScore,
       status: 'optimal',
