@@ -18,7 +18,7 @@ import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { ProgramPlanView } from './ProgramPlanView';
 import { ProgramHeaderMenu } from './ProgramHeaderMenu';
 import { ProgramPickerModal } from './ProgramPickerModal';
-import { ImportProgramModal } from './ImportProgramModal';
+import { ImportModalMode, ImportProgramModal } from './ImportProgramModal';
 import { TrainingPlan } from '../../engine/muscleBuildingProgram';
 import { isPlanProgram, canUseMusclePlan } from '../../engine/trainingPlans';
 import { ParsedProgramImport } from '../../services/spreadsheetProgramImport';
@@ -61,6 +61,7 @@ interface ProgramTabProps {
     opts: { activateProgram: boolean; importHistory: boolean }
   ) => void;
   onImportHistory?: (parsed: CompetitorCsvImportResult) => void;
+  onNotify?: (toast: { tag: string; message: string; title?: string }) => void;
   onDeleteCustomPlan?: (planId: CustomPlanId) => void;
   onAddCustomExercise: (newEx: ExerciseDefinition) => void;
   onUpdateCustomExercise?: (updatedEx: ExerciseDefinition) => void;
@@ -113,6 +114,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onUpdateProgram,
   onImportProgram,
   onImportHistory,
+  onNotify,
   onDeleteCustomPlan,
   onAddCustomExercise,
   onUpdateCustomExercise,
@@ -133,7 +135,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [editingCustomExercise, setEditingCustomExercise] = useState<ExerciseDefinition | null>(null);
   const [showProgramPicker, setShowProgramPicker] = useState(false);
-  const [showImportSpreadsheet, setShowImportSpreadsheet] = useState(false);
+  const [importModalMode, setImportModalMode] = useState<ImportModalMode | null>(null);
   const [inspectedExerciseId, setInspectedExerciseId] = useState<string | null>(null);
   const customExercises = useMemo(
     () => exerciseCatalog.filter((ex) => isCustomExercise(ex)),
@@ -174,7 +176,8 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
 
   const headerMenu = (
     <ProgramHeaderMenu
-      onOpenImportSpreadsheet={() => setShowImportSpreadsheet(true)}
+      onOpenImportSpreadsheet={() => setImportModalMode('spreadsheet')}
+      onOpenImportHistory={onImportHistory ? () => setImportModalMode('history') : undefined}
       onOpenChangeProgram={() => setShowProgramPicker(true)}
       onOpenCreateExercise={() => {
         setEditingCustomExercise(null);
@@ -459,13 +462,16 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
         />
       )}
 
-      {/* Import Program / Competitor History CSV Modal */}
-      {showImportSpreadsheet && (onImportProgram || onImportHistory) && (
+      {/* Import Training Program / Import Training History Modal */}
+      {importModalMode !== null && (onImportProgram || onImportHistory) && (
         <ImportProgramModal
           exerciseCatalog={exerciseCatalog}
+          bodyweightKg={bodyweightKg}
+          initialMode={importModalMode}
           onImport={onImportProgram}
           onImportHistory={onImportHistory}
-          onClose={() => setShowImportSpreadsheet(false)}
+          onNotify={onNotify}
+          onClose={() => setImportModalMode(null)}
         />
       )}
 

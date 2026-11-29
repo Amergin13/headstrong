@@ -1,43 +1,60 @@
 import React from 'react';
-import { FileSpreadsheet, Layers, Plus } from 'lucide-react';
+import { FileSpreadsheet, History, Layers, Plus } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 
 interface ProgramHeaderMenuProps {
   onOpenImportSpreadsheet: () => void;
+  onOpenImportHistory?: () => void;
   onOpenChangeProgram: () => void;
   onOpenCreateExercise?: () => void;
 }
 
 /**
  * 3-dots overflow menu for the Program page header (matches Workout & Progress headers):
- * opens actions to import a program from a spreadsheet, switch programs, or add a custom exercise.
+ * exposes separate explicit actions to import a training program, import training history,
+ * switch programs, or add a custom exercise.
  */
 export const ProgramHeaderMenu: React.FC<ProgramHeaderMenuProps> = ({
   onOpenImportSpreadsheet,
+  onOpenImportHistory,
   onOpenChangeProgram,
   onOpenCreateExercise,
 }) => {
   const items: OverflowMenuItem[] = [
     {
-      id: 'import',
-      label: 'Import from spreadsheet',
+      id: 'import-program',
+      label: 'Import training program',
       icon: <FileSpreadsheet className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
       onSelect: () => {
         triggerHaptic('light');
         onOpenImportSpreadsheet();
       },
     },
-    {
-      id: 'change',
-      label: 'Change program',
-      icon: <Layers className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+  ];
+
+  if (onOpenImportHistory) {
+    items.push({
+      id: 'import-history',
+      label: 'Import training history',
+      icon: <History className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
       onSelect: () => {
         triggerHaptic('light');
-        onOpenChangeProgram();
+        onOpenImportHistory();
       },
+    });
+  }
+
+  items.push({
+    id: 'change',
+    label: 'Change program',
+    icon: <Layers className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+    onSelect: () => {
+      triggerHaptic('light');
+      onOpenChangeProgram();
     },
-  ];
+  });
+
   if (onOpenCreateExercise) {
     items.push({
       id: 'create-exercise',
@@ -53,7 +70,7 @@ export const ProgramHeaderMenu: React.FC<ProgramHeaderMenuProps> = ({
   return (
     <div className="absolute right-0 top-1/2 -translate-y-1/2">
       <OverflowMenu
-        triggerAriaLabel="Program options: import from spreadsheet and change program"
+        triggerAriaLabel="Program options: import training program, import training history, and change program"
         menuAriaLabel="Program options"
         items={items}
       />

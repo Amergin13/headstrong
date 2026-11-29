@@ -27,6 +27,7 @@ import {
   buildInspectExerciseSession,
 } from '../../services/exerciseDetails';
 import { SEED_EXERCISES } from '../../services/seedData';
+import { PHASE_1_BT_SPREADSHEET_CSV } from '../../services/spreadsheetProgramImport';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -341,29 +342,71 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
     'rebuildIsolatedProgressionStates seeds personalized working loads & E1RMs from imported TrainHeroic history'
   );
 
-  // 6. Static Wiring Across Settings, GoogleAuthModal, ImportProgramModal, AnalyticsTab & ExerciseDetailModal
+  // 6. Zero-config automatic processing across block spreadsheets & combined two-hand dumbbell auto-normalization
+  const blockSheetHistory = await parseTrainingImportArchiveOrText(
+    PHASE_1_BT_SPREADSHEET_CSV,
+    'phase-1-bt.csv',
+    { exerciseCatalog: SEED_EXERCISES, autoNormalizeTwoHandDumbbells: true }
+  );
+  assert(
+    blockSheetHistory.workouts.length > 0 &&
+      blockSheetHistory.exerciseMaxes.length > 0,
+    'parseTrainingImportArchiveOrText automatically extracts historical workouts & maxes even from block-formatted program spreadsheets'
+  );
+
+  const combinedDbCsv = [
+    'Date,Workout Name,Exercise Name,Set Order,Weight,Reps',
+    '2026-11-01,Upper,Barbell Bench Press,1,80,8',
+    '2026-11-01,Upper,Incline Dumbbell Bench Press,1,56,10',
+  ].join('\n');
+  const autoNormalizedDb = await parseTrainingImportArchiveOrText(
+    combinedDbCsv,
+    'workouts.csv',
+    { exerciseCatalog: SEED_EXERCISES, defaultWeightUnit: 'kg', autoNormalizeTwoHandDumbbells: true }
+  );
+  const inclineDbMax = autoNormalizedDb.exerciseMaxes.find(
+    (m) => m.exerciseId === 'ex-db-bench-press'
+  );
+  assert(
+    inclineDbMax?.heaviestSetWeightKg === 28,
+    `autoNormalizeTwoHandDumbbells automatically converts combined two-hand dumbbell loads (56 kg -> ${inclineDbMax?.heaviestSetWeightKg} kg/DB) without user toggles`
+  );
+
+  // 7. Static Wiring Across Program 3-Dots Menu, Settings, ImportProgramModal, Toasts & Progress
   const repoRoot = process.cwd();
   const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
   const settingsSrc = read('src/components/auth/ProfileSettingsSections.tsx');
   const authModalSrc = read('src/components/auth/GoogleAuthModal.tsx');
+  const programMenuSrc = read('src/components/program/ProgramHeaderMenu.tsx');
+  const programTabSrc = read('src/components/program/ProgramTab.tsx');
   const importModalSrc = read('src/components/program/ImportProgramModal.tsx');
   const analyticsSrc = read('src/components/analytics/AnalyticsTab.tsx');
   const detailModalSrc = read('src/components/train/ExerciseDetailModal.tsx');
   const appSrc = read('src/App.tsx');
 
   assert(
-    settingsSrc.includes('Training data &amp; lift maxes') &&
-      settingsSrc.includes('Import training history or maxes') &&
+    programMenuSrc.includes('Import training program') &&
+      programMenuSrc.includes('Import training history') &&
+      !programMenuSrc.includes('Import from spreadsheet') &&
+      programTabSrc.includes('onOpenImportHistory') &&
+      settingsSrc.includes('Training data &amp; lift maxes') &&
+      settingsSrc.includes('Import training history') &&
       settingsSrc.includes('Documented lift maxes') &&
       settingsSrc.includes('onViewPersonalBests') &&
       authModalSrc.includes('onViewPersonalBests={onViewPersonalBests}') &&
-      importModalSrc.includes("id: 'trainheroic'") &&
+      !importModalSrc.includes('Hevy CSV') &&
+      !importModalSrc.includes('Strong CSV') &&
+      !importModalSrc.includes('FitNotes CSV') &&
+      importModalSrc.includes('Automatic processing') &&
+      importModalSrc.includes('Processing training data') &&
+      importModalSrc.includes('Processing training program') &&
       importModalSrc.includes('parseTrainingImportArchiveOrText') &&
       importModalSrc.includes('.zip') &&
-      importModalSrc.includes('Documented exercise maxes') &&
       analyticsSrc.includes('bestOneRepMaxKg') &&
       detailModalSrc.includes('bestOneRepMaxDisplay') &&
+      appSrc.includes("tag: 'Training history imported'") &&
+      appSrc.includes("tag: 'Program imported'") &&
       appSrc.includes("setProgressDetailRequest({ detail: 'bests'"),
-    'Settings Training data & lift maxes card, TrainHeroic .zip/CSV importer modal, Progress personal bests, and ExerciseDetailModal are wired end-to-end'
+    'Program 3-dots menu exposes separate Import training program & Import training history actions, importer auto-detects formats with zero manual pickers, and fires processing -> completion toasts'
   );
 }

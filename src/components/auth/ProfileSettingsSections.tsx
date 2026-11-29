@@ -865,7 +865,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                 ? `${workouts?.length ?? 0} workouts logged • ${personalBests.length} documented lift maxes${
                     testedOneRmCount > 0 ? ` (${testedOneRmCount} best 1RMs)` : ''
                   }`
-                : 'Import from TrainHeroic (.zip, CSV, JSON), Hevy, Strong, FitNotes, or a 1RM sheet'}
+                : 'Import your past workouts, logged sets, and 1-rep maxes'}
             </p>
           </button>
 
@@ -875,8 +875,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               style={{ borderTop: '1px solid var(--color-border-subtle)' }}
             >
               <p className="wk-caption" style={{ color: 'var(--wk-muted)' }}>
-                Upload your TrainHeroic <code>data-export</code> archive (<code>.zip</code>), workout CSV/JSON, or{' '}
-                <em>Lift History</em> working maxes—alongside Hevy, Strong, FitNotes, or any 1RM sheet. Treise normalizes units and documents your best 1-rep max, heaviest set, and estimated max per exercise.
+                Select a training export file (<code>.zip</code>, <code>.csv</code>, <code>.tsv</code>, or{' '}
+                <code>.json</code>). Treise automatically detects the format, normalizes units, matches exercises, and documents your best 1-rep max, heaviest set, and estimated max per exercise.
               </p>
 
               {onOpenCompetitorImport && (
@@ -892,7 +892,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                     color: 'var(--color-action-primary-fg)',
                   }}
                 >
-                  Import training history or maxes
+                  Import training history
                 </button>
               )}
 
@@ -1069,7 +1069,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                 }}
                 className="wk-btn-secondary w-full"
               >
-                Import TrainHeroic, Hevy, Strong, or FitNotes (.zip / CSV)
+                Import training history
               </button>
             )}
 

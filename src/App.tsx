@@ -1733,12 +1733,11 @@ export const App: React.FC = () => {
           }.`
         : '.';
     setToast({
-      title: `${parsed.summary.formatLabel} import complete`,
+      tag: 'Training history imported',
       message:
         addedCount > 0
           ? `Imported ${addedCount} workout${addedCount === 1 ? '' : 's'} (${parsed.summary.totalSetsCount} sets)${maxesPhrase}`
           : 'All workouts and lift maxes from this file were already in your history.',
-      tag: 'History Imported',
     });
   };
 
@@ -2085,6 +2084,7 @@ export const App: React.FC = () => {
             onUpdateProgram={handleUpdateProgram}
             onImportProgram={handleImportSpreadsheetProgram}
             onImportHistory={handleImportCompetitorHistory}
+            onNotify={(t) => setToast(t)}
             onDeleteCustomPlan={handleDeleteCustomPlan}
             onAddCustomExercise={(newEx) => setExercises((prev) => [...prev, newEx])}
             onUpdateCustomExercise={handleUpdateCustomExercise}
@@ -2199,6 +2199,7 @@ export const App: React.FC = () => {
             exerciseCatalog={exercises}
             initialStep={onboardingInitialStep}
             onCompleteOnboarding={handleCompleteOnboarding}
+            onNotify={(t) => setToast(t)}
             onClose={() => {
               setOnboardingOpen(false);
               setOnboardingInitialStep(1);
@@ -2280,8 +2281,8 @@ export const App: React.FC = () => {
             exerciseCatalog={exercises}
             bodyweightKg={bodyweightEmaKg}
             initialMode="history"
-            onImport={handleImportSpreadsheetProgram}
             onImportHistory={handleImportCompetitorHistory}
+            onNotify={(t) => setToast(t)}
             onClose={() => setCompetitorImportOpen(false)}
           />
         </Suspense>

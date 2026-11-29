@@ -28,6 +28,7 @@ import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { localDateString } from '../utils/date';
 import { LB_PER_KG } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
+import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
 
 export type CompetitorAppFormat =
   | 'trainheroic'
@@ -46,6 +47,8 @@ export interface CompetitorCsvImportOptions {
   defaultWeightUnit?: 'kg' | 'lb';
   /** Halve two-hand dumbbell loads if the source log recorded combined pair weight. */
   halveCombinedTwoHandDumbbells?: boolean;
+  /** Automatically normalize combined two-hand dumbbell loads when barbell benchmarks confirm combined pair logging. */
+  autoNormalizeTwoHandDumbbells?: boolean;
 }
 
 export interface ImportedExerciseMaxSummary {
@@ -812,7 +815,7 @@ export function parseCompetitorCsv(
   const format = options.format ?? detectCompetitorCsvFormat(trimmed);
   if (!format) {
     throw new Error(
-      'Could not recognize this file format. Supported sources: TrainHeroic (.zip, CSV, JSON), Hevy, Strong, FitNotes, or any table with Exercise and Weight / 1RM columns.'
+      'Could not detect completed workout sets in this file. Please choose a .zip, .csv, .tsv, or .json training export.'
     );
   }
 
@@ -1525,9 +1528,91 @@ export async function extractTrainingFilesFromZip(
   return extracted;
 }
 
+function parseSingleTrainingTextWithFallback(
+  text: string,
+  options: CompetitorCsvImportOptions
+): CompetitorCsvImportResult {
+  try {
+    const first = parseCompetitorCsv(text, options);
+    if (
+      options.autoNormalizeTwoHandDumbbells &&
+      !options.halveCombinedTwoHandDumbbells &&
+      first.summary.combinedDumbbellWarning
+    ) {
+      return parseCompetitorCsv(text, { ...options, halveCombinedTwoHandDumbbells: true });
+    }
+    return first;
+  } catch (primaryErr) {
+    // Automatic fallback for block-structured program spreadsheets that also contain logged sets
+    try {
+      const sheetParsed = parseProgramSpreadsheet(text, {
+        programName: 'Imported Training Log',
+        exerciseCatalog: options.exerciseCatalog,
+        importHistory: true,
+        preferHistoricalStartDate: true,
+        halveCombinedTwoHandDumbbells: options.halveCombinedTwoHandDumbbells,
+      });
+      let sheetResult = sheetParsed;
+      if (
+        options.autoNormalizeTwoHandDumbbells &&
+        !options.halveCombinedTwoHandDumbbells &&
+        sheetResult.summary.combinedDumbbellWarning
+      ) {
+        sheetResult = parseProgramSpreadsheet(text, {
+          programName: 'Imported Training Log',
+          exerciseCatalog: options.exerciseCatalog,
+          importHistory: true,
+          preferHistoricalStartDate: true,
+          halveCombinedTwoHandDumbbells: true,
+        });
+      }
+      if (sheetResult.historicalWorkouts.length > 0) {
+        const baseCatalog =
+          options.exerciseCatalog && options.exerciseCatalog.length > 0
+            ? options.exerciseCatalog
+            : SEED_EXERCISES;
+        const fullCatalog = [...baseCatalog, ...sheetResult.newExercises];
+        const exerciseMaxes = computeImportedExerciseMaxes(
+          sheetResult.historicalWorkouts,
+          fullCatalog,
+          options.bodyweightKg ?? 80
+        );
+        const dates = sheetResult.historicalWorkouts.map((w) => w.date).sort();
+        const testedOneRepMaxCount = exerciseMaxes.filter(
+          (m) => m.bestOneRepMaxKg !== null && m.bestOneRepMaxKg > 0
+        ).length;
+        return {
+          format: 'maxes_sheet',
+          workouts: sheetResult.historicalWorkouts,
+          addedExercises: sheetResult.newExercises,
+          exerciseMaxes,
+          summary: {
+            format: 'maxes_sheet',
+            formatLabel: 'Training Log',
+            detectedUnit: options.defaultWeightUnit ?? 'kg',
+            workoutsCount: sheetResult.historicalWorkouts.length,
+            totalSetsCount: sheetResult.summary.totalSetsCount,
+            totalVolumeKg: sheetResult.summary.totalVolumeKg,
+            matchedExercisesCount: exerciseMaxes.filter((m) => m.matchedCatalog).length,
+            addedExerciseCount: sheetResult.newExercises.length,
+            documentedMaxesCount: exerciseMaxes.length,
+            testedOneRepMaxCount,
+            dateRange: dates.length > 0 ? [dates[0], dates[dates.length - 1]] : undefined,
+            heaviestLiftLabel: sheetResult.summary.heaviestLiftLabel,
+            combinedDumbbellWarning: sheetResult.summary.combinedDumbbellWarning,
+          },
+        };
+      }
+    } catch {
+      // Fall through to primary error
+    }
+    throw primaryErr;
+  }
+}
+
 /**
- * High-level multi-file / archive parser supporting TrainHeroic .zip archives,
- * CSV, TSV, and JSON training exports in a single call.
+ * High-level automatic multi-file / archive parser supporting .zip archives,
+ * CSV, TSV, JSON, and spreadsheet training logs in a single zero-config call.
  */
 export async function parseTrainingImportArchiveOrText(
   input: ArrayBuffer | Uint8Array | string,
@@ -1535,7 +1620,7 @@ export async function parseTrainingImportArchiveOrText(
   options: CompetitorCsvImportOptions = {}
 ): Promise<CompetitorCsvImportResult> {
   if (typeof input === 'string') {
-    return parseCompetitorCsv(input, options);
+    return parseSingleTrainingTextWithFallback(input, options);
   }
 
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -1549,7 +1634,7 @@ export async function parseTrainingImportArchiveOrText(
 
   if (!isZip) {
     const text = new TextDecoder('utf-8').decode(bytes);
-    return parseCompetitorCsv(text, options);
+    return parseSingleTrainingTextWithFallback(text, options);
   }
 
   const files = await extractTrainingFilesFromZip(bytes);
@@ -1641,6 +1726,17 @@ export async function parseTrainingImportArchiveOrText(
   const combinedDumbbellWarning = options.halveCombinedTwoHandDumbbells
     ? undefined
     : detectLikelyCombinedTwoDumbbellImport(mergedWorkouts) ?? undefined;
+
+  if (
+    options.autoNormalizeTwoHandDumbbells &&
+    !options.halveCombinedTwoHandDumbbells &&
+    combinedDumbbellWarning
+  ) {
+    return parseTrainingImportArchiveOrText(input, fileName, {
+      ...options,
+      halveCombinedTwoHandDumbbells: true,
+    });
+  }
 
   return {
     format: primaryFormat,

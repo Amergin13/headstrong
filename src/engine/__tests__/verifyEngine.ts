@@ -9475,10 +9475,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         menuSrc.includes('<OverflowMenu') &&
         commonHeaderSrc48.includes('MoreHorizontal') &&
         commonHeaderSrc48.includes('w-60 rounded-2xl bg-surface-card') &&
-        menuSrc.includes('Import from spreadsheet') &&
+        menuSrc.includes('Import training program') &&
+        menuSrc.includes('Import training history') &&
         menuSrc.includes('Change program') &&
         importModalSrc.includes('parseProgramSpreadsheet'),
-      'Program page wires 3-dots header menu to spreadsheet import and program switcher modals'
+      'Program page wires 3-dots header menu to separate Import training program, Import training history, and Change program actions'
     );
   }
 

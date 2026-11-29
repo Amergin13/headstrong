@@ -28,7 +28,7 @@ export const Toast: React.FC<ToastProps> = ({
       className={
         inline
           ? 'wk w-full pointer-events-auto'
-          : 'wk fixed top-14 inset-x-0 z-50 px-4 max-w-md mx-auto animate-in fade-in slide-in-from-top-4 duration-300 pointer-events-auto'
+          : 'wk fixed top-14 inset-x-0 z-[70] px-4 max-w-md mx-auto animate-in fade-in slide-in-from-top-4 duration-300 pointer-events-auto'
       }
     >
       <div className="wk-card flex items-center justify-between gap-3 border border-[var(--color-border-strong)] shadow-2xl">

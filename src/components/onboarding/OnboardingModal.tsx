@@ -116,6 +116,7 @@ export interface OnboardingModalProps {
   }) => void;
   onClose: () => void;
   onExploreDemo?: () => void;
+  onNotify?: (toast: { tag: string; message: string; title?: string }) => void;
   /** Render inline inside a Design System showcase specimen frame instead of a full-screen dialog. */
   inline?: boolean;
 }
@@ -137,7 +138,7 @@ const buildScreens = (total: number, perWeek: number, isIos = false): ScreenCopy
   {
     title: 'Import your program & history?',
     body: [
-      'Bring an existing program or workout history from Hevy, Strong, FitNotes, or a spreadsheet—or start fresh with a Treise plan.',
+      'Bring an existing training program or past workout history—Treise detects the format automatically—or start fresh with a Treise plan.',
     ],
     Illustration: ImportProgramIllustration,
   },
@@ -271,6 +272,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onCompleteOnboarding,
   onClose,
   onExploreDemo,
+  onNotify,
   inline = false,
 }) => {
   const uid = useId();
@@ -988,7 +990,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         Import workout history
                       </span>
                       <span className="wk-caption block mt-1">
-                        Hevy, Strong, or FitNotes CSV — sets &amp; PRs
+                        Past workouts, sets &amp; lift maxes — auto-detected
                       </span>
                     </span>
                   </span>
@@ -1994,15 +1996,26 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         <ImportProgramModal
           exerciseCatalog={exerciseCatalog}
           initialMode={importModalMode}
+          onNotify={onNotify}
           onImport={(parsed, opts) => {
             setImportedSpreadsheet({
               parsed,
               activateProgram: opts.activateProgram,
               importHistory: opts.importHistory,
             });
+            onNotify?.({
+              tag: 'Program imported',
+              message: `Ready to apply ${parsed.savedPlan.name} (${parsed.savedPlan.templates.length} workouts).`,
+            });
           }}
           onImportHistory={(parsed) => {
             setImportedCompetitorHistory(parsed);
+            onNotify?.({
+              tag: 'Training history imported',
+              message: `Ready to import ${parsed.summary.workoutsCount} workout${
+                parsed.summary.workoutsCount === 1 ? '' : 's'
+              } and ${parsed.summary.documentedMaxesCount} lift maxes.`,
+            });
           }}
           onClose={() => setImportModalMode(null)}
         />
