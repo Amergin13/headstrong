@@ -16,7 +16,7 @@ import { ExerciseDefinition, ReadinessState, WorkoutSession, WorkoutSet } from '
 import { promptOnDeviceModel } from './onDeviceModel';
 import { strengthTrend } from './strengthTrend';
 import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
-import { MUSCLE_TO_GRAPH_KEY } from './sessionReport';
+import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
@@ -166,7 +166,7 @@ export function buildIdentityFacts(input: IdentityMessageInput): IdentityMessage
     if (!def) continue;
     const friendly = MUSCLE_FRIENDLY_NAMES[def.primaryMuscle]?.toLowerCase();
     if (friendly && !muscles.includes(friendly)) muscles.push(friendly);
-    const key = MUSCLE_TO_GRAPH_KEY[def.primaryMuscle];
+    const key = MUSCLE_TO_VOLUME_KEY[def.primaryMuscle];
     if (key && !graphKeys.includes(key)) graphKeys.push(key);
   }
   // "side shoulders" already covers "shoulders"; listing both reads as a repeat.

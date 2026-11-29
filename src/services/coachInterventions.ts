@@ -17,7 +17,9 @@ import {
 import { MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { deriveContraindicationEdges, detectStalledExerciseIds } from './coachContextEnvelope';
 import { MOVEMENT_NAME, buildMovementStandards } from './movementStandards';
-import { MUSCLE_TO_GRAPH_KEY } from './sessionReport';
+import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
+import { pickSafeReplacement } from './swapRecommendations';
+import { canPerformExerciseInLocation } from '../engine/progression';
 
 export type CoachInterventionKind =
   | 'contraindication_conflict'
@@ -193,13 +195,7 @@ const BILATERAL_TO_UNILATERAL_FALLBACKS: Record<string, string[]> = {
 };
 
 function fitsEnvironment(def: ExerciseDefinition, profile: UserProfile): boolean {
-  const loc = profile.activeLocation ?? 'gym';
-  if (def.environments && !def.environments.includes(loc)) return false;
-  if (loc === 'home' && def.requiredHomeEquipment?.length) {
-    const equip = profile.homeEquipment ?? [];
-    return def.requiredHomeEquipment.every((req) => equip.includes(req));
-  }
-  return true;
+  return canPerformExerciseInLocation(def, profile.activeLocation ?? 'gym', profile.homeEquipment ?? []);
 }
 
 function toCandidateOverrides(planId: TrainingPlan['id'], changes: ProposedProgramChange[]): ProgramExerciseOverride[] {
@@ -225,48 +221,6 @@ function toCandidateOverrides(planId: TrainingPlan['id'], changes: ProposedProgr
   }));
 }
 
-function findSafeReplacement(
-  targetId: string,
-  targetPillar: StrengthPillar,
-  catalog: ExerciseDefinition[],
-  profile: UserProfile,
-  avoidIds: Set<string>,
-  preferSameMuscle?: string,
-  preferIsolation?: boolean
-): ExerciseDefinition | undefined {
-  return (
-    catalog.find(
-      (d) =>
-        d.id !== targetId &&
-        !avoidIds.has(d.id) &&
-        fitsEnvironment(d, profile) &&
-        d.pillar === targetPillar &&
-        (!preferSameMuscle || d.primaryMuscle === preferSameMuscle)
-    ) ??
-    catalog.find(
-      (d) =>
-        d.id !== targetId &&
-        !avoidIds.has(d.id) &&
-        fitsEnvironment(d, profile) &&
-        d.pillar === targetPillar
-    ) ??
-    // When an entire movement pillar is marked contraindicated (e.g., overhead shoulder, squat knee, lumbar hinge),
-    // fall back to a non-avoided movement targeting adjacent/joint-friendly stimulus in the athlete's environment.
-    catalog.find(
-      (d) =>
-        d.id !== targetId &&
-        !avoidIds.has(d.id) &&
-        fitsEnvironment(d, profile) &&
-        ((preferSameMuscle && d.primaryMuscle === preferSameMuscle) ||
-          (targetPillar === 'Vertical Push' &&
-            (preferIsolation
-              ? d.id === 'ex-face-pull' || d.primaryMuscle === 'Rear Delts'
-              : d.id === 'ex-db-floor-press' || d.id === 'ex-face-pull' || d.primaryMuscle === 'Rear Delts')) ||
-          (targetPillar === 'Squat' && (d.id === 'ex-glute-bridge' || (d.pillar === 'Hinge' && !d.isRdl))) ||
-          (targetPillar === 'Hinge' && d.id === 'ex-leg-curl'))
-    )
-  );
-}
 
 /**
  * Computes deterministic, science-grounded human-in-the-loop (HITL) program interventions across
@@ -326,15 +280,17 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     if (edge.severity !== 'avoid' || !planExerciseIds.has(edge.to_exercise_id)) continue;
     const def = exerciseCatalog.find((d) => d.id === edge.to_exercise_id);
     if (!def) continue;
-    const replacement = findSafeReplacement(
-      def.id,
-      def.pillar,
+    const replacement = pickSafeReplacement({
+      current: def,
       exerciseCatalog,
-      profile,
-      avoidIds,
-      def.primaryMuscle,
-      def.isIsolation
-    );
+      bodyweightEmaKg,
+      location: profile.activeLocation ?? 'gym',
+      homeEquipment: profile.homeEquipment ?? [],
+      workouts,
+      athleteMemories: profile.athleteMemories,
+      goalPhase: profile.goalPhase,
+      avoidExerciseIds: [...avoidIds],
+    });
     if (!replacement) continue;
     registerIfEffective({
       id: `contra-${def.id}`,
@@ -574,7 +530,17 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     if (!planExerciseIds.has(stalledId)) continue;
     const def = exerciseCatalog.find((d) => d.id === stalledId);
     if (!def) continue;
-    const freshVariation = findSafeReplacement(def.id, def.pillar, exerciseCatalog, profile, avoidIds, def.primaryMuscle);
+    const freshVariation = pickSafeReplacement({
+      current: def,
+      exerciseCatalog,
+      bodyweightEmaKg,
+      location: profile.activeLocation ?? 'gym',
+      homeEquipment: profile.homeEquipment ?? [],
+      workouts,
+      athleteMemories: profile.athleteMemories,
+      goalPhase: profile.goalPhase,
+      avoidExerciseIds: [...avoidIds],
+    });
     if (!freshVariation) continue;
     registerIfEffective({
       id: `plateau-${def.id}`,
@@ -619,7 +585,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         .flatMap((t) => t.exercises)
         .find((e) => {
           const def = exerciseCatalog.find((d) => d.id === e.exerciseId);
-          return def?.primaryMuscle && MUSCLE_TO_GRAPH_KEY[def.primaryMuscle] === lowMuscle.muscleKey;
+          return def?.primaryMuscle && MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] === lowMuscle.muscleKey;
         });
       if (planMatch) {
         const volumeAlreadyAdapted = planOverrides.some(

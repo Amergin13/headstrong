@@ -88,7 +88,7 @@ import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
 import { prepareSessionForAthlete, startingWeightForNewExercise } from './sessionPreparation';
 import { loadAuthUser, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
-import { rankSwapRecommendations } from './swapRecommendations';
+import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation, generateSmartWorkoutSession, getFirstSplitDayForProgram } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
@@ -1384,9 +1384,9 @@ function findBestReplacementExercise(
   }
 
   const existingIds = new Set(todayWorkout.exercises.map((e) => e.exerciseId));
-  // Share the exact same biomechanical + readiness + safety recommendation engine as ExerciseSwapModal
-  const ranked = rankSwapRecommendations({
-    currentExercise: currentEx,
+  // The same ranking and fallbacks as ExerciseSwapModal and program safety swaps.
+  return pickSafeReplacement({
+    current: currentEx,
     exerciseCatalog: catalog,
     bodyweightEmaKg: context.bodyweightEmaKg,
     location: where,
@@ -1398,34 +1398,8 @@ function findBestReplacementExercise(
     readinessState: context.readinessState,
     goalPhase: context.profile.goalPhase,
     unit: context.profile.weightUnit || 'kg',
-    excludeExerciseIds: [...existingIds],
+    avoidExerciseIds: [...existingIds, ...avoidedIds],
   });
-  if (ranked.recommended && !ranked.recommended.isContraindicated) {
-    return ranked.recommended.exercise;
-  }
-
-  const currentDef = catalog.find((d) => d.id === currentEx.exerciseId);
-  return (
-    catalog.find(
-      (d) =>
-        d.id !== currentEx.exerciseId &&
-        !existingIds.has(d.id) &&
-        !avoidedIds.has(d.id) &&
-        (!d.environments || d.environments.includes(where)) &&
-        fitsHomeEquip(d) &&
-        d.pillar === currentEx.pillar &&
-        (!currentDef?.primaryMuscle || d.primaryMuscle === currentDef.primaryMuscle)
-    ) ??
-    catalog.find(
-      (d) =>
-        d.id !== currentEx.exerciseId &&
-        !existingIds.has(d.id) &&
-        !avoidedIds.has(d.id) &&
-        (!d.environments || d.environments.includes(where)) &&
-        fitsHomeEquip(d) &&
-        d.pillar === currentEx.pillar
-    )
-  );
 }
 
 function buildSwappedExerciseSession(

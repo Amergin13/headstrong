@@ -463,3 +463,24 @@ export function isMesocycleLoadHoldTransition(params: {
   if (sourceTargetRir === undefined || targetRir === undefined) return false;
   return targetRir < sourceTargetRir && targetSetCount > sourcePrescribedSetCount;
 }
+
+
+/**
+ * Which weekly-volume muscle key (HYPERTROPHY_VOLUME_LANDMARKS) an exercise's primary muscle counts
+ * towards. The one table every screen, summary and AI fact uses.
+ */
+export const MUSCLE_TO_VOLUME_KEY: Record<string, string> = {
+  'Side Delts': 'SideDelts',
+  'Rear Delts': 'RearDelts',
+  'Front Delts': 'FrontDelts',
+  Shoulders: 'FrontDelts',
+  Back: 'Back',
+  Chest: 'Chest',
+  Quads: 'Quads',
+  Hamstrings: 'Hamstrings',
+  Glutes: 'Glutes',
+  Triceps: 'Triceps',
+  Biceps: 'Biceps',
+  Calves: 'Calves',
+  Core: 'Core',
+};

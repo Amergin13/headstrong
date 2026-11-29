@@ -460,7 +460,9 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Weekly Hypertrophy Volume Landmarks & Fractional Set Accounting',
     kind: 'engine',
     canonicalFiles: ['src/engine/hypertrophyVolume.ts', 'src/services/storage.ts'],
-    additiveRule: 'Compute weekly hard sets exclusively through calculateWeeklyMuscleVolume / calculateWeeklyMuscleVolumeBreakdown and HYPERTROPHY_VOLUME_LANDMARKS.',
+    additiveRule: 'Compute weekly hard sets exclusively through calculateWeeklyMuscleVolume / calculateWeeklyMuscleVolumeBreakdown and HYPERTROPHY_VOLUME_LANDMARKS; map a primary muscle to its volume key only with MUSCLE_TO_VOLUME_KEY.',
+    ownedSymbols: ['HYPERTROPHY_VOLUME_LANDMARKS', 'MUSCLE_TO_VOLUME_KEY', 'calculateWeeklyMuscleVolume'],
+    retiredSymbols: ['MUSCLE_TO_GRAPH_KEY', 'PRIMARY_MUSCLE_TO_GRAPH_KEY'],
   },
   {
     id: 'canon-recovery-readiness',
@@ -541,6 +543,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     canonicalFiles: ['src/components/train/ExerciseSwapModal.tsx'],
     requiredEntryPoints: ['src/components/train/TrainTab.tsx', 'src/components/train/ExerciseDetailModal.tsx'],
     additiveRule: 'Every exercise swap flow must open ExerciseSwapModal backed by rankSwapRecommendations (services/swapRecommendations.ts); never duplicate swap lists or modals.',
+  },
+  {
+    id: 'canon-swap-ranking',
+    domain: 'Choosing Replacement Exercises (Modal, Coach Chat, Coach Tools, Program Safety Swaps)',
+    kind: 'engine',
+    canonicalFiles: ['src/services/swapRecommendations.ts'],
+    additiveRule: 'Rank alternatives only with rankSwapRecommendations and pick a single replacement only with pickSafeReplacement; getRelatedSwapAlternatives (progression.ts) only supplies candidates.',
+    ownedSymbols: ['rankSwapRecommendations', 'pickSafeReplacement'],
+    retiredSymbols: ['findSafeReplacement', 'recommendExerciseSwaps'],
   },
   {
     id: 'canon-shared-charts-and-prose',

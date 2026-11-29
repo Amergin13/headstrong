@@ -76,7 +76,7 @@ import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import type { CoachPlace } from './coachContext';
 import { computeTrainingStreak } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
-import { MUSCLE_TO_GRAPH_KEY } from './sessionReport';
+import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 import { buildPersonalBests } from './progressOverview';
 import {
   answerAthleteMemories,
@@ -458,7 +458,7 @@ export function buildCoachSystemPrompt(
     ...new Set(
       (activeWorkout?.exercises || [])
         .map((e) => exerciseCatalog.find((d) => d.id === e.exerciseId)?.primaryMuscle)
-        .map((m) => (m ? MUSCLE_TO_GRAPH_KEY[m] : undefined))
+        .map((m) => (m ? MUSCLE_TO_VOLUME_KEY[m] : undefined))
         .filter((k): k is string => Boolean(k))
     ),
   ];
@@ -2588,7 +2588,7 @@ async function processAssistantMessageCore(
     kitMissingToday ||
     /\b(no|without) (a |an |the |any )?(free )?(barbells?|dumbbells?|cables?|machines?)\b|\b(barbells?|dumbbells?|cables?|machines?) (is|are|were|was) (all )?(taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
   ) {
-    const swapOpts = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog);
+    const swapOpts = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState });
     answerText = `${swapOpts.text}${
       kitMissingToday && detectedEquipmentChange
         ? `\n\nIf you meant your home equipment permanently, say "remove the ${detectedEquipmentChange.equipment.name.toLowerCase()} from my home equipment".`
@@ -3196,7 +3196,7 @@ async function processAssistantMessageCore(
               ...workoutExercises
                 .filter((e) => {
                   const pm = exerciseCatalog.find((d) => d.id === e.exerciseId)?.primaryMuscle;
-                  return pm ? MUSCLE_TO_GRAPH_KEY[pm] === m.muscleKey : false;
+                  return pm ? MUSCLE_TO_VOLUME_KEY[pm] === m.muscleKey : false;
                 })
                 .flatMap((e) => [e.name.toLowerCase(), e.name.toLowerCase().replace(/^(dumbbell|db|cable|barbell|machine|seated)\s+/, '').replace(/s$/, '')]),
             ],
@@ -3517,7 +3517,7 @@ async function processAssistantMessageCore(
             lowerMsg.includes('technique');
 
           if (isSwapQuery) {
-            const swap = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog);
+            const swap = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState });
             answerText = swap.text;
             const targetExForChips = matchedWorkoutEx ?? findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)?.session;
             if (targetExForChips && swap.options.length > 0) {

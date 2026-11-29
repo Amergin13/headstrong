@@ -19,7 +19,7 @@ import { buildBodyweightEmaLookup, calculateEmaSeries, getLatestBodyweightEma } 
 import { ActivityLog } from './activeDays';
 import { AthleteGoal, buildAthleteGoals } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
-import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus } from './hypertrophyVolume';
+import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
 import { calculateDailyReadiness, displayRecoveryScore } from './readiness';
 import { reportsPainOrDiscomfort } from './safetySignals';
@@ -2509,14 +2509,7 @@ export function buildAthleteKnowledgeGraph(
       }
 
       // Attribute lengthened profile to muscle key
-      const mKey =
-        def.primaryMuscle === 'Side Delts'
-          ? 'SideDelts'
-          : def.primaryMuscle === 'Rear Delts'
-          ? 'RearDelts'
-          : def.primaryMuscle === 'Front Delts'
-          ? 'FrontDelts'
-          : def.primaryMuscle;
+      const mKey = MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] ?? def.primaryMuscle;
 
       if (!muscleLengthenedSets[mKey]) {
         muscleLengthenedSets[mKey] = { lengthened: 0, total: 0, sfrSum: 0 };

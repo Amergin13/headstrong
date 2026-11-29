@@ -35,6 +35,7 @@ import { buildBodyweightEmaLookup } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';
 import { calculateWeeklyMuscleVolumeBreakdown } from './storage';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
+import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 
 const EQUIPMENT_DISPLAY: Record<EquipmentType, string> = {
   barbell: 'Barbell',
@@ -817,21 +818,6 @@ export function buildInspectExerciseSession(params: {
   return { exercise, exerciseDef: def };
 }
 
-const PRIMARY_MUSCLE_TO_GRAPH_KEY: Record<string, string> = {
-  'Side Delts': 'SideDelts',
-  'Rear Delts': 'RearDelts',
-  'Front Delts': 'FrontDelts',
-  Shoulders: 'FrontDelts',
-  Back: 'Back',
-  Chest: 'Chest',
-  Quads: 'Quads',
-  Hamstrings: 'Hamstrings',
-  Glutes: 'Glutes',
-  Triceps: 'Triceps',
-  Biceps: 'Biceps',
-  Calves: 'Calves',
-  Core: 'Core',
-};
 
 const GRAPH_KEY_TO_DISPLAY_NAME: Record<string, string> = {
   Chest: 'Chest',
@@ -867,8 +853,8 @@ export function resolvePrimaryMuscleGraphKey(
   exerciseDef?: Pick<ExerciseDefinition, 'primaryMuscle'>,
   pillar?: StrengthPillar
 ): string | undefined {
-  if (exerciseDef?.primaryMuscle && exerciseDef.primaryMuscle in PRIMARY_MUSCLE_TO_GRAPH_KEY) {
-    return PRIMARY_MUSCLE_TO_GRAPH_KEY[exerciseDef.primaryMuscle];
+  if (exerciseDef?.primaryMuscle && exerciseDef.primaryMuscle in MUSCLE_TO_VOLUME_KEY) {
+    return MUSCLE_TO_VOLUME_KEY[exerciseDef.primaryMuscle];
   }
   switch (pillar) {
     case 'Horizontal Push':

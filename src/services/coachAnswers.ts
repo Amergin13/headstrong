@@ -36,6 +36,7 @@ import { buildWhoopSnapshot } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
+import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -359,40 +360,71 @@ export function answerSwap(lowerMsg: string, activeWorkout: WorkoutSession, exer
 }
 
 /** The swap answer plus the exercises it suggests (for the chat's option chips). */
+/** Athlete context the swap ranking uses (saved injuries, home kit, recovery, goal). */
+export interface SwapAnswerContext {
+  bodyweightEmaKg?: number;
+  profile?: UserProfile;
+  workouts?: WorkoutSession[];
+  readinessState?: ReadinessState;
+}
+
 export function answerSwapWithOptions(
   lowerMsg: string,
   activeWorkout: WorkoutSession,
-  exerciseCatalog: ExerciseDefinition[]
+  exerciseCatalog: ExerciseDefinition[],
+  ctx: SwapAnswerContext = {}
 ): { text: string; options: ExerciseDefinition[] } {
   const options: ExerciseDefinition[] = [];
-  const text = buildSwapAnswer(lowerMsg, activeWorkout, exerciseCatalog, options);
+  const text = buildSwapAnswer(lowerMsg, activeWorkout, exerciseCatalog, options, ctx);
   return { text, options };
 }
 
-function buildSwapAnswer(lowerMsg: string, activeWorkout: WorkoutSession, exerciseCatalog: ExerciseDefinition[], suggested: ExerciseDefinition[]): string {
+function buildSwapAnswer(
+  lowerMsg: string,
+  activeWorkout: WorkoutSession,
+  exerciseCatalog: ExerciseDefinition[],
+  suggested: ExerciseDefinition[],
+  ctx: SwapAnswerContext
+): string {
   const today = activeWorkout.exercises;
   const list = today.map((e) => e.name).join(', ');
   const where = activeWorkout.location ?? 'gym';
   const lacking = /\b(don['’]?t have|do not have|no|without|isn'?t free|taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
     ? KIT_WORDS.find((k) => k.re.test(lowerMsg))
     : undefined;
+  // One ranking for every swap (rankSwapRecommendations, as in ExerciseSwapModal); the message only
+  // decides which of the ranked options to offer first.
   const optionFor = (ex: ExerciseSession, avoidKit?: string): ExerciseDefinition | undefined => {
-    const def = exerciseCatalog.find((d) => d.id === ex.exerciseId);
-    const fits = (d: ExerciseDefinition) =>
-      d.id !== ex.exerciseId && d.equipment !== avoidKit && (!d.environments || d.environments.includes(where)) && !today.some((t) => t.exerciseId === d.id);
-    // Closest match first: same movement family, then the most words in common ("incline"), then the same kit.
-    const words = exerciseCore(ex.name).split(' ');
-    const score = (d: ExerciseDefinition) =>
-      (def?.movementFamily && d.movementFamily === def.movementFamily ? 4 : 0) +
-      2 * exerciseCore(d.name).split(' ').filter((w) => words.includes(w)).length +
-      (d.equipment === ex.equipment ? 1 : 0) +
-      // The athlete asked for it by name, or by its kit ("swap bench for dumbbell bench").
-      (lowerMsg.includes(d.name.toLowerCase()) ? 8 : 0) +
-      (d.equipment !== ex.equipment && KIT_WORDS.some((k) => k.kit === d.equipment && k.re.test(lowerMsg.replace(ex.name.toLowerCase(), ''))) ? 5 : 0);
-    const picked = exerciseCatalog
-      .filter((d) => fits(d) && d.pillar === ex.pillar && d.primaryMuscle === def?.primaryMuscle)
-      .map((d, i) => ({ d, i, s: score(d) }))
-      .sort((a, b) => b.s - a.s || a.i - b.i)[0]?.d;
+    const ranked = rankSwapRecommendations({
+      currentExercise: ex,
+      exerciseCatalog,
+      bodyweightEmaKg: ctx.bodyweightEmaKg ?? 0,
+      location: where,
+      homeEquipment: ctx.profile?.homeEquipment ?? [],
+      workouts: ctx.workouts,
+      athleteMemories: ctx.profile?.athleteMemories,
+      readinessState: ctx.readinessState,
+      goalPhase: ctx.profile?.goalPhase,
+      excludeExerciseIds: today.map((t) => t.exerciseId),
+    })
+      .allRanked.filter((r) => !r.isContraindicated && r.exercise.equipment !== avoidKit)
+      .map((r) => r.exercise);
+    const named = ranked.find((d) => lowerMsg.includes(d.name.toLowerCase()));
+    const wantedKit = KIT_WORDS.find((k) => k.kit !== ex.equipment && k.re.test(lowerMsg.replace(ex.name.toLowerCase(), '')))?.kit;
+    const picked =
+      named ??
+      (wantedKit ? ranked.find((d) => d.equipment === wantedKit) : undefined) ??
+      ranked[0] ??
+      pickSafeReplacement({
+        current: ex,
+        exerciseCatalog,
+        bodyweightEmaKg: ctx.bodyweightEmaKg ?? 0,
+        location: where,
+        homeEquipment: ctx.profile?.homeEquipment ?? [],
+        athleteMemories: ctx.profile?.athleteMemories,
+        avoidExerciseIds: today.map((t) => t.exerciseId),
+        avoidEquipment: avoidKit as ExerciseDefinition['equipment'] | undefined,
+      });
     if (picked) suggested.push(picked);
     return picked;
   };

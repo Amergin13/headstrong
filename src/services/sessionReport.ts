@@ -22,6 +22,7 @@ import {
 } from '../engine/types';
 import { calculateBestPillarE1rms } from './storage';
 import { isLoggedWorkingSet, setWeightKg as setWeight } from '../engine/sets';
+import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 
 export interface SessionRecord {
   exerciseName: string;
@@ -100,17 +101,6 @@ function mostReps(ex: ExerciseSession): number {
 }
 
 /** Catalog muscle names to the knowledge graph's muscle keys. */
-export const MUSCLE_TO_GRAPH_KEY: Record<string, string> = {
-  'Side Delts': 'SideDelts',
-  'Rear Delts': 'RearDelts',
-  Back: 'Back',
-  Chest: 'Chest',
-  Quads: 'Quads',
-  Hamstrings: 'Hamstrings',
-  Triceps: 'Triceps',
-  Biceps: 'Biceps',
-  Calves: 'Calves',
-};
 
 export function buildSessionProgressReport(input: {
   /** All workouts, including the one just finished. */
@@ -224,7 +214,7 @@ export function buildSessionProgressReport(input: {
   const setsByGraphKey = new Map<string, number>();
   for (const ex of trained) {
     const muscle = catalog.get(ex.exerciseId)?.primaryMuscle ?? (ex as { primaryMuscle?: string }).primaryMuscle;
-    const key = muscle ? MUSCLE_TO_GRAPH_KEY[muscle] : undefined;
+    const key = muscle ? MUSCLE_TO_VOLUME_KEY[muscle] : undefined;
     if (!key) continue;
     setsByGraphKey.set(key, (setsByGraphKey.get(key) || 0) + ex.sets.filter(isLoggedWorkingSet).length);
   }

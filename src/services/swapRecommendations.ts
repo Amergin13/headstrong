@@ -684,3 +684,69 @@ export function rankSwapRecommendations(
     allRanked: ranked,
   };
 }
+
+export interface PickSafeReplacementParams extends Omit<RankSwapRecommendationsParams, 'currentExercise'> {
+  /** The exercise being replaced: a logged session, or a catalogue definition (program-wide swaps). */
+  current: ExerciseSession | ExerciseDefinition;
+  /** Exercises that must never be picked (saved-injury "avoid" edges, exercises already in the session). */
+  avoidExerciseIds?: string[];
+  /** Kit the athlete doesn't have right now ("no dumbbells today"). */
+  avoidEquipment?: ExerciseDefinition['equipment'];
+}
+
+function asSession(current: ExerciseSession | ExerciseDefinition): ExerciseSession {
+  if ('exerciseId' in current) return current;
+  return {
+    id: `pick-${current.id}`,
+    exerciseId: current.id,
+    name: current.name,
+    pillar: current.pillar,
+    equipment: current.equipment,
+    isRdl: current.isRdl,
+    isWeightedCalisthenic: current.isWeightedCalisthenic,
+    minReps: current.defaultRepRange[0],
+    maxReps: current.defaultRepRange[1],
+    sets: [],
+  } as unknown as ExerciseSession;
+}
+
+/**
+ * The one way to choose a single replacement exercise (coach chat, coach tools, program-wide
+ * safety swaps). Uses the same ranking as ExerciseSwapModal, then falls back to the same movement
+ * pillar and muscle, then to a joint-friendly neighbour when the whole pillar is ruled out.
+ */
+export function pickSafeReplacement(params: PickSafeReplacementParams): ExerciseDefinition | undefined {
+  const { current, exerciseCatalog, location = 'gym', homeEquipment = [], avoidEquipment } = params;
+  const session = asSession(current);
+  const avoid = new Set<string>([session.exerciseId, ...(params.avoidExerciseIds ?? [])]);
+  const ok = (d: ExerciseDefinition) =>
+    !avoid.has(d.id) && d.equipment !== avoidEquipment && canPerformExerciseInLocation(d, location, homeEquipment);
+
+  const ranked = rankSwapRecommendations({
+    ...params,
+    currentExercise: session,
+    excludeExerciseIds: [...(params.excludeExerciseIds ?? []), ...avoid],
+  });
+  const best = ranked.allRanked.find((r) => !r.isContraindicated && ok(r.exercise));
+  if (best) return best.exercise;
+
+  const currentDef = exerciseCatalog.find((d) => d.id === session.exerciseId);
+  const muscle = currentDef?.primaryMuscle;
+  const pillar = session.pillar;
+  return (
+    exerciseCatalog.find((d) => ok(d) && d.pillar === pillar && (!muscle || d.primaryMuscle === muscle)) ??
+    exerciseCatalog.find((d) => ok(d) && d.pillar === pillar) ??
+    // The whole pillar is ruled out (e.g. overhead pressing for a saved shoulder injury): a joint-friendly neighbour.
+    exerciseCatalog.find(
+      (d) =>
+        ok(d) &&
+        ((muscle && d.primaryMuscle === muscle) ||
+          (pillar === 'Vertical Push' &&
+            (currentDef?.isIsolation
+              ? d.id === 'ex-face-pull' || d.primaryMuscle === 'Rear Delts'
+              : d.id === 'ex-db-floor-press' || d.id === 'ex-face-pull' || d.primaryMuscle === 'Rear Delts')) ||
+          (pillar === 'Squat' && (d.id === 'ex-glute-bridge' || (d.pillar === 'Hinge' && !d.isRdl))) ||
+          (pillar === 'Hinge' && d.id === 'ex-leg-curl'))
+    )
+  );
+}
