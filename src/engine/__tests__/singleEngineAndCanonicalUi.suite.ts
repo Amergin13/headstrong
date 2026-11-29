@@ -59,8 +59,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const agentsMd = read('AGENTS.md');
   const agentsByteLength = Buffer.byteLength(agentsMd, 'utf8');
   assert(
-    agentsByteLength <= 23750,
-    `AGENTS.md stays within the <=23,750-byte zero-truncation window for <user_rules> (actual: ${agentsByteLength} bytes)`
+    agentsByteLength <= 15000,
+    `AGENTS.md stays under 15,000 bytes by pointing to code (actual: ${agentsByteLength} bytes)`
   );
   assert(
     agentsMd.includes('12. **Additive-first; never duplicate engines, context, guidelines, or cards') &&

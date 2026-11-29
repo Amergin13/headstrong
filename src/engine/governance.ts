@@ -387,6 +387,13 @@ export interface CanonicalArchitectureEntry {
   requiredEntryPoints?: string[];
   /** Explicit additive-only rule enforced when changing this domain. */
   additiveRule: string;
+  /**
+   * Functions or constants only these canonical files may define. The coherence suite (85) fails if
+   * any other source file declares one, so a second copy can't creep back in.
+   */
+  ownedSymbols?: string[];
+  /** Names of removed duplicates that must never be declared again anywhere. */
+  retiredSymbols?: string[];
 }
 
 /**
@@ -395,6 +402,15 @@ export interface CanonicalArchitectureEntry {
  * extend the existing canonical module instead (AGENTS.md Rule #12; verified by engine suite 80).
  */
 export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
+  {
+    id: 'canon-safety-signals',
+    domain: 'Pain, Injury & Warning-Symptom Wording and Body Parts',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/safetySignals.ts'],
+    additiveRule: 'Decide what counts as urgent, pain or discomfort, and which body part text names, only in safetySignals.ts; the safety gate, note classifier, memory categories and contraindications call it.',
+    ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart'],
+    retiredSymbols: ['URGENT_SYMPTOMS', 'PAIN_WORDS', 'CONTRAINDICATION_RULES', 'BODY_PART_EXERCISE_HINTS'],
+  },
   {
     id: 'canon-e1rm',
     domain: 'E1RM, Equipment Multipliers & Calisthenic Load Scaling',
@@ -411,7 +427,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
       'src/engine/progression.ts',
       'src/engine/loadPersonalization.ts',
     ],
-    additiveRule: 'Extend PROGRESSION_RULES, evaluateRepRangeDoubleProgression, personalizeSessionLoads, and recommendExerciseSwaps here; never create a second progression or swap-ranking engine.',
+    additiveRule: 'Extend PROGRESSION_RULES, evaluateRepRangeDoubleProgression, and personalizeSessionLoads here (swap ranking lives in services/swapRecommendations.ts rankSwapRecommendations); never create a second progression or swap-ranking engine.',
   },
   {
     id: 'canon-continuity',
@@ -505,7 +521,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ui_surface',
     canonicalFiles: ['src/components/train/ExerciseSwapModal.tsx'],
     requiredEntryPoints: ['src/components/train/TrainTab.tsx', 'src/components/train/ExerciseDetailModal.tsx'],
-    additiveRule: 'Every exercise swap flow must open ExerciseSwapModal backed by recommendExerciseSwaps; never duplicate swap lists or modals.',
+    additiveRule: 'Every exercise swap flow must open ExerciseSwapModal backed by rankSwapRecommendations (services/swapRecommendations.ts); never duplicate swap lists or modals.',
   },
   {
     id: 'canon-shared-charts-and-prose',
@@ -789,7 +805,7 @@ export const SYSTEM_SWOT_EVALUATION: SystemSwotEvaluation = {
       summary:
         'Extend storage.ts export/import with optional client-side encrypted backup (e.g., passkey/passphrase-encrypted snapshot or Android Auto Backup) without storing plaintext health data on servers.',
       sourceFiles: ['src/services/storage.ts', 'src/components/auth/ProfileSettingsSections.tsx'],
-      actionOrMitigation: 'Build additively on existing exportAllData / importAllData JSON schema.',
+      actionOrMitigation: 'Build additively on existing exportAllUserDataJSON / importUserDataJSON JSON schema (services/storage.ts).',
     },
     {
       id: 'swot-o2-google-health-web-oauth',

@@ -1,0 +1,167 @@
+# Treise coherence plan
+
+**Status:** in progress on branch `claude/coherence` · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
+**Sources:** Claude's code review and probes, revised after Gemini's review of the same repo.
+
+Read this before any refactor, by any tool (Claude, Gemini/Antigravity or another). When you finish a task, tick it in the same pull request. If code and this file disagree, the code wins and this file gets fixed.
+
+## Goal
+
+One coherent product: every object, rule and action is defined once, and every screen and the AI Coach use that one definition. Measured by the checks in [Coherence checks](#coherence-checks), not by opinion.
+
+## Ground rules for every change
+
+1. **Code is the source of truth.** Docs point to code; they don't restate it.
+2. **Replace, never add.** A change that introduces a canonical version deletes the old copies in the same pull request, with a test proving only one remains.
+3. **Test behaviour before moving logic.** Record current outputs first, so a refactor can't silently change results.
+4. **One tool per branch.** Never have two tools editing `main` at the same time. Name the tool in the branch, e.g. `claude/safety-gate`, `gemini/set-helpers`.
+5. **No storage schema changes** without a migration and backup round-trip test (see rule 10 in `AGENTS.md`).
+
+## Current state (evidence)
+
+### Confirmed bugs
+
+| Area | What happens | How it was checked |
+|---|---|---|
+| Safety gate (`buildSafetyResponse`, `aiAssistantService.ts`) | "I am getting chest pains", "I feel lightheaded", "my shoulder is pinching when I press" and "my back is killing me" reach the model. "No pain today" gets the pain reply. Breaks `AGENTS.md` rule 4. | `processAssistantMessage` with a stubbed model, rerun on `55fa6014` |
+| Privacy policy (`public/privacy.html`) | Says cloud requests send only "exercise names, sets, reps, weights, and readiness state". The cloud prompt also carries age, bodyweight, body fat, waist, sleep, steps, Whoop vitals, HRV, saved injury memories and free-text exercise notes. Name and email are correctly excluded. | `buildCoachSystemPrompt(..., { anonymizeForCloud: true })` |
+| False "Safety fit" swaps (`coachInterventions.ts`, `knowledgeGraph.ts`) | With no injury saved, a joint-load estimate marks exercises "avoid" and suggests high-priority swaps. The flagged exercises are the first three encountered, not the biggest loaders; reversing workout order flips the suggestion. | Demo data, both orders |
+| Prompt cut-off (`api/coach/generate.ts`) | Server cuts the system prompt at 12,000 characters; the demo prompt is 11,992. Extra memories cut into today's plan. | Prompt length test |
+| Coach follow-ups | "swap it" after discussing an exercise returns "Couldn't find 'it'". | Stubbed multi-turn run |
+
+### Objects are declared six times; only two drive the app
+
+| Declaration | Used at runtime? |
+|---|---|
+| `types.ts` | Yes (de facto model) |
+| `COACH_TOOL_DECLARATIONS` (`coachTools.ts`) | Yes (21 actions) |
+| `OOUX_OBJECT_SCHEMAS` (`coachContextEnvelope.ts`) | No |
+| `COPE_DOMAIN_RELATIONSHIPS`, `COPE_PHYSIOLOGICAL_RELATIONSHIPS` (`contentStrategy.ts`) | No (design showcase only) |
+| `CONTROLLED_VOCABULARY` (`contentStrategy.ts`) | No (screens hard-code labels) |
+| Knowledge graph `nodes` / `edges` (`knowledgeGraph.ts`) | No (6 fixed nodes, showcase only) |
+
+### Repeated rules
+
+| Rule | Copies |
+|---|---|
+| Completed working set | 20 definitions in 16 files |
+| Set weight | 8 files |
+| Best set / personal best / max | at least 5 builders |
+| Swap ranking | 5: `rankSwapRecommendations`, `getRelatedSwapAlternatives`, `answerSwapWithOptions`, `findSafeReplacement`, `findBestReplacementExercise` |
+| Muscle name tables | 3: `MUSCLE_FRIENDLY_NAMES`, `MUSCLE_TO_GRAPH_KEY`, `PRIMARY_MUSCLE_TO_GRAPH_KEY` |
+| Exercise traits | 2: `getExerciseBiomechanicalMeta`, `resolveExerciseMetadata` |
+| Pain / injury wording | at least 5 differing regex sets (safety gate, note classifier, contraindication rules, memory categoriser, soreness answer) |
+| Exercise name matching | 3+: `findExerciseNamed`, `exerciseNamedIn`, `cleanExerciseQuery` |
+
+Cost already paid: commit `55fa6014` changed 5 files to apply one rule (ignore timed sets when finding a max).
+
+### Rules and tests have drifted
+
+- `AGENTS.md` and `governance.ts` name `recommendExerciseSwaps`, `exportAllData` and `importAllData`, which don't exist. Real names: `rankSwapRecommendations`, `exportAllUserDataJSON`, `importUserDataJSON`.
+- `AGENTS.md` is 23,654 of its 23,750-byte limit.
+- 11 root Markdown files; several claim to be canonical. `LOVABLE_SETUP_AND_PROMPT.md` targets a third tool and uses the old name HeadStrong.
+- 217 `readFileSync` calls in `src/engine/__tests__/` check that source files contain text, rather than behaviour. Tests also lock placeholders (exactly 6 nodes, 6 edges, 4 insights).
+- `tensorAI.ts` is imported only by tests and describes hardware, against `AGENTS.md` rule 3.
+- No exercise declares `primaryJoints`; all 304 are guessed by name (all biceps curls count as shoulder load).
+
+## Plan
+
+### Stage 1 — Safety and hygiene (one session)
+
+- [x] Widen the safety gate; add tests for the missed phrases above and for negatives ("no pain today").
+- [x] Make the privacy policy match what is sent, or send less (decide in [Open decisions](#open-decisions)).
+- [x] Delete `tensorAI.ts` and its test imports.
+- [x] Fix the dead names in `AGENTS.md` and `governance.ts`.
+- [x] Trim `AGENTS.md` to pointers (target ~12 KB); add a test that every function named in it exists.
+- [x] Archive superseded root docs to `docs/archive/`. **Note:** `singleEngineAndCanonicalUi.suite.ts` reads `CONTINUOUS_GOVERNANCE_GUIDE.md`, `README.md`, `INTERACTION_DESIGN_MASTER_TEMPLATE.md` and `PRODUCT_GOVERNANCE.md`; update those tests in the same change.
+
+**Done when:** engine, API and type checks pass, and the new safety and `AGENTS.md` tests pass.
+
+**Done (claude/coherence):** `src/engine/safetySignals.ts` owns symptom wording; cloud prompt sends no own-words notes, memories, age or unasked health data, and fits the server cap; `AGENTS.md` is ~10 KB of pointers; `LOVABLE_SETUP_AND_PROMPT.md` and `ROADMAP.md` are in `docs/archive/`, and the remaining governance docs are marked as background. Decision taken on open decision 1: send less, and document exactly what is sent.
+
+### Stage 2 — One copy of each rule
+
+- [ ] Shared set helpers: completed working set, timed set, set weight. Migrate all callers.
+- [ ] One personal-best / max builder; migrate the others.
+- [ ] One swap ranker (`rankSwapRecommendations`); the other four delegate or are deleted.
+- [ ] One pain/injury classifier shared by the safety gate, note classifier and memory categoriser.
+- [ ] One muscle-name table; one exercise-trait function; one exercise-name matcher.
+- [ ] Register each owner in `CANONICAL_ARCHITECTURE_REGISTRY`.
+- [ ] Add a test per rule that fails if another file defines its own version.
+
+**Done when:** each row of [Repeated rules](#repeated-rules) has one copy.
+
+### Stage 3 — Thin object and action layer
+
+No code generation and no storage change.
+
+- [ ] One actions module: each action (swap, log set, change goal, save memory, etc.) declares scope (today / program), whether it needs confirmation, and how to undo. Screens and coach tools both call it.
+- [ ] Coach tool declarations are built from that module at runtime, not written separately.
+- [ ] Model changes are only applied when the athlete asked for an action (no changes on advice-only questions).
+- [ ] Goal, Memory and Note become object views in code over the existing profile; the saved profile shape stays the same.
+- [ ] Delete `OOUX_OBJECT_SCHEMAS`, `COPE_*_RELATIONSHIPS` and `CONTROLLED_VOCABULARY`, or build them from the object views.
+
+**Done when:** every screen action and every coach tool goes through the actions module.
+
+### Stage 4 — Knowledge graph from real data
+
+- [ ] Fix the graph's accuracy bugs: rank joint contributors by load; only saved injuries or reported pain create "avoid"; no "add sets" above target or with no data; refresh on every input change; no hard-coded scores.
+- [ ] Add reviewed joint data, starting with exercises in the plans; show "unknown" otherwise.
+- [ ] Replace the 6 fixed nodes and edges with links built from logged data, keyed by ID, each with evidence.
+- [ ] The coach context becomes queries over those links, choosing facts relevant to the question (also fixes the prompt cut-off).
+- [ ] Chat remembers focused object IDs, so "swap it" and "the second one" resolve.
+
+**Done when:** graph accuracy tests pass against a hand-checked set of real training weeks.
+
+### Stage 5 — Slimmer coach routing
+
+- [ ] Keep fixed handling for safety, exact commands and offline answers.
+- [ ] Remove routing that duplicates what the actions module and model tools already do.
+- [ ] Offline answers use the same object queries as the model's facts.
+
+**Done when:** the conversation suite passes with the model on, off and offline.
+
+### Ongoing
+
+- [ ] Replace text-matching tests with behaviour tests whenever touching an area.
+- [ ] Build and grow the conversation test suite (see below).
+
+## Decided not to do
+
+| Idea | Why not |
+|---|---|
+| Split `UserProfile` (71 fields) into separate stored objects | It is saved directly to local storage and backups; migrations carry data-loss risk with no visible gain. Use object views instead. |
+| Code generation for schemas or tools | Plain TypeScript modules checked by `tsc` give the same safety without a build step. |
+| Send all coach questions to the model | Athletes train offline, and small models invent numbers. Fixed, fact-based answers stay. |
+| Graph database | One athlete's data is small and local; a hosted database would weaken the device-only privacy design. |
+
+## Open decisions
+
+1. **Privacy:** send less to the cloud model, or update the policy to list everything sent? (Recommendation: send less by default, then document it.)
+2. **Joint data review:** who checks the exercise joint data (a coach or physio)?
+3. **Tool ownership:** which tool owns each stage?
+
+## Coherence checks
+
+Tool-neutral checks that should fail CI when coherence regresses:
+
+- Copies per concept: one definition per rule in [Repeated rules](#repeated-rules).
+- Every function named in `AGENTS.md` exists.
+- Every coach tool and screen action goes through the actions module.
+- No object declaration exists outside the object views.
+
+## Quality measures
+
+**Conversation test suite** (every change, stubbed model): 100–200 scripted conversations covering safety phrases and negatives, follow-ups ("swap it", "put it back"), action requests, advice questions that must change nothing, and invented numbers.
+
+**Real-model run** (weekly and before release): the same scripts against Gemini Nano and Flash-Lite, scores saved per model version to catch drift.
+
+**App telemetry** (no message text): which path answered (fixed, on-device, cloud, fallback); rejected answers and reasons; retries; safety replies; changes made, undone within 5 minutes, and confirmations cancelled. The current `coach.message_processed` metric records the available model, not the path that answered.
+
+**Release targets to start with:** safety recall 100% on the suite; wrong changes 0; follow-up resolution ≥ 95%; unsupported numbers shown 0; undo rate watched for rises.
+
+## Verification notes
+
+- Type check (`npx tsc --noEmit -p .`) passed on `55fa6014`.
+- Engine and API test suites were not run during the review.
+- Probes used demo data and stubbed model replies. They show how the app handles replies, not how often a real model produces them. No real Gemini calls or UI checks were made.

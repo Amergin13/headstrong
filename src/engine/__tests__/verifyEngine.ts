@@ -22,11 +22,6 @@ import { getThresholds, POLIQUIN_CHIN_UP_TO_BENCH, standardsAge } from '../stren
 import { calculateEngineVitalityScore, generate7PillarRadarData } from '../vitality';
 import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession } from '../types';
 import {
-  detectPixelTensorHardware,
-  generateTensorCoachingInsight,
-  setTensorSimulationOverride,
-} from '../tensorAI';
-import {
   getExerciseBiomechanicalMeta,
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
   queryExerciseScienceKnowledgeBase,
@@ -1203,157 +1198,12 @@ assert(
 );
 
 // ============================================================================
-// 19. Google Pixel Tensor Hardware Acceleration & On-Device AI Subsystem
+// 19. On-Device AI Coach (no hardware claims)
 // ============================================================================
-console.log('\n[19. Google Pixel Tensor Hardware Acceleration & On-Device AI Subsystem]');
+console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
 (async () => {
-  // A. Detect Pixel 9 Pro with Tensor G4 TPU
-  const pixel9 = await detectPixelTensorHardware('Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro Build/AD1A) AppleWebKit/537.36');
-  assert(
-    pixel9.isPixelDevice === true &&
-      pixel9.chipModel === 'Google Tensor G4' &&
-      pixel9.backend === 'Tensor TPU (Gemini Nano)' &&
-      pixel9.isHardwareAccelerated === true &&
-      pixel9.isOnDevicePrivate === true &&
-      pixel9.inferenceLatencyMs <= 15,
-    `Pixel 9 Pro successfully identified with Google Tensor G4 TPU (${pixel9.inferenceLatencyMs}ms, Private: ${pixel9.isOnDevicePrivate})`
-  );
-
-  // B. Detect Pixel 8 with Tensor G3
-  const pixel8 = await detectPixelTensorHardware('Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UD1A) AppleWebKit/537.36');
-  assert(
-    pixel8.isPixelDevice === true &&
-      pixel8.chipModel === 'Google Tensor G3' &&
-      pixel8.backend === 'Tensor TPU (Gemini Nano)',
-    `Pixel 8 successfully identified with Google Tensor G3 TPU`
-  );
-
-  // C. Detect Pixel 7 with Tensor G2
-  const pixel7 = await detectPixelTensorHardware('Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TD1A) AppleWebKit/537.36');
-  assert(
-    pixel7.isPixelDevice === true &&
-      pixel7.chipModel === 'Google Tensor G2' &&
-      pixel7.backend === 'Tensor NPU (WebNN)',
-    `Pixel 7 successfully identified with Google Tensor G2 NPU`
-  );
-
-  // D. Detect Pixel 6 with Tensor G1
-  const pixel6 = await detectPixelTensorHardware('Mozilla/5.0 (Linux; Android 12; Pixel 6 Build/SD1A) AppleWebKit/537.36');
-  assert(
-    pixel6.isPixelDevice === true &&
-      pixel6.chipModel === 'Google Tensor G1' &&
-      pixel6.backend === 'Tensor GPU (WebGPU Compute)',
-    `Pixel 6 successfully identified with Google Tensor G1 GPU`
-  );
-
-  // E. WebGL ARM Mali GPU detection fallback for Tensor
-  const maliG720 = await detectPixelTensorHardware(undefined, undefined, 'ANGLE (ARM, Mali-G720, OpenGL ES 3.2)');
-  assert(
-    maliG720.isPixelDevice === true && maliG720.chipModel === 'Google Tensor G4',
-    `ARM Mali-G720 WebGL GPU string maps to Google Tensor G4`
-  );
-
-  const maliG715 = await detectPixelTensorHardware(undefined, undefined, 'ANGLE (ARM, Mali-G715, OpenGL ES 3.2)');
-  assert(
-    maliG715.isPixelDevice === true && maliG715.chipModel === 'Google Tensor G3',
-    `ARM Mali-G715 WebGL GPU string maps to Google Tensor G3`
-  );
-
-  // F. Non-Pixel graceful fallback (desktop / iOS)
-  const desktopProfile = await detectPixelTensorHardware('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36');
-  assert(
-    desktopProfile.isPixelDevice === false &&
-      desktopProfile.chipModel === 'Generic / Standard' &&
-      desktopProfile.backend === 'WASM SIMD Neural Engine' &&
-      desktopProfile.isOnDevicePrivate === true,
-    `Non-Pixel environment gracefully falls back to WASM SIMD local engine (Private: ${desktopProfile.isOnDevicePrivate})`
-  );
-
-  // G. On-Device AI Coaching Insight Generation on Tensor
-  const mockSession = pushW3;
-  const tensorInputPrimed = {
-    workoutSession: mockSession,
-    readinessState: 'Primed' as const,
-    readinessZScore: 1.2,
-    hrvRmssd: 68,
-    restingHr: 52,
-    sleepHours: 8.2,
-    goalPhase: 'Lean Bulk' as const,
-    mesocycleWeek: 3,
-    location: 'gym' as const,
-  };
-
-  const primedInsight = await generateTensorCoachingInsight(tensorInputPrimed, pixel9);
-  assert(
-    primedInsight.predictedFatigueRate === 'Low' &&
-      primedInsight.headline.includes('Neural Drive') &&
-      primedInsight.latencyMs <= 15 &&
-      primedInsight.hardwareTag.includes('Google Tensor G4 TPU'),
-    `Tensor G4 generates low-fatigue primed insight in ${primedInsight.latencyMs}ms with hardware tag "${primedInsight.hardwareTag}"`
-  );
-
-  const tensorInputAmber = {
-    workoutSession: mockSession,
-    readinessState: 'Amber Shield' as const,
-    readinessZScore: -1.4,
-    hrvRmssd: 34,
-    restingHr: 66,
-    sleepHours: 5.2,
-    goalPhase: 'Cut / Recomp' as const,
-    mesocycleWeek: 4,
-    location: 'gym' as const,
-  };
-
-  const amberInsight = await generateTensorCoachingInsight(tensorInputAmber, pixel9);
-  assert(
-    amberInsight.predictedFatigueRate === 'Elevated' &&
-      amberInsight.headline.includes('Recovery Shield Active') &&
-      amberInsight.summary.includes('Caloric deficit') &&
-      amberInsight.tacticalCue.includes('2–3 reps in reserve'),
-    `Tensor G4 correctly auto-regulates Amber Shield + Cut with Recovery Shield cues`
-  );
-
-  // I. Client Hints & High-Entropy Model Detection
-  const chPixel9 = await detectPixelTensorHardware(undefined, 'Pixel 9 Pro');
-  assert(
-    chPixel9.isPixelDevice === true && chPixel9.chipModel === 'Google Tensor G4',
-    'Client hints model Pixel 9 Pro correctly maps to Google Tensor G4 TPU'
-  );
-
-  const chPixel8 = await detectPixelTensorHardware(undefined, 'Pixel 8 Pro');
-  assert(
-    chPixel8.isPixelDevice === true && chPixel8.chipModel === 'Google Tensor G3',
-    'Client hints model Pixel 8 Pro correctly maps to Google Tensor G3 TPU'
-  );
-
-  const chPixel7 = await detectPixelTensorHardware(undefined, 'Pixel 7 Pro');
-  assert(
-    chPixel7.isPixelDevice === true && chPixel7.chipModel === 'Google Tensor G2',
-    'Client hints model Pixel 7 Pro correctly maps to Google Tensor G2 NPU'
-  );
-
-  const chPixel6 = await detectPixelTensorHardware(undefined, 'Pixel 6 Pro');
-  assert(
-    chPixel6.isPixelDevice === true && chPixel6.chipModel === 'Google Tensor G1',
-    'Client hints model Pixel 6 Pro correctly maps to Google Tensor G1 GPU'
-  );
-
-  // J. WebGL ARM Mali GPU Signatures
-  const maliG710 = await detectPixelTensorHardware(undefined, undefined, 'Mali-G710 MP7');
-  assert(
-    maliG710.isPixelDevice === true && maliG710.chipModel === 'Google Tensor G2',
-    'Mali-G710 correctly maps to Google Tensor G2'
-  );
-
-  const maliG78 = await detectPixelTensorHardware(undefined, undefined, 'Mali-G78 MP20');
-  assert(
-    maliG78.isPixelDevice === true && maliG78.chipModel === 'Google Tensor G1',
-    'Mali-G78 correctly maps to Google Tensor G1'
-  );
-
-  // K. Bottom-Nav AI Coach Execution on Tensor Hardware
-  setTensorSimulationOverride(true, 'Google Tensor G4');
+  // K. Bottom-Nav AI Coach reply carries no hardware or latency claims
   const tensorCoachMsg = await processAssistantMessage({
     userMessage: 'What is my bench press target today?',
     profile: SAMPLE_DEMO_PROFILE,
@@ -1547,13 +1397,6 @@ console.log('\n[19. Google Pixel Tensor Hardware Acceleration & On-Device AI Sub
   const urgentReply = buildSafetyResponse('I feel dizzy and have chest pain');
   assert(Boolean(urgentReply && /emergency/.test(urgentReply)), 'Chest pain or dizziness tells the athlete to stop and seek help');
 
-  // L. Simulation Override Mode
-  const simulated = await detectPixelTensorHardware('Generic User Agent');
-  assert(
-    simulated.isPixelDevice === true && simulated.chipModel === 'Google Tensor G4',
-    `Simulation override activates Tensor G4 profile on generic User Agent for testing`
-  );
-  setTensorSimulationOverride(false);
 
   // ============================================================================
   // SUITE 20: CLEAN SLATE FOR NEW USERS, NO POINTS, REAL MILESTONES

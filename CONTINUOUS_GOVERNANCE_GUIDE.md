@@ -1,5 +1,7 @@
 # Treise Continuous Governance, Starting-Point Protocol, Design System Freeze, AI Guidelines & SWOT Evaluation
 
+> **Status:** background reference. `AGENTS.md` and the code are authoritative; where this document disagrees with them, they win. Current plan: `docs/COHERENCE_PLAN.md`.
+
 This document establishes the permanent engineering starting point, Design System component governance, AI guideline linkage, QA pipeline, and system SWOT evaluation for **Treise** (synchronised with [`AGENTS.md`](file:///Users/benentaylor/Lift/AGENTS.md) and [`src/engine/governance.ts`](file:///Users/benentaylor/Lift/src/engine/governance.ts)).
 
 ---
@@ -79,7 +81,7 @@ This evaluation is codified in `SYSTEM_SWOT_EVALUATION` inside [`src/engine/gove
 
 ### 2.3 Opportunities (High-Leverage Additive Enhancements)
 1. **Zero-Knowledge Client-Side Encrypted Backup & Restore (`swot-o1-encrypted-opt-in-backup`)**
-   - Extend [`src/services/storage.ts`](file:///Users/benentaylor/Lift/src/services/storage.ts) `exportAllData` / `importAllData` with optional client-side encrypted snapshots (passphrase/passkey or Android Auto Backup) without storing plaintext health data on servers.
+   - Extend [`src/services/storage.ts`](file:///Users/benentaylor/Lift/src/services/storage.ts) `exportAllUserDataJSON` / `importUserDataJSON` with optional client-side encrypted snapshots (passphrase/passkey or Android Auto Backup) without storing plaintext health data on servers.
 2. **Google Health API OAuth Proxy for Web-Only Fitbit/Pixel Users (`swot-o2-google-health-web-oauth`)**
    - Complement the native Android TWA `HealthConnectBridge.kt` by wiring the Google Health Web API proxy in `api/` once Google Cloud credentials are provisioned, restoring direct web-browser sync after the Nov 2026 legacy Fitbit Web API sunset.
 3. **Longitudinal 6-Week Cycle-Over-Cycle Progress Comparison (`swot-o3-block-over-block-mesocycle-comparison`)**

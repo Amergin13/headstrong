@@ -1,5 +1,7 @@
 # Treise Product Governance Model & Competitor Feature Matrix
 
+> **Status:** background reference. `AGENTS.md` and the code are authoritative; where this document disagrees with them, they win. Current plan: `docs/COHERENCE_PLAN.md`.
+
 This document is the authoritative **Product Governance Ledger** for **Treise**. It establishes:
 1. **Why a Governance Model is Required:** Some iterations significantly advanced the core value proposition (*telling the user what they need to do to reach their goals from session to session across any equipment environment*), while other iterations introduced unnecessary complexity, academic jargon, or UI bloat.
 2. **Governance States (`Locked` 🔒 | `Progressing` 🔄 | `Under Review` ⚠️):**

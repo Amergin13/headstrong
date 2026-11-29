@@ -1,5 +1,7 @@
 # Treise Product Requirements Specification (PRS)
 
+> **Status:** background reference. `AGENTS.md` and the code are authoritative; where this document disagrees with them, they win. Current plan: `docs/COHERENCE_PLAN.md`.
+
 **Status:** Locked & Final 🔒  
 **Version:** 1.0.0 (Production Canonical)  
 **Governance Scope:** Entire Product Life Cycle  

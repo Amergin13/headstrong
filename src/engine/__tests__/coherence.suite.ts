@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
 import { UserProfile } from '../types';
+import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
 import {
   buildCoachSystemPrompt,
   buildSafetyResponse,
@@ -147,4 +148,58 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       longPrompt.includes('[injury]'),
     `A prompt with 31 memories fits the budget (${longPrompt.length} chars) and keeps today's plan, weekly sets and the injury`
   );
+
+  // 4. One owner per rule: every owned symbol is declared only by its canonical files, and retired
+  //    duplicates are never declared again.
+  const files = listSourceFiles();
+  const ownershipProblems: string[] = [];
+  for (const entry of CANONICAL_ARCHITECTURE_REGISTRY) {
+    for (const sym of entry.ownedSymbols ?? []) {
+      const declaring = filesDeclaring(sym, files);
+      const outside = declaring.filter((f) => !entry.canonicalFiles.includes(f));
+      if (declaring.length === 0) ownershipProblems.push(`${sym} is not declared by ${entry.canonicalFiles.join(', ')}`);
+      if (outside.length > 0) ownershipProblems.push(`${sym} also declared in ${outside.join(', ')}`);
+    }
+    for (const sym of entry.retiredSymbols ?? []) {
+      const declaring = filesDeclaring(sym, files);
+      if (declaring.length > 0) ownershipProblems.push(`retired ${sym} declared again in ${declaring.join(', ')}`);
+    }
+  }
+  assert(ownershipProblems.length === 0, `Every registered rule has exactly one owner (problems: ${ownershipProblems.join('; ') || 'none'})`);
+
+  // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.
+  const agentsMd = fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf8');
+  const named = [...new Set((agentsMd.match(/`([A-Za-z_][A-Za-z0-9_]{5,})`/g) || []).map((m) => m.slice(1, -1)))];
+  const notCode = new Set(['bundleRelease', 'READ_EXERCISE', 'tabular', 'treise_activities_v1', 'client_secret', 'LanguageModel', 'headstrong_']);
+  const missing = named.filter(
+    (n) => !notCode.has(n) && /[a-z][A-Z]|^[A-Z][A-Z_]{4,}$/.test(n) && filesDeclaring(n, files).length === 0 &&
+      !files.some((f) => new RegExp(`\\b${n}\\??:\\s`).test(fs.readFileSync(path.join(process.cwd(), f), 'utf8'))) &&
+      !/[A-Z_]{5,}_(SECRET|KEY)$/.test(n)
+  );
+  assert(missing.length === 0, `Every function or constant named in AGENTS.md exists (missing: ${missing.join(', ') || 'none'})`);
+}
+
+/** Source files (not tests) under src/ and api/, repo-relative. */
+export function listSourceFiles(root: string = process.cwd()): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (e.name === '__tests__' || e.name === 'node_modules') continue;
+        walk(full);
+      } else if (/\.(ts|tsx)$/.test(e.name)) {
+        out.push(path.relative(root, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walk(path.join(root, 'src'));
+  walk(path.join(root, 'api'));
+  return out;
+}
+
+/** Files that declare `name` as a function, const, let, class, interface or type. */
+export function filesDeclaring(name: string, files: string[], root: string = process.cwd()): string[] {
+  const re = new RegExp(`(?:function|const|let|var|class|interface|type)\\s+${name}\\b`);
+  return files.filter((f) => re.test(fs.readFileSync(path.join(root, f), 'utf8')));
 }
