@@ -206,3 +206,74 @@ Checks: 1,694 assertions pass, including suite 85 (40 coherence checks) and suit
 4. Route the remaining screen actions (log set, add exercise, reorder) through shared action functions, as swaps now are.
 5. Review exercise joint data with a coach or physio and mark it `reviewed`; build a hand-checked set of real training weeks for graph accuracy tests.
 6. Support typed "undo that" / "put it back" in chat (undo exists only as a button).
+
+## Phase 2 plan (agreed 2026-11-29)
+
+Two principles override everything in this phase:
+
+1. **Treise is never a medical practitioner.** It never diagnoses, treats, prescribes rehab, judges whether it is safe to train with pain or an injury, or picks exercises *for* an injury. Whenever the athlete reports pain, an injury or a medical condition, Treise recommends they seek medical attention and guidance (a doctor or physiotherapist), every time, not only when symptoms sound serious. Urgent symptoms get the emergency reply. The athlete may still choose to skip or avoid an exercise; Treise does that as their choice, without claiming the alternative is safe.
+2. **Swap science is right for the cases that happen most and matter most.** Effort goes first to the exercises used most often and the swaps where a wrong load or pattern could hurt someone (heavy compounds, spinal load).
+
+### Workstream A: medical boundary (do first)
+
+Evidence: the pain reply tells athletes to swap to "a variation that doesn't hurt" or one that "is pain-free", and only refers to a doctor "if the pain is sharp, lasts more than a few days…". Program suggestions for a saved injury are badged "Safety fit" and say the replacement works "without aggravating the joint". Knowledge-graph joint advice gives clinical-sounding instructions ("use a neutral grip if the front of your shoulder feels tight"). Questions about conditions or rehab that contain no pain words ("what exercises are good for tennis elbow?") reach the model.
+
+- [ ] **A1. Written policy in code.** Add the medical boundary to `contentStrategy.ts` (canonical AI guidelines) and the coach's instructions: what Treise must never do, and the fixed referral wording.
+- [ ] **A2. Pain reply.** Always: stop the movement that hurts, and seek medical attention and guidance before training it again. Remove "variation that doesn't hurt" and "pain-free". Offering to skip or swap stays, framed as the athlete's choice, with no safety claim.
+- [ ] **A3. Medical topics never reach the model.** Extend `safetySignals.ts` with a medical-topic class (conditions such as tendinitis or a herniated disc, rehab, physio exercises, medication, surgery, pregnancy, blood pressure, "is it safe to train with…"). These get a fixed referral reply.
+- [ ] **A4. Saved injuries.** Saving an injury memory replies with the referral. Program suggestions for a saved injury lose "Safety fit" and "without aggravating the joint"; they say the athlete asked to avoid the exercise and to follow their clinician's advice. Joint-load cautions never mention injury.
+- [ ] **A5. Copy audit.** Remove clinical claims from knowledge-graph joint advice, the discomfort-note insight, the science-library entry that "surfaces joint-friendly alternatives before irritation builds", swap "why" text, and code comments that call picks "joint-friendly".
+- [ ] **A6. Model output gate.** Reject model answers that diagnose, prescribe rehab or treatment, say something is safe or unsafe for an injury, or give medication advice (new reason code `medical`).
+- [ ] **A7. Tests.** Suite 86 gets a `medical` category: pain, injury mentions, condition and rehab questions, and a stubbed model trying to give clinical advice. Target 100%, like safety.
+
+**Done when:** no reply anywhere in the app or coach diagnoses, treats or clears an injury, and every pain, injury or condition message recommends medical attention. Checked by suite 86 and a copy audit list.
+
+### Workstream B: swap science (highest frequency × importance)
+
+Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times per 6-week plan, × gym / home / bodyweight):
+- Leg Press → **Barbell Back Squat** is the top gym pick, raising the spinal-load index from 0.35 to 0.85. People often swap leg press because of back fatigue; a default swap must never add spinal or joint load.
+- Leg Press → Bulgarian Split Squat at home has the same spinal increase.
+- Load conversions to check: DB Lateral Raise 8 kg → Cable Lateral Raise 10 kg; Lat Pulldown 72.5 kg → DB Pullover 30 kg (a different movement); bodyweight substitutes for curls, pushdowns and lateral raises.
+- Squat → Leg Press starts at 0 kg (calibrate on the first set) by design; confirm the screen makes that clear.
+
+- [ ] **B1. Priority set.** The 12 starter-plan exercises × 3 locations (36 cases), ranked by frequency × load risk (squat, bench, RDL, leg press and shoulder press first). Then the muscle-building plan's exercises, then imported plans' most common lifts.
+- [ ] **B2. Swap rules as code**, in the owner (`swapRecommendations.ts`, with conversions in `e1rm.ts`):
+  - same primary muscle and movement pattern first;
+  - a default swap never raises spinal or joint load;
+  - the athlete's own recent history for the new exercise (last 8 weeks) wins;
+  - otherwise conversions are conservative: the starting estimate stays at or below about 90% of the converted max;
+  - machines and cables calibrate on the first set;
+  - rep ranges follow the new exercise;
+  - only kit available at the location.
+- [ ] **B3. Golden swap table.** For the 36 priority cases: acceptable replacements and a starting-load band, reviewed by a qualified strength and conditioning coach. It becomes a test fixture, and the audit harness runs it in suite 85.
+- [ ] **B4. Fix the audit findings** above against the table.
+- [ ] **B5. Swap telemetry.** Tag `workout.exercise_swapped` with movement family from and to, and where the swap was made (sheet or coach); track undo or re-swap within 10 minutes as a "bad swap" signal. Use real frequency to extend the priority set.
+- [ ] **B6. Science library matches code.** Swap and conversion entries in `EXERCISE_SCIENCE_KNOWLEDGE_BASE` describe the rules in B2, with sources, and claim nothing clinical.
+
+**Done when:** all 36 priority cases match the reviewed table, no default swap raises spinal or joint load, and bad-swap telemetry is live.
+
+### Workstream C: compliance and process (needs you)
+
+- [ ] **C1.** Merge pull request #3 (live app still misses "tendinitis" and over-alarms on "I don't have chest pain").
+- [ ] **C2.** Update the Play Console data safety form (and App Store privacy answers): workout figures, bodyweight average, sleep and steps go to the server and Google Gemini when the on-device model isn't available. Check Play's service-provider rules. `PLAY_CONSOLE_BETA_ANSWERS.md` currently says they never leave the device.
+- [ ] **C3.** Protect `main` in GitHub: require a pull request and passing checks.
+
+### Workstream D: measure the coach
+
+- [ ] **D1.** Grow suite 86 to 100–200 scenarios, prioritised: medical (A7), swaps, open questions that reach the model.
+- [ ] **D2.** Run `npm run eval:coach` before each release and weekly; watch `coach.answer_rejected` and undo rates.
+
+### Workstream E: finish coherence
+
+- [ ] **E1.** Shared actions for log set, add exercise and reorder (screens and coach call the same function, as swaps do).
+- [ ] **E2.** Slim the router in `aiAssistantService.ts` behind suite 86.
+- [ ] **E3.** Typed "undo that" in chat.
+- [ ] **E4.** Replace text-matching tests as areas are touched; split the largest files (`coachTools.ts`, `aiAssistantService.ts`).
+- [ ] **E5.** Joint data: a qualified reviewer marks exercise joints `reviewed`. Joint load stays a training-load caution, never medical advice.
+
+### Order
+
+1. **C1** now (yours), then **A1–A7** (one session).
+2. **B1, B2, B4 and B5** (one to two sessions); **B3** runs alongside and needs a coach's review.
+3. **C2 and C3** (yours, any time).
+4. **D**, then **E**.
