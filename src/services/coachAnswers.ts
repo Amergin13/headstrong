@@ -35,8 +35,8 @@ import type { CoachPlace } from './coachContext';
 import { buildWhoopSnapshot } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
+import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Where the athlete is in their plan, exactly as the Program page shows it. */
@@ -234,7 +234,7 @@ export function answerWeightChange(
     if (!last) return `${ex.name}: first time, so today's ${fmtExLoad(todayKg, ex)} is a starting point worked out from your other lifts. Your first sets show where you really are.`;
     const done = last.session.sets.filter((s) => s.completed && isWorking(s));
     if (!done.length) return null;
-    const lastKg = Math.max(...done.map((s) => s.actualWeightKg ?? s.targetWeightKg));
+    const lastKg = Math.max(...done.map((s) => setWeightKg(s)));
     const lastReps = done.map((s) => s.actualReps ?? s.targetReps);
     const top = last.session.maxReps;
     const allAtTop = done.length === last.session.sets.filter(isWorking).length && done.every((s) => (s.actualReps ?? s.targetReps) >= top && hadQualityEffort(s.actualRir, s.targetRir));
@@ -846,8 +846,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
           const bestSecs = Math.max(...sets.map((s) => s.actualDurationSeconds ?? s.targetDurationSeconds ?? ex.durationSeconds ?? 0));
           return `• ${ex.name}: ${plural(sets.length, 'set')}, best ${bestSecs}s hold`;
         }
-        const best = sets.reduce((a, b) => ((b.actualWeightKg ?? b.targetWeightKg) > (a.actualWeightKg ?? a.targetWeightKg) ? b : a));
-        const kg = best.actualWeightKg ?? best.targetWeightKg;
+        const best = sets.reduce((a, b) => ((setWeightKg(b)) > (setWeightKg(a)) ? b : a));
+        const kg = setWeightKg(best);
         const eachSuffix = usesTwoDumbbells(ex) && kg > 0 ? ' each' : '';
         return `• ${ex.name}: ${plural(sets.length, 'set')}, best ${kg > 0 ? `${formatWeight(kg, unit)}${eachSuffix}` : 'bodyweight'} × ${best.actualReps ?? best.targetReps}`;
       })
@@ -1140,7 +1140,7 @@ export function answerExerciseHistory(
     const pairSuffix = usesTwoDumbbells(ex) ? ' each' : '';
     const summary = sets
       .map((s) => {
-        const kg = s.actualWeightKg ?? s.targetWeightKg;
+        const kg = setWeightKg(s);
         const load = kg > 0 ? `${formatWeight(kg, unit)}${pairSuffix}` : 'BW';
         return `${load} × ${s.actualReps ?? s.targetReps}`;
       })

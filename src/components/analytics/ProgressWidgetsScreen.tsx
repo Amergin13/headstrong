@@ -9,6 +9,7 @@ import {
   parseProgressWidgetId,
 } from '../../services/progressWidgets';
 import { triggerHaptic } from '../../utils/haptics';
+import { isDoneWorkingSet } from '../../engine/sets';
 
 type PickerTab = 'overview' | 'exercises' | 'measurements';
 
@@ -96,7 +97,7 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
     for (const w of workouts) {
       if (!w.completed) continue;
       for (const ex of w.exercises) {
-        if (ex.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')) {
+        if (ex.sets.some((s) => isDoneWorkingSet(s))) {
           counts.set(ex.exerciseId, (counts.get(ex.exerciseId) ?? 0) + 1);
         }
       }

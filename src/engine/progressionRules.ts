@@ -7,6 +7,7 @@ import {
   HIGH_REP_RIR_DAMPEN_THRESHOLD,
   MAX_E1RM_REPS_FROM_FAILURE,
 } from './e1rm';
+import { isWorkingSet, setWeightKg } from './sets';
 
 /**
  * The double progression rule, in one place. The knowledge graph's `sp-double-progression`
@@ -127,7 +128,7 @@ export function prescribeFatigueAwareSetRirs(
  */
 export function hasInvertedStraightSetRir(sets: WorkoutSet[]): boolean {
   const straight = sets.filter(
-    (s) => !s.isWarmup && s.setType !== 'warmup' && s.setType !== 'drop' && s.setType !== 'myo'
+    (s) => isWorkingSet(s) && s.setType !== 'drop' && s.setType !== 'myo'
   );
   for (let i = 1; i < straight.length; i++) {
     const prev = straight[i - 1];
@@ -148,7 +149,7 @@ export function hasInvertedStraightSetRir(sets: WorkoutSet[]): boolean {
 export function normalizeStraightSetRirs(sets: WorkoutSet[]): WorkoutSet[] {
   let lastStraight: WorkoutSet | null = null;
   return sets.map((s) => {
-    if (s.isWarmup || s.setType === 'warmup' || s.setType === 'drop' || s.setType === 'myo') {
+    if (!isWorkingSet(s) || s.setType === 'drop' || s.setType === 'myo') {
       return s;
     }
     if (lastStraight) {
@@ -414,7 +415,7 @@ export function evaluateRepRangeDoubleProgression(
   const snap = (wKg: number) =>
     inventory ? snapWeightToInventory(wKg, equipment, unit, inventory) : snapLoadKg(wKg, unit, equipment);
   const weightOf =
-    input.weightOfSetKg ?? ((s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0);
+    input.weightOfSetKg ?? ((s: WorkoutSet) => setWeightKg(s));
   const repsOf = (s: WorkoutSet) => s.actualReps ?? s.targetReps ?? minReps;
 
   // Exclude intentional drop/myo finisher sets from straight-set range evaluation when standard sets exist.

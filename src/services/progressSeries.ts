@@ -11,6 +11,7 @@ import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
 import { calculateWci } from '../engine/wci';
 import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
+import { isLoggedWorkingSet, isDoneWorkingSet, setWeightKg } from '../engine/sets';
 
 export interface ProgressPoint {
   date: string; // YYYY-MM-DD
@@ -880,9 +881,6 @@ const PILLARS: { pillar: StrengthPillar; title: string }[] = [
   { pillar: 'Vertical Pull', title: 'Pulling strength' },
 ];
 
-const isWorkingDone = (s: { completed: boolean; isWarmup?: boolean; setType?: string; actualReps?: number }) =>
-  s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0;
-
 /** Monday of the week containing a date. */
 function weekStart(date: string): string {
   const d = parseLocalDate(date);
@@ -913,9 +911,9 @@ export function buildStrengthCharts(input: {
         const usesBw =
           ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
         if (usesBw && sessionBw <= 0) continue;
-        for (const s of ex.sets.filter(isWorkingDone)) {
+        for (const s of ex.sets.filter(isLoggedWorkingSet)) {
           const e1rm = calculateE1RM(
-            s.actualWeightKg ?? s.targetWeightKg,
+            setWeightKg(s),
             s.actualReps ?? 0,
             s.actualRir ?? s.targetRir ?? 2,
             ex.equipment,
@@ -954,7 +952,7 @@ export function buildStrengthCharts(input: {
   // Weekly hard sets: completed working sets within HARD_SET_MAX_RIR (3) reps of failure (Schoenfeld et al., 2017; matches countHardSets).
   const weekly = new Map<string, number>();
   for (const w of done) {
-    const sets = w.exercises.reduce((n, ex) => n + ex.sets.filter((s) => isWorkingDone(s) && (s.actualRir ?? s.targetRir ?? 2) <= HARD_SET_MAX_RIR).length, 0);
+    const sets = w.exercises.reduce((n, ex) => n + ex.sets.filter((s) => isLoggedWorkingSet(s) && (s.actualRir ?? s.targetRir ?? 2) <= HARD_SET_MAX_RIR).length, 0);
     weekly.set(weekStart(w.date), (weekly.get(weekStart(w.date)) ?? 0) + sets);
   }
   const weeklyPoints = [...weekly.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
@@ -1013,7 +1011,7 @@ export function buildExerciseProgressChart(input: {
       const ex = w.exercises.find((e) => e.exerciseId === exercise.id && e.sets.some((s) => s.completed));
       if (!ex) continue;
       const secs = ex.sets
-        .filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')
+        .filter((s) => isDoneWorkingSet(s))
         .reduce(
           (m, s) =>
             Math.max(
@@ -1053,9 +1051,9 @@ export function buildExerciseProgressChart(input: {
   for (const w of done) {
     for (const ex of w.exercises) {
       if (ex.exerciseId !== exercise.id) continue;
-      const sets = ex.sets.filter(isWorkingDone);
+      const sets = ex.sets.filter(isLoggedWorkingSet);
       if (sets.length === 0) continue;
-      if (sets.some((s) => (s.actualWeightKg ?? s.targetWeightKg ?? 0) > 0)) {
+      if (sets.some((s) => (setWeightKg(s)) > 0)) {
         hasExternalLoad = true;
       }
       matchingEntries.push({ date: w.date, ex });
@@ -1072,7 +1070,7 @@ export function buildExerciseProgressChart(input: {
   if (isCalisthenic && !hasExternalLoad && !hasRealBw) {
     const byDate = new Map<string, number>();
     for (const { date, ex } of matchingEntries) {
-      for (const s of ex.sets.filter(isWorkingDone)) {
+      for (const s of ex.sets.filter(isLoggedWorkingSet)) {
         const reps = s.actualReps ?? 0;
         if (reps > (byDate.get(date) ?? 0)) byDate.set(date, reps);
       }
@@ -1099,8 +1097,8 @@ export function buildExerciseProgressChart(input: {
   if (isCalisthenic && !hasRealBw) {
     const byDate = new Map<string, number>();
     for (const { date, ex } of matchingEntries) {
-      for (const s of ex.sets.filter(isWorkingDone)) {
-        const added = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+      for (const s of ex.sets.filter(isLoggedWorkingSet)) {
+        const added = setWeightKg(s);
         if (added > (byDate.get(date) ?? 0)) byDate.set(date, Math.round(added * 10) / 10);
       }
     }
@@ -1126,9 +1124,9 @@ export function buildExerciseProgressChart(input: {
   const byDate = new Map<string, number>();
   for (const { date, ex } of matchingEntries) {
     const sessionBw = emaLookup ? emaLookup(date, 0) : bodyweightKg;
-    for (const s of ex.sets.filter(isWorkingDone)) {
+    for (const s of ex.sets.filter(isLoggedWorkingSet)) {
       const e1rm = calculateE1RM(
-        s.actualWeightKg ?? s.targetWeightKg,
+        setWeightKg(s),
         s.actualReps ?? 0,
         s.actualRir ?? s.targetRir ?? 2,
         ex.equipment,

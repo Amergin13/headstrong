@@ -5,6 +5,7 @@ import { evaluateWeightPokaYoke } from '../../engine/contentStrategy';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import type { PreviousSet } from '../../services/exerciseInsight';
+import { setWeightKg } from '../../engine/sets';
 
 
 /** SET | PREV | WEIGHT | REPS | RIR | DONE — shared by the header and every row (48px+ Android touch targets). */
@@ -56,7 +57,7 @@ export const SetRow: React.FC<SetRowProps> = ({
   onComplete,
 }) => {
   const units = useUnits();
-  const currentWeight = set.actualWeightKg ?? set.targetWeightKg;
+  const currentWeight = setWeightKg(set);
   const displayWeight = units.toDisplay(currentWeight);
   const currentReps = set.actualReps ?? set.targetReps;
   const currentSeconds =

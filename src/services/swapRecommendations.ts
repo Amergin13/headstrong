@@ -42,6 +42,7 @@ import {
 } from '../engine/progression';
 import { deriveContraindicationEdges } from './coachContextEnvelope';
 import { WeightUnit } from '../utils/units';
+import { isWorkingSet } from '../engine/sets';
 
 export interface RankedSwapCandidate {
   exercise: ExerciseDefinition;
@@ -476,7 +477,7 @@ export function rankSwapRecommendations(
         workoutDayId: 'Swap',
         movementPattern: resolveMovementPattern(currentDef),
         anchorExerciseId: currentDef.id,
-        targetSets: Math.max(1, currentExercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length),
+        targetSets: Math.max(1, currentExercise.sets.filter((s) => isWorkingSet(s)).length),
         targetRepMin: currentExercise.minReps || currentDef.defaultRepRange[0],
         targetRepMax: currentExercise.maxReps || currentDef.defaultRepRange[1],
         targetRirInitial: 2,

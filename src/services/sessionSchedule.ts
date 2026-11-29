@@ -17,6 +17,7 @@ import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } f
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekdayShort, WorkoutSession } from '../engine/types';
 import { localDateOffset, localDateString, parseLocalDate } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
+import { isWorkingSet } from '../engine/sets';
 
 export type StripDayStatus = 'trained' | 'planned' | 'rest';
 
@@ -116,7 +117,7 @@ function toUpcomingPreview(session: WorkoutSession, plan?: TrainingPlan): Upcomi
     splitDay: session.splitDay,
     ...(num ? { programWorkoutNumber: num, totalProgramWorkouts } : {}),
     exercises: session.exercises.map((ex) => {
-      const working = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+      const working = ex.sets.filter((s) => isWorkingSet(s));
       const sets = working.length > 0 ? working : ex.sets;
       const timed = isTimedExercise(ex);
       const holdSecs = sets[0]?.targetDurationSeconds ?? ex.durationSeconds ?? 45;

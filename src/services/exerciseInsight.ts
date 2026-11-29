@@ -27,6 +27,7 @@ import {
   WorkoutSet,
 } from '../engine/types';
 import { localDateString } from '../utils/date';
+import { isWorkingSet, isWorkingSet as isWorking, isLoggedWorkingSet as done, setWeightKg as weightOf, isDoneWorkingSet, setWeightKg } from '../engine/sets';
 
 /**
  * Formats an exercise's prescribed rep range (e.g., "8–12 reps") when it spans a range.
@@ -570,7 +571,7 @@ export function resolveSwapCalibrationMode(
     'continuityRationaleKind' | 'sets' | 'setupLabel' | 'equipment' | 'anchorExerciseId' | 'exerciseId'
   >
 ): SwapCalibrationMode | undefined {
-  const working = exercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+  const working = exercise.sets.filter((s) => isWorkingSet(s));
   const set1 = working[0];
   const wasEffortOrPrior =
     exercise.continuityRationaleKind === 'EFFORT_ONLY' ||
@@ -672,17 +673,14 @@ export interface ExerciseInsight {
   lines: [string, string];
 }
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 const durationOf = (ex: ExerciseSession, s: WorkoutSet) => {
   if (s.actualDurationSeconds && s.actualDurationSeconds > 0) return s.actualDurationSeconds;
   if (s.targetDurationSeconds && s.targetDurationSeconds > 0) return s.targetDurationSeconds;
   if ((s.actualReps ?? 0) > 5 && ex.repTargetType === 'duration') return s.actualReps as number;
   return ex.durationSeconds ?? 0;
 };
-const done = (s: WorkoutSet) => s.completed && isWorking(s) && (s.actualReps ?? 0) > 0;
 const doneForExercise = (ex: ExerciseSession, s: WorkoutSet) =>
   done(s) || (s.completed && isWorking(s) && isTimedExercise(ex) && durationOf(ex, s) > 0);
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function bestE1rm(ex: ExerciseSession, bodyweightKg: number): number {
@@ -1214,11 +1212,11 @@ export function getPreviousWorkingSets(exerciseId: string, workouts: WorkoutSess
     .sort((a, b) => (b.completedAt || b.date).localeCompare(a.completedAt || a.date));
   for (const w of ordered) {
     const ex = w.exercises.find((e) => e.exerciseId === exerciseId);
-    const doneSets = ex?.sets.filter((st) => st.completed && !st.isWarmup && st.setType !== 'warmup') || [];
+    const doneSets = ex?.sets.filter((st) => isDoneWorkingSet(st)) || [];
     if (doneSets.length > 0 && ex) {
       const timed = isTimedExercise(ex);
       return doneSets.map((st) => ({
-        weightKg: st.actualWeightKg ?? st.targetWeightKg,
+        weightKg: setWeightKg(st),
         reps: st.actualReps ?? st.targetReps,
         ...(timed
           ? {

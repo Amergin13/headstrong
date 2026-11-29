@@ -19,6 +19,7 @@ import { closestStrengthGoal } from './progressOverview';
 import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { detectCoachInterventions } from './coachInterventions';
+import { isWorkingSet as isWorking } from '../engine/sets';
 
 /** Where the coach was opened. */
 export interface CoachPlace {
@@ -132,7 +133,6 @@ export interface CoachOpeningInput {
   now?: number;
 }
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 const KIT_WORD: Record<string, string> = { barbell: 'barbell is', dumbbell: 'dumbbells are', cable: 'cables are', machine: 'machine is' };
 const KIT_LABEL: Record<string, string> = { barbell: 'Barbell taken', dumbbell: 'Dumbbells taken', cable: 'Cables taken', machine: 'Machine taken' };
 

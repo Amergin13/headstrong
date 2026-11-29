@@ -23,6 +23,7 @@ import {
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
+import { isWorkingSet as isWorking, isLoggedWorkingSet as done, setWeightKg as weightOf } from '../engine/sets';
 
 export interface IdentityMessageInput {
   plan: PlanOverview;
@@ -54,9 +55,6 @@ export const IDENTITY_SYSTEM_PROMPT =
   buildSummaryVoiceGuidelines('program_identity');
 
 const DAY = 24 * 60 * 60 * 1000;
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
-const done = (s: WorkoutSet) => s.completed && isWorking(s) && (s.actualReps ?? 0) > 0;
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function hash(text: string): string {

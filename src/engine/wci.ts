@@ -1,5 +1,6 @@
 import { WorkoutSession } from './types';
 import { getBodyweightLoadRatio, isAssistedExercise, toCombinedExternalLoadKg } from './e1rm';
+import { setWeightKg, isDoneWorkingSet } from './sets';
 
 /**
  * Floor on Heart Rate Reserve fraction used inside the WCI cardiovascular-cost term so
@@ -61,7 +62,7 @@ export function calculateSessionTonnage(
         : 0;
 
     for (const s of ex.sets) {
-      if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
+      if (!isDoneWorkingSet(s)) continue;
       if (isTimed) {
         if ((s.actualDurationSeconds ?? s.targetDurationSeconds ?? s.actualReps ?? 0) > 0) {
           completedSetsCount++;
@@ -69,7 +70,7 @@ export function calculateSessionTonnage(
         continue;
       }
       if (s.actualReps && s.actualReps > 0) {
-        const loggedWeight = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const loggedWeight = setWeightKg(s);
         const addedWeight = toCombinedExternalLoadKg(loggedWeight, ex);
         const effectiveWeight = isAssisted
           ? Math.max(0, bwLoad > 0 ? bwLoad - loggedWeight : 0)

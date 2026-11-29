@@ -33,6 +33,7 @@ import {
 import { localDateString } from '../utils/date';
 import { snapLoadKg } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
+import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 export type SplitDayType = 'Push' | 'Pull' | 'Legs' | 'Upper';
 
@@ -782,7 +783,7 @@ export function adaptWorkoutSessionToLocation(
           movementFamily: movementVector,
           movementFamilyLabel: familyLabel,
           sets: ex.sets
-            .filter((s) => !s.isWarmup && s.setType !== 'warmup')
+            .filter((s) => isWorkingSet(s))
             .map((s, sIdx) => ({
               ...s,
               setNumber: sIdx + 1,
@@ -802,7 +803,7 @@ export function adaptWorkoutSessionToLocation(
 
     const meta = getExerciseBiomechanicalMeta(targetDef);
     const firstWorkingSet =
-      ex.sets.find((s) => !s.isWarmup && s.setType !== 'warmup') ?? ex.sets[0];
+      ex.sets.find((s) => isWorkingSet(s)) ?? ex.sets[0];
     const sourceWeight = firstWorkingSet?.actualWeightKg ?? firstWorkingSet?.targetWeightKg ?? 40;
 
     // A bodyweight move says nothing about what the athlete can lift with weights: the new exercise
@@ -856,7 +857,7 @@ export function adaptWorkoutSessionToLocation(
       notes: targetDef.whyItWorks || ex.notes,
       // Unstarted sets carry the load converted to the new implement, not the old exercise's raw number.
       sets: ex.sets.map((s) =>
-        s.completed || s.isWarmup || s.setType === 'warmup'
+        s.completed || !isWorkingSet(s)
           ? s
           : { ...s, targetWeightKg: translatedWeight, actualWeightKg: translatedWeight }
       ),
@@ -872,8 +873,8 @@ export function adaptWorkoutSessionToLocation(
     // Compute source E1RM from ex's working sets to carry over scheduled mechanical tension
     let sourceE1rm = 0;
     for (const s of ex.sets) {
-      if (s.isWarmup || s.setType === 'warmup') continue;
-      const w = s.actualWeightKg ?? s.targetWeightKg;
+      if (!isWorkingSet(s)) continue;
+      const w = setWeightKg(s);
       const r = s.actualReps ?? s.targetReps;
       const rir = s.actualRir ?? s.targetRir ?? 2;
       const e1rm = calculateE1RM(
@@ -905,7 +906,7 @@ export function adaptWorkoutSessionToLocation(
 
     let calibratedSets: WorkoutSet[];
     const workingSetsOnly = candidateSession.sets.filter(
-      (s) => !s.isWarmup && s.setType !== 'warmup'
+      (s) => isWorkingSet(s)
     );
 
     if (isPureBw) {

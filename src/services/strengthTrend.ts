@@ -6,9 +6,8 @@ import { calculateE1RM } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
+import { isLoggedWorkingSet as done, setWeightKg as weightOf } from '../engine/sets';
 
-const done = (s: WorkoutSet) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0;
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 
 export interface StrengthTrend {
   /** Lifts done in at least two sessions. */

@@ -34,6 +34,7 @@ import {
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';
 import { calculateWeeklyMuscleVolumeBreakdown } from './storage';
+import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 const EQUIPMENT_DISPLAY: Record<EquipmentType, string> = {
   barbell: 'Barbell',
@@ -484,7 +485,6 @@ function formatTempoCode(tempo?: string): string | null {
   return `${tempo} (${parts.join(' · ')})`;
 }
 
-const isWorkingSet = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 
 export function buildExerciseDetailModel(params: {
   exercise: ExerciseSession;
@@ -640,7 +640,7 @@ export function buildExerciseDetailModel(params: {
             s.actualRepsRight !== undefined &&
             (s.actualRepsLeft > 0 || s.actualRepsRight > 0);
           return {
-            weightKg: s.actualWeightKg ?? s.targetWeightKg ?? 0,
+            weightKg: setWeightKg(s),
             reps: s.actualReps ?? s.targetReps ?? 0,
             rir: s.actualRir,
             durationSeconds: s.actualDurationSeconds ?? s.targetDurationSeconds,

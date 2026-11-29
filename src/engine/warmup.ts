@@ -6,6 +6,7 @@ import {
   WorkoutSet,
 } from './types';
 import { toCombinedExternalLoadKg } from './e1rm';
+import { isWorkingSet } from './sets';
 
 /**
  * Treise Evidence-Based Warmup Set Protocol
@@ -322,7 +323,7 @@ export function ensureWarmupSetsOnExercise(
 ): ExerciseSession {
   // If the exercise already has warmup sets, retain them
   const hasExistingWarmups = exercise.sets.some(
-    (s) => s.isWarmup || s.setType === 'warmup'
+    (s) => !isWorkingSet(s)
   );
   if (hasExistingWarmups) {
     return exercise;
@@ -330,7 +331,7 @@ export function ensureWarmupSetsOnExercise(
 
   // Find the primary working set weight to anchor the warmup loads
   const firstWorkingSet =
-    exercise.sets.find((s) => !s.isWarmup && s.setType !== 'warmup') ??
+    exercise.sets.find((s) => isWorkingSet(s)) ??
     exercise.sets[0];
   const workingWeightKg =
     firstWorkingSet?.actualWeightKg ?? firstWorkingSet?.targetWeightKg ?? 20;
@@ -349,7 +350,7 @@ export function ensureWarmupSetsOnExercise(
 
   // Preserve working sets with renumbered sequential indices
   const workingSets = exercise.sets
-    .filter((s) => !s.isWarmup && s.setType !== 'warmup')
+    .filter((s) => isWorkingSet(s))
     .map((s, idx) => ({
       ...s,
       setNumber: idx + 1,

@@ -11,6 +11,7 @@
  */
 import { ExerciseSession, Gender, ReadinessState, StrengthPillar, WorkoutSession, WorkoutSet } from './types';
 import { formatWeight, kgToUnit, roundDisplayWeight, WeightUnit } from '../utils/units';
+import { isWorkingSet, setWeightKg } from './sets';
 
 // ============================================================================
 // 1. Core Content Vision & Winning Aspiration
@@ -710,10 +711,10 @@ export function buildCopeExerciseChunk(input: {
   unit?: WeightUnit;
 }): CopeExerciseChunk {
   const { exercise, goal, prevBestSet, sessionStimulusRule, unit = 'kg' } = input;
-  const workingSets = exercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+  const workingSets = exercise.sets.filter((s) => isWorkingSet(s));
   const matrix: CopeSetMatrixRow[] = workingSets.map((s, idx) => ({
     setNumber: idx + 1,
-    Weight: s.actualWeightKg ?? s.targetWeightKg ?? 0,
+    Weight: setWeightKg(s),
     Reps: s.actualReps ?? s.targetReps ?? 0,
     RIR: s.actualRir ?? s.targetRir ?? 2,
   }));

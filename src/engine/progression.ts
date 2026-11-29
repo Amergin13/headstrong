@@ -24,6 +24,7 @@ import {
   usesOneDumbbell,
 } from './e1rm';
 import { formatWeight, snapLoadKg, WeightUnit } from '../utils/units';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 
 const MOVEMENT_FAMILY_LABELS: Record<string, string> = {
   'vector-pillar-horizontal-push': 'Horizontal Chest Press',
@@ -438,7 +439,7 @@ export function prescribeExerciseSwap(params: {
 
     if (hasOwnHistory && exactHistory) {
       const doneTimed = exactHistory.session.sets.filter(
-        (s) => s.completed && !s.isWarmup && s.setType !== 'warmup'
+        (s) => isDoneWorkingSet(s)
       );
       const lastDuration =
         doneTimed[0]?.actualDurationSeconds ??
@@ -496,7 +497,7 @@ export function prescribeExerciseSwap(params: {
       minReps,
       maxReps,
       sets: sourceExercise.sets
-        .filter((s) => !s.isWarmup && s.setType !== 'warmup')
+        .filter((s) => isWorkingSet(s))
         .map((s, i) => ({
           ...s,
           setNumber: i + 1,
@@ -530,7 +531,7 @@ export function prescribeExerciseSwap(params: {
   }
 
   // Compute source stimulus E1RM & reps from working sets
-  const sourceWorking = sourceExercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+  const sourceWorking = sourceExercise.sets.filter((s) => isWorkingSet(s));
   const sourceFirst = sourceWorking[0] ?? sourceExercise.sets[0];
   const sourceWeightKg = sourceFirst?.actualWeightKg ?? sourceFirst?.targetWeightKg ?? 0;
   const sourceReps = sourceFirst?.actualReps ?? sourceFirst?.targetReps ?? minReps;
@@ -538,7 +539,7 @@ export function prescribeExerciseSwap(params: {
 
   let sourceE1rmKg = 0;
   for (const s of sourceWorking) {
-    const w = s.actualWeightKg ?? s.targetWeightKg;
+    const w = setWeightKg(s);
     const r = s.actualReps ?? s.targetReps;
     const rir = s.actualRir ?? s.targetRir ?? 2;
     const e1rm = calculateE1RM(
@@ -703,7 +704,7 @@ export function findLastCompletedExerciseSession(
     ? getMovementVectorId(targetSessionForVectorLookup)
     : null;
 
-  const hasWorkingSet = (ex: ExerciseSession) => ex.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup');
+  const hasWorkingSet = (ex: ExerciseSession) => ex.sets.some((s) => isDoneWorkingSet(s));
 
   // 1. The exercise's own last session, however long ago: its own history is the best guide to
   //    what to lift next, even when a similar movement was trained more recently.
@@ -779,7 +780,7 @@ export function prescribeDoubleProgression(
   let isCrossImplement = false;
 
   const workingCompletedInCurrent = session.sets.filter(
-    (s) => s.completed && !s.isWarmup && s.setType !== 'warmup'
+    (s) => isDoneWorkingSet(s)
   );
 
   if (workingCompletedInCurrent.length === 0 && historicalWorkouts && historicalWorkouts.length > 0) {
@@ -796,14 +797,14 @@ export function prescribeDoubleProgression(
   }
 
   const sets = sourceSession.sets.filter(
-    (s) => s.completed && !s.isWarmup && s.setType !== 'warmup'
+    (s) => isDoneWorkingSet(s)
   );
   const workingSetsInSession = session.sets.filter(
-    (s) => !s.isWarmup && s.setType !== 'warmup'
+    (s) => isWorkingSet(s)
   );
   const targetSets = workingSetsInSession.length > 0 ? workingSetsInSession : session.sets;
   const sourceWorkingSets = sourceSession.sets.filter(
-    (s) => !s.isWarmup && s.setType !== 'warmup'
+    (s) => isWorkingSet(s)
   );
   const minReps = session.minReps || sourceSession.minReps || 8;
   const maxReps = session.maxReps || sourceSession.maxReps || 12;
@@ -837,7 +838,7 @@ export function prescribeDoubleProgression(
       : rawW;
 
   const completedWorkingWeights = sets
-    .map((s) => translateWeight(s.actualWeightKg ?? s.targetWeightKg ?? 0))
+    .map((s) => translateWeight(setWeightKg(s)))
     .filter((w) => w > 0);
   const rawFallbackWeight = firstWorkingInSession?.targetWeightKg ?? 20;
   const rawSourceFirst = sets[0]?.actualWeightKg ?? sets[0]?.targetWeightKg;
@@ -858,7 +859,7 @@ export function prescribeDoubleProgression(
   // Compute Canonical Pillar E1RM from the source session's best set
   let canonicalE1rmKg = 0;
   for (const s of sets) {
-    const w = s.actualWeightKg ?? s.targetWeightKg;
+    const w = setWeightKg(s);
     const r = s.actualReps ?? s.targetReps;
     const rir = s.actualRir ?? s.targetRir ?? 2;
     const e1rm = calculateE1RM(
@@ -877,7 +878,7 @@ export function prescribeDoubleProgression(
   }
 
   const previousSetsSummary = sets.map((s) => {
-    const rawW = s.actualWeightKg ?? s.targetWeightKg;
+    const rawW = setWeightKg(s);
     const displayW = isPureBodyweight
       ? 0
       : isCrossImplement
@@ -1036,7 +1037,7 @@ export function prescribeDoubleProgression(
   // so single-set Epley scoring inside evaluateRepRangeDoubleProgression uses target-implement kg.
   const setsForEvaluation = isCrossImplement
     ? sets.map((s) => {
-        const translated = translateWeight(s.actualWeightKg ?? s.targetWeightKg ?? 0);
+        const translated = translateWeight(setWeightKg(s));
         return {
           ...s,
           targetWeightKg: translated,
@@ -1061,7 +1062,7 @@ export function prescribeDoubleProgression(
     isPureBodyweight,
     isAssisted,
     epleyDenominator: learnedSlope?.isPersonalized ? learnedSlope.denominator : undefined,
-    weightOfSetKg: (s) => translateWeight(s.actualWeightKg ?? s.targetWeightKg ?? 0),
+    weightOfSetKg: (s) => translateWeight(setWeightKg(s)),
   });
   const extraPrescriptionMeta = {
     ...(evaluation.repCeilingExpanded && evaluation.effectiveMaxReps

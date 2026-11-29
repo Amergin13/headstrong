@@ -1,6 +1,7 @@
 import { ExerciseSession, LeverageUpgradeNudge, WorkoutSession, WorkoutSet } from '../engine/types';
 import { evaluateExerciseProgress, Milestone } from '../engine/milestones';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
+import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
 /** What the rest timer shows: the exercise just done, what's next, and why this rest length. */
 export interface RestTimerContext {
@@ -15,7 +16,6 @@ export interface RestTimerContext {
   onApplyLeverageUpgrade?: () => void;
 }
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 
 export interface RestPlan {
   /** 0 = go straight to the next exercise (superset / giant set). */
@@ -83,7 +83,7 @@ export function evaluateSetPersonalBest(
   let bestReps = 0;
   for (const s of [...pastSets, ...earlierThisSession]) {
     if (!s.completed || !isWorking(s)) continue;
-    const w = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+    const w = setWeightKg(s);
     const r = s.actualReps ?? s.targetReps ?? 0;
     if (w > bestWeight) {
       bestWeight = w;
@@ -95,7 +95,7 @@ export function evaluateSetPersonalBest(
 
   return evaluateExerciseProgress(
     exercise.name,
-    completedSet.actualWeightKg ?? completedSet.targetWeightKg ?? 0,
+    setWeightKg(completedSet),
     completedSet.actualReps ?? completedSet.targetReps ?? 0,
     bestWeight > 0 ? bestWeight : undefined,
     bestReps > 0 ? bestReps : undefined,

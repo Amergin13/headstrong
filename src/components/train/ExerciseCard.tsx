@@ -23,6 +23,7 @@ import { TrendChart } from '../common/TrendChart';
 import { localDateString } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { isUnilateralExercise } from '../../services/movementStandards';
+import { isWorkingSet } from '../../engine/sets';
 
 interface ExerciseCardProps {
   exerciseIndex?: number;
@@ -108,11 +109,11 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
     [isTimed, exercise.exerciseId, workouts, exerciseCatalog]
   );
 
-  const firstWorkingSet = exercise.sets.find((s) => !s.isWarmup && s.setType !== 'warmup');
+  const firstWorkingSet = exercise.sets.find((s) => isWorkingSet(s));
   const plannedWeightKg = firstWorkingSet?.targetWeightKg ?? 0;
   const isBodyweightOnly =
     exercise.equipment === 'bodyweight' && (!exercise.isWeightedCalisthenic || plannedWeightKg === 0);
-  const warmupCount = exercise.sets.filter((s) => s.isWarmup || s.setType === 'warmup').length;
+  const warmupCount = exercise.sets.filter((s) => !isWorkingSet(s)).length;
   const isTwoDb = exercise.equipment === 'dumbbell' && !usesOneDumbbell(exercise);
   const chip = exercise.orderCode || (exerciseIndex !== undefined ? String(exerciseIndex) : null);
   const hasBestSetHistory = Boolean(insight?.bestSetHistory && insight.bestSetHistory.length > 0);
@@ -317,7 +318,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             let warmupIndex = 0;
             let workingIndex = 0;
             return exercise.sets.map((s) => {
-              const isWarm = s.isWarmup || s.setType === 'warmup';
+              const isWarm = !isWorkingSet(s);
               let displayBadge: string;
               let displayLabel: string;
               if (isWarm) {

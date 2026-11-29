@@ -28,6 +28,7 @@ import {
   RENPHO_SCALE_METRICS,
   RenphoScaleMetricUnitKind,
 } from '../services/renphoBluetooth';
+import { isDoneWorkingSet, setWeightKg } from './sets';
 
 export type KgNodeCategory = 'athlete' | 'muscle' | 'joint' | 'biometric' | 'pillar';
 
@@ -2050,7 +2051,7 @@ function workoutsFingerprint(workouts: WorkoutSession[]): string {
         const setsSig = ex.sets
           .map(
             (s) =>
-              `${s.completed ? 1 : 0}:${s.actualWeightKg ?? s.targetWeightKg ?? 0}:${s.actualReps ?? s.targetReps ?? 0}:${s.actualRir ?? s.targetRir ?? ''}:${s.actualDurationSeconds ?? ''}:${s.setType ?? ''}`
+              `${s.completed ? 1 : 0}:${setWeightKg(s)}:${s.actualReps ?? s.targetReps ?? 0}:${s.actualRir ?? s.targetRir ?? ''}:${s.actualDurationSeconds ?? ''}:${s.setType ?? ''}`
           )
           .join(',');
         return `${ex.exerciseId}[${setsSig}]${ex.athleteNotes ? `~${ex.athleteNotes}` : ''}`;
@@ -2400,7 +2401,7 @@ export function calculateWeightedJointSets(
 ): number {
   let weighted = 0;
   for (const s of sets) {
-    if (!s.completed || s.setType === 'warmup' || s.isWarmup) continue;
+    if (!isDoneWorkingSet(s)) continue;
     const rir = s.actualRir ?? s.targetRir ?? 2;
     if (rir > 3) continue;
     weighted += rir === 0 ? 1.25 : 1.0;
@@ -2488,7 +2489,7 @@ export function buildAthleteKnowledgeGraph(
 
       const meta = getExerciseBiomechanicalMeta(def);
       const hardSets = ex.sets.filter(
-        (s) => s.completed && s.setType !== 'warmup' && !s.isWarmup && (s.actualRir ?? 2) <= 3
+        (s) => isDoneWorkingSet(s) && (s.actualRir ?? 2) <= 3
       ).length;
 
       if (hardSets === 0) continue;
@@ -2582,7 +2583,7 @@ export function buildAthleteKnowledgeGraph(
         if (ex.pillar === pillar) {
           for (const s of ex.sets) {
             if (s.completed && s.actualReps) {
-              const extLoad = s.actualWeightKg ?? s.targetWeightKg;
+              const extLoad = setWeightKg(s);
               // Never fabricate bodyweight if no weigh-in has been recorded.
               if ((ex.isWeightedCalisthenic || ex.equipment === 'bodyweight') && extLoad === 0 && sessionBw <= 0) {
                 continue;
@@ -3032,12 +3033,12 @@ export function buildAthleteKnowledgeGraph(
     for (const ex of w.exercises) {
       const note = ex.athleteNotes?.trim();
       if (!note) continue;
-      const doneSets = ex.sets.filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup');
+      const doneSets = ex.sets.filter((s) => isDoneWorkingSet(s));
       let bestE1rmKg = 0;
       let topWeightKg = 0;
       let topReps = 0;
       for (const s of doneSets) {
-        const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const kg = setWeightKg(s);
         const reps = s.actualReps ?? 0;
         if (kg > topWeightKg || (kg === topWeightKg && reps > topReps)) {
           topWeightKg = kg;

@@ -39,6 +39,7 @@ import {
   encryptBackupPayload,
   isEncryptedBackupEnvelope,
 } from './encryptedBackup';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
 const KEYS = {
   PROFILE: 'treise_profile_v3',
@@ -423,7 +424,7 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
         ex.equipment !== 'bodyweight' &&
         ex.equipment !== 'weighted_bodyweight' &&
         ex.repTargetType !== 'form_failure';
-      const firstWorkingWeight = nextSets.find((s) => !s.isWarmup && s.setType !== 'warmup')?.targetWeightKg ?? 0;
+      const firstWorkingWeight = nextSets.find((s) => isWorkingSet(s))?.targetWeightKg ?? 0;
       const isLegitimatelyCapped =
         ex.continuityRationaleKind === 'COARSE_JUMP_EXPANDED' &&
         activeMaxDbCap != null &&
@@ -447,7 +448,7 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
 
       const clampedSets = exChanged
         ? nextSets.map((s) => {
-            if (s.isWarmup || s.setType === 'warmup') return s;
+            if (!isWorkingSet(s)) return s;
             const tr = Math.min(nextMaxReps, Math.max(nextMinReps, s.targetReps || nextMinReps));
             const ar =
               s.actualReps !== undefined
@@ -1141,10 +1142,10 @@ export function calculateBestPillarDetails(
       if (options.loadedLiftsOnly && ex.equipment === 'bodyweight') continue;
 
       for (const s of ex.sets) {
-        if (!s.completed || s.isWarmup || s.setType === 'warmup' || !s.actualReps || s.actualReps <= 0) {
+        if (!isDoneWorkingSet(s) || !s.actualReps || s.actualReps <= 0) {
           continue;
         }
-        const weight = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const weight = setWeightKg(s);
         const rir = s.actualRir ?? s.targetRir ?? 2;
         // Same formula and inputs as the Progress tab's strength charts.
         const e1rm = calculateE1RM(
@@ -1254,7 +1255,7 @@ export function creditMuscleSets(
 
 /** Hard sets: completed working sets taken within HARD_SET_MAX_RIR (3) reps of failure. */
 export function countHardSets(ex: WorkoutSession['exercises'][number]): number {
-  return ex.sets.filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualRir ?? 2) <= HARD_SET_MAX_RIR).length;
+  return ex.sets.filter((s) => isDoneWorkingSet(s) && (s.actualRir ?? 2) <= HARD_SET_MAX_RIR).length;
 }
 
 /** Hard sets per muscle for sessions dated from `fromDate` to `toDate` (inclusive, local dates). */

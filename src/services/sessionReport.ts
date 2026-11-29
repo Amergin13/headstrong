@@ -21,6 +21,7 @@ import {
   WorkoutSet,
 } from '../engine/types';
 import { calculateBestPillarE1rms } from './storage';
+import { isLoggedWorkingSet, setWeightKg as setWeight } from '../engine/sets';
 
 export interface SessionRecord {
   exerciseName: string;
@@ -88,13 +89,11 @@ export interface SessionProgressReport {
   trends: LiftTrend[];
 }
 
-const isWorkingSet = (s: WorkoutSet) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0;
-const setWeight = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 
 function bestE1rm(ex: ExerciseSession, bodyweightKg: number): number {
   let best = 0;
   for (const s of ex.sets) {
-    if (!isWorkingSet(s)) continue;
+    if (!isLoggedWorkingSet(s)) continue;
     const e = calculateE1RM(
       setWeight(s),
       s.actualReps ?? 0,
@@ -112,11 +111,11 @@ function bestE1rm(ex: ExerciseSession, bodyweightKg: number): number {
 }
 
 function heaviestSet(ex: ExerciseSession): number {
-  return ex.sets.filter(isWorkingSet).reduce((max, s) => Math.max(max, setWeight(s)), 0);
+  return ex.sets.filter(isLoggedWorkingSet).reduce((max, s) => Math.max(max, setWeight(s)), 0);
 }
 
 function mostReps(ex: ExerciseSession): number {
-  return ex.sets.filter(isWorkingSet).reduce((max, s) => Math.max(max, s.actualReps ?? 0), 0);
+  return ex.sets.filter(isLoggedWorkingSet).reduce((max, s) => Math.max(max, s.actualReps ?? 0), 0);
 }
 
 /** Catalog muscle names to the knowledge graph's muscle keys. */
@@ -162,7 +161,7 @@ export function buildSessionProgressReport(input: {
     emaLookup ? emaLookup(date, hasMeasuredBw ? input.bodyweightKg! : 0) : hasMeasuredBw ? input.bodyweightKg! : 0;
   const sessionBw = bwForDate(session.date);
   const catalog = new Map(input.exerciseCatalog.map((e) => [e.id, e]));
-  const trained = session.exercises.filter((ex) => ex.sets.some(isWorkingSet));
+  const trained = session.exercises.filter((ex) => ex.sets.some(isLoggedWorkingSet));
 
   // Records against every earlier session of the same exercise.
   const records: SessionRecord[] = [];
@@ -172,7 +171,7 @@ export function buildSessionProgressReport(input: {
     if (isTimedExercise(ex)) continue;
     const history = earlier
       .map((w) => {
-        const found = w.exercises.find((e) => e.exerciseId === ex.exerciseId && e.sets.some(isWorkingSet));
+        const found = w.exercises.find((e) => e.exerciseId === ex.exerciseId && e.sets.some(isLoggedWorkingSet));
         return found ? { date: w.date, ex: found } : undefined;
       })
       .filter((x): x is { date: string; ex: ExerciseSession } => Boolean(x));
@@ -246,7 +245,7 @@ export function buildSessionProgressReport(input: {
     const muscle = catalog.get(ex.exerciseId)?.primaryMuscle ?? (ex as { primaryMuscle?: string }).primaryMuscle;
     const key = muscle ? MUSCLE_TO_GRAPH_KEY[muscle] : undefined;
     if (!key) continue;
-    setsByGraphKey.set(key, (setsByGraphKey.get(key) || 0) + ex.sets.filter(isWorkingSet).length);
+    setsByGraphKey.set(key, (setsByGraphKey.get(key) || 0) + ex.sets.filter(isLoggedWorkingSet).length);
   }
   const muscles: MuscleWeekProgress[] = input.knowledgeGraph.muscleProfiles
     .filter((m) => setsByGraphKey.has(m.muscleKey))
@@ -297,7 +296,7 @@ export function buildSessionProgressReport(input: {
     session: {
       name: session.name,
       completedAt: getWorkoutCompletedAt(session),
-      workingSets: trained.reduce((n, ex) => n + ex.sets.filter(isWorkingSet).length, 0),
+      workingSets: trained.reduce((n, ex) => n + ex.sets.filter(isLoggedWorkingSet).length, 0),
       exerciseCount: trained.length,
       volumeKg,
       volumeChangePct:

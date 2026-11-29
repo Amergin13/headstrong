@@ -90,6 +90,7 @@ import { prepareSessionForAthlete, startingWeightForNewExercise } from './sessio
 import { loadAuthUser, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { rankSwapRecommendations } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation, generateSmartWorkoutSession, getFirstSplitDayForProgram } from './workoutGenerator';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
 // ============================================================================
 // 1. Gemini Function Calling / Tool Declarations (Strict JSON Schema)
@@ -1021,7 +1022,7 @@ function buildPreparedSessionForReset(
 function hasInProgressSets(workout?: WorkoutSession): boolean {
   if (!workout || workout.completed) return false;
   return workout.exercises.some((ex) =>
-    ex.sets.some((st) => st.completed && !st.isWarmup && st.setType !== 'warmup')
+    ex.sets.some((st) => isDoneWorkingSet(st))
   );
 }
 
@@ -1439,8 +1440,8 @@ function buildSwappedExerciseSession(
   const { activeWorkout } = context;
   const unit = context.profile.weightUnit || 'kg';
   const completedSets = targetEx.sets.filter((s) => s.completed);
-  const completedWorkingCount = completedSets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length;
-  const totalWorkingCount = Math.max(1, targetEx.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length);
+  const completedWorkingCount = completedSets.filter((s) => isWorkingSet(s)).length;
+  const totalWorkingCount = Math.max(1, targetEx.sets.filter((s) => isWorkingSet(s)).length);
   const remainingWorkingCount = Math.max(1, totalWorkingCount - completedWorkingCount);
 
   const rx = prescribeExerciseSwap({
@@ -1654,7 +1655,7 @@ export async function executeAdjustWorkoutVolume(
 ): Promise<CoachToolOutcome> {
   const { activeWorkout, exerciseCatalog } = context;
   const workingCountBefore = activeWorkout.exercises.reduce(
-    (sum, ex) => sum + ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length,
+    (sum, ex) => sum + ex.sets.filter((s) => isWorkingSet(s)).length,
     0
   );
   if (workingCountBefore === 0) {
@@ -1754,8 +1755,8 @@ export async function executeAdjustWorkoutVolume(
   let changed = false;
   const updatedExercises = activeWorkout.exercises.map((ex, exIdx) => {
     if (specificEx && ex.id !== specificEx.id) return ex;
-    const warmups = ex.sets.filter((s) => s.isWarmup || s.setType === 'warmup');
-    const working = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+    const warmups = ex.sets.filter((s) => !isWorkingSet(s));
+    const working = ex.sets.filter((s) => isWorkingSet(s));
     const completedWorking = working.filter((s) => s.completed);
     const pendingWorking = working.filter((s) => !s.completed);
     if (pendingWorking.length === 0 && rawArgs.modifier_type !== 'increase_sets') return ex;
@@ -1832,7 +1833,7 @@ export async function executeAdjustWorkoutVolume(
   }
 
   const workingCountAfter = updatedExercises.reduce(
-    (sum, ex) => sum + ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length,
+    (sum, ex) => sum + ex.sets.filter((s) => isWorkingSet(s)).length,
     0
   );
   const updatedWorkout: WorkoutSession = { ...activeWorkout, exercises: updatedExercises };
@@ -2125,7 +2126,7 @@ export async function executeModifyWorkoutExercises(
       previous_state: { display: `${activeWorkout.exercises.length} exercises` },
       new_state: { display: `${activeWorkout.exercises.length + 1} exercises (+ ${def.name})` },
     },
-    summaryText: `Added **${def.name}** (${finalEx.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length} working sets @ ${isPureBw ? 'bodyweight' : `${formatWeight(fallbackKg, unit)}${def.equipment === 'dumbbell' && !usesOneDumbbell(def) ? ' each' : ''}`}) to **${activeWorkout.name}**.`,
+    summaryText: `Added **${def.name}** (${finalEx.sets.filter((s) => isWorkingSet(s)).length} working sets @ ${isPureBw ? 'bodyweight' : `${formatWeight(fallbackKg, unit)}${def.equipment === 'dumbbell' && !usesOneDumbbell(def) ? ' each' : ''}`}) to **${activeWorkout.name}**.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });
@@ -3192,8 +3193,8 @@ function syncActiveWorkoutWithOverrides(
           (ov.targetExerciseName && e.name.toLowerCase() === ov.targetExerciseName.toLowerCase())
       );
       if (targetEx) {
-        const warmups = targetEx.sets.filter((s) => s.isWarmup || s.setType === 'warmup');
-        const working = targetEx.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+        const warmups = targetEx.sets.filter((s) => !isWorkingSet(s));
+        const working = targetEx.sets.filter((s) => isWorkingSet(s));
         const desiredCount =
           typeof ov.sets === 'number'
             ? Math.max(1, Math.min(10, Math.round(ov.sets)))
@@ -3253,7 +3254,7 @@ function syncActiveWorkoutWithOverrides(
                   minReps: minR,
                   maxReps: maxR,
                   sets: e.sets.map((s) =>
-                    s.completed || s.isWarmup || s.setType === 'warmup'
+                    s.completed || !isWorkingSet(s)
                       ? s
                       : { ...s, targetReps: minR, actualReps: minR }
                   ),
@@ -4066,7 +4067,7 @@ export async function executeLogWorkoutSet(
 
   const workingIndices: number[] = [];
   targetEx.sets.forEach((s, idx) => {
-    if (!s.isWarmup && s.setType !== 'warmup') workingIndices.push(idx);
+    if (isWorkingSet(s)) workingIndices.push(idx);
   });
   if (workingIndices.length === 0) {
     return {
@@ -4104,7 +4105,7 @@ export async function executeLogWorkoutSet(
   const timed = isTimedExercise(targetEx);
   const unilateral = isUnilateralExercise(targetEx);
 
-  let nextWeightKg = prevSet.actualWeightKg ?? prevSet.targetWeightKg;
+  let nextWeightKg = setWeightKg(prevSet);
   if (typeof rawArgs.weight === 'number' && Number.isFinite(rawArgs.weight)) {
     const converted = Math.round(unitToKg(rawArgs.weight, inputUnit) * 10) / 10;
     if (converted < 0 || converted > 500) {
@@ -4233,7 +4234,7 @@ export async function executeLogWorkoutSet(
       label: `Set ${workingNum} Logged`,
       previous_state: {
         display: prevSet.completed
-          ? `Set ${workingNum}: ${formatWeight(prevSet.actualWeightKg ?? prevSet.targetWeightKg, profileUnit)} × ${prevSet.actualReps ?? prevSet.targetReps}`
+          ? `Set ${workingNum}: ${formatWeight(setWeightKg(prevSet), profileUnit)} × ${prevSet.actualReps ?? prevSet.targetReps}`
           : `Set ${workingNum}: pending`,
       },
       new_state: {

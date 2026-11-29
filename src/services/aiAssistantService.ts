@@ -125,6 +125,7 @@ import {
   promptFlashLiteStructured,
   recordFlashLiteExchange,
 } from './geminiFlashLite';
+import { isDoneWorkingSet, isTimedSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
 export { exerciseNamedIn };
 
@@ -432,7 +433,7 @@ export function buildCoachSystemPrompt(
   const unit = profile.weightUnit || 'kg';
   const exercisesDesc = (activeWorkout?.exercises || [])
     .map((e) => {
-      const working = e.sets.filter((st) => !st.isWarmup && st.setType !== 'warmup');
+      const working = e.sets.filter((st) => isWorkingSet(st));
       const def = exerciseCatalog.find((d) => d.id === e.exerciseId);
       const wtKg = working[0]?.targetWeightKg ?? 0;
       const pairSuffix = usesTwoDumbbells(e) && wtKg > 0 ? ' each' : '';
@@ -920,15 +921,15 @@ export function buildProgressSummary(workouts: WorkoutSession[], unit: 'kg' | 'l
   const history = new Map<string, { name: string; sets: { weightKg: number; reps: number }[] }>();
   for (const w of completed) {
     for (const ex of w.exercises) {
-      const done = ex.sets.filter((st) => st.completed && !st.isWarmup && st.setType !== 'warmup');
+      const done = ex.sets.filter((st) => isDoneWorkingSet(st));
       if (done.length === 0) continue;
       const best = done.reduce((a, b) => {
-        const aw = a.actualWeightKg ?? a.targetWeightKg;
-        const bw = b.actualWeightKg ?? b.targetWeightKg;
+        const aw = setWeightKg(a);
+        const bw = setWeightKg(b);
         return bw > aw || (bw === aw && (b.actualReps ?? b.targetReps) > (a.actualReps ?? a.targetReps)) ? b : a;
       });
       const entry = history.get(ex.exerciseId) || { name: ex.name, sets: [] };
-      entry.sets.push({ weightKg: best.actualWeightKg ?? best.targetWeightKg, reps: best.actualReps ?? best.targetReps });
+      entry.sets.push({ weightKg: setWeightKg(best), reps: best.actualReps ?? best.targetReps });
       history.set(ex.exerciseId, entry);
     }
   }
@@ -1123,13 +1124,13 @@ function buildEstimatedMaxAnswer(
       const isCalisthenic =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
       if (isCalisthenic && sessionBw <= 0) {
-        if (ex.sets.some((st) => st.completed && !st.isWarmup && st.setType !== 'warmup')) needsBodyweight = true;
+        if (ex.sets.some((st) => isDoneWorkingSet(st))) needsBodyweight = true;
         continue;
       }
       for (const st of ex.sets) {
-        if (!st.completed || st.isWarmup || st.setType === 'warmup') continue;
-        if (st.actualDurationSeconds || st.targetDurationSeconds) continue;
-        const added = st.actualWeightKg ?? st.targetWeightKg ?? 0;
+        if (!isDoneWorkingSet(st)) continue;
+        if (isTimedSet(st)) continue;
+        const added = setWeightKg(st);
         const reps = st.actualReps ?? st.targetReps ?? 0;
         if (reps === 1 && added > bestSingleKg) {
           bestSingleKg = added;
@@ -3326,7 +3327,7 @@ async function processAssistantMessageCore(
                   citations.push({
                     label: ex.name,
                     metric: 'Target Load & Reps',
-                    value: `${formatWeight(ex.sets.find((st) => !st.isWarmup && st.setType !== 'warmup')?.targetWeightKg ?? 0, profile.weightUnit || 'kg')}${usesTwoDumbbells(ex) ? ' each' : ''} × ${ex.minReps}–${ex.maxReps} reps`,
+                    value: `${formatWeight(ex.sets.find((st) => isWorkingSet(st))?.targetWeightKg ?? 0, profile.weightUnit || 'kg')}${usesTwoDumbbells(ex) ? ' each' : ''} × ${ex.minReps}–${ex.maxReps} reps`,
                   });
                   break;
                 }
@@ -3377,7 +3378,7 @@ async function processAssistantMessageCore(
                   citations.push({
                     label: ex.name,
                     metric: 'Target Load & Reps',
-                    value: `${formatWeight(ex.sets.find((st) => !st.isWarmup && st.setType !== 'warmup')?.targetWeightKg ?? 0, profile.weightUnit || 'kg')}${usesTwoDumbbells(ex) ? ' each' : ''} × ${ex.minReps}–${ex.maxReps} reps`,
+                    value: `${formatWeight(ex.sets.find((st) => isWorkingSet(st))?.targetWeightKg ?? 0, profile.weightUnit || 'kg')}${usesTwoDumbbells(ex) ? ' each' : ''} × ${ex.minReps}–${ex.maxReps} reps`,
                   });
                   break;
                 }
@@ -3397,7 +3398,7 @@ async function processAssistantMessageCore(
               (ex) => ex.anchorExerciseName && lowerMsg.includes(ex.anchorExerciseName.toLowerCase())
             );
           if (named) {
-            const working = named.sets.filter((st) => !st.isWarmup && st.setType !== 'warmup');
+            const working = named.sets.filter((st) => isWorkingSet(st));
             const def = exerciseCatalog.find((d) => d.id === named.exerciseId);
             const first = working[0];
             const rir = readinessState === 'Amber Shield' ? '2–3' : `${first?.targetRir ?? 2}`;
@@ -3545,7 +3546,7 @@ async function processAssistantMessageCore(
             const primaryDef = primaryEx ? exerciseCatalog.find((d) => d.id === primaryEx.exerciseId) : undefined;
             const unit = profile.weightUnit || 'kg';
             const targetWeight =
-              primaryEx?.sets.find((st) => !st.isWarmup && st.setType !== 'warmup')?.targetWeightKg ?? 0;
+              primaryEx?.sets.find((st) => isWorkingSet(st))?.targetWeightKg ?? 0;
             const rx = primaryEx
               ? calculateWarmupPrescription(
                   {
@@ -3602,7 +3603,7 @@ async function processAssistantMessageCore(
             const unit = profile.weightUnit || 'kg';
             if (!isWorkoutEx) {
               const last = findLastCompletedExerciseSession(targetEx.id, workouts);
-              const lastSets = last?.session.sets.filter((st) => st.completed && !st.isWarmup && st.setType !== 'warmup') ?? [];
+              const lastSets = last?.session.sets.filter((st) => isDoneWorkingSet(st)) ?? [];
               const bestSet = lastSets.reduce<WorkoutSet | undefined>(
                 (best, st) => (!best || (st.actualWeightKg ?? 0) > (best.actualWeightKg ?? 0) ? st : best),
                 undefined
@@ -3610,7 +3611,7 @@ async function processAssistantMessageCore(
               const pairSuffix = usesTwoDumbbells(targetEx) ? ' each' : '';
               answerText = `**${targetEx.name}** isn't in today's workout (${activeWorkout.name}). ${
                 bestSet
-                  ? `Last time you did ${formatWeight(bestSet.actualWeightKg ?? bestSet.targetWeightKg, unit)}${pairSuffix} × ${bestSet.actualReps ?? bestSet.targetReps}.`
+                  ? `Last time you did ${formatWeight(setWeightKg(bestSet), unit)}${pairSuffix} × ${bestSet.actualReps ?? bestSet.targetReps}.`
                   : "You haven't logged it yet, so the first session will set your starting point."
               } Your plan sets the weight when it comes up.`;
               return {
@@ -3628,7 +3629,7 @@ async function processAssistantMessageCore(
               };
             }
             const workingSets = isWorkoutEx
-              ? (targetEx as ExerciseSession).sets.filter((st) => !st.isWarmup && st.setType !== 'warmup')
+              ? (targetEx as ExerciseSession).sets.filter((st) => isWorkingSet(st))
               : [];
             const targetMeta = isWorkoutEx
               ? { exerciseId: (targetEx as ExerciseSession).exerciseId, name: (targetEx as ExerciseSession).name }
@@ -3690,7 +3691,7 @@ async function processAssistantMessageCore(
             const plannedList = workoutExercises.length > 0
               ? workoutExercises
                   .map((e, idx) => {
-                    const working = e.sets.filter((st) => !st.isWarmup && st.setType !== 'warmup');
+                    const working = e.sets.filter((st) => isWorkingSet(st));
                     const w = working[0]?.targetWeightKg ?? 0;
                     const pairSuffix = usesTwoDumbbells(e) && w > 0 ? ' each' : '';
                     const load = w > 0 ? `${formatWeight(w, profile.weightUnit || 'kg')}${pairSuffix}` : 'bodyweight';
@@ -3726,7 +3727,7 @@ async function processAssistantMessageCore(
                 : '';
 
             const latestBio = biometrics[biometrics.length - 1];
-            const plannedRirs = [...new Set(workoutExercises.flatMap((e) => e.sets.filter((st) => !st.isWarmup && st.setType !== 'warmup').map((st) => st.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
+            const plannedRirs = [...new Set(workoutExercises.flatMap((e) => e.sets.filter((st) => isWorkingSet(st)).map((st) => st.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
             const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps to spare' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} to spare` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps to spare`;
 
             const briefPos = planPosition(profile, workouts, input.activities ?? []);

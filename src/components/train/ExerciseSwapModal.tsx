@@ -26,6 +26,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
 import { WeightUnit } from '../../utils/units';
+import { isWorkingSet } from '../../engine/sets';
 
 export type ExerciseSwapScope = 'today' | 'permanent';
 
@@ -96,7 +97,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   const [swapSearchQuery, setSwapSearchQuery] = useState('');
 
   const currentWeight =
-    currentExercise.sets.find((s) => !s.isWarmup && s.setType !== 'warmup')?.targetWeightKg ??
+    currentExercise.sets.find((s) => isWorkingSet(s))?.targetWeightKg ??
     currentExercise.sets[0]?.targetWeightKg ??
     20;
 

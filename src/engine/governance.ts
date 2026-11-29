@@ -394,6 +394,8 @@ export interface CanonicalArchitectureEntry {
   ownedSymbols?: string[];
   /** Names of removed duplicates that must never be declared again anywhere. */
   retiredSymbols?: string[];
+  /** Regular expressions for inline copies of the rule; suite 85 fails if one appears outside the owner. */
+  forbiddenPatterns?: string[];
 }
 
 /**
@@ -410,6 +412,21 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     additiveRule: 'Decide what counts as urgent, pain or discomfort, and which body part text names, only in safetySignals.ts; the safety gate, note classifier, memory categories and contraindications call it.',
     ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart'],
     retiredSymbols: ['URGENT_SYMPTOMS', 'PAIN_WORDS', 'CONTRAINDICATION_RULES', 'BODY_PART_EXERCISE_HINTS'],
+  },
+  {
+    id: 'canon-set-rules',
+    domain: 'What a Logged Set Means (Working, Done, Timed, Load)',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/sets.ts'],
+    additiveRule: 'Read warm-up, done, timed and load status of a set only through sets.ts; never write the checks inline.',
+    ownedSymbols: ['isWorkingSet', 'isDoneWorkingSet', 'isLoggedWorkingSet', 'isTimedSet', 'setWeightKg', 'setRepCount'],
+    retiredSymbols: ['isWorkingDone', 'isCompletedWorkingSet', 'getSetWeightKg'],
+    forbiddenPatterns: [
+      "\\.isWarmup\\s*&&|!\\s*\\w+\\.isWarmup|\\.isWarmup\\s*\\|\\|\\s*\\w+\\.setType",
+      "setType\\s*!==\\s*'warmup'",
+      "actualWeightKg\\s*\\?\\?\\s*\\w+\\.targetWeightKg",
+      "actualDurationSeconds\\s*\\|\\|\\s*\\w+\\.targetDurationSeconds",
+    ],
   },
   {
     id: 'canon-e1rm',

@@ -1,5 +1,6 @@
 import { ExerciseDefinition, MuscleGroup, ReadinessState, WorkoutSession, WorkoutSet } from './types';
 import { daysBetweenLocalDates, localDateString } from '../utils/date';
+import { isDoneWorkingSet, isWorkingSet } from './sets';
 
 /**
  * Muscle-level recovery model behind the Asynchronous Hypertrophy Queue.
@@ -86,10 +87,6 @@ export interface SessionRecoveryGate {
   advisoryMessage: string;
 }
 
-function isWorkingSet(s: { completed?: boolean; isWarmup?: boolean; setType?: string }): boolean {
-  return Boolean(s.completed) && !s.isWarmup && s.setType !== 'warmup';
-}
-
 /** When a completed workout finished, falling back to 6 PM local on its date for older records. */
 export function getWorkoutCompletedAt(w: WorkoutSession): number {
   if (w.completedAt) {
@@ -130,7 +127,7 @@ export function computeMuscleRecovery(
     for (const ex of w.exercises) {
       const def = exMap.get(ex.exerciseId);
       if (!def) continue;
-      const hardSets = ex.sets.filter(isWorkingSet).length;
+      const hardSets = ex.sets.filter(isDoneWorkingSet).length;
       if (hardSets === 0) continue;
       primarySets.set(def.primaryMuscle, (primarySets.get(def.primaryMuscle) || 0) + hardSets);
       for (const sec of def.secondaryMuscles || []) {
@@ -179,7 +176,7 @@ export function getSessionTargetMuscles(
   for (const ex of session.exercises) {
     const def = exMap.get(ex.exerciseId);
     if (!def) continue;
-    const working = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length;
+    const working = ex.sets.filter((s) => isWorkingSet(s)).length;
     sets.set(def.primaryMuscle, (sets.get(def.primaryMuscle) || 0) + working);
   }
   return [...sets.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m);
@@ -297,7 +294,7 @@ export function applyRecoveryModulation(
 
     let workingIndices = sourceSets
       .map((s, i) => ({ s, i }))
-      .filter(({ s }) => !s.isWarmup && s.setType !== 'warmup');
+      .filter(({ s }) => isWorkingSet(s));
 
     let kept = sourceSets;
     if ((mode === 'trim_sets' || mode === 'both') && workingIndices.length > 1) {
@@ -310,7 +307,7 @@ export function applyRecoveryModulation(
 
     if (mode === 'conservative_rir' || mode === 'both') {
       kept = kept.map((s) => {
-        if (s.completed || s.isWarmup || s.setType === 'warmup') return s;
+        if (s.completed || !isWorkingSet(s)) return s;
         const shiftedRir = Math.max(2, Math.min(3, (s.targetRir ?? 2) <= 1 ? 2 : 3));
         return {
           ...s,

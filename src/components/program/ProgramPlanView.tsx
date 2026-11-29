@@ -29,6 +29,7 @@ import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { resolveCssToken } from '../../styles/semanticTokens';
+import { isDoneWorkingSet } from '../../engine/sets';
 
 /** One contour of the identity form: a finished workout, or the outline of the next one. */
 interface IdentityRing {
@@ -524,7 +525,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         lobes: lobesFor(w.label),
         // An active day draws a light ring (no lifting sets); a lifting workout is bolder with more sets.
         sets: w.session
-          ? w.session.exercises.reduce((n, ex) => n + ex.sets.filter((st) => st.completed && !st.isWarmup).length, 0)
+          ? w.session.exercises.reduce((n, ex) => n + ex.sets.filter((st) => isDoneWorkingSet(st)).length, 0)
           : w.activity
           ? 4
           : 0,

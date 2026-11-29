@@ -21,6 +21,7 @@ import { isAssistedExercise, learnExerciseEnduranceSlope } from './e1rm';
 import { isMesocycleLoadHoldTransition } from './hypertrophyVolume';
 import { isPillarBenchmarkExercise } from './strengthStandards';
 import { snapLoadKg, WeightUnit } from '../utils/units';
+import { isWorkingSet as isWorking, setWeightKg } from './sets';
 
 /**
  * Personalizes the working weights of a generated session so they reflect the athlete, not
@@ -70,10 +71,6 @@ export interface LoadPersonalizationContext {
   carryOverExactHistory?: boolean;
 }
 
-function isWorking(s: WorkoutSet): boolean {
-  return !s.isWarmup && s.setType !== 'warmup';
-}
-
 function isPureBodyweight(ex: ExerciseSession): boolean {
   return ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic;
 }
@@ -118,7 +115,7 @@ export function learnStrengthRatios(
       if (!def || def <= 0) continue;
       const done = ex.sets.filter((s) => s.completed && isWorking(s));
       if (done.length === 0) continue;
-      const top = Math.max(...done.map((s) => s.actualWeightKg ?? s.targetWeightKg ?? 0));
+      const top = Math.max(...done.map((s) => setWeightKg(s)));
       if (top <= 0) continue;
       seen.add(ex.exerciseId);
       const clampedRatio = Math.max(0.25, Math.min(1.75, top / def));
@@ -167,9 +164,9 @@ function carryOverWeight(
 
   // Use the heaviest completed working set as the anchor.
   const anchor = done.reduce((best, s) =>
-    (s.actualWeightKg ?? s.targetWeightKg) > (best.actualWeightKg ?? best.targetWeightKg) ? s : best
+    (setWeightKg(s)) > (setWeightKg(best)) ? s : best
   );
-  const prevWeight = anchor.actualWeightKg ?? anchor.targetWeightKg;
+  const prevWeight = setWeightKg(anchor);
   if (prevWeight <= 0) return null;
   const prevReps = anchor.actualReps ?? anchor.targetReps;
   const prevRir = anchor.actualRir ?? anchor.targetRir ?? 2;
@@ -227,7 +224,7 @@ function progressThroughRepRange(
 ): { weightKg: number; repsBySet: number[] } | null {
   const done = previous.sets.filter((s) => s.completed && isWorking(s));
   if (done.length === 0) return null;
-  const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg;
+  const weightOf = (s: WorkoutSet) => setWeightKg(s);
   const prevWeight = Math.max(...done.map(weightOf));
   if (prevWeight <= 0) return null;
 

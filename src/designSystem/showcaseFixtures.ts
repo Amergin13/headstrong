@@ -52,6 +52,7 @@ import { buildWorkoutFinish, buildCompletedExerciseSummaries } from '../services
 import { buildAthleteKnowledgeGraph, EXERCISE_SCIENCE_KNOWLEDGE_BASE } from '../engine/knowledgeGraph';
 import { localDateOffset, localDateString } from '../utils/date';
 import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
+import { isWorkingSet } from '../engine/sets';
 
 export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   const now = new Date();
@@ -166,7 +167,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     squatExercise.pillar,
     125,
     bodyweightKg,
-    squatExercise.sets.find((s) => !s.isWarmup)?.targetWeightKg ?? 92.5,
+    squatExercise.sets.find(isWorkingSet)?.targetWeightKg ?? 92.5,
     8,
     squatExercise.equipment
   );

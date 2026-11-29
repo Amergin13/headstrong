@@ -156,6 +156,7 @@ const ONBOARDING_LOCATION_STEP: OnboardingStep = 6;
 
 // Secondary tabs and heavy modals load on demand, keeping the initial entry bundle lean.
 import type { MeasurementEntry } from './components/analytics/WeightLogModal';
+import { isDoneWorkingSet, isLoggedWorkingSet, setWeightKg, isWorkingSet } from './engine/sets';
 const AnalyticsTab = lazy(() => import('./components/analytics/AnalyticsTab').then((m) => ({ default: m.AnalyticsTab })));
 const ProgramTab = lazy(() => import('./components/program/ProgramTab').then((m) => ({ default: m.ProgramTab })));
 const AICoachChatModal = lazy(() => import('./components/assistant/AICoachChatModal').then((m) => ({ default: m.AICoachChatModal })));
@@ -391,7 +392,7 @@ export const App: React.FC = () => {
     ex.calibrationSource !== 'EFFORT_ONLY' &&
     !(ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic) &&
     !ex.sets.some((s) => s.completed) &&
-    ex.sets.filter((s) => !s.isWarmup).every((s) => (s.targetWeightKg ?? 0) <= 0);
+    ex.sets.filter(isWorkingSet).every((s) => (s.targetWeightKg ?? 0) <= 0);
   const fillWeightless = (session: WorkoutSession): WorkoutSession => {
     const weightless = session.exercises.filter(isWeightless);
     if (weightless.length === 0) return session;
@@ -643,7 +644,7 @@ export const App: React.FC = () => {
       goal_phase: profile.goalPhase,
       location: currentLoc,
       set_type:
-        completedSet.isWarmup || completedSet.setType === 'warmup'
+        !isWorkingSet(completedSet)
           ? 'warmup'
           : completedSet.setType ?? 'working',
     });
@@ -1462,19 +1463,19 @@ export const App: React.FC = () => {
     const finishedAtMs = Date.now();
     for (const ex of completedSession.exercises) {
       const workingDone = ex.sets.filter(
-        (s) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0
+        (s) => isLoggedWorkingSet(s)
       );
       if (workingDone.length === 0) continue;
       const topSet = workingDone.reduce((best, s) => {
-        const w = s.actualWeightKg ?? s.targetWeightKg ?? 0;
-        const bw = best.actualWeightKg ?? best.targetWeightKg ?? 0;
+        const w = setWeightKg(s);
+        const bw = setWeightKg(best);
         return w > bw || (w === bw && (s.actualReps ?? 0) > (best.actualReps ?? 0)) ? s : best;
       });
       const prevState = nextProgressionStates[ex.exerciseId] ?? null;
       const isBw = ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic;
       const weightForState = isBw
         ? Math.max(1, bodyweightEmaKg * (ex.bodyweightLoadPct ?? 0.65))
-        : topSet.actualWeightKg ?? topSet.targetWeightKg ?? 0;
+        : setWeightKg(topSet);
       nextProgressionStates[ex.exerciseId] = updateExerciseProgressionStateDamped(
         prevState,
         {
@@ -1568,7 +1569,7 @@ export const App: React.FC = () => {
       0
     );
     const completedExercisesCount = completedSession.exercises.filter((ex) =>
-      ex.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')
+      ex.sets.some((s) => isDoneWorkingSet(s))
     ).length;
     const isBlockCompleted = Boolean(weekMilestone && /block complete/i.test(weekMilestone.title));
     const weekMatch = weekMilestone?.title.match(/week\s+(\d+)/i);

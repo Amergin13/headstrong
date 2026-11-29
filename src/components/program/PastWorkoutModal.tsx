@@ -8,6 +8,7 @@ import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
+import { isDoneWorkingSet, isTimedSet, setWeightKg } from '../../engine/sets';
 
 interface PastWorkoutModalProps {
   workoutNumber?: number;
@@ -56,7 +57,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
   }, [session.id]);
 
   const exercises = session.exercises
-    .map((ex) => ({ ex, sets: ex.sets.filter((st) => st.completed && !st.isWarmup && st.setType !== 'warmup') }))
+    .map((ex) => ({ ex, sets: ex.sets.filter((st) => isDoneWorkingSet(st)) }))
     .filter((e) => e.sets.length > 0);
 
   const enterEditMode = () => {
@@ -66,7 +67,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
     for (const { ex, sets } of exercises) {
       nextNotes[ex.id] = ex.athleteNotes ?? '';
       for (const st of sets) {
-        const kg = st.actualWeightKg ?? st.targetWeightKg ?? 0;
+        const kg = setWeightKg(st);
         const reps = st.actualReps ?? st.targetReps ?? 0;
         const rir = st.actualRir ?? st.targetRir ?? 2;
         const secs = st.actualDurationSeconds ?? st.targetDurationSeconds ?? 0;
@@ -100,7 +101,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
           const nextKg =
             Number.isFinite(parsedDisplayWeight) && parsedDisplayWeight >= 0
               ? Math.round(units.fromDisplay(parsedDisplayWeight) * 100) / 100
-              : st.actualWeightKg ?? st.targetWeightKg ?? 0;
+              : setWeightKg(st);
           const parsedReps = parseInt(draft.reps, 10);
           const nextReps =
             Number.isFinite(parsedReps) && parsedReps > 0
@@ -111,7 +112,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
             ? clampRir(parsedRir)
             : st.actualRir ?? st.targetRir ?? 2;
           const parsedDur = parseInt(draft.duration, 10);
-          const hasDur = Boolean(st.actualDurationSeconds || st.targetDurationSeconds || isTimedExercise(ex));
+          const hasDur = Boolean(isTimedSet(st) || isTimedExercise(ex));
 
           return {
             ...st,
@@ -322,7 +323,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                   <>
                     <ol className="flex flex-col mt-2 gap-1">
                       {sets.map((st, i) => {
-                        const kg = st.actualWeightKg ?? st.targetWeightKg;
+                        const kg = setWeightKg(st);
                         const reps = st.actualReps ?? st.targetReps;
                         const secs = st.actualDurationSeconds ?? st.targetDurationSeconds;
                         return (

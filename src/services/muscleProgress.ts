@@ -31,6 +31,7 @@ import {
   timelineCutoffDate,
 } from './progressSeries';
 import { muscleSetsBetween } from './storage';
+import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
 /** A dated value on a chart. */
 export interface TrendPoint {
@@ -105,14 +106,13 @@ export interface MuscleProgress {
   summary: string;
 }
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
 
 function bestE1rm(ex: WorkoutSession['exercises'][number], bodyweightKg: number): number {
   return ex.sets
     .filter((s) => s.completed && isWorking(s) && (s.actualReps ?? 0) > 0 && (s.actualReps ?? 0) <= MAX_STRENGTH_REPS)
     .reduce((best, s) => {
       const e = calculateE1RM(
-        s.actualWeightKg ?? s.targetWeightKg ?? 0,
+        setWeightKg(s),
         s.actualReps ?? 0,
         s.actualRir ?? s.targetRir ?? 2,
         ex.equipment,

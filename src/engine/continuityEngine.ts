@@ -37,6 +37,7 @@ import {
 } from './progressionRules';
 import { localDateString } from '../utils/date';
 import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 
 // ============================================================================
 // Constants (Spec REQ-1 .. REQ-5)
@@ -1773,7 +1774,7 @@ export function calculateFractionalVolumeByEquipment(
       const bucket = classifyToolBucket(def?.equipment ?? ex.equipment);
       const workingCount = ex.sets.filter((s) => {
         if (!s.completed) return false;
-        if (s.isWarmup || s.setType === 'warmup') return false;
+        if (!isWorkingSet(s)) return false;
         const rir = s.actualRir ?? s.targetRir ?? 2;
         return rir <= maxRir;
       }).length;
@@ -1873,7 +1874,7 @@ export function classifyTravelBridgeWeeks(params: {
     for (const w of inWeek) {
       for (const ex of w.exercises) {
         const workingSets = ex.sets.filter(
-          (s) => s.completed && !s.isWarmup && s.setType !== 'warmup'
+          (s) => isDoneWorkingSet(s)
         ).length;
         if (workingSets === 0) continue;
 
@@ -1958,7 +1959,7 @@ export function buildReentryPrescription(params: {
     const match = w.exercises.find(
       (e) =>
         e.exerciseId === anchorExerciseId &&
-        e.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')
+        e.sets.some((s) => isDoneWorkingSet(s))
     );
     if (match) {
       lastAnchorWorkout = w;
@@ -1982,7 +1983,7 @@ export function buildReentryPrescription(params: {
     if (w.date <= lastAnchorWorkout!.date) return false;
     return w.exercises.some((ex) => {
       if (ex.exerciseId === anchorExerciseId) return false;
-      const hasSets = ex.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup');
+      const hasSets = ex.sets.some((s) => isDoneWorkingSet(s));
       if (!hasSets) return false;
       const def = exMap.get(ex.exerciseId);
       return (
@@ -1994,14 +1995,14 @@ export function buildReentryPrescription(params: {
   });
 
   const bestWorkingSet = lastAnchorEx.sets
-    .filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')
+    .filter((s) => isDoneWorkingSet(s))
     .reduce<WorkoutSet | null>((best, s) => {
-      const w = s.actualWeightKg ?? s.targetWeightKg ?? 0;
-      const bw = best ? best.actualWeightKg ?? best.targetWeightKg ?? 0 : -1;
+      const w = setWeightKg(s);
+      const bw = best ? setWeightKg(best) : -1;
       return w >= bw ? s : best;
     }, null);
 
-  const lastW = bestWorkingSet ? bestWorkingSet.actualWeightKg ?? bestWorkingSet.targetWeightKg : null;
+  const lastW = bestWorkingSet ? setWeightKg(bestWorkingSet) : null;
   const lastR = bestWorkingSet ? bestWorkingSet.actualReps ?? bestWorkingSet.targetReps : null;
 
   if (bridgeWorkouts.length === 0) {
@@ -2306,7 +2307,7 @@ export function deriveIsolatedProgressionStateFromHistory(
   for (const w of completed) {
     const ex = w.exercises.find((e) => e.exerciseId === exerciseId);
     if (!ex) continue;
-    const working = ex.sets.filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup');
+    const working = ex.sets.filter((s) => isDoneWorkingSet(s));
     if (working.length === 0) continue;
     sessionCount++;
     if (!latest) {
@@ -2314,7 +2315,7 @@ export function deriveIsolatedProgressionStateFromHistory(
       let bestSet: WorkoutSet | null = null;
       let bestScore = -1;
       for (const s of working) {
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const wt = setWeightKg(s);
         const rp = s.actualReps ?? s.targetReps ?? 0;
         if (rp <= 0) continue;
         const rir = clampRir(s.actualRir ?? s.targetRir ?? 2);
@@ -2329,7 +2330,7 @@ export function deriveIsolatedProgressionStateFromHistory(
         }
       }
       if (bestSet) {
-        const wt = bestSet.actualWeightKg ?? bestSet.targetWeightKg ?? 0;
+        const wt = setWeightKg(bestSet);
         const rp = bestSet.actualReps ?? bestSet.targetReps ?? 0;
         const rir = clampRir(bestSet.actualRir ?? bestSet.targetRir ?? 2);
         const atMs = w.completedAt ? Date.parse(w.completedAt) : Date.parse(`${w.date}T12:00:00`);
@@ -2416,7 +2417,7 @@ export function applyEnvironmentOverlayToSession(params: {
     if (!anchorDef) return ex;
 
     const slotId = ex.slotId ?? ex.orderCode ?? `S${idx + 1}`;
-    const workingSets = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+    const workingSets = ex.sets.filter((s) => isWorkingSet(s));
     const targetSetsCount =
       active?.activeProfileType === 'TIME_CONSTRAINED' && active.maxSessionMinutes && active.maxSessionMinutes <= 30
         ? Math.max(2, workingSets.length - 1)
@@ -2626,7 +2627,7 @@ export function applyEnvironmentOverlayToSession(params: {
       }
 
       const preservedSets: WorkoutSet[] = ex.sets.map((s) => {
-        if (s.isWarmup || s.setType === 'warmup') return s;
+        if (!isWorkingSet(s)) return s;
         const clampedReps = Math.min(repMax, Math.max(slot.targetRepMin, s.targetReps || slot.targetRepMin));
         return {
           ...s,
@@ -2775,7 +2776,7 @@ export function rebuildIsolatedProgressionStates(
     const safeLoggedAtMs = Number.isFinite(loggedAtMs) ? loggedAtMs : Date.now();
 
     for (const ex of w.exercises) {
-      const working = ex.sets.filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup');
+      const working = ex.sets.filter((s) => isDoneWorkingSet(s));
       if (working.length === 0) continue;
 
       const isBodyweight = classifyEquipment(ex.equipment) === 'BODYWEIGHT';
@@ -2783,7 +2784,7 @@ export function rebuildIsolatedProgressionStates(
       let bestScore = -1;
 
       for (const s of working) {
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const wt = setWeightKg(s);
         const rp = s.actualReps ?? s.targetReps ?? 0;
         if (rp <= 0) continue;
         const rir = clampRir(s.actualRir ?? s.targetRir ?? 2);
@@ -2809,7 +2810,7 @@ export function rebuildIsolatedProgressionStates(
       const rir = clampRir(bestSet.actualRir ?? bestSet.targetRir ?? 2);
       const wt = isBodyweight
         ? (defaultBodyweightKg > 0 ? defaultBodyweightKg : 80) * getBodyweightLoadRatio(ex.exerciseId, ex.pillar)
-        : bestSet.actualWeightKg ?? bestSet.targetWeightKg ?? 0;
+        : setWeightKg(bestSet);
 
       const prev = states[ex.exerciseId] ?? null;
       states[ex.exerciseId] = updateExerciseProgressionStateDamped(
@@ -2868,7 +2869,7 @@ export function buildExerciseBridgeBands(
     const hasAnchor = w.exercises.some(
       (ex) =>
         ex.exerciseId === exerciseId &&
-        ex.sets.some((s) => s.completed && !s.isWarmup && s.setType !== 'warmup')
+        ex.sets.some((s) => isDoneWorkingSet(s))
     );
     if (hasAnchor) anchorDates.push(w.date);
   }
@@ -2970,9 +2971,9 @@ export function evaluateSingleExerciseContinuitySwap(params: {
   const anchorDef = exMap.get(anchorId) ?? exMap.get(currentExercise.exerciseId);
 
   const remainingWorking = currentExercise.sets.filter(
-    (s) => !s.completed && !s.isWarmup && s.setType !== 'warmup'
+    (s) => !isDoneWorkingSet(s)
   );
-  const allWorking = currentExercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+  const allWorking = currentExercise.sets.filter((s) => isWorkingSet(s));
   const setCount = Math.max(1, remainingWorking.length || allWorking.length || 3);
   const initialRir = clampRir(remainingWorking[0]?.targetRir ?? allWorking[0]?.targetRir ?? 2);
 

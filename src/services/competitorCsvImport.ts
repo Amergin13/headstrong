@@ -40,6 +40,7 @@ import { localDateString } from '../utils/date';
 import { LB_PER_KG } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
+import { isTimedSet, setWeightKg, isDoneWorkingSet, isWorkingSet } from '../engine/sets';
 
 export type CompetitorAppFormat =
   | 'trainheroic'
@@ -1614,9 +1615,8 @@ export function computeImportedExerciseMaxes(
       const doneWorking = ex.sets.filter(
         (s) =>
           s.completed &&
-          !s.isWarmup &&
-          s.setType !== 'warmup' &&
-          !(s.actualDurationSeconds || s.targetDurationSeconds) &&
+          isWorkingSet(s) &&
+          !(isTimedSet(s)) &&
           (s.actualReps ?? s.targetReps ?? 0) > 0
       );
       if (doneWorking.length === 0) continue;
@@ -1649,10 +1649,9 @@ export function computeImportedExerciseMaxes(
       }
 
       for (const s of doneWorking) {
-        const isTimedSet = Boolean(s.actualDurationSeconds || s.targetDurationSeconds);
-        if (isTimedSet) continue;
+        if (isTimedSet(s)) continue;
         entry.setsCount++;
-        const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const kg = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;
         const rir = s.actualRir ?? s.targetRir ?? 2;
 
@@ -1726,8 +1725,8 @@ function normalizePairedDumbbellWorkouts(workouts: WorkoutSession[]): WorkoutSes
       if (ex.equipment !== 'dumbbell' || !usesTwoDumbbells(ex)) continue;
       let top = 0;
       for (const s of ex.sets) {
-        if (s.isWarmup || s.setType === 'warmup') continue;
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        if (!isWorkingSet(s)) continue;
+        const wt = setWeightKg(s);
         if (wt > top) top = wt;
       }
       if (top > 0) {
@@ -1756,7 +1755,7 @@ function normalizePairedDumbbellWorkouts(workouts: WorkoutSession[]): WorkoutSes
       return {
         ...ex,
         sets: ex.sets.map((s) => {
-          const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+          const wt = setWeightKg(s);
           if (wt <= 0) return s;
           const flaggedByNotePair =
             explicitPerHandFromNote > 0 && Math.abs(explicitPerHandFromNote * 2 - wt) <= 1.5;
@@ -2178,7 +2177,7 @@ export function parseCompetitorCsv(
           }
 
           const oneRmKg = iOneRm >= 0 ? toKg(cellOf(r, iOneRm), r) : 0;
-          const setWeightKg = iWeight >= 0 && iWeight !== iOneRm ? toKg(cellOf(r, iWeight), r) : 0;
+          const rowWeightKg = iWeight >= 0 && iWeight !== iOneRm ? toKg(cellOf(r, iWeight), r) : 0;
           const rawReps = iReps >= 0 ? Math.round(Number(cellOf(r, iReps).replace(/[^\d.]/g, '')) || 0) : 0;
           const setsMultiplier =
             iSetsCount >= 0
@@ -2189,7 +2188,7 @@ export function parseCompetitorCsv(
               ? Math.max(0, Math.min(6, Math.round(Number(cellOf(r, iRir)))))
               : parseRpeToRir(cellOf(r, iRpe));
 
-          if (oneRmKg > 0 && (setWeightKg <= 0 || rawReps <= 1)) {
+          if (oneRmKg > 0 && (rowWeightKg <= 0 || rawReps <= 1)) {
             normalized.push({
               workoutKey: `${dateParsed.date}::maxes::${workoutName}`,
               workoutName,
@@ -2200,7 +2199,7 @@ export function parseCompetitorCsv(
               exerciseNotes: noteStr,
               setType: 'working',
               weightKg: oneRmKg,
-              reps: rawReps > 1 && setWeightKg <= 0 && iWeight === -1 ? rawReps : 1,
+              reps: rawReps > 1 && rowWeightKg <= 0 && iWeight === -1 ? rawReps : 1,
               rir: rawReps > 1 ? explicitRir ?? 0 : 0,
             });
           } else {
@@ -2218,8 +2217,8 @@ export function parseCompetitorCsv(
                 rir: 0,
               });
             }
-            if (setWeightKg > 0 && rawReps > 0) {
-              const disamb = disambiguateRowExerciseAndWeight(exerciseName, setWeightKg, noteStr);
+            if (rowWeightKg > 0 && rawReps > 0) {
+              const disamb = disambiguateRowExerciseAndWeight(exerciseName, rowWeightKg, noteStr);
               for (let sNum = 0; sNum < setsMultiplier; sNum++) {
                 normalized.push({
                   workoutKey: `${dateParsed.date}::maxes::${workoutName}`,
@@ -2236,7 +2235,7 @@ export function parseCompetitorCsv(
                   rir: explicitRir ?? (rawReps === 1 ? 0 : 1),
                 });
               }
-            } else if (setWeightKg > 0 && iReps === -1) {
+            } else if (rowWeightKg > 0 && iReps === -1) {
               normalized.push({
                 workoutKey: `${dateParsed.date}::maxes::${workoutName}`,
                 workoutName,
@@ -2246,7 +2245,7 @@ export function parseCompetitorCsv(
                 exerciseName,
                 exerciseNotes: noteStr,
                 setType: 'working',
-                weightKg: setWeightKg,
+                weightKg: rowWeightKg,
                 reps: 1,
                 rir: 0,
               });
@@ -2408,7 +2407,7 @@ export function parseCompetitorCsv(
         };
       });
 
-      const workingReps = sets.filter((s) => !s.isWarmup).map((s) => s.actualReps ?? def.defaultRepRange[0]);
+      const workingReps = sets.filter(isWorkingSet).map((s) => s.actualReps ?? def.defaultRepRange[0]);
       const isLoadedCompound =
         !meta.isIsolation && def.equipment !== 'bodyweight' && def.equipment !== 'weighted_bodyweight';
       const [defMinReps, defMaxReps] = def.defaultRepRange;
@@ -2486,9 +2485,9 @@ export function parseCompetitorCsv(
   for (const w of workouts) {
     for (const ex of w.exercises) {
       for (const s of ex.sets) {
-        if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
+        if (!isDoneWorkingSet(s)) continue;
         totalSetsCount++;
-        const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const kg = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;
         if (!isTimedExercise(ex) && kg > 0) {
           totalVolumeKg += toCombinedExternalLoadKg(kg, ex) * reps;
@@ -3143,9 +3142,9 @@ export async function parseTrainingImportArchiveOrText(
   for (const w of mergedWorkouts) {
     for (const ex of w.exercises) {
       for (const s of ex.sets) {
-        if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
+        if (!isDoneWorkingSet(s)) continue;
         totalSetsCount++;
-        const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const kg = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;
         if (!isTimedExercise(ex) && kg > 0) {
           totalVolumeKg += toCombinedExternalLoadKg(kg, ex) * reps;

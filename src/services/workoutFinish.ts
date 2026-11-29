@@ -27,6 +27,7 @@ import {
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
+import { isLoggedWorkingSet as isDone, setWeightKg } from '../engine/sets';
 
 export interface WorkoutFinishInput {
   profile: UserProfile;
@@ -93,7 +94,7 @@ export function personalBestsIn(finished: WorkoutSession): FinishPersonalBest[] 
   for (const ex of finished.exercises) {
     const sets = ex.sets.filter((st) => celebrated.has(st.id) && st.completed && (st.actualReps ?? 0) > 0);
     if (!sets.length) continue;
-    const weight = (st: (typeof sets)[number]) => st.actualWeightKg ?? st.targetWeightKg ?? 0;
+    const weight = (st: (typeof sets)[number]) => setWeightKg(st);
     const best = sets.reduce((a, b) => (weight(b) > weight(a) || (weight(b) === weight(a) && (b.actualReps ?? 0) > (a.actualReps ?? 0)) ? b : a));
     bests.push({ exerciseName: ex.name, weightKg: weight(best), reps: best.actualReps ?? 0, isBodyweight: weight(best) <= 0 });
   }
@@ -407,8 +408,6 @@ export function buildCompletedExerciseSummaries(input: {
 }): CompletedExerciseSummary[] {
   const { finished, formatWeight } = input;
   const bests = new Set(personalBestsIn(finished).map((b) => b.exerciseName));
-  const isDone = (st: WorkoutSession['exercises'][number]['sets'][number]) =>
-    st.completed && !st.isWarmup && st.setType !== 'warmup' && (st.actualReps ?? 0) > 0;
   const summaries: CompletedExerciseSummary[] = [];
   finished.exercises.forEach((ex, index) => {
     const sets = ex.sets.filter(isDone);
@@ -416,7 +415,7 @@ export function buildCompletedExerciseSummaries(input: {
     const timed = Boolean(ex.durationSeconds || ex.durationMinutesRange);
     const insight = buildExerciseInsight(ex, input.workouts, 'Normal', input.bodyweightKg ?? 0, 12, formatWeight, input.biometrics);
     const history = insight.history;
-    const weight = (st: (typeof sets)[number]) => st.actualWeightKg ?? st.targetWeightKg ?? 0;
+    const weight = (st: (typeof sets)[number]) => setWeightKg(st);
     const secOf = (st: (typeof sets)[number]) =>
       st.actualDurationSeconds ??
       st.targetDurationSeconds ??

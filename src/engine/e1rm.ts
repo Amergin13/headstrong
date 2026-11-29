@@ -1,4 +1,5 @@
 import { EquipmentType, WorkoutSession } from './types';
+import { setWeightKg, isDoneWorkingSet, isWorkingSet } from './sets';
 
 /** Above this many reps from failure, rep-max equations stop being reliable. */
 export const MAX_E1RM_REPS_FROM_FAILURE = 15;
@@ -854,8 +855,8 @@ export function learnExerciseEnduranceSlope(
     if (!ex) continue;
     let bestInSession: { weight: number; rtf: number; score: number } | null = null;
     for (const s of ex.sets) {
-      if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
-      const weight = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+      if (!isDoneWorkingSet(s)) continue;
+      const weight = setWeightKg(s);
       const reps = s.actualReps ?? s.targetReps ?? 0;
       const rawRir = Math.max(0, Math.min(MAX_LOGGABLE_RIR, s.actualRir ?? s.targetRir ?? 2));
       if (weight <= 0 || reps < 1 || reps > 20 || rawRir > MAX_E1RM_RIR) continue;
@@ -957,8 +958,8 @@ export function extractBarbellBenchmarksKg(workouts: WorkoutSession[]): BarbellB
     for (const ex of w.exercises) {
       if (ex.equipment !== 'barbell' || ex.isIsolation) continue;
       for (const s of ex.sets) {
-        if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        if (!isDoneWorkingSet(s)) continue;
+        const wt = setWeightKg(s);
         if (wt <= 0) continue;
         if (ex.pillar === 'Horizontal Push') out.benchKg = Math.max(out.benchKg, wt);
         else if (ex.pillar === 'Vertical Push') out.ohpKg = Math.max(out.ohpKg, wt);
@@ -1044,8 +1045,8 @@ export function detectLikelyCombinedTwoDumbbellImport(
     for (const ex of w.exercises) {
       if (ex.equipment !== 'dumbbell' || !usesTwoDumbbells(ex)) continue;
       for (const s of ex.sets) {
-        if (s.isWarmup || s.setType === 'warmup') continue;
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        if (!isWorkingSet(s)) continue;
+        const wt = setWeightKg(s);
         if (isLikelyCombinedTwoDumbbellWeight(wt, ex, benchmarks)) {
           flaggedNames.add(ex.name);
           if (!worst || wt > worst.weightKg) {

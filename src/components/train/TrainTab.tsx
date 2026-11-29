@@ -124,6 +124,7 @@ import {
   X,
 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../../engine/sets';
 
 interface TrainTabProps {
   /** The athlete's 6-week plan (see resolveActivePlan). */
@@ -325,7 +326,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         setupLabel: nudge.suggestedSetupLabel,
         tempo: suggestedDef ? ex.tempo : '3210',
         sets: ex.sets.map((s) =>
-          s.completed || s.isWarmup || s.setType === 'warmup'
+          s.completed || !isWorkingSet(s)
             ? s
             : {
                 ...s,
@@ -350,13 +351,13 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       if (updated.completed) {
         const completedIndex = updatedSets.findIndex((s) => s.id === setId);
         const sourceSet = updatedSets[completedIndex];
-        if (sourceSet && sourceSet.setType !== 'warmup' && !sourceSet.isWarmup) {
+        if (sourceSet && isWorkingSet(sourceSet)) {
           const workingIndices = updatedSets
-            .map((s, idx) => (!s.isWarmup && s.setType !== 'warmup' ? idx : -1))
+            .map((s, idx) => (isWorkingSet(s) ? idx : -1))
             .filter((idx) => idx >= 0);
           const isFirstWorkingSet = workingIndices[0] === completedIndex;
           const def = exMap.get(ex.exerciseId);
-          const sourceWeight = sourceSet.actualWeightKg ?? sourceSet.targetWeightKg;
+          const sourceWeight = setWeightKg(sourceSet);
           const sourceReps = sourceSet.actualReps ?? sourceSet.targetReps;
           const sourceDuration = sourceSet.actualDurationSeconds ?? sourceSet.targetDurationSeconds;
           const sourceRir = sourceSet.actualRir ?? sourceSet.targetRir ?? 2;
@@ -475,7 +476,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
           if (!handledBySet1Recalibration) {
             for (let i = completedIndex + 1; i < updatedSets.length; i++) {
-              if (!updatedSets[i].completed && updatedSets[i].setType !== 'warmup') {
+              if (!updatedSets[i].completed && isWorkingSet(updatedSets[i])) {
                 // Carry adjusted working load & reps forward without flattening descending straight-set targetRir.
                 const preservedTargetRir = Math.min(updatedSets[i].targetRir ?? sourceRir, sourceRir);
                 updatedSets[i] = {
@@ -517,7 +518,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const handleAddSet = (exerciseId: string, isWarmup = false) => {
     const nextExercises = activeWorkout.exercises.map((ex) => {
       if (ex.id !== exerciseId) return ex;
-      const workingSets = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+      const workingSets = ex.sets.filter((s) => isWorkingSet(s));
       const firstWorkingSet = workingSets[0] ?? ex.sets[0];
       const baseWeight = firstWorkingSet?.actualWeightKg ?? firstWorkingSet?.targetWeightKg ?? 20;
 
@@ -1811,7 +1812,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
       {inspectedDay && !inspectedDay.isToday && inspectedLiftingWorkout && (() => {
         const doneSetsCount = inspectedLiftingWorkout.exercises.reduce(
-          (acc, ex) => acc + ex.sets.filter((s) => s.completed && !s.isWarmup && s.setType !== 'warmup').length,
+          (acc, ex) => acc + ex.sets.filter((s) => isDoneWorkingSet(s)).length,
           0
         );
         return (
@@ -1877,8 +1878,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               };
 
           const currentWorkingWeight =
-            ex.sets.find((s) => !s.isWarmup && s.setType !== 'warmup')?.actualWeightKg ??
-            ex.sets.find((s) => !s.isWarmup && s.setType !== 'warmup')?.targetWeightKg ??
+            ex.sets.find((s) => isWorkingSet(s))?.actualWeightKg ??
+            ex.sets.find((s) => isWorkingSet(s))?.targetWeightKg ??
             prescription.nextWeightKg ??
             20;
 
@@ -1917,7 +1918,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             ex.name
           );
 
-          const exWorkingSets = ex.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+          const exWorkingSets = ex.sets.filter((s) => isWorkingSet(s));
           const isBlockCompleted = exWorkingSets.length > 0 && exWorkingSets.every((s) => s.completed);
           const liveInsightWorkouts = isBlockCompleted
             ? [
@@ -2192,7 +2193,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         if (entry) {
           const detailEx = entry.ex;
           const detailDef = exMap.get(detailEx.exerciseId);
-          const detailWorkingSets = detailEx.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+          const detailWorkingSets = detailEx.sets.filter((s) => isWorkingSet(s));
           const detailBlockDone = detailWorkingSets.length > 0 && detailWorkingSets.every((s) => s.completed);
           const detailInsightWorkouts = detailBlockDone
             ? [

@@ -160,6 +160,11 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       if (declaring.length === 0) ownershipProblems.push(`${sym} is not declared by ${entry.canonicalFiles.join(', ')}`);
       if (outside.length > 0) ownershipProblems.push(`${sym} also declared in ${outside.join(', ')}`);
     }
+    for (const pattern of entry.forbiddenPatterns ?? []) {
+      const re = new RegExp(pattern);
+      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
+      if (copies.length > 0) ownershipProblems.push(`inline copy of ${entry.id} rule /${pattern}/ in ${copies.join(', ')}`);
+    }
     for (const sym of entry.retiredSymbols ?? []) {
       const declaring = filesDeclaring(sym, files);
       if (declaring.length > 0) ownershipProblems.push(`retired ${sym} declared again in ${declaring.join(', ')}`);

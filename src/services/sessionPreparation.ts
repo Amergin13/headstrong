@@ -15,6 +15,7 @@ import { getMovementFamilyLabel, getMovementVectorId, SwapPrescription } from '.
 import { calculateWarmupPrescription, generateWarmupSets, isFirstCompoundForPillar } from '../engine/warmup';
 import { getTemplateDefaultWeight } from './workoutGenerator';
 import { snapLoadKg, WeightUnit } from '../utils/units';
+import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 export interface SessionPreparationContext {
   history: WorkoutSession[];
@@ -57,7 +58,7 @@ export function prepareSessionForAthlete(session: WorkoutSession, ctx: SessionPr
           : {
               ...s,
               targetWeightKg: snapLoadKg(s.targetWeightKg, 'lb', ex.equipment),
-              actualWeightKg: snapLoadKg(s.actualWeightKg ?? s.targetWeightKg, 'lb', ex.equipment),
+              actualWeightKg: snapLoadKg(setWeightKg(s), 'lb', ex.equipment),
             }
       ),
     })),
@@ -80,7 +81,7 @@ export function startingWeightForNewExercise(
     sets: exercise.sets.map((s) => ({ ...s, targetWeightKg: 0, actualWeightKg: 0 })),
   };
   const prepared = prepareSessionForAthlete({ ...session, exercises: [unloaded] }, { ...ctx, isProgramPlan: true });
-  const weight = prepared.exercises[0].sets.find((s) => !s.isWarmup && s.setType !== 'warmup')?.targetWeightKg ?? 0;
+  const weight = prepared.exercises[0].sets.find((s) => isWorkingSet(s))?.targetWeightKg ?? 0;
   return weight > 0 ? weight : null;
 }
 
@@ -148,7 +149,7 @@ export function buildSwappedSessionExercises(params: {
     // Logged sets stay on the exercise that was done; only the sets still to do move to the new one.
     const loggedSets = ex.sets.filter((s) => s.completed);
     const setsToDo = ex.sets.filter((s) => !s.completed);
-    const workingSetsOnly = setsToDo.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+    const workingSetsOnly = setsToDo.filter((s) => isWorkingSet(s));
     if (workingSetsOnly.length === 0) return [ex];
 
     const calibratedWorkingSets: WorkoutSet[] = workingSetsOnly.map((s, sIdx) => {
@@ -189,7 +190,7 @@ export function buildSwappedSessionExercises(params: {
       };
     });
 
-    const originalWarmupCount = setsToDo.filter((st) => st.isWarmup || st.setType === 'warmup').length;
+    const originalWarmupCount = setsToDo.filter((st) => !isWorkingSet(st)).length;
     let calibratedSets: WorkoutSet[] = calibratedWorkingSets;
     if (originalWarmupCount > 0 && !isPureBw && !isEffortMachine && effectiveTargetWeight > 0 && !meta.isIsolation && !timed) {
       const isFirstCompound = isFirstCompoundForPillar(

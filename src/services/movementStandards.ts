@@ -14,6 +14,7 @@ import { calculateBestPillarDetails, isTestedBest } from './storage';
 import { localDateString, parseLocalDate } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
+import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
 
 /**
  * Movement standards: each movement's level (Kilgore / Poliquin, see strengthStandards.ts), how it
@@ -260,9 +261,9 @@ export function buildSideDifferences(workouts: WorkoutSession[]): SideDifference
       let left = 0;
       let right = 0;
       for (const s of ex.sets) {
-        if (!s.completed || s.isWarmup || s.setType === 'warmup') continue;
+        if (!isDoneWorkingSet(s)) continue;
         if (!(s.actualRepsLeft && s.actualRepsLeft > 0 && s.actualRepsRight && s.actualRepsRight > 0)) continue;
-        const kg = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        const kg = setWeightKg(s);
         // Same load both sides, so reps compare directly; weight scales the volume when it varies.
         left += s.actualRepsLeft * Math.max(1, kg);
         right += s.actualRepsRight * Math.max(1, kg);

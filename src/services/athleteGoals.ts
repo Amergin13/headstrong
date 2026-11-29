@@ -40,6 +40,7 @@ import { buildMovementStandards } from './movementStandards';
 import { weightPace } from './progressSeries';
 import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
+import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
 
 export type GoalKind = 'outcome' | 'process';
 
@@ -233,8 +234,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const clampPct = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const isDone = (s: WorkoutSet) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0;
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 
 /** The weight reps are counted at, in words: "at bodyweight", "with 15 kg added", "at 80 kg". */
 export function repsAt(m: Pick<RepsMeasure, 'atBodyweight' | 'addedToBodyweight' | 'weightKg'>, formatWeight: (kg: number) => string): string {

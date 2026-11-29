@@ -29,6 +29,7 @@ import { TrendChart } from '../common/TrendChart';
 import { TempoPacer } from './TempoPacer';
 import { getExerciseFormClip } from '../../services/exerciseFormClips';
 import { ExerciseFormClipPlayer } from './ExerciseFormClipPlayer';
+import { isWorkingSet } from '../../engine/sets';
 
 export type ExerciseDetailTab = 'overview' | 'form' | 'history';
 
@@ -175,7 +176,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const workingSets = exercise.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup');
+  const workingSets = exercise.sets.filter((s) => isWorkingSet(s));
   const hasActiveTarget = workingSets.length > 0;
   const firstWorkingSet = workingSets[0];
   const currentWeight = firstWorkingSet?.targetWeightKg ?? exercise.sets[0]?.targetWeightKg ?? 20;

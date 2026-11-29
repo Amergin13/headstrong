@@ -34,6 +34,7 @@ import {
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
+import { isWorkingSet as isWorking, isLoggedWorkingSet as done, setWeightKg as weightOf } from '../engine/sets';
 
 export interface ExerciseNoteInput {
   exercise: ExerciseSession;
@@ -69,9 +70,6 @@ export interface ExerciseNoteFacts {
 export const EXERCISE_NOTE_SYSTEM_PROMPT =
   buildExerciseBriefContractPrompt() + buildSummaryVoiceGuidelines('exercise_brief');
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
-const done = (s: WorkoutSet) => s.completed && isWorking(s) && (s.actualReps ?? 0) > 0;
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function hash(text: string): string {

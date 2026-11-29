@@ -36,6 +36,7 @@ import { formatWeight } from '../utils/units';
 import { buildAthleteGoals } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
+import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, isTimedSet, setWeightKg } from '../engine/sets';
 
 // ============================================================================
 // 1. STRICT OOUX DOMAIN OBJECTS
@@ -375,8 +376,6 @@ export const OOUX_OBJECT_SCHEMAS = {
 // 3. CONTEXT ENVELOPE CONSTRUCTION
 // ============================================================================
 
-const isWorking = (s: WorkoutSet) => !s.isWarmup && s.setType !== 'warmup';
-const isDoneWorking = (s: WorkoutSet) => s.completed && isWorking(s);
 
 function routeFromPlace(place?: CoachPlace): string {
   if (!place) return '/train';
@@ -504,7 +503,7 @@ export function buildContextEnvelope(input: {
     const totalVolumeKg = Math.round(calculateSessionTonnage(w, bwForDay).tonnageKg);
     const heaviest = w.exercises
       .filter((ex) => !isTimedExercise(ex))
-      .flatMap((ex) => ex.sets.filter(isDoneWorking).map((s) => ({ name: ex.name, w: s.actualWeightKg ?? s.targetWeightKg ?? 0, r: s.actualReps ?? s.targetReps ?? 0 })))
+      .flatMap((ex) => ex.sets.filter(isDoneWorking).map((s) => ({ name: ex.name, w: setWeightKg(s), r: s.actualReps ?? s.targetReps ?? 0 })))
       .sort((a, b) => b.w - a.w)[0];
     return {
       id: w.id,
@@ -767,8 +766,8 @@ function analyzeExerciseHistoryAndStalls(
       let topReps = 0;
       let session1rm = 0;
       for (const s of sets) {
-        if (s.actualDurationSeconds || s.targetDurationSeconds) continue;
-        const wt = s.actualWeightKg ?? s.targetWeightKg ?? 0;
+        if (isTimedSet(s)) continue;
+        const wt = setWeightKg(s);
         const reps = s.actualReps ?? s.targetReps ?? 0;
         if (reps === 1 && wt > session1rm) {
           session1rm = wt;

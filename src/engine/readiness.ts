@@ -1,4 +1,5 @@
 import { BiometricLog, ReadinessState, WearableProvider, WorkoutSession } from './types';
+import { isDoneWorkingSet } from './sets';
 
 /** Multi-day rolling window used to separate genuine recovery suppression from single-day wearable noise. */
 export const MULTI_DAY_SUPPRESSION_WINDOW = 5;
@@ -47,7 +48,7 @@ export function evaluateSet1RirConfirmation(activeWorkout?: WorkoutSession | nul
   if (!activeWorkout?.exercises?.length) return { status: 'pending' };
   for (const ex of activeWorkout.exercises) {
     const firstCompletedWorking = ex.sets.find(
-      (s) => s.completed && !s.isWarmup && s.setType !== 'warmup'
+      (s) => isDoneWorkingSet(s)
     );
     if (!firstCompletedWorking) continue;
     const targetRir = firstCompletedWorking.targetRir ?? 2;

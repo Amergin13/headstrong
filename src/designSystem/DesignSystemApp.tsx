@@ -63,6 +63,7 @@ import { ChartTimeline } from '../services/progressSeries';
 import { EndToEndFlowsBoard } from './EndToEndFlowsBoard';
 import { buildShowcaseFixtures } from './showcaseFixtures';
 import { parseDesignTokens, parseWkCssSpecs } from './tokenParser';
+import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 const SECTIONS = [
   { id: 'tokens', label: 'Tokens' },
@@ -586,7 +587,7 @@ export const DesignSystemContent: React.FC<{
           ? {
               ...s,
               completed: !s.completed,
-              actualWeightKg: s.actualWeightKg ?? s.targetWeightKg,
+              actualWeightKg: setWeightKg(s),
               actualReps: s.actualReps ?? s.targetReps,
               actualRir: s.actualRir ?? s.targetRir ?? 2,
             }
@@ -597,8 +598,8 @@ export const DesignSystemContent: React.FC<{
 
   const handleAddSquatSet = (isWarmup = false) => {
     setInteractiveSquat((prev) => {
-      const workingCount = prev.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length;
-      const lastWorking = [...prev.sets].reverse().find((s) => !s.isWarmup);
+      const workingCount = prev.sets.filter((s) => isWorkingSet(s)).length;
+      const lastWorking = [...prev.sets].reverse().find(isWorkingSet);
       return {
         ...prev,
         sets: [

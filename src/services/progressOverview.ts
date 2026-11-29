@@ -22,9 +22,8 @@ import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNum
 import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
 import { localDateString } from '../utils/date';
+import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet } from '../engine/sets';
 
-const done = (s: WorkoutSet) => s.completed && !s.isWarmup && s.setType !== 'warmup' && (s.actualReps ?? 0) > 0;
-const weightOf = (s: WorkoutSet) => s.actualWeightKg ?? s.targetWeightKg ?? 0;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------------------------------------
@@ -69,7 +68,7 @@ export function buildPersonalBests(
     const sessionBw = emaLookup ? emaLookup(w.date, fallbackBw) : fallbackBw;
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
-      const sets = ex.sets.filter((s) => done(s) && !(s.actualDurationSeconds || s.targetDurationSeconds));
+      const sets = ex.sets.filter((s) => done(s) && !(isTimedSet(s)));
       if (!sets.length) continue;
       const isCalisthenic =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
@@ -87,7 +86,7 @@ export function buildPersonalBests(
       entry.sessions += 1;
       entry.exerciseName = ex.name;
       for (const s of sets) {
-        if (s.actualDurationSeconds || s.targetDurationSeconds) continue;
+        if (isTimedSet(s)) continue;
         const kg = weightOf(s);
         const reps = s.actualReps ?? 0;
         const setDate = w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;

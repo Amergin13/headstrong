@@ -23,6 +23,7 @@ import {
 } from './athleteGoals';
 import { findExerciseNamed } from './coachAnswers';
 import { MOVEMENT_NAME } from './movementStandards';
+import { isDoneWorkingSet } from '../engine/sets';
 
 export interface GoalChange {
   /** The goal settings to save; undefined puts the plan's goals back. Absent when nothing changes. */
@@ -222,7 +223,7 @@ export function detectGoalChange(
     lift?.pillar &&
     (mentionsGoal || /\b(level|strength|progress)\b/.test(msg) || /^(follow|focus on|track)\b/.test(msg))
   ) {
-    const logged = workouts.some((w) => w.completed && w.exercises.some((e) => e.pillar === lift.pillar && e.sets.some((s) => s.completed && !s.isWarmup && (s.actualReps ?? 0) > 0)));
+    const logged = workouts.some((w) => w.completed && w.exercises.some((e) => e.pillar === lift.pillar && e.sets.some((s) => isDoneWorkingSet(s) && (s.actualReps ?? 0) > 0)));
     return {
       goalSettings: cleaned({ ...settings, strengthFocus: lift.pillar }),
       changed: true,
