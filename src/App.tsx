@@ -35,12 +35,7 @@ import {
   resolveActiveOverlay,
   updateExerciseProgressionStateDamped,
 } from './engine/continuityEngine';
-import {
-  deleteCustomExerciseFromCatalog,
-  deletePastWorkoutFromHistory,
-  updateCustomExerciseInCatalog,
-  updatePastWorkoutInHistory,
-} from './services/workoutHistoryEdits';
+import { deletePastWorkoutFromHistory, updatePastWorkoutInHistory } from './services/workoutHistoryEdits';
 import { resetFlashLiteConversation } from './services/geminiFlashLite';
 import { resetOnDeviceConversation } from './services/onDeviceModel';
 import { calculateDailyReadiness, currentRecoveryLog } from './engine/readiness';
@@ -1026,24 +1021,6 @@ export const App: React.FC = () => {
     setToast({
       tag: 'Removed',
       message: 'Workout removed from history. Strength trends and streak updated.',
-    });
-  };
-
-  // Handler: Edit a custom exercise definition in the catalog
-  const handleUpdateCustomExercise = (updatedEx: ExerciseDefinition) => {
-    setExercises((prev) => updateCustomExerciseInCatalog(prev, updatedEx));
-    setToast({
-      tag: 'Saved',
-      message: `Updated ${updatedEx.name}.`,
-    });
-  };
-
-  // Handler: Delete a custom exercise definition from the catalog (built-in lifts stay protected)
-  const handleDeleteCustomExercise = (exerciseId: string) => {
-    setExercises((prev) => deleteCustomExerciseFromCatalog(prev, exerciseId));
-    setToast({
-      tag: 'Removed',
-      message: 'Custom exercise deleted. Past logged workouts remain intact.',
     });
   };
 
@@ -2097,8 +2074,6 @@ export const App: React.FC = () => {
             onNotify={(t) => setToast(t)}
             onDeleteCustomPlan={handleDeleteCustomPlan}
             onAddCustomExercise={(newEx) => setExercises((prev) => [...prev, newEx])}
-            onUpdateCustomExercise={handleUpdateCustomExercise}
-            onDeleteCustomExercise={handleDeleteCustomExercise}
             onUpdatePastWorkout={handleUpdatePastWorkout}
             onDeletePastWorkout={handleDeletePastWorkout}
             activities={activities}
@@ -2111,7 +2086,6 @@ export const App: React.FC = () => {
             onOpenCoachIntervention={(prompt) =>
               openCoachWithIntervention(prompt, { tab: 'program' })
             }
-            onOpenCoach={(prompt) => openCoach({ tab: 'program' }, prompt)}
             onAcceptIntervention={handleAcceptIntervention}
             onDismissIntervention={handleDismissIntervention}
             onRemoveProgramOverride={handleRemoveProgramOverride}

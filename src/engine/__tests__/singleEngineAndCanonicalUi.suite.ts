@@ -256,9 +256,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     programPlanSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       programPlanSrc.includes('onSelectExercise={(ex) => setInspectedExerciseId(ex.exerciseId)}') &&
-      programTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
-      programTabSrc.includes('setInspectedExerciseId(ex.id)'),
-    'Program tab routes PastWorkoutModal and Custom exercises to canonical ExerciseDetailModal'
+      !programTabSrc.includes('aria-label="Custom exercises"'),
+    'Program tab routes PastWorkoutModal to the canonical ExerciseDetailModal, with no custom exercises card'
   );
 
   assert(
@@ -315,9 +314,10 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     const src = read(rel);
     return /import\s+\{[^}]*\bpromptOnDeviceModel\b[^}]*\}\s+from\s+['"][^'"]*onDeviceModel['"]/.test(src);
   });
+  const governedSurfaces = [...AI_GUIDELINES_SOURCE_CONTEXT.governedAiSurfaces].sort();
   assert(
-    llmCallingServices.length === 6,
-    `All 6 AI generation surfaces route through canonical promptOnDeviceModel (found ${llmCallingServices.length}: ${llmCallingServices.join(', ')})`
+    [...llmCallingServices].sort().join('|') === governedSurfaces.join('|'),
+    `Every AI generation surface is a governed surface routed through promptOnDeviceModel (governed ${governedSurfaces.length}, found ${llmCallingServices.length}: ${llmCallingServices.join(', ')})`
   );
   for (const rel of llmCallingServices) {
     const src = read(rel);

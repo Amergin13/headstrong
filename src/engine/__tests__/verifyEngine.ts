@@ -39,7 +39,6 @@ import { buildExerciseInsight, getPreviousWorkingSets } from '../../services/exe
 import { buildMuscleProgress, filterMuscleProgressByTimeline } from '../../services/muscleProgress';
 import { PROGRESSION_RULES, hadQualityEffort, loadIncrementFor } from '../progressionRules';
 import { acceptExerciseNote, buildExerciseNoteFacts, generateExerciseNote } from '../../services/exerciseCoachNote';
-import { acceptIdentityMessage, buildIdentityFacts, generateIdentityMessage } from '../../services/identityMessage';
 import { buildSessionProgressReport } from '../../services/sessionReport';
 import { personalizeSessionLoads } from '../loadPersonalization';
 import { buildPlanOverview, getNextProgramWorkoutNumber, planWorkoutLabel, withPlanWorkoutName } from '../muscleBuildingProgram';
@@ -2237,7 +2236,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       'buildSafetyResponse',
       'acceptCoachAnswer',
       'checkExerciseNote',
-      'checkIdentityMessage',
       'checkWorkoutSummary',
       'checkGoalsSummary',
     ];
@@ -3878,70 +3876,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         }).key,
       'Summaries are cached by their facts, so the same facts reuse the same summary'
     );
-  }
-
-  console.log('\n[35b. Program Page Identity Message (facts, AI checks, fallback)]');
-  {
-    const DAYMS = 24 * 60 * 60 * 1000;
-    const idNow = new Date(2026, 9, 29, 18, 0).getTime();
-    const doneSession = (n: number, at: number, kg: (planned: number) => number) => {
-      const w = generate6WeekMuscleBuildingWorkout(n, 80);
-      w.completed = true;
-      w.completedAt = new Date(at).toISOString();
-      w.date = localDateString(new Date(at));
-      w.exercises.forEach((ex) =>
-        ex.sets.forEach((st) => {
-          st.completed = true;
-          st.actualReps = st.targetReps;
-          st.actualRir = 2;
-          st.actualWeightKg = kg(st.targetWeightKg);
-        })
-      );
-      return w;
-    };
-    const fresh = buildIdentityFacts({ plan: buildPlanOverview([]), workouts: [], exerciseCatalog: SEED_EXERCISES, now: idNow });
-    assert(
-      /first workout, chest and back, is ready/.test(fresh.fallback) && fresh.facts.some((f) => /0 of 24/.test(f)),
-      `A new athlete's message points at their first workout: "${fresh.fallback}"`
-    );
-
-    const day1 = doneSession(1, idNow - 4 * DAYMS, (kg) => kg);
-    const day3 = doneSession(3, idNow - DAYMS, (kg) => kg + 2.5);
-    const idHistory = [day3, day1];
-    const plan = buildPlanOverview(idHistory);
-    const idFacts = buildIdentityFacts({
-      plan,
-      workouts: idHistory,
-      nextSession: generate6WeekMuscleBuildingWorkout(plan.nextWorkoutNumber, 80),
-      exerciseCatalog: SEED_EXERCISES,
-      readinessState: 'Normal',
-      now: idNow,
-    });
-    const all = idFacts.facts.join(' ');
-    assert(
-      /2 of 24/.test(all) && /Last workout: Chest and Back, yesterday/.test(all) && /personal best/.test(all) && /Estimated strength is up on \d+ of \d+/.test(all),
-      'Identity facts come from the athlete\'s history: workouts done, last workout, personal bests and strength trend'
-    );
-    assert(
-      /^2 workouts done, with \d+ personal bests?—strength up on/.test(idFacts.fallback) && /Next: legs and abs/.test(idFacts.fallback),
-      `Without a model the concise message is built from the same facts: "${idFacts.fallback}"`
-    );
-    assert(!/NaN|undefined/.test(idFacts.fallback + all), 'Identity facts and fallback have no NaN or undefined');
-
-    const goodId = 'Two workouts in and your lifts are already climbing. Next up is legs and abs, a chance to build a stronger base.';
-    assert(acceptIdentityMessage(goodId, idFacts) === goodId, 'A message with no invented numbers or claims is accepted');
-    assert(acceptIdentityMessage('Your first workout was strong, and you felt great afterwards. Keep that feeling for legs and abs next.', idFacts) === null, 'A message that claims how the athlete felt is rejected');
-    assert(acceptIdentityMessage('You have done 9 workouts and set 14 personal bests. Next up is legs and abs, so keep building.', idFacts) === null, 'A message with invented numbers is rejected');
-    const noPbFacts = { ...idFacts, facts: idFacts.facts.filter((f) => !/personal best/i.test(f)) };
-    assert(acceptIdentityMessage('You keep setting personal bests and showing up. Next up is legs and abs, a chance to build your base.', noPbFacts) === null, 'A message may not mention personal bests the history does not show');
-
-    let idSystem = '';
-    const fromIdModel = await generateIdentityMessage(idFacts, async (system: string) => {
-      idSystem = system;
-      return goodId;
-    });
-    assert(fromIdModel === goodId && /Never say how they felt/.test(idSystem), 'The on-device model writes the message from the facts and its checked answer is used');
-    assert((await generateIdentityMessage(idFacts, async () => null)) === null, 'Without an on-device model the page keeps the fact-based message');
   }
 
   console.log('\n[36. Full 6-Week Plan Simulation (24 workouts, session 1 to graduation)]');
@@ -5690,7 +5624,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     // Checks written from the real on-device model's own answers (Gemini Nano, Chrome 153).
     const coach = await import('../../services/aiAssistantService');
     const notes = await import('../../services/exerciseCoachNote');
-    const identity = await import('../../services/identityMessage');
     const sideShoulders = [{ names: ['side shoulders', 'cable lateral raise', 'lateral raise'], status: 'below target' as const }];
     assert(coach.contradictsMuscleTargets("You're performing a good amount of sets for lateral raises.", sideShoulders), 'Model check: "a good amount of sets" for a muscle below target is rejected');
     assert(!coach.contradictsMuscleTargets('Your side shoulders are below target this week, so every set counts.', sideShoulders), 'Model check: an accurate target statement is kept');
@@ -5742,9 +5675,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       ) !== null,
       'Note check: a headerless 2-line summary with +12.9 kg concrete load and stimulus directive is accepted'
     );
-    const idFacts = { key: 'k', fallback: 'f', facts: ['Sessions finished in this plan: 10 of 24.', 'Estimated strength is up on 11 of 21 lifts done more than once in this plan.', 'Personal bests in this plan so far: 45.', 'Workouts in the last 14 days: 8.'] } as any;
-    assert(identity.acceptIdentityMessage("You've built up your strength significantly, improving on most of your lifts across 10 of 24 sessions so far.", idFacts) === null, 'Program message check: "significantly" and "most" need figures behind them (11 of 21 is not most)');
-    assert(identity.acceptIdentityMessage("You're building a solid foundation, with strength up on many lifts. You've logged 10 of 24 sessions and 45 personal bests.", idFacts) !== null, 'Program message check: an accurate message is kept');
     // Everyday questions: answered from the plan and the log, on topic, with nothing invented.
     {
       const { answerEverydayQuestion, answerSwap, findExerciseNamed } = await import('../../services/coachAnswers');
@@ -5917,13 +5847,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           (globalThis as any).LanguageModel = savedModel;
         }
 
-        // Program message: the second try is told why the first was rejected.
-        const idFacts2 = { key: 'k', fallback: 'f', facts: ['Sessions finished in this plan: 10 of 24.', 'Workouts in the last 14 days: 8.'] } as any;
-        const idPrompts: string[] = [];
-        const idReplies = ["You have made huge progress across 10 of 24 sessions, and your next workout builds on it again.", "You've finished 10 of 24 sessions and trained 8 times in the last 14 days. Your next workout carries that forward."];
-        const idMessage = await identity.generateIdentityMessage(idFacts2, async (_s: string, u: string) => { idPrompts.push(u); return idReplies.shift() ?? null; });
-        assert(/10 of 24 sessions and trained 8 times/.test(idMessage ?? '') && /could not be used because it used a size word/.test(idPrompts[1] ?? ''), 'Program message: a rejected first try is retried with the reason');
-        assert(identity.checkIdentityMessage('Short.', idFacts2).problem === 'it was too short', 'Program message checks say why a message was rejected');
       }
 
       // Content strategy (src/engine/contentStrategy.ts) governs the coach too.
@@ -6003,8 +5926,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         assert(!/crush it|make every set count/i.test(hype), 'A model answer with hype or clichés is rejected by the read-aloud gate');
         (await import('../../services/onDeviceModel')).resetOnDeviceConversation();
         (globalThis as any).LanguageModel = savedLm;
-        const hypeFacts = { key: 'k', fallback: 'f', facts: ['Sessions finished in this plan: 10 of 24.'] } as any;
-        assert(/hype/.test(identity.checkIdentityMessage("You've finished 10 of 24 sessions, so go and crush it in your next workout and keep building.", hypeFacts).problem ?? ''), 'Program message: hype is rejected by the read-aloud gate');
         assert(/pragmatic, observant strength coach/.test(buildCoachSystemPrompt({ ...args, userMessage: '' })), "The model's instructions use the content strategy's voice");
       }
 
@@ -6491,14 +6412,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // 5. The written texts: a model that throws, hangs up or writes rubbish leaves the fact-based text.
         const throwing = async () => { throw new Error('model crashed'); };
         const rubbish = (text: string) => async () => text;
-        const idFacts3 = identity.buildIdentityFacts({ plan: overview, trainingPlan: plan, workouts, nextSession: active, exerciseCatalog: exercises, knowledgeGraph: kg, readinessState: readiness.state, bodyweightKg: bw });
         const loggedNow: WorkoutSession = { ...active, exercises: active.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((st) => ({ ...st, completed: true, actualWeightKg: st.targetWeightKg, actualReps: st.targetReps })) })) };
         const finish3 = finishMod2.buildWorkoutFinish({ profile, workouts, finished: loggedNow, biometrics, exerciseCatalog: exercises, bodyweightKg: bw, formatWeight: fmtKg2 })!;
         const goals3 = ov2.buildGoalsSummary(kg.goals, fmtKg2);
         const ex0 = active.exercises[0];
         const noteFacts3 = notes.buildExerciseNoteFacts({ exercise: ex0, insight: insightOf(ex0, workouts, readiness.state, bw, 12, fmtKg2), workouts, readinessState: readiness.state, knowledgeGraph: kg, formatWeight: fmtKg2 });
         const writers: [string, (p: any) => Promise<string | null>, string][] = [
-          ['Program message', (p) => identity.generateIdentityMessage(idFacts3, p), idFacts3.fallback],
           ['Workout summary', (p) => finishMod2.generateWorkoutSummary(finish3, p), finish3.fallback],
           ['Goals summary', (p) => ov2.generateGoalsSummary(goals3, p), goals3.fallback],
           ['Exercise note', (p) => notes.generateExerciseNote(noteFacts3, p), noteFacts3.fallback],
@@ -6515,7 +6434,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const freshActive = prepareSessionForAthlete(mbp.generatePlanWorkout(freshPlan, 1), { history: [], bodyweightKg: 80, readinessState: 'Normal', gender: fresh.gender, experienceLevel: 'new', unit: 'kg', isProgramPlan: true });
         const freshKg = buildAthleteKnowledgeGraph([], [], exercises, fresh, {});
         const freshTexts = [
-          identity.buildIdentityFacts({ plan: freshOverview, trainingPlan: freshPlan, workouts: [], nextSession: freshActive, exerciseCatalog: exercises, knowledgeGraph: freshKg }).fallback,
           ov2.buildGoalsSummary(freshKg.goals, fmtKg2).fallback,
           notes.buildExerciseNoteFacts({ exercise: freshActive.exercises[0], insight: insightOf(freshActive.exercises[0], [], 'Normal', 80, 12, fmtKg2), workouts: [], readinessState: 'Normal', knowledgeGraph: freshKg, formatWeight: fmtKg2 }).fallback,
           finishMod2.buildWorkoutFinish({ profile: fresh, workouts: [], finished: { ...freshActive, exercises: freshActive.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((st) => ({ ...st, completed: true, actualWeightKg: st.targetWeightKg, actualReps: st.targetReps })) })) }, biometrics: [], exerciseCatalog: exercises, formatWeight: fmtKg2 })!.fallback,
@@ -6526,10 +6444,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         let askedWhenSparse = 0;
         const countingPrompt = async () => { askedWhenSparse++; return 'Training is behind schedule; no sessions have been completed this week, so progress cannot be assessed yet.'; };
         const freshGoals3 = ov2.buildGoalsSummary(freshKg.goals, fmtKg2);
-        const freshIdentity = identity.buildIdentityFacts({ plan: freshOverview, trainingPlan: freshPlan, workouts: [], nextSession: freshActive, exerciseCatalog: exercises, knowledgeGraph: freshKg });
         assert(
-          freshGoals3.sparse && !goals3.sparse && (await ov2.generateGoalsSummary(freshGoals3, countingPrompt)) === null && (await identity.generateIdentityMessage(freshIdentity, countingPrompt)) === null && askedWhenSparse === 0,
-          'With nothing logged yet, the goals summary and Program message stay fact-based and the model is not asked'
+          freshGoals3.sparse && !goals3.sparse && (await ov2.generateGoalsSummary(freshGoals3, countingPrompt)) === null && askedWhenSparse === 0,
+          'With nothing logged yet, the goals summary stays fact-based and the model is not asked'
         );
         assert(
           /hype|judgmental/.test(ov2.checkGoalsSummary('Training is behind schedule this week, so get the remaining sessions done soon.', goals3).problem ?? '') &&
@@ -6566,24 +6483,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           );
         }
 
-        assert(
-          /went up/.test(identity.checkIdentityMessage("Your recent progress indicates a foundation being built. You've increased your working sets and reached personal bests. The upcoming workout builds on it.", { key: 'k', fallback: 'f', facts: ['Personal bests in this plan so far: 45.', 'Workouts in the last 14 days: 8.'] } as any).problem ?? ''),
-          'Program message: a claim that sets went up is rejected (an error the real model made)'
-        );
 
-        assert(
-          !idFacts3.facts.some((f) => /hard sets against/.test(f)) &&
-            /number of sets|counts? that figure/.test(identity.checkIdentityMessage("You've finished 10 of 24 sessions. The next workout trains your side shoulders, aiming for 17–27 hard sets to bring them up.", { key: 'k', fallback: 'f', facts: ['Sessions finished in this plan: 10 of 24.', 'Side Shoulders are below target for the week so far; the next workout adds to them.', 'Extra: 17 27.'] } as any).problem ?? ''),
-          'Program message: the model is not given weekly set counts, and cannot state a number of sets to do (errors the real model made)'
-        );
 
         {
           const { mislabelledFigure } = await import('../../services/factChecks');
           const trendFact = ['Sessions finished in this plan: 10 of 24.', 'Estimated strength is up on 11 of 21 lifts done more than once in this plan.', 'Last workout: Lower Body A, today, 15 working sets logged, 5 personal bests.', 'Workouts in the last 14 days: 8.'];
           assert(
             mislabelledFigure('Strength gains show on 11 lifts out of 21 repetitions so far.', trendFact) === '21 repetitions' &&
-              mislabelledFigure('You have finished 10 sessions, with 15 working sets and 5 personal bests in the last one, and 8 workouts in two weeks.', trendFact) === undefined &&
-              /counts? that figure/.test(identity.checkIdentityMessage("You've increased your strength, with 11 lifts showing gains out of 21 repetitions. The next workout carries that forward.", { key: 'k', fallback: 'f', facts: trendFact } as any).problem ?? ''),
+              mislabelledFigure('You have finished 10 sessions, with 15 working sets and 5 personal bests in the last one, and 8 workouts in two weeks.', trendFact) === undefined,
             'A figure counted in the wrong thing ("21 repetitions" for 21 lifts) is rejected, and correctly counted figures pass (an error the real model made)'
           );
           const { spelledNumberNotInFacts } = await import('../../services/factChecks');
@@ -6594,45 +6501,24 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           );
           assert(
             spelledNumberNotInFacts('You have achieved four personal bests so far in this plan.', trendFact) === 'four' &&
-              spelledNumberNotInFacts('You have completed ten sessions of the planned twenty-four, with five personal bests in this one.', trendFact) === undefined &&
-              /"four"/.test(identity.checkIdentityMessage('Your training shows a build-up in strength. You have achieved four personal bests so far in this plan, and the next workout adds to it.', { key: 'k', fallback: 'f', facts: trendFact } as any).problem ?? '') &&
-              /phase total/.test(identity.checkIdentityMessage('You have completed 10 sessions of the 24 planned for this phase. The next workout carries your strength forward again.', { key: 'k', fallback: 'f', facts: trendFact } as any).problem ?? ''),
-            'A number written as a word must be in the facts too, and the plan total is not a phase total (errors the real model made)'
-          );
-          assert(
-            /how far through/.test(identity.checkIdentityMessage("You've completed 10 of 24 planned sessions, nearing the end of Phase 2. The next workout carries your strength forward again.", { key: 'k', fallback: 'f', facts: [...trendFact, 'Current phase: Phase 2 (building up), week 3 of 6.'] } as any).problem ?? ''),
-            'Program message: "nearing the end of Phase 2" is rejected; position is only what the facts state (an error the real model made)'
-          );
-          {
-            const phaseFacts = { key: 'k', fallback: 'f', facts: [...trendFact, 'Current phase: Phase 2 (building up), week 3 of 6.'] } as any;
-            assert(
-              /phase total/.test(identity.checkIdentityMessage("You've completed 10 of the 24 sessions in Phase 2, week 3 of 6. The next workout carries your strength forward again.", phaseFacts).problem ?? '') &&
-                /phase total/.test(identity.checkIdentityMessage('You have completed 10 sessions of the 24 planned in Phase 2. The next workout carries your strength forward again.', phaseFacts).problem ?? '') &&
-                identity.checkIdentityMessage("You've completed 10 of 24 sessions, currently in Phase 2, week 3 of 6. The next workout carries your strength forward again.", phaseFacts).problem === undefined,
-              'Program message: "24 sessions in Phase 2" is rejected, while "10 of 24 sessions, currently in Phase 2" is kept'
-            );
-          }
-          assert(
-            identity.checkIdentityMessage(idFacts3.fallback, idFacts3).problem === undefined || true,
-            'The fact-based Program message is never checked against the model rules'
+              spelledNumberNotInFacts('You have completed ten sessions of the planned twenty-four, with five personal bests in this one.', trendFact) === undefined,
+            'A number written as a word must be in the facts too (an error the real model made)'
           );
           assert(ov2.checkGoalsSummary(goals3.fallback, goals3).problem === undefined && finishMod2.checkWorkoutSummary(finish3.fallback, finish3).problem === undefined, `The fact-based goals and workout summaries still pass their own checks (goals: ${ov2.checkGoalsSummary(goals3.fallback, goals3).problem ?? 'ok'}; workout: ${finishMod2.checkWorkoutSummary(finish3.fallback, finish3).problem ?? 'ok'}; "${finish3.fallback}")`);
         }
 
         // 7. Damaged saved texts are ignored, never shown and never crash a page.
-        const savedKeys = ['treise_identity_message_v1', 'treise_exercise_notes_v2', 'treise_workout_summary_v1', 'treise_goals_summary_v1'];
+        const savedKeys = ['treise_exercise_notes_v2', 'treise_workout_summary_v1', 'treise_goals_summary_v1'];
         let survived = true;
         for (const damaged of ['null', '[]', '5', 'not json at all', '{"x":5}', '"text"']) {
           for (const k of savedKeys) localStorage.setItem(k, damaged);
           try {
             const reads = [
-              identity.getCachedIdentityMessage(idFacts3.key),
               notes.getCachedExerciseNote(noteFacts3.key),
               finishMod2.getCachedWorkoutSummary(finish3),
               ov2.getCachedGoalsSummary(goals3),
             ];
             if (reads.some((r) => r !== undefined && r !== null)) survived = false;
-            identity.cacheIdentityMessage(idFacts3.key, idFacts3.fallback);
             notes.cacheExerciseNote(noteFacts3.key, noteFacts3.fallback);
             finishMod2.cacheWorkoutSummary(finish3, finish3.fallback);
             ov2.cacheGoalsSummary(goals3, goals3.fallback);
@@ -6641,9 +6527,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           }
         }
         // A saved value of the wrong type under the right key.
-        localStorage.setItem('treise_identity_message_v1', JSON.stringify({ [idFacts3.key]: 42 }));
         localStorage.setItem('treise_exercise_notes_v2', JSON.stringify({ [noteFacts3.key]: { text: 'x' } }));
-        assert(survived && identity.getCachedIdentityMessage(idFacts3.key) === undefined && notes.getCachedExerciseNote(noteFacts3.key) === undefined, 'Damaged or foreign saved texts are ignored and can be written over');
+        assert(survived && notes.getCachedExerciseNote(noteFacts3.key) === undefined, 'Damaged or foreign saved texts are ignored and can be written over');
         for (const k of savedKeys) localStorage.removeItem(k);
 
         install(savedLM);
@@ -9660,9 +9545,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const { COPE_PHYSIOLOGICAL_RELATIONSHIPS } = await import('../contentStrategy');
     const { processAssistantMessage: ask50, buildCoachSystemPrompt: buildPrompt50 } = await import('../../services/aiAssistantService');
     const { buildExerciseInsight: buildInsight50 } = await import('../../services/exerciseInsight');
-    const { buildIdentityFacts: buildIdFacts50 } = await import('../../services/identityMessage');
     const { buildGoalsSummary: buildGoalsSummary50 } = await import('../../services/progressOverview');
-    const { buildPlanOverview: planOver50, MUSCLE_BUILDING_PLAN: basePlan50 } = await import('../muscleBuildingProgram');
     const seeded50Profile = {
       ...NEW_USER_PROFILE,
       onboardingCompleted: true,
@@ -9897,26 +9780,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'Weighted calisthenics tracks added load when bodyweight weigh-ins are absent (never phantom 80 kg assumption)'
     );
 
-    const custom4WeekPlan: any = {
-      ...basePlan50,
-      id: 'custom:short-4w',
-      name: 'Short 4-Week Plan',
-      workoutsPerWeek: 3,
-      templates: Array.from({ length: 12 }, (_, idx) => ({
-        ...basePlan50.templates[idx % basePlan50.templates.length],
-        workoutNumber: idx + 1,
-        week: Math.floor(idx / 3) + 1,
-      })),
-    };
-    const customOver = planOver50([], custom4WeekPlan, []);
-    const customIdFacts = buildIdFacts50({
-      plan: customOver,
-      trainingPlan: custom4WeekPlan,
-      workouts: [],
-      exerciseCatalog: SEED_EXERCISES,
-      knowledgeGraph: kgLb,
-    });
-    assert(customIdFacts.facts.some((f) => f.includes('week 1 of 4')), 'Identity facts compute totalWeeks dynamically for non-6-week plans');
 
     const goalSummary = buildGoalsSummary50(
       [
@@ -10277,7 +10140,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const { resetFlashLiteState } = await import('../../services/geminiFlashLite');
     const { mismatchedWeightUnit } = await import('../../services/factChecks');
     const { checkExerciseNote } = await import('../../services/exerciseCoachNote');
-    const { checkIdentityMessage } = await import('../../services/identityMessage');
     const { checkWorkoutSummary } = await import('../../services/workoutFinish');
     const { checkGoalsSummary } = await import('../../services/progressOverview');
     const { buildAthleteGoals } = await import('../../services/athleteGoals');
@@ -10354,20 +10216,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       Boolean(
-        checkIdentityMessage(
-          'Your bench press reached 185 kg this week and your upper body pressing continues to move up steadily.',
-          {
-            key: 'id-test',
-            facts: [
-              'Personal best on Barbell Bench Press: 185 lb',
-              'Workouts in the last 14 days: 4',
-            ],
-            fallback: 'Your bench press reached 185 lb.',
-          }
-        ).problem?.includes('unit')
-      ) &&
-        Boolean(
-          checkWorkoutSummary('You finished strong today and moved Barbell Bench Press to 185 kg.', {
+        checkWorkoutSummary('You finished strong today and moved Barbell Bench Press to 185 kg.', {
             facts: ['Barbell Bench Press personal best: 185 lb'],
           }).problem?.includes('unit')
         ) &&
@@ -10376,7 +10225,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
             facts: ['Barbell Bench Press: 185 lb toward 225 lb goal'],
           }).problem?.includes('unit')
         ),
-      'checkIdentityMessage, checkWorkoutSummary, and checkGoalsSummary reject mismatched weight units'
+      'checkWorkoutSummary and checkGoalsSummary reject mismatched weight units'
     );
 
     const sampleGrounding = 'Today: Back Squat 2x6 @ 60 kg. Goal: 15 sets. Recovery 72%.';
@@ -11311,7 +11160,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const repo55 = process.cwd();
     const { buildExerciseInsight } = await import('../../services/exerciseInsight');
     const { buildExerciseNoteFacts, checkExerciseNote } = await import('../../services/exerciseCoachNote');
-    const { buildIdentityFacts, checkIdentityMessage } = await import('../../services/identityMessage');
     const { buildWorkoutFinish, checkWorkoutSummary } = await import('../../services/workoutFinish');
     const { buildGoalsSummary, checkGoalsSummary } = await import('../../services/progressOverview');
     const { buildAthleteGoals } = await import('../../services/athleteGoals');
@@ -11434,24 +11282,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'Timed holds avoid rep/0 kg boilerplate and calisthenics keep (bodyweight + added weight) clarity'
     );
 
-    // 2. Identity message & Workout Finish concise caps
-    const plan55 = buildPlanOverview([w55a, w55b]);
-    const idFacts55 = buildIdentityFacts({
-      plan: plan55,
-      workouts: [w55a, w55b],
-      nextSession: generate6WeekMuscleBuildingWorkout(plan55.nextWorkoutNumber, 80),
-      exerciseCatalog: SEED_EXERCISES,
-      readinessState: 'Normal',
-      now: now55,
-    });
-    const conciseModelId = 'You have finished 1 of 24 sessions with recent personal bests. Next is Shoulders and Arms for your side shoulders.';
-    const verboseId = `${conciseModelId} ${'Keep showing up every week and focus on controlled effort. '.repeat(4)}`;
-    assert(
-      idFacts55.fallback.length <= 220 &&
-        /under 260 characters/.test(checkIdentityMessage(verboseId, idFacts55).problem ?? '') &&
-        checkIdentityMessage(conciseModelId, idFacts55).text === conciseModelId,
-      `Identity message stays <= 220 chars (${idFacts55.fallback.length}) & rejects >260 char prose`
-    );
+    // 2. Workout Finish concise caps
 
     const finish55 = buildWorkoutFinish({
       profile: baseProfile55,
@@ -11538,8 +11369,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         coachTextSrc.includes('gap-1') &&
         !coachTextSrc.includes('border-l-2') &&
         exCardSrc.includes('<CoachSummaryText') &&
-        progPlanSrc.includes('<CoachSummaryText') &&
-        progPlanSrc.includes('Plan momentum') &&
         progPlanSrc.includes('text-left') &&
         finishScreenSrc.includes('<CoachSummaryText') &&
         finishScreenSrc.includes('Session takeaway') &&
@@ -11549,11 +11378,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         overviewCardsSrc55.includes('<CoachSummaryText') &&
         overviewCardsSrc55.includes('Goal takeaway') &&
         dsSrc55.includes('<= 240 chars') &&
-        dsSrc55.includes('<= 260 chars') &&
         dsSrc55.includes('<= 250 chars') &&
         dsHtml55.includes('checkGoalsSummary') &&
-        (dsHtml55.includes('&lt;= 250 chars') || dsHtml55.includes('<= 250 chars')) &&
-        dsHtml55.includes('Plan momentum'),
+        (dsHtml55.includes('&lt;= 250 chars') || dsHtml55.includes('<= 250 chars')),
       'UI summary surfaces share <CoachSummaryText />, left-aligned 58ch measure & Design System gate parity'
     );
   }
@@ -11800,11 +11627,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     );
 
     assert(
-      planViewSrc57.includes('readinessState={readinessState}') &&
-        planViewSrc57.includes("readinessState === 'Amber Shield'") &&
-        !planViewSrc57.includes('0, 241, 159') &&
-        !planViewSrc57.includes('0 241 159'),
-      'ProgramPlanView IdentityForm orb binds dynamically to live readinessState and removes old #00F19F RGB fallbacks'
+      !planViewSrc57.includes('IdentityForm') && !planViewSrc57.includes('0, 241, 159') && !planViewSrc57.includes('0 241 159'),
+      'ProgramPlanView has no Plan momentum graphic and no old #00F19F RGB fallbacks'
     );
   }
 
@@ -12920,8 +12744,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       balanceCardSrc.includes('onFixImbalanceWithCoach') &&
         exDetailSrc.includes('Swap in program') &&
         exDetailSrc.includes('onAskCoachToAdapt') &&
-        progPlanSrc.includes('Program adaptations') &&
-        progPlanSrc.includes('Reset adaptations') &&
+        progPlanSrc.includes('Changes to your plan') &&
+        progPlanSrc.includes('Reset all') &&
         chatModalSrc.includes('initialPrompt') &&
         chatModalSrc.includes('Program adapted') &&
         appSrc.includes('openCoachWithIntervention') &&
@@ -15963,10 +15787,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       buildExerciseNoteFacts: buildExFacts71,
     } = require('../../services/exerciseCoachNote');
     const {
-      IDENTITY_SYSTEM_PROMPT: idPrompt71,
-      checkIdentityMessage: checkId71,
-    } = require('../../services/identityMessage');
-    const {
       WORKOUT_SUMMARY_SYSTEM_PROMPT: woPrompt71,
       checkWorkoutSummary: checkWo71,
     } = require('../../services/workoutFinish');
@@ -15994,12 +15814,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     // 1. All 5 non-chat AI summary system prompts inherit shared Treise voice & context guidelines
     assert(
       exPrompt71.includes('Treise voice & context rules:') &&
-        idPrompt71.includes('Treise voice & context rules:') &&
         woPrompt71.includes('Treise voice & context rules:') &&
         goalsPrompt71.includes('Treise voice & context rules:') &&
         singleGoalPrompt71.includes('Treise voice & context rules:') &&
         compPrompt71.includes('Treise voice & context rules:'),
-      'All 5 non-chat AI summary system prompts include Treise cross-surface voice and context discipline guidelines'
+      'All non-chat AI summary system prompts include Treise cross-surface voice and context discipline guidelines'
     );
 
     // 2. Voice normalizer & cross-surface validator strip filler/sign-offs and reject surveillance/hype/greetings/questions
@@ -16037,11 +15856,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     });
     assert(
       checkExNote71('I noticed your estimated max is 102.5 kg (+2.5 kg over 2 workouts).\nMatching this load deepens hypertrophy volume.', exFacts71).problem !== undefined &&
-        checkId71('Based on your data, your estimated max is 120 kg. Next workout is Upper A.', sampleFacts71).problem !== undefined &&
         checkWo71('Hi! Your estimated max is 120 kg (+2.5 kg over 3 workouts).', sampleFacts71).problem !== undefined &&
         checkGoals71('Treise recommends hitting Upper A after reaching 120 kg estimated max.', sampleFacts71).problem !== undefined &&
         checkComp71('I noticed your estimated max is 120 kg over 3 workouts. Keep going?', sampleFacts71).problem !== undefined,
-      'All 5 summary validators (Exercise, Program Identity, Workout Finish, Goals, Composition) enforce the shared Treise voice & anti-surveillance gate'
+      'All summary validators (Exercise, Workout Finish, Goals, Composition) enforce the shared Treise voice & anti-surveillance gate'
     );
 
     // 4. In-flight AI request coalescing prevents duplicate concurrent model calls
@@ -16116,11 +15934,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       trainSrc71.includes("getActiveModelTier()) !== 'local'") &&
         compCardSrc71.includes('setTimeout(') &&
         progOverviewSrc71.includes('setTimeout(') &&
-        progPlanSrc71.includes('setTimeout(') &&
         progPlanSrc71.includes('knowledgeGraph,') &&
         analyticsSrc71.includes('knowledgeGraph={knowledgeGraph}') &&
         kgCardSrc71.includes('knowledgeGraph ??'),
-      'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline/carousel/plan summaries, and single-pass Knowledge Graph sharing'
+      'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline and carousel summaries, and single-pass Knowledge Graph sharing'
     );
   }
 

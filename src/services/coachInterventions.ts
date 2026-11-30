@@ -304,7 +304,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       priority: 'high',
       surface: 'program',
       badgeLabel: 'You asked to avoid',
-      title: `Swap ${def.name} across ${plan.name}`,
+      title: `Swap ${def.name} in your plan`,
       rationale: `You asked to avoid ${def.name} (${edge.reason}). ${replacement.name} trains the same ${plainMuscleName(def.primaryMuscle)}; I can't say what is safe for an injury, so follow your doctor's or physiotherapist's guidance.`,
       ctaLabel: `Swap ${def.name} in program`,
       coachPrompt: `Swap ${def.name} for ${replacement.name} across my whole program because of ${edge.reason.toLowerCase()}`,
@@ -554,7 +554,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       priority: 'medium',
       surface: 'exercise',
       badgeLabel: 'Plateau',
-      title: `Refresh stalled ${def.name} across ${plan.name}`,
+      title: `Refresh stalled ${def.name}`,
       rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} for the rest of the plan gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
       ctaLabel: `Rotate ${def.name} in program`,
       coachPrompt: `Swap stalled ${def.name} for ${freshVariation.name} across my whole program`,
@@ -612,7 +612,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
             priority: 'medium',
             surface: 'program',
             badgeLabel: 'Weekly volume',
-            title: `Add ${label.toLowerCase()} sets across ${plan.name}`,
+            title: `Add ${label.toLowerCase()} sets`,
             rationale:
               lowMuscle.plannedSets !== undefined
                 ? `Your plan gives ${lowMuscle.displayName.toLowerCase()} ${lowMuscle.plannedSets} hard sets this week; the usual range at your experience is ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]}. Adding a set per session raises it.`

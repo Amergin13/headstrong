@@ -193,17 +193,6 @@ const AI_SURFACE_QUALITY_GATES = [
     retryAndFallback: '1 retry with failure reason -> concise buildExerciseInsight fallback',
   },
   {
-    surface: 'Program Identity Message',
-    source: 'src/services/identityMessage.ts',
-    validator: 'checkIdentityMessage',
-    checks: [
-      '2–3 crisp left-aligned sentences (<= 260 chars) inside wk-card with Plan momentum eyebrow',
-      'Blocks ungrounded digits/%, feeling claims, and invented phase-completion estimates',
-      'Guards plan-vs-phase totals, "most" (requires share > 0.5), and "consistent" (>= 6 recent sessions)',
-    ],
-    retryAndFallback: '1 retry + persistent negative reject cache (treise_ai_rejected_v1) -> deterministic fallback',
-  },
-  {
     surface: 'Workout Finish Summary',
     source: 'src/services/workoutFinish.ts',
     validator: 'checkWorkoutSummary',

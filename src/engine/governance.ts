@@ -547,6 +547,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/engine/contentStrategy.ts', 'src/services/coachPersonalization.ts'],
     additiveRule: 'Extend EXERCISE_BRIEF_BLUEPRINT, runReadAloudQaGate, buildSummaryVoiceGuidelines, and checkSummaryVoiceGuidelines additively; never create parallel or replacement AI guideline modules.',
+    // The Program page's Plan momentum message and its sphere graphic were removed (they repeated This week).
+    retiredSymbols: ['buildIdentityFacts', 'generateIdentityMessage', 'checkIdentityMessage', 'acceptIdentityMessage', 'IDENTITY_SYSTEM_PROMPT', 'IdentityForm'],
   },
   {
     id: 'canon-ai-context-and-runtime',
@@ -566,7 +568,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Exercise 2-Line Brief (Line 1 Progress, Line 2 Action, One-Off Swap Copy)',
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/services/exerciseInsight.ts', 'src/services/exerciseCoachNote.ts'],
-    additiveRule: 'All exercise Line 1, Line 2, and swap brief builders live once in exerciseInsight.ts (buildGoalDrivenLine1, buildGoalDrivenLine2, buildSwappedExerciseCopy) and are reused by exerciseCoachNote.ts and workoutFinish.ts.',
+    additiveRule: 'All exercise Line 1, Line 2, and swap brief builders live once in exerciseInsight.ts (buildGoalDrivenLine1, buildGoalDrivenLine2, buildSwappedExerciseCopy) and are reused by exerciseCoachNote.ts and workoutFinish.ts. What a set is for (grow, keep muscle while losing fat, build strength) comes only from setIntent / setIntentPhrase.',
+    retiredSymbols: ['goalHypertrophyOutcome', 'goalGrowthNoun'],
   },
   {
     id: 'canon-exercise-detail-modal',
@@ -743,7 +746,6 @@ export const AI_GUIDELINES_SOURCE_CONTEXT = {
   ],
   governedAiSurfaces: [
     'src/services/exerciseCoachNote.ts',
-    'src/services/identityMessage.ts',
     'src/services/workoutFinish.ts',
     'src/services/progressOverview.ts',
     'src/services/compositionOverview.ts',

@@ -23,6 +23,8 @@ import {
   buildGoalDrivenLine2,
   buildSwappedExerciseCopy,
   ExerciseInsight,
+  setIntent,
+  setIntentPhrase,
   getExerciseRepRangeLabel,
   resolveSwapCalibrationMode,
 } from './exerciseInsight';
@@ -88,6 +90,9 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
   if (input.goalPhase) {
     facts.push(`Athlete goal: ${GOAL_DISPLAY_NAME[input.goalPhase]}.`);
   }
+  // What the sets are for (grow, keep muscle while losing fat, or build strength), so the note states
+  // the same intent as the card.
+  facts.push(`Today's sets are for: ${setIntentPhrase(setIntent(input.goalPhase, exercise.maxReps), muscle).replace(/^to /, '')}.`);
 
   // History on this exact exercise.
   const completedSessions = workouts

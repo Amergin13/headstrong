@@ -86,20 +86,27 @@ export interface AnchorLiftProgress {
 }
 
 /**
- * What today's sets are for, in a few plain words, by goal (e.g. "to grow your chest",
- * "to keep your chest muscle", "to keep your chest strong"). Said once per card, at the end.
+ * What a set is for. Every set does one of three things, matched to the athlete's goal:
+ * - grow: build muscle (Build Muscle).
+ * - keep: hold on to muscle while losing fat (Lose Fat).
+ * - strength: get stronger (Stay Lean, and heavy sets of 6 reps or fewer on Build Muscle).
  */
-export function goalHypertrophyOutcome(goalPhase: GoalPhase | undefined, muscle?: string): string {
-  if (goalPhase === 'Cut / Recomp') return muscle ? `to keep your ${muscle} muscle` : 'to keep your muscle';
-  if (goalPhase === 'Maingain') return muscle ? `to keep your ${muscle} strong` : 'to stay strong';
-  return muscle ? `to grow your ${muscle}` : 'to build muscle';
+export type SetIntent = 'grow' | 'keep' | 'strength';
+
+/** Heavy sets at or under this many reps build strength more than size. */
+export const STRENGTH_SET_MAX_REPS = 6;
+
+export function setIntent(goalPhase: GoalPhase | undefined, maxReps = 0): SetIntent {
+  if (goalPhase === 'Cut / Recomp') return 'keep';
+  if (goalPhase === 'Maingain') return 'strength';
+  return maxReps > 0 && maxReps <= STRENGTH_SET_MAX_REPS ? 'strength' : 'grow';
 }
 
-/** Short goal-aligned noun phrase for Line 2 (e.g. "muscle growth", "muscle retention", "lean muscle"). */
-export function goalGrowthNoun(goalPhase: GoalPhase | undefined): string {
-  if (goalPhase === 'Cut / Recomp') return 'muscle retention';
-  if (goalPhase === 'Maingain') return 'lean muscle';
-  return 'muscle growth';
+/** The set's intent in a few plain words, said once at the end of the card's second line. */
+export function setIntentPhrase(intent: SetIntent, muscle?: string): string {
+  if (intent === 'keep') return muscle ? `to keep muscle on your ${muscle} while you lose fat` : 'to keep your muscle while you lose fat';
+  if (intent === 'strength') return muscle ? `to build strength in your ${muscle}` : 'to get stronger';
+  return muscle ? `to grow your ${muscle}` : 'to build muscle';
 }
 
 export type SwapCalibrationMode =
@@ -146,7 +153,7 @@ export function buildSwappedExerciseCopy(params: {
   } = params;
   const muscle = muscleLabel ? muscleLabel.toLowerCase() : undefined;
   const setupCue = cleanLeverageSetupCue(setupLabel);
-  const outcome = goalHypertrophyOutcome(goalPhase, muscle);
+  const outcome = setIntentPhrase(setIntent(goalPhase), muscle);
   void pillar; // kept in the signature for callers; plain copy no longer names the pattern
 
   // Plain, consistent swap copy: what it replaces, the estimated max there, and what to do today.
@@ -331,7 +338,7 @@ export function buildGoalDrivenLine2(params: {
   // One plain sentence: what to do today, the rep range in brackets, and what it is for (said once).
   const muscle = muscleLabel ? muscleLabel.toLowerCase() : undefined;
   const reps = repRange ? ` (${repRange})` : '';
-  const outcome = goalHypertrophyOutcome(goalPhase, muscle);
+  const outcome = setIntentPhrase(setIntent(goalPhase, maxReps), muscle);
   const say = (line: string) => ({ line2: line, factLine2: line });
 
   if (readinessState === 'Amber Shield') {
@@ -364,7 +371,11 @@ export function buildGoalDrivenLine2(params: {
   if (plannedTop > prevTop + 0.01) {
     const fewerReps = plannedReps > 0 && prevReps > 0 && plannedReps < prevReps;
     const strengthShift = (maxReps > 0 && maxReps <= 6) || (lastMaxReps > 0 && maxReps > 0 && maxReps < lastMaxReps);
-    if (fewerReps && strengthShift) return say(`Heavier for fewer reps${reps} to build strength${muscle ? ` in your ${muscle}` : ''}.`);
+    // Heavier for fewer reps in a lower range (the heavier week, or a strength range) builds strength,
+    // except while losing fat, where it keeps muscle.
+    if (fewerReps && strengthShift) {
+      return say(`Heavier for fewer reps${reps} ${setIntentPhrase(goalPhase === 'Cut / Recomp' ? 'keep' : 'strength', muscle)}.`);
+    }
     if (fewerReps) return say(`Heavier for fewer reps${reps} ${outcome}.`);
     return say(`More weight today${reps} ${outcome}.`);
   }

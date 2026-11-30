@@ -8,8 +8,8 @@
  *    Amber Shield, and gym re-entry) clearly explain what is replaced and how target-muscle
  *    growth and saved progression stay intact — never opaque idioms like "standing in for"
  *    or "covering <exercise>".
- * 2. Runtime validators across ALL 6 AI surfaces (Exercise Brief, Program Identity, Workout
- *    Finish, Progress Goals, Body Composition, and AI Coach Chat) reject vague swap idioms,
+ * 2. Runtime validators across all 5 AI surfaces (Exercise Brief, Workout Finish, Progress
+ *    Goals, Body Composition, and AI Coach Chat) reject vague swap idioms,
  *    internal engineering jargon, drifted terminology, surveillance phrasing, and third-person
  *    brand references — and feed actionable retry reasons back to the model.
  * 3. Every deterministic fallback across all 5 non-chat summary surfaces + Continuity Engine
@@ -31,7 +31,7 @@ import { buildAthleteKnowledgeGraph } from '../knowledgeGraph';
 import { buildPlanOverview, generate6WeekMuscleBuildingWorkout } from '../muscleBuildingProgram';
 import { BiometricLog, ContinuityRationaleKind, ExerciseSession, UserProfile, WorkoutSession } from '../types';
 import { NEW_USER_PROFILE, SEED_EXERCISES } from '../../services/seedData';
-import { buildExerciseInsight } from '../../services/exerciseInsight';
+import { buildExerciseInsight, setIntent, setIntentPhrase } from '../../services/exerciseInsight';
 import {
   acceptExerciseNote,
   buildExerciseNoteFacts,
@@ -39,7 +39,6 @@ import {
   EXERCISE_NOTE_SYSTEM_PROMPT,
   generateExerciseNote,
 } from '../../services/exerciseCoachNote';
-import { buildIdentityFacts, checkIdentityMessage } from '../../services/identityMessage';
 import { buildWorkoutFinish, checkWorkoutSummary } from '../../services/workoutFinish';
 import {
   buildGoalCardSummaries,
@@ -353,12 +352,28 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   assert(
     sameWtBulk.lines[0] === 'Your estimated max is up 19 kg over 2 sessions, to 114 kg.' &&
       sameWtBulk.lines[1] === 'Same weight as last time (8–12 reps) to grow your chest.' &&
-      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep your chest muscle.' &&
-      sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to keep your chest strong.' &&
+      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep muscle on your chest while you lose fat.' &&
+      sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to build strength in your chest.' &&
       sameWtBulk.summary === sameWtFacts.fallback &&
       checkExerciseNote(sameWtFacts.fallback, sameWtFacts).problem === undefined &&
       runRotContentAudit([{ exerciseName: todaySameWtBench.name, summary: sameWtBulk.summary }]).passed,
     `Codified Scenario A (same weight for 8–12 reps across Bulk/Cut/Recomp) passes end-to-end ("${sameWtBulk.summary.replace(/\n/g, ' / ')}")`
+  );
+
+  // Every set says what it is for, matched to the goal: grow (Build Muscle), keep muscle while losing
+  // fat (Lose Fat) or get stronger (Stay Lean, and heavy sets of 6 or fewer reps on Build Muscle).
+  assert(
+    setIntent('Lean Bulk', 12) === 'grow' &&
+      setIntent('Lean Bulk', 6) === 'strength' &&
+      setIntent('Cut / Recomp', 5) === 'keep' &&
+      setIntent('Maingain', 12) === 'strength' &&
+      ['Chest', 'Side shoulders', 'Hamstrings', 'Back'].every((m) =>
+        (['grow', 'keep', 'strength'] as const).every((i) => {
+          const phrase = setIntentPhrase(i, m.toLowerCase());
+          return /^to (grow your|keep muscle on your|build strength in your) [a-z ]+( while you lose fat)?$/.test(phrase) && !/\b\w+s muscle\b/.test(phrase);
+        })
+      ),
+    'Each set states one intent matched to the goal: grow, keep muscle while losing fat, or build strength'
   );
 
   // Scenario B: Increasing weight with fewer reps (5–8 strength range) -> builds overall strength
@@ -501,18 +516,17 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     'generateExerciseNote retries once with explicit swap-clarity feedback and accepts compliant output'
   );
 
-  // Check remaining 4 non-chat summary validators reject internal jargon & vague swap phrasing too
+  // Check the remaining non-chat summary validators reject internal jargon & vague swap phrasing too
   const genericFacts = {
     key: 'test-79',
     fallback: 'Estimated max is 100 kg across 3 sessions. Next is Upper Body A.',
     facts: ['Estimated max is 100 kg across 3 sessions. Next is Upper Body A.'],
   };
   assert(
-    checkIdentityMessage('Your knowledge graph shows 100 kg estimated max across 3 sessions. Next is Upper Body A.', genericFacts).problem !== undefined &&
-      checkWorkoutSummary('Flat Dumbbell Press was covering Barbell Bench Press at 100 kg across 3 sessions.', genericFacts).problem !== undefined &&
+    checkWorkoutSummary('Flat Dumbbell Press was covering Barbell Bench Press at 100 kg across 3 sessions.', genericFacts).problem !== undefined &&
       checkGoalsSummary('Your anchor-lift strength reached 100 kg across 3 sessions; keep repeating Upper Body A.', genericFacts).problem !== undefined &&
       checkCompositionInsight('Weight and anchor-lift strength held steady at 100 kg across 3 sessions.\nTrack fasted morning weigh-ins.', genericFacts).problem !== undefined,
-    'Program Identity, Workout Finish, Progress Goals, and Body Composition validators all enforce the hardened voice/jargon gate'
+    'Workout Finish, Progress Goals, and Body Composition validators all enforce the hardened voice/jargon gate'
   );
 
   // -------------------------------------------------------------------------
@@ -561,15 +575,6 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   // -------------------------------------------------------------------------
   const planOverview = buildPlanOverview(workouts);
   const nextSession = generate6WeekMuscleBuildingWorkout(planOverview.nextWorkoutNumber, 81.4);
-  const idFacts = buildIdentityFacts({
-    plan: planOverview,
-    workouts,
-    nextSession,
-    exerciseCatalog: SEED_EXERCISES,
-    knowledgeGraph: kg,
-    readinessState: 'Normal',
-    now,
-  });
   const finish = buildWorkoutFinish({
     finished: prevDbBenchWorkout2,
     workouts: [prevDbBenchWorkout],
@@ -594,7 +599,6 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   });
 
   const allFallbacks: { name: string; text: string }[] = [
-    { name: 'Program Identity', text: idFacts.fallback },
     ...(finish ? [{ name: 'Workout Finish', text: finish.fallback }] : []),
     { name: 'Goals Overview', text: goalsSummary.fallback },
     ...goalCards.map((c) => ({ name: `Goal Card (${c.goalId})`, text: c.fallback })),

@@ -729,14 +729,13 @@ export function buildPersonalizationContractPrompt(params: {
 
 export type AiSummarySurface =
   | 'exercise_brief'
-  | 'program_identity'
   | 'workout_summary'
   | 'goals_summary'
   | 'composition_insight';
 
 /**
  * Compact, token-economical Treise AI guidelines shared across every non-chat summary surface
- * (exercise briefs, program identity, workout finish, goals carousel, and body composition).
+ * (exercise briefs, workout finish, goals carousel, and body composition).
  * Enforces the same Voice/Tone/Persona, Personalisation & Context discipline, and Conversational
  * Moments rules used in chat without inflating prompt tokens.
  */
@@ -744,7 +743,6 @@ export function buildSummaryVoiceGuidelines(surface: AiSummarySurface): string {
   const surfaceContext: Record<AiSummarySurface, string> = {
     exercise_brief:
       'Surface: gym-floor exercise card — Line 1 states overall progress against goals with concrete figures (or pattern strength on a one-off swap); Line 2 states what today’s load/rep range does to move the athlete’s goal forward (never bare label dumps, "standing in for", or "covering").',
-    program_identity: 'Surface: plan overview — calm, grounded identity reinforcement tied to concrete logged progress.',
     workout_summary: 'Surface: post-workout recap — earned, understated milestone tone with zero hype.',
     goals_summary: 'Surface: Progress goal card — concise standing plus one concrete next step.',
     composition_insight: 'Surface: body composition card — neutral, non-judgmental interpretation plus one clear focus.',

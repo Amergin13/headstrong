@@ -82,7 +82,7 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 - Transport: on-device Gemini Nano when Chrome exposes it, else the stateless `/api/coach/generate` proxy, else deterministic answers (`src/services/coachAnswers.ts`). Offline answers must keep working.
 - The cloud prompt never carries the athlete's name, email, age, or own-words notes and memories; body composition and recovery vitals go only when asked. It must fit `COACH_SYSTEM_PROMPT_MAX_CHARS`.
 - All plan, workout, profile, goal and logging changes run through deterministic tools in `src/services/coachTools.ts`, with confirmation for destructive actions and 1-tap undo.
-- Six governed AI surfaces: `exerciseCoachNote.ts`, `identityMessage.ts`, `workoutFinish.ts`, `progressOverview.ts`, `compositionOverview.ts`, `aiAssistantService.ts`.
+- Five governed AI surfaces: `exerciseCoachNote.ts`, `workoutFinish.ts`, `progressOverview.ts`, `compositionOverview.ts`, `aiAssistantService.ts`.
 
 ## 3. App structure
 

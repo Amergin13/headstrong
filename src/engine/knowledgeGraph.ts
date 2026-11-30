@@ -1358,7 +1358,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Restrict tool calling to four declared tools (reset_program, swap_exercise, adjust_workout_volume, save_athlete_memory); read-only questions (?) must never execute unprompted mutations.',
         'Safety circuit-breaker (buildSafetyResponse) intercepts urgent medical or sharp joint pain before any model inference or tool execution runs.',
         'Route every remote or local sync outcome through enforceMutationTruthfulness so failed saves never claim success.',
-        'Pass all 5 AI-written surfaces (Coach Chat, Exercise 2-Line Brief, Program Identity Message, Workout Finish Summary, Progress Goals Summary) through runReadAloudQaGate and surface fact checkers with at most one corrective retry before deterministic fallback.',
+        'Pass every AI-written surface (Coach Chat, Exercise 2-Line Brief, Workout Finish Summary, Progress Goals Summary, Body Composition Insight) through runReadAloudQaGate and surface fact checkers with at most one corrective retry before deterministic fallback.',
       ],
       variants: {
         chatGrounding: 'acceptCoachAnswer + contradictsRecovery + misnamesEquipment + changesPlanWeight + contradictsMuscleTargets + genericRepTarget',
