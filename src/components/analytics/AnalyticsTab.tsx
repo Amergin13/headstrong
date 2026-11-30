@@ -48,7 +48,7 @@ import {
 import { weightPace } from '../../services/progressSeries';
 import { parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
+import { DetailHeader, GoalsHero, OverviewCard, RADAR_SHORT_NAME, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard } from './CompositionCard';
 import { GoalDetailScreen } from './GoalDetailScreen';
@@ -127,7 +127,7 @@ interface AnalyticsTabProps {
 type CompositionView = 'weight' | 'measurements';
 
 const DETAIL_TITLE: Record<ProgressDetail, string> = {
-  bests: 'Trophy case',
+  bests: 'Personal bests',
   lifetime: 'Lifetime stats',
   recent: 'Recent stats',
   steps: 'Steps',
@@ -135,7 +135,7 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
   weight: 'Body weight',
   measurements: 'Measurements',
   insights: 'Training insights',
-  standards: 'Strength standards',
+  standards: 'Strength levels',
   goals: 'Change goals',
   widgets: 'Customize widgets',
 };
@@ -329,11 +329,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     const overview = buildPlanOverview(workouts, resolveActivePlan(profile), activities, profile.planCycleStarts, profile.planStartWorkouts);
     return overview.calibrating && overview.activeWeek === 1;
   }, [profile, workouts, activities]);
-  // Strength across the main lifts since the first week with data (same series as the goal chart).
-  const strengthChangePct =
-    strengthIndex.length >= 2 && strengthIndex[0].value > 0
-      ? Math.round((strengthIndex[strengthIndex.length - 1].value / strengthIndex[0].value - 1) * 100)
-      : null;
   // The first balance finding (pulling vs pushing, a level gap, or a left/right difference), if any.
   const balanceNote =
     movementStandards.imbalances[0]?.message ??
@@ -344,14 +339,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const strengthSummary = useMemo(
     () =>
       buildStrengthSummary({
-        strengthIndex,
         levels: hasBodyweight ? movementStandards.levels : [],
         personalBests,
         balanceNote,
-        formatDate: shortDate,
         formatWeight: (kg) => units.formatPrecise(kg),
       }),
-    [strengthIndex, hasBodyweight, movementStandards, personalBests, balanceNote, units]
+    [hasBodyweight, movementStandards, personalBests, balanceNote, units]
   );
   const strengthInsight = useGoalSummaryText(strengthSummary, !calibrating && hasWidget('strength-standards'));
 
@@ -1170,29 +1163,39 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={() => setDetail('standards')}>
             {calibrating && (
               <p className="wk-body mt-2 max-w-prose">
-                Calibration week: you are finding your starting weights. Your strength trend and your level on each lift start from what you log this week.
+                Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
               </p>
             )}
-            {!calibrating && strengthChangePct !== null && (
-              <div className="flex items-end justify-between gap-3 mt-3">
-                <div className="min-w-0">
-                  <p className="wk-display tabular-nums">
-                    {strengthChangePct > 0 ? '+' : ''}
-                    {strengthChangePct}%
-                  </p>
-                  <p className="wk-caption mt-1">Main lifts since {shortDate(strengthIndex[0].date)}</p>
-                </div>
-                <Sparkline
-                  points={strengthIndex}
-                  positiveProgress={strengthChangePct > 0}
-                  label={`Strength across your main lifts, ${strengthChangePct > 0 ? 'up' : strengthChangePct < 0 ? 'down' : 'level'} ${Math.abs(strengthChangePct)}% since ${shortDate(strengthIndex[0].date)}`}
-                />
-              </div>
-            )}
+            {/* Your level on each main lift: the chart's shape, then each lift's level and how far it has moved. */}
             {calibrating ? null : hasBodyweight && movementStandards.levels.some((l) => l.logged && l.source !== 'none') ? (
-              <div className="flex justify-center mt-3">
-                <StandardsRadar report={movementStandards} />
-              </div>
+              <>
+                <div className="flex justify-center mt-3">
+                  <StandardsRadar report={movementStandards} />
+                </div>
+                <ul className="flex flex-col mt-2" aria-label="Your level on each main lift">
+                  {movementStandards.levels
+                    .filter((l) => l.source !== 'none')
+                    .map((l, i) => (
+                      <li
+                        key={l.pillar}
+                        className={`flex items-baseline justify-between gap-3 py-2 ${i > 0 ? 'border-t' : ''}`}
+                        style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}
+                      >
+                        <span className="wk-subhead">{RADAR_SHORT_NAME[l.pillar] ?? l.name}</span>
+                        <span className="text-right min-w-0">
+                          <span className="wk-meta-title block" style={{ color: l.logged ? 'var(--color-text-primary)' : undefined }}>
+                            {l.logged && l.tier ? `${l.tier} ${l.subDivision}` : 'Not logged yet'}
+                          </span>
+                          {l.firstLevel && (
+                            <span className="wk-caption block" style={{ color: 'var(--color-status-positive)' }}>
+                              Up from {l.firstLevel}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </>
             ) : (
               <p className="wk-body mt-3 max-w-prose">
                 {hasBodyweight

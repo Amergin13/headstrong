@@ -112,6 +112,15 @@ export interface MovementStandardsReport {
   sideDifferences: SideDifference[];
 }
 
+/** Short names for the main lifts, used by the levels chart, the level list and the strength insight. */
+export const LIFT_SHORT_NAME: Record<string, string> = {
+  Squat: 'Squat',
+  Hinge: 'Deadlift',
+  'Horizontal Push': 'Bench',
+  'Vertical Push': 'Press',
+  'Vertical Pull': 'Chin-up',
+};
+
 export const SYMMETRY_FLAG_PCT = 90;
 
 export { isUnilateralExercise };

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, Minus } from 'lucide-react';
-import { MovementStandardsReport } from '../../services/movementStandards';
+import { MovementStandardsReport, LIFT_SHORT_NAME } from '../../services/movementStandards';
 import {
   GoalRing,
   GoalsSummary,
@@ -459,13 +459,8 @@ export const Sparkline: React.FC<{
   );
 };
 
-const RADAR_SHORT_NAME: Record<string, string> = {
-  Squat: 'Squat',
-  Hinge: 'Deadlift',
-  'Horizontal Push': 'Bench',
-  'Vertical Push': 'Press',
-  'Vertical Pull': 'Chin-up',
-};
+/** Short lift names (movementStandards.ts LIFT_SHORT_NAME). */
+export const RADAR_SHORT_NAME = LIFT_SHORT_NAME;
 
 export const StandardsRadar: React.FC<{
   report: MovementStandardsReport;

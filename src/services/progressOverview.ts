@@ -21,7 +21,7 @@ import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiG
 import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
-import type { MovementLevel } from './movementStandards';
+import { LIFT_SHORT_NAME, type MovementLevel } from './movementStandards';
 import { localDateString } from '../utils/date';
 import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet, isStrengthSet } from '../engine/sets';
 
@@ -681,7 +681,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
 
 export const STRENGTH_SUMMARY_SYSTEM_PROMPT =
   "You are the pragmatic, observant strength coach in the athlete's pocket. In two concise sentences (under 200 characters total), speak as \"you\" " +
-  'using only the facts: first, how the main lifts are moving and any new personal bests; second, the single clearest next step (the balance gap if there is one, otherwise the lift closest to its next level). ' +
+  'using only the facts: first, how the levels on the main lifts have moved and any new personal bests; second, the single clearest next step (the balance gap if there is one, otherwise the lift closest to its next level). ' +
   'No hype, greetings, lists, or technical jargon. Never praise, judge, or say how the athlete felt. Do not use any number that is not in the facts. ' +
   buildSummaryVoiceGuidelines('strength_summary');
 
@@ -689,27 +689,26 @@ export const STRENGTH_SUMMARY_SYSTEM_PROMPT =
 export const STRENGTH_RECENT_PB_DAYS = 30;
 
 export function buildStrengthSummary(input: {
-  /** Main-lift strength index by week (strengthTrend.ts strengthIndexSeries), oldest first. */
-  strengthIndex: { date: string; value: number }[];
+  /** Each main lift's level (movementStandards.ts); `firstLevel` is set when it has moved since first logged. */
   levels: MovementLevel[];
   personalBests: PersonalBest[];
   /** The first balance finding (pulling vs pushing, a level gap, or left/right), as shown on the card. */
   balanceNote?: string;
-  formatDate: (isoDate: string) => string;
   formatWeight: (kg: number) => string;
   today?: string;
 }): GoalsSummary {
-  const { strengthIndex, levels, personalBests, balanceNote, formatDate, formatWeight } = input;
+  const { levels, personalBests, balanceNote, formatWeight } = input;
   const today = input.today ?? localDateString();
   const facts: string[] = [];
 
-  const first = strengthIndex[0];
-  const last = strengthIndex[strengthIndex.length - 1];
-  const pct = strengthIndex.length >= 2 && first.value > 0 ? Math.round((last.value / first.value - 1) * 100) : null;
-  const since = first ? formatDate(first.date) : '';
-  if (pct !== null) {
-    facts.push(`Main-lift strength since ${since}: ${pct > 0 ? `up ${pct}%` : pct < 0 ? `down ${Math.abs(pct)}%` : 'level'}.`);
+  // Each main lift's level, and how far it has moved since it was first logged (the card's list).
+  const logged = levels.filter((l) => l.logged && l.tier);
+  for (const l of logged) {
+    facts.push(
+      `${LIFT_SHORT_NAME[l.pillar] ?? l.name}: ${l.tier} ${l.subDivision}${l.firstLevel ? `, up from ${l.firstLevel} when you started` : ''}${l.next ? `; next level ${l.next}` : ''}.`
+    );
   }
+  const movedUp = logged.filter((l) => l.firstLevel);
 
   const cutoff = new Date(`${today}T12:00:00`);
   cutoff.setDate(cutoff.getDate() - STRENGTH_RECENT_PB_DAYS);
@@ -720,34 +719,31 @@ export function buildStrengthSummary(input: {
     const set = top.isBodyweight ? `${top.reps} reps` : `${formatWeight(top.weightKg)} × ${top.reps}`;
     facts.push(`New personal bests in the last ${STRENGTH_RECENT_PB_DAYS} days: ${recentPbs.length} (latest: ${top.exerciseName}, ${set}).`);
   }
-
-  const logged = levels.filter((l) => l.logged && l.tier);
-  for (const l of logged) {
-    facts.push(`${l.name}: ${l.tier} ${l.subDivision}${l.next ? `, next level ${l.next}` : ''}.`);
-  }
   // The lift closest to its next level (furthest through its current sub-level).
   const closest = logged
     .filter((l) => l.next && typeof l.progress === 'number')
     .sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0))[0];
   if (balanceNote) facts.push(`Balance: ${balanceNote}`);
 
-  const sparse = pct === null && recentPbs.length === 0 && logged.length === 0;
+  const sparse = logged.length === 0 && recentPbs.length === 0;
+  const pbClause =
+    recentPbs.length > 0 ? `${recentPbs.length} new personal best${recentPbs.length === 1 ? '' : 's'} in the last ${STRENGTH_RECENT_PB_DAYS} days` : '';
+  const liftWord = (n: number) =>
+    n === logged.length ? (n === 1 ? 'Your main lift' : `All ${n} of your main lifts`) : `${n} of your ${logged.length} main lifts`;
   const trend =
-    pct === null
-      ? recentPbs.length > 0
-        ? `${recentPbs.length} new personal best${recentPbs.length === 1 ? '' : 's'} in the last ${STRENGTH_RECENT_PB_DAYS} days, the latest on ${recentPbs[0].exerciseName}.`
-        : logged.length > 0
-        ? `Your level is set on ${logged.length} of your main lifts.`
-        : 'Log a few workouts to see how your main lifts are moving.'
-      : `Your main lifts are ${pct > 0 ? `up ${pct}%` : pct < 0 ? `down ${Math.abs(pct)}%` : 'level'} since ${since}${
-          recentPbs.length > 0 ? `, with ${recentPbs.length} new personal best${recentPbs.length === 1 ? '' : 's'} in the last ${STRENGTH_RECENT_PB_DAYS} days` : ''
-        }.`;
+    movedUp.length > 0
+      ? `${liftWord(movedUp.length)} moved up a level since you started${pbClause ? `, with ${pbClause}` : ''}.`
+      : pbClause
+      ? `${pbClause.charAt(0).toUpperCase()}${pbClause.slice(1)}, the latest on ${recentPbs[0].exerciseName}.`
+      : logged.length > 0
+      ? `Your level is set on ${logged.length} of your main lifts.`
+      : 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.';
   const next = balanceNote
     ? balanceNote
     : closest
-    ? `Next level up: ${closest.next} on ${closest.name.toLowerCase()}; keep adding reps or weight there.`
+    ? `Next level up: ${closest.next} on your ${(LIFT_SHORT_NAME[closest.pillar] ?? closest.name).toLowerCase()}; keep adding reps or weight there.`
     : sparse
-    ? 'Each finished workout adds to your trend and your level on each lift.'
+    ? 'Each finished workout adds to your level on each lift.'
     : 'Keep adding reps or weight on your main lifts.';
 
   return { facts, fallback: `${trend}\n${next}`, sparse, systemPrompt: STRENGTH_SUMMARY_SYSTEM_PROMPT };

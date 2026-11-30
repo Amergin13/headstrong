@@ -51,7 +51,6 @@ import {
   STRENGTH_SUMMARY_SYSTEM_PROMPT,
 } from '../../services/progressOverview';
 import { buildMovementStandards } from '../../services/movementStandards';
-import { strengthIndexSeries } from '../../services/strengthTrend';
 import { buildCompositionOverview, checkCompositionInsight } from '../../services/compositionOverview';
 import { checkSummaryVoiceGuidelines } from '../../services/coachPersonalization';
 import { buildCoachSystemPrompt, processAssistantMessage } from '../../services/aiAssistantService';
@@ -605,27 +604,21 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   });
 
   // Strength insight: the Strength card's two lines, on the governed summary pipeline.
-  const strengthIndex = strengthIndexSeries(workouts, 81.4, biometrics);
   const strengthLevels = buildMovementStandards({ workouts, biometrics, bodyweightKg: 81.4, gender: profile.gender }).levels;
   const strengthPbs = buildPersonalBests(workouts, 81.4, biometrics);
-  const strengthSummary = buildStrengthSummary({
-    strengthIndex,
-    levels: strengthLevels,
-    personalBests: strengthPbs,
-    formatDate: (d) => d,
-    formatWeight: fmtKg,
-    today: '2026-11-22',
-  });
-  const emptyStrength = buildStrengthSummary({ strengthIndex: [], levels: [], personalBests: [], formatDate: (d) => d, formatWeight: fmtKg, today: '2026-11-22' });
+  const strengthSummary = buildStrengthSummary({ levels: strengthLevels, personalBests: strengthPbs, formatWeight: fmtKg, today: '2026-11-22' });
+  const emptyStrength = buildStrengthSummary({ levels: [], personalBests: [], formatWeight: fmtKg, today: '2026-11-22' });
   const balancedStrength = buildStrengthSummary({
-    strengthIndex,
     levels: strengthLevels,
     personalBests: strengthPbs,
     balanceNote: 'Your pulling is behind your pressing.',
-    formatDate: (d) => d,
     formatWeight: fmtKg,
     today: '2026-11-22',
   });
+  // A lift that has moved up since it was first logged is described by its levels, never a composite %.
+  const firstLogged = strengthLevels.findIndex((l) => l.logged && l.tier);
+  const movedLevels = strengthLevels.map((l, i) => (i === firstLogged ? { ...l, firstLevel: 'Novice I', firstLoggedOn: '2026-09-01' } : l));
+  const movedStrength = buildStrengthSummary({ levels: movedLevels, personalBests: [], formatWeight: fmtKg, today: '2026-11-22' });
   let strengthPromptUsed = '';
   const strengthFromModel = await generateGoalsSummary(strengthSummary, async (system) => {
     strengthPromptUsed = system;
@@ -637,11 +630,15 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       strengthSummary.fallback.split('\n').length === 2 &&
       checkGoalsSummary(strengthSummary.fallback.replace('\n', ' '), strengthSummary).problem === undefined &&
       emptyStrength.sparse &&
-      /Log a few workouts/.test(emptyStrength.fallback) &&
+      /Log a squat, deadlift/.test(emptyStrength.fallback) &&
+      firstLogged >= 0 &&
+      /^(1 of your \d+ main lifts|Your main lift) moved up a level since you started\./.test(movedStrength.fallback) &&
+      movedStrength.facts.some((f) => /up from Novice I when you started/.test(f)) &&
+      !/%/.test(strengthSummary.fallback + movedStrength.fallback) &&
       balancedStrength.fallback.endsWith('Your pulling is behind your pressing.') &&
       strengthPromptUsed === STRENGTH_SUMMARY_SYSTEM_PROMPT &&
       strengthFromModel === null,
-    `Strength insight: two fact-based lines (trend, then the balance gap or the lift closest to its next level), nothing asked of the model when empty, and model text with an invented figure is rejected ("${strengthSummary.fallback.replace(/\n/g, ' / ')}")`
+    `Strength insight: two fact-based lines (level changes and new bests, then the balance gap or the lift closest to its next level), no composite %, nothing asked of the model when empty, and model text with an invented figure is rejected ("${movedStrength.fallback.replace(/\n/g, ' / ')}")`
   );
 
   const allFallbacks: { name: string; text: string }[] = [
