@@ -429,14 +429,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     setShowLogModal(true);
   };
 
-  const openLogForChart = (chart: ProgressChart) => {
-    if (chart.category === 'tape') {
-      openLogMeasurements(CHART_ID_TO_TAPE_SITE[chart.id]);
-    } else {
-      openLogWeight();
-    }
-  };
-
   const measuredSymmetryPairs = bodyComposition.bilateralSymmetry.filter(
     (p) => p.status !== 'insufficient_data'
   );
@@ -727,9 +719,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           <>
             {hasBodyweight ? (
               <>
+                {/* Level rows are not tappable here: each lift is listed under its movement below. */}
                 <StrengthLevelsCard
                   report={movementStandards}
-                  onSelectExercise={(id) => setInspectedExerciseId(id)}
                   onAskCoach={
                     onOpenCoach
                       ? () => onOpenCoach({ detail: 'standards' })
@@ -952,7 +944,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       chart={chart}
                       timeline={detailTimeline}
                       hideTimelineToggle
-                      onOpen={() => openLogForChart(chart)}
                     />
                   ))}
                 </>
@@ -980,8 +971,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                         chart={chart}
                         timeline={detailTimeline}
                         hideTimelineToggle
-                        onOpen={() => openLogForChart(chart)}
-                      />
+                        />
                     ))}
                 </>
               )}
@@ -1181,21 +1171,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             )}
             {trophies.length > 0 && (
               <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="wk-label">Personal bests</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setStrengthView('bests');
-                      setDetail('standards');
-                    }}
-                    className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
-                    style={{ color: 'var(--color-text-secondary)' }}
-                  >
-                    See all
-                  </button>
-                </div>
+                <span className="wk-label">Personal bests</span>
                 <StatRow
                   sentenceLabels
                   stats={trophies.map((b) =>

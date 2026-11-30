@@ -325,6 +325,8 @@ Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times p
 
 - [x] **F21. Simpler Progress cards.** The Strength card is the levels radar, personal bests and the strength insight; the per-lift level list moved off the card (it is on the Strength screen). The Body card is composition and measurements; the "By muscle" list left the card because weekly sets per muscle belong to the program (the Program page's This week card). Muscle cards remain on the Body screen. Every time-range control ends with **All** after 1Y (`CHART_TIMELINES` in progressSeries.ts): the whole history from the first entry, change measured since then, nothing to step back to.
 
+- [x] **F22. No duplicate actions.** Removed: the arrow on each weight, body fat, lean mass and tape chart (the page's Log weight / Log measurements button edits them); the Strength card's "See all" (the card's arrow opens the same screen); tapping a level row on the Strength screen (each lift is listed under its movement below); the coach panel's New chat pencil (the thread lasts for the visit and is never stored; session constraints already reset each time the panel opens). The Body card's arrow is labelled for where it goes ("Open weight history, measurements and muscles").
+
 ### Order
 
 1. **C1** now (yours), then **A1–A7** (one session).

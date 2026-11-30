@@ -2140,7 +2140,6 @@ export const App: React.FC = () => {
           onMessagesChange={setCoachMessages}
           persistedRevertedIds={coachRevertedIds}
           onRevertedIdsChange={setCoachRevertedIds}
-          onResetConversation={() => setCoachLaunchRequest(null)}
           onClose={() => {
             setAiCoachOpen(false);
             setCoachLaunchRequest(null);

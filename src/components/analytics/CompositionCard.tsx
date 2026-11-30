@@ -299,7 +299,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
         {onOpenLog && (
           <CardDrillInButton
             onClick={onOpenLog}
-            label="Log weight and body composition"
+            label="Open weight history, measurements and muscles"
           />
         )}
       </div>

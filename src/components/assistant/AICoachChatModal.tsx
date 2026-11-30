@@ -50,7 +50,6 @@ import {
   AlertTriangle,
   Sparkles,
   RefreshCw,
-  SquarePen,
 } from 'lucide-react';
 
 interface AICoachChatModalProps {
@@ -84,7 +83,6 @@ interface AICoachChatModalProps {
   onMessagesChange?: React.Dispatch<React.SetStateAction<AssistantChatMessage[]>>;
   persistedRevertedIds?: Record<string, boolean>;
   onRevertedIdsChange?: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  onResetConversation?: () => void;
   /** Render inline inside a showcase container instead of a fixed viewport overlay. */
   embedded?: boolean;
   /** Explicit height when `embedded` is true. */
@@ -184,7 +182,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   onMessagesChange,
   persistedRevertedIds,
   onRevertedIdsChange,
-  onResetConversation,
   embedded = false,
   embeddedHeight,
   initialMessages,
@@ -837,29 +834,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     scrollThreadToBottom('smooth');
   };
 
-  const handleStartNewChat = () => {
-    if (isProcessing) return;
-    triggerHaptic('light');
-    stopReveal();
-    resetOnDeviceConversation();
-    resetFlashLiteConversation();
-    threadMemoryRef.current = createEmptyThreadMemory();
-    setFailedPromptsByMsgId({});
-    setRevertedMessageIds({});
-    setInputMessage('');
-    setStreamingText(null);
-    setShowNewMsgPill(false);
-    setMessages([
-      {
-        id: 'msg-welcome',
-        sender: 'assistant',
-        text: opening.line,
-        timestamp: liveClockTime(),
-      },
-    ]);
-    onResetConversation?.();
-  };
-
   // Only show suggested actions from the LATEST assistant message so stale chips from earlier turns never linger.
   const latestSuggestedActions = useMemo(() => {
     const last = messages[messages.length - 1];
@@ -1042,23 +1016,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
             <p className="wk-caption mt-1 truncate">Private · not stored on server</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {conversationStarted && !embedded && (
-              <button
-                type="button"
-                onClick={handleStartNewChat}
-                disabled={isProcessing}
-                aria-label="Start new chat"
-                title="New chat"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-all duration-200 active:scale-90 disabled:opacity-40"
-                style={{
-                  background: 'var(--wk-card)',
-                  borderColor: 'var(--color-border-subtle)',
-                  color: 'var(--color-text-secondary)',
-                }}
-              >
-                <SquarePen className="w-[18px] h-[18px] stroke-[2]" />
-              </button>
-            )}
             <button
               type="button"
               onClick={toggleExpanded}

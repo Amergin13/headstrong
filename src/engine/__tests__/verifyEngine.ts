@@ -11971,12 +11971,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       analyticsSrc60.includes('const [logModalSite, setLogModalSite] = useState<BodyMeasurementSite | undefined>(undefined)') &&
-        analyticsSrc60.includes('openLogMeasurements(CHART_ID_TO_TAPE_SITE[chart.id])') &&
+        // The site picker opens single-site entry; logged charts have no arrow of their own (the page's Log button edits them).
+        analyticsSrc60.includes('openLogMeasurements(site.id)') &&
+        !analyticsSrc60.includes('openLogForChart') &&
         analyticsSrc60.includes('const primaryCharts = isWeight') &&
         analyticsSrc60.includes('unmeasuredSites') &&
         analyticsSrc60.includes('Measure a body part') &&
         !analyticsSrc60.includes('Measure both arms, thighs or calves to compare your left and right sides.'),
-      'AnalyticsTab hides empty stacked measurement charts behind one clean site picker linking directly into focused single-site entry'
+      'AnalyticsTab hides empty stacked measurement charts behind one clean site picker linking directly into focused single-site entry; logged charts carry no duplicate log arrow'
     );
   }
 
@@ -14080,9 +14082,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         appSrc65.includes('coachMessages') &&
         modalSrc65.includes('persistedMessages') &&
         modalSrc65.includes('describeCoachPlace') &&
-        modalSrc65.includes('New chat') &&
+        // The thread lasts for the visit (it is never stored); there is no separate New chat button.
+        !modalSrc65.includes('New chat') &&
         missingTriggers.length === 0,
-      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill + New chat, and all 9 inline Treise triggers are wired (missing: ${missingTriggers.join(', ') || 'none'})`
+      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill (no New chat button), and all 9 inline Treise triggers are wired (missing: ${missingTriggers.join(', ') || 'none'})`
     );
   }
 
@@ -15637,8 +15640,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !ephemeralTurn69.updatedProfile?.athleteMemories &&
         Boolean(ephemeralTurn69.updatedThreadMemory?.ephemeralConstraints.some((c: string) => /30 minutes/i.test(c))) &&
         Boolean(permanentTurn69.updatedProfile?.athleteMemories?.some((m: { value: string }) => /dumbbells/i.test(m.value))) &&
-        chatModalSrc69.includes('threadMemoryRef.current = createEmptyThreadMemory()'),
-      'Explicit persistence boundary keeps ephemeral session constraints thread-local, persists explicit memories via tool call, and resets thread memory on New Chat'
+        // The panel unmounts on close, so session constraints start empty each time it opens.
+        chatModalSrc69.includes('useRef<CoachThreadMemory>(createEmptyThreadMemory())'),
+      'Explicit persistence boundary keeps ephemeral session constraints thread-local, persists explicit memories via tool call, and starts thread memory empty each time the panel opens'
     );
 
     // 6. Voice, Tone & Persona Guidelines (Who Treise Is/Isn't, Core Defaults, Filler Stripping, Situational Tone, Custom Personas & Error Copy)
