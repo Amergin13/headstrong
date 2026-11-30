@@ -24,6 +24,8 @@ export interface ProgramAdaptationCarouselProps {
   onAccept: (intervention: CoachIntervention) => void;
   /** Dismisses the suggestion and persists dismissal across the product. */
   onDismiss: (intervention: CoachIntervention) => void;
+  /** Program page: the change and why (badge), without the rationale paragraph. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -31,6 +33,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
   interventions,
   onAccept,
   onDismiss,
+  compact = false,
   className = '',
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -246,7 +249,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
 
               <div className="flex flex-col gap-2">
                 <h3 className="wk-h1">{formatSentenceCase(item.title)}</h3>
-                <p className="wk-body max-w-prose">{item.rationale}</p>
+                {!compact && <p className="wk-body max-w-prose">{item.rationale}</p>}
               </div>
 
               {item.proposedChanges.length > 0 && (

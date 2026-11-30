@@ -157,17 +157,55 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
     </>
   );
 
-  // Inside the This week card: the week's sets per muscle, always visible (it is what the week adds up to).
+  // Inside the This week card: one line for the week's sets (logged of planned), each muscle one tap away.
   if (embedded) {
+    // Whole sets in the summary (helping muscles count half, so the per-muscle rows can show halves).
+    const fmtSets = (n: number) => `${Math.round(n)}`;
+    const loggedTotal = planWeek
+      ? plannedMuscles.reduce((t, m) => t + m.total, 0)
+      : trainedMuscles.reduce((t, m) => t + m.total, 0);
+    const plannedTotal = planWeek ? plannedMuscles.reduce((t, m) => t + (m.planned ?? 0), 0) : 0;
+    const figure = planWeek ? `${fmtSets(loggedTotal)} of ${fmtSets(plannedTotal)}` : `${trainedMuscles.length} muscles`;
+    const pct = planWeek && plannedTotal > 0 ? Math.min(100, Math.round((loggedTotal / plannedTotal) * 100)) : 0;
     return (
       <section aria-labelledby="program-weekly-volume-title" className={`flex flex-col gap-3 pt-4 border-t ${className}`.trim()} style={{ borderColor: 'var(--color-border-subtle)' }}>
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 id="program-weekly-volume-title" className="wk-label">
-            Sets per muscle
-          </h3>
-          <span className="wk-caption shrink-0">{planWeek ? 'logged of planned' : 'last 7 days'}</span>
-        </div>
-        {rows}
+        <button
+          type="button"
+          aria-expanded={cardOpen}
+          aria-label={
+            planWeek
+              ? `Sets per muscle: ${fmtSets(loggedTotal)} of ${fmtSets(plannedTotal)} planned sets this week. ${cardOpen ? 'Hide' : 'Show'} each muscle`
+              : `Sets per muscle: ${trainedMuscles.length} muscles trained in the last 7 days. ${cardOpen ? 'Hide' : 'Show'} each muscle`
+          }
+          onClick={() => {
+            triggerHaptic('light');
+            setCardOpen((prev) => !prev);
+          }}
+          className="w-full text-left flex items-center min-h-[44px]"
+        >
+          <span className="flex items-center justify-between gap-2 w-full">
+            <span id="program-weekly-volume-title" className="wk-label">
+              Sets per muscle
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              <span className="wk-meta-title tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
+                {figure}
+              </span>
+              <span className="wk-caption">{planWeek ? 'planned' : 'last 7 days'}</span>
+              {cardOpen ? (
+                <ChevronUp className="w-4 h-4" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
+              )}
+            </span>
+          </span>
+        </button>
+        {planWeek && (
+          <div className="wk-bar -mt-2" aria-hidden="true">
+            <div style={{ width: `${pct}%` }} />
+          </div>
+        )}
+        {cardOpen && rows}
       </section>
     );
   }

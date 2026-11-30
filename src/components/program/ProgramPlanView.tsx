@@ -187,17 +187,18 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     planWeeks.find((w) => w.week === plan.activeWeek) ?? planWeeks.find((w) => w.status === 'current') ?? planWeeks[0];
   const totalWeeks = planWeeks.length;
   // Program layer: the goal and how the phases add up to it.
+  // Program layer: the goal (the phases are listed in The whole plan, so the shape is not repeated here).
   const planShape = describePlanShape(trainingPlan);
   const planLine = trainingPlan.followsBlock && profile.goalPhase
-    ? `${GOAL_DISPLAY_NAME[profile.goalPhase]}: ${planShape}.`
+    ? GOAL_DISPLAY_NAME[profile.goalPhase]
     : `${planShape.charAt(0).toUpperCase()}${planShape.slice(1)}.`;
-  // Phase layer: the weeks the current phase spans and what it is for.
-  const currentPhase = trainingPlan.phases.find((p) => currentWeek.week >= p.weeks[0] && currentWeek.week <= p.weeks[1]);
-  const phaseSpan = currentPhase
-    ? currentPhase.weeks[0] === currentPhase.weeks[1]
-      ? `Week ${currentPhase.weeks[0]}`
-      : `Weeks ${currentPhase.weeks[0]}–${currentPhase.weeks[1]}`
-    : undefined;
+  // Phase layer, in plain words: "Building volume", "Going heavier", "Deload" (the purpose, not the industry term).
+  const plainPhase = (d: { blockPhase?: string; purpose?: string }, label: string): string => {
+    const purpose = d.blockPhase ? d.purpose : undefined;
+    if (!purpose) return label;
+    const p = purpose.replace(/^a /, '');
+    return `${p.charAt(0).toUpperCase()}${p.slice(1)}`;
+  };
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.
   const planWeekVolume = useMemo(
     () => activePlanWeekVolume(profile, workouts, exerciseCatalog, activities),
@@ -321,13 +322,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             <h2 id="plan-now-title" className="wk-h1">
               Week {currentWeek.week} of {totalWeeks}
             </h2>
-            <span className="wk-pill shrink-0">{currentWeek.phaseLabel}</span>
+            <span className="wk-pill shrink-0">{plainPhase(currentWeek, currentWeek.phaseLabel)}</span>
           </div>
-          {phaseSpan && currentWeek.purpose && (
-            <p className="wk-caption mt-1">
-              {phaseSpan}: {currentWeek.purpose}
-            </p>
-          )}
           {currentWeek.rule && <p className="wk-body mt-1">{currentWeek.rule}</p>}
         </div>
         <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
@@ -367,6 +363,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             interventions={showAllSuggestions ? coachInterventions : coachInterventions.slice(0, 1)}
             onAccept={onAcceptIntervention}
             onDismiss={onDismissIntervention}
+            compact
             className="mt-4"
           />
           {coachInterventions.length > 1 && (
@@ -468,10 +465,9 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             <div key={phase.phaseNumber} className="flex flex-col gap-2">
               <div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="wk-label">{described.label}</h3>
+                  <h3 className="wk-label">{plainPhase(described, described.label)}</h3>
                   <span className="wk-caption shrink-0">{span}</span>
                 </div>
-                <p className="wk-caption mt-1 max-w-prose">{described.description}</p>
               </div>
               <ol className="flex flex-col gap-2">
                 {weeks.map((w) => {
@@ -483,16 +479,16 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                         type="button"
                         onClick={() => toggleWeek(w.week)}
                         aria-expanded={isOpen}
-                        aria-label={`Week ${w.week}, ${w.phaseLabel}${isCurrent ? ', this week' : w.status === 'done' ? ', done' : ''}: ${w.doneCount} of ${w.total} done`}
+                        aria-label={`Week ${w.week}, ${plainPhase(w, w.phaseLabel)}${isCurrent ? ', this week' : w.status === 'done' ? ', done' : ''}: ${w.doneCount} of ${w.total} done`}
                         className="wk-raised wk-hit w-full flex items-center gap-3 text-left"
-                        style={{ minHeight: 56, border: isCurrent ? '1px solid var(--color-border-strong)' : undefined }}
+                        style={{ minHeight: 48, border: isCurrent ? '1px solid var(--color-border-strong)' : undefined }}
                       >
-                        <span className="min-w-0 flex-1">
-                          <span className="wk-subhead block">
+                        <span className="min-w-0 flex-1 flex items-baseline gap-2">
+                          <span className="wk-subhead">
                             Week {w.week}
-                            {w.phaseLabel !== described.label ? `: ${w.phaseLabel}` : ''}
+                            {w.phaseLabel !== described.label ? `: ${plainPhase(w, w.phaseLabel)}` : ''}
                           </span>
-                          {w.rule && <span className="wk-caption block mt-1">{w.rule}</span>}
+                          {isCurrent && <span className="wk-caption">This week</span>}
                         </span>
                         {/* The current week is marked by its border (and announced in its label). */}
                         {!isCurrent && w.status === 'done' ? (
@@ -507,7 +503,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                           aria-hidden="true"
                         />
                       </button>
-                      {isOpen && <ol className="flex flex-col gap-2 mt-2 pl-2">{w.workouts.map(renderWorkoutRow)}</ol>}
+                      {isOpen && (
+                        <div className="flex flex-col gap-2 mt-2 pl-2">
+                          {w.rule && <p className="wk-caption">{w.rule}</p>}
+                          <ol className="flex flex-col gap-2">{w.workouts.map(renderWorkoutRow)}</ol>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

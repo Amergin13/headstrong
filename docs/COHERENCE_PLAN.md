@@ -327,6 +327,8 @@ Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times p
 
 - [x] **F22. No duplicate actions.** Removed: the arrow on each weight, body fat, lean mass and tape chart (the page's Log weight / Log measurements button edits them); the Strength card's "See all" (the card's arrow opens the same screen); tapping a level row on the Strength screen (each lift is listed under its movement below); the coach panel's New chat pencil (the thread lasts for the visit and is never stored; session constraints already reset each time the panel opens). The Body card's arrow is labelled for where it goes ("Open weight history, measurements and muscles").
 
+- [x] **F23. Program page distilled.** Each fact once: the header is the plan name and goal (the plan's shape is the whole-plan list); This week shows "Week N of 6", one plain phase pill (the phase purpose: "Building volume", "Going heavier", "Deload"; the standard names stay for the coach), the week's rule once and its workouts; sets per muscle is one line ("47 of 95 planned", whole sets) that expands to each muscle. The suggestion card shows the badge, title and the change, without the rationale paragraph (`ProgramAdaptationCarousel compact`). The whole plan lists plain phase labels and one row per week ("Week 3 · This week 2/4"); a week's rule shows when it is opened.
+
 ### Order
 
 1. **C1** now (yours), then **A1–A7** (one session).
