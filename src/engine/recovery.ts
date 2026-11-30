@@ -43,6 +43,11 @@ export const MUSCLE_FRIENDLY_NAMES: Record<MuscleGroup, string> = {
   Core: 'Core',
 };
 
+/** A catalog muscle in everyday words, lower case ("Side Delts" → "side shoulders"). */
+export function plainMuscleName(muscle: string): string {
+  return (MUSCLE_FRIENDLY_NAMES[muscle as MuscleGroup] ?? muscle).toLowerCase();
+}
+
 /** A muscle counts as ready at 90% of its recovery window. */
 export const READY_THRESHOLD = 0.9;
 /**

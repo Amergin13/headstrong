@@ -7,6 +7,7 @@
  * and saved injury/preference contraindications—returning one clear Recommended Swap with
  * athlete-readable logic plus the remaining ranked alternatives for progressive disclosure.
  */
+import { plainMuscleName } from '../engine/recovery';
 import {
   AthleteMemoryFact,
   EnvironmentOverlay,
@@ -696,7 +697,7 @@ export function rankSwapRecommendations(
       ...top,
       badgeLabel: 'Closest available',
       reasons: [
-        `There's no closer match here: ${top.exercise.name} trains ${top.exercise.primaryMuscle.toLowerCase()}, not ${currentDef.primaryMuscle.toLowerCase()}.`,
+        `There's no closer match here: ${top.exercise.name} trains ${plainMuscleName(top.exercise.primaryMuscle)}, not ${plainMuscleName(currentDef.primaryMuscle)}.`,
         ...top.reasons,
       ],
     };

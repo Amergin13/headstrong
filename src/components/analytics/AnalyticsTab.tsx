@@ -60,7 +60,7 @@ import '../../services/deviceModels';
 import { useUnits } from '../../utils/unitsContext';
 import { kgToUnit } from '../../utils/units';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
-import { isCalibrationWeek } from '../../engine/periodization';
+import { buildPlanOverview } from '../../engine/muscleBuildingProgram';
 import { isPlanProgram, resolveActivePlan } from '../../engine/trainingPlans';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 
@@ -321,10 +321,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const whole = (kg: number) => Math.round(units.toDisplay(kg)).toLocaleString();
   // A new lifter's calibration week (periodization.ts): weights are deliberately easy while they find
   // their starting loads, so the strength trend and levels wait until it is over.
-  const calibrating = useMemo(
-    () => isPlanProgram(profile.programType) && isCalibrationWeek(workouts, resolveActivePlan(profile)),
-    [profile, workouts]
-  );
+  // Only while the next workout is still in week 1: once the week is done, week 2 is set from it.
+  const calibrating = useMemo(() => {
+    if (!isPlanProgram(profile.programType)) return false;
+    const overview = buildPlanOverview(workouts, resolveActivePlan(profile), activities, profile.planCycleStarts, profile.planStartWorkouts);
+    return overview.calibrating && overview.activeWeek === 1;
+  }, [profile, workouts, activities]);
   // Strength across the main lifts since the first week with data (same series as the goal chart).
   const strengthChangePct =
     strengthIndex.length >= 2 && strengthIndex[0].value > 0
@@ -920,7 +922,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   <h2 className="wk-title">Body composition</h2>
                   <p className="wk-body text-[color:var(--wk-body)] max-w-prose">{bodyComposition.recompositionSummary}</p>
                   <p className="wk-caption max-w-prose">
-                    Smart scales can be 2–5 kg out on lean mass (Siedler et al., 2023). Weigh in at the same time each morning and read lean mass as a trend, alongside your average weight and waist.
+                    Smart scales can be {units.format(2, false)}–{units.format(5)} out on lean mass (Siedler et al., 2023). Weigh in at the same time each morning and read lean mass as a trend, alongside your average weight and waist.
                   </p>
                   {visibleCompositionCharts.some((c) => c.id !== 'bodyweight' && c.points.length > 0) && (
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-1">

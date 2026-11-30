@@ -1440,6 +1440,8 @@ export const App: React.FC = () => {
 
   // Handler: Complete the workout and advance the queue (see services/workoutCompletion.ts)
   const handleFinishWorkout = (whoopTelemetry?: WhoopWorkoutStrainSummary) => {
+    // A finished workout belongs to the new plan position, so a phase-timing change can't be undone after it.
+    setPhaseChangeUndo(null);
     const result = completeWorkout({
       activeWorkout,
       history: workouts,
@@ -2069,7 +2071,8 @@ export const App: React.FC = () => {
         {activeTab === 'program' && (
           <ProgramTab
             phaseChangeUndo={
-              phaseChangeUndo
+              // Undo restores the workout from before the change, so it's offered only until a set is logged.
+              phaseChangeUndo && !activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))
                 ? {
                     label: phaseChangeUndo.label,
                     onUndo: () => {

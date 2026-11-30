@@ -236,7 +236,7 @@ export function buildCompositionOverview(input: {
     const bfExtra =
       bodyFat.latest !== undefined ? ` Latest body fat: ${round1(bodyFat.latest)}%.` : '';
     fallback =
-      `Weight shifted ${signedPrecise(weight.delta, formatPreciseWeight)} to ${formatPreciseWeight(weight.latest!)}.${bfExtra}\n` +
+      `${Math.abs(weight.delta) < 0.05 ? `Weight held at ${formatPreciseWeight(weight.latest!)}` : `Weight is ${weight.delta > 0 ? 'up' : 'down'} ${formatPreciseWeight(Math.abs(weight.delta))} to ${formatPreciseWeight(weight.latest!)}`}.${bfExtra}\n` +
       'Log body fat % with your weigh-ins on two or more days to tell muscle from fat.';
   } else {
     sparse = true;

@@ -17,7 +17,7 @@ import {
   UserProfile,
   WorkoutSession,
 } from '../engine/types';
-import { MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
+import { MUSCLE_FRIENDLY_NAMES, plainMuscleName } from '../engine/recovery';
 import { deriveContraindicationEdges, detectStalledExerciseIds } from './coachContextEnvelope';
 import { MOVEMENT_NAME, buildMovementStandards } from './movementStandards';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
@@ -305,7 +305,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       surface: 'program',
       badgeLabel: 'You asked to avoid',
       title: `Swap ${def.name} across ${plan.name}`,
-      rationale: `You asked to avoid ${def.name} (${edge.reason}). ${replacement.name} trains the same ${def.primaryMuscle.toLowerCase()}; I can't say what is safe for an injury, so follow your doctor's or physiotherapist's guidance.`,
+      rationale: `You asked to avoid ${def.name} (${edge.reason}). ${replacement.name} trains the same ${plainMuscleName(def.primaryMuscle)}; I can't say what is safe for an injury, so follow your doctor's or physiotherapist's guidance.`,
       ctaLabel: `Swap ${def.name} in program`,
       coachPrompt: `Swap ${def.name} for ${replacement.name} across my whole program because of ${edge.reason.toLowerCase()}`,
       exerciseId: def.id,
@@ -555,7 +555,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       surface: 'exercise',
       badgeLabel: 'Plateau',
       title: `Refresh stalled ${def.name} across ${plan.name}`,
-      rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} for the rest of the plan gives your ${def.primaryMuscle.toLowerCase()} something new to adapt to.`,
+      rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} for the rest of the plan gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
       ctaLabel: `Rotate ${def.name} in program`,
       coachPrompt: `Swap stalled ${def.name} for ${freshVariation.name} across my whole program`,
       exerciseId: def.id,

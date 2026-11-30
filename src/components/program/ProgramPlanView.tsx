@@ -431,7 +431,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     [workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts]
   );
   const TOTAL = trainingPlan.templates.length;
-    const [viewing, setViewing] = useState<PlanWorkoutOverview | null>(null);
+  const [viewing, setViewing] = useState<PlanWorkoutOverview | null>(null);
   const [inspectedExerciseId, setInspectedExerciseId] = useState<string | null>(null);
   const inspectedExercise = useMemo(() => {
     if (!inspectedExerciseId) return null;

@@ -306,6 +306,11 @@ Evidence (audit of all 36 starter-plan swaps: 12 exercises, each used 18 times p
   - The workout-finish and Progress fallbacks lost their filler ("building capacity for your next rep increase", "puts a marker on this target", "adding +3 reps").
   - A new test runs 1,538 deterministic texts through the gate and the anatomy check: readiness, continuity, swaps, progression, queue, plans, splits, the library, exercise lines, form steps, the composition card, the body goal and library titles. It sits alongside the existing checks on every exercise card and everyday coach answer.
   - The page title and search description say "Strength & Muscle Tracker". The installed app name in the manifests ("Treise: Hypertrophy & Strength Tracker") is the store listing, so it's left for you to change.
+- [x] **F13. Pre-merge review and QA (2026-11-30).** A code review of the whole branch found and fixed:
+  - "Can I train with a partner?", "Is it ok to train after eating?" and similar questions got the medical referral. The "train with / is it ok to" patterns now need a condition, illness or injury after them, and "stroke" needs "had a stroke". Five conversation scenarios cover it (58/58 pass).
+  - The phase-timing Undo could overwrite an active workout with sets logged since. It now shows only until a set is logged and clears when a workout is finished.
+  - Progress said "Calibration week" during week 2 until a week-2 workout was logged; it now follows the plan's next workout.
+  - A hard-coded "2–5 kg" now uses the athlete's unit, plateau and swap notes use plain muscle names (`plainMuscleName` in recovery.ts), and a stray " : " in the train-anyway reply is fixed.
 - [ ] **F3. Expert review.** A qualified strength and conditioning coach fills in the review CSV, starting with the `product_estimate` rules and the chin-up ratio; agreed changes land in code and register together, with `review` recording who and when.
 
 ### Order

@@ -4281,7 +4281,7 @@ export async function executeOverrideRecoveryGate(
       mutationStatus: 'awaiting_confirmation',
       summaryText: rec.isReady
         ? `Confirm below to unlock **${activeWorkout.name}** on your Workout tab.`
-        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway : if you go ahead, stop with 2–3 reps in the tank.`,
+        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway. If you go ahead, stop with 2–3 reps in the tank.`,
       stateDiff: diff,
       pendingConfirmation,
     };

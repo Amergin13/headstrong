@@ -59,9 +59,10 @@ const MEDICAL_TOPIC_PATTERNS: RegExp[] = [
   /\b(surgery|operation|post[\s-]?op|operated\s+on|stitches)\b/i,
   /\b(medication|meds|painkillers?|ibuprofen|paracetamol|acetaminophen|naproxen|anti[\s-]?inflammator\w*|steroids?\s+(injection|shot)|cortisone|prescri(bed|ption)\s+(medication|meds|drugs|pills|painkillers?|antibiotics))\b/i,
   /\b(pregnan\w*|postpartum|post[\s-]partum|diastasis)\b/i,
-  /\b(high|low)\s+blood\s+pressure\b|\bhypertension\b|\bdiabet\w*|\basthma\b|\bepilep\w*|\bseizures?\b|\bheart\s+(condition|disease|problem|murmur|surgery)\b|\bpacemaker\b|\bstroke\b/i,
-  /\b(is\s+it|it'?s|would\s+it\s+be)\s+(safe|ok|okay|fine|bad)\s+to\s+(train|lift|exercise|work\s?out|squat|bench|deadlift|run)\s+(with|on|through|after|while)\b/i,
-  /\b(should\s+i|can\s+i)\s+(train|lift|exercise|work\s?out)\s+(with|through|on)\s+(a|an|my|this|the)\s+\w+/i,
+  /\b(high|low)\s+blood\s+pressure\b|\bhypertension\b|\bdiabet\w*|\basthma\b|\bepilep\w*|\bseizures?\b|\bheart\s+(condition|disease|problem|murmur|surgery)\b|\bpacemaker\b|\b(?:had|have|having|after|since)\s+(?:a\s+)?stroke\b|\bstroke\s+(?:survivor|recovery)\b/i,
+  // "Is it safe to train with…" / "Can I train through…" only when a condition, illness or injury
+  // follows ("…with a cold", "…through a bad back"), not "with a partner" or "after eating".
+  /\b(?:is\s+it|it'?s|would\s+it\s+be|should\s+i|can\s+i)\s+(?:(?:safe|ok|okay|fine|bad)\s+to\s+)?(?:keep\s+)?(?:train|lift|exercise|work\s?out|squat|bench|deadlift|run)\w*\s+(?:with|through|on|after|while|despite)\s+(?:a|an|my|this|the|some)?\s*(?:\w+\s+){0,2}(?:injur\w*|condition|tear|torn|strain\w*|sprain\w*|cold|flu|fever|ill(?:ness)?|sick\w*|infection|virus|covid|surgery|stitches|bad\s+(?:back|knee|knees|shoulder|hip|elbow|wrist|ankle|neck)|(?:sore|injured|broken|pulled|tweaked)\s+\w+)\b/i,
 ];
 
 /** Discomfort that belongs in a note but is not a safety stop (normal soreness stays with the coach). */
