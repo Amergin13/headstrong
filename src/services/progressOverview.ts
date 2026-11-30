@@ -356,13 +356,13 @@ export function buildSingleGoalSummary(
   formatWeight: (kg: number) => string
 ): SingleGoalSummary {
   if (!goal || ring.id === 'strength-none') {
-    const facts = ['Strength standards compare lifts against your bodyweight; no bodyweight has been logged yet.'];
+    const facts = ['Strength levels compare your lifts with your bodyweight; no bodyweight has been logged yet.'];
     return {
       goalId: ring.id,
       categoryLabel: 'Strength standard',
       visContext: 'Kilgore & Poliquin levels',
       facts,
-      fallback: 'Strength standards scale to bodyweight. Log one weigh-in on Progress to unlock your movement targets.',
+      fallback: 'Strength levels depend on your bodyweight. Log one weigh-in to see your targets.',
       sparse: true,
       systemPrompt: SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT,
     };
@@ -379,10 +379,10 @@ export function buildSingleGoalSummary(
     let fallback: string;
     const sparse = m.thisWeek === 0 && m.weeksTracked <= 1 && m.streakWeeks === 0;
     if (sparse) {
-      fallback = `Log your first session to open your ${m.perWeek}-session weekly habit target. Both workouts and 20-minute active sessions count.`;
+      fallback = `Log your first session toward ${m.perWeek} a week. Workouts and 20-minute active sessions both count.`;
       facts.push('Each logged workout or 20-minute active day counts toward your week.');
     } else if (m.thisWeek >= m.perWeek) {
-      fallback = `All ${m.perWeek} sessions finished this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Space any extra sessions cleanly so muscle recovery stays ahead.`;
+      fallback = `All ${m.perWeek} sessions finished this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra session is a bonus; leave time to recover.`;
     } else {
       const weeksNote =
         m.streakWeeks > 0
@@ -390,7 +390,7 @@ export function buildSingleGoalSummary(
           : `${m.weeksHit} of ${m.weeksTracked} weeks hit`;
       fallback = `${left} ${left === 1 ? 'session' : 'sessions'} left before Sunday for your ${m.perWeek}-session target (${weeksNote}). ${
         m.streakWeeks >= HABIT_WEEKS
-          ? 'Keep weekly spacing steady to maintain the habit.'
+          ? 'Keep spreading them through the week.'
           : `Hitting ${HABIT_WEEKS} weeks in a row builds the training habit.`
       }`;
     }
@@ -412,7 +412,7 @@ export function buildSingleGoalSummary(
     const pullNote = goal.pillar === 'Vertical Pull' ? ' (bodyweight + added weight)' : '';
     const facts = [
       `Goal: ${movement} reaches ${m.level} (currently ${m.currentLevel}).`,
-      `Best set: ${m.currentReps} reps ${at} on ${m.exerciseName}; ${m.targetReps} reps unlocks ${m.level} (${repDiff} away).`,
+      `Best set: ${m.currentReps} reps ${at} on ${m.exerciseName}; ${m.targetReps} reps reaches ${m.level} (${repDiff} away).`,
       `Estimated max${pullNote}: ${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}.`,
     ];
     return {
@@ -484,11 +484,11 @@ export function buildSingleGoalSummary(
     let fallback: string;
     const sparse = m.best <= 0;
     if (goal.achieved) {
-      fallback = `${m.exerciseName} reached your ${goalText} target (best set ${bestText}). Set a higher target from Progress options or AI Coach when ready.`;
+      fallback = `${m.exerciseName} reached your ${goalText} target (best set ${bestText}). Set a higher target when you are ready.`;
     } else if (m.best > 0) {
-      fallback = `Best logged set is ${bestText}—${gapText} short of your ${goalText} goal on ${m.exerciseName}. Add quality reps across working sets before increasing weight.`;
+      fallback = `Best logged set is ${bestText}—${gapText} short of your ${goalText} goal on ${m.exerciseName}. Add reps before you add weight.`;
     } else {
-      fallback = `No sets logged yet on ${m.exerciseName} toward your ${goalText} goal. Your first logged working set puts a marker on this target.`;
+      fallback = `No sets logged yet on ${m.exerciseName} toward your ${goalText} goal. Your first working set sets your starting point.`;
     }
     return {
       goalId: goal.id,
@@ -509,14 +509,14 @@ export function buildSingleGoalSummary(
   const facts: string[] = [
     `${goal.title}: ${m.signsMet} of ${m.signsMeasured} measured signs are showing.`,
     ...m.signs.map((s) => `${s.label}: ${s.met === true ? 'showing' : s.met === false ? 'not showing yet' : 'not measured yet'} (${s.detail}).`),
-    `Evidence level: ${m.evidenceLabel}`,
+    `How it is measured: ${m.evidenceLabel}`,
   ];
   if (m.nextStep) facts.push(`Next step: ${m.nextStep}`);
 
   const sparse = m.signsMeasured === 0;
   let fallback: string;
   if (sparse) {
-    fallback = `${goal.title} watches lift strength, weight pace, and body size. Repeat lifts and log weekly weigh-ins to start tracking.`;
+    fallback = `${goal.title} looks at three signs: stronger lifts, weight pace and body size. Repeat a lift and weigh in to start.`;
   } else {
     const metList = m.signs.filter((s) => s.met === true).map((s) => s.label.toLowerCase());
     const missedSign = m.signs.find((s) => s.met === false);
@@ -537,8 +537,8 @@ export function buildSingleGoalSummary(
       : unmeasured
       ? `Log ${unmeasured.label.toLowerCase()} to track all three signs.`
       : m.evidence === 'tape'
-      ? 'Tracked with 7-day average weight, main-lift strength, and tape measurements.'
-      : 'Keep repeating workouts and logging morning weight and optional waist tape to verify progress.';
+      ? m.evidenceLabel
+      : 'Keep repeating your lifts and weighing in each morning.';
     fallback = `${lead} ${step}`;
   }
 
@@ -658,7 +658,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
   else if (strengthAction) actionSentence = strengthAction;
   else if (ownLiftAction) actionSentence = ownLiftAction;
   else if (body?.nextStep) actionSentence = body.nextStep;
-  else if (!strength) actionSentence = 'Log your weight to unlock strength level targets.';
+  else if (!strength) actionSentence = 'Log your weight to see your strength level targets.';
 
   const sentences = [leadSentence, actionSentence].filter(Boolean);
   const hasActiveOwnProgress = activeGoals(goals).some(

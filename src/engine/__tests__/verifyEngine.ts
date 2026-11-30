@@ -329,7 +329,8 @@ assert(radar.some((p) => p.pillar === 'Engine / Vitality'), `Radar includes 7th 
 
 // 9. Hypertrophy Volume Landmarks Engine
 console.log('\n[9. Authoritative Hypertrophy Volume Landmarks (RP & Schoenfeld)]');
-import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus, getRecommendedSetsForWeek } from '../hypertrophyVolume';
+import { blockRir as blockRirV, blockSetCount as blockSetCountV } from '../periodization';
+import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus } from '../hypertrophyVolume';
 
 const sideDelts = HYPERTROPHY_VOLUME_LANDMARKS.SideDelts;
 const calves = HYPERTROPHY_VOLUME_LANDMARKS.Calves;
@@ -351,15 +352,10 @@ assert(hamsEval.status === 'above_mrv', `20 sets of Hamstrings exceeds MRV recov
 const chestLowEval = evaluateVolumeStatus('Chest', 5);
 assert(chestLowEval.status === 'maintenance', `5 sets of Chest is in maintenance (below MEV 8)`);
 
-// Mesocycle Week Recommendations
-const w1Delt = getRecommendedSetsForWeek('SideDelts', 1, 'Lean Bulk');
-assert(w1Delt.targetSets === 8, `Week 1 Lateral Delts prescribes MEV = 8 sets`);
-
-const w3Delt = getRecommendedSetsForWeek('SideDelts', 3, 'Lean Bulk');
-assert(w3Delt.targetSets === 21, `Week 3 Lateral Delts prescribes Mid-MAV = 21 sets`);
-
-const w6Deload = getRecommendedSetsForWeek('Chest', 6, 'Lean Bulk');
-assert(w6Deload.targetSets === 4, `Week 6 Deload prescribes Maintenance MV = 4 sets`);
+// Training block weeks (periodization.ts): sets rise, then hold in the heavier week, then halve.
+assert(blockSetCountV(3, 1) === 2 && blockSetCountV(3, 2) === 3, 'Block week 1 eases in with one set fewer; week 2 is the full 3 sets');
+assert(blockSetCountV(3, 4, { smallMuscle: true }) === 4 && blockSetCountV(3, 5, { smallMuscle: true }) === 4, 'Weeks 4–5 add the build-muscle extra set on small muscles');
+assert(blockSetCountV(3, 6, { smallMuscle: true }) === 2 && blockRirV(6).finalRir === 3, 'The lighter week halves sets and leaves about 3 reps in reserve');
 
 // 10. Personal Knowledge Graph (PKG) & Historical Progression Engine
 console.log('\n[10. Personal Knowledge Graph (PKG) & Historical Progression]');
@@ -657,9 +653,11 @@ const legsW6Deload = generateSmartWorkoutSession(
   'Normal',
   6
 );
+// The lighter week keeps the same weights, so warm-ups stay; only working sets are halved.
+const legsW6Working = legsW6Deload.exercises[0].sets.filter((s) => s.setType !== 'warmup' && !s.isWarmup).length;
 assert(
-  legsW6Deload.exercises[0].sets.length === 2,
-  `Mesocycle Week 6 Deload scales sets down to 2 maintenance sets (got ${legsW6Deload.exercises[0].sets.length})`
+  legsW6Working === 2,
+  `Lighter week (block week 6) halves working sets to 2 (got ${legsW6Working})`
 );
 assert(
   getNextSplitDay('Push') === 'Pull' &&
@@ -943,7 +941,7 @@ const skippedDayRec = getHypertrophyQueueRecommendation(
 assert(
   skippedDayRec.isSkippedDayAdapted &&
     skippedDayRec.daysSinceLastWorkoutOverall >= 3 &&
-    skippedDayRec.scienceRationale.includes('Not tied to a calendar'),
+    /after \d+ rest days/.test(skippedDayRec.scienceRationale),
   `Skipped-day scenario (${skippedDayRec.daysSinceLastWorkoutOverall} days off) adapts without calendar penalty: "${skippedDayRec.scienceRationale}"`
 );
 
@@ -994,7 +992,6 @@ const auditedFiles = [
   'src/components/common/Header.tsx',
   'src/components/common/Toast.tsx',
   'src/components/program/ProgramTab.tsx',
-  'src/components/program/MesocycleManager.tsx',
   'src/components/onboarding/OnboardingModal.tsx',
 ];
 const filesWithMicroText = auditedFiles.filter((relPath) => {
@@ -1015,7 +1012,7 @@ assert(
     PROGRAM_OPTIONS.some((p) => p.id === 'ppl') &&
     PROGRAM_OPTIONS.some((p) => p.id === 'upper_lower') &&
     PROGRAM_OPTIONS.some((p) => p.id === 'full_body'),
-  `Onboarding offers all 4 evidence-based training split options with PPL+Upper marked Recommended for Hypertrophy`
+  `Onboarding offers all 4 evidence-based training split options with PPL+Upper marked recommended for muscle growth`
 );
 
 assert(
@@ -1148,7 +1145,7 @@ assert(
   `Lean Bulk Week 5 scales high-volume responders to near-MRV (5 sets) to maximize progressive overload (got ${bulkLateralRaiseSets})`
 );
 
-// In Cut / Recomp: volume is scaled to ~85% (capped at 2-3 sets) to prevent catabolic overreaching in deficit
+// Losing fat (Cut / Recomp) follows the same block without the build-muscle extra set (periodization.ts GOAL_BLOCK_RULES).
 const cutW5 = generateSmartWorkoutSession(
   'Push',
   [],
@@ -1162,9 +1159,10 @@ const cutW5 = generateSmartWorkoutSession(
 const cutLateralRaiseSets = cutW5.exercises.find((e) => e.exerciseId === 'ex-db-lateral-raise')?.sets.length;
 const cutBenchWorkingSets = cutW5.exercises.find((e) => e.exerciseId === 'ex-bench-press')?.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length;
 const cutBenchWarmupSets = cutW5.exercises.find((e) => e.exerciseId === 'ex-bench-press')?.sets.filter((s) => s.isWarmup || s.setType === 'warmup').length;
+const bulkBenchWorkingSets = leanBulkW5.exercises.find((e) => e.exerciseId === 'ex-bench-press')?.sets.filter((s) => !s.isWarmup && s.setType !== 'warmup').length;
 assert(
-  cutLateralRaiseSets === 3 && cutBenchWorkingSets === 2 && cutBenchWarmupSets === 2,
-  `Cut / Recomp caps working volume to ~85% (3 sets isolation, 2 sets compound) with pre-filled warmups`
+  cutLateralRaiseSets === (bulkLateralRaiseSets ?? 0) - 1 && cutBenchWorkingSets === bulkBenchWorkingSets && (cutBenchWarmupSets ?? 0) >= 2,
+  `Losing fat keeps the block's sets but drops the extra small-muscle set (lateral raise ${cutLateralRaiseSets} vs ${bulkLateralRaiseSets}; bench ${cutBenchWorkingSets} vs ${bulkBenchWorkingSets}) with pre-filled warm-ups`
 );
 
 // D. Double Progression Retention Shield Feedback
@@ -1190,20 +1188,20 @@ const cutPrescription = prescribeDoubleProgression(
   'Cut / Recomp'
 );
 assert(
-  cutPrescription.reason.includes('Retention Shield'),
+  /while cutting/.test(cutPrescription.reason),
   `Double Progression in Cut / Recomp explicitly invokes Retention Shield to celebrate muscle preservation in a deficit`
 );
 
 // E. Asynchronous Queue Science Rationale by Goal Phase
 const queueRecCut = getHypertrophyQueueRecommendation('Push', [], undefined, 'ppl_upper', 'Cut / Recomp');
 assert(
-  queueRecCut.scienceRationale.includes('Retention Shield') && queueRecCut.scienceRationale.includes('caloric deficit'),
+  /while cutting/i.test(queueRecCut.scienceRationale) && /keep your muscle/.test(queueRecCut.scienceRationale),
   'Queue recommendation for Cut / Recomp emphasizes caloric deficit recovery windows and mechanical tension'
 );
 
 const queueRecBulk = getHypertrophyQueueRecommendation('Push', [], undefined, 'ppl_upper', 'Lean Bulk');
 assert(
-  queueRecBulk.scienceRationale.includes('Hypertrophy Wave') && queueRecBulk.scienceRationale.includes('surplus'),
+  /more than you burn/.test(queueRecBulk.scienceRationale) && /add reps and weight/.test(queueRecBulk.scienceRationale),
   'Queue recommendation for Lean Bulk emphasizes caloric surplus and progressive volume overload'
 );
 
@@ -1519,7 +1517,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     `Calibrated hypertrophy reps for deficit pushup are within 20–30 reps (got ${bwRepPrescription.targetReps})`
   );
   assert(
-    bwRepPrescription.tempoCue !== undefined && bwRepPrescription.tempoCue.includes('eccentric'),
+    bwRepPrescription.tempoCue !== undefined && bwRepPrescription.tempoCue.includes('Lower for 3 seconds'),
     `Prescribes lengthened-position tempo cue when reps approach ceiling (got "${bwRepPrescription.tempoCue}")`
   );
 
@@ -1907,7 +1905,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     `AI Assistant answers dumbbell multiplier query using exact formula and cites scientific principles`
   );
   assert(
-    aiScienceAnswer.message.text.includes('Academic Citation:') &&
+    aiScienceAnswer.message.text.includes('Source:') &&
       aiScienceAnswer.message.text.includes('Saeterbakken'),
     `AI Assistant provides peer-reviewed academic citation without hallucination`
   );
@@ -1925,7 +1923,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
   assert(
     aiCutAnswer.message.text.includes('85%') &&
-      aiCutAnswer.message.text.includes('Retention Shield') &&
+      /muscle while cutting/i.test(aiCutAnswer.message.text) &&
       aiCutAnswer.message.text.includes('Helms'),
     `AI Assistant delivers Retention Shield deficit rationale citing Helms et al.`
   );
@@ -2515,7 +2513,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     `Whoop 49% recovery score maps to Normal baseline (not Amber Shield) (got ${readinessWhoop49.state})`
   );
   assert(
-    readinessWhoop49.reason.includes('49%') && readinessWhoop49.reason.includes('Yellow'),
+    readinessWhoop49.reason.includes('49%') && /yellow/i.test(readinessWhoop49.reason),
     `Whoop 49% recovery reason indicates 49% Yellow recovery (${readinessWhoop49.reason})`
   );
 
@@ -3030,7 +3028,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   const diaryPrinciple = EXERCISE_SCIENCE_KNOWLEDGE_BASE.find((p) => p.id === 'sp-progress-tracking-diary');
   assert(
     diaryPrinciple !== undefined &&
-      diaryPrinciple.title.includes('Paper Training Diary') &&
+      diaryPrinciple.title.includes('paper training diary') &&
       diaryPrinciple.practicalApplication.includes('You just show up'),
     'Knowledge Graph codifies sp-progress-tracking-diary replacing manual paper diary'
   );
@@ -3047,7 +3045,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   const smartPrinciple = EXERCISE_SCIENCE_KNOWLEDGE_BASE.find((p) => p.id === 'sp-smart-device-integration');
   assert(
     smartPrinciple !== undefined &&
-      smartPrinciple.title.includes('Smart Device Integration') &&
+      /watch and smart scale/.test(smartPrinciple.title) &&
       Boolean(smartPrinciple.formula?.includes('Fitbit')) &&
       Boolean(smartPrinciple.formula?.includes('RENPHO')) &&
       Boolean(smartPrinciple.formula?.includes('Bluetooth')),
@@ -3102,8 +3100,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     readinessState: 'Primed',
   });
   assert(
-    diaryAnswer.message.text.includes('replaces the traditional paper training diary') &&
-      diaryAnswer.message.text.includes('just need to show up'),
+    diaryAnswer.message.text.includes('does the job of a paper training diary') &&
+      diaryAnswer.message.text.includes('I plan each next step'),
     'AI Assistant explains automated tracking and planning from week to week replacing paper diary'
   );
 
@@ -3621,8 +3619,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(
       insight.history.length === 2 &&
         insight.history[1].e1rmKg > insight.history[0].e1rmKg &&
-        /Your strength is rising—estimated max is up \+\d+(?:\.\d+)?\s*kg over 2 sessions to \d+(?:\.\d+)?\s*kg/i.test(insight.summary) &&
-        /Increasing the weight/i.test(insight.summary),
+        /Your estimated max is up \d+(?:\.\d+)?\s*kg over 2 sessions, to \d+(?:\.\d+)?\s*kg/i.test(insight.summary) &&
+        /More weight today/i.test(insight.summary),
       `Exercise summary describes the trend and today's change: "${insight.summary}"`
     );
     assert(/holding weight|Low recovery today/i.test(buildExerciseInsight(plan2.exercises[0], [same], 'Amber Shield').summary), 'Low recovery days say the weight is held');
@@ -3634,7 +3632,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     });
     const phaseChange = buildExerciseInsight(plan2.exercises[0], [fourSets, twoHeavierSets], 'Normal');
     assert(
-      phaseChange.history[1].e1rmKg > phaseChange.history[0].e1rmKg && /\+\d+(?:\.\d+)?\s*kg over 2 sessions/i.test(phaseChange.summary),
+      phaseChange.history[1].e1rmKg > phaseChange.history[0].e1rmKg && /up \d+(?:\.\d+)?\s*kg over 2 sessions/i.test(phaseChange.summary),
       'Progress is tracked by estimated max, so dropping from 4 to 2 heavier sets shows as progress, not a decline'
     );
 
@@ -3696,8 +3694,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
     // Rule 4: Concrete absolute load (+3.6 kg, 31.9 kg) over abstract percentages.
     assert(
-      facts.facts.some((f) => /risen by \+3\.6 kg across 2 sessions \(from 28\.3 kg to 31\.9 kg\)/.test(f)) &&
-        /\+3\.6 kg/.test(fallbackLines[0]) &&
+      facts.facts.some((f) => /risen by 3\.6 kg over 2 sessions \(from 28\.3 kg to 31\.9 kg\)/.test(f)) &&
+        /3\.6 kg/.test(fallbackLines[0]) &&
         /31\.9 kg/.test(fallbackLines[0]) &&
         !/%/.test(facts.fallback) &&
         !/%/.test(facts.facts.join(' ')),
@@ -3712,7 +3710,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
 
     const good =
-      'Strength on this lift is rising, up +3.6 kg across 2 sessions to a 31.9 kg estimated max.\nToday increases the weight to drive progressive mechanical tension for your side shoulders.';
+      'Strength on this lift is rising, up 3.6 kg over 2 sessions to a 31.9 kg estimated max.\nToday adds weight to build your side shoulders.';
     assert(acceptExerciseNote(good, facts) === good, 'A valid 2-line summary with concrete load and stimulus directive is accepted');
     assert(
       acceptExerciseNote(good.replace('\n', ' '), facts) === good,
@@ -3817,7 +3815,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     });
     assert(
       plankFacts.fallback.split('\n').length === 2 &&
-        /isometric trunk stability/.test(plankFacts.fallback) &&
+        /core strength/.test(plankFacts.fallback) &&
         !plankFacts.facts.some((f) => /reps in reserve|seconds/.test(f)),
       `Timed holds use a 2-line stability directive without seconds or RIR (${plank.name})`
     );
@@ -3858,7 +3856,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       return good;
     });
     assert(
-      fromModel === good && /Use only the facts/.test(seenSystem) && seenUser.includes('+3.6 kg'),
+      fromModel === good && /Use only the facts/.test(seenSystem) && seenUser.includes('3.6 kg'),
       'The on-device model is prompted with the concrete load facts and its checked 2-line summary is used'
     );
     assert((await generateExerciseNote(facts, async () => null)) === null, 'Without an on-device model the card keeps the fact-based 2-line fallback');
@@ -4351,14 +4349,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const coachArgs = { profile: NEW_USER_PROFILE, activeWorkout: generate6WeekMuscleBuildingWorkout(10, 80), workouts: cHist, biometrics: [], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const };
     const progressReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is my progress?' });
     assert(
-      progressReply.message.text === buildProgressSummary(cHist, 'kg') && !/Scientific Formula/.test(progressReply.message.text),
+      progressReply.message.text === buildProgressSummary(cHist, 'kg') && !/The science:/.test(progressReply.message.text),
       'Coach: "How is my progress?" answers from the athlete\'s own workouts, not a science card'
     );
     const scienceReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is muscle progress calculated?' });
-    assert(/Measuring Progress per Muscle/.test(scienceReply.message.text), 'Coach: asking how muscle progress is calculated still gets the knowledge-graph explanation');
+    assert(/Measuring progress per muscle/i.test(scienceReply.message.text), 'Coach: asking how muscle progress is calculated still gets the knowledge-graph explanation');
 
     const dotsReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is my strength score (DOTS) worked out?' });
-    assert(/DOTS/.test(dotsReply.message.text) && /Scientific Formula/.test(dotsReply.message.text), 'Coach: the "strength score" chip reaches the DOTS explanation');
+    assert(/DOTS/.test(dotsReply.message.text) && /The science:/.test(dotsReply.message.text), 'Coach: the "strength score" chip reaches the DOTS explanation');
     const timed = generate6WeekMuscleBuildingWorkout(10, 80);
     const startT = cNow - 47 * 60 * 1000;
     timed.exercises.forEach((ex) => ex.sets.forEach((st, i) => { st.completed = true; st.actualReps = st.targetReps; st.actualRir = 2; st.completedAt = new Date(startT + i * 60000).toISOString(); }));
@@ -4451,19 +4449,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(
       [
         'bodyweight',
-        'bmi',
         'body-fat',
         'lean-mass',
-        'ffmi',
-        'subcutaneous-fat',
-        'visceral-fat',
-        'body-water',
-        'skeletal-muscle-mass',
-        'muscle-mass',
-        'bone-mass',
-        'protein-mass',
-        'bmr',
-        'metabolic-age',
         'neck',
         'shoulders',
         'chest',
@@ -4490,13 +4477,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     assert(byId('lean-mass').points.map((p) => p.value).join() === '64,65.7', 'Lean mass = weight × (1 − body fat)');
     assert(
-      byId('ffmi').points.length === 0 && byId('waist-to-height').points.length === 0 && /Add your height/.test(byId('ffmi').summary),
-      'FFMI and waist-to-height need a height the athlete entered (no placeholder height)'
+      byId('waist-to-height').points.length === 0 && /height/i.test(byId('waist-to-height').summary) && !charts.some((c) => c.id === 'ffmi'),
+      'Waist-to-height needs a height the athlete entered (no placeholder height); FFMI is no longer charted'
     );
     const withHeight = buildCompositionCharts({ biometrics: logs, profile: { ...bulker, measuredHeightCm: 180 }, fmt: fmtP });
-    const ffmi = withHeight.find((c) => c.id === 'ffmi')!;
     const whtr = withHeight.find((c) => c.id === 'waist-to-height')!;
-    assert(ffmi.points[1].value === 20.3 && whtr.points[1].value === 0.47 && /healthy range/.test(whtr.summary), `FFMI (${ffmi.points[1].value}) and waist-to-height (${whtr.points[1].value}) use the entered height`);
+    assert(whtr.points[1].value === 0.47 && /healthy range/.test(whtr.summary), `Waist-to-height (${whtr.points[1].value}) uses the entered height`);
     assert(
       buildCompositionCharts({ biometrics: [], profile: bulker, fmt: fmtP }).every((c) => c.points.length === 0 && c.summary.length > 20),
       'With no measurements every chart explains how to start, with no numbers'
@@ -4867,19 +4853,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
     const allScaleAndTapeChartIds = [
       'bodyweight',
-      'bmi',
       'body-fat',
       'lean-mass',
-      'ffmi',
-      'subcutaneous-fat',
-      'visceral-fat',
-      'body-water',
-      'skeletal-muscle-mass',
-      'muscle-mass',
-      'bone-mass',
-      'protein-mass',
-      'bmr',
-      'metabolic-age',
       'neck',
       'shoulders',
       'chest',
@@ -5121,11 +5096,13 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const lifts = plan.templates.filter((t) => t.kind !== 'active');
         plan.templates.forEach((t, i) => {
           if (t.week !== Math.floor(i / 4) + 1) issues.push(`${tag} #${t.workoutNumber}: week ${t.week}`);
-          if (t.phase !== Math.ceil(t.week / 2)) issues.push(`${tag} #${t.workoutNumber}: phase ${t.phase}`);
+          // Phases follow the shared block: weeks 1–4 building volume, week 5 heavier, week 6 lighter.
+          if (t.phase !== (t.week <= 4 ? 1 : t.week === 5 ? 2 : 3)) issues.push(`${tag} #${t.workoutNumber}: phase ${t.phase}`);
         });
         lifts.forEach((t, i) => {
           if (i > 0 && lifts[i - 1].title === t.title) issues.push(`${tag} #${t.workoutNumber}: same workout twice in a row`);
-          if (t.exercises.length < 5 || t.exercises.length > 7) issues.push(`${tag} #${t.workoutNumber}: ${t.exercises.length} exercises`);
+          // Up to 8: the 3-day workouts end with short calf and rear-shoulder work so every muscle gets direct sets.
+          if (t.exercises.length < 5 || t.exercises.length > 8) issues.push(`${tag} #${t.workoutNumber}: ${t.exercises.length} exercises`);
           const rir = plan.targetRirForPhase(t.phase);
           if (rir < 1 || rir > 3) issues.push(`${tag} phase ${t.phase}: RIR ${rir}`);
           for (const e of t.exercises) {
@@ -5164,7 +5141,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const squatReps = (p: typeof cut) => p.templates[0].exercises.find((e) => e.exerciseId === 'ex-barbell-squat')!.reps;
     if (!(sumSets(cut) < sumSets(bulk))) issues.push('Lose Fat should not have more sets than Build Muscle');
     if (!(parseInt(squatReps(cut), 10) < parseInt(squatReps(bulk), 10))) issues.push('Lose Fat squat reps should be heavier');
-    if (!(bulk.templates[0].exercises[0].sets < bulk.templates[22].exercises[0].sets)) issues.push('Sets should build across the block');
+    const week4First = bulk.templates.find((t) => t.week === 4 && t.kind !== 'active')!.exercises[0].sets;
+    const week6First = bulk.templates.find((t) => t.week === 6 && t.kind !== 'active')!.exercises[0].sets;
+    if (!(bulk.templates[0].exercises[0].sets < week4First)) issues.push('Sets should build across the block');
+    if (!(week6First < week4First)) issues.push('The lighter week should have fewer sets');
     assert(issues.length === 0, `Starter plan follows the evidence for every goal and layout (${issues.length ? issues.join('; ') : '24 sessions, 4 a week; 3 lifts + 1 active day or 4 lifts'})`);
     // Workouts: real weights for a new athlete, a rep range for double progression, own plan numbering.
     const starter = buildStarterPlan('Lean Bulk');
@@ -5221,11 +5201,36 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     type Logged = { reps: number; rir?: number };
     const runBench = (
       logSet: (setIndex: number, target: number) => Logged,
-      opts: { goal?: 'Lean Bulk' | 'Cut / Recomp'; readiness?: (session: number) => 'Normal' | 'Amber Shield'; sessions?: number } = {}
+      opts: { goal?: 'Lean Bulk' | 'Cut / Recomp'; readiness?: (session: number) => 'Normal' | 'Amber Shield'; sessions?: number; maxWeek?: number; newLifter?: boolean } = {}
     ) => {
       const plan = buildStarterPlan(opts.goal ?? 'Lean Bulk');
-      const benchWorkouts = plan.templates.filter((t) => t.kind !== 'active' && t.exercises.some((e) => e.exerciseId === BENCH));
-      let history: WorkoutSession[] = [];
+      // Double progression is checked within one rep range: the accumulation weeks (1–4) by default.
+      const benchWorkouts = plan.templates.filter((t) => t.kind !== 'active' && t.week <= (opts.maxWeek ?? 4) && t.exercises.some((e) => e.exerciseId === BENCH));
+      // An athlete with earlier training (a plank hold, which sets no lifting weights), so week 1 is
+      // accumulation; `newLifter` starts with no data, so week 1 is calibration.
+      const earlierTraining = {
+        id: 'earlier-training',
+        date: '2025-12-01',
+        completed: true,
+        completedAt: '2025-12-01T18:00:00.000Z',
+        name: 'Earlier training',
+        splitDay: 'Upper',
+        readinessState: 'Normal',
+        readinessZScore: 0,
+        exercises: [
+          {
+            id: 'earlier-ex',
+            exerciseId: 'ex-earlier-unlisted',
+            name: 'Earlier exercise',
+            pillar: 'Squat',
+            equipment: 'bodyweight',
+            minReps: 10,
+            maxReps: 10,
+            sets: [{ id: 'earlier-set', setNumber: 1, targetWeightKg: 0, actualWeightKg: 0, targetReps: 10, actualReps: 10, actualRir: 2, completed: true, setType: 'working' }],
+          },
+        ],
+      } as unknown as WorkoutSession;
+      let history: WorkoutSession[] = opts.newLifter ? [] : [earlierTraining];
       const seen: { weight: number; targets: number[] }[] = [];
       let day = new Date(2026, 0, 5, 18).getTime();
       for (const tmpl of benchWorkouts.slice(0, opts.sessions ?? benchWorkouts.length)) {
@@ -5265,14 +5270,43 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const firstStep = ticks.findIndex((s) => s.weight > ticks[0].weight);
     assert(ticks[0].targets.every((r) => r === 6), `Starter bench starts at the bottom of 6-10 (got ${ticks[0].targets.join()})`);
     assert(
-      ticks[1].weight === ticks[0].weight && ticks[1].targets.join() === '7,7' && ticks[2].targets.join() === '8,8',
+      ticks[1].weight === ticks[0].weight && ticks[1].targets.join() === '7,7' && ticks[2].targets.slice(0, 2).join() === '8,8',
       `Within the range the weight holds and the first two sets aim for +1 rep (got ${JSON.stringify(ticks.slice(0, 3))})`
     );
     assert(
-      firstStep > 0 && ticks[firstStep - 1].targets.every((r) => r === 10) && ticks[firstStep].weight === ticks[0].weight + 2.5 && ticks[firstStep].targets.every((r) => r === 6),
-      `The weight rises by one step only after every set reaches 10, and reps return to 6 (got ${JSON.stringify(ticks)})`
+      firstStep === -1 || (ticks[firstStep - 1].targets.every((r) => r === 10) && ticks[firstStep].weight === ticks[0].weight + 2.5),
+      `While building volume, the weight only rises after every set reaches 10 (got ${JSON.stringify(ticks)})`
     );
-    assert(ticks.every((s, i) => i === 0 || s.weight - ticks[i - 1].weight <= 2.5), `Ticking through 6 weeks never adds more than one step at a time (got ${ticks.map((s) => s.weight).join()})`);
+    const topped = runBench(() => ({ reps: 10, rir: 2 }), { sessions: 2 });
+    assert(
+      topped[1].weight === topped[0].weight + 2.5 && topped[1].targets.every((r) => r === 6),
+      `Every set at the top of the range adds one step and reps return to 6 (got ${JSON.stringify(topped)})`
+    );
+    assert(ticks.every((s, i) => i === 0 || s.weight - ticks[i - 1].weight <= 2.5), `Ticking through the building-volume weeks never adds more than one step at a time (got ${ticks.map((s) => s.weight).join()})`);
+    // Calibration: a new lifter's week 1 sets the weights. Week 2 comes from the last set logged in
+    // week 1, converted to the new reps and reps in reserve (here: more reps in reserve logged than
+    // planned, so the weight rises).
+    const calib = runBench((_i, target) => ({ reps: target + 2, rir: 3 }), { newLifter: true, sessions: 3 });
+    assert(
+      calib[2].weight > calib[0].weight && calib[2].targets.every((r) => r === 6) && calib[2].weight <= calib[1].weight * 1.1 + 2.5,
+      `A new lifter's week 2 is set from week 1's last logged set (${calib.map((s) => `${s.weight} kg × ${s.targets.join('/')}`).join(' → ')})`
+    );
+    // Intensification converts to a heavier weight for fewer reps (within the jump cap); realisation keeps it.
+    const block = runBench((_i, target) => ({ reps: target }), { maxWeek: 6 });
+    const blockPlan = buildStarterPlan('Lean Bulk');
+    const benchWeeks = blockPlan.templates.filter((t) => t.kind !== 'active' && t.exercises.some((e) => e.exerciseId === BENCH)).map((t) => t.week);
+    const lastW4 = block[benchWeeks.lastIndexOf(4)];
+    const firstW5 = block[benchWeeks.indexOf(5)];
+    const w6 = block.filter((_s, i) => benchWeeks[i] === 6);
+    const w5Max = Math.max(...block.filter((_s, i) => benchWeeks[i] === 5).map((s) => s.weight));
+    assert(
+      firstW5.weight > lastW4.weight && firstW5.weight <= lastW4.weight * 1.1 + 2.5 && firstW5.targets.every((r) => r === 5),
+      `The heavier week lifts more for fewer reps, within the jump cap (${lastW4.weight} kg × ${lastW4.targets.join('/')} → ${firstW5.weight} kg × ${firstW5.targets.join('/')})`
+    );
+    assert(
+      w6.length > 0 && w6.every((s) => s.weight === w5Max && s.targets.length < firstW5.targets.length),
+      `The lighter week keeps the heavier week's weight with fewer sets (got ${JSON.stringify(w6)})`
+    );
 
     // Staying inside the range never earns weight, however long it lasts.
     const inRange = runBench((i) => ({ reps: i === 0 ? 8 : 7, rir: 2 }));
@@ -5540,7 +5574,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const logged: WorkoutSession = { ...active, completed: true, completedAt: '2026-10-01T18:00:00.000Z', date: '2026-10-01', exercises: [{ ...bench, sets: [{ ...bench.sets[0], completed: true, actualWeightKg: 47.5, actualReps: 7, actualRir: 3 }] }] };
     const args = { profile: { ...NEW_USER_PROFILE, programType: 'starter_6wk' as const }, activeWorkout: active, workouts: [logged], biometrics: [] as BiometricLog[], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const };
     const maxReply = await processAssistantMessage({ ...args, userMessage: 'whats my bench 1rm' });
-    assert(/63\.3 kg on Barbell Bench Press/.test(maxReply.message.text) && !/Scientific Formula/.test(maxReply.message.text), `Coach: "my bench 1rm" gives the athlete's own estimated max (${maxReply.message.text.slice(0, 80)})`);
+    assert(/63\.3 kg on Barbell Bench Press/.test(maxReply.message.text) && !/The science:/.test(maxReply.message.text), `Coach: "my bench 1rm" gives the athlete's own estimated max (${maxReply.message.text.slice(0, 80)})`);
     const noLift = await processAssistantMessage({ ...args, workouts: [], userMessage: 'whats my squat 1rm' });
     assert(/haven't logged a squat/.test(noLift.message.text), 'Coach: with no history there is no estimated max, and it says so');
     const scoreReply = await processAssistantMessage({ ...args, userMessage: 'what is my dots score' });
@@ -5549,7 +5583,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const absent = await processAssistantMessage({ ...args, activeWorkout: workoutWithoutBench, userMessage: 'how much should I bench today' });
     assert(/isn't in today's workout/.test(absent.message.text) && /47\.5 kg × 7/.test(absent.message.text), `Coach: a lift not in today's workout says so, with what was last lifted (${absent.message.text.slice(0, 90)})`);
     const present = await processAssistantMessage({ ...args, userMessage: 'how much should I bench today' });
-    assert(new RegExp(`leaving \\*\\*${bench.sets[0].targetRir} reps in reserve`).test(present.message.text), 'Coach: the effort it gives matches the workout card');
+    assert(new RegExp(`leaving \\*\\*${bench.sets[0].targetRir} reps in the tank`).test(present.message.text), 'Coach: the effort it gives matches the workout card');
 
     assert(isExpectedOAuthState('whoop_abc', 'whoop_abc') && !isExpectedOAuthState('evil', 'whoop_abc') && !isExpectedOAuthState('whoop_abc', null) && !isExpectedOAuthState('', null), 'A Whoop return link is only accepted with the state saved on this device');
     assert(formatPreciseWeight(63.333, 'kg') === '63.3 kg' && formatPreciseWeight(91.4, 'kg') === '91.4 kg', 'Calculated and measured weights show to 0.1, not rounded to plate sizes');
@@ -5683,7 +5717,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       lines: ['a', 'b'],
       facts: [
         `Exercise: ${ex} (trains your ${muscle.toLowerCase()}).`,
-        'Estimated 1RM on this exercise has risen by +12.9 kg across 4 sessions (from 95.5 kg to 108.4 kg).',
+        'Estimated max has risen by 12.9 kg over 4 sessions (from 95.5 kg to 108.4 kg).',
         `Today consolidates volume accumulation at the current load for your ${muscle.toLowerCase()}.`,
       ],
     } as any);
@@ -5703,7 +5737,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     assert(
       notes.acceptExerciseNote(
-        'Strength on this lift is rising, up +12.9 kg across 4 sessions to a 108.4 kg estimated max.\nToday consolidates volume accumulation at your current load to deepen chest hypertrophy.',
+        'Strength on this lift is rising, up +12.9 kg across 4 sessions to a 108.4 kg estimated max.\nToday keeps the same weight to build your chest.',
         noteFacts('Cable Chest Press', 'Chest')
       ) !== null,
       'Note check: a headerless 2-line summary with +12.9 kg concrete load and stimulus directive is accepted'
@@ -5743,17 +5777,17 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const sore = await ask("i'm sore from yesterday");
       assert(/soreness/i.test(sore) && /common/.test(sore) && /doctor or physiotherapist/.test(sore) && !/isn't damage/.test(sore) && !/Planned Movements/.test(sore), 'Soreness gets a soreness answer with the recovery check, and joint or sharp pain is referred to a doctor or physiotherapist');
       const cardio = await ask('should i do cardio');
-      assert(/active day/.test(cardio) && !/Kaushal|Academic Citation/.test(cardio), 'Cardio is answered from the plan, not a science card');
+      assert(/active day/.test(cardio) && !/Kaushal|The science:/.test(cardio), 'Cardio is answered from the plan, not a science card');
       const how = await ask(`how do i do the ${firstEx.name.toLowerCase()}`);
-      assert(how.includes(firstEx.name) && how.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/Scientific Formula/.test(how), `"How do I do X" uses the exercise's own library entry (got "${how.slice(0, 80)}")`);
+      assert(how.includes(firstEx.name) && how.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/The science:/.test(how), `"How do I do X" uses the exercise's own library entry (got "${how.slice(0, 80)}")`);
       const rdl = await ask('how do i do a romanian deadlift');
       assert(/Romanian Deadlift/.test(rdl) && /hamstrings/.test(rdl) && !/1\.2|multiplier/i.test(rdl), 'An exercise outside today\'s workout is still explained from the library, not the RDL multiplier card');
       const muscles = await ask(`what muscles does the ${firstEx.name.toLowerCase()} work`);
-      assert(muscles.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/Academic Citation/.test(muscles), 'Muscles trained come from the exercise library');
+      assert(muscles.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/The science:/.test(muscles), 'Muscles trained come from the exercise library');
       const rir = await ask('what is rir');
-      assert(/how many more good reps/.test(rir) && !/Epley|Formula/.test(rir), '"What is RIR" gets a plain definition');
+      assert(/good reps you could still do/.test(rir) && !/Epley|Formula/.test(rir), '"What is RIR" gets a plain definition');
       const deload = await ask('should i deload');
-      assert(!/\b(MEV|MAV|MRV|mesocycle)\b/i.test(deload) && /easy week/.test(deload), 'Deload is answered from the athlete\'s plan with no jargon');
+      assert(!/\b(MEV|MAV|MRV|mesocycle)\b/i.test(deload) && /realisation, a deload/.test(deload), 'Deload is answered from the athlete\'s plan (week 6, realisation) without volume-landmark jargon');
       const last = [...workouts].filter((w) => w.completed).sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date)).pop()!;
       const lastAnswer = await ask('what did i do last workout');
       assert(lastAnswer.includes(last.name) && lastAnswer.includes(last.exercises[0].name), 'Last workout is read from the log');
@@ -5905,8 +5939,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         ];
         const failures: string[] = [];
         for (const q of everyday) {
-          const qa = runReadAloudQaGate(await ask(q));
-          if (!qa.passed) failures.push(`${q}: ${qa.violations.join('; ')}`);
+          const reply = await ask(q);
+          const qa = runReadAloudQaGate(reply);
+          if (!qa.passed) failures.push(`${q}: ${qa.violations.join('; ')} in "${reply}"`);
         }
         assert(failures.length === 0, `Every coach answer passes the content strategy's read-aloud gate${failures.length ? ` (${failures.join(' | ')})` : ''}`);
 
@@ -5925,7 +5960,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // the content strategy's own audit and the note validator, and both builders agree on line 1.
         {
           const { runRotContentAudit } = await import('../contentStrategy');
-          const { acceptExerciseNote: acceptNote } = await import('../../services/exerciseCoachNote');
+          const { acceptExerciseNote: acceptNote, checkExerciseNote: checkNoteWhy } = await import('../../services/exerciseCoachNote');
           const { getPlanById } = await import('../trainingPlans');
           const problems: string[] = [];
           let checked = 0;
@@ -5944,7 +5979,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
                     checked++;
                     const timed = Boolean(ex.durationSeconds || ex.durationMinutesRange);
                     if (!runRotContentAudit([{ exerciseName: ex.name, summary: f.fallback }, { exerciseName: ex.name, summary: ins.summary }]).passed) problems.push(`${ex.name}: fails the audit`);
-                    else if (acceptNote(f.fallback, f) === null) problems.push(`${ex.name}: rejected by the note validator`);
+                    else if (acceptNote(f.fallback, f) === null) problems.push(`${ex.name}: rejected by the note validator (${checkNoteWhy(f.fallback, f).problem}: "${f.fallback}")`);
                     else if (!timed && ins.lines[0] !== f.lines[0]) problems.push(`${ex.name}: line 1 worded two ways`);
                   }
                 }
@@ -6031,8 +6066,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             finish.personalBests[0].exerciseName === logged.exercises[1].name &&
             finish.personalBests[0].weightKg === pbSet.targetWeightKg &&
             finish.personalBests[0].reps === pbSet.targetReps &&
-            finish.headline === '1 personal best',
-          'Finish screen personal bests are the sets celebrated during the workout, one card per exercise'
+            // A level reached outranks a personal best in the headline (workoutFinish.ts).
+            (finish.headline === '1 personal best' || (finish.goalProgress.some((g) => g.kind === 'outcome' && g.status === 'reached') && /reached$/.test(finish.headline))),
+          `Finish screen personal bests are the sets celebrated during the workout, one card per exercise (got ${JSON.stringify(finish.personalBests)} "${finish.headline}"; celebrated ${pbSet.targetWeightKg} kg × ${pbSet.targetReps} on ${logged.exercises[1].name})`
         );
         assert(finishMod.personalBestsIn({ ...logged, celebratedSetIds: [] }).length === 0, 'No celebrated set, no personal best card');
         // Finishing a workout on a day not yet trained moves the weekly goal by one.
@@ -6524,8 +6560,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           const rowFacts = { key: 'k', exerciseId: 'x', fallback: 'f', lines: ['a', 'b'], facts: ['Exercise: Chest-Supported Dumbbell Row (trains your back).', 'Estimated 1RM on this exercise has risen by +2.5 kg across 2 sessions (from 103.2 kg to 105.7 kg).', 'Today expands volume accumulation at the current load for your back.'] } as any;
           assert(
             notes.acceptExerciseNote('You lifted 105.7 kg on Chest-Supported Dumbbell Rows last session, a progression from 103.2 kg.\nToday, focus on increasing the volume you handle at this load for your back.', rowFacts) === null &&
-              notes.acceptExerciseNote('Your 1RM on this row has increased from 103.2 kg to 105.7 kg over the past 2 sessions.\nToday builds volume accumulation at your current load for your back.', rowFacts) === null &&
-              notes.acceptExerciseNote('Your estimated max on this row has risen +2.5 kg across 2 sessions to 105.7 kg.\nToday builds volume accumulation at your current load for your back.', rowFacts) !== null,
+              notes.acceptExerciseNote('Your 1RM on this row has increased from 103.2 kg to 105.7 kg over the past 2 sessions.\nToday keeps the same weight to build your back.', rowFacts) === null &&
+              notes.acceptExerciseNote('Your estimated max on this row has risen +2.5 kg across 2 sessions to 105.7 kg.\nToday keeps the same weight to build your back.', rowFacts) !== null,
             'Exercise note: an estimated max given as a weight lifted, or without saying it is an estimate, is rejected (errors the real model made)'
           );
         }
@@ -6940,26 +6976,23 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // Customisable Progress widgets (UI quick menu + AI chat + removed Change flag).
         const pwMod = await import('../../services/progressWidgets');
         assert(
-          pwMod.resolveProgressWidgets(undefined).length === pwMod.DEFAULT_PROGRESS_WIDGETS.length &&
-            pwMod.DEFAULT_PROGRESS_WIDGETS.includes('composition') &&
-            !pwMod.resolveProgressWidgets(undefined).includes('balance') &&
-            !pwMod.resolveProgressWidgets(undefined).includes('lifetime-stats') &&
-            !pwMod.resolveProgressWidgets(undefined).includes('body-weight'),
-          'Default Progress widgets focus on the 5 story blocks (goals, composition, trophy-case, strength-standards, insights) and keep operational widgets opt-in'
+          pwMod.DEFAULT_PROGRESS_WIDGETS.join() === 'goals,strength-standards,composition,recent-stats' &&
+            pwMod.resolveProgressWidgets(['trophy-case', 'balance', 'body-weight', 'measurements', 'lifetime-stats']).join() === 'strength-standards,composition,recent-stats',
+          'Default Progress cards are one per story (goals, strength, composition, training totals), and older merged widgets map onto them'
         );
-        const addBal = await say('add balance to my progress page');
+        const addBal = await say('add balance to my progress page', { ...profile, progressWidgets: ['goals'] });
         assert(
           addBal.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
-            Boolean(addBal.updatedProfile?.progressWidgets?.includes('balance')),
-          'Coach: "add balance to my progress page" adds the Balance widget'
+            Boolean(addBal.updatedProfile?.progressWidgets?.includes('strength-standards')),
+          'Coach: "add balance to my progress page" shows the Strength card (balance lives there)'
         );
-        const withBal = { ...profile, progressWidgets: addBal.updatedProfile!.progressWidgets };
+        const withBal = { ...profile, progressWidgets: ['goals', 'strength-standards', 'composition', 'insights'] as typeof profile.progressWidgets };
         const removeTwo = await say('remove composition and insights from progress', withBal);
         assert(
           removeTwo.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
             !removeTwo.updatedProfile?.progressWidgets?.includes('composition') &&
             !removeTwo.updatedProfile?.progressWidgets?.includes('insights') &&
-            Boolean(removeTwo.updatedProfile?.progressWidgets?.includes('balance')),
+            Boolean(removeTwo.updatedProfile?.progressWidgets?.includes('strength-standards')),
           'Coach: removing two widgets from progress updates profile.progressWidgets while keeping other widgets'
         );
         const removeGoalsWidget = await say('remove goals from my progress page', withBal);
@@ -6968,15 +7001,15 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             !removeGoalsWidget.updatedProfile?.progressWidgets?.includes('goals'),
           'Coach: removing goals from the progress page hides the Goals widget without tripping goal target removal'
         );
-        const mixedClause = await say('hide trophy case and add strength levels widget', profile);
+        const mixedClause = await say('hide composition and add the activity widget', profile);
         assert(
           mixedClause.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
-            !mixedClause.updatedProfile?.progressWidgets?.includes('trophy-case') &&
-            Boolean(mixedClause.updatedProfile?.progressWidgets?.includes('strength-levels')),
+            !mixedClause.updatedProfile?.progressWidgets?.includes('composition') &&
+            Boolean(mixedClause.updatedProfile?.progressWidgets?.includes('steps')),
           'Coach: mixed add/remove widget request handles both clauses cleanly'
         );
         const askWidgets = await say('what widgets can I add to progress?', withBal);
-        assert(!askWidgets.actionTaken && /Strength levels/.test(askWidgets.message.text), 'Asking what widgets can be added lists available widgets without mutating');
+        assert(!askWidgets.actionTaken && /Activity & recovery|Training insights/.test(askWidgets.message.text), 'Asking what widgets can be added lists available widgets without mutating');
         const resetWidgets = await say('reset my progress widgets', withBal);
         assert(
           resetWidgets.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
@@ -6996,45 +7029,45 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           benchChart.id === 'ex-bench-press' && benchChart.points.length > 0,
           'buildExerciseProgressChart builds E1RM points from logged sets for a weighted lift'
         );
+        // Measurement charts were sunset as separate pins: measurements live in the Composition card.
         const addArms = await say('add arms measurements to my progress page', { ...profile, progressWidgets: ['goals'] });
         assert(
           addArms.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
-            Boolean(addArms.updatedProfile?.progressWidgets?.includes('chart:bicep-left')) &&
-            Boolean(addArms.updatedProfile?.progressWidgets?.includes('chart:bicep-right')) &&
-            !addArms.updatedProfile?.progressWidgets?.includes('measurements'),
-          'Coach: "add arms measurements to my progress page" adds both bicep charts without toggling the whole measurements overview'
+            Boolean(addArms.updatedProfile?.progressWidgets?.includes('composition')) &&
+            !addArms.updatedProfile?.progressWidgets?.some((id) => String(id).startsWith('chart:')),
+          'Coach: "add arms measurements to my progress page" shows the Composition card (measurements live there), never a chart pin'
         );
         const addGranular = await say(
           'add seated cable chest press and waist measurement to progress',
-          { ...profile, progressWidgets: addArms.updatedProfile!.progressWidgets }
+          { ...profile, progressWidgets: ['goals'] }
         );
         assert(
           addGranular.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
             Boolean(addGranular.updatedProfile?.progressWidgets?.includes('exercise:ex-cable-chest-press')) &&
-            Boolean(addGranular.updatedProfile?.progressWidgets?.includes('chart:waist')) &&
-            !addGranular.updatedProfile?.progressWidgets?.includes('chart:chest') &&
-            !addGranular.updatedProfile?.progressWidgets?.includes('measurements'),
-          'Coach: adding a specific chest exercise + waist measurement does not mis-trigger chest tape or all measurements'
+            Boolean(addGranular.updatedProfile?.progressWidgets?.includes('composition')),
+          'Coach: adding a specific chest exercise + waist measurement pins the exercise and shows Composition'
         );
         const removeGranular = await say(
-          'remove left bicep and barbell bench press from progress',
+          'remove barbell bench press from progress',
           {
             ...profile,
             progressWidgets: pwMod.normalizeProgressWidgets([
               'goals',
-              'measurements',
-              ...(addGranular.updatedProfile!.progressWidgets ?? []),
+              'composition',
+              'exercise:ex-cable-chest-press',
               'exercise:ex-bench-press',
+              // A saved chart pin from before the sunset shows as its card.
+              'chart:bicep-left',
             ]),
           }
         );
         assert(
           removeGranular.actionTaken?.type === 'UPDATE_PROGRESS_WIDGETS' &&
-            !removeGranular.updatedProfile?.progressWidgets?.includes('chart:bicep-left') &&
             !removeGranular.updatedProfile?.progressWidgets?.includes('exercise:ex-bench-press') &&
-            Boolean(removeGranular.updatedProfile?.progressWidgets?.includes('chart:bicep-right')) &&
-            Boolean(removeGranular.updatedProfile?.progressWidgets?.includes('measurements')),
-          'Coach: removing left bicep and bench press removes only those custom widgets'
+            Boolean(removeGranular.updatedProfile?.progressWidgets?.includes('exercise:ex-cable-chest-press')) &&
+            Boolean(removeGranular.updatedProfile?.progressWidgets?.includes('composition')) &&
+            !removeGranular.updatedProfile?.progressWidgets?.some((id) => String(id).startsWith('chart:')),
+          'Coach: removing a pinned exercise keeps the other pins, and old chart pins resolve to their card'
         );
         const fsW = await import('fs');
         const pathW = await import('path');
@@ -7058,10 +7091,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         assert(
           !pwMod.resolveProgressWidgets(undefined).includes('steps') &&
             analyticsSrc.includes("hasWidget('steps')") &&
-            analyticsSrc.includes('title="Steps"') &&
+            analyticsSrc.includes('title="Activity & recovery"') &&
             trainTabSrc.includes("Today's steps") &&
             trainTabSrc.includes('stepsOnDate('),
-          'Steps stays opt-in on Progress and appears on non-training days in the Workout day overview'
+          'Steps (in the Activity & recovery card) stays opt-in on Progress and appears on non-training days in the Workout day overview'
         );
         const toggleStepsOn = await say('add steps to my progress page', profile);
         const toggleStepsOff = await say('hide steps from my progress page', { ...profile, progressWidgets: toggleStepsOn.updatedProfile!.progressWidgets });
@@ -7596,7 +7629,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       exercise: sampleEx,
       goal: goalChunk,
       prevBestSet: { weightKg: 68, reps: 12 },
-      sessionStimulusRule: 'Today consolidates volume accumulation at your current load to deepen chest hypertrophy.',
+      sessionStimulusRule: 'Same weight as last time to grow your chest.',
     });
     const progChunk = {
       Program_Title: '6-Week Muscle Building Plan',
@@ -7626,7 +7659,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     });
     assert(
       mobileView.twoLineBrief.length === 2 &&
-        /\+12\.9 kg/.test(mobileView.twoLineBrief[0]) &&
+        /up 12\.9 kg/.test(mobileView.twoLineBrief[0]) &&
         mobileView.weeklyVolumeProgressBar?.visible === true &&
         mobileView.weeklyVolumeProgressBar.label === '7 of 13–19 hard sets' &&
         watchView.activeSetScreen.weeklyVolumeVisible === false &&
@@ -7643,8 +7676,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     const baselineBrief = cs.buildGracefulBaselineBrief(2);
     assert(
-      baselineBrief[0] === 'Establishing your baseline strength on this lift today.' &&
-        baselineBrief[1] === 'Leave 2 reps in reserve on your final set to calibrate your starting e1RM.',
+      baselineBrief[0] === 'First time on this lift: today sets your starting point.' &&
+        baselineBrief[1] === 'Stop each set with about 2 reps in the tank.',
       'Graceful empty state provides baseline framing for new exercises (n < 2 sessions)'
     );
     const pokaTypo = cs.evaluateWeightPokaYoke(700, 70, 'kg');
@@ -8034,17 +8067,16 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     assert(
       !widgetsMod.DEFAULT_PROGRESS_WIDGETS.some((id: any) => widgetsMod.isWhoopWidgetId(id)) &&
-        !widgetsMod.availableProgressWidgets(baseProfile).some((w: any) => w.id === 'whoop-summary') &&
-        widgetsMod.availableProgressWidgets(whoopCsvProfile).some((w: any) => w.id === 'whoop-summary') &&
-        !widgetsMod.availableProgressChartWidgets(baseProfile).some((c: any) => c.group === 'whoop') &&
-        widgetsMod.availableProgressChartWidgets(whoopOAuthProfile).filter((c: any) => c.group === 'whoop').length === 6,
-      'Whoop widgets stay optional and are hidden unless Whoop is configured'
+        // Whoop metrics are a section of the Activity & recovery card, shown only when Whoop is connected.
+        widgetsMod.resolveProgressWidgets(['whoop-summary']).join() === 'steps' &&
+        // Whoop trends live in the Whoop screen; they are no longer pinned as separate charts.
+        widgetsMod.availableProgressChartWidgets(whoopOAuthProfile).length === 0,
+      'Whoop metrics stay optional (inside Activity & recovery), with no separate Whoop chart pins'
     );
     const savedWithWhoop = ['goals', 'whoop-summary', 'chart:whoop-recovery'] as any[];
     assert(
-      !widgetsMod.resolveVisibleProgressWidgets(savedWithWhoop, baseProfile).includes('whoop-summary') &&
-        widgetsMod.resolveVisibleProgressWidgets(savedWithWhoop, whoopOAuthProfile).includes('chart:whoop-recovery'),
-      'resolveVisibleProgressWidgets hides saved Whoop widgets if Whoop is disconnected and shows them when configured'
+      widgetsMod.resolveVisibleProgressWidgets(savedWithWhoop, whoopOAuthProfile).join() === 'goals,steps',
+      'Saved Whoop widgets and Whoop chart pins resolve to the Activity & recovery card'
     );
     const blockedCoachWidget = widgetsMod.detectProgressWidgetChange('add whoop metrics to progress', baseProfile, SEED_EXERCISES);
     const addedCoachWidget = widgetsMod.detectProgressWidgetChange('add whoop metrics to progress', whoopOAuthProfile, SEED_EXERCISES);
@@ -8054,7 +8086,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         blockedCoachWidget.reply.toLowerCase().includes('whoop') &&
         addedCoachWidget !== null &&
         addedCoachWidget.changed === true &&
-        Boolean(addedCoachWidget.progressWidgets?.includes('whoop-summary')),
+        Boolean(addedCoachWidget.progressWidgets?.includes('steps')),
       'Coach widget picker blocks adding Whoop widgets until configured and allows them when configured'
     );
 
@@ -8110,7 +8142,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         trainTabSrc.includes('<WhoopStrainCard') &&
         trainTabSrc.includes('whoopConfigured={whoopConfigured}') &&
         analyticsSrc.includes("detail === 'whoop'") &&
-        analyticsSrc.includes("hasWidget('whoop-summary')") &&
+        // Whoop metrics sit inside the Activity & recovery card, and open the Whoop detail screen.
+        analyticsSrc.includes("setDetail('whoop')") &&
         modalSrc.includes('place,'),
       'Finish screen, post-finish Train view, Progress detail view, and AI Coach modal wire Whoop cards & CoachPlace end to end'
     );
@@ -10382,7 +10415,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         secondCallMessages = parsed.messages || [];
         return new Response(
           JSON.stringify({
-            text: 'Keep 2 reps in reserve and focus on steady bar speed.',
+            text: 'Keep 2 reps in the tank and focus on steady bar speed.',
             model: 'gemini-3.5-flash-lite',
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -10402,7 +10435,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       assert(
         postCallCount === 2 &&
           secondCallMessages.length === 1 &&
-          retryRes.message.text.includes('Keep 2 reps in reserve'),
+          retryRes.message.text.includes('Keep 2 reps in the tank'),
         `Structured Flash-Lite forgets rejected turn, retries once with feedback, and never double-calls on-device fallback (calls=${postCallCount}, msgs=${secondCallMessages.length})`
       );
     } finally {
@@ -11243,12 +11276,13 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const standardsCardIdx = analyticsSrc54.indexOf("{detail === 'standards' && (");
     const kgRenderIdx = analyticsSrc54.indexOf('<KnowledgeGraphCard');
     assert(
-      widgets54.some((w) => w.id === 'insights' && w.defaultEnabled) &&
+      // The Training insights card is retired; its screen opens from Training totals and Strength.
+      !widgets54.some((w) => w.id === 'insights') &&
         insightsCardIdx > 0 &&
         standardsCardIdx > insightsCardIdx &&
         kgRenderIdx > insightsCardIdx &&
         kgRenderIdx < standardsCardIdx &&
-        analyticsSrc54.includes('title="Training insights"') &&
+        analyticsSrc54.includes("setDetail('insights')") &&
         appSrc54.includes('onOpenInsights=') &&
         openingInsights.id === 'progress-insights',
       'Progress separates Training insights (KnowledgeGraph + Notes timeline) from Strength standards and wires Coach + ExerciseCard choreography'
@@ -11813,7 +11847,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     const analyticsSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
     const pastWorkoutSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/program/PastWorkoutModal.tsx'), 'utf8');
-    const splitEditorSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/program/SplitEditor.tsx'), 'utf8');
     assert(
       detailModalSrc58.includes('createPortal(') &&
         detailModalSrc58.includes('role="dialog"') &&
@@ -11829,9 +11862,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailModalSrc58.includes('Form &amp; execution') &&
         detailModalSrc58.includes('History &amp; performance') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
-        pastWorkoutSrc58.includes('onSelectExercise') &&
-        splitEditorSrc58.includes('onInspectExercise'),
-      'ExerciseDetailModal exposes a consistent 3-tab canonical view (Overview, Form, History) wired across Workout, Progress, Past Workouts, and Split Editor'
+        pastWorkoutSrc58.includes('onSelectExercise'),
+      'ExerciseDetailModal exposes a consistent 3-tab canonical view (Overview, Form, History) wired across Workout, Progress and Past Workouts'
     );
 
     const demo58 = storage58.resetAllToSeedData();
@@ -14085,7 +14117,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         /warm[- ]?up/i.test(qWarmup.message.text) &&
         /per dumbbell|each dumbbell|single dumbbell/i.test(qDbLog.message.text) &&
         /squat/i.test(qSquatLvl.message.text) &&
-        !/Scientific Formula/i.test(qSquatLvl.message.text) &&
+        !/The science:/i.test(qSquatLvl.message.text) &&
         /82\.5\s*cm/i.test(qWaist.message.text) &&
         /ATP|phosphocreatine|rest/i.test(qRestWhy.message.text) &&
         /knee|lumbar|spine|hip/i.test(qJoints.message.text) &&
@@ -14217,8 +14249,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     } = require('../progressionRules');
     const {
       isMesocycleLoadHoldTransition: isMesoHold66,
-      getRecommendedSetsForWeek: getRecSets66,
     } = require('../hypertrophyVolume');
+    const { blockRir: blockRir66 } = require('../periodization');
     const {
       MAX_E1RM_RIR: MAX_RIR_66,
       isE1rmEligibleSet: isE1rmElig66,
@@ -14253,8 +14285,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'RENPHO 50 kHz impedance never fabricates regression-derived boneMassKg or proteinMassKg'
     );
     assert(
-      biaUnc66(80) >= 2.0 && biaUnc66(80) <= 5.0 && FASTED_PROMPT_66.toLowerCase().includes('fasted'),
-      `Consumer BIA uncertainty band reflects Siedler et al. (2023) (±${biaUnc66(80)} kg at 80 kg BW) with fasted prompt`
+      biaUnc66(80) >= 2.0 && biaUnc66(80) <= 5.0 && FASTED_PROMPT_66.toLowerCase().includes('before eating'),
+      `Consumer BIA uncertainty band reflects Siedler et al. (2023) (±${biaUnc66(80)} kg at 80 kg BW) with a before-eating weigh-in prompt`
     );
 
     const makeBioDay66 = (daysAgo: number, weightKg: number, bfPct: number): BiometricLog => {
@@ -14399,8 +14431,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const trainTabSrc66 = fs66.readFileSync(path66.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     assert(
       !trainTabSrc66.includes('Your muscles are still recovering') &&
-        trainTabSrc66.includes('Trim 1 set / lift') &&
-        trainTabSrc66.includes('Shift to 2–3 RIR'),
+        trainTabSrc66.includes('Drop 1 set per lift') &&
+        trainTabSrc66.includes('Keep 2–3 reps in the tank'),
       'TrainTab never hides today’s workout behind a blocking rest gate and offers 1-tap opt-in modulation'
     );
 
@@ -14554,8 +14586,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       isMesoHold66({ sourceTargetRir: 3, targetRir: 2, sourcePrescribedSetCount: 2, targetSetCount: 3 }) === true &&
         isMesoHold66({ sourceTargetRir: 3, targetRir: 2, sourcePrescribedSetCount: 3, targetSetCount: 3 }) === false &&
-        getRecSets66('Chest', 1).numericRir === 3 &&
-        getRecSets66('Chest', 2).numericRir === 2,
+        blockRir66(1).finalRir === 3 &&
+        blockRir66(2).finalRir === 2,
       'Mesocycle volume ramp helper detects simultaneous RIR drop + set addition between weeks'
     );
     const mesoHoldRes66 = evalDp66({
@@ -14880,7 +14912,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const onboardSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/onboarding/OnboardingModal.tsx'), 'utf8');
     assert(
       setRowSrc67.includes('SET_TABLE_COLUMNS_NO_RIR') &&
-        onboardSrc67.includes('Track RIR (reps in reserve) on sets') &&
+        onboardSrc67.includes('Track reps in the tank (RIR) on sets') &&
         onboardSrc67.includes('Optional habit anchor'),
       'SetRow supports RIR-hidden layout and OnboardingModal exposes progressive RIR disclosure + optional habit anchors'
     );
@@ -15348,7 +15380,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       singleDayRed68.state === 'Amber Shield' &&
         singleDayRed68.trendStatus === 'single_day_dip' &&
         singleDayRed68.recommendVolumeModulation === false &&
-        Boolean(singleDayRed68.set1ConfirmationCue?.includes('Set 1 RIR')) &&
+        Boolean(singleDayRed68.set1ConfirmationCue?.includes('first set')) &&
         sustainedRed68.state === 'Amber Shield' &&
         sustainedRed68.trendStatus === 'sustained_low' &&
         sustainedRed68.recommendVolumeModulation === true &&
@@ -15528,11 +15560,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         coachPrompt68.includes('stability') &&
         coachPrompt68.includes('bias') &&
         coachPrompt68.includes('1x') &&
-        Boolean(swapRx68.biomechanicalSummary?.includes('lengthened-stretch')) &&
+        Boolean(swapRx68.biomechanicalSummary?.includes('in the stretch')) &&
         setRowSrc68.includes('MAX_LOGGABLE_RIR') &&
-        detailModalSrc68.includes('direct (1.0×)') &&
+        // Direct vs fractional weekly sets show on the Program volume card (no longer in exercise detail).
         weeklyVolSrc68.includes('direct (1.0×)') &&
-        recCardSrc68.includes('Single-day recovery dip') &&
+        recCardSrc68.includes('One low day') &&
         strCardSrc68.includes('allometric scaling'),
       'Biomechanical metadata (stability, stretch bias, fractional weights) grounds AI Coach prompt, swap rationales, and UI components cleanly'
     );
@@ -16170,12 +16202,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       formatWeight: (kg: number) => `${kg} kg`,
     });
     assert(
-      benchInsight72.lines[1] === 'Keeping the same weight for 8–12 reps stimulates muscle growth before the next jump.' &&
-        /for 8–12 reps/.test(benchFacts72.lines[1]) &&
+      benchInsight72.lines[1] === 'Same weight as last time (8–12 reps) to build muscle.' &&
+        /\(8–12 reps\)/.test(benchFacts72.lines[1]) &&
         checkNote72(benchFacts72.fallback, benchFacts72).problem === undefined &&
         runRot72([{ exerciseName: todayBenchEx72.name, summary: benchInsight72.summary }]).passed &&
         checkNote72(`${benchFacts72.lines[0]}\nAim for 10 reps per set for your chest.`, benchFacts72).problem !== undefined &&
-        checkNote72(`${benchFacts72.lines[0]}\nKeeping the same weight for 6–8 reps stimulates muscle growth in your chest.`, benchFacts72).problem !== undefined,
+        checkNote72(`${benchFacts72.lines[0]}\nSame weight as last time (6–8 reps) to grow your chest.`, benchFacts72).problem !== undefined,
       `Rep range 8–12 reps lives naturally in Line 2 and passes QA gates while standalone single-number reps and mismatched ranges stay rejected (got "${benchInsight72.lines[1]}")`
     );
 
@@ -16264,12 +16296,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !exCardSrc72.includes('weeklyMuscleVolume') &&
         !exCardSrc72.includes('this week') &&
         !exCardSrc72.includes('Assisted (lower = harder)') &&
-        detailSrc72.includes('resolvedWeeklyVolume') &&
-        detailSrc72.includes('this week') &&
+        // Weekly sets per muscle: Program (this week against the plan) and Progress (the trend), not exercise detail.
+        !detailSrc72.includes('resolvedWeeklyVolume') &&
         detailSrc72.includes('detail.loadExplanation') &&
         progPlanSrc72.includes('<WeeklyVolumeCard') &&
-        progTabSrc72.includes('<WeeklyVolumeCard'),
-      `ExerciseCard has strictly 1 sequence badge pill (found ${pillMatches72.length}) and zero weekly-volume/bodyweight-counted clutter, while ExerciseDetailModal and ProgramTab/ProgramPlanView render weekly muscle volume`
+        !progTabSrc72.includes('SplitEditor'),
+      `ExerciseCard has strictly 1 sequence badge pill (found ${pillMatches72.length}) and zero weekly-volume/bodyweight-counted clutter; weekly muscle volume lives on the Program plan view, not exercise detail`
     );
   }
 
@@ -16492,7 +16524,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         progPlanSrc73.includes('<ProgramAdaptationCarousel') &&
         !progPlanSrc73.includes('Additional coaching suggestions') &&
         !progPlanSrc73.includes('Adapt with Treise') &&
-        progTabSrc73.includes('<ProgramAdaptationCarousel') &&
+        // Every athlete is on a plan, so the carousel renders through ProgramPlanView.
+        progTabSrc73.includes('<ProgramPlanView') &&
         detailSrc73.includes('onAcceptIntervention') &&
         detailSrc73.includes('onDismissIntervention') &&
         detailSrc73.includes('Applied to your plan') &&

@@ -70,6 +70,8 @@ import {
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
+import { blockWeek } from '../../engine/periodization';
+import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import {
   calculateE1RM,
   isTimedExercise,
@@ -201,14 +203,6 @@ const PROGRAM_TITLES: Record<string, string> = {
   full_body: 'Full Body',
 };
 
-const MESO_WEEK_PHASE_NAMES: Record<number, { name: string; rule: string; description: string }> = {
-  1: { name: 'Smooth start', rule: 'Base sets • Leave 2–3 reps in the tank', description: 'Base sets across your lifts, leaving 2–3 reps in the tank to build momentum.' },
-  2: { name: 'Building up', rule: 'Adding sets • Leave 2 reps in the tank', description: 'Adding steady volume across movements while keeping 2 reps in reserve.' },
-  3: { name: 'Main growth phase', rule: 'Target zone • Leave 1–2 reps in the tank', description: 'Training in your main growth zone with 1–2 reps in reserve on working sets.' },
-  4: { name: 'High effort phase', rule: 'High sets • Leave 1 rep in the tank', description: 'Higher weekly sets and heavier effort, stopping about 1 rep short of failure.' },
-  5: { name: 'Peak week', rule: 'Peak sets • Leave 0–1 reps in the tank', description: 'Peak training volume and intensity before next week’s recovery deload.' },
-  6: { name: 'Light recovery week', rule: 'Half sets • Leave 3–4 easy reps in the tank', description: 'Reduced sets and lighter effort to shed fatigue and lock in progress.' },
-};
 
 export const TrainTab: React.FC<TrainTabProps> = ({
   trainingPlan,
@@ -908,7 +902,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     [showSummaryModal]
   );
 
-  const phaseMeta = MESO_WEEK_PHASE_NAMES[mesoWeek] || MESO_WEEK_PHASE_NAMES[3];
+  // Week name and rule from the shared training block (engine/periodization.ts).
+  const phaseMeta = blockWeek(mesoWeek);
   const recentCompletedWorkouts = workouts.filter((w) => w.completed).slice(0, 4);
   const currentLoc = activeWorkout.location || profile.activeLocation || 'gym';
 
@@ -989,11 +984,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const planWorkoutNumber =
     getSessionPlanId(activeWorkout) === trainingPlan.id ? activeWorkout.programWorkoutNumber : undefined;
   const planWeek = planWorkoutNumber ? Math.ceil(planWorkoutNumber / trainingPlan.workoutsPerWeek) : undefined;
-  const planPhase = planWeek
-    ? trainingPlan.phases.find((p) => planWeek >= p.weeks[0] && planWeek <= p.weeks[1])
-    : undefined;
+  // The week's phase, described the same way as on the Program page (calibration for a new lifter's week 1).
+  const planWeekInfo = planWeek ? describePlanWeek(trainingPlan, planWeek, activeWorkout.blockPhase === 'calibration') : undefined;
   const weekPillLabel = planWeek
-    ? `Week ${planWeek} of 6 • Phase ${planPhase?.phaseNumber ?? 1}`
+    ? `Week ${planWeek} of 6 • ${planWeekInfo?.label ?? ''}`
     : `Week ${mesoWeek} of 6 • ${phaseMeta.name}`;
 
   const HOME_GEAR_LABELS: Record<string, string> = {
@@ -1044,8 +1038,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const sessionLabel = isNextSession ? `Next: ${rawSessionName}` : rawSessionName;
   const programCard = planWorkoutNumber
     ? {
-        title: `Phase ${planPhase?.phaseNumber ?? 1}`,
-        description: planPhase?.planSummary || planPhase?.description || planPhase?.shortName || '',
+        title: `Week ${planWeek}: ${planWeekInfo?.label ?? ''}`,
+        description: [planWeekInfo?.description, planWeekInfo?.rule ? `This week: ${planWeekInfo.rule}.` : ''].filter(Boolean).join(' '),
         sessionLabel,
         current: sessionSetsCurrent,
         total: sessionSetsTotal,
@@ -1084,7 +1078,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
   const programLabel = planWorkoutNumber
-    ? `Phase ${planPhase?.phaseNumber ?? 1} (${planPhase?.shortName ?? ''}), week ${planWeek} of ${planTotalWeeks}`
+    ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.label ?? ''})`
     : `week ${mesoWeek} of 6 (${phaseMeta.name})`;
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const measuredBodyweightKg = hasWeighIn ? bodyweightEmaKg : 0;
@@ -1410,7 +1404,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         );
       })() : !isNonTrainingView && !isPastInspected ? (
         <>
-          {workoutDisplay.showProgramCard && (
+          {/* A calibration session always shows how to find starting weights, whatever the display settings. */}
+          {(workoutDisplay.showProgramCard || activeWorkout.blockPhase === 'calibration') && (
             <ProgramProgressCard
               title={programCard.title}
               description={programCard.description}
@@ -1726,8 +1721,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                     {activeWorkout.recoveryModulation.mode === 'trim_sets'
                       ? '−1 set/lift'
                       : activeWorkout.recoveryModulation.mode === 'conservative_rir'
-                      ? '2–3 RIR'
-                      : '−1 set & 2–3 RIR'}
+                      ? '2–3 in the tank'
+                      : '−1 set & 2–3 in the tank'}
                   </span>
                 )}
               </div>
@@ -1748,7 +1743,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   }}
                   className="wk-btn-secondary w-full min-h-[44px] justify-center"
                 >
-                  Trim 1 set / lift
+                  Drop 1 set per lift
                 </button>
                 <button
                   type="button"
@@ -1766,7 +1761,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   }}
                   className="wk-btn-secondary w-full min-h-[44px] justify-center"
                 >
-                  Shift to 2–3 RIR
+                  Keep 2–3 reps in the tank
                 </button>
               </div>
               {activeWorkout.recoveryModulation && (
@@ -2095,8 +2090,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   },
                   {
                     key: 'showRirTracking' as const,
-                    title: 'Track RIR (reps in reserve)',
-                    description: 'Show RIR input column on every set. Off by default for new lifters.',
+                    title: 'Track reps in the tank (RIR)',
+                    description: 'Adds an RIR column to every set: how many good reps you had left. Off by default for new lifters.',
                   },
                 ]
               ).map((item) => {

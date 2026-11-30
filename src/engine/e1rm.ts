@@ -591,7 +591,7 @@ export function calculateHypertrophyBodyweightReps(
       effectiveBwLoadKg,
       bwLoadRatio,
       isHighEnduranceCap: false,
-      explanation: `Targeting standard baseline hypertrophy rep range (${minReps}–${maxReps} reps).`,
+      explanation: `Aim for ${minReps}–${maxReps} reps.`,
     };
   }
 
@@ -610,18 +610,18 @@ export function calculateHypertrophyBodyweightReps(
     // Cap target reps at 25-30 and prescribe high-tension tempo & paused stretch!
     targetReps = Math.min(30, Math.max(20, maxReps));
     isHighEnduranceCap = true;
-    tempoCue = '3s eccentric + 2s paused stretch in the bottom';
-    explanation = `Your high strength profile (${Math.round(pillarE1rmKg)} kg E1RM) exceeds standard bodyweight load (≈${effectiveBwLoadKg} kg, ${Math.round(bwLoadRatio * 100)}% BW). To drive maximum hypertrophy without endurance fatigue, target ${targetReps} reps with a 3-second eccentric tempo and 2-second paused stretch.`;
+    tempoCue = 'Lower for 3 seconds and pause 2 seconds at the bottom';
+    explanation = `You're strong for this move (estimated max ${Math.round(pillarE1rmKg)} kg vs about ${effectiveBwLoadKg} kg of bodyweight load). Do ${targetReps} reps, lowering for 3 seconds and pausing 2 seconds at the bottom, so it builds muscle rather than endurance.`;
   } else if (roundedReps >= minReps) {
     targetReps = roundedReps;
     if (targetReps >= 18) {
-      tempoCue = '3s controlled eccentric';
+      tempoCue = 'Lower for 3 seconds';
     }
-    explanation = `Calibrated to your ${Math.round(pillarE1rmKg)} kg strength standard and ${bodyweightEmaKg} kg bodyweight (≈${effectiveBwLoadKg} kg effective load). Target ${targetReps} reps to reach the 1–2 RIR hypertrophy threshold.`;
+    explanation = `Set from your ${Math.round(pillarE1rmKg)} kg estimated max and ${bodyweightEmaKg} kg bodyweight (about ${effectiveBwLoadKg} kg of load). Do ${targetReps} reps, stopping with 1–2 in the tank.`;
   } else {
     // Bodyweight movement provides heavy mechanical tension (e.g. pullups for untrained)
     targetReps = minReps;
-    explanation = `This bodyweight movement provides heavy mechanical tension (≈${effectiveBwLoadKg} kg load vs ${Math.round(pillarE1rmKg)} kg E1RM). Focus on clean form for ${minReps} reps at 1–2 RIR.`;
+    explanation = `This move is already heavy for you (about ${effectiveBwLoadKg} kg of load vs a ${Math.round(pillarE1rmKg)} kg estimated max). Aim for ${minReps} clean reps, stopping with 1–2 in the tank.`;
   }
 
   return {

@@ -127,9 +127,9 @@ function describeImplementPhrase(ex: {
 }
 
 const RESISTANCE_PHRASE: Record<'lengthened' | 'mid' | 'shortened', string> = {
-  lengthened: 'lengthened-stretch tension',
-  mid: 'balanced mid-range tension',
-  shortened: 'peak-contraction tension',
+  lengthened: 'the most work in the stretch',
+  mid: 'even work through the range',
+  shortened: 'the most work at the squeeze',
 };
 
 const PREFERRED_BIOMECHANICAL_SWAPS: Record<string, string[]> = {
@@ -305,11 +305,11 @@ function buildRecommendationReasons(params: {
     );
   } else if (location === 'travel') {
     reasons.push(
-      `Preserves your ${familyLabel} stimulus on ${musclePhrase} with zero gym equipment needed.`
+      `Keeps your ${familyLabel} work on ${musclePhrase} with no equipment.`
     );
   } else if (diffEquip && candEquipPhrase !== curEquipPhrase) {
     const profileNote = sameProfile
-      ? ` while preserving ${RESISTANCE_PHRASE[candMeta.resistanceProfile]}`
+      ? ` while keeping ${RESISTANCE_PHRASE[candMeta.resistanceProfile]}`
       : '';
     reasons.push(
       `Matches your ${planeQualifier}${familyLabel} pattern using ${candEquipPhrase} instead of ${curEquipPhrase}${profileNote}.`
@@ -331,7 +331,7 @@ function buildRecommendationReasons(params: {
     );
   } else if (isPureBw && isBestBodyweightTier && continuity.prescription.setupLabel) {
     reasons.push(
-      `Leverage matched to your strength (${continuity.prescription.setupLabel}) to keep sets in an effective hypertrophy rep range.`
+      `Set up to match your strength (${continuity.prescription.setupLabel}) so your sets stay in a muscle-building rep range.`
     );
   } else if (isEffortMachine) {
     reasons.push(
@@ -352,16 +352,16 @@ function buildRecommendationReasons(params: {
     reasons.push("Avoids the exercise you asked to avoid. It only matches the muscle trained; I can't say what is safe for an injury.");
   } else if (recoveryFriendly) {
     reasons.push(
-      'Higher external stability and lower systemic fatigue suit your lower recovery day.'
+      'More stable and less tiring, which suits a low-recovery day.'
     );
   } else if (highStability && currentMeta && currentMeta.stability !== 'high') {
     reasons.push(
       'Higher external stability lets you focus output on the target muscle with less joint fatigue.'
     );
   } else if (lowerAxial && !candMeta.isIsolation) {
-    reasons.push('Reduces spinal and systemic fatigue while keeping high tension on the target muscle.');
+    reasons.push('Less load on your spine and less tiring overall, while still working the target muscle hard.');
   } else if (candMeta.resistanceProfile === 'lengthened' && !sameProfile && !isRelatedPattern) {
-    reasons.push('Loads the muscle strongly in the stretched position to drive hypertrophy.');
+    reasons.push('Works the muscle hard in the stretched position, which helps it grow.');
   }
 
   // Pick a calm, truthful headline badge and optional secondary highlight tag
@@ -788,6 +788,10 @@ export function pickSafeReplacement(params: PickSafeReplacementParams): Exercise
 // starting loads with them, and suite 85 / scripts/swapAudit.ts audit every exercise against them.
 // ============================================================================
 
+/** Share of bodyweight above the working legs in standing lower-body lifts (Treise estimate, needs review). */
+export const STANDING_BODYWEIGHT_SHARE = 0.85;
+/** Share of the load on the front leg in split-stance lifts (Treise estimate, needs review). */
+export const SPLIT_STANCE_FRONT_LEG_SHARE = 0.85;
 /** A default swap may raise spinal (axial) load by at most this much before it is penalised. */
 export const SWAP_MAX_SPINAL_INCREASE = 0.15;
 /** Without the athlete's own history, a swap's starting estimate stays at or below this share of today's. */
@@ -878,7 +882,7 @@ function standingLowerBody(ex: LoadShape): { bodyweightShare: number; legShare: 
   const unilateral = isUnilateralExercise(ex);
   const singleLeg = /single[\s-]?leg|one[\s-]?leg|pistol/.test(name);
   // Bodyweight above the working legs is about 85% of total; split stances keep ~15% on the back leg.
-  return { bodyweightShare: 0.85, legShare: !unilateral ? 0.5 : singleLeg ? 1 : 0.85 };
+  return { bodyweightShare: STANDING_BODYWEIGHT_SHARE, legShare: !unilateral ? 0.5 : singleLeg ? 1 : SPLIT_STANCE_FRONT_LEG_SHARE };
 }
 
 /**

@@ -27,9 +27,22 @@ import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
 import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
-import { COACH_TOOL_DECLARATIONS, executeCoachToolCall } from '../../services/coachTools';
+import { COACH_TOOL_DECLARATIONS, applyCoachInterventionToState, executeCoachToolCall } from '../../services/coachTools';
+import { assessBlockTiming, isCalibrationWeek, liftTrend } from '../periodization';
+import { mergeImportedWorkouts, parseCompetitorCsv } from '../../services/competitorCsvImport';
+import { PHASE_1_BT_SPREADSHEET_CSV, applySpreadsheetImportToState, parseProgramSpreadsheet } from '../../services/spreadsheetProgramImport';
+import { getNextProgramWorkoutNumber } from '../muscleBuildingProgram';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
-import { swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { prepareSessionForAthlete, swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { BLOCK_WEEKS, blockRir, blockSetCount } from '../periodization';
+import { buildStarterPlan } from '../starterPlan';
+import { MUSCLE_BUILDING_PLAN, buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../muscleBuildingProgram';
+import { BLOCK_PHASE_LABEL } from '../periodization';
+import { findLastCompletedExerciseSession } from '../progression';
+import { generateSmartWorkoutSession } from '../../services/workoutGenerator';
+import { HYPERTROPHY_VOLUME_LANDMARKS } from '../hypertrophyVolume';
+import { PLAN_VOLUME_MUSCLES, planWeeklyVolume } from './scienceDoc.support';
+import { GoalPhase, WorkoutSession } from '../types';
 import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swapAudit.support';
 import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
 import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta } from '../knowledgeGraph';
@@ -37,6 +50,8 @@ import { detectCoachInterventions } from '../../services/coachInterventions';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
 import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
 import { localDateString } from '../../utils/date';
+import { SCIENCE_RULES } from '../scienceRegistry';
+import { SCIENCE_CSV_PATH, SCIENCE_DOC_PATH, renderScienceCsv, renderScienceMarkdown } from './scienceDoc.support';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -512,6 +527,227 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     Boolean(squatAtGym && squatAtGym.pickId !== 'ex-barbell-squat'),
     `Leg press is never replaced by a heavier-spine lift by default (gym pick: ${squatAtGym?.pickName})`
   );
+
+  // 13. Exercise science register (docs/EXERCISE_SCIENCE.md): every rule names code that exists, says
+  //     how strong its evidence is and where it came from, and the reviewable document is current.
+  const deadCode = SCIENCE_RULES.flatMap((r) =>
+    r.code.filter((ref) => {
+      const [file, symbol] = ref.split('#');
+      const full = path.join(process.cwd(), file);
+      return !symbol || !fs.existsSync(full) || filesDeclaring(symbol, [file]).length === 0;
+    })
+  );
+  assert(deadCode.length === 0, `Every owner named in the science register declares that symbol (missing: ${deadCode.join(', ') || 'none'})`);
+  const incomplete = SCIENCE_RULES.filter((r) => !r.rule || r.sources.length === 0 || r.code.length === 0 || (r.poliquin.relation !== 'not_in_book' && !r.poliquin.note));
+  assert(incomplete.length === 0, `Every science rule has a description, sources, code and (when Poliquin applies) a note (incomplete: ${incomplete.map((r) => r.id).join(', ') || 'none'})`);
+  assert(new Set(SCIENCE_RULES.map((r) => r.id)).size === SCIENCE_RULES.length, 'Science rule ids are unique');
+  const reviewedWithoutReviewer = SCIENCE_RULES.filter((r) => r.review.status !== 'unreviewed' && (!r.review.reviewer || !r.review.date));
+  assert(reviewedWithoutReviewer.length === 0, `A reviewed science rule records who reviewed it and when (missing: ${reviewedWithoutReviewer.map((r) => r.id).join(', ') || 'none'})`);
+  const readDoc = (f: string) => (fs.existsSync(path.join(process.cwd(), f)) ? fs.readFileSync(path.join(process.cwd(), f), 'utf8') : '');
+  assert(
+    readDoc(SCIENCE_DOC_PATH) === renderScienceMarkdown() && readDoc(SCIENCE_CSV_PATH) === renderScienceCsv(),
+    `${SCIENCE_DOC_PATH} and ${SCIENCE_CSV_PATH} match the code (run \`npm run docs:science\` after changing a rule or value)`
+  );
+
+  // 14. Training block (periodization.ts): every plan and session generator follows one week table,
+  //     lighter weeks cut sets not load, and the starter plans' weekly volume suits a new lifter.
+  const goals: GoalPhase[] = ['Lean Bulk', 'Cut / Recomp', 'Maingain'];
+  const starterPlans = goals.flatMap((goal) => (['lift3_active1', 'lift4'] as const).map((layout) => ({ goal, layout, plan: buildStarterPlan(goal, layout) })));
+  const offBlock: string[] = [];
+  for (const { goal, layout, plan } of starterPlans) {
+    if (plan.phases.some((ph) => !ph.blockPhase)) offBlock.push(`${goal}/${layout}: untagged phase`);
+    for (const t of plan.templates.filter((x) => x.kind !== 'active')) {
+      const phase = plan.phases.find((ph) => t.week >= ph.weeks[0] && t.week <= ph.weeks[1]);
+      if (phase?.blockPhase !== BLOCK_WEEKS[t.week - 1].phase) offBlock.push(`${goal}/${layout} week ${t.week}: phase ${phase?.blockPhase}`);
+      for (const e of t.exercises) {
+        const allowed = [blockSetCount(3, t.week, { goalPhase: goal }), blockSetCount(3, t.week, { goalPhase: goal, smallMuscle: true })];
+        if (!allowed.includes(e.sets)) offBlock.push(`${goal}/${layout} week ${t.week} ${e.name}: ${e.sets} sets`);
+      }
+    }
+    const wk = (week: number) => plan.templates.find((x) => x.week === week && x.kind !== 'active')!;
+    const w4 = wk(4).exercises[0];
+    const w5 = wk(5).exercises[0];
+    const lo = (r: string) => parseInt(r.split('-')[0], 10);
+    if (!(lo(w5.reps) < lo(w4.reps) || lo(w4.reps) <= 5)) offBlock.push(`${goal}/${layout}: heavier week reps ${w5.reps} not below ${w4.reps}`);
+    const s6 = generatePlanWorkout(plan, wk(6).workoutNumber);
+    const lastRir = s6.exercises[0].sets[s6.exercises[0].sets.length - 1].targetRir;
+    if (s6.blockPhase !== 'realisation' || lastRir !== blockRir(6, goal).finalRir) offBlock.push(`${goal}/${layout}: week 6 session ${s6.blockPhase} RIR ${lastRir}`);
+  }
+  const smartWeek = (week: number) => generateSmartWorkoutSession('Push', [], SEED_EXERCISES, 'Normal', week, 'gym', [], 'Lean Bulk', 80, undefined, false);
+  for (const week of [1, 4, 5, 6]) {
+    const smart = smartWeek(week);
+    const rir = smart.exercises[0].sets[smart.exercises[0].sets.length - 1].targetRir;
+    if (smart.blockPhase !== BLOCK_WEEKS[week - 1].phase || rir !== blockRir(week).finalRir) offBlock.push(`standard split week ${week}: ${smart.blockPhase} RIR ${rir}`);
+  }
+  const peakSets = smartWeek(5).exercises.map((e) => e.sets.length);
+  const lightSets = smartWeek(6).exercises.map((e) => e.sets.length);
+  if (lightSets.some((n, i) => n !== Math.max(1, Math.round(peakSets[i] / 2)))) offBlock.push(`standard split lighter week sets ${lightSets.join(',')} vs heavier week ${peakSets.join(',')}`);
+  assert(offBlock.length === 0, `Starter plans and standard split sessions follow the one training block (accumulation, intensification, realisation) (off-block: ${offBlock.join('; ') || 'none'})`);
+  assert(MUSCLE_BUILDING_PLAN.phases.every((ph) => ph.blockPhase), 'The muscle plan\'s phases are tagged in the shared block model');
+  // The Program page's week-by-week view reads the same block: names, rules, phase labels, position.
+  const pageWeeks = buildPlanWeeks(starterPlans[0].plan, buildPlanOverview([], starterPlans[0].plan));
+  const musclePageWeeks = buildPlanWeeks(MUSCLE_BUILDING_PLAN, buildPlanOverview([], MUSCLE_BUILDING_PLAN));
+  assert(
+    pageWeeks.length === 6 &&
+      // No lifting data yet: week 1 is calibration; weeks 2–6 follow the block.
+      pageWeeks[0].phaseLabel === BLOCK_PHASE_LABEL.calibration &&
+      pageWeeks.slice(1).every((w, i) => w.rule === BLOCK_WEEKS[i + 1].rule && w.phaseLabel === BLOCK_PHASE_LABEL[BLOCK_WEEKS[i + 1].phase]) &&
+      pageWeeks[0].status === 'current' &&
+      pageWeeks.slice(1).every((w) => w.status === 'upcoming') &&
+      musclePageWeeks.every((w) => w.rule === undefined && w.phaseLabel === MUSCLE_BUILDING_PLAN.phases.find((p) => p.phaseNumber === w.phaseNumber)?.shortName),
+    'The Program page shows each week\'s phase and rule from the shared block, with week 1 as calibration for a new lifter (the muscle plan keeps its own phase names)'
+  );
+  // Responsive phase timing: suggestions only when two signals agree (or performance clearly falls),
+  // one extension per run, skipping realisation only for a progressing new lifter.
+  const timing = (o: Partial<Parameters<typeof assessBlockTiming>[0]>) =>
+    assessBlockTiming({ activeWeek: 4, activeWeekStarted: true, sustainedLowRecovery: false, mainLiftTrends: [], alreadyExtended: false, newLifter: false, ...o })?.kind ?? 'none';
+  const timingCases: [string, string, string][] = [
+    ['trend rising', String(liftTrend([100, 102, 104])), 'rising'],
+    ['trend falling (under 97% of best)', String(liftTrend([100, 104, 99])), 'falling'],
+    ['trend flat', String(liftTrend([100, 100])), 'flat'],
+    ['low recovery + 2 falling, week 4', timing({ sustainedLowRecovery: true, mainLiftTrends: ['falling', 'falling', 'rising'] }), 'early_realisation'],
+    ['3 falling, no wearable', timing({ mainLiftTrends: ['falling', 'falling', 'falling'] }), 'early_realisation'],
+    ['low recovery + 1 falling', timing({ sustainedLowRecovery: true, mainLiftTrends: ['falling', 'rising'] }), 'none'],
+    ['week 2 never moves', timing({ activeWeek: 2, sustainedLowRecovery: true, mainLiftTrends: ['falling', 'falling', 'falling'] }), 'none'],
+    ['all rising before week 5', timing({ activeWeek: 5, activeWeekStarted: false, mainLiftTrends: ['rising', 'rising'] }), 'extend_accumulation'],
+    ['already extended', timing({ activeWeek: 5, activeWeekStarted: false, alreadyExtended: true, mainLiftTrends: ['rising', 'rising'] }), 'none'],
+    ['week 5 already started', timing({ activeWeek: 5, activeWeekStarted: true, mainLiftTrends: ['rising', 'rising'] }), 'none'],
+    ['new lifter rising before week 6', timing({ activeWeek: 6, activeWeekStarted: false, newLifter: true, mainLiftTrends: ['rising', 'rising'] }), 'skip_realisation'],
+    ['experienced lifter keeps the deload', timing({ activeWeek: 6, activeWeekStarted: false, mainLiftTrends: ['rising', 'rising'] }), 'none'],
+    ['low recovery keeps the deload', timing({ activeWeek: 6, activeWeekStarted: false, newLifter: true, sustainedLowRecovery: true, mainLiftTrends: ['rising', 'rising'] }), 'none'],
+  ];
+  const timingWrong = timingCases.filter(([, got, want]) => got !== want);
+  assert(timingWrong.length === 0, `Phase timing changes follow the rules (${timingWrong.map(([n, g, w]) => `${n}: ${g} ≠ ${w}`).join('; ') || `${timingCases.length} cases`})`);
+  const starter = starterPlans[0].plan;
+  const timingProfile = { ...SAMPLE_DEMO_PROFILE, programType: starter.id } as UserProfile;
+  const applied = applyCoachInterventionToState({
+    intervention: {
+      id: 'block-test',
+      kind: 'block_timing',
+      priority: 'high',
+      surface: 'program',
+      badgeLabel: 'Phase timing',
+      title: 'Start realisation (deload) now',
+      rationale: '',
+      ctaLabel: 'Accept',
+      coachPrompt: '',
+      remainingAffectedCount: 3,
+      totalAffectedCount: 3,
+      affectedTitles: [],
+      proposedChanges: [],
+      blockMove: { kind: 'early_realisation', targetWeek: 6, targetWorkoutNumber: 21 },
+    },
+    profile: timingProfile,
+    activeWorkout: generatePlanWorkout(starter, 13),
+    workouts: generateSeedWorkouts(),
+    biometrics: [],
+    exerciseCatalog: SEED_EXERCISES,
+    bodyweightEmaKg: 82,
+    readinessState: 'Normal',
+    trainingPlan: starter,
+  });
+  const movedProfile = { ...timingProfile, ...applied.updatedProfilePatch };
+  assert(
+    getNextProgramWorkoutNumber(generateSeedWorkouts(), starter, movedProfile.planCycleStarts, movedProfile.planStartWorkouts) === 21 &&
+      applied.updatedActiveWorkout?.programWorkoutNumber === 21 &&
+      'planCycleStarts' in applied.previousProfileSnapshot &&
+      'planStartWorkouts' in applied.previousProfileSnapshot,
+    'Accepting a phase-timing change moves the plan to that week (week 6 starts next) and keeps what undo needs'
+  );
+
+  // Imported training data (onboarding or later) means no calibration week: week 1 is accumulation
+  // and its weights come from the athlete's own numbers.
+  const strongCsv = [
+    'Date;Workout Name;Duration;Exercise Name;Set Order;Weight (lbs);Reps;Distance;Seconds;Notes;Workout Notes;RPE',
+    '2026-11-16 07:30:00;Lower Power;55m;Squat (Barbell);1;225;5;;;;;8',
+    '2026-11-16 07:30:00;Lower Power;55m;Bench Press (Barbell);1;185;5;;;;;8',
+  ].join('\n');
+  const maxesSheet = ['Date,Exercise,Best 1RM,Weight,Reps', '2026-11-15,Barbell Bench Press,105,92.5,5'].join('\n');
+  const importedFrom = (text: string) => mergeImportedWorkouts([], parseCompetitorCsv(text, { exerciseCatalog: SEED_EXERCISES, defaultWeightUnit: 'kg' }).workouts).merged;
+  const sheetState = applySpreadsheetImportToState(
+    { profile: NEW_USER_PROFILE, workouts: [], biometrics: [], exercises: SEED_EXERCISES },
+    parseProgramSpreadsheet(PHASE_1_BT_SPREADSHEET_CSV, { exerciseCatalog: SEED_EXERCISES } as never),
+    { activateProgram: true, importHistory: true }
+  );
+  const importSources: [string, WorkoutSession[]][] = [
+    ['Strong history', importedFrom(strongCsv)],
+    ['lift-maxes sheet', importedFrom(maxesSheet)],
+    ['program spreadsheet with logged sets', sheetState.workouts],
+  ];
+  const firstWeek = (history: WorkoutSession[]) =>
+    prepareSessionForAthlete(generatePlanWorkout(starter, 1), { history, bodyweightKg: 82, readinessState: 'Normal', gender: 'male', experienceLevel: 'experienced', unit: 'kg', isProgramPlan: true });
+  const noData = firstWeek([]);
+  const stillCalibrating = importSources.filter(([, h]) => h.length === 0 || isCalibrationWeek(h, starter) || firstWeek(h).blockPhase === 'calibration');
+  const strongBench = firstWeek(importSources[0][1]).exercises.find((e) => e.exerciseId === 'ex-bench-press')?.sets.find((st) => st.setType === 'working')?.targetWeightKg;
+  const guessedBench = noData.exercises.find((e) => e.exerciseId === 'ex-bench-press')?.sets.find((st) => st.setType === 'working')?.targetWeightKg;
+  assert(
+    noData.blockPhase === 'calibration' && stillCalibrating.length === 0 && strongBench !== undefined && strongBench !== guessedBench,
+    `Importing training data skips calibration and week 1 starts from the athlete's numbers (still calibrating: ${stillCalibrating.map(([n]) => n).join(', ') || 'none'}; bench ${guessedBench} kg estimated → ${strongBench} kg from history)`
+  );
+
+  const trainedWeeks = buildPlanWeeks(starterPlans[0].plan, buildPlanOverview(generateSeedWorkouts(), starterPlans[0].plan));
+  assert(trainedWeeks[0].phaseLabel === BLOCK_PHASE_LABEL.accumulation, `An athlete with earlier training data skips calibration (week 1: ${trainedWeeks[0].phaseLabel})`);
+
+  // A lighter week keeps last week's weights and never becomes the anchor for the next block.
+  const lbPlan = buildStarterPlan('Lean Bulk', 'lift3_active1');
+  const w5t = lbPlan.templates.find((t) => t.week === 5 && t.kind !== 'active')!;
+  const w6t = lbPlan.templates.find((t) => t.week === 6 && t.kind !== 'active' && t.title === w5t.title)!;
+  const doneSession = (wkt: typeof w5t, date: string, kg: number) => {
+    const s = generatePlanWorkout(lbPlan, wkt.workoutNumber);
+    return {
+      ...s,
+      id: `blk-${date}`,
+      date,
+      completed: true,
+      completedAt: `${date}T10:00:00.000Z`,
+      exercises: s.exercises.map((e) => ({ ...e, sets: e.sets.map((st) => ({ ...st, completed: true, actualWeightKg: kg, targetWeightKg: kg, actualReps: e.minReps, actualRir: st.targetRir })) })),
+    };
+  };
+  const heavy = doneSession(w5t, '2026-11-20', 100);
+  const light = doneSession(w6t, '2026-11-24', 100);
+  const anchor = findLastCompletedExerciseSession(heavy.exercises[0].exerciseId, [light, heavy]);
+  const lighter = prepareSessionForAthlete(generatePlanWorkout(lbPlan, w6t.workoutNumber), {
+    history: [heavy],
+    bodyweightKg: 82,
+    readinessState: 'Normal',
+    gender: 'male',
+    experienceLevel: 'intermediate',
+    unit: 'kg',
+    isProgramPlan: true,
+  });
+  const lighterKg = lighter.exercises[0].sets.find((st) => st.setType === 'working')?.targetWeightKg;
+  assert(
+    anchor?.date === '2026-11-20' && lighterKg === 100,
+    `A lighter week keeps the last normal week's weight (got ${lighterKg} kg) and is never the anchor for the next weights (anchor ${anchor?.date})`
+  );
+
+  // Weekly volume: the starter plans give every muscle they train the new-lifter range over the
+  // A/B rotation, and no plan week passes maximum recoverable volume.
+  const volumeGaps: string[] = [];
+  for (const { goal, layout, plan } of starterPlans) {
+    const weeks = planWeeklyVolume(plan);
+    for (let w = 1; w <= 3; w++) {
+      // Weeks 2–5 (accumulation and heavier week), averaged over each two-week rotation.
+      for (const k of PLAN_VOLUME_MUSCLES) {
+        const lm = HYPERTROPHY_VOLUME_LANDMARKS[k];
+        const avg = ((weeks[w][k] ?? 0) + (weeks[w + 1][k] ?? 0)) / 2;
+        if (lm.mv > 0 && avg < lm.mv) volumeGaps.push(`${goal}/${layout} weeks ${w + 1}–${w + 2} ${k} ${avg} < ${lm.mv}`);
+        if (avg > lm.mrv) volumeGaps.push(`${goal}/${layout} weeks ${w + 1}–${w + 2} ${k} ${avg} > MRV ${lm.mrv}`);
+      }
+    }
+    // Week 6 against the week with the same A/B rotation (week 4), and against the heavier week.
+    for (const k of PLAN_VOLUME_MUSCLES) if ((weeks[5][k] ?? 0) > 0 && (weeks[5][k] ?? 0) >= Math.max(weeks[3][k] ?? 0, weeks[4][k] ?? 0)) volumeGaps.push(`${goal}/${layout} lighter week ${k} not lighter`);
+  }
+  const musclePlanVolume = planWeeklyVolume(MUSCLE_BUILDING_PLAN);
+  const untrained = PLAN_VOLUME_MUSCLES.filter((k) => HYPERTROPHY_VOLUME_LANDMARKS[k].mv > 0 && musclePlanVolume.every((v) => (v[k] ?? 0) <= 1));
+  const undeclaredUntrained = untrained.filter((k) => !MUSCLE_BUILDING_PLAN.volumeNotes?.muscles.includes(k));
+  assert(volumeGaps.length === 0, `Starter plans meet the new-lifter weekly-set range for every muscle and stay under maximum recoverable volume (gaps: ${volumeGaps.join('; ') || 'none'})`);
+  assert(undeclaredUntrained.length === 0, `The muscle plan declares every muscle it leaves untrained (undeclared: ${undeclaredUntrained.join(', ') || 'none'})`);
+  const newLifterKg = buildAthleteKnowledgeGraph(generateSeedWorkouts(), generateSeedBiometrics(), SEED_EXERCISES, { ...SAMPLE_DEMO_PROFILE, programType: 'starter_6wk', experienceLevel: 'new' } as UserProfile);
+  const pushyAdvice = newLifterKg.muscleProfiles.filter((m) => /Add 2–3 sets/.test(m.recommendation));
+  assert(pushyAdvice.length === 0, `On a plan, weekly-volume advice follows the plan instead of telling the athlete to add sets (${pushyAdvice.map((m) => m.displayName).join(', ') || 'none'})`);
+  const offPlanStatus = newLifterKg.muscleProfiles.filter((m) => m.plannedSets === undefined || m.volumeStatus === 'below' || m.volumeStatus === 'above');
+  assert(offPlanStatus.length === 0, `On a plan, every muscle's weekly status is judged against the plan's week (${offPlanStatus.map((m) => `${m.displayName} ${m.volumeStatus}`).join(', ') || 'all plan-based'})`);
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.
   const agentsMd = fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf8');

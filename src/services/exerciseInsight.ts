@@ -85,12 +85,14 @@ export interface AnchorLiftProgress {
   deltaKg: number;
 }
 
-/** Goal-aligned hypertrophy/retention verb phrase for Line 2 (e.g. "stimulates muscle growth in your chest"). */
+/**
+ * What today's sets are for, in a few plain words, by goal (e.g. "to grow your chest",
+ * "to keep your chest muscle", "to keep your chest strong"). Said once per card, at the end.
+ */
 export function goalHypertrophyOutcome(goalPhase: GoalPhase | undefined, muscle?: string): string {
-  const inMuscle = muscle ? ` in your ${muscle}` : '';
-  if (goalPhase === 'Cut / Recomp') return `preserves muscle${inMuscle}`;
-  if (goalPhase === 'Maingain') return `builds lean muscle${inMuscle}`;
-  return `stimulates muscle growth${inMuscle}`;
+  if (goalPhase === 'Cut / Recomp') return muscle ? `to keep your ${muscle} muscle` : 'to keep your muscle';
+  if (goalPhase === 'Maingain') return muscle ? `to keep your ${muscle} strong` : 'to stay strong';
+  return muscle ? `to grow your ${muscle}` : 'to build muscle';
 }
 
 /** Short goal-aligned noun phrase for Line 2 (e.g. "muscle growth", "muscle retention", "lean muscle"). */
@@ -143,103 +145,49 @@ export function buildSwappedExerciseCopy(params: {
     formatLoad = (kg) => `${round1(kg)} kg`,
   } = params;
   const muscle = muscleLabel ? muscleLabel.toLowerCase() : undefined;
-  const inMuscle = muscle ? ` in your ${muscle}` : '';
-  const muscleTarget = muscle ? `your ${muscle}` : 'the same muscles';
-  const forRange = repRange ? ` for ${repRange}` : '';
   const setupCue = cleanLeverageSetupCue(setupLabel);
-  const pattern = patternLabelForPillar(pillar);
-  const hypertrophyOutcome = goalHypertrophyOutcome(goalPhase, muscle);
-  const growthNoun = goalGrowthNoun(goalPhase);
+  const outcome = goalHypertrophyOutcome(goalPhase, muscle);
+  void pillar; // kept in the signature for callers; plain copy no longer names the pattern
+
+  // Plain, consistent swap copy: what it replaces, the estimated max there, and what to do today.
+  const reps = repRange ? ` (${repRange})` : '';
+  const replaces = `Replaces ${anchorName} today${setupCue ? ` with ${setupCue}` : ''}`;
+  const saved = ` Your ${anchorName} progress is saved.`;
 
   let firstSessionLine1: string;
-  let factLine1: string;
   if (!hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 2 && anchorProgress.deltaKg > 0) {
-    const up = formatLoad(anchorProgress.deltaKg);
-    const latest = formatLoad(anchorProgress.latestE1rmKg);
-    firstSessionLine1 = `Your ${pattern} strength is rising—${anchorName} estimated max is up +${up} to ${latest}.`;
-    factLine1 = `Anchor lift ${anchorName} estimated max has risen by +${up} to ${latest} across ${anchorProgress.sessions} sessions (${pattern} strength progression); today's lift replaces ${anchorName}${setupCue ? ` using ${setupCue}` : ''}.`;
-  } else if (!hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 2 && anchorProgress.deltaKg === 0) {
-    const latest = formatLoad(anchorProgress.latestE1rmKg);
-    firstSessionLine1 = `Your ${pattern} strength is holding steady—${anchorName} estimated max sits at ${latest}.`;
-    factLine1 = `Anchor lift ${anchorName} estimated max has held steady at ${latest} across ${anchorProgress.sessions} sessions (${pattern} strength progression); today's lift replaces ${anchorName}${setupCue ? ` using ${setupCue}` : ''}.`;
-  } else if (!hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 2 && anchorProgress.deltaKg < 0) {
-    const latest = formatLoad(anchorProgress.latestE1rmKg);
-    firstSessionLine1 = `Replaces ${anchorName} (${latest} estimated max) to keep your ${pattern} strength moving.`;
-    factLine1 = `Anchor lift ${anchorName} estimated max sits at ${latest}; today's lift replaces ${anchorName}${setupCue ? ` using ${setupCue}` : ''} to keep ${pattern} strength moving.`;
-  } else if (!hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions === 1) {
-    const latest = formatLoad(anchorProgress.latestE1rmKg);
-    firstSessionLine1 = `Your ${pattern} baseline on ${anchorName} sits at ${latest} estimated max.`;
-    factLine1 = `Anchor lift ${anchorName} baseline estimated max is ${latest}; today's lift replaces ${anchorName}${setupCue ? ` using ${setupCue}` : ''}.`;
-  } else if (isTimed) {
-    firstSessionLine1 = `Replaces ${anchorName} today and sets your starting hold baseline.`;
-    factLine1 = `Replaces ${anchorName} today so stability work stays moving while your saved progression stays intact.`;
-  } else if (calibrationMode === 'SET_1_RECALIBRATED') {
-    firstSessionLine1 = `Replaces ${anchorName} today—your opening set dialed in the working load on this machine.`;
-    factLine1 = `Replaces ${anchorName} today; your opening set dialed in the working load on this machine while ${muscleTarget} keep growing and your saved ${anchorName} progression stays intact.`;
-  } else if (calibrationMode === 'MACHINE_CALIBRATED') {
-    firstSessionLine1 = `Replaces ${anchorName} today using your calibrated working load on this machine.`;
-    factLine1 = `Replaces ${anchorName} today using your calibrated working load on this machine while ${muscleTarget} keep growing and your saved ${anchorName} progression stays intact.`;
+    firstSessionLine1 = `${replaces}; your estimated max there is up ${formatLoad(anchorProgress.deltaKg)} to ${formatLoad(anchorProgress.latestE1rmKg)}.`;
+  } else if (!hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 1) {
+    firstSessionLine1 = `${replaces} (estimated max there: ${formatLoad(anchorProgress.latestE1rmKg)}).`;
   } else if (calibrationMode === 'EFFORT_ONLY') {
-    firstSessionLine1 = `Replaces ${anchorName} today—pick a moderate opening weight to dial in this machine.`;
-    factLine1 = `Replaces ${anchorName} today on an uncalibrated machine—pick a moderate opening weight to dial in this machine while ${muscleTarget} keep growing and your saved ${anchorName} progression stays intact.`;
-  } else if (setupCue) {
-    firstSessionLine1 = `Replaces ${anchorName} today using ${setupCue} to set your starting baseline.`;
-    factLine1 = `Replaces ${anchorName} today using ${setupCue} leverage so ${muscleTarget} keep growing while your saved ${anchorName} progression stays intact.`;
+    firstSessionLine1 = `${replaces}; start with a moderate weight.`;
   } else if (calibrationMode === 'ANCHOR_PRIOR') {
-    firstSessionLine1 = `Replaces ${anchorName} today—estimated starting weight dials in after your opening set.`;
-    factLine1 = `Replaces ${anchorName} today with an estimated starting weight that dials in after your opening set so ${muscleTarget} keep growing while your saved ${anchorName} progression stays intact.`;
+    firstSessionLine1 = `${replaces}, starting from an estimated weight.`;
   } else {
-    firstSessionLine1 = `Replaces ${anchorName} today and sets your starting strength baseline.`;
-    factLine1 = `Replaces ${anchorName} today so ${muscleTarget} keep growing while your saved ${anchorName} progression stays intact.`;
+    firstSessionLine1 = `${replaces}.`;
   }
 
   let line2: string;
-  let factLine2: string;
   if (readinessState === 'Amber Shield') {
-    if (isTimed) {
-      line2 = 'Low recovery today—steady holds preserve stability while your saved progression holds.';
-      factLine2 = `Recovery today is low; replacing ${anchorName} with steady holds preserves stability without extra fatigue while your saved progression holds.`;
-    } else if (!hasOwnHistory && !anchorProgress) {
-      line2 = `Low recovery today—steady work${forRange} preserves muscle${inMuscle} without extra fatigue.`;
-      factLine2 = `Recovery today is low; replacing ${anchorName}${forRange} at steady effort preserves muscle${inMuscle} without extra fatigue while your saved progression holds.`;
-    } else {
-      line2 = `Low recovery today—replacing ${anchorName}${setupCue ? ` using ${setupCue}` : ''}${forRange} at steady effort preserves muscle${inMuscle}.`;
-      factLine2 = `Recovery today is low; replacing ${anchorName}${setupCue ? ` using ${setupCue}` : ''}${forRange} at steady effort preserves muscle${inMuscle} without extra fatigue while your saved progression holds.`;
-    }
+    line2 = isTimed ? 'Low recovery today: hold steady and stop a little earlier.' : `Low recovery today: steady effort${reps}, and stop a little earlier.`;
   } else if (isTimed) {
-    line2 = hasOwnHistory
-      ? `Replacing ${anchorName} today builds core stability and endurance while your saved progression holds.`
-      : 'Holding steady today builds isometric stability and endurance while your saved progression stays intact.';
-    factLine2 = `Today replaces ${anchorName} to build isometric stability and endurance while your saved ${anchorName} progression stays intact.`;
+    line2 = 'Hold steady today to build core strength and endurance.';
+  } else if (calibrationMode === 'SET_1_RECALIBRATED') {
+    line2 = `Stay at the weight your first set showed${reps} ${outcome}.`;
+  } else if (calibrationMode === 'MACHINE_CALIBRATED') {
+    line2 = `Stay at the weight you found on this machine${reps} ${outcome}.`;
   } else if (!hasOwnHistory) {
-    if (calibrationMode === 'SET_1_RECALIBRATED') {
-      line2 = `Working at your dialed-in load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression.`;
-      factLine2 = `Today's session action: your opening set dialed in this lift, so working at the calibrated load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression while your saved ${anchorName} progression stays intact.`;
-    } else if (calibrationMode === 'MACHINE_CALIBRATED') {
-      line2 = `Working at your calibrated machine load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression.`;
-      factLine2 = `Today's session action: working at your calibrated machine load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression while your saved ${anchorName} progression stays intact.`;
-    } else if (calibrationMode === 'EFFORT_ONLY') {
-      line2 = `Picking a moderate opening weight${forRange} dials in this machine and ${hypertrophyOutcome}.`;
-      factLine2 = `Today's session action: pick a moderate opening weight${forRange} to dial in this machine so it ${hypertrophyOutcome} while your ${pattern} progression stays intact.`;
-    } else if (setupCue) {
-      line2 = `Using ${setupCue}${forRange} ${hypertrophyOutcome} based on your ${pattern} progression.`;
-      factLine2 = `Today's session action: use ${setupCue}${forRange} so it ${hypertrophyOutcome} based on your ${pattern} progression while your saved ${anchorName} progression stays intact.`;
-    } else if (calibrationMode === 'ANCHOR_PRIOR' || anchorProgress) {
-      line2 = `Today's estimated load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression.`;
-      factLine2 = `Today's session action: working at the estimated load${forRange} ${hypertrophyOutcome} based on your ${pattern} progression while your saved ${anchorName} progression stays intact.`;
-    } else {
-      line2 = `Today's load${forRange} ${hypertrophyOutcome} while your saved ${pattern} progression stays intact.`;
-      factLine2 = `Today's session action: working${forRange} in place of ${anchorName} ${hypertrophyOutcome} while your saved ${pattern} progression stays intact.`;
-    }
+    line2 =
+      calibrationMode === 'BODYWEIGHT'
+        ? `Do ${repRange ?? 'your reps'} with good form to set your next targets.`
+        : calibrationMode === 'ANCHOR_PRIOR'
+        ? `Start at the estimated weight${reps} and adjust after your first set.`
+        : `Find a weight you can lift for ${repRange ?? 'your reps'} to set your next targets.`;
   } else {
-    if (calibrationMode === 'SET_1_RECALIBRATED') {
-      line2 = `Working at your dialed-in load${forRange} keeps ${growthNoun}${inMuscle} moving while your ${pattern} progression holds.`;
-      factLine2 = `Today's session action: your opening set dialed in this lift, so working at the calibrated load${forRange} keeps ${growthNoun}${inMuscle} moving while your ${pattern} progression holds.`;
-    } else {
-      line2 = `Replacing ${anchorName}${setupCue ? ` using ${setupCue}` : ''}${forRange} keeps ${growthNoun}${inMuscle} moving while your ${pattern} progression holds.`;
-      factLine2 = `Today replaces ${anchorName}${setupCue ? ` using ${setupCue}` : ''}${forRange} to keep ${growthNoun}${inMuscle} moving while your ${pattern} progression holds.`;
-    }
+    line2 = `Replaces ${anchorName} today${reps} ${outcome}.`;
   }
+  const factLine1 = `${firstSessionLine1}${saved}`;
+  const factLine2 = line2;
 
   return { firstSessionLine1, line2, factLine1, factLine2 };
 }
@@ -278,131 +226,66 @@ export function buildGoalDrivenLine1(params: {
     formatLoad = (kg) => `${round1(kg)} kg`,
   } = params;
 
+  // One plain sentence per state; the fact line says the same thing with the numbers spelled out.
+  const sessions = `${sessionCount} sessions`;
+  const say = (line1: string, factLine1 = line1) => ({ line1, factLine1 });
+
   if (metric === 'time') {
     if (sessionCount === 0) {
-      return {
-        factLine1: 'This is the first time you have logged this exercise.',
-        line1: swappedFirstSessionLine1 ?? `First time on ${exerciseName}—sets your starting hold baseline.`,
-      };
+      return say(swappedFirstSessionLine1 ?? `First time on ${exerciseName}: this sets your starting hold.`, 'This is the first time you have logged this exercise.');
     }
     if (sessionCount === 1) {
       const startSec = firstValue && firstValue > 0 ? firstValue : undefined;
-      return {
-        factLine1: `Logged 1 completed session on ${exerciseName}, establishing your baseline endurance${startSec ? ` (${startSec}s)` : ''}.`,
-        line1: startSec
-          ? `Your starting hold baseline is set at ${startSec}s from session 1.`
-          : 'Your starting hold endurance is set from session 1.',
-      };
+      return say(startSec ? `Your starting hold is ${startSec}s.` : 'Your starting hold is set.', `Logged 1 session on ${exerciseName}${startSec ? `, holding ${startSec}s` : ''}.`);
     }
     const topSec = latestValue && latestValue > 0 ? latestValue : undefined;
-    return {
-      factLine1: `Logged ${sessionCount} completed sessions on ${exerciseName}, building endurance capacity${topSec ? ` (${topSec}s)` : ''}.`,
-      line1: topSec
-        ? `Your hold endurance sits at ${topSec}s across ${sessionCount} sessions.`
-        : `Your hold endurance is building across ${sessionCount} sessions.`,
-    };
+    return say(
+      topSec ? `Your best hold is ${topSec}s over ${sessions}.` : `Your hold is building over ${sessions}.`,
+      `Logged ${sessions} on ${exerciseName}${topSec ? `, best hold ${topSec}s` : ''}.`
+    );
   }
 
   if (sessionCount === 0) {
     const line1 = swappedFirstSessionLine1
       ? swappedFirstSessionLine1
       : isAssisted
-      ? `First time on ${exerciseName}—sets your starting baseline (less assistance is harder).`
+      ? `First time on ${exerciseName}: this sets your starting point (less assistance is harder).`
       : isTwoDb
-      ? `First time on ${exerciseName}—sets your starting baseline (log weight per dumbbell).`
+      ? `First time on ${exerciseName}: this sets your starting point (log the weight of one dumbbell).`
       : isPureBodyweight && includesBodyweight
-      ? `First time on ${exerciseName}—sets your starting baseline using your bodyweight.`
-      : `First time on ${exerciseName}—sets your starting strength baseline.`;
-    return {
-      factLine1: 'This is the first time you have logged this exercise.',
-      line1,
-    };
+      ? `First time on ${exerciseName}: this sets your starting point with your bodyweight.`
+      : `First time on ${exerciseName}: this sets your starting point.`;
+    return say(line1, 'This is the first time you have logged this exercise.');
   }
 
   if (metric === 'reps') {
     const first = firstValue ?? 0;
-    if (sessionCount === 1) {
-      return {
-        factLine1: `Baseline bodyweight best set established at ${first} per set from your first session.`,
-        line1: `Your starting baseline is set at ${first} per set from session 1.`,
-      };
-    }
+    if (sessionCount === 1) return say(`Your starting best set is ${first} per set.`, `Best set from your first session: ${first} per set.`);
     const last = latestValue ?? first;
     const delta = last - first;
-    if (delta > 0) {
-      return {
-        factLine1: `Best set on this bodyweight exercise has risen by +${delta} across ${sessionCount} sessions (from ${first} to ${last} per set).`,
-        line1: `Your bodyweight strength is rising—best set is up +${delta} over ${sessionCount} sessions to ${last}.`,
-      };
-    }
-    if (delta < 0) {
-      return {
-        factLine1: `Best set on this bodyweight exercise shifted -${Math.abs(delta)} across ${sessionCount} sessions (from ${first} to ${last} per set).`,
-        line1: `Your best set sits at ${last} (-${Math.abs(delta)} over ${sessionCount} sessions) as you rebuild capacity.`,
-      };
-    }
-    return {
-      factLine1: `Best set on this bodyweight exercise has held steady at ${last} per set across ${sessionCount} sessions.`,
-      line1: `Your bodyweight strength is holding steady at ${last} per set across ${sessionCount} sessions.`,
-    };
+    if (delta > 0) return say(`Your best set is up ${delta} over ${sessions}, to ${last} per set.`, `Best set has risen by ${delta} over ${sessions} (from ${first} to ${last} per set).`);
+    if (delta < 0) return say(`Your best set is ${last} per set, down ${Math.abs(delta)} over ${sessions}.`, `Best set has dropped by ${Math.abs(delta)} over ${sessions} (from ${first} to ${last} per set).`);
+    return say(`Your best set is steady at ${last} per set over ${sessions}.`, `Best set has held at ${last} per set over ${sessions}.`);
   }
 
   if (metric === 'added_kg') {
     const first = round1(firstValue ?? 0);
-    if (sessionCount === 1) {
-      const startAdded = formatLoad(first);
-      return {
-        factLine1: `Baseline added weight established at ${startAdded} from your first session.`,
-        line1: `Your starting added weight is set at ${startAdded} from session 1.`,
-      };
-    }
+    if (sessionCount === 1) return say(`Your starting added weight is ${formatLoad(first)}.`, `Added weight from your first session: ${formatLoad(first)}.`);
     const last = round1(latestValue ?? first);
     const delta = round1(last - first);
-    if (delta > 0) {
-      return {
-        factLine1: `Added weight on this exercise has risen by +${formatLoad(delta)} across ${sessionCount} sessions (from ${formatLoad(first)} to ${formatLoad(last)}).`,
-        line1: `Your added-weight strength is rising—up +${formatLoad(delta)} over ${sessionCount} sessions to ${formatLoad(last)}.`,
-      };
-    }
-    if (delta < 0) {
-      return {
-        factLine1: `Added weight on this exercise shifted -${formatLoad(Math.abs(delta))} across ${sessionCount} sessions (from ${formatLoad(first)} to ${formatLoad(last)}).`,
-        line1: `Your added weight sits at ${formatLoad(last)} (-${formatLoad(Math.abs(delta))} over ${sessionCount} sessions) as you rebuild momentum.`,
-      };
-    }
-    return {
-      factLine1: `Added weight on this exercise has held steady at ${formatLoad(last)} across ${sessionCount} sessions.`,
-      line1: `Your added weight is holding steady at ${formatLoad(last)} across ${sessionCount} sessions.`,
-    };
+    if (delta > 0) return say(`Your added weight is up ${formatLoad(delta)} over ${sessions}, to ${formatLoad(last)}.`, `Added weight has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+    if (delta < 0) return say(`Your added weight is ${formatLoad(last)}, down ${formatLoad(Math.abs(delta))} over ${sessions}.`, `Added weight has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+    return say(`Your added weight is steady at ${formatLoad(last)} over ${sessions}.`, `Added weight has held at ${formatLoad(last)} over ${sessions}.`);
   }
 
-  // Default: metric === 'e1rm'
+  // Default: metric === 'e1rm' (said "estimated max" everywhere the athlete reads it)
   const first = round1(firstValue ?? 0);
-  if (sessionCount === 1) {
-    const startE1rm = formatLoad(first);
-    return {
-      factLine1: `Baseline estimated 1RM${bwQualifier} established at ${startE1rm} from your first session.`,
-      line1: `Your starting strength is set—estimated max${bwQualifier} is ${startE1rm} from session 1.`,
-    };
-  }
+  if (sessionCount === 1) return say(`Your starting estimated max${bwQualifier} is ${formatLoad(first)}.`, `Estimated max${bwQualifier} from your first session: ${formatLoad(first)}.`);
   const last = round1(latestValue ?? first);
   const delta = round1(last - first);
-  if (delta > 0) {
-    return {
-      factLine1: `Estimated 1RM${bwQualifier} on this exercise has risen by +${formatLoad(delta)} across ${sessionCount} sessions (from ${formatLoad(first)} to ${formatLoad(last)}).`,
-      line1: `Your strength is rising—estimated max${bwQualifier} is up +${formatLoad(delta)} over ${sessionCount} sessions to ${formatLoad(last)}.`,
-    };
-  }
-  if (delta < 0) {
-    return {
-      factLine1: `Estimated 1RM${bwQualifier} on this exercise has shifted by -${formatLoad(Math.abs(delta))} across ${sessionCount} sessions (from ${formatLoad(first)} to ${formatLoad(last)}).`,
-      line1: `Your estimated max${bwQualifier} sits at ${formatLoad(last)} (-${formatLoad(Math.abs(delta))} over ${sessionCount} sessions) as you rebuild momentum.`,
-    };
-  }
-  return {
-    factLine1: `Estimated 1RM${bwQualifier} on this exercise has held steady at ${formatLoad(last)} across ${sessionCount} sessions.`,
-    line1: `Your strength is holding steady—estimated max${bwQualifier} is ${formatLoad(last)} across ${sessionCount} sessions.`,
-  };
+  if (delta > 0) return say(`Your estimated max${bwQualifier} is up ${formatLoad(delta)} over ${sessions}, to ${formatLoad(last)}.`, `Estimated max${bwQualifier} has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+  if (delta < 0) return say(`Your estimated max${bwQualifier} is ${formatLoad(last)}, down ${formatLoad(Math.abs(delta))} over ${sessions}.`, `Estimated max${bwQualifier} has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+  return say(`Your estimated max${bwQualifier} is steady at ${formatLoad(last)} over ${sessions}.`, `Estimated max${bwQualifier} has held at ${formatLoad(last)} over ${sessions}.`);
 }
 
 /**
@@ -445,123 +328,56 @@ export function buildGoalDrivenLine2(params: {
     maxReps,
     lastMaxReps = 0,
   } = params;
+  // One plain sentence: what to do today, the rep range in brackets, and what it is for (said once).
   const muscle = muscleLabel ? muscleLabel.toLowerCase() : undefined;
-  const inMuscle = muscle ? ` in your ${muscle}` : '';
-  const forMuscle = muscle ? ` for your ${muscle}` : '';
-  const forRange = repRange ? ` for ${repRange}` : '';
-  const hypertrophyOutcome = goalHypertrophyOutcome(goalPhase, muscle);
+  const reps = repRange ? ` (${repRange})` : '';
+  const outcome = goalHypertrophyOutcome(goalPhase, muscle);
+  const say = (line: string) => ({ line2: line, factLine2: line });
 
   if (readinessState === 'Amber Shield') {
-    if (isTimed) {
-      return {
-        line2: 'Low recovery today—holding steady preserves stability without extra fatigue.',
-        factLine2: 'Recovery today is low, so holding steady preserves stability without extra fatigue.',
-      };
-    }
-    if (isReentry) {
-      return {
-        line2: `Low recovery back at the gym—holding your last gym load${forRange} preserves muscle${inMuscle}.`,
-        factLine2: `Recovery today is low back at the gym, so holding your last gym load${forRange} preserves muscle${inMuscle} without extra fatigue.`,
-      };
-    }
-    return {
-      line2: `Low recovery today—keeping the same weight${forRange} preserves muscle${inMuscle} without extra fatigue.`,
-      factLine2: `Recovery today is low, so keeping the same weight${forRange} preserves muscle${inMuscle} without extra fatigue.`,
-    };
+    if (isTimed) return say('Low recovery today: hold steady and stop a little earlier.');
+    if (!hasOwnHistory) return say(`Low recovery today: start light${reps} to set your next targets.`);
+    if (isReentry) return say(`Low recovery today: match your last gym weight${reps} and stop a little earlier.`);
+    if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}, and stop a little earlier.`);
+    return say(`Low recovery today: same weight as last time${reps}, and stop a little earlier.`);
   }
 
   if (isTimed) {
-    if (isIsometricTimed) {
-      return {
-        line2: 'Holding steady today builds isometric trunk stability and muscular endurance.',
-        factLine2: 'Today builds isometric trunk stability and muscular endurance.',
-      };
-    }
-    return {
-      line2: 'Steady work today builds aerobic conditioning and sustained work capacity.',
-      factLine2: 'Today builds aerobic conditioning and sustained work capacity.',
-    };
+    return isIsometricTimed ? say('Hold steady today to build core strength and endurance.') : say('Steady work today to build your fitness.');
   }
 
   if (!hasOwnHistory) {
-    return {
-      line2: `Working${forRange || ' steadily today'} ${hypertrophyOutcome} and calibrates your next targets.`,
-      factLine2: `Today's session action: working${forRange || ' steadily'} ${hypertrophyOutcome} and calibrates your next targets.`,
-    };
+    // First time: find the starting point (the calibration idea in plain words), with no effort cue the set table already shows.
+    if (metric === 'reps') return say(`Do ${repRange ?? 'your reps'} with good form to set your next targets.`);
+    if (isAssisted) return say(`Find the assistance that lets you finish ${repRange ?? 'your reps'} to set your next targets.`);
+    return say(`Find a weight you can lift for ${repRange ?? 'your reps'} to set your next targets.`);
   }
 
-  if (isReentry) {
-    return {
-      line2: `Back at the gym—matching your last gym load${forRange} confirms readiness before adding weight.`,
-      factLine2: `Back at the gym: matching your last gym load${forRange} confirms readiness before adding weight${forMuscle}.`,
-    };
-  }
+  if (isReentry) return say(`Back at the gym: match your last gym weight${reps} before adding more.`);
 
   if (metric === 'reps') {
-    if (plannedReps > prevReps) {
-      return {
-        line2: `Adding bodyweight reps${forRange} ${hypertrophyOutcome}.`,
-        factLine2: `Today's session action: adding bodyweight reps${forRange} ${hypertrophyOutcome}.`,
-      };
-    }
-    return {
-      line2: `Keeping steady bodyweight reps${forRange} ${hypertrophyOutcome}.`,
-      factLine2: `Today's session action: keeping steady bodyweight reps${forRange} ${hypertrophyOutcome}.`,
-    };
+    return plannedReps > prevReps ? say(`Add a rep where you can${reps} ${outcome}.`) : say(`Same reps as last time${reps} ${outcome}.`);
   }
 
-  if (isAssisted && plannedTop < prevTop - 0.01) {
-    return {
-      line2: `Using less assistance${forRange} builds pulling strength${inMuscle}.`,
-      factLine2: `Today's session action: using less counterweight assistance${forRange} builds pulling strength${inMuscle}.`,
-    };
-  }
+  if (isAssisted && plannedTop < prevTop - 0.01) return say(`Less assistance today${reps} to build pulling strength.`);
 
   if (plannedTop > prevTop + 0.01) {
     const fewerReps = plannedReps > 0 && prevReps > 0 && plannedReps < prevReps;
     const strengthShift = (maxReps > 0 && maxReps <= 6) || (lastMaxReps > 0 && maxReps > 0 && maxReps < lastMaxReps);
-    if (fewerReps && strengthShift) {
-      return {
-        line2: `Increasing the weight with fewer reps${forRange} builds overall strength${forMuscle}.`,
-        factLine2: `Today's session action: increasing the weight with fewer reps${forRange} builds overall strength${forMuscle}.`,
-      };
-    }
-    if (fewerReps) {
-      return {
-        line2: `Increasing the weight with fewer reps${forRange} builds overall strength and muscle${inMuscle}.`,
-        factLine2: `Today's session action: increasing the weight with fewer reps${forRange} builds overall strength and muscle${inMuscle}.`,
-      };
-    }
-    return {
-      line2: `Increasing the weight${forRange} builds progressive strength and muscle${inMuscle}.`,
-      factLine2: `Today's session action: increasing the weight${forRange} builds progressive strength and muscle${inMuscle}.`,
-    };
+    if (fewerReps && strengthShift) return say(`Heavier for fewer reps${reps} to build strength${muscle ? ` in your ${muscle}` : ''}.`);
+    if (fewerReps) return say(`Heavier for fewer reps${reps} ${outcome}.`);
+    return say(`More weight today${reps} ${outcome}.`);
   }
 
   if (plannedTop < prevTop - 0.01) {
-    if (plannedReps > prevReps) {
-      return {
-        line2: `Using lighter weight with higher reps${forRange} ${hypertrophyOutcome} with less joint fatigue.`,
-        factLine2: `Today's session action: using lighter weight with higher reps${forRange} ${hypertrophyOutcome} with less joint fatigue.`,
-      };
-    }
-    return {
-      line2: `Lowering the weight${forRange} keeps form sharp and ${hypertrophyOutcome}.`,
-      factLine2: `Today's session action: lowering the weight${forRange} keeps form sharp and ${hypertrophyOutcome}.`,
-    };
+    return plannedReps > prevReps
+      ? say(`Lighter weight for more reps${reps} ${outcome}.`)
+      : say(`Lighter today${reps} to keep your form sharp.`);
   }
 
-  if (plannedReps > prevReps) {
-    return {
-      line2: `Keeping the same weight and adding reps${forRange} ${hypertrophyOutcome}.`,
-      factLine2: `Today's session action: keeping the same weight and adding reps${forRange} ${hypertrophyOutcome}.`,
-    };
-  }
+  if (plannedReps > prevReps) return say(`Same weight, add a rep where you can${reps} ${outcome}.`);
 
-  return {
-    line2: `Keeping the same weight${forRange} ${hypertrophyOutcome} before the next jump.`,
-    factLine2: `Today's session action: keeping the same weight${forRange} ${hypertrophyOutcome} before the next jump.`,
-  };
+  return say(`Same weight as last time${reps} ${outcome}.`);
 }
 
 /** Resolves any active first-session or Set-1 recalibrated mode for a substituted lift. */

@@ -116,7 +116,10 @@ export const SYMMETRY_FLAG_PCT = 90;
 
 export { isUnilateralExercise };
 /** Poliquin's chin-up ratio is flagged when the athlete is more than 10% below it. */
-const RATIO_FLAG_FRACTION = 0.9;
+/** A pull below 90% of its expected ratio to bench is flagged as behind (structural balance). */
+export const RATIO_FLAG_FRACTION = 0.9;
+/** Lifts this many sub-levels apart are flagged as a level gap. */
+export const LEVEL_GAP_SUBLEVELS = 4;
 
 export function buildMovementStandards(input: {
   workouts: WorkoutSession[];
@@ -230,7 +233,7 @@ export function buildMovementStandards(input: {
     const strongest = ranked.reduce((a, b) => ((b.step ?? 0) > (a.step ?? 0) ? b : a));
     for (const l of ranked) {
       if (l === strongest) continue;
-      if ((strongest.step ?? 0) - (l.step ?? 0) >= 4) {
+      if ((strongest.step ?? 0) - (l.step ?? 0) >= LEVEL_GAP_SUBLEVELS) {
         imbalances.push({
           id: `gap-${l.pillar}`,
           kind: 'level-gap',

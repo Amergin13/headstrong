@@ -206,6 +206,45 @@ function carryOverWeight(
   return capAndSnapEquipmentWeight(ex.equipment, weight, prevWeight, unit);
 }
 
+/**
+ * The weight a calibration session points to (science register `periodisation-calibration`): the
+ * last completed working set, the one the athlete settled on, converted with Epley to the new
+ * session's bottom rep target and reps in reserve, then rounded to real plates (never more than the
+ * usual jump cap above that set).
+ */
+export function calibratedWeightKg(
+  ex: ExerciseSession,
+  previous: ExerciseSession,
+  unit: WeightUnit,
+  readinessState: ReadinessState = 'Normal'
+): number | null {
+  const done = previous.sets.filter((s) => s.completed && isWorking(s));
+  const last = done[done.length - 1];
+  if (!last) return null;
+  const kg = setWeightKg(last);
+  if (kg <= 0) return null;
+  const reps = last.actualReps ?? last.targetReps;
+  const rir = last.actualRir ?? last.targetRir ?? 3;
+  const working = ex.sets.filter(isWorking);
+  const newRir = working[working.length - 1]?.targetRir ?? 2;
+  const matched = equivalentWeightForReps(kg, reps, rir, ex.minReps, newRir);
+  const capped = capAndSnapEquipmentWeight(ex.equipment, matched, kg, unit);
+  // Low recovery never raises the weight, calibrated or not.
+  return readinessState === 'Amber Shield' ? Math.min(capped, kg) : capped;
+}
+
+/**
+ * A realisation (deload) week keeps the weights from the last normal week: the heaviest completed
+ * working set there (Bell et al., 2023: deload by cutting sets, not load). Reps go to the bottom of
+ * the range and effort is easy, so the week sheds fatigue without losing strength.
+ */
+export function lighterWeekWeightKg(previous: ExerciseSession): number | null {
+  const done = previous.sets.filter((s) => s.completed && isWorking(s));
+  if (done.length === 0) return null;
+  const kg = Math.max(...done.map((s) => setWeightKg(s)));
+  return kg > 0 ? kg : null;
+}
+
 /** True when the exercise works in a rep range (e.g. "6-8" or "6-10"), not a fixed target. */
 function hasRepRange(ex: ExerciseSession): boolean {
   return (ex.repTargetType === undefined || ex.repTargetType === 'reps') && ex.minReps < ex.maxReps;
@@ -316,6 +355,16 @@ export function personalizeSessionLoads(
     const previous = findLastCompletedExerciseSession(ex.exerciseId, ctx.history, ex);
     if (previous) {
       if (!ctx.carryOverExactHistory) return ex;
+      // Calibration (a new lifter's first week): the last set they settled on sets the weight,
+      // converted to this session's target reps and reps in reserve.
+      if (previous.blockPhase === 'calibration' && !previous.isCrossImplementTransfer && !isAssistedExercise(ex)) {
+        const calibrated = calibratedWeightKg(ex, previous.session, unit, readiness);
+        if (calibrated !== null) return applyWeightToExercise(ex, calibrated, unit, ex.sets.filter(isWorking).map(() => ex.minReps));
+      }
+      if (session.blockPhase === 'realisation' && !previous.isCrossImplementTransfer) {
+        const held = lighterWeekWeightKg(previous.session);
+        if (held !== null) return applyWeightToExercise(ex, held, unit, ex.sets.filter(isWorking).map(() => ex.minReps));
+      }
       if (!previous.isCrossImplementTransfer) {
         const learnedSlope = learnExerciseEnduranceSlope(ex.exerciseId, ctx.history);
         const slopeDenom = learnedSlope.isPersonalized ? learnedSlope.denominator : undefined;

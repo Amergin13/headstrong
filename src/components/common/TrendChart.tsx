@@ -123,7 +123,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   windowRange,
   bridgeBands,
   emptyTitle = 'No data yet',
-  emptyMessage = 'Log this exercise to establish your starting point.',
+  emptyMessage = 'Log this exercise to set your starting point.',
   variant = 'default',
 }) => {
   const isMinimal = variant === 'minimal';

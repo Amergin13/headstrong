@@ -173,7 +173,7 @@ export function buildIdentityFacts(input: IdentityMessageInput): IdentityMessage
   const trains = muscles.filter((m) => !muscles.some((o) => o !== m && o.endsWith(` ${m}`))).slice(0, 3);
   facts.push(`Next workout: ${next.label} (workout ${next.workoutNumber})${trains.length ? `, training your ${listWords(trains)}` : ''}.`);
   const behind = knowledgeGraph?.muscleProfiles.find(
-    (m) => graphKeys.includes(m.muscleKey) && m.weeklySets < m.personalizedMav[0]
+    (m) => graphKeys.includes(m.muscleKey) && (m.volumeStatus === 'below' || m.volumeStatus === 'plan_to_do')
   );
   if (behind) {
     // No figures here: given the set counts, the real model read them as the next workout's sets
@@ -201,7 +201,9 @@ export function buildIdentityFacts(input: IdentityMessageInput): IdentityMessage
     // Name the muscle the set count belongs to (it may not be one of the first ones listed).
     nextSentence = `Next: ${nextName}${
       behind
-        ? ` (${behind.displayName.toLowerCase()} at ${behind.weeklySets} of ${behind.personalizedMav[0]}–${behind.personalizedMav[1]} sets this week)`
+        ? behind.plannedSets !== undefined
+          ? ` (${behind.displayName.toLowerCase()} at ${behind.weeklySets} of ${behind.plannedSets} planned sets this week)`
+          : ` (${behind.displayName.toLowerCase()} at ${behind.weeklySets} of ${behind.personalizedMav[0]}–${behind.personalizedMav[1]} sets this week)`
         : ` for ${focus}`
     }.`;
     if (readiness === 'Amber Shield') nextSentence += ' Low recovery today—a steady session still counts.';

@@ -1,5 +1,13 @@
 import { ExerciseSession, GoalPhase } from './types';
 import { ProgramExerciseTemplate, ProgramPhaseMeta, ProgramWorkoutTemplate, TrainingPlan } from './muscleBuildingProgram';
+import {
+  BLOCK_PHASE_LABEL,
+  GOAL_BLOCK_RULES,
+  blockRepRangeText,
+  blockRir,
+  blockSetCount,
+  blockWeek,
+} from './periodization';
 
 /**
  * The 6-week starter plan everyone gets: one plan, written for the athlete's goal.
@@ -16,9 +24,13 @@ import { ProgramExerciseTemplate, ProgramPhaseMeta, ProgramWorkoutTemplate, Trai
  * - 6–15 reps (6–20 on small muscles), stopping 1–3 reps short of failure: loads across this range
  *   build muscle when sets are hard (Schoenfeld et al., 2017; Refalo et al., 2023).
  * - Longer rests on the big lifts (Schoenfeld et al., 2016).
- * - Effort builds over three 2-week phases: learn the lifts, build up, then push.
+ * - Weeks follow the shared training block (periodization.ts BLOCK_WEEKS): four weeks building
+ *   volume (accumulation), one week of heavier loads (intensification), then a deload (realisation).
+ *   A new lifter with no data spends week 1 on calibration (periodization.ts isCalibrationWeek).
  * - Losing fat: keep the weights heavy and the sets hard but don't add volume, so strength and
  *   muscle are kept while eating less (Helms et al., 2014; Murphy & Koehler, 2022).
+ * - Every major muscle gets direct work (calves and rear shoulders included), so the plan meets the
+ *   beginner weekly-set range in hypertrophyVolume.ts (suite 85 checks it).
  */
 
 type Role = 'main' | 'compound' | 'isolation' | 'small';
@@ -36,7 +48,7 @@ interface StarterExercise {
   defaultWeightKg?: number;
 }
 
-/** Workout A: squat, horizontal press, vertical pull, hinge, side shoulders, triceps. */
+/** Workout A: squat, horizontal press, vertical pull, hinge, side shoulders, triceps, calves. */
 const WORKOUT_A: StarterExercise[] = [
   { name: 'Barbell Back Squat', exerciseId: 'ex-barbell-squat', pillar: 'Squat', equipment: 'barbell', role: 'main' },
   { name: 'Barbell Bench Press', exerciseId: 'ex-bench-press', pillar: 'Horizontal Push', equipment: 'barbell', role: 'main' },
@@ -44,9 +56,10 @@ const WORKOUT_A: StarterExercise[] = [
   { name: 'Romanian Deadlift (RDL)', exerciseId: 'ex-rdl', pillar: 'Hinge', equipment: 'barbell', role: 'compound' },
   { name: 'DB Lateral Raise', exerciseId: 'ex-db-lateral-raise', pillar: 'Vertical Push', equipment: 'dumbbell', role: 'small' },
   { name: 'Cable Tricep Pushdown', exerciseId: 'ex-tricep-pushdown', pillar: 'Horizontal Push', equipment: 'cable', role: 'isolation' },
+  { name: 'Standing Calf Raise', exerciseId: 'ex-standing-calf-raise', pillar: 'Squat', equipment: 'machine', role: 'isolation' },
 ];
 
-/** Workout B: leg press, overhead press, row, incline press, hamstring curl, biceps. */
+/** Workout B: leg press, overhead press, row, incline press, hamstring curl, biceps, rear shoulders, calves. */
 const WORKOUT_B: StarterExercise[] = [
   { name: 'Leg Press', exerciseId: 'ex-leg-press', pillar: 'Squat', equipment: 'machine', role: 'compound' },
   { name: 'Seated DB Shoulder Press', exerciseId: 'ex-db-shoulder-press', pillar: 'Vertical Push', equipment: 'dumbbell', role: 'compound' },
@@ -54,89 +67,76 @@ const WORKOUT_B: StarterExercise[] = [
   { name: 'Incline Dumbbell Press', exerciseId: 'ex-db-bench-press', pillar: 'Horizontal Push', equipment: 'dumbbell', role: 'compound' },
   { name: 'Seated Leg Curl', exerciseId: 'ex-leg-curl', pillar: 'Hinge', equipment: 'machine', role: 'isolation' },
   { name: 'Dumbbell Incline Curl', exerciseId: 'ex-bicep-curl', pillar: 'Horizontal Pull', equipment: 'dumbbell', role: 'isolation' },
+  { name: 'Cable Face Pull', exerciseId: 'ex-face-pull', pillar: 'Horizontal Pull', equipment: 'cable', role: 'small' },
+  { name: 'Seated Calf Raise', exerciseId: 'ex-seated-calf-raise', pillar: 'Squat', equipment: 'machine', role: 'isolation' },
 ];
 
-interface GoalPrescription {
-  /** Working sets per exercise in phases 1, 2 and 3. */
-  sets: [number, number, number];
-  /** Extra set on isolation and small-muscle exercises in phase 3. */
-  phase3IsolationBonus: number;
-  reps: Record<Role, string>;
-  /** Reps in reserve in phases 1, 2 and 3. */
-  rir: [number, number, number];
-}
+/** Working sets per exercise in a full week (block weeks 2–3); the block adjusts it week by week. */
+export const STARTER_BASE_SETS = 3;
 
-const PRESCRIPTIONS: Record<GoalPhase, GoalPrescription> = {
-  // Build muscle: sets climb across the block, with an extra set on the smaller muscles at the end.
-  'Lean Bulk': {
-    sets: [2, 3, 3],
-    phase3IsolationBonus: 1,
-    reps: { main: '6-10', compound: '8-12', isolation: '10-15', small: '12-20' },
-    rir: [3, 2, 1],
-  },
-  // Lose fat: heavier reps on the big lifts and no extra volume, to keep strength and muscle.
-  'Cut / Recomp': {
-    sets: [2, 3, 3],
-    phase3IsolationBonus: 0,
-    reps: { main: '5-8', compound: '6-10', isolation: '10-15', small: '12-20' },
-    rir: [3, 2, 1],
-  },
-  // Stay lean: steady, moderate volume that keeps muscle and strength without adding fatigue.
-  Maingain: {
-    sets: [2, 3, 3],
-    phase3IsolationBonus: 0,
-    reps: { main: '6-10', compound: '8-12', isolation: '10-15', small: '12-20' },
-    rir: [3, 2, 2],
-  },
+/** Rep ranges by exercise role and goal (block weeks 1–4; intensification and realisation take ~2 reps off). */
+export const STARTER_REP_RANGES: Record<GoalPhase, Record<Role, string>> = {
+  'Lean Bulk': { main: '6-10', compound: '8-12', isolation: '10-15', small: '12-20' },
+  // Lose fat: heavier reps on the big lifts to keep strength and muscle.
+  'Cut / Recomp': { main: '5-8', compound: '6-10', isolation: '10-15', small: '12-20' },
+  Maingain: { main: '6-10', compound: '8-12', isolation: '10-15', small: '12-20' },
 };
 
-const REST_SECONDS: Record<Role, number> = { main: 150, compound: 120, isolation: 75, small: 60 };
+/** Rest between sets by exercise role (seconds); see the science register, rule plans-rest. */
+export const STARTER_REST_SECONDS: Record<Role, number> = { main: 150, compound: 120, isolation: 75, small: 60 };
 
 /** Sessions a week: 4, because exercising at least 4 times a week for 6 weeks is linked to forming the habit (Kaushal & Rhodes, 2015). */
 export const STARTER_SESSIONS_PER_WEEK = 4;
 export const STARTER_WEEKS = 6;
 export const STARTER_WORKOUT_COUNT = STARTER_SESSIONS_PER_WEEK * STARTER_WEEKS;
 
-const GOAL_PHASE3_SUMMARY: Record<GoalPhase, string> = {
-  'Lean Bulk': 'Two weeks of your hardest sets, stopping about 1 rep short, with an extra set on the smaller muscles.',
-  'Cut / Recomp': 'Two weeks of heavy, hard sets, stopping about 1 rep short, to keep your strength while you lose fat.',
-  Maingain: 'Two weeks at 3 sets per exercise, stopping about 2 reps short, to keep building without wearing you down.',
-};
-
+/** The starter plan's three phases, one per block phase (accumulation, intensification, realisation). */
 function starterPhases(goal: GoalPhase): ProgramPhaseMeta[] {
-  const rx = PRESCRIPTIONS[goal];
+  const bonus = GOAL_BLOCK_RULES[goal].smallMuscleBonusSets;
+  const lastRir = blockRir(4, goal).finalRir;
   return [
     {
       phaseNumber: 1,
-      shortName: 'Learning the lifts',
-      planSummary: `Two weeks to learn each lift: ${rx.sets[0]} sets per exercise, stopping about ${rx.rir[0]} reps short of failure.`,
-      name: 'Phase 1: Learning the lifts',
-      weeks: [1, 2],
-      description: 'Full-body workouts three times a week with easier sets while you learn each movement.',
-      intensityFocus: 'Technique and a steady starting point.',
+      blockPhase: 'accumulation',
+      shortName: BLOCK_PHASE_LABEL.accumulation,
+      planSummary: `Four weeks of steadily more work: ${blockSetCount(STARTER_BASE_SETS, 1)} sets per exercise in week 1, ${STARTER_BASE_SETS} from week 2${
+        bonus > 0 ? ' and an extra set on smaller muscles in week 4' : ''
+      }, with the last set ending about ${lastRir} rep${lastRir === 1 ? '' : 's'} short of failure by week 3. When you hit the top of the rep range, the weight goes up.`,
+      name: `Phase 1: ${BLOCK_PHASE_LABEL.accumulation}`,
+      weeks: [1, 4],
+      description: 'Learn each lift, then add sets and effort week by week.',
+      intensityFocus: 'More hard sets each week.',
     },
     {
       phaseNumber: 2,
-      shortName: 'Building up',
-      planSummary: `Two weeks at ${rx.sets[1]} sets per exercise, stopping about ${rx.rir[1]} reps short. When you hit the top of the rep range, the weight goes up.`,
-      name: 'Phase 2: Building up',
-      weeks: [3, 4],
-      description: 'More sets per exercise and harder sets, adding reps or weight each time.',
-      intensityFocus: 'More sets and steady progress.',
+      blockPhase: 'intensification',
+      shortName: BLOCK_PHASE_LABEL.intensification,
+      planSummary: blockWeek(5).rule,
+      name: `Phase 2: ${BLOCK_PHASE_LABEL.intensification}`,
+      weeks: [5, 5],
+      description: blockWeek(5).rule,
+      intensityFocus: 'Heavier weights for fewer reps.',
     },
     {
       phaseNumber: 3,
-      shortName: 'Pushing on',
-      planSummary: GOAL_PHASE3_SUMMARY[goal],
-      name: 'Phase 3: Pushing on',
-      weeks: [5, 6],
-      description: 'The hardest two weeks of the block.',
-      intensityFocus: 'Hard sets close to failure.',
+      blockPhase: 'realisation',
+      shortName: BLOCK_PHASE_LABEL.realisation,
+      planSummary: blockWeek(6).rule,
+      name: `Phase 3: ${BLOCK_PHASE_LABEL.realisation}`,
+      weeks: [6, 6],
+      description: blockWeek(6).rule,
+      intensityFocus: 'Recover and keep your strength.',
     },
   ];
 }
 
-function toTemplate(ex: StarterExercise, index: number, phase: number, rx: GoalPrescription): ProgramExerciseTemplate {
+/** Which starter phase a week belongs to (1 = weeks 1–4, 2 = week 5, 3 = week 6). */
+export function starterPhaseForWeek(week: number): number {
+  const phase = blockWeek(week).phase;
+  return phase === 'accumulation' ? 1 : phase === 'intensification' ? 2 : 3;
+}
+
+function toTemplate(ex: StarterExercise, index: number, week: number, goal: GoalPhase): ProgramExerciseTemplate {
   const isSmall = ex.role === 'isolation' || ex.role === 'small';
   return {
     order: String.fromCharCode(65 + index),
@@ -144,10 +144,10 @@ function toTemplate(ex: StarterExercise, index: number, phase: number, rx: GoalP
     exerciseId: ex.exerciseId,
     pillar: ex.pillar,
     equipment: ex.equipment,
-    sets: rx.sets[phase - 1] + (phase === 3 && isSmall ? rx.phase3IsolationBonus : 0),
-    reps: rx.reps[ex.role],
+    sets: blockSetCount(STARTER_BASE_SETS, week, { smallMuscle: isSmall, goalPhase: goal }),
+    reps: blockRepRangeText(STARTER_REP_RANGES[goal][ex.role], week),
     tempo: '2010',
-    restSeconds: REST_SECONDS[ex.role],
+    restSeconds: STARTER_REST_SECONDS[ex.role],
     defaultWeightKg: ex.defaultWeightKg,
   };
 }
@@ -200,9 +200,9 @@ function liftTemplate(
   title: string,
   splitDay: ProgramWorkoutTemplate['splitDay'],
   exercises: StarterExercise[],
-  rx: GoalPrescription
+  goal: GoalPhase
 ): ProgramWorkoutTemplate {
-  const phase = Math.ceil(week / 2);
+  const phase = starterPhaseForWeek(week);
   return {
     workoutNumber,
     week,
@@ -211,7 +211,7 @@ function liftTemplate(
     title,
     splitDay,
     kind: 'lift',
-    exercises: exercises.map((ex, idx) => toTemplate(ex, idx, phase, rx)),
+    exercises: exercises.map((ex, idx) => toTemplate(ex, idx, week, goal)),
   };
 }
 
@@ -222,7 +222,7 @@ function liftTemplate(
  * - 'lift4': each week is Upper A, Lower A, Upper B, Lower B.
  */
 export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = 'lift3_active1'): ProgramWorkoutTemplate[] {
-  const rx = PRESCRIPTIONS[goal] ?? PRESCRIPTIONS['Lean Bulk'];
+  if (!STARTER_REP_RANGES[goal]) goal = 'Lean Bulk';
   const templates: ProgramWorkoutTemplate[] = [];
   let liftIndex = 0;
   for (let week = 1; week <= STARTER_WEEKS; week++) {
@@ -236,13 +236,13 @@ export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = '
           ['Lower Body B', 'Legs', LOWER_B],
         ];
         const [title, split, exercises] = days[slot];
-        templates.push(liftTemplate(workoutNumber, week, slot, title, split, exercises, rx));
+        templates.push(liftTemplate(workoutNumber, week, slot, title, split, exercises, goal));
       } else if (slot === 3) {
         templates.push({
           workoutNumber,
           week,
           dayOfWeek: 'Saturday',
-          phase: Math.ceil(week / 2),
+          phase: starterPhaseForWeek(week),
           title: 'Active Day',
           splitDay: 'Legs',
           kind: 'active',
@@ -253,7 +253,7 @@ export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = '
         liftIndex++;
         templates.push(
           // splitDay isn't used for full-body sessions; recovery follows each exercise's muscles.
-          liftTemplate(workoutNumber, week, slot, isA ? 'Full Body A' : 'Full Body B', isA ? 'Push' : 'Pull', isA ? WORKOUT_A : WORKOUT_B, rx)
+          liftTemplate(workoutNumber, week, slot, isA ? 'Full Body A' : 'Full Body B', isA ? 'Push' : 'Pull', isA ? WORKOUT_A : WORKOUT_B, goal)
         );
       }
     }
@@ -268,14 +268,16 @@ export function buildStarterPlan(goal: GoalPhase, layout: StarterLayout = 'lift3
   const cacheKey = `${goal}|${layout}`;
   const cached = planCache.get(cacheKey);
   if (cached) return cached;
-  const rx = PRESCRIPTIONS[goal] ?? PRESCRIPTIONS['Lean Bulk'];
+  const planGoal: GoalPhase = STARTER_REP_RANGES[goal] ? goal : 'Lean Bulk';
   const plan: TrainingPlan = {
     id: layout === 'lift4' ? 'starter_4day' : 'starter_6wk',
     name: '6 Week Starter Plan',
     workoutsPerWeek: STARTER_SESSIONS_PER_WEEK,
-    templates: buildStarterTemplates(goal, layout),
-    phases: starterPhases(goal),
-    targetRirForPhase: (phase) => rx.rir[Math.min(3, Math.max(1, phase)) - 1],
+    templates: buildStarterTemplates(planGoal, layout),
+    phases: starterPhases(planGoal),
+    targetRirForPhase: (phase) => blockRir(phase === 1 ? 4 : phase === 2 ? 5 : 6, planGoal).finalRir,
+    blockRirForWeek: (week) => blockRir(week, planGoal),
+    followsBlock: true,
   };
   planCache.set(cacheKey, plan);
   return plan;

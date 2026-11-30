@@ -123,7 +123,7 @@ export async function runSwapRecommendationAndBestSetTrendSuite(
   });
   assert(
     travelBench.recommended?.exercise.id === 'ex-deficit-pushup' &&
-      travelBench.recommended.reasons.some((r) => /zero gym equipment/i.test(r)),
+      travelBench.recommended.reasons.some((r) => /no equipment/i.test(r)),
     `Bodyweight / No equipment BB Bench recommends strength-matched Feet-Elevated Deficit Push-Up (got ${travelBench.recommended?.exercise.name})`
   );
 

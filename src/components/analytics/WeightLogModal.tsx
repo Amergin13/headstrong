@@ -185,7 +185,6 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
   const [capturedImpedanceOhms, setCapturedImpedanceOhms] = useState<number | undefined>(
     todayLog?.impedanceOhms
   );
-  const [showAdvancedScaleMetrics, setShowAdvancedScaleMetrics] = useState(false);
 
   const [siteValues, setSiteValues] = useState<Record<BodyMeasurementSite, string>>(() => {
     const initial: Record<BodyMeasurementSite, string> = {
@@ -470,15 +469,9 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
         autoEntry.bodyFatPct ? ` · ${autoEntry.bodyFatPct}% BF` : ''
       }`;
       setSavedDevices(recordRenphoDeviceSync('scale', summary));
-      const extraCount = RENPHO_SCALE_METRICS.filter(
-        (m) => m.field !== 'bodyweightKg' && typeof autoEntry[m.field] === 'number'
-      ).length;
-      if (extraCount > 0) {
-        setShowAdvancedScaleMetrics(true);
-      }
-      setAutoSavedBanner(
-        `${summary}${extraCount > 0 ? ` and ${extraCount} more ${extraCount === 1 ? 'metric' : 'metrics'}` : ''}`
-      );
+      // Other scale readings are stored with the weigh-in but not shown: Composition tracks weight,
+      // body fat and lean mass.
+      setAutoSavedBanner(summary);
       setJustPaired(false);
       weighInSavedRef.current = true;
       setCapturedForm('pending');
@@ -1147,7 +1140,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
                 (useFeetInches ? (
                   <div className="block">
                     <span className="wk-meta-title">Height (ft / in)</span>
-                    <span className="block wk-caption mt-1">Asked once, for BMI and body metrics</span>
+                    <span className="block wk-caption mt-1">Asked once, for waist-to-height and body metrics</span>
                     <div className="grid grid-cols-2 gap-3 mt-2">
                       <div className="relative">
                         <input
@@ -1184,7 +1177,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
                     </div>
                   </div>
                 ) : (
-                  field('Height', height, setHeight, 'cm', 'Asked once, for BMI and body metrics', !height || typedHeightCm !== undefined)
+                  field('Height', height, setHeight, 'cm', 'Asked once, for waist-to-height and body metrics', !height || typedHeightCm !== undefined)
                 ))}
               {!athleteAge && field('Age', ageInput, setAgeInput, 'yrs', 'Asked once, for body metrics', !ageInput || typedAge !== undefined)}
               {!athleteGender && (
@@ -1209,48 +1202,6 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
 
               {bluetoothAvailable && !(rememberedScale && scaleReachable === null) && scaleAlert}
 
-              <button
-                type="button"
-                onClick={() => setShowAdvancedScaleMetrics((prev) => !prev)}
-                aria-expanded={showAdvancedScaleMetrics}
-                className="w-full flex items-center justify-between wk-meta-title min-h-[44px]"
-              >
-                <span>Add other readings</span>
-                {showAdvancedScaleMetrics ? <ChevronUp className="w-4 h-4 stroke-[2]" /> : <ChevronDown className="w-4 h-4 stroke-[2]" />}
-              </button>
-
-              {showAdvancedScaleMetrics && (
-                <div className="grid grid-cols-2 gap-3">
-                  {RENPHO_SCALE_METRICS.filter((m) => !m.manualPrimary).map((m) => {
-                    const rawMetricVal = capturedScaleMetrics[m.field as keyof RenphoScaleMetrics];
-                    const displayVal =
-                      rawMetricVal !== undefined && rawMetricVal > 0
-                        ? m.unitKind === 'weight'
-                          ? `${units.toDisplayPrecise(rawMetricVal)}`
-                          : `${rawMetricVal}`
-                        : '';
-                    const unitLabel =
-                      m.unitKind === 'weight' ? units.unit : m.unitKind === 'percent' ? '%' : m.unitKind === 'kcal' ? 'kcal' : m.unitKind === 'years' ? 'yrs' : '';
-                    return (
-                      <div key={m.id}>
-                        {field(
-                          m.label,
-                          displayVal,
-                          (v) => {
-                            const parsed = parseFloat(v);
-                            setCapturedScaleMetrics((prev) => ({
-                              ...prev,
-                              [m.field]:
-                                Number.isFinite(parsed) && parsed > 0 ? (m.unitKind === 'weight' ? units.fromDisplay(parsed) : parsed) : undefined,
-                            }));
-                          },
-                          unitLabel
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </>
           ) : singleSiteMode ? (
             <>

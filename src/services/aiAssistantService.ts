@@ -53,9 +53,11 @@ import {
   ExerciseNoteCategory,
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
   getExerciseBiomechanicalMeta,
+  MuscleAdaptationProfile,
   queryDesignSystemComponents,
   queryExerciseInGraph,
   queryExerciseScienceKnowledgeBase,
+  volumeTargetBand,
 } from '../engine/knowledgeGraph';
 import { forgetOnDeviceExchange, getOnDeviceModelStatus, isOnDeviceModelReady, promptOnDeviceModel } from './onDeviceModel';
 import {
@@ -74,6 +76,7 @@ import {
   VOICE_TONE_MATRIX,
   trainingLocationLabel,
   MEDICAL_BOUNDARY,
+  recoveryLevelLabel,
 } from '../engine/contentStrategy';
 import { buildExerciseInsight } from './exerciseInsight';
 import { spelledNumberNotInFacts, clinicalAdviceIn } from './factChecks';
@@ -485,7 +488,11 @@ export function buildCoachSystemPrompt(
     ? activeMuscles
     : [...kg.muscleProfiles].sort((a, b) => a.weeklySets / a.personalizedMav[0] - b.weeklySets / b.personalizedMav[0]).slice(0, 4);
   const musclesDesc = selectedMuscles
-    .map((m) => `${m.displayName} ${m.weeklySets} of ${m.personalizedMav[0]}-${m.personalizedMav[1]} (${muscleTargetStatus(m)})`)
+    .map((m) =>
+      m.plannedSets !== undefined
+        ? `${m.displayName} ${m.weeklySets} of ${m.plannedSets} planned this week (usual ${m.personalizedMav[0]}-${m.personalizedMav[1]}; ${m.volumeStatus.replace(/_/g, ' ')})`
+        : `${m.displayName} ${m.weeklySets} of ${m.personalizedMav[0]}-${m.personalizedMav[1]} (${muscleTargetStatus(m)})`
+    )
     .join(', ');
   const athleteName =
     !options?.anonymizeForCloud && profile.name && profile.name !== 'Athlete'
@@ -493,7 +500,7 @@ export function buildCoachSystemPrompt(
       : '';
   const goalLabel =
     profile.goalPhase === 'Cut / Recomp' ? 'lose fat, keep muscle' : profile.goalPhase === 'Maingain' ? 'stay lean' : 'build muscle';
-  const recovery = readinessState === 'Amber Shield' ? 'low' : readinessState === 'Primed' ? 'high' : 'normal';
+  const recovery = recoveryLevelLabel(readinessState);
   // Bodyweight is only given once the athlete has logged one (never the starting-load placeholder).
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const placeFacts: string[] = [];
@@ -579,7 +586,7 @@ export function buildCoachSystemPrompt(
     });
     const liftSummary = std.levels
       .filter((l) => l.logged && l.source !== 'none' && l.e1rmKg > 0)
-      .map((l) => `${l.name} ${formatWeight(l.e1rmKg, unit)} E1RM (${l.tier}${l.subDivision ? ` ${l.subDivision}` : ''})`)
+      .map((l) => `${l.name} ${formatWeight(l.e1rmKg, unit)} estimated max (${l.tier}${l.subDivision ? ` ${l.subDivision}` : ''})`)
       .join(', ');
     if (liftSummary) kgFacts.push(`Strength levels: ${liftSummary}.`);
 
@@ -592,7 +599,7 @@ export function buildCoachSystemPrompt(
           (b) =>
             `${b.exerciseName} ${formatWeight(b.weightKg, unit)}×${b.reps}${
               b.bestOneRepMaxKg ? ` (1RM ${formatWeight(b.bestOneRepMaxKg, unit)})` : ''
-            }${b.e1rmKg > 0 ? ` [${formatWeight(b.e1rmKg, unit)} E1RM]` : ''}`
+            }${b.e1rmKg > 0 ? ` [${formatWeight(b.e1rmKg, unit)} estimated max]` : ''}`
         )
         .join(', ');
       kgFacts.push(`Documented personal bests: ${pbSummary}.`);
@@ -853,7 +860,7 @@ export function contradictsRecovery(answer: string, readinessState: ReadinessSta
 export function genericRepTarget(answer: string, exercises: { name: string; minReps: number; maxReps: number }[]): boolean {
   for (const sentence of answer.toLowerCase().split(/(?<=[.!?])\s+/)) {
     const scrubbed = sentence.replace(
-      /\b\d+(?:\s*(?:-|–|to|or)\s*\d+)?\s*reps?\s+(?:in\s+reserve|to\s+spare|short(?:\s+of\s+failure)?|left)\b/g,
+      /\b\d+(?:\s*(?:-|–|to|or)\s*\d+)?\s*reps?\s+(?:in\s+reserve|in\s+the\s+tank|to\s+spare|short(?:\s+of\s+failure)?|left)\b/g,
       ''
     );
     const range = /\b(\d+)\s*(?:-|–|to)\s*(\d+)\s*reps?\b/.exec(scrubbed) || /\b(\d+)\s*reps?\b/.exec(scrubbed);
@@ -917,8 +924,8 @@ const NOTE_CATEGORY_WORDS: Record<ExerciseNoteCategory, string> = {
   general: 'left a note',
 };
 
-function muscleTargetStatus(m: { weeklySets: number; personalizedMav: [number, number] | number[] }): 'below target' | 'on target' | 'above target' {
-  return m.weeklySets < m.personalizedMav[0] ? 'below target' : m.weeklySets > m.personalizedMav[1] ? 'above target' : 'on target';
+function muscleTargetStatus(m: Pick<MuscleAdaptationProfile, 'volumeStatus'>): 'below target' | 'on target' | 'above target' {
+  return volumeTargetBand(m.volumeStatus);
 }
 
 /**
@@ -1163,7 +1170,7 @@ function buildEstimatedMaxAnswer(
       if (allBests.length > 0) {
         const lines = allBests.slice(0, 8).map((b) => {
           const oneRmPart = b.bestOneRepMaxKg ? `, tested 1RM ${formatPreciseWeight(b.bestOneRepMaxKg, unit)}` : '';
-          const e1rmPart = b.e1rmKg > 0 ? ` (${formatPreciseWeight(b.e1rmKg, unit)} E1RM)` : '';
+          const e1rmPart = b.e1rmKg > 0 ? ` (estimated max ${formatPreciseWeight(b.e1rmKg, unit)})` : '';
           return `• **${b.exerciseName}**: ${formatPreciseWeight(b.weightKg, unit)} × ${b.reps}${oneRmPart}${e1rmPart}`;
         });
         return `Your top documented personal bests (${allBests.length} loaded lifts tracked):\n${lines.join('\n')}`;
@@ -1218,12 +1225,12 @@ function buildEstimatedMaxAnswer(
   if (!best) return `You haven't logged a ${lift} yet, so there's no estimated max to give. Your first session will set your starting point.`;
   if (best.includesBodyweight) {
     const loadDesc = best.bestAddedKg > 0 ? `${formatPreciseWeight(best.bestAddedKg, unit)} added × ${best.bestReps}` : `${best.bestReps} bodyweight reps`;
-    return `Your best estimated one-rep max is ${formatPreciseWeight(best.kg, unit)} on ${best.name} (total load: your bodyweight + added weight, from your best set of ${loadDesc}).`;
+    return `Your best estimated max is ${formatPreciseWeight(best.kg, unit)} on ${best.name} (bodyweight + added weight, from your best set of ${loadDesc}).`;
   }
   if (bestSingleKg > 0) {
-    return `Your best logged single-rep max on ${best.name} is ${formatPreciseWeight(bestSingleKg, unit)}, and your best estimated one-rep max across all sets is ${formatPreciseWeight(best.kg, unit)}.`;
+    return `Your best single rep on ${best.name} is ${formatPreciseWeight(bestSingleKg, unit)}, and your best estimated max from all your sets is ${formatPreciseWeight(best.kg, unit)}.`;
   }
-  return `Your best estimated one-rep max is ${formatPreciseWeight(best.kg, unit)} on ${best.name}. It's worked out from your best logged set, not a tested max.`;
+  return `Your best estimated max is ${formatPreciseWeight(best.kg, unit)} on ${best.name}. It's worked out from your best logged set, not a tested max.`;
 }
 
 /** The athlete's real recovery readings for a sentence, e.g. ", with HRV 58 ms, 7 h sleep"; empty without any. */
@@ -2038,7 +2045,7 @@ async function processAssistantMessageCore(
       const workoutLabel = updatedWorkout?.programWorkoutNumber
         ? `Workout ${updatedWorkout.programWorkoutNumber}: ${planWorkoutLabel(updatedWorkout.name)}`
         : updatedWorkout?.name || 'Workout 1';
-      answerText = `Done — I've reset **${activePlan.name}** to Week ${targetWeek}, Day ${targetDay} (of ${totalWeeks} weeks).\n\nYour Workout tab is now queued on **${workoutLabel}**, and your Program progress for this run starts fresh. All of your past logged sessions, total volume, and Trophy Cabinet personal bests remain saved in your history.`;
+      answerText = `Done — I've reset **${activePlan.name}** to Week ${targetWeek}, Day ${targetDay} (of ${totalWeeks} weeks).\n\nYour Workout tab is now queued on **${workoutLabel}**, and your Program progress for this run starts fresh. All of your past logged sessions, total volume, and Your personal bests are saved.`;
       if (actionTaken) {
         actionTaken.details = {
           planId: activePlan.id,
@@ -2649,7 +2656,7 @@ async function processAssistantMessageCore(
     answerText = answerStreak(workouts, input.activities ?? []);
   } else if (
     kitMissingToday ||
-    /\b(no|without) (a |an |the |any )?(free )?(barbells?|dumbbells?|cables?|machines?)\b|\b(barbells?|dumbbells?|cables?|machines?) (is|are|were|was) (all )?(taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
+    /\b(no|without|(?:don['’]?t|do not) have) (a |an |the |any )?(free )?(barbells?|dumbbells?|cables?|machines?)\b|\b(barbells?|dumbbells?|cables?|machines?) (is|are|were|was) (all )?(taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
   ) {
     const swapOpts = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState });
     answerText = `${swapOpts.text}${
@@ -2927,7 +2934,7 @@ async function processAssistantMessageCore(
           `Plan: ${planPos.plan.name} (Week ${planPos.week} of ${planPos.totalWeeks})`,
           hasBw ? `7-day avg weight: ${formatPreciseWeight(bodyweightEmaKg, unit)}` : 'Weight: not logged yet',
           athleteAge ? `Age group: ${athleteAge} (${profile.gender === 'female' ? 'Female' : 'Male'} standards)` : `${profile.gender === 'female' ? 'Female' : 'Male'} standards`,
-          `Recovery: ${readinessState === 'Amber Shield' ? 'low' : readinessState === 'Primed' ? 'high' : 'normal'}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}`,
+          `Recovery: ${recoveryLevelLabel(readinessState)}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}`,
         ];
         if (kg.stepsSummary.avg7d !== undefined) parts.push(`7-day steps avg: ${kg.stepsSummary.avg7d.toLocaleString()}/day`);
         answerText = `Your current profile and metrics:\n• ${parts.join('\n• ')}`;
@@ -2949,7 +2956,7 @@ async function processAssistantMessageCore(
           liveNotes.push(`Your current 7-day average bodyweight is ${formatPreciseWeight(bodyweightEmaKg, unit)}.`);
         } else if (scientificPrinciple.id === 'sp-readiness-zscore') {
           const score = kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : '';
-          liveNotes.push(`Today's readiness state is **${readinessState}**${score}.`);
+          liveNotes.push(`Your recovery today is **${recoveryLevelLabel(readinessState)}**${score}.`);
         } else if (scientificPrinciple.id === 'sp-rest-intervals' && activeWorkout.exercises.length > 0) {
           const firstEx = activeWorkout.exercises[0];
           const restSecs = firstEx.restSeconds ?? (firstEx.isIsolation ? 90 : 150);
@@ -2964,15 +2971,16 @@ async function processAssistantMessageCore(
             if (tonnageKg > 0) liveNotes.push(`Your last finished workout (${lastDone.name}) totaled **${formatWeight(tonnageKg, unit)}**.`);
           }
         }
-        answerText = `${scientificPrinciple.title}\n\n${scientificPrinciple.scientificRationale}\n\n`;
-        if (scientificPrinciple.formula) {
-          answerText += `Scientific Formula:\n${scientificPrinciple.formula}\n\n`;
-        }
-        answerText += `How Treise applies this:\n${scientificPrinciple.practicalApplication}`;
+        // What it means for you first, in plain words; the science (rationale, formula, citation) follows.
+        answerText = `${scientificPrinciple.title}\n\n${scientificPrinciple.practicalApplication}`;
         if (liveNotes.length > 0) {
           answerText += `\n\nWith your data:\n${liveNotes.join(' ')}`;
         }
-        answerText += `\n\nAcademic Citation:\n${scientificPrinciple.academicCitation}`;
+        answerText += `\n\nThe science:\n${scientificPrinciple.scientificRationale}`;
+        if (scientificPrinciple.formula) {
+          answerText += `\n\nFormula:\n${scientificPrinciple.formula}`;
+        }
+        answerText += `\n\nSource:\n${scientificPrinciple.academicCitation}`;
 
         citations.push({
           label: scientificPrinciple.title,
@@ -3038,7 +3046,7 @@ async function processAssistantMessageCore(
 
         if (lowerMsg.includes('strain')) {
           if (workoutStrain !== undefined) {
-            answerText = `Your Whoop workout strain is ${workoutStrain}${dayStrain ? ` (Day Strain: ${dayStrain})` : ''}${kilojoules ? ` with ${kilojoules} kJ burned` : ''}. Combined with your ${recScore !== undefined ? `${recScore}% ${zoneLabel}` : 'current'} recovery, your stimulus-to-fatigue ratio is balanced. Standard progressive double progression applies.`;
+            answerText = `Your Whoop workout strain is ${workoutStrain}${dayStrain ? ` (Day Strain: ${dayStrain})` : ''}${kilojoules ? ` with ${kilojoules} kJ burned` : ''}. Combined with your ${recScore !== undefined ? `${recScore}% ${zoneLabel}` : 'current'} recovery, today's load is in balance. Train as planned.`;
           } else if (dayStrain !== undefined) {
             answerText = `Your Whoop day strain is ${dayStrain}${kilojoules ? ` with ${kilojoules} kJ energy burned` : ''}. Combined with your ${recScore !== undefined ? `${recScore}% ${zoneLabel}` : 'current'} recovery, your recovery capacity matches today's prescribed training volume.`;
           } else {
@@ -3048,14 +3056,14 @@ async function processAssistantMessageCore(
           if (recScore >= 67) {
             answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. You're well recovered, so it's a good day to push the weight on your working sets.`;
           } else if (recScore >= 34) {
-            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Your autonomic nervous system is in a balanced baseline. Follow your standard 1–2 RIR double progression targets.`;
+            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Train as planned.`;
           } else {
-            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone, Amber Shield active)${readings}. Systemic fatigue has accumulated. Working weights are held steady with 2–3 reps left in reserve to prevent joint burnout and protect your streak.`;
+            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Recovery is low, so your weights hold steady today and you stop with 2–3 reps in the tank.`;
           }
         } else if (readinessState === 'Primed') {
           answerText = `Your recovery is high today${scoreText}${readings}. You're well recovered, so it's a good day to push the weight on your first working sets.`;
         } else if (readinessState === 'Amber Shield') {
-          answerText = `Your recovery is low today${scoreText}${readings}. Your central nervous system needs lighter effort today. Working weights are held steady with 2–3 reps left in reserve to prevent joint burnout and protect your streak.`;
+          answerText = `Your recovery is low today${scoreText}${readings}. Your weights hold steady today, and stop with 2–3 reps in the tank.`;
         } else if (kg.recoveryEfficiencyScore > 0) {
           answerText = `Your recovery looks normal${scoreText}${readings}. Follow today's targets as planned.`;
         } else {
@@ -3100,8 +3108,8 @@ async function processAssistantMessageCore(
           value: `${matchedMuscle.weeklySets} of ${matchedMuscle.personalizedMav[0]}–${matchedMuscle.personalizedMav[1]} hard sets`,
         });
         citations.push({
-          label: 'Full Stretch Stimulus',
-          metric: 'Lengthened Ratio',
+          label: 'Sets in the stretch',
+          metric: 'Stretch share',
           value: `${kg.lengthenedStimulusRatio}% of sets`,
         });
         }
@@ -3153,7 +3161,7 @@ async function processAssistantMessageCore(
           `**How to track progress accurately:**\n` +
           `1. **Morning Weigh-Ins:** Weigh yourself first thing in the morning on the same scale under consistent conditions (after using the bathroom, before food or water). I track a 7-day rolling average to filter out normal water and glycogen swings.\n` +
           `2. **Circumference Measurements:** Take tape measurements (waist, chest, arms). A narrowing waist alongside steady or growing arms confirms real muscle gain and visceral fat reduction.\n` +
-          `3. **Progressive Overload in the App:** If your workout weights and reps are advancing from week to week, you are building new contractile muscle tissue.`;
+          `3. **Your weights and reps:** If your workout weights and reps are advancing from week to week, you are building new contractile muscle tissue.`;
       } else if (
         /\b(training\s*diary|paper\s*diary|gym\s*notebook|what\s*(does\s*)?(the\s*)?app\s*(do|does)|plan(ning)?\s*(for\s*me|from\s*week\s*to\s*week)|just\s*show\s*up|paper\s*log|track(s)?\s*(my|your)?\s*weights)\b/i.test(
           lowerMsg
@@ -3172,10 +3180,10 @@ async function processAssistantMessageCore(
         }
         const stepLabel = formatWeight(PROGRESSION_RULES.barbellIncrementKg, profile.weightUnit || 'kg');
         answerText =
-          `Your plan replaces the traditional paper training diary — you just need to show up and lift while I handle the planning from week to week:\n\n` +
-          `• **Automated Tracking:** Logs your weights, sets, reps, tempo, and rest intervals.\n` +
-          `• **Double Progression:** Advances reps inside your range or steps up weight (${stepLabel} on barbells) once all working sets hit the target.\n` +
-          `• **Life-Proof Queue:** Missed sessions wait without losing progress and adapt cleanly across Gym, Home, or Bodyweight workouts.`;
+          `Your plan does the job of a paper training diary, and I plan each next step for you:\n\n` +
+          `• **Logging:** your weights, sets, reps, tempo and rest.\n` +
+          `• **Double progression:** add reps within your range, then add weight (${stepLabel} on barbells) once every working set hits the top.\n` +
+          `• **A queue that waits:** a missed session waits for you and adapts to gym, home or bodyweight workouts.`;
       } else if (
         /\b(smart\s*scale|smart\s*scales|measuring\s*devices?|smart\s*measuring|smart\s*tape|renpho|friction\s*free\s*track)\b/i.test(
           lowerMsg
@@ -3206,7 +3214,7 @@ async function processAssistantMessageCore(
         const workoutNameForGreeting = (activeWorkout?.exercises[0]?.name ?? 'a squat').toLowerCase();
         const greetPos = planPosition(profile, workouts, input.activities ?? []);
         // Per Personalisation & Memory Guidelines §4 (Name Use): never repeat the athlete's name at the start of a chat.
-        answerText = `Hey — I'm Treise, your strength coach. You're in Week ${greetPos.week} of ${greetPos.totalWeeks} on ${greetPos.plan.name}${activeWorkout?.name ? ` with **${activeWorkout.name}** queued` : ''}, and I can answer questions or update your workout, plan, goals, and logs directly.\n\nHere are a few things we can do right now:\n• "What am I lifting today?" or "Log 24 kg × 10 @ 2 RIR on ${workoutNameForGreeting}"\n• "Swap ${workoutNameForGreeting} across my whole program" or "Rebalance my program"\n• "Shorten today's workout" or "Switch to bodyweight today"\n• "Set a 100 kg bench press goal" or "Log waist 82 cm"\n• "Why did my weight change?" or "What does tempo 3010 mean?"\n\nWhat would you like to tackle first?`;
+        answerText = `Hey — I'm Treise, your strength coach. You're in Week ${greetPos.week} of ${greetPos.totalWeeks} on ${greetPos.plan.name}${activeWorkout?.name ? ` with **${activeWorkout.name}** queued` : ''}, and I can answer questions or update your workout, plan, goals, and logs directly.\n\nHere are a few things we can do right now:\n• "What am I lifting today?" or "Log 24 kg × 10 on ${workoutNameForGreeting}"\n• "Swap ${workoutNameForGreeting} across my whole program" or "Rebalance my program"\n• "Shorten today's workout" or "Switch to bodyweight today"\n• "Set a 100 kg bench press goal" or "Log waist 82 cm"\n• "Why did my weight change?" or "What does tempo 3010 mean?"\n\nWhat would you like to tackle first?`;
       } else {
         // ============================================================================
         // 8. ATHLETIC COACHING & TACTICAL GUIDANCE
@@ -3300,7 +3308,7 @@ async function processAssistantMessageCore(
               return 'it told the athlete to choose or change a weight, but the plan sets every weight';
             }
             if (contradictsRecovery(answer, readinessState)) {
-              return `it went against today's recovery, which is ${readinessState === 'Amber Shield' ? 'low' : readinessState === 'Primed' ? 'high' : 'normal'}`;
+              return `it went against today's recovery, which is ${recoveryLevelLabel(readinessState)}`;
             }
             if (genericRepTarget(answer, workoutExercises)) {
               return 'it gave a rep target without naming the exercise it belongs to';
@@ -3490,11 +3498,11 @@ async function processAssistantMessageCore(
               ? ` ${def.whyItWorks}`
               : '';
             answerText = first
-              ? `For ${named.name} today: ${working.length} sets of ${first.targetReps} reps at ${first.targetWeightKg > 0 ? `${formatWeight(first.targetWeightKg, profile.weightUnit || 'kg')}${pairSuffix}` : 'bodyweight'}, stopping with ${rir} reps to spare. ${namedBrief[1]}${whyExtra} The weight goes up by itself once every set reaches ${named.maxReps} reps.`.replace(/\s+/g, ' ').trim()
+              ? `For ${named.name} today: ${working.length} sets of ${first.targetReps} reps at ${first.targetWeightKg > 0 ? `${formatWeight(first.targetWeightKg, profile.weightUnit || 'kg')}${pairSuffix}` : 'bodyweight'}, stopping with ${rir} reps in the tank. ${namedBrief[1]}${whyExtra} The weight goes up by itself once every set reaches ${named.maxReps} reps.`.replace(/\s+/g, ' ').trim()
               : `${named.name} is in today's workout.${whyExtra}`.trim();
             nanoHandled = true;
           } else if (/\b(flat|tired|exhausted|drained|no energy|low energy|push (hard|it)|go hard|sluggish)\b/.test(lowerMsg)) {
-            answerText = `${answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState)} If you feel off once you start, keep the planned weight and stop with an extra rep or two to spare; the plan adjusts from what you log.`;
+            answerText = `${answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState)} If you feel off once you start, keep the planned weight and stop with an extra rep or two in the tank; the plan adjusts from what you log.`;
             nanoHandled = true;
           } else if (/\b(motivat\w*|consisten\w*|habit|keep going|stick with)\b/.test(lowerMsg)) {
             answerText = `${answerStreak(workouts, input.activities ?? [])} ${answerPlanPosition(profile, workouts, input.activities ?? [])}`;
@@ -3638,8 +3646,8 @@ async function processAssistantMessageCore(
             const focusDef = focusEx ? exerciseCatalog.find((d) => d.id === focusEx.exerciseId) : matchedCatalogEx ?? undefined;
             const tempoCode = focusEx?.tempo || '3-0-1-0';
             answerText = focusEx
-              ? `Prescribed cadence for **${focusEx.name}** is **${tempoCode}** (controlled eccentric lowering, brief pause, purposeful concentric lift).${focusDef?.whyItWorks ? ` ${focusDef.whyItWorks}` : ''}`
-              : `Prescribed lifting cadence is **${tempoCode}** (controlled lowering under tension with crisp concentric drive).`;
+              ? `The tempo for **${focusEx.name}** is **${tempoCode}** (seconds to lower, pause at the bottom, lift, pause at the top).${focusDef?.whyItWorks ? ` ${focusDef.whyItWorks}` : ''}`
+              : `Today's tempo is **${tempoCode}** (seconds to lower, pause at the bottom, lift, pause at the top).`;
 
             citations.push({
               label: focusEx ? focusEx.name : 'Rep Cadence',
@@ -3687,7 +3695,7 @@ async function processAssistantMessageCore(
               ? targetEx.equipment === 'bodyweight' && workingSets[0].targetWeightKg === 0
                 ? 'bodyweight'
                 : `${formatWeight(workingSets[0].targetWeightKg, unit)}${isTwoDbTarget ? ' each' : ''}`
-              : 'a weight you can lift with 1–2 reps to spare';
+              : 'a weight you can lift with 1–2 reps in the tank';
             const minReps = isWorkoutEx
               ? (targetEx as ExerciseSession).minReps
               : (targetEx as ExerciseDefinition).defaultRepRange[0];
@@ -3698,12 +3706,12 @@ async function processAssistantMessageCore(
             const plannedRir = workingSets[0]?.targetRir;
             const targetRir =
               readinessState === 'Amber Shield'
-                ? '2–3 reps in reserve'
+                ? '2–3 reps in the tank'
                 : plannedRir === undefined
-                ? '1–2 reps in reserve'
+                ? '1–2 reps in the tank'
                 : plannedRir === 1
-                ? '1 rep in reserve'
-                : `${plannedRir} reps in reserve`;
+                ? '1 rep in the tank'
+                : `${plannedRir} reps in the tank`;
             const todayReps = workingSets[0]?.targetReps;
             const repLabel =
               minReps === maxReps ? `${minReps}` : todayReps ? `${todayReps} (range ${minReps}–${maxReps})` : `${minReps}–${maxReps}`;
@@ -3733,7 +3741,7 @@ async function processAssistantMessageCore(
                   ? 'Try asking to swap an exercise across your program, rebalance lagging lifts, schedule a home/bodyweight week, or inspect your weekly schedule.'
                   : input.place?.tab === 'analytics'
                     ? 'Try asking about your strength levels, body composition trend, weekly muscle sets, goals, or logging a measurement (e.g. "Log waist 82 cm").'
-                    : `Try asking about today's ${activeWorkout?.name || 'workout'} targets, logging a set, swapping or reordering exercises, or how double progression, RIR, and tempo codes work.`;
+                    : `Try asking about today's ${activeWorkout?.name || 'workout'} targets, logging a set, swapping or reordering exercises, or how adding weight, reps in the tank and tempo work.`;
               answerText = `I don't have a good answer for that. ${placeHint}`;
             } else {
             const plannedList = workoutExercises.length > 0
@@ -3776,14 +3784,14 @@ async function processAssistantMessageCore(
 
             const latestBio = biometrics[biometrics.length - 1];
             const plannedRirs = [...new Set(workoutExercises.flatMap((e) => e.sets.filter((st) => isWorkingSet(st)).map((st) => st.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
-            const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps to spare' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} to spare` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps to spare`;
+            const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps in the tank' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} in the tank` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps in the tank`;
 
             const briefPos = planPosition(profile, workouts, input.activities ?? []);
             answerText = `Today's session is **${activeWorkout?.name || 'Workout'}**${activeWorkout?.programWorkoutNumber ? '' : ` (**${activeWorkout?.splitDay || 'Scheduled'} Day**)`} in **Week ${briefPos.week} of ${briefPos.totalWeeks}** (${trainingLocationLabel(activeWorkout?.location)} mode).\n\nPlanned Movements:\n${plannedList}${swapWhySection}\n\n${
               readinessState === 'Primed'
                 ? `Your recovery is high today${recoveryReadingsClause(latestBio)}, so it's a good day to push your first working sets.`
                 : readinessState === 'Amber Shield'
-                ? `Your recovery is low today${recoveryReadingsClause(latestBio)}. Keep the planned weights and stop each set with 2–3 reps to spare.`
+                ? `Your recovery is low today${recoveryReadingsClause(latestBio)}. Keep the planned weights and stop each set with 2–3 reps in the tank.`
                 : `${kg.recoveryEfficiencyScore > 0 ? `Recovery looks normal (${kg.recoveryEfficiencyScore}/100). ` : ''}Lower each rep under control and stop each set with ${effortForBriefing}.`
             }\n\nAsk me about any exercise's targets, warm-up sets, rest times or swaps.`;
 

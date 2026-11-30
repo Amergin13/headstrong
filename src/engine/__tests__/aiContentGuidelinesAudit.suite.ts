@@ -262,18 +262,17 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   const reentryInsight = buildExerciseInsight(reentryBench, workouts, 'Normal', 81.4, 12, fmtKg, biometrics, 'Chest', 'Lean Bulk');
   assert(
     facePullInsight.lines[0].includes('Replaces Cable Face Pull') &&
-      facePullInsight.lines[0].includes('estimated starting weight') &&
-      facePullInsight.lines[1].includes('rear shoulders') &&
-      facePullInsight.lines[1].includes('pull progression') &&
-      benchSubInsight.lines[0].startsWith('Your strength is rising—estimated max is up +') &&
-      benchSubInsight.lines[1].includes('Replacing Barbell Bench Press') &&
+      facePullInsight.lines[0].includes('estimated weight') &&
+      facePullInsight.lines[1].includes('adjust after your first set') &&
+      benchSubInsight.lines[0].startsWith('Your estimated max is up ') &&
+      benchSubInsight.lines[1].includes('Replaces Barbell Bench Press') &&
       benchSubInsight.lines[1].includes('chest') &&
-      benchSubInsight.lines[1].includes('push progression') &&
       bwSetupInsight.lines[0].includes('feet elevated') &&
+      bwSetupInsight.lines[1].startsWith('Do 12–20 reps') &&
       !bwSetupInsight.summary.includes('%') &&
-      effortOnlyInsight.lines[0].includes('moderate opening weight') &&
-      reentryInsight.lines[1].includes('last gym load'),
-    'Swapped exercise, leverage setup, calibration, and gym re-entry contexts live cleanly inside the codified 2-line summary rather than varying table headers'
+      effortOnlyInsight.lines[0].includes('moderate weight') &&
+      reentryInsight.lines[1].includes('last gym weight'),
+    `Swapped exercise, leverage setup, calibration, and gym re-entry contexts live cleanly inside the codified 2-line summary rather than varying table headers (${[facePullInsight, benchSubInsight, bwSetupInsight, effortOnlyInsight, reentryInsight].map((i) => i.summary.replace(/\n/g, ' / ')).join(' | ')})`
   );
 
   // -------------------------------------------------------------------------
@@ -352,10 +351,10 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    sameWtBulk.lines[0].includes('Your strength is rising—estimated max is up +19 kg over 2 sessions to 114 kg') &&
-      sameWtBulk.lines[1].includes('Keeping the same weight for 8–12 reps stimulates muscle growth in your chest') &&
-      sameWtCut.lines[1].includes('preserves muscle in your chest') &&
-      sameWtRecomp.lines[1].includes('builds lean muscle in your chest') &&
+    sameWtBulk.lines[0] === 'Your estimated max is up 19 kg over 2 sessions, to 114 kg.' &&
+      sameWtBulk.lines[1] === 'Same weight as last time (8–12 reps) to grow your chest.' &&
+      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep your chest muscle.' &&
+      sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to keep your chest strong.' &&
       sameWtBulk.summary === sameWtFacts.fallback &&
       checkExerciseNote(sameWtFacts.fallback, sameWtFacts).problem === undefined &&
       runRotContentAudit([{ exerciseName: todaySameWtBench.name, summary: sameWtBulk.summary }]).passed,
@@ -382,7 +381,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    strengthInsight.lines[1].includes('Increasing the weight with fewer reps for 5–8 reps builds overall strength') &&
+    /^Heavier for fewer reps \(5–8 reps\) to build strength/.test(strengthInsight.lines[1]) &&
       strengthInsight.summary === strengthFacts.fallback &&
       checkExerciseNote(strengthFacts.fallback, strengthFacts).problem === undefined,
     `Codified Scenario B (heavier weight + fewer reps builds overall strength) passes end-to-end ("${strengthInsight.lines[1]}")`
@@ -414,8 +413,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    oneOffInsight.lines[0].includes('Your push strength is rising—Barbell Bench Press estimated max is up +19 kg to 114 kg') &&
-      oneOffInsight.lines[1].includes("Today's estimated load for 8–12 reps stimulates muscle growth in your chest based on your push progression") &&
+    oneOffInsight.lines[0] === 'Replaces Barbell Bench Press today; your estimated max there is up 19 kg to 114 kg.' &&
+      oneOffInsight.lines[1] === 'Start at the estimated weight (8–12 reps) and adjust after your first set.' &&
       oneOffInsight.summary === oneOffFacts.fallback &&
       checkExerciseNote(oneOffFacts.fallback, oneOffFacts).problem === undefined &&
       runRotContentAudit([{ exerciseName: oneOffSwapDb.name, summary: oneOffInsight.summary }]).passed,
@@ -424,7 +423,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
 
   // Bare KPI label dump ("Estimated max: 114 kg (+19 kg over 2 sessions).") is rejected on live AI rewrites
   const bareKpiReject = checkExerciseNote(
-    'Estimated max: 114 kg (+19 kg over 2 sessions).\nKeeping the same weight for 8–12 reps stimulates muscle growth in your chest.',
+    'Estimated max: 114 kg (+19 kg over 2 sessions).\nSame weight as last time (8–12 reps) to grow your chest.',
     sameWtFacts
   );
   assert(
@@ -669,7 +668,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       runReadAloudQaGate(briefingReply.message.text).passed &&
       briefingReply.message.text.includes('replaces Barbell Bench Press') &&
       !briefingReply.message.text.includes('covering Barbell Bench Press'),
-    'AI Coach schedule answer and swapped session briefing pass Read-Aloud QA gate cleanly'
+    `AI Coach schedule answer and swapped session briefing pass Read-Aloud QA gate cleanly (${[...runReadAloudQaGate(scheduleReply).violations, ...runReadAloudQaGate(briefingReply.message.text).violations].join('; ')} | ${briefingReply.message.text.slice(0, 600).replace(/\n/g, ' / ')})`
   );
 
   // -------------------------------------------------------------------------
@@ -755,7 +754,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       userMessage: "I'm short on time today",
       place: { tab: 'train' },
       expectReplyRegex: /trim 1 working set/i,
-      expectHookRegex: /trim 1 set|25-min express/i,
+      expectHookRegex: /drop 1 set|25-min express/i,
     },
     {
       label: 'Exercise weight / form question',
@@ -776,8 +775,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       userMessage: 'Should I train today?',
       place: { tab: 'train' },
       readiness: 'Amber Shield',
-      expectReplyRegex: /lighter effort|2–3 RIR/i,
-      expectHookRegex: /Trim 1 set|Take a rest day|Log 20m active day/i,
+      expectReplyRegex: /recovery is low|2–3 reps in the tank/i,
+      expectHookRegex: /Drop 1 set|Take a rest day|Log 20m active day/i,
     },
     {
       label: 'Weekly muscle volume check',
@@ -830,7 +829,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
         hooks.length >= 2 &&
         hooks.length <= 3 &&
         sc.expectHookRegex.test(hooksJoined),
-      `Chat turn (${sc.label}) speaks in first-person coach voice and surfaces top-3 contextual next-action hooks [${hooks.map((h) => h.label).join(', ')}]`
+      `Chat turn (${sc.label}) speaks in first-person coach voice and surfaces top-3 contextual next-action hooks [${hooks.map((h) => h.label).join(', ')}] (${qa.violations.join('; ')} | ${text.slice(0, 500).replace(/\n/g, ' / ')})`
     );
   }
 
@@ -849,4 +848,147 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       chatModalSrc79.includes('lastCtxMsg'),
     'AICoachChatModal labels the opener Treise, omits screen-name pills and bottom chips, caps in-thread Suggested next actions to 3, and refreshes greeting on navigation'
   );
+
+  // -------------------------------------------------------------------------
+  // Plain-language corpus: every deterministic source of coach and card copy uses the
+  // everyday words in CONTROLLED_VOCABULARY.plainTerms (no RIR, E1RM, hypertrophy, Amber
+  // Shield, eccentric, stimulus... in prose). A jargon term is allowed only next to its plain
+  // word, as a definition.
+  // -------------------------------------------------------------------------
+  {
+    const { calculateDailyReadiness } = await import('../readiness');
+    const { buildContinuityCopy } = await import('../continuityEngine');
+    const { rankSwapRecommendations } = await import('../../services/swapRecommendations');
+    const { getHypertrophyQueueRecommendation, PROGRAM_OPTIONS } = await import('../../services/workoutGenerator');
+    const { PROGRAM_PHASES, MUSCLE_BUILDING_PROGRAM_META } = await import('../muscleBuildingProgram');
+    const { EXERCISE_SCIENCE_KNOWLEDGE_BASE } = await import('../knowledgeGraph');
+    const { prescribeDoubleProgression } = await import('../progression');
+    const corpus: { source: string; text: string }[] = [];
+    const add = (source: string, text: string | undefined | null) => {
+      if (text && text.trim()) corpus.push({ source, text });
+    };
+
+    // Readiness: high, steady and low recovery, on one day and after several low days.
+    const whoopDay = (date: string, recoveryScore: number): BiometricLog => ({
+      date, bodyweightKg: 0, hrvRmssd: 40, restingHr: 60, sleepHours: 7.5, steps: 6000, activeZoneMinutes: 20, source: 'whoop', recoveryScore,
+    });
+    const past = Array.from({ length: 10 }, (_, i) => whoopDay(`2026-11-${String(10 + i).padStart(2, '0')}`, 60));
+    const lowRun = Array.from({ length: 5 }, (_, i) => whoopDay(`2026-11-${String(20 + i).padStart(2, '0')}`, 20));
+    for (const score of [85, 50, 20]) {
+      const r = calculateDailyReadiness(whoopDay('2026-11-25', score), past, 'whoop');
+      add(`readiness ${score}%`, r.reason);
+      add(`readiness ${score}% set-1 cue`, (r as { set1ConfirmationCue?: string }).set1ConfirmationCue);
+    }
+    add('readiness sustained low', calculateDailyReadiness(whoopDay('2026-11-25', 18), [...past, ...lowRun], 'whoop').reason);
+
+    // Swap explanations for every continuity kind.
+    for (const kind of ['ANCHOR_PRIOR', 'BODYWEIGHT', 'EFFORT_ONLY', 'COARSE_JUMP_EXPANDED', 'HOME_GYM_REENTRY'] as ContinuityRationaleKind[]) {
+      const copy = buildContinuityCopy(kind, { anchorName: 'Barbell Bench Press', anchorWeightKg: 80, primaryMuscle: 'Chest', maxDumbbellKg: 30, isAtEquipmentCap: kind === 'COARSE_JUMP_EXPANDED' });
+      add(`continuity ${kind}`, copy.tier1);
+      copy.tier2Bullets.forEach((b, n) => add(`continuity ${kind} bullet ${n + 1}`, b));
+    }
+
+    // Swap reasons for today's lifts, at the gym and with no equipment, on normal and low-recovery days.
+    const plan = generate6WeekMuscleBuildingWorkout(1, 81.4);
+    for (const ex of plan.exercises.slice(0, 4)) {
+      for (const location of ['gym', 'travel'] as const) {
+        for (const readinessState of ['Normal', 'Amber Shield'] as const) {
+          const ranked = rankSwapRecommendations({ currentExercise: ex, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 81.4, location, workouts, readinessState } as Parameters<typeof rankSwapRecommendations>[0]);
+          for (const c of ranked.allRanked.slice(0, 3)) {
+            c.reasons.forEach((r) => add(`swap ${ex.name} -> ${c.exercise?.name ?? '?'} (${location}, ${readinessState})`, r));
+            add(`swap summary ${ex.name} (${location}, ${readinessState})`, c.whyRecommended);
+          }
+        }
+      }
+    }
+
+    // Progression notes for each goal and recovery state.
+    for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
+      for (const readinessState of ['Normal', 'Amber Shield', 'Primed'] as const) {
+        for (const ex of plan.exercises.slice(0, 3)) {
+          add(`progression ${ex.name} (${goal}, ${readinessState})`, prescribeDoubleProgression(ex, readinessState, workouts, 81.4, goal).reason);
+        }
+      }
+      add(`queue rationale (${goal}, no history)`, getHypertrophyQueueRecommendation('Push', [], undefined, 'ppl_upper', goal).scienceRationale);
+      add(`queue rationale (${goal}, history)`, getHypertrophyQueueRecommendation('Push', workouts, undefined, 'ppl_upper', goal).scienceRationale);
+    }
+
+    // Plans, splits and what each science-library entry means for the athlete.
+    PROGRAM_PHASES.forEach((ph) => {
+      add(`plan phase ${ph.phaseNumber} summary`, ph.planSummary);
+      add(`plan phase ${ph.phaseNumber} description`, ph.description);
+      add(`plan phase ${ph.phaseNumber} focus`, ph.intensityFocus);
+    });
+    add('muscle plan description', MUSCLE_BUILDING_PROGRAM_META.description);
+    PROGRAM_OPTIONS.forEach((o) => add(`split ${o.id}`, `${o.badge ?? ''} ${o.frequency} ${o.detail}`));
+    EXERCISE_SCIENCE_KNOWLEDGE_BASE.forEach((e) => {
+      add(`library ${e.id} (what Treise does)`, e.practicalApplication);
+      add(`library ${e.id} title`, `${e.topic}: ${e.title}`);
+    });
+
+    // The exercise library's "why it works" lines (the coach quotes them).
+    SEED_EXERCISES.forEach((d) => add(`exercise ${d.id} why it works`, (d as { whyItWorks?: string }).whyItWorks));
+
+    // Body composition card and body goal: smart-scale readings over 13 weeks in each direction.
+    const { buildCompositionOverview } = await import('../../services/compositionOverview');
+    const { buildAthleteGoals } = await import('../../services/athleteGoals');
+    const scaleDay = (date: string, bodyweightKg: number, bodyFatPct: number, waistCm?: number): BiometricLog => ({
+      date, bodyweightKg, bodyFatPct, waistCm, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0, source: 'health_connect',
+    });
+    const scaleRuns: Record<string, BiometricLog[]> = {
+      none: [],
+      one: [scaleDay('2026-11-20', 80, 20)],
+      recomp: [scaleDay('2026-08-20', 80, 22, 86), scaleDay('2026-11-20', 80, 18, 84)],
+      leanGain: [scaleDay('2026-08-20', 78, 18), scaleDay('2026-11-20', 81, 18)],
+      fatLoss: [scaleDay('2026-08-20', 85, 25), scaleDay('2026-11-20', 81, 22)],
+      fatGain: [scaleDay('2026-08-20', 80, 18), scaleDay('2026-11-20', 82, 21)],
+      leanLoss: [scaleDay('2026-08-20', 85, 20), scaleDay('2026-11-20', 80, 20.5)],
+      steady: [scaleDay('2026-08-20', 80, 20), scaleDay('2026-11-20', 80.3, 20.2)],
+    };
+    for (const [name, logs] of Object.entries(scaleRuns)) {
+      for (const goalPhase of ['Lean Bulk', 'Cut / Recomp'] as const) {
+        add(`composition ${name} (${goalPhase})`, buildCompositionOverview({ biometrics: logs, goalPhase, timeline: '1Y', formatWeight: fmtKg, today: '2026-11-25' }).summary.fallback);
+        const body = buildAthleteGoals({ profile: { ...profile, goalPhase }, workouts, biometrics: logs, bodyweightKg: logs.length ? 80 : undefined, now: new Date('2026-11-25T12:00:00').getTime() })
+          .find((g) => g.measure.type === 'body');
+        if (body?.measure.type === 'body') {
+          add(`body goal ${name} (${goalPhase}) method`, body.method);
+          add(`body goal ${name} (${goalPhase}) next step`, body.measure.nextStep);
+          body.measure.signs.forEach((s) => add(`body goal ${name} (${goalPhase}) ${s.id}`, `${s.label}. ${s.detail}`));
+          add(`body goal ${name} (${goalPhase}) smart scale`, body.measure.biaOverlay ? `${body.measure.biaOverlay.summary} ${body.measure.biaOverlay.fastedWeighInPrompt}` : undefined);
+        }
+      }
+    }
+
+    // Library and form-cue text (never model replies) also avoids anatomy jargon.
+    const { anatomyJargonIn } = await import('../contentStrategy');
+    const { buildExerciseDetailModel, buildInspectExerciseSession } = await import('../../services/exerciseDetails');
+    const libraryText = new Set<string>();
+    for (const d of SEED_EXERCISES) {
+      if ((d as { whyItWorks?: string }).whyItWorks) libraryText.add(`exercise ${d.id} why it works`);
+      const inspected = buildInspectExerciseSession({ exerciseId: d.id, exerciseCatalog: SEED_EXERCISES, workouts: [] });
+      if (!inspected) continue;
+      const detail = buildExerciseDetailModel({ exercise: inspected.exercise, exerciseDef: d, formatWeight: fmtKg, formatPreciseWeight: fmtKg });
+      detail.formSteps.forEach((step, n) => {
+        add(`exercise ${d.id} form step ${n + 1}`, step);
+        libraryText.add(`exercise ${d.id} form step ${n + 1}`);
+      });
+    }
+    PROGRAM_PHASES.forEach((ph) => libraryText.add(`plan phase ${ph.phaseNumber} description`));
+
+    const jargon = corpus
+      .map((c) => {
+        const violations = runReadAloudQaGate(c.text).violations.filter((v) => /^Training jargon|dialed|proven/.test(v));
+        const anatomy = libraryText.has(c.source) ? anatomyJargonIn(c.text) : null;
+        if (anatomy) violations.push(`Anatomy jargon ("${anatomy}")`);
+        return { ...c, violations };
+      })
+      .filter((c) => c.violations.length > 0);
+    assert(
+      corpus.length > 150 && jargon.length === 0,
+      `Plain-language corpus: ${corpus.length} deterministic coach and card texts use everyday words${
+        jargon.length ? ` (${jargon.slice(0, 6).map((j) => `${j.source}: ${j.violations[0]} in "${j.text.slice(0, 140)}"`).join(' | ')}${jargon.length > 6 ? ` … +${jargon.length - 6} more` : ''})` : ''
+      }`
+    );
+  }
+
 }

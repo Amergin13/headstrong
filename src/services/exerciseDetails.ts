@@ -22,6 +22,7 @@ import {
   EquipmentType,
   ExerciseDefinition,
   ExerciseSession,
+  ExperienceLevel,
   GoalPhase,
   IntensityProtocol,
   ProgressionPrescription,
@@ -47,9 +48,9 @@ const EQUIPMENT_DISPLAY: Record<EquipmentType, string> = {
 };
 
 const RESISTANCE_DISPLAY: Record<ResistanceProfile, string> = {
-  lengthened: 'Stretch-biased',
-  mid: 'Mid-range load',
-  shortened: 'Peak contraction',
+  lengthened: 'Hardest in the stretch',
+  mid: 'Even through the range',
+  shortened: 'Hardest at the squeeze',
 };
 
 const JOINT_DISPLAY: Record<string, string> = {
@@ -73,7 +74,7 @@ const FORM_STEPS_BY_ID: Record<string, string[]> = {
   ],
   'ex-leg-press': [
     'Place feet around shoulder-width on the sled and press lower back and hips flat against the pad.',
-    'Lower the sled smoothly until knees reach deep flexion without lifting your tailbone off the seat.',
+    'Lower the sled smoothly until your knees are deeply bent, without lifting your tailbone off the seat.',
     'Press through heels and mid-foot to just shy of hard knee lockout.',
   ],
   'ex-bench-press': [
@@ -89,12 +90,12 @@ const FORM_STEPS_BY_ID: Record<string, string[]> = {
   'ex-flat-db-press': [
     'Pull shoulder blades down and together into the flat bench with feet planted solidly.',
     'Lower both dumbbells beside your mid-chest under 2–3s control until a full pec stretch.',
-    'Press up cleanly while keeping shoulders anchored to the bench.',
+    'Press up while keeping your shoulders pinned to the bench.',
   ],
   'ex-lat-pulldown': [
     'Grip the bar just outside shoulder width and lock thighs snugly under the pad.',
     'Initiate by depressing shoulder blades down, then drive elbows toward your hips to bring bar to upper chest.',
-    'Control the return overhead until lats reach a full lengthened stretch at the top.',
+    'Bring it back overhead slowly until your lats are fully stretched.',
   ],
   'ex-weighted-pullup': [
     'Start from a dead hang with shoulders active (pulled away from ears) and ribs braced.',
@@ -118,17 +119,17 @@ const FORM_STEPS_BY_ID: Record<string, string[]> = {
   ],
   'ex-db-rdl': [
     'Hold dumbbells in front of thighs with shoulders packed down and a soft bend in the knees.',
-    'Hinge hips back cleanly while keeping weights skimming close to your legs until deep hamstring tension.',
+    'Push your hips back with the weights close to your legs until you feel a deep stretch in your hamstrings.',
     'Squeeze glutes to bring hips back through to tall standing.',
   ],
   'ex-db-lateral-raise': [
-    'Hinge slightly forward with dumbbells just ahead of thighs and elbows softly unlocked.',
-    'Sweep arms outward in the scapular plane (~30° forward) to shoulder height, leading with elbows.',
+    'Hinge slightly forward with dumbbells just ahead of thighs and elbows slightly bent.',
+    'Raise your arms out to shoulder height, slightly forward of your sides (about 30°), leading with your elbows.',
     'Lower slowly without letting weights drop or torso heave.',
   ],
   'ex-tricep-pushdown': [
     'Pin upper arms comfortably beside your ribs with torso angled slightly toward the cable stack.',
-    'Extend elbows cleanly down to full lockout while keeping shoulders quiet.',
+    'Straighten your elbows fully while keeping your shoulders still.',
     'Control the handle up past 90° elbow bend for a full triceps stretch without elbows flaring.',
   ],
   'ex-db-shoulder-press': [
@@ -149,12 +150,12 @@ const FORM_STEPS_BY_ID: Record<string, string[]> = {
   'ex-leg-curl': [
     'Align knee joint with machine pivot point and anchor hips down firmly against the seat.',
     'Curl smoothly through full range toward the seat until hamstrings contract hard.',
-    'Control the eccentric return slowly without letting the stack slam.',
+    'Lower slowly without letting the stack slam.',
   ],
   'ex-bicep-curl': [
     'Set bench to ~45–60° incline, let upper arms hang straight down perpendicular to the floor.',
     'Curl both dumbbells up while pinning elbows behind torso without swinging shoulders forward.',
-    'Lower all the way to full elbow extension to load the biceps in the lengthened stretch.',
+    'Lower until your arms are straight to work the biceps in the stretch.',
   ],
   'ex-forearm-plank': [
     'Stack elbows directly under shoulders with forearms parallel and feet hip-width apart.',
@@ -163,12 +164,12 @@ const FORM_STEPS_BY_ID: Record<string, string[]> = {
   ],
   'ex-side-plank': [
     'Stack elbow directly under bottom shoulder and align ears, hips, and ankles in one straight line.',
-    'Drive bottom hip away from the floor cleanly by engaging side obliques and glutes.',
+    'Lift your bottom hip off the floor by squeezing your side abs and glutes.',
     'Hold steady without torso twisting forward.',
   ],
   'ex-dead-hang': [
-    'Grip bar shoulder-width with straight arms and let ribcage lengthen cleanly without breath-holding.',
-    'Choose either relaxed shoulder stretch or slightly depressed scapulae depending on comfort.',
+    'Grip the bar shoulder-width with straight arms and let your body stretch out while you keep breathing.',
+    'Let your shoulders stretch, or pull them slightly down, whichever feels better.',
     'Step down gently rather than dropping off a fatigued grip.',
   ],
 };
@@ -177,15 +178,15 @@ const FORM_STEPS_BY_FAMILY: Record<string, string[]> = {
   'vector-pillar-horizontal-push': [
     'Anchor shoulder blades down and back against the bench or floor so your chest leads every rep.',
     'Lower under 2–3s control until a clear stretch across the chest with elbows ~45° from torso.',
-    'Press cleanly without losing shoulder position or bouncing out of the bottom.',
+    'Press up without losing your shoulder position or bouncing out of the bottom.',
   ],
   'vector-pillar-vertical-push': [
     'Stack wrists over elbows, brace glutes and abs, and keep ribs tucked down.',
-    'Press cleanly overhead without leaning back excessively or shrugging shoulders up.',
+    'Press overhead without leaning back too far or shrugging.',
     'Lower slowly under control back to shoulder/chin level.',
   ],
   'vector-pillar-horizontal-pull': [
-    'Initiate each rep by letting shoulder blades glide forward cleanly without rounding your lower back.',
+    'Start each rep by letting your shoulder blades move forward, without rounding your lower back.',
     'Lead with elbows back toward hips/ribs rather than curling excessively with biceps.',
     'Control the return back to full mid-back stretch.',
   ],
@@ -201,17 +202,17 @@ const FORM_STEPS_BY_FAMILY: Record<string, string[]> = {
   ],
   'vector-pillar-hinge': [
     'Keep a flat spine and brace core before pushing hips straight backward.',
-    'Load the stretch across hamstrings and glutes cleanly without rounding the lower back.',
+    'Feel the stretch in your hamstrings and glutes without rounding your lower back.',
     'Drive hips forward into standing lockout by squeezing glutes.',
   ],
   'vector-iso-sidedelts': [
-    'Softly unlock elbows and sweep weights slightly forward of pure side in the scapular plane.',
+    'Keep a soft bend in your elbows and raise the weights slightly forward of your sides.',
     'Stop near shoulder level rather than shrugging traps upward.',
     'Control the lowering phase all the way down.',
   ],
   'vector-iso-reardelts': [
     'Keep torso braced and shoulder blades relaxed so rear shoulders do the work instead of mid-traps.',
-    'Sweep elbows outward cleanly under constant tension.',
+    'Sweep your elbows out to the sides without resting at the bottom.',
     'Pause briefly at full contraction and resist gravity on the return.',
   ],
   'vector-iso-triceps': [
@@ -220,10 +221,10 @@ const FORM_STEPS_BY_FAMILY: Record<string, string[]> = {
   ],
   'vector-iso-biceps': [
     'Pin upper arms calmly at your sides without heaving torso backward.',
-    'Curl smoothly through full elbow flexion and lower all the way down to straight arms.',
+    'Curl all the way up smoothly and lower all the way down to straight arms.',
   ],
   'vector-iso-hamstrings': [
-    'Keep hips pressed down flat so lumbar spine stays quiet.',
+    'Keep your hips pressed down flat so your lower back stays still.',
     'Flex knees smoothly and control the slow return to near-full stretch.',
   ],
   'vector-iso-quads': [
@@ -232,7 +233,7 @@ const FORM_STEPS_BY_FAMILY: Record<string, string[]> = {
   ],
   'vector-iso-calves': [
     'Pause for 1–2 seconds in the full bottom stretch on every rep to remove Achilles bounce.',
-    'Drive high onto the balls of feet and squeeze briefly at peak plantarflexion.',
+    'Rise high onto the balls of your feet and squeeze briefly at the top.',
   ],
   'vector-iso-core': [
     'Brace ribs down toward pelvis before moving and avoid cranking the lower back.',
@@ -435,8 +436,8 @@ export function buildExerciseTrendSpec(
       : insight?.metric === 'added_kg'
       ? 'top added weight'
       : insight?.includesBodyweight
-      ? 'estimated one-rep max (bodyweight + added weight)'
-      : 'estimated one-rep max';
+      ? 'estimated max (bodyweight + added weight)'
+      : 'estimated max';
 
   const firstVal = history[0] ? fmtVal(history[0].value ?? history[0].e1rmKg) : '';
   const lastVal = history[history.length - 1]
@@ -460,8 +461,8 @@ export function buildExerciseTrendSpec(
     mode: insight?.metric ?? 'e1rm',
     emptyTitle: 'No history yet',
     emptyMessage: isTimed
-      ? 'Complete all hold sets to establish your starting hold time.'
-      : 'Complete all working sets to establish your starting estimated max.',
+      ? 'Finish your hold sets to set your starting hold time.'
+      : 'Finish your working sets to set your starting estimated max.',
   };
 }
 
@@ -615,7 +616,7 @@ export function buildExerciseDetailModel(params: {
 
   const readinessNote =
     readinessState === 'Amber Shield'
-      ? prescription?.reason || 'Recovery buffer active today — hold weight steady and leave 2–3 reps in reserve.'
+      ? prescription?.reason || 'Low recovery today: weight holds steady, and stop with 2–3 reps in the tank.'
       : null;
 
   const warmupSteps = exercise.useWarmupProtocol ? calculate5StepWarmupRamp(currentWeight) : [];
@@ -884,15 +885,16 @@ export function buildExerciseWeeklyVolume(params: {
   activeWorkout?: WorkoutSession;
   exerciseCatalog?: ExerciseDefinition[];
   goalPhase?: GoalPhase;
+  experienceLevel?: ExperienceLevel;
   now?: Date;
 }): ExerciseWeeklyMuscleVolume | undefined {
-  const { exercise, exerciseDef, workouts, activeWorkout, exerciseCatalog = [], goalPhase = 'Lean Bulk', now } = params;
+  const { exercise, exerciseDef, workouts, activeWorkout, exerciseCatalog = [], goalPhase = 'Lean Bulk', experienceLevel, now } = params;
   const graphKey = resolvePrimaryMuscleGraphKey(exerciseDef, exercise.pillar);
   if (!graphKey || !(graphKey in HYPERTROPHY_VOLUME_LANDMARKS)) return undefined;
 
   const breakdownMap = calculateWeeklyMuscleVolumeBreakdown(workouts, exerciseCatalog, activeWorkout, now);
   const entry = breakdownMap[graphKey] ?? { total: 0, direct: 0, fractional: 0 };
-  const range = getGoalAdaptedVolumeRange(graphKey, goalPhase);
+  const range = getGoalAdaptedVolumeRange(graphKey, goalPhase, experienceLevel);
   const muscleName =
     (exerciseDef?.primaryMuscle && MUSCLE_FRIENDLY_NAMES[exerciseDef.primaryMuscle]) ||
     GRAPH_KEY_TO_DISPLAY_NAME[graphKey] ||
@@ -920,13 +922,14 @@ export function buildProgramWeeklyMuscleVolumes(params: {
   workouts: WorkoutSession[];
   exerciseCatalog: ExerciseDefinition[];
   goalPhase?: GoalPhase;
+  experienceLevel?: ExperienceLevel;
   now?: Date;
 }): ExerciseWeeklyMuscleVolume[] {
-  const { workouts, exerciseCatalog, goalPhase = 'Lean Bulk', now } = params;
+  const { workouts, exerciseCatalog, goalPhase = 'Lean Bulk', experienceLevel, now } = params;
   const breakdownMap = calculateWeeklyMuscleVolumeBreakdown(workouts, exerciseCatalog, undefined, now);
   return PROGRAM_VOLUME_MUSCLE_ORDER.map((graphKey) => {
     const entry = breakdownMap[graphKey] ?? { total: 0, direct: 0, fractional: 0 };
-    const range = getGoalAdaptedVolumeRange(graphKey, goalPhase);
+    const range = getGoalAdaptedVolumeRange(graphKey, goalPhase, experienceLevel);
     return {
       muscleKey: graphKey,
       muscleName: GRAPH_KEY_TO_DISPLAY_NAME[graphKey] || HYPERTROPHY_VOLUME_LANDMARKS[graphKey]?.displayName || graphKey,

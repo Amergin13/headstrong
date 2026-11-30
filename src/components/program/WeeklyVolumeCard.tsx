@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { ExerciseDefinition, GoalPhase, WorkoutSession } from '../../engine/types';
+import { ExerciseDefinition, ExperienceLevel, GoalPhase, WorkoutSession } from '../../engine/types';
 import { buildProgramWeeklyMuscleVolumes, ExerciseWeeklyMuscleVolume } from '../../services/exerciseDetails';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { triggerHaptic } from '../../utils/haptics';
@@ -9,6 +9,8 @@ interface WeeklyVolumeCardProps {
   workouts: WorkoutSession[];
   exerciseCatalog: ExerciseDefinition[];
   goalPhase?: GoalPhase;
+  /** Weekly-set targets scale with training experience (hypertrophyVolume.ts). */
+  experienceLevel?: ExperienceLevel;
   className?: string;
 }
 
@@ -18,6 +20,7 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
   workouts,
   exerciseCatalog,
   goalPhase = 'Lean Bulk',
+  experienceLevel,
   className = '',
 }) => {
   const [cardOpen, setCardOpen] = useState(false);
@@ -25,8 +28,8 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   const allMuscles = useMemo(
-    () => buildProgramWeeklyMuscleVolumes({ workouts, exerciseCatalog, goalPhase }),
-    [workouts, exerciseCatalog, goalPhase]
+    () => buildProgramWeeklyMuscleVolumes({ workouts, exerciseCatalog, goalPhase, experienceLevel }),
+    [workouts, exerciseCatalog, goalPhase, experienceLevel]
   );
 
   const trainedMuscles = useMemo(

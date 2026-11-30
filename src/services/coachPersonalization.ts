@@ -14,6 +14,7 @@
 import type { ReadinessState, WorkoutSession } from '../engine/types';
 import type { CoachPlace } from './coachContext';
 import { clinicalAdviceIn } from './factChecks';
+import { plainLanguagePromptRule } from '../engine/contentStrategy';
 
 export type CoachInteractionMode = 'mid_workout' | 'planning_review';
 
@@ -77,7 +78,8 @@ export const DEFAULT_TREISE_PERSONA: CoachPersonaSpec = {
       'Routine exchange: warm, natural, and efficient — meet the athlete where they are and keep them moving toward their goal.',
   },
   domainLanguageRules: [
-    'Use plain, concrete training language (loads, reps, RIR, mechanical tension, weekly hard sets) — never internal engineering jargon.',
+    plainLanguagePromptRule(),
+    'Never use internal engineering jargon.',
     'Frame recommendations as an informed thought partner: inform and support, never force decisions.',
   ],
   outOfScopeBehavior:

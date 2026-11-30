@@ -27,7 +27,10 @@ import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { getLatestBodyweightEma } from '../engine/ema';
 import { HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { localDateString } from '../utils/date';
-import { generatePlanWorkout, getSessionPlanId, withPlanWorkoutName } from '../engine/muscleBuildingProgram';
+import { ProgramWorkoutTemplate, buildPlanOverview, generatePlanWorkout, getSessionPlanId, isActiveSlot, withPlanWorkoutName } from '../engine/muscleBuildingProgram';
+import { isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
+import { blockPhaseForWeek } from '../engine/periodization';
+import type { BlockPhase } from '../engine/types';
 import { prepareSessionForAthlete } from './sessionPreparation';
 import { buildStarterPlan } from '../engine/starterPlan';
 import { ActivityLog } from '../engine/activeDays';
@@ -1276,6 +1279,57 @@ export function muscleSetsBetween(
     volume[key] = Math.round(volume[key] * 2) / 2;
   }
   return volume;
+}
+
+/**
+ * Weekly hard sets per muscle that a set of plan workouts prescribes, counted exactly like logged
+ * sets (creditMuscleSets): what "on plan" means for weekly volume.
+ */
+export function plannedWeeklyMuscleSets(
+  templates: Pick<ProgramWorkoutTemplate, 'exercises' | 'kind'>[],
+  exerciseCatalog: ExerciseDefinition[]
+): Record<string, number> {
+  const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
+  const volume = EMPTY_MUSCLE_VOLUME();
+  for (const t of templates) {
+    if (isActiveSlot(t)) continue;
+    for (const ex of t.exercises) creditMuscleSets(volume, exMap.get(ex.exerciseId), ex.pillar, ex.sets);
+  }
+  for (const key of Object.keys(volume)) volume[key] = Math.round(volume[key] * 2) / 2;
+  return volume;
+}
+
+/** This week of the athlete's active 6-week plan, and the weekly sets it prescribes per muscle. */
+export interface PlanWeekVolume {
+  planName: string;
+  week: number;
+  /** The week's role in the block, when the plan says (realisation has fewer sets on purpose). */
+  blockPhase?: BlockPhase;
+  plannedSets: Record<string, number>;
+  /** Muscles the plan deliberately trains little, with the reason. */
+  volumeNotes?: { muscles: string[]; note: string };
+}
+
+export function activePlanWeekVolume(
+  profile: UserProfile,
+  workouts: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[],
+  activities: ActivityLog[] = []
+): PlanWeekVolume | undefined {
+  if (!isPlanProgram(profile.programType)) return undefined;
+  const plan = resolveActivePlan(profile);
+  if (plan.templates.length === 0) return undefined;
+  const overview = buildPlanOverview(workouts, plan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+  const lastWeek = Math.max(...plan.templates.map((t) => t.week));
+  const week = Math.min(lastWeek, Math.max(1, Math.ceil(overview.nextWorkoutNumber / Math.max(1, plan.workoutsPerWeek))));
+  const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
+  return {
+    planName: plan.name,
+    week,
+    blockPhase: phase?.blockPhase ?? (plan.blockRirForWeek ? blockPhaseForWeek(week) : undefined),
+    plannedSets: plannedWeeklyMuscleSets(plan.templates.filter((t) => t.week === week), exerciseCatalog),
+    volumeNotes: plan.volumeNotes,
+  };
 }
 
 export interface MuscleVolumeBreakdownEntry {

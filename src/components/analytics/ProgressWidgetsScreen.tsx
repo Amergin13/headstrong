@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import { ExerciseDefinition, ProgressWidgetId, WorkoutSession } from '../../engine/types';
 import {
-  PROGRESS_CHART_WIDGETS,
   PROGRESS_WIDGETS,
   exerciseWidgetId,
   labelForProgressWidget,
@@ -11,7 +10,7 @@ import {
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet } from '../../engine/sets';
 
-type PickerTab = 'overview' | 'exercises' | 'measurements';
+type PickerTab = 'overview' | 'exercises';
 
 interface ProgressWidgetsScreenProps {
   activeWidgets: ProgressWidgetId[];
@@ -69,7 +68,7 @@ const WidgetRow: React.FC<{
 );
 
 /**
- * Customise which cards, exercise progressions and body measurements appear on Progress. Changes
+ * Customise which cards and exercise progressions appear on Progress. Changes
  * save straight away and can be reset to defaults in one tap.
  */
 export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
@@ -127,9 +126,6 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
       .map((ex) => ({ ex, sessionsLogged: counts.get(ex.id) ?? 0 }));
   }, [exerciseCatalog, workouts, query, activeWidgets]);
 
-  const tapeCharts = PROGRESS_CHART_WIDGETS.filter((c) => c.group === 'tape');
-  const bodyAndTrainingCharts = PROGRESS_CHART_WIDGETS.filter((c) => c.group === 'body' || c.group === 'training');
-  const whoopWidgets = whoopConfigured ? PROGRESS_CHART_WIDGETS.filter((c) => c.group === 'whoop') : [];
   const overviewWidgets = PROGRESS_WIDGETS.filter((w) => !w.requiresWhoop || whoopConfigured);
 
   return (
@@ -140,7 +136,7 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
           <span className="wk-pill shrink-0">{activeWidgets.length} active</span>
         </div>
         <p className="wk-body mt-2 max-w-prose">
-          Pin individual exercise progressions, arm and waist measurements, or overview cards.
+          Choose the overview cards, and pin any exercise you want to follow.
         </p>
         {onAskCoach && (
           <button
@@ -184,12 +180,11 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
         )}
       </section>
 
-      <div className="wk-segments grid-cols-3" role="tablist" aria-label="Widget categories">
+      <div className="wk-segments grid-cols-2" role="tablist" aria-label="Widget categories">
         {(
           [
             ['overview', 'Overview'],
             ['exercises', 'Exercises'],
-            ['measurements', 'Measures'],
           ] as const
         ).map(([id, label]) => {
           const selected = tab === id;
@@ -229,26 +224,6 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
             </ul>
           </section>
 
-          {whoopWidgets.length > 0 && (
-            <section className="wk-card" aria-label="Whoop metric widgets">
-              <h2 className="wk-title">Whoop charts</h2>
-              <p className="wk-caption mt-1">
-                Pin optional Whoop recovery, strain, HRV, resting HR and sleep trends onto Progress.
-              </p>
-              <ul className="flex flex-col mt-3">
-                {whoopWidgets.map((chart) => (
-                  <WidgetRow
-                    key={chart.id}
-                    title={chart.label}
-                    description={chart.description}
-                    tag="Optional"
-                    enabled={activeSet.has(chart.id)}
-                    onToggle={() => onToggle(chart.id)}
-                  />
-                ))}
-              </ul>
-            </section>
-          )}
         </>
       )}
 
@@ -292,43 +267,6 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
             )}
           </ul>
         </section>
-      )}
-
-      {tab === 'measurements' && (
-        <>
-          <section className="wk-card" aria-label="Tape measurement widgets">
-            <h2 className="wk-title">Tape measurements</h2>
-            <p className="wk-caption mt-1">
-              Pin arms, waist, chest or any tape site straight onto Progress.
-            </p>
-            <ul className="flex flex-col mt-3">
-              {tapeCharts.map((chart) => (
-                <WidgetRow
-                  key={chart.id}
-                  title={chart.label}
-                  description={chart.description}
-                  enabled={activeSet.has(chart.id)}
-                  onToggle={() => onToggle(chart.id)}
-                />
-              ))}
-            </ul>
-          </section>
-
-          <section className="wk-card" aria-label="Body composition and volume widgets">
-            <h2 className="wk-title">Body composition and volume</h2>
-            <ul className="flex flex-col mt-3">
-              {bodyAndTrainingCharts.map((chart) => (
-                <WidgetRow
-                  key={chart.id}
-                  title={chart.label}
-                  description={chart.description}
-                  enabled={activeSet.has(chart.id)}
-                  onToggle={() => onToggle(chart.id)}
-                />
-              ))}
-            </ul>
-          </section>
-        </>
       )}
 
       {!isDefault && (

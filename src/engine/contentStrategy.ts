@@ -342,7 +342,53 @@ export const CONTROLLED_VOCABULARY = {
     trainTodayInstead: 'Train today instead',
   },
   deprecatedTerms: ['Travel', 'Non-training day', 'Log a session', 'Change exercise'] as const,
+  /**
+   * Everyday words for training science. Prose the athlete reads (cards, coach answers, model
+   * output) says `say`, never the `avoid` terms. The science library may define a term once
+   * ("reps in reserve (RIR)"); every other surface uses the plain word. Internal state values
+   * such as 'Amber Shield' stay as code values and never appear in prose.
+   */
+  plainTerms: [
+    { say: 'estimated max', avoid: ['E1RM', 'e1RM', 'estimated 1RM', 'estimated one-rep max'], pattern: /\b[Ee]1RM\b|\bestimated (?:1RM|one-rep max)\b/ },
+    { say: 'reps in the tank', avoid: ['RIR', 'reps in reserve', 'reps to spare', 'short of failure'], pattern: /\bRIR\b|\breps? in reserve\b|\breps? to spare\b|\bshort of (?:technical )?failure\b|\btechnical failure\b/i },
+    { say: 'low recovery', avoid: ['Amber Shield'], pattern: /\bAmber Shield\b/i },
+    { say: 'keeping your muscle while cutting', avoid: ['Retention Shield'], pattern: /\bRetention Shield\b/i },
+    { say: 'smart-scale lean mass', avoid: ['BIA', 'fat-free mass', 'FFM', 'directional overlay'], pattern: /\bBIA\b|\bfat-free mass\b|\bFFM\b|\bdirectional (?:overlay|signal|trend)\b/i },
+    { say: 'muscle growth', avoid: ['hypertrophy', 'hypertrophic'], pattern: /\bhypertroph/i },
+    { say: 'lowering / lifting', avoid: ['eccentric', 'concentric'], pattern: /\b(?:eccentric|concentric)\b/i },
+    { say: 'training block', avoid: ['mesocycle', 'microcycle'], pattern: /\b(?:meso|micro)cycles?\b/i },
+    { say: 'weekly sets (minimum, target, maximum)', avoid: ['MEV', 'MAV', 'MRV'], pattern: /\b(?:MEV|MAV|MRV)\b/ },
+    { say: 'adding weight or reps', avoid: ['progressive overload'], pattern: /\bprogressive overload\b/i },
+    { say: 'hard work for the muscle', avoid: ['mechanical tension', 'metabolic stress', 'stimulus'], pattern: /\b(?:mechanical tension|metabolic stress|stimulus|stimulate[sd]?)\b/i },
+    {
+      say: 'recovery / tiredness',
+      avoid: ['parasympathetic', 'autonomic', 'neuromuscular', 'systemic fatigue', 'anabolic', 'catabolic'],
+      pattern: /\b(?:parasympathetic|sympathetic tone|autonomic|neuromuscular|systemic fatigue|motor units?|sarcomeres?|anabolic|catabolic)\b/i,
+    },
+  ],
+  /**
+   * Anatomy and joint-action terms the exercise library and form cues never use. Say the body part
+   * and the move in everyday words ("front of your upper arms", "bend your knees", "one side at a
+   * time"). Checked on library text, not on model replies, because some exercise names contain them.
+   */
+  anatomyTerms: /\b(?:flexion|adduction|abduction|plantarflexion|dorsiflexion|protraction|retraction|supinated|pronated|unilateral|bilateral|contralateral|torque|moment arm|biarticular|axial|sagittal|frontal-plane|scapula\w*|humer\w*|deltoid\w*|pectoral\w*|brachiali\w*|brachioradialis|rectus|gastrocnemius|soleus|lumbar|posterior chain|irradiation|glenohumeral|serratus|rhomboid\w*|teres|clavicular|costal|VMO|iliac|multifidus|psoas|quadratus|transverse abdominis|synergist\w*|recruit\w*|biomechanic\w*|ballistic)\b/i,
 } as const;
+
+/** The anatomy jargon in a piece of library or cue text, or null when it reads in everyday words. */
+export function anatomyJargonIn(text: string): string | null {
+  return text.match(CONTROLLED_VOCABULARY.anatomyTerms)?.[0] ?? null;
+}
+
+/** The one plain word for a readiness state in prose ("low", "normal", "high"); internal state names never appear. */
+export function recoveryLevelLabel(state: ReadinessState | undefined): 'low' | 'normal' | 'high' {
+  return state === 'Amber Shield' ? 'low' : state === 'Primed' ? 'high' : 'normal';
+}
+
+/** One short prompt rule built from the plain-terms glossary, so the model and the fallbacks use the same words. */
+export function plainLanguagePromptRule(): string {
+  const pairs = CONTROLLED_VOCABULARY.plainTerms.map((t) => `"${t.say}" not ${t.avoid.slice(0, 2).map((a) => `"${a}"`).join('/')}`);
+  return `Use everyday words: ${pairs.join('; ')}. Short sentences; say each point once.`;
+}
 
 export type TrainingLocationId = keyof typeof CONTROLLED_VOCABULARY.locations;
 
@@ -764,11 +810,10 @@ export function projectExerciseToMobileCard(input: {
   } else {
     const deltaVal = Math.round(kgToUnit(Math.abs(exerciseChunk.Historical_Delta_kg), unit) * 10) / 10;
     const currentVal = goalChunk ? Math.round(kgToUnit(goalChunk.Current_Value, unit) * 10) / 10 : 0;
-    const sign = exerciseChunk.Historical_Delta_kg >= 0 ? '+' : '-';
     line1 =
       exerciseChunk.Historical_Delta_kg === 0
-        ? `Strength on this lift has held steady at a ${currentVal} ${unit} estimated max across ${sessionCount} sessions.`
-        : `Strength on this lift is rising, up ${sign}${deltaVal} ${unit} across ${sessionCount} sessions to a ${currentVal} ${unit} estimated max.`;
+        ? `Your estimated max is steady at ${currentVal} ${unit} over ${sessionCount} sessions.`
+        : `Your estimated max is ${exerciseChunk.Historical_Delta_kg > 0 ? 'up' : 'down'} ${deltaVal} ${unit} over ${sessionCount} sessions, to ${currentVal} ${unit}.`;
     line2 = exerciseChunk.Session_Stimulus_Rule;
   }
 
@@ -850,8 +895,8 @@ export const CONTENT_SCHEMA_DICTIONARY = {
     bannedGenericLabels: ['Submit', 'Done', 'OK'] as const,
   },
   emptyStateBaseline: {
-    line1: 'Establishing your baseline strength on this lift today.',
-    line2: 'Leave 2 reps in reserve on your final set to calibrate your starting e1RM.',
+    line1: 'First time on this lift: today sets your starting point.',
+    line2: 'Stop each set with about 2 reps in the tank.',
   },
   milestoneTemplates: {
     newRmBaseline: (reps: number) => `New ${reps}RM baseline established.`,
@@ -875,7 +920,7 @@ export function buildGracefulBaselineBrief(targetRir = 2): [string, string] {
   const line2 =
     targetRir === 2
       ? CONTENT_SCHEMA_DICTIONARY.emptyStateBaseline.line2
-      : `Leave ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} in reserve on your final set to calibrate your starting e1RM.`;
+      : `Stop each set with about ${targetRir} ${targetRir === 1 ? 'rep' : 'reps'} in the tank.`;
   return [line1, line2];
 }
 
@@ -1012,7 +1057,15 @@ const BANNED_CHEERLEADING_AND_JARGON: { pattern: RegExp; reason: string }[] = [
   { pattern: /\bTravel mode\b/i, reason: 'Drifted location terminology (use "Bodyweight mode")' },
   { pattern: /\bpre-travel\b/i, reason: 'Drifted travel terminology (use "last gym")' },
   { pattern: /\banchor-lift\b/i, reason: 'Internal anchor-lift jargon (use "main-lift")' },
+  { pattern: /\b(?:dial(?:ed|led)[- ]in|proven to)\b/i, reason: 'Vague or overclaiming phrase ("dialed-in", "proven to")' },
 ];
+
+/** A jargon term is allowed only where the same text also gives its plain word (a definition such as "reps in the tank (RIR)"). */
+const PLAIN_TERM_RULES = CONTROLLED_VOCABULARY.plainTerms.map((t) => ({
+  pattern: t.pattern,
+  plainWords: t.say.replace(/\s*\(.*\)/, '').split(' / ').map((w) => w.toLowerCase()),
+  reason: `Training jargon (say "${t.say}" instead of ${t.avoid.map((a) => `"${a}"`).join(', ')})`,
+}));
 
 /**
  * Erika Hall's "Read Aloud" QA Gate:
@@ -1026,6 +1079,12 @@ export function runReadAloudQaGate(text: string): ReadAloudQaResult {
   }
   for (const rule of BANNED_CHEERLEADING_AND_JARGON) {
     if (rule.pattern.test(text)) {
+      violations.push(rule.reason);
+    }
+  }
+  const lower = (text || '').toLowerCase();
+  for (const rule of PLAIN_TERM_RULES) {
+    if (rule.pattern.test(text) && !rule.plainWords.some((w) => lower.includes(w))) {
       violations.push(rule.reason);
     }
   }

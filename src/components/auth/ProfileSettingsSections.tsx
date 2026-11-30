@@ -489,11 +489,11 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="wk-meta-title block">Track RIR (reps in reserve)</span>
+                <span className="wk-meta-title block">Track reps in the tank (RIR)</span>
                 <span className="wk-caption block">
                   {rirEnabled
-                    ? 'RIR input shown on sets. Single-set outliers are dampened automatically.'
-                    : 'Hidden so you can focus cleanly on weight and rep targets.'}
+                    ? 'Each set gets an RIR column for the good reps you had left. One odd set won’t skew your numbers.'
+                    : 'Hidden, so you can focus on weight and reps.'}
                 </span>
               </div>
               <button

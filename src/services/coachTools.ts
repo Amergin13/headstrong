@@ -87,9 +87,9 @@ import { GOOGLE_AUTH_CONFIG, isSupabaseConfigured } from './googleAuthService';
 import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
 import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
-import { loadAuthUser, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
+import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
-import { adaptWorkoutSessionToLocation, generateSmartWorkoutSession, getFirstSplitDayForProgram } from './workoutGenerator';
+import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';
 
@@ -989,6 +989,32 @@ async function commitMutationTransaction(args: {
 // 3. Deterministic Tool Execution Handlers
 // ============================================================================
 
+/**
+ * Moves a plan to a workout: a new run of the plan starting there (earlier logs stay in history and
+ * stats). The one way the plan's position changes, used by reset_program and by accepted
+ * phase-timing suggestions.
+ */
+export function planPositionPatch(
+  profile: UserProfile,
+  planId: string,
+  targetWorkoutNumber: number,
+  week: number
+): Partial<UserProfile> {
+  const cycleStarts = {
+    ...(profile.planCycleStarts || {}),
+    [planId]: new Date(Date.now() + 1).toISOString(),
+  };
+  const nextStartWorkouts: Record<string, number> = { ...(profile.planStartWorkouts || {}) };
+  if (targetWorkoutNumber > 1) nextStartWorkouts[planId] = targetWorkoutNumber;
+  else delete nextStartWorkouts[planId];
+  return {
+    programType: planId as UserProfile['programType'],
+    mesocycleWeek: week,
+    planCycleStarts: cycleStarts,
+    planStartWorkouts: Object.keys(nextStartWorkouts).length > 0 ? nextStartWorkouts : undefined,
+  };
+}
+
 function buildPreparedSessionForReset(
   plan: ReturnType<typeof resolveActivePlan>,
   workoutNumber: number,
@@ -1040,7 +1066,8 @@ export async function executeResetProgram(
 ): Promise<CoachToolOutcome> {
   const targetWeek = Math.max(1, Math.round(rawArgs.target_week ?? 1));
   const targetDay = Math.max(1, Math.round(rawArgs.target_day ?? 1));
-  const requestedProgramId = (rawArgs.program_id || context.profile.programType || 'muscle_building_6wk') as ProgramSplitType;
+  // Older split programs (PPL, upper/lower, full body) move to the starter plan, exactly as on load.
+  const requestedProgramId = normalizeProgramType((rawArgs.program_id || context.profile.programType || 'muscle_building_6wk') as ProgramSplitType);
   const plan = isPlanProgram(requestedProgramId)
     ? getPlanById(
         requestedProgramId as PlanId,
@@ -1136,80 +1163,7 @@ export async function executeResetProgram(
     };
   }
 
-  // Non-plan split (Full Body / UL / PPL) fallback reset
-  if (!isPlanProgram(requestedProgramId)) {
-    const splitDay = getFirstSplitDayForProgram(requestedProgramId);
-    const updatedProfilePatch: Partial<UserProfile> = {
-      programType: requestedProgramId,
-      mesocycleWeek: clampedWeek,
-    };
-    const generated = prepareSessionForAthlete(
-      generateSmartWorkoutSession(
-        splitDay,
-        context.workouts,
-        context.exerciseCatalog,
-        context.readinessState,
-        clampedWeek,
-        context.profile.activeLocation || 'gym',
-        context.profile.homeEquipment || [],
-        context.profile.goalPhase,
-        context.bodyweightEmaKg,
-        context.profile.scheduledWeekLocations
-      ),
-      {
-        history: context.workouts,
-        bodyweightKg: context.bodyweightEmaKg,
-        readinessState: context.readinessState,
-        gender: context.profile.gender,
-        experienceLevel: context.profile.experienceLevel,
-        unit: context.profile.weightUnit || 'kg',
-        isProgramPlan: false,
-      }
-    );
-    return commitMutationTransaction({
-      context,
-      toolName: 'reset_program',
-      actionType: 'RESET_PROGRAM',
-      updatedProfile: updatedProfilePatch,
-      updatedWorkout: generated,
-      stateDiff: {
-        object_type: 'Program',
-        object_id: requestedProgramId,
-        label: `Program Reset • Week ${clampedWeek}, Day ${targetDay}`,
-        previous_state: {
-          display: `Week ${context.profile.mesocycleWeek || 1} • ${context.activeWorkout.name}`,
-          week: context.profile.mesocycleWeek || 1,
-        },
-        new_state: {
-          display: `Week ${clampedWeek}, Day ${targetDay} • ${generated.name}`,
-          week: clampedWeek,
-          day: targetDay,
-        },
-      },
-      summaryText: `**Program reset to Week ${clampedWeek}, Day ${targetDay}.** Today's session is now **${generated.name}**.`,
-      navigateTarget: 'program',
-      navigateLabel: 'View Program',
-    });
-  }
-
-  const cycleStarts = {
-    ...(context.profile.planCycleStarts || {}),
-    [plan.id]: new Date(Date.now() + 1).toISOString(),
-  };
-  const nextStartWorkouts: Record<string, number> = {
-    ...(context.profile.planStartWorkouts || {}),
-  };
-  if (targetWorkoutNumber > 1) {
-    nextStartWorkouts[plan.id] = targetWorkoutNumber;
-  } else {
-    delete nextStartWorkouts[plan.id];
-  }
-  const updatedProfilePatch: Partial<UserProfile> = {
-    programType: plan.id,
-    mesocycleWeek: clampedWeek,
-    planCycleStarts: cycleStarts,
-    planStartWorkouts: Object.keys(nextStartWorkouts).length > 0 ? nextStartWorkouts : undefined,
-  };
+  const updatedProfilePatch: Partial<UserProfile> = planPositionPatch(context.profile, plan.id, targetWorkoutNumber, clampedWeek);
   const nextProfile = { ...context.profile, ...updatedProfilePatch };
   const freshWorkout = buildPreparedSessionForReset(plan, targetWorkoutNumber, context, nextProfile);
 
@@ -1525,7 +1479,7 @@ export async function executeAdjustWorkoutVolume(
       actionType: 'ADJUST_WORKOUT_VOLUME',
       mutationStatus: 'error',
       summaryText: `Recovery is low today, so working sets in **${activeWorkout.name}** stay capped to protect your joints and recovery.`,
-      errorMessage: 'Cannot increase sets during Amber Shield recovery.',
+      errorMessage: 'Sets can’t go up on a low-recovery day.',
     };
   }
 
@@ -1695,7 +1649,7 @@ export async function executeAdjustWorkoutVolume(
       : `${workingCountBefore} working sets`;
   const nextDisplay =
     rawArgs.modifier_type === 'deload_load'
-      ? `-${Math.round(loadDropPct)}% load, RIR 2+ (${workingCountAfter} sets)`
+      ? `-${Math.round(loadDropPct)}% weight, 2+ reps in the tank (${workingCountAfter} sets)`
       : `${workingCountAfter} working sets`;
 
   const scopeLabel = specificEx ? `**${specificEx.name}** in **${activeWorkout.name}**` : `**${activeWorkout.name}**`;
@@ -1718,7 +1672,7 @@ export async function executeAdjustWorkoutVolume(
     },
     summaryText:
       rawArgs.modifier_type === 'deload_load'
-        ? `Lightened uncompleted sets on ${scopeLabel} by ~${Math.round(loadDropPct)}% and set target effort to 2 RIR.`
+        ? `Lightened uncompleted sets on ${scopeLabel} by ~${Math.round(loadDropPct)}%: stop each set with 2 reps in the tank.`
         : `Adjusted ${scopeLabel} from ${workingCountBefore} to **${workingCountAfter} working sets**.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
@@ -3154,9 +3108,9 @@ export interface ApplyCoachInterventionInput {
 
 export interface ApplyCoachInterventionResult {
   appliedOverrides: ProgramExerciseOverride[];
-  updatedProfilePatch: Pick<UserProfile, 'programOverrides'>;
+  updatedProfilePatch: Partial<UserProfile>;
   updatedActiveWorkout?: WorkoutSession;
-  previousProfileSnapshot: Pick<UserProfile, 'programOverrides' | 'dismissedInterventions'>;
+  previousProfileSnapshot: Partial<UserProfile>;
   previousActiveWorkout: WorkoutSession;
   summaryText: string;
   affectedCount: number;
@@ -3182,6 +3136,30 @@ export function applyCoachInterventionToState(
     readinessState,
   } = input;
   const plan = input.trainingPlan ?? resolveActivePlan(profile);
+
+  // A phase-timing change moves the plan to another week, exactly as reset_program does.
+  if (intervention.blockMove) {
+    const { targetWorkoutNumber, targetWeek } = intervention.blockMove;
+    const patch = planPositionPatch(profile, plan.id, targetWorkoutNumber, targetWeek);
+    const nextProfile = { ...profile, ...patch };
+    const context: CoachToolExecutionContext = { profile, activeWorkout, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, readinessState };
+    const started = activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed));
+    return {
+      appliedOverrides: [],
+      updatedProfilePatch: patch,
+      updatedActiveWorkout: started ? undefined : buildPreparedSessionForReset(plan, targetWorkoutNumber, context, nextProfile),
+      previousProfileSnapshot: {
+        planCycleStarts: profile.planCycleStarts,
+        planStartWorkouts: profile.planStartWorkouts,
+        mesocycleWeek: profile.mesocycleWeek,
+        programType: profile.programType,
+      },
+      previousActiveWorkout: activeWorkout,
+      summaryText: intervention.title,
+      affectedCount: intervention.totalAffectedCount,
+    };
+  }
+
   const appliedOverrides = buildOverridesForIntervention(intervention, plan.id);
   const nextOverrides = [...(profile.programOverrides ?? []), ...appliedOverrides];
   const updatedPlan = applyProgramOverridesToPlan(plan, appliedOverrides);
@@ -3787,7 +3765,7 @@ export async function executeRebalanceProgram(
             },
           ];
           chosenTitle = `Add ${catMatch.name} across ${plan.name}`;
-          chosenRationale = `Adds ${catMatch.name} to matching sessions so ${query} receives direct weekly stimulus.`;
+          chosenRationale = `Adds ${catMatch.name} to matching sessions so your ${query} get direct work every week.`;
         }
       }
     }
@@ -4291,7 +4269,7 @@ export async function executeOverrideRecoveryGate(
         : `${musclesText} still recovering · ready ${readyLabel}`,
       warning: rec.isReady
         ? `This unlocks ${activeWorkout.name} right now on your Workout tab.`
-        : `Your ${musclesText} are still recovering. Training early can blunt strength gains and raise joint fatigue — keep 2–3 reps in reserve if you train anyway.`,
+        : `Your ${musclesText} are still recovering. If you train anyway, stop with 2–3 reps in the tank.`,
       confirm_label: 'Train anyway',
       cancel_label: 'Respect recovery',
       preview_diff: diff,
@@ -4303,7 +4281,7 @@ export async function executeOverrideRecoveryGate(
       mutationStatus: 'awaiting_confirmation',
       summaryText: rec.isReady
         ? `Confirm below to unlock **${activeWorkout.name}** on your Workout tab.`
-        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway — if you go ahead, leave 2–3 reps in reserve.`,
+        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway : if you go ahead, stop with 2–3 reps in the tank.`,
       stateDiff: diff,
       pendingConfirmation,
     };
@@ -4315,7 +4293,7 @@ export async function executeOverrideRecoveryGate(
     actionType: 'OVERRIDE_RECOVERY',
     updatedWorkout: { ...activeWorkout, recoveryOverride: true },
     stateDiff: diff,
-    summaryText: `Unlocked **${activeWorkout.name}** on your Workout tab. Keep effort controlled (2–3 RIR) while recovering muscles catch up.`,
+    summaryText: `Unlocked **${activeWorkout.name}** on your Workout tab. Stop with 2–3 reps in the tank while those muscles recover.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });
@@ -5029,7 +5007,7 @@ export function buildSuggestedActions(params: {
     const logNext = buildLogSetHookFor(nextActiveEx);
     return dedupeAgainstUserMessage(
       [
-        { label: 'Trim 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+        { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
         { label: '25-min express workout', prompt: "Shorten today's workout" },
         ...(logNext ? [logNext] : []),
         { label: 'Today workout brief', prompt: 'What am I lifting today?' },
@@ -5084,7 +5062,7 @@ export function buildSuggestedActions(params: {
     if (isLowOrRecovering) {
       return dedupeAgainstUserMessage(
         [
-          { label: 'Trim 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+          { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
           { label: 'Take a rest day', prompt: 'Take a rest day today' },
           { label: 'Log 20m active day', prompt: 'Log 20 min walk' },
           { label: 'Today workout brief', prompt: 'What am I lifting today?' },
@@ -5100,7 +5078,7 @@ export function buildSuggestedActions(params: {
         ...(todayFirstEx
           ? [{ label: 'Warm-up ramp', prompt: `How should I warm up for ${todayFirstEx}?` }]
           : []),
-        { label: 'How hard to push (RIR)', prompt: 'How hard should I push today?' },
+        { label: 'How hard to push', prompt: 'How hard should I push today?' },
       ],
       lastUserMessage
     );
@@ -5179,7 +5157,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: 'Today workout brief', prompt: 'What am I lifting today?' },
-        { label: 'Trim 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+        { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
         { label: "I'm away next week", prompt: "I'll be away travelling next week" },
         { label: 'Weekly schedule', prompt: 'How does the weekly schedule work?' },
       ],
@@ -5223,6 +5201,6 @@ export function buildSuggestedActions(params: {
       prompt: `What can I swap ${todayFirstEx} for?`,
     });
   }
-  defaults.push({ label: 'Trim 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" });
+  defaults.push({ label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" });
   return dedupeAgainstUserMessage(defaults, lastUserMessage);
 }

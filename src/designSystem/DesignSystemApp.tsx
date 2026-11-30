@@ -42,7 +42,6 @@ import { ExerciseSwapModal } from '../components/train/ExerciseSwapModal';
 import { AICoachChatModal } from '../components/assistant/AICoachChatModal';
 import { ONBOARDING_LOCATION_STEP, OnboardingModal } from '../components/onboarding/OnboardingModal';
 import { TimelineToggle } from '../components/analytics/TimelineToggle';
-import { GoalPhaseSwitcher } from '../components/program/GoalPhaseSwitcher';
 import { ProgramAdaptationCarousel } from '../components/program/ProgramAdaptationCarousel';
 import type { CoachIntervention } from '../services/coachInterventions';
 import {
@@ -1453,11 +1452,11 @@ export const DesignSystemContent: React.FC<{
               </div>
             </PhoneStage>
 
-            {/* Interactive Controls: TimelineToggle & GoalPhaseSwitcher */}
+            {/* Interactive Controls: TimelineToggle */}
             <PhoneStage className="space-y-6">
               <StageHeader
-                title="Timeline &amp; Goal Phase Controls"
-                source="src/components/.../TimelineToggle &amp; GoalPhaseSwitcher"
+                title="Timeline controls"
+                source="src/components/analytics/TimelineToggle.tsx"
                 dsId="ds-btn-segmented"
                 description="Shift Nudge dark-mode elevation: --color-bg-surface on canvas, stepping up to --color-bg-surface-raised inside cards so trays never punch a dark pit."
               />
@@ -1481,8 +1480,6 @@ export const DesignSystemContent: React.FC<{
                   <TimelineToggle value={timeline} onChange={setTimeline} compact />
                 </div>
               </div>
-
-              <GoalPhaseSwitcher currentPhase={goalPhase} onSelectPhase={setGoalPhase} />
 
               <StageHeader
                 title="ProgramAdaptationCarousel (Ordered standalone suggestion cards)"
@@ -2156,7 +2153,7 @@ export const DesignSystemContent: React.FC<{
                     format={(v) => fixtures.fmt.weight(v)}
                     height={180}
                     emptyTitle="No data yet"
-                    emptyMessage="Log this exercise to establish your starting point."
+                    emptyMessage="Log this exercise to set your starting point."
                     label="Empty chart state"
                   />
                 </div>

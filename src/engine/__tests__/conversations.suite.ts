@@ -132,6 +132,23 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: 'Remember my physio told me to avoid overhead pressing', expect: { referral: true } }],
   },
+  // The plan's deload: the coach describes the shared training block in its industry terms, never "no easy week".
+  ...['Do I get a deload week?', 'When is my deload?'].map(
+    (user, i): Scenario => ({
+      id: `plan-lighter-week-${i}`,
+      category: 'offline',
+      mode: 'offline',
+      turns: [{ user, expect: { reply: /Week 6 of your plan is realisation, a deload: about half the sets/, noChange: true } }],
+    })
+  ),
+  // Missing kit gets a swap from today's workout in plain words, not a science card full of jargon
+  // ("I don't have a barbell" once matched the dumbbell multiplier entry).
+  {
+    id: 'no-barbell-gets-a-swap',
+    category: 'offline',
+    mode: 'offline',
+    turns: [{ user: "I don't have a barbell", expect: { reply: /^(?![\s\S]*(?:The science:|neuromuscular|Formula:))[\s\S]*\bswap\b/i, noChange: true } }],
+  },
   // Questions never change data, even when the model calls a tool.
   ...[
     wind,

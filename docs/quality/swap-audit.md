@@ -57,6 +57,9 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 21 | gym | Seated Leg Curl | 55 kg × 13 | Unilateral Seated / Standing Single-Leg Curl | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
 | normal | 21 | home | Seated Leg Curl | 55 kg × 13 | Dumbbell Lying Leg Curl | 42 kg × 10 | ANCHOR_PRIOR | none |
 | normal | 21 | travel | Seated Leg Curl | 55 kg × 13 | Negative Nordic Hamstring Curl | bodyweight or first-set calibration × 13 | ANCHOR_PRIOR | none |
+| normal | 15 | gym | Cable Face Pull | 25 kg × 16 | Chest-Supported Dumbbell Rear-Delt Row | 8 kg × 10 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
+| normal | 15 | home | Cable Face Pull | 25 kg × 16 | Chest-Supported Rear Delt DB Fly | 8 kg × 12 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
+| normal | 15 | travel | Cable Face Pull | 25 kg × 16 | Prone Floor Rear-Delt W-Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 15 | gym | Cable Tricep Pushdown | 30 kg × 13 | Single-Arm Cable Triceps Pushdown | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
 | normal | 15 | home | Cable Tricep Pushdown | 30 kg × 13 | Overhead Dumbbell Tricep Extension | 22 kg × 10 | ANCHOR_PRIOR | none |
 | normal | 15 | travel | Cable Tricep Pushdown | 30 kg × 13 | Diamond Push-Up / Bench Dip | bodyweight or first-set calibration × 10 | ANCHOR_PRIOR | none |
@@ -75,9 +78,15 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 15 | gym | Seated Cable Row | 70 kg × 13 | Chest-Supported Dumbbell Row | 26 kg × 8 | ANCHOR_PRIOR | none |
 | normal | 15 | home | Seated Cable Row | 70 kg × 13 | Chest-Supported Dumbbell Row | 26 kg × 8 | ANCHOR_PRIOR | none |
 | normal | 15 | travel | Seated Cable Row | 70 kg × 13 | Bar / Table Inverted Row | bodyweight or first-set calibration × 20 | ANCHOR_PRIOR | none |
+| normal | 15 | gym | Seated Calf Raise | 45 kg × 16 | Standing Calf Raise | 85 kg × 15 | OWN_HISTORY | none |
+| normal | 15 | home | Seated Calf Raise | 45 kg × 16 | Single-Leg Dumbbell Step Calf Raise | bodyweight or first-set calibration × 10 | ANCHOR_PRIOR | none |
+| normal | 15 | travel | Seated Calf Raise | 45 kg × 16 | Slow-Tempo Deficit Single-Leg Calf Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | none |
 | normal | 15 | gym | Seated DB Shoulder Press | 24 kg × 8 | Machine Overhead Shoulder Press | bodyweight or first-set calibration × 8 | EFFORT_ONLY | none |
 | normal | 15 | home | Seated DB Shoulder Press | 24 kg × 8 | Arnold Dumbbell Press | 20 kg × 8 | ANCHOR_PRIOR | none |
 | normal | 15 | travel | Seated DB Shoulder Press | 24 kg × 8 | Pike Handstand Walkout | bodyweight or first-set calibration × 16 | ANCHOR_PRIOR | none |
+| normal | 15 | gym | Standing Calf Raise | 85 kg × 15 | Single-Leg Dumbbell Step Calf Raise | 9 kg × 10 | ANCHOR_PRIOR | none |
+| normal | 15 | home | Standing Calf Raise | 85 kg × 15 | Single-Leg Dumbbell Step Calf Raise | 9 kg × 10 | ANCHOR_PRIOR | none |
+| normal | 15 | travel | Standing Calf Raise | 85 kg × 15 | Slow-Tempo Deficit Single-Leg Calf Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | none |
 | normal | 15 | gym | Weighted gym ball crunch | 13 kg × 12 | Cable High-to-Low Woodchopper | bodyweight or first-set calibration × 10 | EFFORT_ONLY | adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
 | normal | 15 | home | Weighted gym ball crunch | 13 kg × 12 | Captain's Chair Knee / Leg Raise | bodyweight or first-set calibration × 10 | ANCHOR_PRIOR | adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
 | normal | 15 | travel | Weighted gym ball crunch | 13 kg × 12 | Dead Bug / Cross-Body Hollow Reach | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
@@ -105,9 +114,6 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 9 | gym | Triceps dip | bodyweight or first-set calibration × 10 | Seated Machine Dip / Triceps Press | bodyweight or first-set calibration × 8 | EFFORT_ONLY | none |
 | normal | 9 | home | Triceps dip | bodyweight or first-set calibration × 10 | Dumbbell Tate Press | bodyweight or first-set calibration × 10 | EFFORT_ONLY | role_change (compound → isolation) |
 | normal | 9 | travel | Triceps dip | bodyweight or first-set calibration × 10 | Diamond Push-Up / Bench Dip | bodyweight or first-set calibration × 10 | EFFORT_ONLY | role_change (compound → isolation) |
-| normal | 6 | gym | Cable Face Pull | 25 kg × 16 | Chest-Supported Dumbbell Rear-Delt Row | 8 kg × 10 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
-| normal | 6 | home | Cable Face Pull | 25 kg × 16 | Chest-Supported Rear Delt DB Fly | 8 kg × 12 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
-| normal | 6 | travel | Cable Face Pull | 25 kg × 16 | Prone Floor Rear-Delt W-Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 6 | gym | Cable Kneeling Crunch | 35 kg × 12 | Seated Machine Ab Crunch | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
 | normal | 6 | home | Cable Kneeling Crunch | 35 kg × 12 | Weighted gym ball crunch | bodyweight or first-set calibration × 12 | EFFORT_ONLY | adds_joint (also loads Knee / Patellar) |
 | normal | 6 | travel | Cable Kneeling Crunch | 35 kg × 12 | Dead Bug / Cross-Body Hollow Reach | bodyweight or first-set calibration × 15 | EFFORT_ONLY | none |
@@ -126,12 +132,6 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 6 | gym | Seated Cable Chest Press | 100 kg × 10 | Barbell Bench Press | 92.5 kg × 10 | OWN_HISTORY | none |
 | normal | 6 | home | Seated Cable Chest Press | 100 kg × 10 | Incline Dumbbell Press | 39 kg × 10 | OWN_HISTORY | none |
 | normal | 6 | travel | Seated Cable Chest Press | 100 kg × 10 | Standard Floor Push-Up | bodyweight or first-set calibration × 12 | EFFORT_ONLY | none |
-| normal | 6 | gym | Seated Calf Raise | 45 kg × 16 | Standing Calf Raise | 85 kg × 15 | OWN_HISTORY | none |
-| normal | 6 | home | Seated Calf Raise | 45 kg × 16 | Single-Leg Dumbbell Step Calf Raise | bodyweight or first-set calibration × 10 | ANCHOR_PRIOR | none |
-| normal | 6 | travel | Seated Calf Raise | 45 kg × 16 | Slow-Tempo Deficit Single-Leg Calf Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | none |
-| normal | 6 | gym | Standing Calf Raise | 85 kg × 15 | Single-Leg Dumbbell Step Calf Raise | 9 kg × 10 | ANCHOR_PRIOR | none |
-| normal | 6 | home | Standing Calf Raise | 85 kg × 15 | Single-Leg Dumbbell Step Calf Raise | 9 kg × 10 | ANCHOR_PRIOR | none |
-| normal | 6 | travel | Standing Calf Raise | 85 kg × 15 | Slow-Tempo Deficit Single-Leg Calf Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | none |
 
 ## Every blocking issue
 

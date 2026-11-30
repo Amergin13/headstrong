@@ -15,7 +15,8 @@ These exist because earlier sessions broke them. A change that violates one is w
 7. **Store kg, display the athlete's unit.** Use `useUnits()` for every weight shown or typed.
 8. **Use local dates** (`localDateString`), never `toISOString().split('T')[0]`.
 9. **One source per number:**
-   - Weekly hard sets: `calculateWeeklyMuscleVolume` / `calculateWeeklyMuscleVolumeBreakdown` over saved workouts only.
+   - Weekly hard sets: `calculateWeeklyMuscleVolume` / `calculateWeeklyMuscleVolumeBreakdown` over saved workouts only; targets from `getGoalAdaptedVolumeRange` (goal and experience); a plan's own week from `plannedWeeklyMuscleSets`.
+   - Block week (sets, reps in reserve, rep shift, load rule): `BLOCK_WEEKS` in `src/engine/periodization.ts` (calibration for new lifters, accumulation, intensification, realisation); screens use `describePlanWeek`.
    - Estimated max: `calculateE1RM` with exercise id and movement type.
    - Plan position & names: `getNextProgramWorkoutNumber` / `buildPlanOverview` with `resolveActivePlan` (`planWorkoutLabel`).
    - Streak: `computeTrainingStreak` from saved workouts.
@@ -43,7 +44,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`).
 - Safety wording and body parts: `src/engine/safetySignals.ts`
 - What a logged set means: `src/engine/sets.ts` (`isWorkingSet`, `isStrengthSet`, `setWeightKg`)
-- Shared labels: `CONTROLLED_VOCABULARY` / `trainingLocationLabel` in `src/engine/contentStrategy.ts`
+- Shared labels and plain training words: `CONTROLLED_VOCABULARY` (`plainTerms`: say "estimated max", "reps in the tank", "low recovery", never E1RM, RIR or Amber Shield in prose) / `trainingLocationLabel` / `recoveryLevelLabel` in `src/engine/contentStrategy.ts`
 - E1RM and load multipliers: `src/engine/e1rm.ts` (`bestSessionE1rmKg` for a session's best)
 - Progression and load carry-over: `src/engine/progressionRules.ts`, `src/engine/progression.ts`, `src/engine/loadPersonalization.ts`
 - Swap ranking: `rankSwapRecommendations` / `pickSafeReplacement` in `src/services/swapRecommendations.ts`, shown only by `src/components/train/ExerciseSwapModal.tsx`
@@ -51,6 +52,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - Exercise names in messages: `findExerciseNamed` in `src/services/coachAnswers.ts`
 - Cross-environment continuity: `src/engine/continuityEngine.ts`
 - Weekly volume landmarks and muscle keys: `src/engine/hypertrophyVolume.ts` (`MUSCLE_TO_VOLUME_KEY`), `src/services/storage.ts`
+- Training block (accumulation, intensification, realisation): `src/engine/periodization.ts`
 - Recovery and readiness: `src/engine/recovery.ts`, `src/engine/readiness.ts`
 - Strength standards and balance: `src/engine/kilgoreStandards.ts`, `src/engine/strengthStandards.ts`, `src/services/movementStandards.ts`
 - Knowledge graph and science library: `src/engine/knowledgeGraph.ts`
@@ -64,7 +66,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 
 ## 1. Where the science lives
 
-Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE_KNOWLEDGE_BASE` (`src/engine/knowledgeGraph.ts`). Change the code, then the library entry.
+Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE_KNOWLEDGE_BASE` (`src/engine/knowledgeGraph.ts`). Change the code, then the library entry. Every coefficient is a named constant listed in `SCIENCE_RULES` (`src/engine/scienceRegistry.ts`) with evidence and review status; run `npm run docs:science` to refresh `docs/EXERCISE_SCIENCE.md` (suite 85 fails if stale).
 
 - RIR-adjusted E1RM, dumbbell (`1.18x`) and RDL (`1.20x`) multipliers, calisthenic bodyweight ratios: `src/engine/e1rm.ts`. Paired dumbbells log weight per dumbbell; totals use both.
 - 7-day bodyweight EMA: `src/engine/ema.ts`. DOTS: `src/engine/dots.ts`.

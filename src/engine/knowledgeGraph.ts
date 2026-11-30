@@ -1,4 +1,5 @@
 import { PROGRESSION_RULES } from './progressionRules';
+import { BLOCK_WEEKS } from './periodization';
 import {
   BiometricLog,
   BodyMeasurementSite,
@@ -19,11 +20,11 @@ import { buildBodyweightEmaLookup, calculateEmaSeries, getLatestBodyweightEma } 
 import { ActivityLog } from './activeDays';
 import { AthleteGoal, buildAthleteGoals } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
-import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus } from './hypertrophyVolume';
+import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
 import { calculateDailyReadiness, currentRecoveryLog, displayRecoveryScore } from './readiness';
 import { reportsPainOrDiscomfort } from './safetySignals';
-import { calculateWeeklyMuscleVolume } from '../services/storage';
+import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../services/storage';
 import { bestSessionE1rmKg } from './e1rm';
 import {
   BODY_MEASUREMENT_SITES,
@@ -31,6 +32,14 @@ import {
   RenphoScaleMetricUnitKind,
 } from '../services/renphoBluetooth';
 import { isDoneWorkingSet, setWeightKg } from './sets';
+
+/** Joint-load points per weighted hard set (Treise estimate, needs expert review; docs/EXERCISE_SCIENCE.md). */
+export const JOINT_LOAD_POINTS = { compoundSet: 4.2, isolationSet: 2.4, failureSetWeight: 1.25 } as const;
+/** Weekly joint-load score at which load reads as moderate or high (out of 100). */
+export const JOINT_LOAD_THRESHOLDS = { moderate: 45, high: 72 } as const;
+/** Consumer scale body composition only counts as a trend over 12+ weeks and beyond ±2 kg / ±2% (Siedler et al., 2023). */
+export const BIA_MIN_SPAN_DAYS = 84;
+export const BIA_MIN_CHANGE = 2.0;
 
 export type KgNodeCategory = 'athlete' | 'muscle' | 'joint' | 'biometric' | 'pillar';
 
@@ -72,6 +81,23 @@ export interface MuscleAdaptationProfile {
   avgSfr: number; // 1.0 - 10.0
   e1rmVelocityPct: number; // 6-week progression %
   recommendation: string;
+  /** Hard sets the athlete's plan prescribes for this muscle this week (undefined off-plan). */
+  plannedSets?: number;
+  /**
+   * The one weekly-volume status every surface uses. On a plan the plan's week is the target:
+   * 'plan_to_do' (planned sets still to come), 'on_plan', 'over_plan', 'lighter_week', 'not_in_plan'.
+   * Off a plan: 'below', 'on_target', 'above' the experience- and goal-adjusted range.
+   */
+  volumeStatus: MuscleVolumeStatus;
+}
+
+export type MuscleVolumeStatus = 'below' | 'on_target' | 'above' | 'plan_to_do' | 'on_plan' | 'over_plan' | 'lighter_week' | 'not_in_plan';
+
+/** Below / on / above target, for checking what a reply claims (plan statuses map onto these). */
+export function volumeTargetBand(status: MuscleVolumeStatus): 'below target' | 'on target' | 'above target' {
+  if (status === 'below' || status === 'plan_to_do' || status === 'not_in_plan') return 'below target';
+  if (status === 'above' || status === 'over_plan') return 'above target';
+  return 'on target';
 }
 
 export interface CausalInsight {
@@ -244,20 +270,20 @@ export interface AthleteKnowledgeGraph {
 export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   {
     id: 'sp-e1rm',
-    topic: 'Load Mechanics & E1RM',
-    title: 'RIR-Adjusted Estimated 1-Rep Max (E1RM)',
+    topic: 'Estimated max',
+    title: 'How your estimated max (E1RM) is worked out',
     formula: 'E1RM = Effective Weight × (1 + min(Reps + EffectiveRIR, 15) / 30), restricted to sets at <= 3 RIR (RIR halved above 12 reps)',
     scientificRationale:
       'Based on an augmented Epley/Lombardi progression model. Halperin et al. (2022) showed lifters mispredict reps to failure by ~0.95 reps (SD 1.45), with error rising sharply above 12 reps and far from failure. Restricting E1RM calculations to sets logged at <= 3 RIR and dampening RIR credit above 12 reps prevents inflated estimates while keeping heavy compound tracking safe without constant failure training.',
     academicCitation: 'Epley (1985); Lombardi (1989); Zourdos et al. (2016); Halperin et al. (2022)',
     practicalApplication:
-      'Calculates your estimated 1-rep maximum on main and compound lifts (<= 3 RIR) to normalize strength across rep ranges and benchmark against international standards. Isolation lifts track Best Set / reps-at-weight instead of E1RM.',
-    keywords: ['e1rm', '1rm', 'epley', 'lombardi', 'e1rm formula', 'reps in reserve', 'rir', 'one rep max', 'one-rep max', 'rep max', 'estimate max', 'estimated max', 'estimated 1rm', 'estimated strength', 'calculate max', 'strength formula'],
+      'Turns any hard set (3 or fewer reps in the tank) on a main lift into an estimated max, so sets of 5 and sets of 10 compare fairly and can be checked against strength standards. Smaller lifts track your best set instead.',
+    keywords: ['rir-adjusted estimated 1-rep max (e1rm)', 'e1rm', '1rm', 'epley', 'lombardi', 'e1rm formula', 'reps in reserve', 'rir', 'one rep max', 'one-rep max', 'rep max', 'estimate max', 'estimated max', 'estimated 1rm', 'estimated strength', 'calculate max', 'strength formula'],
   },
   {
     id: 'sp-swap-rules',
-    topic: 'Exercise Swaps',
-    title: 'How Treise Chooses a Swap and Its Starting Weight',
+    topic: 'Swaps',
+    title: 'How swaps and their starting weights are chosen',
     formula:
       'Same muscle and movement first; no added spinal load by default; your own history for the new exercise wins; otherwise starting estimate <= 95% of today\'s, rounded down; single-leg lifts compared per leg including bodyweight; machines and cables calibrate on the first set',
     scientificRationale:
@@ -265,73 +291,73 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     academicCitation: 'Saeterbakken, van den Tillaar & Fimland (2011); Škarabot et al. (2016) on the bilateral deficit',
     practicalApplication:
       'When you swap, Treise suggests the closest match for the same muscle with what is available where you are. If you have done the new exercise before, it uses your own numbers; otherwise it starts slightly lighter than today and adjusts after your first set. If nothing close exists, it labels the option "Closest available". If something hurts, stop and see a doctor or physiotherapist rather than swapping around it.',
-    keywords: ['swap', 'swaps', 'swap exercise', 'substitute', 'substitution', 'replacement', 'alternative exercise', 'starting weight after swap', 'why this swap', 'new weight', 'swap weight'],
+    keywords: ['how treise chooses a swap and its starting weight', 'swap', 'swaps', 'swap exercise', 'substitute', 'substitution', 'replacement', 'alternative exercise', 'starting weight after swap', 'why this swap', 'new weight', 'swap weight'],
   },
   {
     id: 'sp-db-multiplier',
-    topic: 'Cross-Implement Continuity',
-    title: 'Dumbbell Stabilizer Multiplier (1.18x)',
+    topic: 'Switching equipment',
+    title: 'Why dumbbell weights count for more (1.18x)',
     formula:
       'Effective Barbell-Equivalent = Combined Dumbbell Weight × 1.18 (two-dumbbell lifts log per dumbbell, so Combined = 2 × Weight/DB)',
     scientificRationale:
       'Dumbbells require independent neuromuscular control across multiple rotational axes, recruiting rotator cuff and serratus stabilizers while exhibiting a bilateral force deficit compared to a rigid barbell bar.',
     academicCitation: 'Saeterbakken, van den Tillaar & Fimland (2011), J Sports Sci: dumbbell bench 1RM ~17% below barbell, so 1.18x is an approximation',
     practicalApplication:
-      'Allows seamless progressive overload when training with dumbbells at home or the gym. For two-dumbbell lifts (like Incline Dumbbell Press, Flat DB Bench, DB Shoulder Press, DB RDL, DB Lateral Raise, and Incline DB Curls), Treise logs weight per dumbbell (e.g. 24 kg) while calculating total volume and barbell-equivalent strength against the combined pair load (48 kg total × 1.18 = 56.6 kg barbell equivalent). Single-dumbbell movements (Goblet Squat, Pullover, Single-Arm Row/Carry, Overhead DB Tricep Extension, Lying DB Leg Curl, DB Hip Thrust, Step Calf Raise, Weighted Gym Ball Crunch) count that single dumbbell directly.',
-    keywords: ['dumbbell', 'dumbbells', 'db', 'dumbbell multiplier', '1.18', '1.18x', 'stabilizer', 'bilateral deficit', 'barbell equivalent', 'barbell vs dumbbell', 'single dumbbell', 'dumbbell bench', 'per dumbbell', 'each dumbbell', 'combined weight', 'one dumbbell', 'two dumbbells'],
+      'Dumbbells are harder to steady than a barbell, so a dumbbell lift counts for 1.18 times its weight when compared with barbell lifts. Two-dumbbell lifts are logged per dumbbell (24 kg each) and counted as the pair (48 kg × 1.18 = 56.6 kg barbell equivalent); one-dumbbell lifts count that one dumbbell.',
+    keywords: ['dumbbell stabilizer multiplier (1.18x)', 'dumbbell', 'dumbbells', 'db', 'dumbbell multiplier', '1.18', '1.18x', 'stabilizer', 'bilateral deficit', 'barbell equivalent', 'barbell vs dumbbell', 'single dumbbell', 'dumbbell bench', 'per dumbbell', 'each dumbbell', 'combined weight', 'one dumbbell', 'two dumbbells'],
   },
   {
     id: 'sp-rdl-multiplier',
-    topic: 'Cross-Implement Continuity',
-    title: 'Romanian Deadlift (RDL) Multiplier (1.20x)',
+    topic: 'Switching equipment',
+    title: 'Why Romanian deadlift weights count for more (1.20x)',
     formula: 'Effective Deadlift-Equivalent = RDL Weight × 1.20',
     scientificRationale:
       'The Romanian Deadlift loads the posterior chain (hamstrings, glutes, and erector spinae) under deep eccentric stretch without quad drive from the floor, resulting in ~20% higher posterior chain mechanical tension per unit of load compared to conventional deadlifts.',
     academicCitation: 'Schoenfeld et al. (2020); Escamilla et al. (2000)',
     practicalApplication:
-      'Normalizes posterior chain loading when performing RDLs at home or the gym against international hinge standards.',
-    keywords: ['rdl', 'romanian deadlift', 'rdl multiplier', 'romanian deadlift multiplier', 'deadlift multiplier', '1.2', '1.20', '1.2x', '1.20x', 'hinge multiplier', 'posterior chain', 'deadlift equivalent'],
+      'Romanian deadlift weight counts for 1.20 times when compared with deadlift standards, at home or in the gym.',
+    keywords: ['romanian deadlift (rdl) multiplier (1.20x)', 'rdl', 'romanian deadlift', 'rdl multiplier', 'romanian deadlift multiplier', 'deadlift multiplier', '1.2', '1.20', '1.2x', '1.20x', 'hinge multiplier', 'posterior chain', 'deadlift equivalent'],
   },
   {
     id: 'sp-calisthenics-load',
-    topic: 'Load Mechanics & E1RM',
-    title: 'Weighted Calisthenics Total Mass Equation',
+    topic: 'Estimated max',
+    title: 'Counting your bodyweight on pull-ups and dips',
     formula: 'Effective Weight = 7-Day EMA Bodyweight + External Load',
     scientificRationale:
       'Bodyweight movements (pull-ups, chin-ups, dips) lift the athlete’s body mass against gravity. External plate load must be added to smoothed bodyweight to compute true mechanical tension.',
     academicCitation: 'Ronai et al. (2014); Sanchez-Moreno et al. (2020)',
     practicalApplication:
-      'For bodyweight-only pull-ups, external load is 0 kg while total effective mass equals bodyweight (e.g. 80 kg), properly crediting vertical pull volume and DOTS scores.',
-    keywords: ['pullup', 'pull-up', 'chin-up', 'dip', 'calisthenics', 'bodyweight load', 'weighted pullup', 'external load', 'calisthenics load'],
+      'On pull-ups and dips you lift your own body, so Treise counts your bodyweight plus any added weight (80 kg body + 10 kg belt = 90 kg).',
+    keywords: ['weighted calisthenics total mass equation', 'pullup', 'pull-up', 'chin-up', 'dip', 'calisthenics', 'bodyweight load', 'weighted pullup', 'external load', 'calisthenics load'],
   },
   {
     id: 'sp-ema-bw',
-    topic: 'Relative Strength Standards',
-    title: '7-Day Bodyweight Exponential Moving Average (EMA)',
+    topic: 'Strength levels',
+    title: 'Your 7-day average weight',
     formula: 'EMA_today = (Weight_today × 0.25) + (EMA_yesterday × 0.75)',
     scientificRationale:
       'Daily scale weight fluctuates by 1–3 kg due to glycogen storage (1g glycogen binds ~3g water), sodium-potassium fluid shifts, and gastrointestinal transit. A 7-day EMA dampens high-frequency noise to reveal true tissue changes.',
     academicCitation: 'Morton et al. (2018); Helms et al. (2014)',
     practicalApplication:
-      'Used for all relative strength ratios and DOTS scoring so temporary water retention never distorts your strength classifications.',
-    keywords: ['ema', 'bodyweight', 'average', 'scale weight', 'water retention', 'glycogen', 'smoothing', '7-day', 'body weight average'],
+      'Each weigh-in counts for a quarter and your running average for the rest, so a day of water swing barely moves it. Your strength levels use this average, not a single day\'s weight.',
+    keywords: ['7-day bodyweight exponential moving average (ema)', 'ema', 'bodyweight', 'average', 'scale weight', 'water retention', 'glycogen', 'smoothing', '7-day', 'body weight average'],
   },
   {
     id: 'sp-dots-polynomial',
-    topic: 'Relative Strength Standards',
-    title: 'Official International DOTS Polynomial',
+    topic: 'Strength levels',
+    title: 'DOTS score: comparing strength across bodyweights',
     formula: 'DOTS = E1RM_kg × (500 / (A·w⁴ + B·w³ + C·w² + D·w + E))',
     scientificRationale:
       'Eliminates allometric scaling bias. Pure strength-to-weight ratios (e.g. 2x bodyweight) unfairly penalize heavier lifters due to the square-cube law (muscle cross-sectional area scales with length squared, but mass scales with length cubed). DOTS mathematically normalizes strength across all bodyweights.',
     academicCitation: 'International Powerlifting Federation (IPF) Scientific Commission (2019)',
     practicalApplication:
-      'Provides an unbiased score normalizing strength across bodyweights so heavier and lighter lifters are evaluated fairly.',
-    keywords: ['dots', 'polynomial', 'relative strength', 'ipf', 'powerlifting', 'formula', 'allometric', 'coefficient', 'dots score', 'strength score', 'strength-to-weight'],
+      'One score that adjusts for bodyweight, so heavier and lighter lifters compare fairly.',
+    keywords: ['official international dots polynomial', 'dots', 'polynomial', 'relative strength', 'ipf', 'powerlifting', 'formula', 'allometric', 'coefficient', 'dots score', 'strength score', 'strength-to-weight'],
   },
   {
     id: 'sp-6-pillars',
-    topic: 'Relative Strength Standards',
-    title: 'Strength Levels, Balance and Left/Right Symmetry',
+    topic: 'Strength levels',
+    title: 'Strength levels, balance and left/right differences',
     formula:
       'Level: best estimated max vs Kilgore standard for sex, bodyweight class and age (Untrained → Elite, I–IV each). Chin-up (bodyweight included) ≈ 81% of bench for men (Poliquin, 1999); sex-adjusted guideline (~105% of bench, caveated) for women. Symmetry = weaker side ÷ stronger side, flagged under 90%.',
     scientificRationale:
@@ -340,7 +366,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Kilgore L. Strength performance standards, ExRx.net; Poliquin C. Achieving Structural Balance, T-Nation (1999); Grindem H et al., Br J Sports Med 2016;50:804–808; van den Hoek DJ et al., J Sci Med Sport 2024;27(10):734–742 (normative powerlifting data, 809,986 entries).',
     practicalApplication:
       'Progress → Strength standards shows your level on each lift (Tested when it came from the standard lift for 5 reps or fewer, otherwise Estimated), how it has changed since you started, and a Balance card for imbalances between lifts and weaker sides. Log single-arm and single-leg sets with "Log each side".',
-    keywords: [
+    keywords: ['strength levels, balance and left/right symmetry', 
       '6 pillars', 'pillars', 'standard', 'standards', 'tier', 'tiers', 'strength tier', 'strength tiers', 'sub-tier',
       'untrained', 'novice', 'intermediate', 'advanced', 'elite', 'strength level', 'strength levels', 'strength standards',
       'squat standard', 'bench standard', 'deadlift standard', 'press standard', 'overhead press standard', 'ohp standard',
@@ -352,15 +378,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-autonomic-readiness',
-    topic: 'Biometric Auto-Regulation',
-    title: 'Daily Readiness Z-Score & Wearable Telemetry (Fitbit, Whoop, Android Health Connect)',
+    topic: 'Recovery',
+    title: 'Your daily recovery score (Fitbit, Whoop, Health Connect)',
     formula: 'Readiness = 0.50·Z_ln(HRV) - 0.30·Z_RHR + 0.20·((Sleep - 7.5)/1.5)',
     scientificRationale:
       'Nighttime Heart Rate Variability (log-transformed HRV RMSSD to normalize right-skewed autonomic distributions) and Resting Heart Rate (RHR) benchmarked against a 14-day rolling baseline reflect parasympathetic autonomic nervous system balance. Telemetry from Fitbit, Whoop 4.0, or Android Health Connect tracks systemic recovery. Suppressed HRV combined with elevated resting pulse signals central nervous system fatigue and incomplete microtrauma repair.',
     academicCitation: 'Plews et al. (2013); Buchheit (2014); Altini & Plews (2021); Whoop 4.0 Telemetry Validation (2022)',
     practicalApplication:
-      'Auto-regulates daily training: Primed (Z >= +0.8, push for records), Normal (-0.8 < Z < +0.8), or Amber Shield (Z <= -0.8, holds working weight, 2–3 RIR, protects streak and joints). Seamlessly driven by Google Pixel Watch, Fitbit, Whoop, or Android Health Connect.',
-    keywords: [
+      'Sets the day from your recovery: high (a good day to push for a new best), normal (train as planned) or low (weights hold and you stop with 2–3 reps in the tank). Works with Pixel Watch, Fitbit, Whoop or Health Connect.',
+    keywords: ['daily readiness z-score & wearable telemetry (fitbit, whoop, android health connect)', 
       'readiness', 'z-score', 'hrv', 'heart rate variability', 'hrv baseline', '14-day baseline', 'rmssd',
       'resting hr', 'resting heart rate', 'rhr', 'sleep', 'amber shield', 'primed', 'recovery', 'recovery score',
       'pixel watch', 'fitbit', 'whoop', 'health connect', 'android health connect', 'autonomic', 'parasympathetic',
@@ -369,20 +395,20 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-double-progression',
-    topic: 'Progression Mechanics',
-    title: 'Double Progression Auto-Regulation Logic',
+    topic: 'Progression',
+    title: 'Double progression: add reps, then weight',
     formula: `Every set at the top of the rep range with >= ${PROGRESSION_RULES.minRirForProgress} rep in reserve (or the planned 0 RIR) -> +${PROGRESSION_RULES.barbellIncrementKg} kg barbell / +${PROGRESSION_RULES.dumbbellIncrementKg} kg dumbbell per hand / +${PROGRESSION_RULES.otherIncrementKg} kg machine and cable (reps reset to bottom); inside the range across all sets -> same weight, +${PROGRESSION_RULES.repStep} rep until every set reaches the top; any working set below the bottom of the rep range -> reduce weight to match capacity (at least 1 step) and reset to bottom; ground-out 0 RIR sets or low recovery -> hold weight; never more than +${Math.round(PROGRESSION_RULES.maxSessionIncreaseFraction * 100)}% plus one step per session`,
     scientificRationale:
       'Prevents both premature load jumps and chronically heavy grinding below the target repetition zone. Lifters first earn the bottom of the rep range across all working sets (dropping weight slightly if any set falls short of the minimum), accumulate repetitions at that constant load until every set hits the top of the range with 1+ RIR, and only then add load and reset to the bottom.',
     academicCitation: 'Helms, Morgan & Valdez (2019); Israetel, Feather & Helms (2020)',
     practicalApplication:
-      `Tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight holds while you build toward 8 across every set; once every set hits 8 with reps in reserve, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
-    keywords: ['double progression', 'progression', 'add weight', 'add rep', 'rep range', 'auto-regulation', 'overload', 'progressive overload'],
+      `Tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight holds while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
+    keywords: ['double progression auto-regulation logic', 'double progression', 'progression', 'add weight', 'add rep', 'rep range', 'auto-regulation', 'overload', 'progressive overload'],
   },
   {
     id: 'sp-muscle-progress',
-    topic: 'Progress Tracking',
-    title: 'Measuring Progress per Muscle: Sets, Strength and Size',
+    topic: 'Progress tracking',
+    title: 'Measuring progress per muscle: sets, strength and size',
     formula:
       'Weekly hard sets (<= 3 reps in reserve; main muscle 1 set, helping muscle 0.5) vs personal target; strength index = 100 x chain of weekly weighted mean (best estimated max this week / previous best) per exercise (main 1, helper 0.5; sets over 15 reps excluded); size = tape measurement for the muscle',
     scientificRationale:
@@ -390,153 +416,153 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Baz-Valle et al. (2022); Pelland et al. (2024)',
     practicalApplication:
       "The Progress tab's Muscles view shows, for each muscle, this week's hard sets against your target, a strength index that starts at 100, and its tape measurement when you log one. Each exercise card shows this week's sets for its main muscle.",
-    keywords: ['muscle progress', 'progress per muscle', 'muscle', 'muscle group', 'weekly sets', 'strength index', 'progress', 'chest', 'back', 'arms', 'legs', 'hypertrophy tracking'],
+    keywords: ['measuring progress per muscle: sets, strength and size', 'muscle progress', 'progress per muscle', 'muscle', 'muscle group', 'weekly sets', 'strength index', 'progress', 'chest', 'back', 'arms', 'legs', 'hypertrophy tracking'],
   },
   {
     id: 'sp-starter-plan',
-    topic: 'Program Design',
-    title: 'The 6-Week Starter Plan: 4 Sessions a Week, Set for Your Goal',
+    topic: 'Plans',
+    title: 'The 6-week starter plan: 4 sessions a week, set for your goal',
     formula:
-      '24 sessions = 6 weeks x 4. Default: 3 full-body workouts (A and B alternating) + 1 active day (any ride, run, walk, swim or class of 20+ minutes). Or: 4 upper/lower workouts with the same weekly sets per muscle. Sets per exercise: weeks 1-2 = 2, weeks 3-4 = 3, weeks 5-6 = 3 (+1 on smaller muscles for Build Muscle). Reps in reserve: 3 -> 2 -> 1 (Stay Lean ends at 2). Reps: big lifts 6-10 (Lose Fat 5-8), other compounds 8-12 (Lose Fat 6-10), isolation 10-15, side shoulders 12-20.',
+      `24 sessions = 6 weeks x 4. Default: 3 full-body workouts (A and B alternating) + 1 active day (any ride, run, walk, swim or class of 20+ minutes). Or: 4 upper/lower workouts with the same weekly sets per muscle. Weeks follow the training block: ${BLOCK_WEEKS.map((w) => `week ${w.week} ${w.name.toLowerCase()} (${w.rule.toLowerCase()})`).join('; ')}. Reps: big lifts 6-10 (Lose Fat 5-8), other compounds 8-12 (Lose Fat 6-10), isolation 10-15, small muscles 12-20.`,
     scientificRationale:
       'In new gym members, exercising at least 4 times a week for 6 weeks was the minimum linked to forming an exercise habit, and any exercise counted. Muscle growth depends on hard sets per muscle and training each muscle about twice a week, which 3 full-body days provide; spreading the same weekly sets over 4 days gives similar growth. New lifters progress well on 2-3 lifting days. Loads from about 6 to 20 reps build muscle when sets finish close to failure. When losing fat, keeping the weights heavy without adding volume holds on to strength and muscle while eating less.',
     academicCitation:
       'Kaushal & Rhodes (2015); ACSM Progression Models (2009); Schoenfeld, Ogborn & Krieger (2016, 2017); Schoenfeld et al. (2017, 2019); Helms et al. (2014); Murphy & Koehler (2022); Refalo et al. (2023)',
     practicalApplication:
-      'Each week has 4 sessions. By default that is 3 lifting workouts we set for you plus 1 active day of anything you enjoy; a watch or Health Connect can add the active day automatically. If you can lift 4 days, choose 4 shorter upper and lower body workouts instead. The first two weeks are easier while you learn the lifts, then sets and effort build. Missing a day never resets the plan.',
-    keywords: ['starter plan', 'plan', 'program', 'full body', '3 days', 'three days', '4 days', 'four days', 'active day', 'habit', 'cardio', 'cycling', 'beginner', 'frequency', 'how often', 'split', 'lose fat', 'build muscle', 'stay lean', 'goal'],
+      'Each week has 4 sessions. By default that is 3 lifting workouts we set for you plus 1 active day of anything you enjoy; a watch or Health Connect can add the active day automatically. If you can lift 4 days, choose 4 shorter upper and lower body workouts instead. If you have no lifting data yet, week 1 is calibration: you find your starting weights and week 2 onwards is set from them. Importing your past workouts or lift maxes (in onboarding or from the Program page) skips calibration. Then come accumulation (sets and effort build to week 4), intensification (week 5: heavier loads, fewer reps) and realisation (week 6: a deload). Missing a day never resets the plan.',
+    keywords: ['the 6-week starter plan: 4 sessions a week, set for your goal', 'starter plan', 'plan', 'program', 'full body', '3 days', 'three days', '4 days', 'four days', 'active day', 'habit', 'cardio', 'cycling', 'beginner', 'frequency', 'how often', 'split', 'lose fat', 'build muscle', 'stay lean', 'goal'],
   },
   {
     id: 'sp-hypertrophy-landmarks',
-    topic: 'Hypertrophy Volume Landmarks',
-    title: 'Israetel & Schoenfeld Muscle Volume Landmarks (MV/MEV/MAV/MRV)',
+    topic: 'Weekly sets',
+    title: 'How many sets a week each muscle needs',
     formula: 'Weekly Hard Sets MAV: Side Delts (16-26), Calves (16-24), Rear Delts (14-22), Back (14-22), Chest (12-18), Quads (12-18), Triceps (12-18), Biceps (12-20), Glutes (10-16), Hamstrings (10-16), Front Delts (8-14), Core (8-16); scaled ×0.85 while losing fat, ×1.05 lean bulking',
     scientificRationale:
       'Different muscles possess radically divergent fiber type composition, eccentric stretch microtrauma, and axial CNS strain. Side delts (zero axial load, fatigue-resistant) thrive on 20+ weekly sets; hamstrings (fast-twitch dominant, severe stretch damage) exceed MRV past 16–18 sets. Primary muscles earn 1 hard set per working set at <= 3 RIR, while synergistic assisting muscles earn 0.5 sets.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Israetel et al. (2019); Pelland et al. (2024)',
     practicalApplication:
-      'Calibrates weekly set targets for all 12 tracked muscle groups so each receives optimal hypertrophy stimulus without crossing into wasted excess volume or systemic fatigue.',
-    keywords: ['volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
+      'Sets a weekly set target for each of the 12 muscle groups: enough to grow, without extra sets that only add tiredness.',
+    keywords: ['israetel & schoenfeld muscle volume landmarks (mv/mev/mav/mrv)', 'volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
   },
   {
     id: 'sp-retention-shield',
-    topic: 'Nutrition & Retention',
-    title: 'Caloric Deficit Muscle Retention & Volume Scaling (Retention Shield)',
+    topic: 'Nutrition',
+    title: 'Keeping muscle while cutting',
     formula: 'Volume scaled to ~85% (~2-3 sets/exercise); Heavy Mechanical Tension (1-2 RIR) Prioritized',
     scientificRationale:
       'In a caloric deficit, muscle protein synthesis (MPS) is reduced and systemic recovery drops by 15–20%. Performing excessive volume (MRV) elevates cortisol and accelerates muscle protein breakdown. Preserving muscle requires high mechanical tension signals, not high-volume exhaustion.',
     academicCitation: 'Helms, Aragon & Fitschen (2014); Murphy & Koehler (2022)',
     practicalApplication:
-      'Activates the Retention Shield in Cut / Recomp mode: holds volume at 2–3 sets and celebrates steady weight holding, knowing DOTS relative strength rises as body fat drops.',
-    keywords: ['cut', 'cutting', 'recomp', 'retention shield', 'caloric deficit', 'lose fat', 'maintain muscle', 'deficit volume', 'helms', 'retention'],
+      'While you are cutting, Treise keeps 2–3 sets per exercise and the weights heavy. Holding your weights steady is progress here: strength for your size rises as body fat drops.',
+    keywords: ['keeping muscle while cutting', 'cut', 'cutting', 'recomp', 'retention shield', 'caloric deficit', 'lose fat', 'maintain muscle', 'deficit volume', 'helms', 'retention'],
   },
   {
     id: 'sp-bodyweight-travel',
-    topic: 'Cross-Implement Continuity',
-    title: 'Bodyweight Hypertrophy & 0kg External Load Mechanics',
+    topic: 'Switching equipment',
+    title: 'Building muscle with bodyweight and light weights',
     formula: 'External Load = 0 kg; Reps: 15–30 @ 1–2 RIR + 3s Eccentric & 2s Paused Stretch',
     scientificRationale:
       'Lifting light loads or pure bodyweight stimulates equal hypertrophy to heavy weights provided sets are taken within 1–3 reps of failure. Terminal motor unit recruitment is achieved via the size principle as muscle fibers fatigue.',
     academicCitation: 'Schoenfeld, Grgic, et al. (2016); Pedrosa et al. (2022)',
     practicalApplication:
-      'When in Bodyweight mode, Treise sets target weight strictly to 0 kg (never telling you to add external weight) and calibrates reps to your strength level with lengthened tempo cues.',
-    keywords: ['travel', 'bodyweight', 'hotel', 'no weights', 'deficit pushup', '0kg', 'bodyweight reps', 'calisthenics reps', 'hotel workout'],
+      'In Bodyweight mode the target weight is always 0 kg; reps are set to your strength level, with slow-lowering cues to keep sets hard.',
+    keywords: ['bodyweight hypertrophy & 0kg external load mechanics', 'travel', 'bodyweight', 'hotel', 'no weights', 'deficit pushup', '0kg', 'bodyweight reps', 'calisthenics reps', 'hotel workout'],
   },
   {
     id: 'sp-rest-intervals',
-    topic: 'Physiology & Recovery',
-    title: 'Rest Interval Physiology & Neuromuscular Recovery',
+    topic: 'Recovery',
+    title: 'How long to rest between sets',
     formula: 'About 2–3 min for heavy compound lifts; 60–90 sec for smaller muscles',
     scientificRationale:
       'Resynthesis of cellular phosphocreatine (PCr) follows a biphasic recovery curve: ~70% in 30 seconds, ~90% in 90 seconds, and >98% by 3 minutes. Truncating rest on compound squats or bench presses impairs subsequent set volume load and motor unit recruitment.',
     academicCitation: 'Henselmans & Schoenfeld (2014); Schoenfeld et al. (2016)',
     practicalApplication:
       'The rest timer counts each exercise\'s planned rest: about 2.5 minutes for the main lifts, 2 minutes for other compound lifts, and 60–75 seconds for smaller muscles. Ask the coach "how long should I rest" for today\'s exact times.',
-    keywords: ['rest', 'rest time', 'rest interval', 'between sets', 'how long to rest', 'pcr', 'phosphocreatine', 'timer', 'rest duration'],
+    keywords: ['rest interval physiology & neuromuscular recovery', 'rest', 'rest time', 'rest interval', 'between sets', 'how long to rest', 'pcr', 'phosphocreatine', 'timer', 'rest duration'],
   },
   {
     id: 'sp-stretch-hypertrophy',
-    topic: 'Physiology & Recovery',
-    title: 'Stretch-Mediated Hypertrophy & Lengthened Position Tension',
+    topic: 'Recovery',
+    title: 'Why the stretched position builds muscle',
     formula: '2–3s Controlled Lowering + 2s Paused Stretch in Full Extension',
     scientificRationale:
       'Tension applied at long muscle lengths causes passive tension in titin filaments, triggering longitudinal sarcomere addition (sarcomerogenesis in series) and elevated muscle protein synthesis compared to contracted-position loading.',
     academicCitation: 'Pedrosa et al. (2022); Wolf et al. (2023)',
     practicalApplication:
-      'Tracks your Lengthened Stimulus Ratio (% of sets loaded at long lengths) and provides tactical stretch tempo cues.',
-    keywords: ['stretch', 'lengthened', 'eccentric', 'tempo', 'sarcomerogenesis', 'titin', 'long muscle length', 'stretch-mediated', 'stretch hypertrophy'],
+      'Tracks how many of your sets work the muscle in the stretch, and gives tempo cues for the stretch.',
+    keywords: ['stretch-mediated hypertrophy & lengthened position tension', 'stretch', 'lengthened', 'eccentric', 'tempo', 'sarcomerogenesis', 'titin', 'long muscle length', 'stretch-mediated', 'stretch hypertrophy'],
   },
   {
     id: 'sp-meso-periodization',
-    topic: 'Periodization',
-    title: '6-Week Mesocycle Periodization Wave',
-    formula: 'W1 (MEV @ 2-3 RIR) -> W3 (Core MAV @ 1-2 RIR) -> W5 (Near-MRV @ 0-1 RIR) -> W6 (Deload MV @ 3-4 RIR)',
+    topic: 'Training block',
+    title: 'The 6-week training block: accumulation, intensification, realisation',
+    formula: BLOCK_WEEKS.map((w) => `W${w.week} ${w.phase}: ${w.rule}`).join(' -> '),
     scientificRationale:
-      'Periodizing volume across 6 weeks prevents the repeated bout effect and neuromuscular accommodation. A planned deload in Week 6 allows connective tissue recovery and resets muscle sensitivity to anabolic tension.',
-    academicCitation: 'Israetel (2017); Plisk & Stone (2003)',
+      'Hard sets per muscle each week drive growth, with diminishing returns, so sets and effort rise across the first four weeks. A heavier week for slightly fewer reps lets strength catch up; periodised and simpler plans build similar muscle, with a small strength advantage for the heavier phase. A lighter week with about half the sets at the same weights lets fatigue drop without losing strength or muscle.',
+    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024); Moesgaard et al. (2022); Bell et al. (2023); Coleman et al. (2024); Issurin (2010)',
     practicalApplication:
-      'Automatically modulates target RIR and set counts across your 6-week training block on the Program tab (while dedicated transformation plans periodize intensity phases across 3 two-week waves).',
-    keywords: ['mesocycle', 'periodization', 'deload', 'week 1', 'week 6', 'overreaching', 'volume wave', 'training block', 'periodize'],
+      'Sets, reps in the tank and rep ranges follow the block automatically in the starter plan and in split workouts. The 6-week muscle plan has its own phases (high volume, then high intensity, then density) and no lighter week.',
+    keywords: ['the 6-week training block: accumulation, intensification, realisation', 'mesocycle', 'periodization', 'periodisation', 'deload', 'week 1', 'week 5', 'week 6', 'accumulation', 'intensification', 'realisation', 'realization', 'lighter week', 'heavier week', 'training block', 'periodize'],
   },
   {
     id: 'sp-asynchronous-queue',
-    topic: 'Periodization',
-    title: 'Asynchronous Hypertrophy Queue Mechanics',
+    topic: 'Training block',
+    title: 'Why a missed workout waits for you',
     formula: 'Sequential Rotation (Push -> Pull -> Legs -> Upper); Advance on Completion Only',
     scientificRationale:
       'Muscular recovery and protein synthesis operate on 48h–72h biological clocks, not arbitrary 7-day human calendars. Missing a calendar day does not reduce muscular capacity; holding the queued workout allows optimal training with full glycogen stores.',
     academicCitation: 'Fisher, Steele & Smith (2013)',
     practicalApplication:
-      'Eliminates missed workout guilt: if work or travel delays a session, your next planned workout waits at the front of the queue with zero penalty and streak protection.',
-    keywords: ['asynchronous', 'queue', 'missed day', 'skip workout', 'calendar day', 'rest day', 'streak safe', 'up next', 'skip day'],
+      'If work or travel delays a session, your next workout waits at the front of the queue. Nothing is lost by waiting.',
+    keywords: ['asynchronous hypertrophy queue mechanics', 'asynchronous', 'queue', 'missed day', 'skip workout', 'calendar day', 'rest day', 'streak safe', 'up next', 'skip day'],
   },
   {
     id: 'sp-wci',
-    topic: 'Cardiovascular & Stamina',
-    title: 'Work Capacity Index (WCI)',
+    topic: 'Fitness',
+    title: 'Work capacity: how much work you get through',
     formula: 'WCI = Effective Tonnage / (Duration (min) × (1 + max(0.35, Avg Session HRR%)))',
     scientificRationale:
       'Measures mechanical work density (effective tonnage per minute) normalized by bounded cardiovascular cost (Heart Rate Reserve percentage floored at 35%). Removing redundant set multipliers prevents quadratic inflation from junk volume, and bounding HRR% prevents longer rests or low-effort heart rates from artificially boosting the score.',
     academicCitation: 'Banister et al. (1975); Foster et al. (2001)',
     practicalApplication:
-      'Quantifies cardiovascular and muscular endurance efficiency across sessions so held working weights still show work-capacity adaptation.',
-    keywords: ['wci', 'work capacity', 'stamina', 'tonnage', 'hrr', 'heart rate reserve', 'cardiovascular', 'work capacity index'],
+      'Measures how much work you get through for your heart rate, so you can see your fitness improve even while your weights hold steady.',
+    keywords: ['work capacity index (wci)', 'wci', 'work capacity', 'stamina', 'tonnage', 'hrr', 'heart rate reserve', 'cardiovascular', 'work capacity index'],
   },
   {
     id: 'sp-tempo-codes',
-    topic: 'Execution & Tempo',
-    title: '4-Digit Tempo Notation (Eccentric-Bottom-Concentric-Top)',
+    topic: 'Tempo',
+    title: 'Reading a tempo code (lowering, pause, lifting, pause)',
     formula: 'ABCD = A sec lowering (eccentric) · B sec pause in stretch · C sec lifting (X = explosive) · D sec pause at top',
     scientificRationale:
       'Standardizing repetition cadence controls time under tension and ensures the eccentric (lowering) and stretched bottom phases are loaded smoothly instead of bounced with momentum. For example, 3010 means 3 seconds lowering, 0 pause at the bottom, 1 second lifting, and 0 pause at the top; 31X0 adds a 1-second pause in the stretch and an explosive concentric drive.',
     academicCitation: 'Wilk et al. (2021), Sports Medicine; Schoenfeld et al. (2015)',
     practicalApplication:
-      'Use the 4-digit tempo code on an exercise card (or open its detail view for the Tempo Pacer) to match the intended lowering speed and stretch pause on each working rep.',
-    keywords: ['tempo', 'tempo code', '3010', '4010', '31x0', '2010', '2012', '21x0', '2212', 'eccentric', 'concentric', 'four digit', '4 digit', 'what does tempo mean', 'read tempo', 'lowering speed'],
+      'Each digit is seconds: lowering, pause at the bottom, lifting, pause at the top. 3010 means 3 seconds down, no pause, lift, no pause. The exercise detail view has a pacer.',
+    keywords: ['4-digit tempo notation (eccentric-bottom-concentric-top)', 'tempo', 'tempo code', '3010', '4010', '31x0', '2010', '2012', '21x0', '2212', 'eccentric', 'concentric', 'four digit', '4 digit', 'what does tempo mean', 'read tempo', 'lowering speed'],
   },
   {
     id: 'sp-warmup-protocol',
-    topic: 'Session Execution & Safety',
-    title: 'Evidence-Based Warm-Up Set Protocol',
+    topic: 'Warm-ups',
+    title: 'Warm-up sets',
     formula: 'Primary compound: 50% × 8 & 72% × 4 · Secondary compound: 60% × 5 · Weighted calisthenics: BW × 5 · Isolations & bodyweight: 0 sets',
     scientificRationale:
       'Targeted ramp-up sets raise muscle temperature, lubricate joints, and potentiate motor-unit recruitment (post-activation potentiation) without creating metabolic fatigue. Isolation lifts follow already-warmed compounds, so skipping unnecessary warm-up sets preserves work capacity. Warm-up sets never count toward weekly hard set targets.',
     academicCitation: 'McGowan et al. (2015), Sports Medicine; Ribeiro et al. (2014)',
     practicalApplication:
-      'Treise automatically attaches ramp-up warm-up sets only where needed and keeps them separate from working sets, volume landmarks, and personal records.',
-    keywords: ['warmup', 'warm-up', 'warm up', 'warmup protocol', 'warm-up protocol', 'warmup sets', 'warm-up sets', 'how many warmup', 'why no warmup', '0 warmup', 'ramp up', 'acclimation set'],
+      'Treise adds warm-up sets only to lifts that need them, and they never count toward your weekly sets or personal bests.',
+    keywords: ['evidence-based warm-up set protocol', 'warmup', 'warm-up', 'warm up', 'warmup protocol', 'warm-up protocol', 'warmup sets', 'warm-up sets', 'how many warmup', 'why no warmup', '0 warmup', 'ramp up', 'acclimation set'],
   },
   {
     id: 'sp-tensor-ai',
     topic: 'AI Coach Architecture & Privacy',
-    title: 'Private Coaching Architecture (On-Device & Stateless Proxy)',
+    title: 'How your coach keeps your data private',
     formula: 'On-Device Prompt API (when available) -> Stateless Gemini Flash-Lite Proxy (zero server storage) -> Offline Rule-Based Coach',
     scientificRationale:
       'Training logs, body metrics, and program settings stay stored locally on your device. When Chrome provides an on-device language model, open coaching runs locally; otherwise Treise sends your question, the last few messages and the training facts needed to answer it (never your name, email, age, or your notes and memories in your own words) to a stateless server proxy that stores nothing, and deterministic actions and science rules still work offline.',
     academicCitation: 'Treise Privacy & Stateless Coaching Specification',
     practicalApplication:
-      'You can ask questions, adapt your program, and log workouts with your data remaining on your device and zero chat history saved on any server.',
-    keywords: ['ai coach', 'how does the coach work', 'gemini nano', 'on-device', 'local ai', 'privacy', 'stateless', 'offline coach', 'chat history'],
+      'Your workouts stay on your phone. If the coach uses the cloud model, it never sends your name, email or notes, and no chat is saved on a server.',
+    keywords: ['private coaching architecture (on-device & stateless proxy)', 'ai coach', 'how does the coach work', 'gemini nano', 'on-device', 'local ai', 'privacy', 'stateless', 'offline coach', 'chat history'],
   },
   {
     id: 'sp-ai-coach-single-entry-invariant',
@@ -588,15 +614,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-progress-tracking-diary',
-    topic: 'Progress Tracking & Progression Systems',
-    title: 'Automated Progressive Overload vs. Traditional Paper Training Diary',
+    topic: 'Progress tracking',
+    title: 'Treise vs a paper training diary',
     formula: 'Treise Engine = Auto(Weights, Sets, Reps, Double Progression, Periodization) vs. Manual Paper Diary',
     scientificRationale:
       'Historically, serious lifters maintained physical training diaries to record loads, track reps in reserve, and manually plan weekly progressions. While vital for progressive overload, manual notebooks suffer from high friction, missed session logs, calculation errors, and arbitrary load jumps. Treise completely automates the training diary: tracking every set, rep, weight, tempo, and rest interval, and calculating optimal weekly progression (+1 rep or +2.5kg/+2.0kg) and mesocycle waves. The athlete simply shows up and executes.',
     academicCitation: 'Helms et al. (2014); Schoenfeld (2020); ACSM Guidelines for Exercise Testing and Prescription',
     practicalApplication:
-      'Completely replaces the manual gym notebook. You never have to guess what weight to use or remember what you did last week—Treise plans every set and rep automatically. You just show up.',
-    keywords: [
+      'Does the job of a gym notebook: Treise plans every set and rep, so you never have to remember what you did last week. You just show up.',
+    keywords: ['automated progressive overload vs. traditional paper training diary', 
       'training diary',
       'paper diary',
       'workout log',
@@ -617,16 +643,16 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-scale-weight-measurements',
-    topic: 'Body Composition & Physical Metrics',
-    title: 'Morning Weigh-Ins, Circumference Measurements & Body Recomposition',
+    topic: 'Body composition',
+    title: 'Morning weigh-ins, tape measurements and body changes',
     formula:
       'Primary Progress = 7-Day EMA Total Bodyweight + Multi-Week Main-Lift Estimated Max + Optional Waist Circumference; Secondary 12+ Week Trend = Consumer BIA FFM (±2.0–4.9 kg individual 95% LoA)',
     scientificRationale:
       'Muscle tissue is ~18% denser than adipose tissue (~1.06 g/mL vs ~0.90 g/mL), so total scale weight alone can mask recomposition. However, Siedler et al. (2023) showed consumer foot-to-foot BIA scales have 7.2% cross-sectional Total Error and 3.4–5.2% longitudinal body-fat 95% limits of agreement (±2.0–4.9 kg for 60–95 kg lifters), and 50 kHz foot-to-foot impedance cannot validly estimate bone or protein mass. Therefore goal progress relies on 7-day EMA bodyweight, multi-week main-lift estimated max, and optional tape circumference (waist + limb sites), while consumer BIA fat-free mass is demoted to a secondary 12+ week directional trend.',
     academicCitation: 'Siedler et al. (2023); Barakat et al. (2020); Longland et al. (2016); Morton et al. (2018)',
     practicalApplication:
-      'Weigh yourself fasted first thing in the morning after using the bathroom on the same scale, track main-lift estimated max across weeks, and optionally tape your waist and limbs every 2+ weeks. Treat smart-scale fat-free mass only as a 12+ week directional trend alongside those primary signals.',
-    keywords: [
+      'Weigh yourself on the same scale first thing in the morning, after the bathroom and before eating, and watch your main-lift estimated max across weeks. Taping your waist and limbs every couple of weeks is optional. Smart-scale lean mass is rough, so only read it as a trend over 12 weeks or more.',
+    keywords: ['morning weigh-ins, circumference measurements & body recomposition', 
       'weigh yourself',
       'morning weigh-in',
       'scale weight',
@@ -667,16 +693,16 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-smart-device-integration',
-    topic: 'Biometric Auto-Regulation & IoT',
-    title: 'Friction-Free Telemetry & Smart Device Integration',
+    topic: 'Watches and scales',
+    title: 'Connecting your watch and smart scale',
     formula:
       'Telemetry Ingestion = RENPHO Web Bluetooth Scales (13 Metrics) & Smart Tape Measures (12 Sites in cm/in) + Manual Entry + Fitbit / Pixel Watch / Whoop APIs + Health Connect data import',
     scientificRationale:
       'Adherence is the single greatest determinant of long-term physique and athletic progress. Manual data entry creates cognitive friction and tracking abandonment. Connecting directly to RENPHO Bluetooth health scales (capturing Weight, BMI, Body Fat %, Fat-Free Mass, Subcutaneous Fat, Visceral Fat, Body Water, Skeletal Muscle Mass, Muscle Mass, Bone Mass, Protein Mass, BMR, and Metabolic Age) and RENPHO smart body tape measures (capturing Neck, Shoulder, Chest, Waist, Abdomen, Hip, Bicep Left, Bicep Right, Thigh Left, Thigh Right, Calf Left, and Calf Right) via Web Bluetooth—while always allowing full manual entry with zero hardware requirement—populates longitudinal trends and bilateral symmetry tracking.',
     academicCitation: 'Piwek et al. (2016); Hermsen et al. (2017); WCAG Cognitive Accessibility & Friction Reduction',
     practicalApplication:
-      'Pairs directly with RENPHO Bluetooth health scales and smart tape measures in Progress → Measurements → Log measurements (or lets you type Weight, Body Fat %, and any of the 12 tape sites manually at any time), and syncs wearable recovery from Fitbit or Whoop.',
-    keywords: [
+      'Pair a RENPHO Bluetooth scale or smart tape in Progress → Measurements → Log measurements, or type your weight, body fat % and tape sites yourself. Recovery syncs from Fitbit or Whoop.',
+    keywords: ['friction-free telemetry & smart device integration', 
       'smart scale',
       'smart scales',
       'measuring devices',
@@ -701,15 +727,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-6wk-muscle-building-plan',
-    topic: 'Program Architecture & Hypertrophy Blocks',
-    title: '6-Week Muscle Building Plan (High-Volume, High-Intensity & Giant Sets)',
+    topic: 'Plans',
+    title: 'The 6-week muscle building plan',
     formula: 'Phase 1: Antagonist Supersets (4x12) + 10x10 Squats -> Phase 2: Rest-Pause / Drop-Sets (2x12) + 10x8 Squats -> Phase 3: Giant Sets / Tri-Sets + 10x6 Squats',
     scientificRationale:
       'An intensive 6-week, 24-workout periodized hypertrophy mesocycle structured into three distinct 2-week microcycles based on the Nick Mitchell & Joe Warner body transformation methodology. Phase 1 accumulates volume and structural work capacity through antagonist pairings (Chest & Back) and a 10-set Squat volume foundation (10x10 down to 10x9). Phase 2 cuts set volume to 2 high-intensity sets taken beyond form failure via double/triple rest-pause, triple drop-sets, and heavy partial holds (Squats 10x8). Phase 3 maximizes muscular density and lactate buffering through 4-exercise Giant Sets and 3-exercise Tri-Sets with 0-second intra-group rest (Squats 10x6 peak load). Strict 4-digit tempo control (e.g. 4010, 3110) guarantees time under tension and maximal stretch-mediated hypertrophy.',
     academicCitation: 'Mitchell & Warner (2012); Schoenfeld et al. (2019); Fink et al. (2018); Israetel (2017)',
     practicalApplication:
-      'Available as a full 24-workout program in Treise with superset/giant set grouping (A1–A4), 4-digit tempo cues, 5-step warmup ramp calculator, and intensity protocol finisher instructions.',
-    keywords: [
+      '24 workouts with supersets and giant sets (A1–A4), tempo cues, warm-up sets and finisher instructions.',
+    keywords: ['6-week muscle building plan (high-volume, high-intensity & giant sets)', 
       '6-week',
       '6 week muscle building plan',
       'muscle building plan',
@@ -735,15 +761,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-joint-axial-load',
-    topic: 'Joint Stress & Workload Pacing',
-    title: 'Joint & Axial Load Accumulation vs Workload Pacing (ACWR)',
+    topic: 'Joint load',
+    title: 'Pacing joint and spine load week to week',
     formula: 'Weekly Joint Strain = Σ(Working Sets × Axial Load Multiplier); Acute spikes moderated via RIR and low-stress swaps',
     scientificRationale:
       'Connective tissues (rotator cuff, patellar tendon, lumbar discs, elbow flexors) adapt slower than skeletal muscle. Monitoring weekly joint load accumulation alongside acute-to-chronic workload balance (Gabbett, 2016) flags sudden jumps in compressive or shear stress before overuse irritation develops.',
     academicCitation: 'Gabbett TJ, Br J Sports Med 2016;50:273–280; Schoenfeld et al. (2017); Magnusson et al. (2010)',
     practicalApplication:
-      'Tracks rolling 7-day load across your Shoulder, Elbow, Lumbar Spine, Knee, and Ankle in Progress and shows which exercises loaded each joint, as training-load information (not medical advice).',
-    keywords: [
+      'Shows how much load your shoulders, elbows, lower back, knees and ankles took over the last 7 days, and which exercises it came from. It is training information, not medical advice.',
+    keywords: ['joint & axial load accumulation vs workload pacing (acwr)', 
       'joint load',
       'joint strain',
       'axial load',
@@ -763,15 +789,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-cross-implement',
-    topic: 'Cross-Implement Continuity',
-    title: 'Movement Vectors, Bodyweight Ratios & Implement Translation',
+    topic: 'Switching equipment',
+    title: 'Carrying progress between barbell, dumbbell and bodyweight lifts',
     formula: 'Equivalence maps Bench ↔ Push-Up (64% BW) ↔ DB Bench (÷ 1.18); Hinge ↔ RDL (× 1.20) ↔ Deadlift; Single-limb = Unilateral Fraction',
     scientificRationale:
       'Muscles respond to mechanical tension along a biomechanical movement pattern rather than a specific brand of bar or machine. Grouping exercises by movement vector allows Treise to carry progression smoothly across barbell, dumbbell, cable, machine, and calisthenic variations when equipment or location changes.',
     academicCitation: 'Saeterbakken et al. (2011); Suprak et al. (2011) [push-up 64% BW load]; Helms et al. (2019)',
     practicalApplication:
       'When you switch between Gym, Home, or Bodyweight workouts—or swap an occupied machine—your weights carry over automatically using equipment and bodyweight load ratios instead of resetting to guesses.',
-    keywords: [
+    keywords: ['movement vectors, bodyweight ratios & implement translation', 
       'movement vector',
       'movement family',
       'cross-implement',
@@ -788,15 +814,15 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   },
   {
     id: 'sp-junk-volume',
-    topic: 'Hypertrophy Volume Landmarks',
-    title: 'Effective Stimulus vs Excess (Junk) Volume',
+    topic: 'Weekly sets',
+    title: 'When more sets stop helping',
     formula: 'Optimal stimulus <= ~8–10 hard sets per muscle per session inside weekly MAV; sets past MRV add fatigue without extra growth',
     scientificRationale:
       'Per-session protein synthesis saturates after roughly 6–10 quality hard sets for a muscle group. Adding excessive sets beyond your Maximum Recoverable Volume (MRV) or when recovery is suppressed creates prolonged muscle damage and CNS fatigue with diminishing hypertrophy return.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024); Baz-Valle et al. (2022)',
     practicalApplication:
-      'Caps working sets cleanly inside your phase-adjusted target range so every set contributes productive growth stimulus without wasted effort.',
-    keywords: [
+      'Keeps your weekly sets inside this phase\'s target, so every set counts toward growth.',
+    keywords: ['effective stimulus vs excess (junk) volume', 
       'junk volume',
       'wasted sets',
       'excess volume',
@@ -1423,7 +1449,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     logic: {
       rules: [
         'ExerciseCard carries only the exercise sequence badge (1A, 1B, 2); rep ranges live naturally in the 2-line summary, while weekly muscle volume and bodyweight/assisted load details live in ExerciseDetailModal and WeeklyVolumeCard on the Program tab.',
-        'Serves as the single canonical view of an Exercise object from every entry point (Workout ExerciseCard, Progress Trophy Case & pinned charts, PastWorkoutModal, and SplitEditor).',
+        'Serves as the single canonical view of an Exercise object from every entry point (Workout ExerciseCard, Progress Strength card & pinned exercises, PastWorkoutModal, and Program custom exercises).',
         'Default tab is Overview so immediate workout targets/actions or performance snapshot appear without vertical scrolling.',
         'Supports keyboard tab navigation (ArrowLeft / ArrowRight) and Escape close.',
       ],
@@ -1611,11 +1637,8 @@ export function queryExerciseScienceKnowledgeBase(query: string): ScientificPrin
       }
     }
 
-    // 3. Topic match
-    if (cleanQuery.includes(principle.topic.toLowerCase())) {
-      score += 20;
-    }
-
+    // Titles and topics are everyday words for display, so only the keywords (which keep each
+    // entry's technical name) and an exact title match pick an entry.
     if (score > maxScore && score >= 4) {
       maxScore = score;
       bestMatch = principle;
@@ -1626,23 +1649,19 @@ export function queryExerciseScienceKnowledgeBase(query: string): ScientificPrin
     return bestMatch;
   }
 
-  // Fallback: Whole-word token overlap across title, keywords, and academic citations (require 2+ domain hits)
+  // Fallback: whole-word token overlap across keywords and academic citations (require 2+ domain hits)
   const tokens = normalizedQuery
     .split(/\s+/)
     .filter((t) => t.length >= 4 && !QUERY_STOPWORDS.has(t));
   if (tokens.length === 0) return null;
   for (const principle of athletePrinciples) {
     let score = 0;
-    const titleWords = new Set(normalizeSearchText(principle.title).split(/\s+/));
     const citationWords = new Set(normalizeSearchText(principle.academicCitation || '').split(/\s+/));
     for (const tok of tokens) {
       if (principle.keywords.some((k) => {
         const nk = normalizeSearchText(k);
         return nk === tok || nk.split(/\s+/).includes(tok);
       })) {
-        score += 4;
-      }
-      if (titleWords.has(tok)) {
         score += 4;
       }
       if (citationWords.has(tok)) {
@@ -2358,7 +2377,7 @@ export function buildBodyCompositionKnowledgeGraph(
 
   let recompositionStatus: BodyCompositionKnowledgeProfile['recompositionStatus'] = 'insufficient_data';
   let recompositionSummary =
-    'Log fasted morning weigh-ins and optional waist tape to track body composition alongside main-lift strength.';
+    'Weigh in each morning (and tape your waist if you like) to see how your body changes alongside your lifts.';
 
   const ffmDelta = ffmTrend?.delta;
   const bfDelta = bfTrend?.delta;
@@ -2373,11 +2392,11 @@ export function buildBodyCompositionKnowledgeGraph(
             (24 * 60 * 60 * 1000)
         )
       : 0;
-  const biaDirectionalValid = biaSpanDays >= 84;
+  const biaDirectionalValid = biaSpanDays >= BIA_MIN_SPAN_DAYS;
   const strongBiaRecomp =
-    biaDirectionalValid && ffmDelta !== undefined && ffmDelta >= 2.0 && bfDelta !== undefined && bfDelta <= -2.0;
-  const strongBiaLeanGain = biaDirectionalValid && ffmDelta !== undefined && ffmDelta >= 2.0;
-  const strongBiaFatLoss = biaDirectionalValid && bfDelta !== undefined && bfDelta <= -2.0;
+    biaDirectionalValid && ffmDelta !== undefined && ffmDelta >= BIA_MIN_CHANGE && bfDelta !== undefined && bfDelta <= -BIA_MIN_CHANGE;
+  const strongBiaLeanGain = biaDirectionalValid && ffmDelta !== undefined && ffmDelta >= BIA_MIN_CHANGE;
+  const strongBiaFatLoss = biaDirectionalValid && bfDelta !== undefined && bfDelta <= -BIA_MIN_CHANGE;
 
   if (
     (waistDelta !== undefined && waistDelta <= -0.5 && weightDelta !== undefined && weightDelta >= -0.5) ||
@@ -2386,21 +2405,21 @@ export function buildBodyCompositionKnowledgeGraph(
     recompositionStatus = 'recomp_positive';
     const parts: string[] = [];
     if (waistDelta !== undefined && waistDelta <= -0.5) parts.push(`waist down ${fmt.length(Math.abs(waistDelta))}`);
-    if (strongBiaRecomp && ffmDelta !== undefined) parts.push(`12+ wk BIA lean mass +${fmt.weight(ffmDelta)} (directional)`);
-    if (strongBiaRecomp && bfDelta !== undefined) parts.push(`12+ wk BIA body fat -${Math.abs(bfDelta).toFixed(1)}%`);
-    recompositionSummary = `Body recomposition trend: ${parts.join(', ')}.`;
+    if (strongBiaRecomp && ffmDelta !== undefined) parts.push(`smart-scale lean mass up ${fmt.weight(ffmDelta)} over 12+ weeks`);
+    if (strongBiaRecomp && bfDelta !== undefined) parts.push(`body fat down ${Math.abs(bfDelta).toFixed(1)} points`);
+    recompositionSummary = `Signs of losing fat while building muscle: ${parts.join(', ')}.`;
   } else if (strongBiaLeanGain && ffmDelta !== undefined) {
     recompositionStatus = 'lean_gain';
-    recompositionSummary = `12+ week directional BIA overlay: fat-free mass up ${fmt.weight(ffmDelta)} (±2–5 kg scale uncertainty; confirm with weight, strength, and waist).`;
+    recompositionSummary = `Smart-scale lean mass is up ${fmt.weight(ffmDelta)} over 12+ weeks; scales are rough at this, so check it against your weight, lifts and waist.`;
   } else if ((waistDelta !== undefined && waistDelta <= -0.5) || strongBiaFatLoss) {
     recompositionStatus = 'fat_loss';
     const lost: string[] = [];
     if (waistDelta !== undefined && waistDelta <= -0.5) lost.push(`waist down ${fmt.length(Math.abs(waistDelta))}`);
-    if (strongBiaFatLoss && bfDelta !== undefined) lost.push(`12+ wk BIA body fat -${Math.abs(bfDelta).toFixed(1)}%`);
-    recompositionSummary = `Fat-loss trend: ${lost.join(', ')}.`;
+    if (strongBiaFatLoss && bfDelta !== undefined) lost.push(`smart-scale body fat down ${Math.abs(bfDelta).toFixed(1)} points over 12+ weeks`);
+    recompositionSummary = `Signs of fat loss: ${lost.join(', ')}.`;
   } else if (weightTrend && weightTrend.sampleCount >= 1) {
     recompositionStatus = 'holding';
-    recompositionSummary = `Latest weight ${fmt.weight(weightTrend.latest ?? 0)}${weightTrend.ema7d && Math.abs(weightTrend.ema7d - (weightTrend.latest ?? 0)) >= 0.05 ? ` (7-day average ${fmt.weight(weightTrend.ema7d)})` : ''}. Track 7-day EMA weight, main-lift strength, and optional waist tape; consumer BIA needs 12+ weeks of fasted morning readings.`;
+    recompositionSummary = `Latest weight ${fmt.weight(weightTrend.latest ?? 0)}${weightTrend.ema7d && Math.abs(weightTrend.ema7d - (weightTrend.latest ?? 0)) >= 0.05 ? ` (7-day average ${fmt.weight(weightTrend.ema7d)})` : ''}. Your 7-day average, main lifts and waist show the change; smart-scale readings need 12 weeks of morning weigh-ins to mean much.`;
   }
 
   const populatedScaleCount = scaleTrends.filter((t) => t.sampleCount > 0).length;
@@ -2447,7 +2466,7 @@ export function calculateWeightedJointSets(
     if (!isDoneWorkingSet(s)) continue;
     const rir = s.actualRir ?? s.targetRir ?? 2;
     if (rir > 3) continue;
-    weighted += rir === 0 ? 1.25 : 1.0;
+    weighted += rir === 0 ? JOINT_LOAD_POINTS.failureSetWeight : 1.0;
   }
   return Math.round(weighted * 100) / 100;
 }
@@ -2553,7 +2572,7 @@ export function buildAthleteKnowledgeGraph(
       // Attribute to joints using linear per-set weighting (1.0 per 1–3 RIR set, 1.25 per 0-RIR set)
       const weightedJointSets = calculateWeightedJointSets(ex.sets);
       for (const j of meta.primaryJoints) {
-        const jointIncrement = weightedJointSets * (meta.isIsolation ? 2.4 : 4.2);
+        const jointIncrement = weightedJointSets * (meta.isIsolation ? JOINT_LOAD_POINTS.isolationSet : JOINT_LOAD_POINTS.compoundSet);
         jointRawStrain[j].strain += jointIncrement;
         jointRawStrain[j].contributors.set(ex.name, (jointRawStrain[j].contributors.get(ex.name) ?? 0) + jointIncrement);
         jointLinks.push({ from: ex.exerciseId, fromLabel: ex.name, relation: 'INVOLVES', to: j, toLabel: j, amount: jointIncrement, date: w.date, source: 'inferred' });
@@ -2579,9 +2598,9 @@ export function buildAthleteKnowledgeGraph(
     const raw = jointRawStrain[joint];
     const strainScore = Math.min(100, Math.round(raw.strain));
     const status: JointStrainProfile['status'] =
-      strainScore >= 72
+      strainScore >= JOINT_LOAD_THRESHOLDS.high
         ? 'High Strain Alert'
-        : strainScore >= 45
+        : strainScore >= JOINT_LOAD_THRESHOLDS.moderate
         ? 'Moderate Load'
         : 'Optimal';
 
@@ -2594,9 +2613,9 @@ export function buildAthleteKnowledgeGraph(
     // Training-load information only, never medical advice (contentStrategy.ts MEDICAL_BOUNDARY).
     const loadedBy = topContributors.length > 0 ? topContributors.join(', ') : 'your training';
     let biomechanicalAdvice = 'Training load on this joint is low this week.';
-    if (strainScore >= 72) {
+    if (strainScore >= JOINT_LOAD_THRESHOLDS.high) {
       biomechanicalAdvice = `High training load this week, mostly from ${loadedBy}. If anything hurts, stop that exercise and get it checked by a doctor or physiotherapist.`;
-    } else if (strainScore >= 45) {
+    } else if (strainScore >= JOINT_LOAD_THRESHOLDS.moderate) {
       biomechanicalAdvice = `Moderate training load this week, mostly from ${loadedBy}. If anything hurts, stop that exercise and get it checked by a doctor or physiotherapist.`;
     }
 
@@ -2651,6 +2670,9 @@ export function buildAthleteKnowledgeGraph(
     'Core',
   ];
 
+  // This week of the athlete's plan: what it prescribes per muscle (undefined off-plan).
+  const planWeek = activePlanWeekVolume(profile, workouts, exerciseCatalog, activities);
+
   const muscleProfiles: MuscleAdaptationProfile[] = trackedMuscles.map((mKey) => {
     const lm = HYPERTROPHY_VOLUME_LANDMARKS[mKey] || HYPERTROPHY_VOLUME_LANDMARKS.Chest;
     const weeklySets = Math.round((weeklyVolume[mKey] || 0) * 10) / 10;
@@ -2661,9 +2683,10 @@ export function buildAthleteKnowledgeGraph(
     const avgSfr = stats.total > 0 ? Math.round((stats.sfrSum / stats.total) * 10) / 10 : 0;
 
     // Personalized MAV calibration based on athlete's goal phase and recovery kinetics
-    const phaseModifier = profile.goalPhase === 'Cut / Recomp' ? 0.85 : profile.goalPhase === 'Lean Bulk' ? 1.05 : 1.0;
-    const personalMin = Math.round(lm.mavMin * phaseModifier);
-    const personalMax = Math.round(lm.mavMax * phaseModifier);
+    // One goal-adjusted range for every surface (hypertrophyVolume.ts getGoalAdaptedVolumeRange).
+    const goalRange = getGoalAdaptedVolumeRange(mKey, profile.goalPhase, profile.experienceLevel);
+    const personalMin = goalRange.minSets;
+    const personalMax = goalRange.maxSets;
 
     // Strength change over the last 6 weeks for the exercises that train this muscle: each exercise's
     // first and latest best estimated max, averaged. 0 = fewer than two sessions of any such exercise.
@@ -2673,7 +2696,29 @@ export function buildAthleteKnowledgeGraph(
       e1rmVelocityPct > 0
         ? `Growing steadily (+${e1rmVelocityPct}% so far). Keep weekly sets between ${personalMin} and ${personalMax}.`
         : `Keep weekly sets between ${personalMin} and ${personalMax}.`;
-    if (weeklySets < personalMin) {
+    const planned = planWeek?.plannedSets[mKey];
+    let volumeStatus: MuscleVolumeStatus =
+      weeklySets < personalMin ? 'below' : weeklySets > personalMax ? 'above' : 'on_target';
+    if (planWeek && planned !== undefined) {
+      if (planned === 0 && weeklySets === 0) volumeStatus = 'not_in_plan';
+      else if (planWeek.blockPhase === 'realisation') volumeStatus = 'lighter_week';
+      else if (volumeStatus !== 'on_target') volumeStatus = weeklySets < planned ? 'plan_to_do' : weeklySets <= planned + 1 ? 'on_plan' : 'over_plan';
+    }
+    if (planWeek && planned === 0 && weeklySets === 0) {
+      recommendation = planWeek.volumeNotes?.muscles.includes(mKey)
+        ? planWeek.volumeNotes.note
+        : `Not trained in your current plan.`;
+    } else if (planWeek?.blockPhase === 'realisation') {
+      recommendation = `Realisation (deload) week: fewer sets on purpose (${planned ?? 0} planned). Back to normal next week.`;
+    } else if (planWeek && planned !== undefined && (weeklySets < personalMin || weeklySets > personalMax)) {
+      // On a plan, the plan's own sets are the target for the week; the usual range is context.
+      recommendation =
+        weeklySets < planned
+          ? `${Math.round((planned - weeklySets) * 10) / 10} planned sets still to do this week (${planned} in week ${planWeek.week} of your plan).`
+          : weeklySets <= planned + 1
+          ? `On plan this week (${weeklySets} sets). The usual range at your experience is ${personalMin}–${personalMax}.`
+          : `More than your plan this week (${weeklySets} sets; ${planned} planned).`;
+    } else if (weeklySets < personalMin) {
       recommendation = `Currently ${Math.round((personalMin - weeklySets) * 10) / 10} sets below your target range (${personalMin}–${personalMax} sets). Add 2–3 sets this week.`;
     } else if (stats.total > 0 && lengthenedBiasPct < 40) {
       recommendation = `Set count is on track (${weeklySets} sets). Include an exercise with a full bottom stretch (like Incline DB or Cable variations) for extra growth.`;
@@ -2689,6 +2734,8 @@ export function buildAthleteKnowledgeGraph(
       avgSfr,
       e1rmVelocityPct,
       recommendation,
+      ...(planned !== undefined ? { plannedSets: planned } : {}),
+      volumeStatus,
     };
   });
 
@@ -2869,7 +2916,8 @@ export function buildAthleteKnowledgeGraph(
   const underVolumeHighResponder =
     totalHardSetsWeek > 0
       ? muscleProfiles.find(
-          (m) => (m.muscleKey === 'SideDelts' || m.muscleKey === 'Calves') && m.weeklySets < m.personalizedMav[0]
+          // Off a plan only: on a plan, the plan's sets are the week's target.
+          (m) => (m.muscleKey === 'SideDelts' || m.muscleKey === 'Calves') && m.volumeStatus === 'below'
         )
       : undefined;
 
@@ -2917,7 +2965,7 @@ export function buildAthleteKnowledgeGraph(
       category: 'Biomechanical',
       title: `Full-Stretch Exercises (${lengthenedStimulusRatio}% of Sets)`,
       impactMetric: `${lengthenedStimulusRatio}% Full Stretch`,
-      narrative: `Out of your weekly sets, ${lengthenedStimulusRatio}% work the muscle in a deep stretch (like Romanian Deadlifts, Incline Dumbbell Press, and Calf Raises), which is proven to build muscle faster.`,
+      narrative: `Out of your weekly sets, ${lengthenedStimulusRatio}% work the muscle in a deep stretch (like Romanian Deadlifts, Incline Dumbbell Press, and Calf Raises), which studies often link to more growth than the same work at short lengths.`,
       actionableStep:
         lengthenedStimulusRatio >= 55
           ? `Great exercise mix—keep controlling the lowering phase for 2 seconds on every rep.`
@@ -2973,7 +3021,7 @@ export function buildAthleteKnowledgeGraph(
       title: 'Body Composition & Tape Trends',
       impactMetric:
         bfTrend?.latest !== undefined
-          ? `${bfTrend.latest}% BF${ffmTrend?.latest ? ` • ${bodyFmt.weight(ffmTrend.latest)} FFM` : ''}`
+          ? `${bfTrend.latest}% body fat${ffmTrend?.latest ? ` • ${bodyFmt.weight(ffmTrend.latest)} lean mass` : ''}`
           : waistTrend?.latest !== undefined
           ? `${bodyFmt.length(waistTrend.latest)} Waist`
           : `${bodyComposition.populatedTapeCount} Tape Sites`,
@@ -3126,10 +3174,10 @@ export function buildAthleteKnowledgeGraph(
       impactMetric: `${fatigueNotes.length} heavy logs`,
       narrative:
         lowRecoveryMatches > 0
-          ? `${fatigueNotes.length} recent exercise notes mention heavy or grinding sets, with ${lowRecoveryMatches} falling on Amber Shield recovery days (${fatigueNotes[0].exerciseName} on ${fatigueNotes[0].date}).`
+          ? `${fatigueNotes.length} recent exercise notes mention heavy or grinding sets, with ${lowRecoveryMatches} on low-recovery days (${fatigueNotes[0].exerciseName} on ${fatigueNotes[0].date}).`
           : `You flagged heavy or grinding effort in ${fatigueNotes.length} sessions (latest: ${fatigueNotes[0].exerciseName} on ${fatigueNotes[0].date}: "${fatigueNotes[0].note}").`,
       actionableStep:
-        'Hold weight steady until bar speed returns cleanly within 1–2 reps in reserve.',
+        'Keep the same weight until the bar moves quickly again with 1–2 reps in the tank.',
     });
   }
 

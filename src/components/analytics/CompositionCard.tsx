@@ -122,6 +122,8 @@ interface CompositionCardProps {
   goalPhase: GoalPhase;
   onOpenLog?: () => void;
   onAskCoach?: () => void;
+  /** More of the composition story (e.g. waist and tape measurements), shown before the insight. */
+  children?: React.ReactNode;
 }
 
 export const CompositionCard: React.FC<CompositionCardProps> = ({
@@ -129,6 +131,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
   goalPhase,
   onOpenLog,
   onAskCoach,
+  children,
 }) => {
   const units = useUnits();
   const [timeline, setTimeline] = useState<ChartTimeline>(DEFAULT_CHART_TIMELINE);
@@ -595,6 +598,8 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
           </div>
         )}
       </div>
+
+      {children}
 
       {/* Concise 2-line AI summary of body composition insight */}
       <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>

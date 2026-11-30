@@ -324,7 +324,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   }
   if (isAmber) {
     hooks.push({ label: 'Why recovery is low', text: 'How is my recovery today?' });
-    hooks.push({ label: 'Trim 1 set per lift', text: "Trim 1 working set per exercise in today's workout" });
+    hooks.push({ label: 'Drop 1 set per lift', text: "Trim 1 working set per exercise in today's workout" });
     hooks.push({ label: 'Take a rest day', text: 'Take a rest day today' });
   } else {
     hooks.push({ label: "Today's briefing", text: "Give me a briefing for today's workout and targets" });
@@ -343,7 +343,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     id: 'workout-ready',
     greeting: isAmber ? "Hey — I'm right here with you for today's session." : "Hey — ready to get after today's workout?",
     context: isAmber
-      ? `${activeWorkout.name} is ready, but recovery is low today — weights hold steady with 2–3 reps in reserve.`
+      ? `${activeWorkout.name} is ready, but recovery is low today: weights hold steady, and stop with 2–3 reps in the tank.`
       : `${activeWorkout.name} is ready: ${activeWorkout.exercises.length} exercises${first ? `, starting with ${first.name}` : ''}.`,
     nextActionPrompt: isAmber
       ? 'Want to check why recovery is low, trim a set per lift for a lighter session, or move today to a rest day?'
@@ -636,7 +636,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         { label: direction, text: direction },
         { label: 'Log weight', text: 'Log weight ', fill: true },
         { label: 'How much protein?', text: 'How much protein do I need?' },
-        { label: 'How does 7-day EMA work?', text: 'How is my 7-day bodyweight average calculated?' },
+        { label: 'How does the 7-day average work?', text: 'How is my 7-day bodyweight average calculated?' },
       ],
     });
   }
@@ -716,12 +716,12 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       greeting: "Hey — let's look at your personal bests.",
       context:
         completedCount > 0
-          ? `Your Trophy Cabinet tracks personal bests across ${completedCount} finished workout${completedCount === 1 ? '' : 's'}.`
+          ? `You have ${completedCount} finished workout${completedCount === 1 ? '' : 's'} with personal bests on the Strength card.`
           : 'Complete your first workout to start logging personal bests and estimated maxes.',
-      nextActionPrompt: 'Want to check your strength levels, see how estimated 1RM is calculated, or review which lifts have climbed the most?',
+      nextActionPrompt: 'Want to check your strength levels, see how your estimated max is worked out, or see which lifts have gone up most?',
       hooks: [
         { label: 'My strength levels', text: 'What are my strength standards?' },
-        { label: 'How is E1RM calculated?', text: 'How is estimated 1RM calculated?' },
+        { label: 'How is my max estimated?', text: 'How is my estimated max worked out?' },
         { label: 'Am I getting stronger?', text: 'Am I getting stronger?' },
         ownGoal,
       ],

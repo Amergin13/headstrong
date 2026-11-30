@@ -139,7 +139,7 @@ const buildScreens = (total: number, perWeek: number, isIos = false): ScreenCopy
   {
     title: 'Import your program & history?',
     body: [
-      'Bring an existing training program or past workout history—Treise detects the format automatically—or start fresh with a Treise plan.',
+      'Already training? Import your program, past workouts or lift maxes and week 1 starts from your own numbers. Without them, week 1 is calibration: you find your starting weights, and week 2 onwards is set from them.',
     ],
     Illustration: ImportProgramIllustration,
   },
@@ -168,7 +168,7 @@ const buildScreens = (total: number, perWeek: number, isIos = false): ScreenCopy
   {
     title: 'Your baseline stats',
     body: [
-      'Optional—helps calibrate starting loads and strength standards from day one. Skip anything you prefer not to add.',
+      'Optional—helps set starting loads and strength standards from day one. Skip anything you prefer not to add.',
     ],
     Illustration: BaselineStatsIllustration,
   },
@@ -211,8 +211,8 @@ const TIME_WINDOWS: { id: PreferredTimeOfDay; label: string }[] = [
 
 const EXPERIENCE_CHOICES: { id: ExperienceLevel; label: string; detail: string }[] = [
   { id: 'new', label: 'New to lifting', detail: 'Simple weight & rep targets to start' },
-  { id: 'intermediate', label: '1–3 years', detail: 'Calibrated starting loads & effort tracking' },
-  { id: 'experienced', label: '3+ years', detail: 'Full effort & autoregulation controls' },
+  { id: 'intermediate', label: '1–3 years', detail: 'Track how many reps you have in the tank' },
+  { id: 'experienced', label: '3+ years', detail: 'Full effort controls that adjust to your day' },
 ];
 
 /** The goal shapes the plan's sets, reps and effort (see starterPlan.ts). Names match GOAL_DISPLAY_NAME. */
@@ -708,7 +708,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     .join(' · ');
   const fineTuneSummary = [
     ownGoal ? ownChoice?.label : null,
-    showRirTracking ? 'RIR on' : 'RIR off',
+    showRirTracking ? 'Reps in the tank on' : 'Reps in the tank off',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -996,7 +996,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         Import workout history
                       </span>
                       <span className="wk-caption block mt-1">
-                        Past workouts, sets &amp; lift maxes — auto-detected
+                        Hevy, Strong, FitNotes, TrainHeroic or a lift-maxes sheet
                       </span>
                     </span>
                   </span>
@@ -1075,7 +1075,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               )}
 
               <p className="wk-caption">
-                You can also import an existing program or historical data anytime from the Program screen.
+                {hasAnyProgramOrHistoryImport
+                  ? 'Week 1 will start from your imported numbers, so there is no calibration week.'
+                  : 'You can also import an existing program or historical data anytime from the Program screen.'}
               </p>
             </section>
           </div>
@@ -1717,6 +1719,28 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     </button>
                   ))}
                 </div>
+                {/* Experienced lifters without data: say week 1 is calibration, and offer the import that avoids it. */}
+                {experienceLevel !== 'new' && (
+                  <div className="wk-raised flex flex-col gap-2 mt-3" role="status">
+                    <p className="wk-caption" style={{ color: 'var(--color-text-primary)' }}>
+                      {hasAnyProgramOrHistoryImport
+                        ? 'Week 1 starts from your imported numbers, so there is no calibration week.'
+                        : 'Treise has none of your training data yet, so week 1 will be calibration: you find your starting weights. Import past workouts or lift maxes to start from your own numbers instead.'}
+                    </p>
+                    {!hasAnyProgramOrHistoryImport && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setImportModalMode('history');
+                        }}
+                        className={`wk-btn-secondary w-full min-h-[44px] ${focusRingClass}`}
+                      >
+                        Import training data
+                      </button>
+                    )}
+                  </div>
+                )}
               </fieldset>
             )}
 
@@ -1867,11 +1891,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       style={{ ...choiceStyle(showRirTracking), padding: '12px 16px', gap: 12 }}
                     >
                       <span className="min-w-0">
-                        <span className="wk-subhead block">Track RIR (reps in reserve) on sets</span>
+                        <span className="wk-subhead block">Track reps in the tank (RIR) on sets</span>
                         <span className="wk-caption block mt-1">
                           {showRirTracking
-                            ? 'RIR column shown on every set.'
-                            : 'Hidden by default so you can focus cleanly on weight and reps.'}
+                            ? 'Each set gets an RIR column for the good reps you had left.'
+                            : 'Hidden, so you can focus on weight and reps.'}
                         </span>
                       </span>
                       <span className="wk-pill shrink-0">{showRirTracking ? 'On' : 'Off'}</span>

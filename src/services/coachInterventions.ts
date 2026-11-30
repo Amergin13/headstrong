@@ -1,9 +1,12 @@
 import { ActivityLog } from '../engine/activeDays';
+import { BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
+import { calculateDailyReadiness, currentRecoveryLog } from '../engine/readiness';
+import { bestSessionE1rmKg } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
-import { isActiveSlot, TrainingPlan } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, isActiveSlot, TrainingPlan } from '../engine/muscleBuildingProgram';
 import { previewProgramOverrides } from '../engine/programOverrides';
 import { standardsAge } from '../engine/strengthStandards';
-import { resolveActivePlan } from '../engine/trainingPlans';
+import { isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import {
   BiometricLog,
   DismissedCoachIntervention,
@@ -27,7 +30,8 @@ export type CoachInterventionKind =
   | 'unilateral_asymmetry'
   | 'strength_level_gap'
   | 'exercise_plateau'
-  | 'volume_gap';
+  | 'volume_gap'
+  | 'block_timing';
 
 export interface ProposedProgramChange {
   kind: ProgramExerciseOverride['kind'];
@@ -63,6 +67,8 @@ export interface CoachIntervention {
   totalAffectedCount: number;
   affectedTitles: string[];
   proposedChanges: ProposedProgramChange[];
+  /** A change to the block's timing (periodization.ts assessBlockTiming): move the plan to a week. */
+  blockMove?: { kind: BlockTimingKind; targetWeek: number; targetWorkoutNumber: number };
 }
 
 export interface DetectCoachInterventionsInput {
@@ -466,7 +472,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         surface: 'balance',
         badgeLabel: 'Symmetry',
         title: `Address ${diff.weakerSide}-side ${diff.exerciseName} asymmetry`,
-        rationale: `Your ${diff.weakerSide} side is at ${diff.symmetryPct}% of the stronger side. Unilateral or lead-side program placement helps both sides equalize cleanly.`,
+        rationale: `Your ${diff.weakerSide} side is at ${diff.symmetryPct}% of the stronger side. One-side-at-a-time lifts, weaker side first, help both sides even up.`,
         ctaLabel: 'Even out sides in program',
         coachPrompt: `Adapt my program to even out my ${diff.weakerSide}-side ${diff.exerciseName} asymmetry`,
         exerciseId: matchingPlanEx?.exerciseId ?? diff.exerciseId,
@@ -549,7 +555,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       surface: 'exercise',
       badgeLabel: 'Plateau',
       title: `Refresh stalled ${def.name} across ${plan.name}`,
-      rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} across remaining weeks adds a fresh ${def.primaryMuscle.toLowerCase()} stimulus.`,
+      rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} for the rest of the plan gives your ${def.primaryMuscle.toLowerCase()} something new to adapt to.`,
       ctaLabel: `Rotate ${def.name} in program`,
       coachPrompt: `Swap stalled ${def.name} for ${freshVariation.name} across my whole program`,
       exerciseId: def.id,
@@ -577,9 +583,12 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     (w) => w.completed && new Date(w.completedAt || w.date).getTime() >= cutoff14d
   ).length;
   if (recentCompletedCount >= 3) {
+    // On a plan, judge the plan's whole week (not the sets logged so far): suggest more only when
+    // the plan itself gives a muscle under half its usual range at the athlete's experience.
+    const weekSets = (m: (typeof kg.muscleProfiles)[number]) => m.plannedSets ?? m.weeklySets;
     const lowMuscle = kg.muscleProfiles
-      .filter((m) => m.personalizedMav[0] >= 6 && m.weeklySets < Math.round(m.personalizedMav[0] * 0.5))
-      .sort((a, b) => a.weeklySets / a.personalizedMav[0] - b.weeklySets / b.personalizedMav[0])[0];
+      .filter((m) => m.volumeStatus !== 'lighter_week' && m.personalizedMav[0] >= 6 && weekSets(m) < Math.round(m.personalizedMav[0] * 0.5))
+      .sort((a, b) => weekSets(a) / a.personalizedMav[0] - weekSets(b) / b.personalizedMav[0])[0];
     if (lowMuscle) {
       const planMatch = liftingTemplates
         .flatMap((t) => t.exercises)
@@ -604,7 +613,10 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
             surface: 'program',
             badgeLabel: 'Weekly volume',
             title: `Add ${label.toLowerCase()} sets across ${plan.name}`,
-            rationale: `${lowMuscle.displayName} is at ${lowMuscle.weeklySets} of ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} hard sets this week. Adding a set per session raises weekly stimulus cleanly.`,
+            rationale:
+              lowMuscle.plannedSets !== undefined
+                ? `Your plan gives ${lowMuscle.displayName.toLowerCase()} ${lowMuscle.plannedSets} hard sets this week; the usual range at your experience is ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]}. Adding a set per session raises it.`
+                : `${lowMuscle.displayName} is at ${lowMuscle.weeklySets} of ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} hard sets this week. Adding a set per session raises it.`,
             ctaLabel: `Add ${label.toLowerCase()} volume in program`,
             coachPrompt: `Adjust my program to add a working set on ${planMatch.name} across all sessions`,
             exerciseId: planMatch.exerciseId,
@@ -615,7 +627,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
                 targetExerciseId: planMatch.exerciseId,
                 targetExerciseName: planMatch.name,
                 setDelta: 1,
-                reason: `raise ${lowMuscle.displayName.toLowerCase()} weekly sets toward MEV`,
+                reason: `raise ${lowMuscle.displayName.toLowerCase()} weekly sets toward the minimum that builds muscle`,
                 humanSummary: `+1 working set on ${planMatch.name} across sessions`,
               },
             ],
@@ -625,8 +637,91 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     }
   }
 
+  // Phase timing (periodization.ts assessBlockTiming): move realisation earlier, repeat an
+  // accumulation week, or let a progressing new lifter skip realisation. Only on block-based plans.
+  const timing = blockTimingSuggestion({ profile, workouts, biometrics, activities, plan, bodyweightEmaKg });
+  if (timing && (input.includeDismissed || !isInterventionDismissed(profile.dismissedInterventions, timing.id, plan.id))) {
+    interventions.push(timing);
+  }
+
   return interventions.sort((a, b) => {
     if (a.priority !== b.priority) return a.priority === 'high' ? -1 : 1;
     return b.remainingAffectedCount - a.remainingAffectedCount;
   });
+}
+
+const BLOCK_TIMING_TITLE: Record<BlockTimingKind, string> = {
+  early_realisation: 'Start realisation (deload) now',
+  extend_accumulation: 'Repeat accumulation week 4',
+  skip_realisation: 'Skip realisation and start the next block',
+};
+
+const BLOCK_TIMING_EFFECT: Record<BlockTimingKind, string> = {
+  early_realisation: 'Your next workouts become week 6: about half the sets at the same weights, with easy effort.',
+  extend_accumulation: 'Your next workouts repeat week 4 before intensification starts.',
+  skip_realisation: 'Your next workouts start week 1 of a new block, set from your latest numbers.',
+};
+
+/** The block-timing suggestion for the athlete's plan right now, if any. */
+export function blockTimingSuggestion(input: {
+  profile: UserProfile;
+  workouts: WorkoutSession[];
+  biometrics: BiometricLog[];
+  activities?: ActivityLog[];
+  plan: TrainingPlan;
+  bodyweightEmaKg: number;
+}): CoachIntervention | null {
+  const { profile, workouts, biometrics, plan, bodyweightEmaKg } = input;
+  if (!plan.followsBlock || !isPlanProgram(profile.programType)) return null;
+  const overview = buildPlanOverview(workouts, plan, input.activities ?? [], profile.planCycleStarts, profile.planStartWorkouts);
+  if (overview.calibrating && overview.activeWeek === 1) return null;
+  const firstLiftOfWeek = (week: number) =>
+    plan.templates.find((t) => t.week === week && !isActiveSlot(t))?.workoutNumber ?? 1;
+
+  // Main lifts: the first exercise of each lifting workout in an ordinary week.
+  const mainLiftIds = [...new Set(plan.templates.filter((t) => t.week === 2 && !isActiveSlot(t)).map((t) => t.exercises[0]?.exerciseId).filter(Boolean))] as string[];
+  const counted = workouts
+    .filter((w) => w.completed && w.planId === plan.id && w.blockPhase !== 'calibration' && w.blockPhase !== 'realisation')
+    .sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date));
+  const mainLiftTrends = mainLiftIds
+    .map((id) =>
+      liftTrend(
+        counted
+          .map((w) => w.exercises.find((ex) => ex.exerciseId === id))
+          .filter((ex): ex is WorkoutSession['exercises'][number] => Boolean(ex))
+          .map((ex) => bestSessionE1rmKg(ex, bodyweightEmaKg))
+          .slice(-4)
+      )
+    )
+    .filter((t): t is LiftTrend => t !== undefined);
+
+  const log = currentRecoveryLog(biometrics);
+  const sustainedLowRecovery = log ? calculateDailyReadiness(log, biometrics, profile.wearableSource ?? null).trendStatus === 'sustained_low' : false;
+  const move = assessBlockTiming({
+    activeWeek: overview.activeWeek,
+    activeWeekStarted: overview.workouts.some((w) => w.week === overview.activeWeek && w.status === 'done' && !w.isActive),
+    sustainedLowRecovery,
+    mainLiftTrends,
+    alreadyExtended: profile.planStartWorkouts?.[plan.id] === firstLiftOfWeek(4),
+    newLifter: profile.experienceLevel === 'new' || workouts.some((w) => w.planId === plan.id && w.blockPhase === 'calibration'),
+  });
+  if (!move) return null;
+  const targetWorkoutNumber = firstLiftOfWeek(move.targetWeek);
+  const sessions = plan.templates.filter((t) => t.week === move.targetWeek && !isActiveSlot(t)).length;
+  return {
+    id: `block-${move.kind}-${profile.planCycleStarts?.[plan.id] ?? 'first-run'}-w${overview.activeWeek}`,
+    kind: 'block_timing',
+    priority: move.kind === 'early_realisation' ? 'high' : 'medium',
+    surface: 'program',
+    badgeLabel: 'Phase timing',
+    title: BLOCK_TIMING_TITLE[move.kind],
+    rationale: `${move.reason} ${BLOCK_TIMING_EFFECT[move.kind]}`,
+    ctaLabel: 'Accept',
+    coachPrompt: `Move my plan to week ${move.targetWeek}`,
+    remainingAffectedCount: sessions,
+    totalAffectedCount: sessions,
+    affectedTitles: [],
+    proposedChanges: [],
+    blockMove: { kind: move.kind, targetWeek: move.targetWeek, targetWorkoutNumber },
+  };
 }

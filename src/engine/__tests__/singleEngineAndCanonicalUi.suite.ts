@@ -257,9 +257,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     programPlanSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       programPlanSrc.includes('onSelectExercise={(ex) => setInspectedExerciseId(ex.exerciseId)}') &&
       programTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
-      programTabSrc.includes('onInspectExercise={(id) => setInspectedExerciseId(id)}') &&
       programTabSrc.includes('setInspectedExerciseId(ex.id)'),
-    'Program tab routes PastWorkoutModal, SplitEditor, and Custom exercises to canonical ExerciseDetailModal'
+    'Program tab routes PastWorkoutModal and Custom exercises to canonical ExerciseDetailModal'
   );
 
   assert(
@@ -801,7 +800,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     profile.goalPhase
   );
   assert(
-    initialMachineInsight.lines[1].includes('Picking a moderate opening weight'),
+    initialMachineInsight.lines[1].startsWith('Find a weight you can lift for'),
     `Uncalibrated machine Line 2 explains opening-set calibration ("${initialMachineInsight.lines[1]}")`
   );
 
@@ -887,7 +886,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const dialedQa = runReadAloudQaGate(dialedMachineInsight.summary);
   const dialedVoiceErr = checkSummaryVoiceGuidelines(dialedMachineInsight.summary);
   assert(
-    dialedMachineInsight.lines[1].includes('Working at your dialed-in load') &&
+    dialedMachineInsight.lines[1].startsWith('Stay at the weight your first set showed') &&
       dialedMachineInsight.lines[0] === dialedMachineNote.lines[0] &&
       dialedMachineInsight.lines[1] === dialedMachineNote.lines[1] &&
       dialedQa.passed &&
@@ -953,7 +952,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const repeatQa = runReadAloudQaGate(repeatMachineInsight.summary);
   const repeatVoiceErr = checkSummaryVoiceGuidelines(repeatMachineInsight.summary);
   assert(
-    repeatMachineInsight.lines[1].includes('Working at your calibrated machine load') &&
+    repeatMachineInsight.lines[1].startsWith('Stay at the weight you found on this machine') &&
       repeatMachineInsight.lines[0] === repeatMachineNote.lines[0] &&
       repeatMachineInsight.lines[1] === repeatMachineNote.lines[1] &&
       repeatQa.passed &&
@@ -1030,7 +1029,6 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const pkgJsonSrc = read('package.json');
   const viteConfigSrc = read('vite.config.ts');
   const indexCssSrc = read('src/index.css');
-  const splitEditorSrc = read('src/components/program/SplitEditor.tsx');
   assert(
     settingsSrc.includes('ageDraft') &&
       settingsSrc.includes('setAgeDraft') &&
@@ -1051,8 +1049,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
       !viteConfigSrc.includes('vendor-charts') &&
       indexCssSrc.includes('textarea:focus-visible') &&
       indexCssSrc.includes('a:focus-visible') &&
-      !programTabSrc.includes('<div style={{ width: \'100%\' }} />') &&
-      !splitEditorSrc.includes('<div style={{ width: \'100%\' }} />'),
+      !programTabSrc.includes('<div style={{ width: \'100%\' }} />'),
     'Settings ageDraft, ExerciseCard live bridgeBands, 1-tap OverflowMenu set/order controls, dynamic coachTools import, focus rings, and dead-bar removal are all wired cleanly'
   );
 

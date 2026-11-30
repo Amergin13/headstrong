@@ -286,7 +286,7 @@ export function evaluateHabitAnchor(
       isPreferredDayToday,
       rolledOverFromMissedDay: true,
       headline: 'Rolled forward — never miss twice',
-      detail: `Your ${missedRecentPreferredDay} session moved cleanly to today${cuePart ? ` · Cue: ${cuePart}` : ''}. One missed day doesn't break the habit.`,
+      detail: `Your ${missedRecentPreferredDay} session moved to today${cuePart ? ` · Cue: ${cuePart}` : ''}. One missed day doesn't break the habit.`,
     };
   }
 

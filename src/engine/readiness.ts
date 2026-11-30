@@ -2,6 +2,18 @@ import { BiometricLog, ReadinessState, WearableProvider, WorkoutSession } from '
 import { isDoneWorkingSet } from './sets';
 import { localDateString } from '../utils/date';
 
+/** Daily readiness = 0.50 × HRV z − 0.30 × resting-HR z + 0.20 × sleep score (docs/EXERCISE_SCIENCE.md). */
+export const READINESS_WEIGHTS = { hrv: 0.5, rhr: 0.3, sleep: 0.2 } as const;
+/** Sleep score = (hours − 7.5) ÷ 1.5. */
+export const SLEEP_REFERENCE_HOURS = 7.5;
+export const SLEEP_SCALE_HOURS = 1.5;
+/** Primed at a readiness score of +0.8 or more; Amber Shield at −0.8 or less. */
+export const READINESS_Z_THRESHOLD = 0.8;
+/** Amber Shield also triggers on HRV down more than 15%, resting HR up 4 bpm or more, or under 6 hours' sleep. */
+export const AMBER_HRV_DROP_PCT = 15;
+export const AMBER_RHR_RISE_BPM = 4;
+export const AMBER_MIN_SLEEP_HOURS = 6;
+
 /** Multi-day rolling window used to separate genuine recovery suppression from single-day wearable noise. */
 export const MULTI_DAY_SUPPRESSION_WINDOW = 5;
 /** Minimum suppressed days in the rolling window before flagging a sustained multi-day dip. */
@@ -70,7 +82,7 @@ export function evaluateSet1RirConfirmation(activeWorkout?: WorkoutSession | nul
         actualRir,
         targetRir,
         message:
-          'Set 1 felt noticeably harder than planned — consider trimming 1 set per lift or shifting to 2–3 RIR.',
+          'Your first set felt harder than planned. You can drop 1 set per lift or stop with 2–3 reps in the tank.',
       };
     }
     return {
@@ -96,9 +108,9 @@ function isHistoricalDaySuppressed(
   if (effectiveProvider === 'fitbit' && typeof log.fitbitReadinessScore === 'number') {
     return log.fitbitReadinessScore < 30;
   }
-  const hrvDrop = log.hrvRmssd > 0 && meanHrv > 0 ? ((log.hrvRmssd - meanHrv) / meanHrv) * 100 < -15 : false;
-  const rhrRise = log.restingHr > 0 && meanRhr > 0 ? log.restingHr - meanRhr >= 4 : false;
-  const lowSleep = log.sleepHours > 0 && log.sleepHours < 6.0;
+  const hrvDrop = log.hrvRmssd > 0 && meanHrv > 0 ? ((log.hrvRmssd - meanHrv) / meanHrv) * 100 < -AMBER_HRV_DROP_PCT : false;
+  const rhrRise = log.restingHr > 0 && meanRhr > 0 ? log.restingHr - meanRhr >= AMBER_RHR_RISE_BPM : false;
+  const lowSleep = log.sleepHours > 0 && log.sleepHours < AMBER_MIN_SLEEP_HOURS;
   return hrvDrop || rhrRise || lowSleep;
 }
 
@@ -166,7 +178,7 @@ export function evaluateRecoveryTrend(params: {
     consecutiveLowDays: totalSuppressedInWindow,
     rolling7dHrvChangePct,
     recommendVolumeModulation: false,
-    set1ConfirmationCue: "Single-day dip — judge by warm-ups and Set 1 RIR before changing today's plan.",
+    set1ConfirmationCue: 'One low day: see how your warm-ups and first set feel before changing anything.',
   };
 }
 
@@ -291,9 +303,9 @@ export function calculateDailyReadiness(
 
   const zHrv = hrvVal > 0 ? (Math.log(Math.max(1, hrvVal)) - lnMeanHrv) / lnStdDevHrv : 0;
   const zRhr = rhrVal > 0 ? (rhrVal - meanRhr) / stdDevRhr : 0;
-  const sleepNorm = sleepVal > 0 ? (sleepVal - 7.5) / 1.5 : 0;
+  const sleepNorm = sleepVal > 0 ? (sleepVal - SLEEP_REFERENCE_HOURS) / SLEEP_SCALE_HOURS : 0;
 
-  const score = 0.50 * zHrv - 0.30 * zRhr + 0.20 * sleepNorm;
+  const score = READINESS_WEIGHTS.hrv * zHrv - READINESS_WEIGHTS.rhr * zRhr + READINESS_WEIGHTS.sleep * sleepNorm;
   const roundedScore = Math.round(score * 100) / 100;
   const roundedZHrv = Math.round(zHrv * 100) / 100;
   const roundedZRhr = Math.round(zRhr * 100) / 100;
@@ -304,9 +316,9 @@ export function calculateDailyReadiness(
   const rhrDeltaBpm = rhrVal > 0 ? rhrVal - meanRhr : 0;
 
   // Acute physiological strain flags (only when that metric was actually measured today):
-  const isHrvDepressed = hrvVal > 0 && hrvChangePercent < -15;
-  const isRhrElevated = rhrVal > 0 && rhrDeltaBpm >= 4;
-  const isSleepDeprived = sleepVal > 0 && sleepVal < 6.0;
+  const isHrvDepressed = hrvVal > 0 && hrvChangePercent < -AMBER_HRV_DROP_PCT;
+  const isRhrElevated = rhrVal > 0 && rhrDeltaBpm >= AMBER_RHR_RISE_BPM;
+  const isSleepDeprived = sleepVal > 0 && sleepVal < AMBER_MIN_SLEEP_HOURS;
 
   // =========================================================================
   // PIPELINE 1: WHOOP RECOVERY PIPELINE (0 - 100%)
@@ -335,7 +347,7 @@ export function calculateDailyReadiness(
         hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
         rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
         sleepHours: sleepVal,
-        reason: `Great recovery (${recScore}% - Green). Peak parasympathetic tone—ready to push for PRs and progressive overload.`,
+        reason: `Recovery is high (${recScore}%, green). A good day to push for a new best.`,
         streakProtected: false,
         provider: 'whoop',
         readinessScore: recScore,
@@ -363,7 +375,7 @@ export function calculateDailyReadiness(
         hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
         rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
         sleepHours: sleepVal,
-        reason: `Steady recovery (${recScore}% - Yellow). Standard double progression targets (1–2 RIR) apply today.`,
+        reason: `Recovery is steady (${recScore}%, yellow). Train as planned.`,
         streakProtected: false,
         provider: 'whoop',
         readinessScore: recScore,
@@ -392,8 +404,8 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         whoopLowTrend.trendStatus === 'sustained_low'
-          ? `Sustained Low Recovery (${recScore}% across ${whoopLowTrend.consecutiveLowDays} days). Your planned workout is ready—optionally trim 1 set per lift or leave 2–3 RIR today. Streak protected.`
-          : `Single-Day Recovery Dip (${recScore}%). One low morning rarely limits strength—judge by warm-ups and Set 1 RIR before adjusting today's plan. Streak protected.`,
+          ? `Recovery has been low for ${whoopLowTrend.consecutiveLowDays} days (${recScore}%). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          : `One low reading (${recScore}%). That rarely affects strength: see how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: 'whoop',
       readinessScore: recScore,
@@ -437,7 +449,7 @@ export function calculateDailyReadiness(
         hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
         rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
         sleepHours: sleepVal,
-        reason: `High Readiness (${drs} - Pixel Watch). Autonomic recovery is primed—ready for peak training volume and PR attempts.`,
+        reason: `Readiness is high (${drs}). A good day to push for a new best.`,
         streakProtected: false,
         provider: 'fitbit',
         readinessScore: drs,
@@ -473,8 +485,8 @@ export function calculateDailyReadiness(
           sleepHours: sleepVal,
           reason:
             strainTrend.trendStatus === 'sustained_low'
-              ? `Sustained Low Recovery (${triggers.join(', ')} across ${strainTrend.consecutiveLowDays} days). Your planned workout is ready—optionally trim 1 set per lift or leave 2–3 RIR today. Streak protected.`
-              : `Single-Day Readiness Dip (${triggers.join(', ')}). Judge by warm-ups and Set 1 RIR before adjusting today's plan. Streak protected.`,
+              ? `Recovery has been low for ${strainTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+              : `One low reading (${triggers.join(', ')}). See how your warm-ups feel before changing anything.`,
           streakProtected: true,
           provider: 'fitbit',
           readinessScore: drs,
@@ -501,7 +513,7 @@ export function calculateDailyReadiness(
         hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
         rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
         sleepHours: sleepVal,
-        reason: `Target Readiness (${drs} - Pixel Watch). Normal autonomic state. Standard double progression (1–2 RIR) applies today.`,
+        reason: `Readiness is normal (${drs}). Train as planned.`,
         streakProtected: false,
         provider: 'fitbit',
         readinessScore: drs,
@@ -530,8 +542,8 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         fitbitLowTrend.trendStatus === 'sustained_low'
-          ? `Sustained Low Readiness (${drs} across ${fitbitLowTrend.consecutiveLowDays} days). Your planned workout is ready—optionally trim 1 set per lift or leave 2–3 RIR today. Streak protected.`
-          : `Single-Day Readiness Dip (${drs}). Judge by warm-ups and Set 1 RIR before adjusting today's plan. Streak protected.`,
+          ? `Readiness has been low for ${fitbitLowTrend.consecutiveLowDays} days (${drs}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          : `One low reading (${drs}). See how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: 'fitbit',
       readinessScore: drs,
@@ -544,7 +556,7 @@ export function calculateDailyReadiness(
   // PIPELINE 3: HEALTH CONNECT / SECTION 2.1 STATISTICAL Z-SCORE BASELINE
   // Primed (Z >= +0.8), Normal (-0.8 < Z < +0.8), Amber Shield (Z <= -0.8 or acute drops)
   // =========================================================================
-  const isAmberShield = isHrvDepressed || isRhrElevated || isSleepDeprived || score <= -0.8;
+  const isAmberShield = isHrvDepressed || isRhrElevated || isSleepDeprived || score <= -READINESS_Z_THRESHOLD;
 
   if (isAmberShield) {
     const triggers = [];
@@ -572,8 +584,8 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         hcLowTrend.trendStatus === 'sustained_low'
-          ? `Sustained Low Recovery (${triggers.join(', ')} across ${hcLowTrend.consecutiveLowDays} days). Your planned workout is ready—optionally trim 1 set per lift or leave 2–3 RIR today. Streak protected.`
-          : `Single-Day Recovery Dip (${triggers.join(', ')}). Judge by warm-ups and Set 1 RIR before adjusting today's plan. Streak protected.`,
+          ? `Recovery has been low for ${hcLowTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          : `One low reading (${triggers.join(', ')}). See how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: effectiveProvider || undefined,
       readinessScore: Math.max(1, Math.min(100, Math.round(55 + 20 * score))),
@@ -582,7 +594,7 @@ export function calculateDailyReadiness(
     };
   }
 
-  if (score >= 0.8) {
+  if (score >= READINESS_Z_THRESHOLD) {
     const trend = evaluateRecoveryTrend({
       todayLog,
       providerHistory,
@@ -601,7 +613,7 @@ export function calculateDailyReadiness(
       hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
       rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
       sleepHours: sleepVal,
-      reason: 'Great sleep and heart rate recovery! Ready to push for new records.',
+      reason: 'Good sleep and heart rate. A good day to push for a new best.',
       streakProtected: false,
       provider: effectiveProvider || undefined,
       readinessScore: Math.max(1, Math.min(100, Math.round(55 + 20 * score))),
@@ -627,7 +639,7 @@ export function calculateDailyReadiness(
     hrvChangePercent: Math.round(hrvChangePercent * 10) / 10,
     rhrDeltaBpm: Math.round(rhrDeltaBpm * 10) / 10,
     sleepHours: todayLog.sleepHours,
-    reason: 'Your recovery is right on track. Follow your normal target weights and reps today.',
+    reason: 'Recovery is on track. Train as planned.',
     streakProtected: false,
     provider: effectiveProvider || undefined,
     readinessScore: Math.max(1, Math.min(100, Math.round(55 + 20 * score))),

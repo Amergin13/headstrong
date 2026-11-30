@@ -20,6 +20,11 @@ export interface ProgressChartWidgetDefinition {
   aliases: string[];
 }
 
+/**
+ * The Progress page's cards: one card per progress story (goals, strength, composition, training,
+ * activity and recovery), so the same story never appears twice. Older widget IDs that were merged
+ * into these cards are mapped by MERGED_PROGRESS_WIDGETS, so saved selections keep working.
+ */
 export const PROGRESS_WIDGETS: readonly ProgressWidgetDefinition[] = [
   {
     id: 'goals',
@@ -29,9 +34,43 @@ export const PROGRESS_WIDGETS: readonly ProgressWidgetDefinition[] = [
     aliases: ['goal rings', 'goal ring', 'goals summary', 'goals widget', 'goals card', 'weekly goals', 'goals', 'goal'],
   },
   {
+    id: 'strength-standards',
+    label: 'Strength',
+    description: 'Strength trend, your level on each main lift, personal bests and balance.',
+    defaultEnabled: true,
+    aliases: [
+      'strength card',
+      'strength widget',
+      'strength standards',
+      'standards radar',
+      'strength radar',
+      'standards',
+      'radar',
+      'trophy case',
+      'trophy',
+      'trophies',
+      'personal bests',
+      'personal records',
+      'prs',
+      'pbs',
+      'strength levels',
+      'strength level',
+      'lifting levels',
+      'movement levels',
+      'tiers',
+      'muscle balance',
+      'left right symmetry',
+      'left/right symmetry',
+      'imbalances',
+      'symmetry',
+      'balance',
+      'strength',
+    ],
+  },
+  {
     id: 'composition',
     label: 'Composition',
-    description: 'Weight, body fat % and lean mass progression with an AI insight.',
+    description: 'Weight, body fat %, lean mass and waist: how your body is changing.',
     defaultEnabled: true,
     aliases: [
       'body composition widget',
@@ -40,312 +79,125 @@ export const PROGRESS_WIDGETS: readonly ProgressWidgetDefinition[] = [
       'composition card',
       'body composition',
       'composition',
+      'body weight',
+      'bodyweight',
+      'scale weight',
+      'weigh-ins',
+      'weigh ins',
+      'weigh-in',
+      'weight',
+      'body measurements',
+      'measurements',
+      'measurement',
+      'tape highlights',
+      'tape measurements',
+      'waist',
+      'body fat',
+      'lean mass',
     ],
   },
   {
-    id: 'trophy-case',
-    label: 'Trophy case',
-    description: 'Your top three personal best lifts.',
-    defaultEnabled: true,
-    aliases: ['trophy case', 'trophy', 'trophies', 'personal bests', 'personal records', 'prs', 'pbs'],
-  },
-  {
-    id: 'strength-standards',
-    label: 'Strength standards',
-    description: 'Strength level radar across your main lifts.',
-    defaultEnabled: true,
-    aliases: ['strength standards', 'standards radar', 'strength radar', 'standards', 'radar'],
-  },
-  {
-    id: 'insights',
-    label: 'Training insights',
-    description: 'Recovery score, joint strain, muscle balance insights and exercise notes timeline.',
-    defaultEnabled: true,
-    aliases: ['training insights', 'insights', 'knowledge graph', 'exercise notes', 'session notes', 'joint load', 'recovery insights', 'muscle balance'],
-  },
-  {
-    id: 'lifetime-stats',
-    label: 'Lifetime stats',
-    description: 'All-time volume, reps and workouts.',
-    defaultEnabled: false,
-    aliases: ['lifetime stats', 'lifetime totals', 'all-time stats', 'all time stats', 'lifetime'],
-  },
-  {
     id: 'recent-stats',
-    label: 'Recent stats',
-    description: 'Volume, reps and workouts over the last 30 days.',
-    defaultEnabled: false,
-    aliases: ['recent stats', '30 day stats', '30-day stats', 'last 30 days', 'monthly stats', 'recent'],
+    label: 'Training totals',
+    description: 'Workouts, reps and volume over the last 30 days or all time.',
+    defaultEnabled: true,
+    aliases: [
+      'training totals',
+      'training stats',
+      'recent stats',
+      '30 day stats',
+      '30-day stats',
+      'last 30 days',
+      'monthly stats',
+      'recent',
+      'lifetime stats',
+      'lifetime totals',
+      'all-time stats',
+      'all time stats',
+      'lifetime',
+      'training insights',
+      'insights',
+      'full stretch',
+      'weekly sets',
+      'weekly hard sets',
+    ],
   },
   {
     id: 'steps',
-    label: 'Steps',
-    description: 'Today’s steps, 7-day average and daily trend.',
+    label: 'Activity & recovery',
+    description: 'Daily steps, plus Whoop recovery, strain and sleep when Whoop is connected.',
     defaultEnabled: false,
-    aliases: ['daily steps', 'step count', 'steps card', 'steps widget', 'steps'],
-  },
-  {
-    id: 'body-weight',
-    label: 'Body weight',
-    description: 'Latest weigh-in, trend line and weekly pace.',
-    defaultEnabled: false,
-    aliases: ['body weight', 'bodyweight', 'scale weight', 'weigh-ins', 'weigh ins', 'weigh-in', 'weight'],
-  },
-  {
-    id: 'measurements',
-    label: 'Measurements',
-    description: 'Waist and body tape highlights.',
-    defaultEnabled: false,
-    aliases: ['body measurements', 'measurements', 'measurement', 'tape highlights'],
-  },
-  {
-    id: 'strength-levels',
-    label: 'Strength levels',
-    description: 'Detailed strength tier and next target for each movement.',
-    defaultEnabled: false,
-    aliases: ['strength levels', 'strength level', 'lifting levels', 'movement levels', 'tiers'],
-  },
-  {
-    id: 'balance',
-    label: 'Balance',
-    description: 'Push/pull proportions and left vs right symmetry.',
-    defaultEnabled: false,
-    aliases: ['muscle balance', 'left right symmetry', 'left/right symmetry', 'imbalances', 'symmetry', 'balance'],
-  },
-  {
-    id: 'whoop-summary',
-    label: 'Whoop metrics',
-    description: 'Recovery score, day strain, workout strain, HRV and sleep from Whoop.',
-    defaultEnabled: false,
-    requiresWhoop: true,
-    aliases: ['whoop metrics', 'whoop overview', 'whoop summary', 'whoop card', 'whoop widget', 'whoop'],
+    aliases: [
+      'activity and recovery',
+      'activity & recovery',
+      'activity widget',
+      'activity card',
+      'daily steps',
+      'step count',
+      'steps card',
+      'steps widget',
+      'steps',
+      'whoop metrics',
+      'whoop overview',
+      'whoop summary',
+      'whoop card',
+      'whoop widget',
+      'whoop',
+      'hrv',
+      'day strain',
+    ],
   },
 ] as const;
 
-export const PROGRESS_CHART_WIDGETS: readonly ProgressChartWidgetDefinition[] = [
-  {
-    id: 'chart:bicep-left',
-    chartId: 'bicep-left',
-    label: 'Left bicep',
-    group: 'tape',
-    description: 'Left upper-arm circumference over time.',
-    aliases: ['left bicep', 'bicep left', 'left arm'],
-  },
-  {
-    id: 'chart:bicep-right',
-    chartId: 'bicep-right',
-    label: 'Right bicep',
-    group: 'tape',
-    description: 'Right upper-arm circumference over time.',
-    aliases: ['right bicep', 'bicep right', 'right arm'],
-  },
-  {
-    id: 'chart:waist',
-    chartId: 'waist',
-    label: 'Waist',
-    group: 'tape',
-    description: 'Waist circumference over time.',
-    aliases: ['waist measurement', 'waist size', 'waist'],
-  },
-  {
-    id: 'chart:waist-to-height',
-    chartId: 'waist-to-height',
-    label: 'Waist-to-height',
-    group: 'tape',
-    description: 'Waist-to-height health ratio over time.',
-    aliases: ['waist-to-height', 'waist to height', 'whtr'],
-  },
-  {
-    id: 'chart:chest',
-    chartId: 'chest',
-    label: 'Chest',
-    group: 'tape',
-    description: 'Chest circumference over time.',
-    aliases: ['chest measurement', 'chest size', 'chest'],
-  },
-  {
-    id: 'chart:shoulders',
-    chartId: 'shoulders',
-    label: 'Shoulder',
-    group: 'tape',
-    description: 'Shoulder width circumference over time.',
-    aliases: ['shoulder measurement', 'shoulders measurement', 'shoulder width', 'shoulders', 'shoulder'],
-  },
-  {
-    id: 'chart:neck',
-    chartId: 'neck',
-    label: 'Neck',
-    group: 'tape',
-    description: 'Neck circumference over time.',
-    aliases: ['neck measurement', 'neck size', 'neck'],
-  },
-  {
-    id: 'chart:abdomen',
-    chartId: 'abdomen',
-    label: 'Abdomen',
-    group: 'tape',
-    description: 'Navel-level abdomen circumference over time.',
-    aliases: ['abdomen measurement', 'abdomen', 'belly'],
-  },
-  {
-    id: 'chart:hips',
-    chartId: 'hips',
-    label: 'Hip',
-    group: 'tape',
-    description: 'Hip circumference over time.',
-    aliases: ['hip measurement', 'hips measurement', 'hips', 'hip'],
-  },
-  {
-    id: 'chart:thigh-left',
-    chartId: 'thigh-left',
-    label: 'Left thigh',
-    group: 'tape',
-    description: 'Left thigh circumference over time.',
-    aliases: ['left thigh', 'thigh left', 'left quad', 'left leg'],
-  },
-  {
-    id: 'chart:thigh-right',
-    chartId: 'thigh-right',
-    label: 'Right thigh',
-    group: 'tape',
-    description: 'Right thigh circumference over time.',
-    aliases: ['right thigh', 'thigh right', 'right quad', 'right leg'],
-  },
-  {
-    id: 'chart:calf-left',
-    chartId: 'calf-left',
-    label: 'Left calf',
-    group: 'tape',
-    description: 'Left calf circumference over time.',
-    aliases: ['left calf', 'calf left'],
-  },
-  {
-    id: 'chart:calf-right',
-    chartId: 'calf-right',
-    label: 'Right calf',
-    group: 'tape',
-    description: 'Right calf circumference over time.',
-    aliases: ['right calf', 'calf right'],
-  },
-  {
-    id: 'chart:bodyweight',
-    chartId: 'bodyweight',
-    label: 'Weight trend',
-    group: 'body',
-    description: '7-day average weight with daily weigh-ins.',
-    aliases: ['weight trend', 'weight chart', '7-day average weight'],
-  },
-  {
-    id: 'chart:body-fat',
-    chartId: 'body-fat',
-    label: 'Body fat %',
-    group: 'body',
-    description: 'Body fat percentage over time.',
-    aliases: ['body fat percentage', 'body fat %', 'body fat', 'bodyfat'],
-  },
-  {
-    id: 'chart:lean-mass',
-    chartId: 'lean-mass',
-    label: 'Fat free mass',
-    group: 'body',
-    description: 'Lean mass (everything but fat) over time.',
-    aliases: ['fat free mass', 'fat-free mass', 'lean mass', 'lean body mass'],
-  },
-  {
-    id: 'chart:ffmi',
-    chartId: 'ffmi',
-    label: 'Muscle for your height',
-    group: 'body',
-    description: 'Fat-free mass index (FFMI) over time.',
-    aliases: ['muscle for your height', 'ffmi'],
-  },
-  {
-    id: 'chart:skeletal-muscle-mass',
-    chartId: 'skeletal-muscle-mass',
-    label: 'Skeletal muscle mass',
-    group: 'body',
-    description: 'Skeletal muscle mass trend.',
-    aliases: ['skeletal muscle mass', 'skeletal muscle'],
-  },
-  {
-    id: 'chart:bmi',
-    chartId: 'bmi',
-    label: 'BMI',
-    group: 'body',
-    description: 'Body Mass Index trend.',
-    aliases: ['body mass index', 'bmi'],
-  },
-  {
-    id: 'chart:visceral-fat',
-    chartId: 'visceral-fat',
-    label: 'Visceral fat',
-    group: 'body',
-    description: 'Visceral fat rating trend.',
-    aliases: ['visceral fat'],
-  },
-  {
-    id: 'chart:weekly-sets',
-    chartId: 'weekly-sets',
-    label: 'Weekly hard sets',
-    group: 'training',
-    description: 'Weekly working sets completed across workouts.',
-    aliases: ['weekly hard sets', 'weekly sets'],
-  },
-  {
-    id: 'chart:whoop-recovery',
-    chartId: 'whoop-recovery',
-    label: 'Whoop recovery',
-    group: 'whoop',
-    description: 'Overnight Whoop recovery percentage over time.',
-    requiresWhoop: true,
-    aliases: ['whoop recovery score', 'whoop recovery', 'recovery score', 'recovery %'],
-  },
-  {
-    id: 'chart:whoop-strain',
-    chartId: 'whoop-strain',
-    label: 'Whoop day strain',
-    group: 'whoop',
-    description: 'Daily Whoop cardiovascular strain score (0–21) over time.',
-    requiresWhoop: true,
-    aliases: ['whoop day strain', 'whoop strain', 'day strain'],
-  },
-  {
-    id: 'chart:whoop-workout-strain',
-    chartId: 'whoop-workout-strain',
-    label: 'Whoop workout strain',
-    group: 'whoop',
-    description: 'Strain score recorded for each workout session.',
-    requiresWhoop: true,
-    aliases: ['whoop workout strain', 'workout strain', 'session strain'],
-  },
-  {
-    id: 'chart:whoop-hrv',
-    chartId: 'whoop-hrv',
-    label: 'Whoop HRV',
-    group: 'whoop',
-    description: 'Overnight heart rate variability (RMSSD) over time.',
-    requiresWhoop: true,
-    aliases: ['whoop hrv', 'heart rate variability', 'hrv rmssd', 'hrv'],
-  },
-  {
-    id: 'chart:whoop-rhr',
-    chartId: 'whoop-rhr',
-    label: 'Whoop resting HR',
-    group: 'whoop',
-    description: 'Overnight resting heart rate (bpm) over time.',
-    requiresWhoop: true,
-    aliases: ['whoop resting heart rate', 'whoop resting hr', 'whoop rhr', 'resting heart rate', 'resting hr', 'rhr'],
-  },
-  {
-    id: 'chart:whoop-sleep',
-    chartId: 'whoop-sleep',
-    label: 'Whoop sleep',
-    group: 'whoop',
-    description: 'Nightly sleep hours recorded by Whoop over time.',
-    requiresWhoop: true,
-    aliases: ['whoop sleep', 'sleep duration', 'sleep hours', 'sleep'],
-  },
-] as const;
+/** Widgets merged into the cards above (saved selections that name them show the card instead). */
+export const MERGED_PROGRESS_WIDGETS: Partial<Record<CoreProgressWidgetId, CoreProgressWidgetId>> = {
+  'trophy-case': 'strength-standards',
+  'strength-levels': 'strength-standards',
+  balance: 'strength-standards',
+  'body-weight': 'composition',
+  measurements: 'composition',
+  'lifetime-stats': 'recent-stats',
+  'whoop-summary': 'steps',
+  // Training insights (full-stretch share, notes) now opens from Training totals and Strength.
+  insights: 'recent-stats',
+};
+
+/**
+ * Individually pinned charts were sunset: each one repeated a card or a detail screen (Composition
+ * and Measurements, Training totals, the Whoop screen). Saved pins show the card that holds them.
+ */
+export const PROGRESS_CHART_WIDGETS: readonly ProgressChartWidgetDefinition[] = [] as const;
+
+/** Sunset chart pins and the card that now shows them. */
+export const SUNSET_CHART_WIDGETS: Record<string, CoreProgressWidgetId> = {
+  'chart:bicep-left': 'composition',
+  'chart:bicep-right': 'composition',
+  'chart:waist': 'composition',
+  'chart:waist-to-height': 'composition',
+  'chart:chest': 'composition',
+  'chart:shoulders': 'composition',
+  'chart:neck': 'composition',
+  'chart:abdomen': 'composition',
+  'chart:hips': 'composition',
+  'chart:thigh-left': 'composition',
+  'chart:thigh-right': 'composition',
+  'chart:calf-left': 'composition',
+  'chart:calf-right': 'composition',
+  'chart:bodyweight': 'composition',
+  'chart:body-fat': 'composition',
+  'chart:lean-mass': 'composition',
+  'chart:ffmi': 'composition',
+  'chart:skeletal-muscle-mass': 'composition',
+  'chart:bmi': 'composition',
+  'chart:visceral-fat': 'composition',
+  'chart:weekly-sets': 'recent-stats',
+  'chart:whoop-recovery': 'steps',
+  'chart:whoop-strain': 'steps',
+  'chart:whoop-workout-strain': 'steps',
+  'chart:whoop-hrv': 'steps',
+  'chart:whoop-rhr': 'steps',
+  'chart:whoop-sleep': 'steps',
+};
 
 const CHART_GROUP_ALIASES: { aliases: string[]; ids: `chart:${string}`[] }[] = [
   { aliases: ['arm measurements', 'arms measurement', 'upper arms', 'biceps', 'bicep', 'arms', 'arm'], ids: ['chart:bicep-left', 'chart:bicep-right'] },
@@ -356,6 +208,8 @@ const CHART_GROUP_ALIASES: { aliases: string[]; ids: `chart:${string}`[] }[] = [
 export const DEFAULT_PROGRESS_WIDGETS: CoreProgressWidgetId[] = PROGRESS_WIDGETS.filter((w) => w.defaultEnabled).map((w) => w.id);
 
 const VALID_CORE_IDS = new Set<CoreProgressWidgetId>(PROGRESS_WIDGETS.map((w) => w.id));
+const mergedInto = (id: ProgressWidgetId): ProgressWidgetId =>
+  MERGED_PROGRESS_WIDGETS[id as CoreProgressWidgetId] ?? SUNSET_CHART_WIDGETS[id] ?? id;
 const VALID_CHART_IDS = new Set<string>(PROGRESS_CHART_WIDGETS.map((c) => c.id));
 const CORE_MAP = new Map<CoreProgressWidgetId, ProgressWidgetDefinition>(PROGRESS_WIDGETS.map((w) => [w.id, w]));
 const CHART_MAP = new Map<string, ProgressChartWidgetDefinition>(PROGRESS_CHART_WIDGETS.map((c) => [c.id, c]));
@@ -375,7 +229,7 @@ export function parseProgressWidgetId(
 }
 
 export function isValidProgressWidgetId(id: ProgressWidgetId): boolean {
-  if (VALID_CORE_IDS.has(id as CoreProgressWidgetId)) return true;
+  if (VALID_CORE_IDS.has(mergedInto(id) as CoreProgressWidgetId)) return true;
   if (typeof id === 'string' && id.startsWith('exercise:') && id.length > 'exercise:'.length) return true;
   if (typeof id === 'string' && VALID_CHART_IDS.has(id)) return true;
   return false;
@@ -403,7 +257,8 @@ export function resolveProgressWidgets(saved?: ProgressWidgetId[]): ProgressWidg
   if (saved === undefined) return [...DEFAULT_PROGRESS_WIDGETS];
   const validUnique: ProgressWidgetId[] = [];
   const seen = new Set<ProgressWidgetId>();
-  for (const raw of saved) {
+  for (const saved_ of saved) {
+    const raw = mergedInto(saved_);
     if (!isValidProgressWidgetId(raw) || seen.has(raw)) continue;
     seen.add(raw);
     validUnique.push(raw);
@@ -437,6 +292,7 @@ export function toggleProgressWidget(
   id: ProgressWidgetId
 ): ProgressWidgetId[] | undefined {
   const current = resolveProgressWidgets(saved);
+  id = mergedInto(id);
   const exists = current.includes(id);
   const next = exists ? current.filter((w) => w !== id) : [...current, id];
   return normalizeProgressWidgets(next);
@@ -444,7 +300,7 @@ export function toggleProgressWidget(
 
 export function labelForProgressWidget(id: ProgressWidgetId, exerciseCatalog: ExerciseDefinition[] = []): string {
   const parsed = parseProgressWidgetId(id);
-  if (parsed.kind === 'core') return CORE_MAP.get(parsed.coreId)?.label ?? id;
+  if (parsed.kind === 'core') return CORE_MAP.get(mergedInto(parsed.coreId) as CoreProgressWidgetId)?.label ?? id;
   if (parsed.kind === 'chart') return CHART_MAP.get(id)?.label ?? parsed.chartId;
   return exerciseCatalog.find((e) => e.id === parsed.exerciseId)?.name ?? parsed.exerciseId;
 }
@@ -611,8 +467,8 @@ function describeCurrentWidgets(
   }
   parts.push(
     whoopConfigured
-      ? 'You can also add any exercise progression (like Bench Press), body measurement (like Left bicep, Waist or Chest), or Whoop trend chart (like Whoop recovery, Day strain or HRV).'
-      : 'You can also add any exercise progression (like Bench Press) or body measurement (like Left bicep, Right bicep, Waist or Chest).'
+      ? 'You can also pin any exercise progression (like Bench Press). Measurements live in Composition, and Whoop trends in Activity & recovery.'
+      : 'You can also pin any exercise progression (like Bench Press). Measurements live in the Composition card.'
   );
   return parts.join(' ');
 }
@@ -714,7 +570,11 @@ export function detectProgressWidgetChange(
   const mentionedAnywhere = findWidgetsInText(msg, exerciseCatalog, activeWorkout);
   if (mentionedAnywhere.length === 0) return null;
 
-  if (!whoopConfigured && hasAdd && !hasRemove && mentionedAnywhere.every(isWhoopWidgetId)) {
+  // Whoop metrics are a section of the Activity & recovery card ('steps'): asking only for Whoop
+  // without Whoop connected adds nothing.
+  const asksOnlyForWhoop =
+    /\bwhoop\b/i.test(msg) && !/\bsteps?\b|\bactivity\b/i.test(msg) && mentionedAnywhere.every((id) => isWhoopWidgetId(id) || id === 'steps');
+  if (!whoopConfigured && hasAdd && !hasRemove && (asksOnlyForWhoop || mentionedAnywhere.every(isWhoopWidgetId))) {
     return {
       changed: false,
       reply: 'Whoop widgets only appear once Whoop is connected or imported. Set up Whoop in Watch & telemetry first.',

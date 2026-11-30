@@ -102,10 +102,10 @@ export function answerShouldTrain(
       .map((m) => `${MUSCLE_FRIENDLY_NAMES[m.muscle] ?? m.muscle} ${Math.round(m.recoveryPct)}%`)
       .join(', ');
     const when = gate.readyAt ? formatReadyTime(gate.readyAt, now) : 'soon';
-    return `Yes, if today fits your schedule—your muscles in ${activeWorkout.name} are still recovering (${slowest}, full recovery ${when}), so resting or logging an active day is ideal, or you can train as planned and optionally trim 1 set per lift or leave 2–3 RIR.`;
+    return `Yes, if today fits your schedule—your muscles in ${activeWorkout.name} are still recovering (${slowest}, full recovery ${when}), so a rest or active day suits you best. You can still train: drop 1 set per lift or stop with 2–3 reps in the tank.`;
   }
   if (readinessState === 'Amber Shield') {
-    return `Yes, with an optional lighter effort. Your target muscles are ready for ${activeWorkout.name}, though systemic recovery is low today—you can train as planned or tap Trim 1 set / Shift to 2–3 RIR.`;
+    return `Yes. Your muscles are ready for ${activeWorkout.name}, but recovery is low today: train as planned, or drop 1 set per lift and stop with 2–3 reps in the tank.`;
   }
   if (readinessState === 'Primed') {
     return `Yes. Your muscles have recovered for ${activeWorkout.name} and your recovery is high, so it's a good day to push your first working sets.`;
@@ -170,6 +170,19 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
   }
   const lines = profiles.map((m) => {
     const [min, max] = m.personalizedMav;
+    if (m.plannedSets !== undefined) {
+      // On a plan, the plan's sets for the week are the target; the usual range is context.
+      const planStatus =
+        m.volumeStatus === 'not_in_plan'
+          ? 'not in your current plan'
+          : m.volumeStatus === 'lighter_week'
+          ? 'realisation (deload) week, fewer sets on purpose'
+          : m.weeklySets < m.plannedSets
+          ? `${Math.round((m.plannedSets - m.weeklySets) * 10) / 10} planned sets to go`
+          : 'on plan';
+      // Same figure as the exercise card, then the plan's own number for the week.
+      return `• ${m.displayName}: ${m.weeklySets} of ${min}–${max} hard sets this week; your plan has ${m.plannedSets} this week (${planStatus}).`;
+    }
     const status =
       m.weeklySets < min
         ? `below target, ${m.weeklySets === 0 ? `${min}` : `${Math.round((min - m.weeklySets) * 10) / 10}`} to go`
@@ -262,12 +275,12 @@ export function answerWeightChange(
     const repsUp = todayReps.some((r, i) => r > (lastReps[i] ?? 0));
     return repsUp
       ? `${ex.name}: same ${fmtExLoad(todayKg, ex)}, aiming for ${repsText(todayReps)} reps (last time ${repsText(lastReps)}). The weight goes up once every set reaches ${ex.maxReps}.`
-      : `${ex.name}: same ${fmtExLoad(todayKg, ex)} and reps as last time, so you can match them cleanly before adding more.`;
+      : `${ex.name}: same ${fmtExLoad(todayKg, ex)} and reps as last time, so match them before adding more.`;
   };
   const targets = named.length ? named : activeWorkout.exercises;
   const lines = targets.map(explain).filter((l): l is string => Boolean(l));
   if (!lines.length) return "I couldn't find a logged session to compare with yet. Once you've done an exercise, I can tell you why its weight changes.";
-  const rule = 'Weights rise once every set hits the top of the rep range with reps to spare, hold while you build reps inside the range, and drop if any set falls below the bottom of the range.';
+  const rule = 'Weights rise once every set hits the top of the rep range with reps in the tank, hold while you build reps inside the range, and drop if any set falls below the bottom of the range.';
   return `${named.length ? '' : `Here's how today's ${activeWorkout.name} compares with last time:\n`}${lines.map((l) => `• ${l}`).join('\n')}\n\n${rule}`;
 }
 
@@ -654,7 +667,7 @@ export function buildWhoopCoachingSummary(
     return 'Whoop is set up, but no synced recovery, strain or sleep readings are saved yet. Run a sync or import your Whoop CSV in Watch & telemetry.';
   }
   const suffix = snap.latestDate ? ` (latest ${snap.latestDate})` : '';
-  return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting HR and sleep to judge whether to push weights or keep 2–3 reps in reserve.`;
+  return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting heart rate and sleep to decide whether to push or hold back today.`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -666,13 +679,13 @@ function completedByTime(workouts: WorkoutSession[]): WorkoutSession[] {
   return workouts.filter((w) => w.completed).sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date));
 }
 
-/** Today's effort target in plain words, from the plan's own reps in reserve. */
+/** Today's effort target in plain words ("reps in the tank"), from the plan's own targets. */
 function effortToday(activeWorkout: WorkoutSession, readinessState: ReadinessState): string {
-  if (readinessState === 'Amber Shield') return '2–3 reps to spare (your recovery is low today)';
+  if (readinessState === 'Amber Shield') return '2–3 reps in the tank (your recovery is low today)';
   const rirs = [...new Set(activeWorkout.exercises.flatMap((e) => e.sets.filter(isWorking).map((s) => s.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
-  if (!rirs.length) return '1–2 reps to spare';
-  if (rirs.length === 1) return rirs[0] === 0 ? 'no reps to spare (all-out sets)' : `${plural(rirs[0], 'rep')} to spare`;
-  return `${rirs[0]}–${rirs[rirs.length - 1]} reps to spare, depending on the exercise`;
+  if (!rirs.length) return '1–2 reps in the tank';
+  if (rirs.length === 1) return rirs[0] === 0 ? 'nothing in the tank (all-out sets)' : `${plural(rirs[0], 'rep')} in the tank`;
+  return `${rirs[0]}–${rirs[rirs.length - 1]} reps in the tank, depending on the exercise`;
 }
 
 /**
@@ -701,8 +714,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // How hard to push: reps in reserve and failure, from today's plan.
-  if (/\b(to failure|till failure|until failure|failure|rir|reps? in reserve|reps? to spare|left in the tank|how hard (should|do) i)\b/.test(msg) && !/\be?1rm\b/.test(msg)) {
-    return `Reps in reserve (RIR) is how many more good reps you could have done when you stop a set. Today's plan asks you to stop with ${effortToday(activeWorkout, readinessState)}. Stopping just short of failure builds muscle about as well as going all the way, with much less fatigue, so you recover in time for your next workout. Going to failure on every set mostly costs you reps on the sets that follow.`;
+  if (/\b(to failure|till failure|until failure|failure|rir|reps? in reserve|reps? to spare|reps? in the tank|left in the tank|how hard (should|do) i)\b/.test(msg) && !/\be?1rm\b/.test(msg)) {
+    return `Reps in the tank (RIR, reps in reserve) are the good reps you could still do when you stop a set. Today, stop with ${effortToday(activeWorkout, readinessState)}. Stopping a rep or two early builds muscle about as well as going to failure, and you recover faster for your next workout.`;
   }
 
   // More than the plan: twice a day, every day.
@@ -759,7 +772,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   // Bad night, or feeling good.
   if (/\b(slept|sleep) (badly|bad|poorly|terribly|awful)\b|\bbad(ly)? (night|sleep)\b|\b(didn'?t|did not|hardly|barely|couldn'?t) sleep\b|\bno sleep\b|\bup all night\b/.test(msg)) {
     return readyToTrain()
-      ? `One bad night rarely spoils a workout. ${shouldTrain()} If you feel off once you start, keep the planned weight and stop each set with an extra rep or two to spare; your plan adjusts from what you log.`
+      ? `One bad night rarely spoils a workout. ${shouldTrain()} If you feel off once you start, keep the planned weight and stop each set with an extra rep or two in the tank; your plan adjusts from what you log.`
       : `${shouldTrain()} So rest is the right call after a bad night anyway.`;
   }
   if (/\bhow (much|many hours( of)?) sleep\b/.test(msg)) {
@@ -830,10 +843,10 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const whoopSummary = buildWhoopCoachingSummary(biometrics, workouts, profile);
     const tip =
       readinessState === 'Amber Shield'
-        ? ' Your recovery is low today, so keep weights steady and stop 2–3 reps short of failure, prioritizing sleep tonight.'
+        ? ' Your recovery is low today, so keep the weights steady, stop with 2–3 reps in the tank, and get to bed early tonight.'
         : readinessState === 'Primed'
-        ? ' Your recovery is high today—great window to push the top of your rep targets.'
-        : ' Consistent 7–9 hour sleep timing and keeping 1–2 reps in reserve on most sets keeps strain productive.';
+        ? ' Your recovery is high today: a good day to push for the top of your rep range.'
+        : ' Sleep 7–9 hours and stop most sets with 1–2 reps in the tank.';
     return `${whoopSummary}${tip}`;
   }
 
@@ -860,7 +873,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (/\bdeload\w*\b|\b(easy|easier|light|lighter|recovery) week\b|\bweek off\b/.test(msg)) {
     const plan = resolveActivePlan(profile);
     if (!plan.id.startsWith('starter')) return null;
-    return `Your 6-week plan doesn't need a separate easy week. It starts with fewer sets and more reps to spare, then builds up, and on a low-recovery day your weights hold and you stop each set earlier. If you feel run down for several days, take the rest you need: your next workout waits for you.`;
+    return `Week 6 of your plan is realisation, a deload: about half the sets at the same weights, leaving 3–4 reps in the tank, so fatigue clears before the next block. Weeks 1–4 are accumulation (sets and effort build) and week 5 is intensification (heavier loads, about 2 fewer reps). On a low-recovery day your weights also hold and you stop each set earlier. If you feel run down for several days, take the rest you need: your next workout waits for you.`;
   }
 
   // What an exercise trains, and how to do it.
@@ -1232,21 +1245,20 @@ export function answerExerciseBiomechanics(
   if (!named?.def) return null;
   const def = named.def;
   const meta = getExerciseBiomechanicalMeta(def);
-  const joints = meta.primaryJoints.length ? meta.primaryJoints.join(', ') : 'minimal joint isolation load';
+  const joints = meta.primaryJoints.length ? meta.primaryJoints.join(', ') : '';
   const profileDesc =
     meta.resistanceProfile === 'lengthened'
-      ? 'lengthened (heaviest in the stretched position, strong hypertrophy stimulus)'
+      ? 'hardest in the stretch, which is good for growth'
       : meta.resistanceProfile === 'shortened'
-        ? 'shortened (peak tension at full contraction)'
-        : 'mid-range (balanced tension across the rep)';
+        ? 'hardest at the squeeze'
+        : 'even through the range';
   const axial =
-    meta.axialLoadIndex >= 0.7
-      ? 'high spinal/CNS load'
-      : meta.axialLoadIndex >= 0.35
-        ? 'moderate spinal/CNS load'
-        : 'low spinal/CNS load';
-  const cue = def.biomechanicalCue || def.whyItWorks || '';
-  return `**${def.name}** primarily stresses the **${joints}** joint${meta.primaryJoints.length === 1 ? '' : 's'} with a **${profileDesc}** resistance profile and **${axial}** (${meta.isIsolation ? 'isolation' : 'compound'} movement).${cue ? ` ${cue}` : ''}`;
+    meta.axialLoadIndex >= 0.7 ? 'heavy' : meta.axialLoadIndex >= 0.35 ? 'moderate' : 'light';
+  const jointPart = joints
+    ? `works mainly through the **${joints}** joint${meta.primaryJoints.length === 1 ? '' : 's'}, is `
+    : 'is ';
+  const cue = def.whyItWorks || def.biomechanicalCue || '';
+  return `**${def.name}** ${jointPart}**${profileDesc}** and puts a **${axial}** load on your spine (${meta.isIsolation ? 'one joint' : 'several joints'} at once).${cue ? ` ${cue}` : ''}`;
 }
 
 /** Reports tonnage and Work Capacity Index (WCI) from the athlete's latest finished workout. */

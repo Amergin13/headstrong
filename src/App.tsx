@@ -772,6 +772,9 @@ export const App: React.FC = () => {
   };
 
   // Product-wide handler: Accept a suggested program adaptation immediately (persists overrides + syncs active workout)
+  // The last accepted phase-timing change, so the Program page can undo it in one tap.
+  const [phaseChangeUndo, setPhaseChangeUndo] = useState<CoachUndoSnapshot | null>(null);
+
   const handleAcceptIntervention = (intervention: CoachIntervention): void => {
     trackMetric('program.adaptation_responded', 1, {
       program_type: profile.programType,
@@ -793,6 +796,13 @@ export const App: React.FC = () => {
       const nextProfile: UserProfile = { ...profile, ...result.updatedProfilePatch };
       saveProfile(nextProfile);
       setProfile(nextProfile);
+      if (intervention.blockMove) {
+        setPhaseChangeUndo({
+          label: intervention.title,
+          previousProfile: result.previousProfileSnapshot,
+          previousWorkout: result.previousActiveWorkout,
+        });
+      }
       if (result.updatedActiveWorkout) {
         const synced = fillWeightless(result.updatedActiveWorkout);
         saveActiveWorkout(synced);
@@ -1282,10 +1292,10 @@ export const App: React.FC = () => {
         tag: 'Imported',
         message:
           planPart && addedHistoricalCount > 0
-            ? `Saved ${planPart} and imported ${addedHistoricalCount} past workouts. Day 1 is calibrated and ready.`
+            ? `Saved ${planPart} and imported ${addedHistoricalCount} past workouts. Week 1 starts from your numbers.`
             : planPart
             ? `Saved ${planPart}. Your first workout is ready.`
-            : `Imported ${addedHistoricalCount} past workouts. Day 1 weights are calibrated from your history.`,
+            : `Imported ${addedHistoricalCount} past workouts. Week 1 starts from your numbers, so there is no calibration week.`,
       });
     }
     if (!isEditingSetup) setActiveTab('train');
@@ -1427,27 +1437,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // Handler: Change Mesocycle Week (1 to 6)
-  const handleSelectMesocycleWeek = (week: number) => {
-    // On a 6-week plan the week follows the workout number, and a started session is kept.
-    if (isPlanProgram(profile.programType)) return;
-    setProfile((prev) => ({ ...prev, mesocycleWeek: week }));
-    if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
-    const currentSplit = (activeWorkout.splitDay as SplitDayType) || 'Push';
-    const recalibrated = generateSmartWorkoutSession(
-      currentSplit,
-      workouts,
-      exercises,
-      readiness.state,
-      week,
-      profile.activeLocation || 'gym',
-      profile.homeEquipment || ['bench', 'dumbbells', 'trx', 'pullup_bar'],
-      profile.goalPhase,
-      bodyweightEmaKg,
-      profile.scheduledWeekLocations
-    );
-    setActiveWorkout(prepareSession(recalibrated));
-  };
 
   // Handler: Complete the workout and advance the queue (see services/workoutCompletion.ts)
   const handleFinishWorkout = (whoopTelemetry?: WhoopWorkoutStrainSummary) => {
@@ -2079,6 +2068,17 @@ export const App: React.FC = () => {
 
         {activeTab === 'program' && (
           <ProgramTab
+            phaseChangeUndo={
+              phaseChangeUndo
+                ? {
+                    label: phaseChangeUndo.label,
+                    onUndo: () => {
+                      handleUndoAssistantAction(phaseChangeUndo);
+                      setPhaseChangeUndo(null);
+                    },
+                  }
+                : undefined
+            }
             trainingPlan={activePlan}
             profile={profile}
             workouts={workouts}
@@ -2086,11 +2086,7 @@ export const App: React.FC = () => {
             readinessState={readiness.state}
             bodyweightKg={bodyweightEmaKg}
             exerciseCatalog={exercises}
-            activeSplitDay={activeWorkout.splitDay}
             onUpdateProfile={handleUpdateProfile}
-            onSelectMesocycleWeek={handleSelectMesocycleWeek}
-            onUpdateGoalPhase={handleUpdateGoalPhase}
-            onLaunchSplitDay={(sp) => handleSwitchSplitDay(sp, true)}
             onLaunchWorkoutNumber={handleLaunchWorkoutNumber}
             onUpdateProgram={handleUpdateProgram}
             onImportProgram={handleImportSpreadsheetProgram}
@@ -2104,11 +2100,6 @@ export const App: React.FC = () => {
             onDeletePastWorkout={handleDeletePastWorkout}
             activities={activities}
             onLogActivity={() => setLogActivityOpen(true)}
-            onOpenOnboarding={() => {
-              setOnboardingInitialStep(ONBOARDING_LOCATION_STEP);
-              setOnboardingOpen(true);
-            }}
-            activeWorkoutName={activeWorkout.name}
             activeProgramWorkoutNumber={activeWorkout.programWorkoutNumber}
             onBackToWorkout={() => {
               setActiveTab('train');

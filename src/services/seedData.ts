@@ -21,7 +21,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-horizontal-push',
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym'],
-    whyItWorks: 'Primary horizontal chest press for maximum mechanical tension across the mid and lower chest.',
+    whyItWorks: 'The main chest press: lets you lift heavy to build the middle and lower chest.',
     defaultRepRange: [8, 12],
   },
   {
@@ -36,7 +36,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Matches horizontal pressing with a deeper chest stretch at the bottom and natural shoulder path.',
+    whyItWorks: 'Works the chest like a bench press, with a deeper stretch at the bottom and a natural path for your shoulders.',
     defaultRepRange: [8, 12],
   },
   {
@@ -51,7 +51,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Direct home/gym substitute for Barbell Bench Press using a bench and dumbbells with a full chest stretch.',
+    whyItWorks: 'A home or gym swap for the barbell bench press: a bench and dumbbells give a full chest stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -65,7 +65,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-horizontal-push',
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym'],
-    whyItWorks: 'Keeps continuous tension on the chest from full stretch to peak squeeze with low shoulder strain.',
+    whyItWorks: 'Keeps the chest working from the full stretch to the squeeze, with little strain on your shoulders.',
     defaultRepRange: [10, 14],
   },
   {
@@ -80,7 +80,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Uses TRX suspension instability and deep hands-apart stretch to match dumbbell chest pressing at home.',
+    whyItWorks: 'The wobbly straps and wide hands give a deep chest stretch, like dumbbell pressing, at home.',
     defaultRepRange: [10, 15],
   },
   {
@@ -95,7 +95,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Elevating your feet and pausing 2 seconds in the bottom stretch loads ~75% of bodyweight on your chest anywhere.',
+    whyItWorks: 'Feet up and a 2-second pause at the bottom put about 75% of your bodyweight on your chest, anywhere.',
     defaultRepRange: [12, 20],
   },
   {
@@ -110,7 +110,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Foundational bodyweight horizontal chest press with full scapular protraction and core tension anywhere.',
+    whyItWorks: 'The basic bodyweight chest press: reach your shoulder blades forward at the top and keep your core tight.',
     defaultRepRange: [12, 20],
   },
   {
@@ -125,7 +125,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Wider hand width increases horizontal adduction demand and peak pectoral stretch without weights.',
+    whyItWorks: 'Wider hands give your chest a bigger stretch and more work, without weights.',
     defaultRepRange: [10, 18],
   },
 
@@ -143,7 +143,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-push',
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['gym'],
-    whyItWorks: 'Foundational standing vertical press for total shoulder and upper-chest strength.',
+    whyItWorks: 'The main standing press for strong shoulders and upper chest.',
     defaultRepRange: [6, 10],
   },
   {
@@ -158,7 +158,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Replicates the overhead press with dumbbells, allowing a comfortable neutral or slight-angle wrist grip.',
+    whyItWorks: 'The overhead press with dumbbells, so your wrists can sit in a comfortable grip.',
     defaultRepRange: [8, 12],
   },
   {
@@ -173,7 +173,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Hips-high pike angle turns a bodyweight push-up into a true vertical overhead shoulder press when travelling.',
+    whyItWorks: 'Hips high turns a push-up into a real overhead shoulder press when you travel.',
     defaultRepRange: [8, 15],
   },
   {
@@ -188,7 +188,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Shifts vertical pressing load onto the anterior deltoids and serratus using pure bodyweight mechanics.',
+    whyItWorks: 'Moves the work onto the front of your shoulders with just your bodyweight.',
     defaultRepRange: [10, 16],
   },
 
@@ -200,13 +200,13 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Barbell Bent-Over Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'barbell',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['gym'],
-    whyItWorks: 'Heavy horizontal row targeting mid-back thickness, lats, and spinal stabilizers.',
+    whyItWorks: 'A heavy row for a thicker middle back and lats, with your core holding you steady.',
     defaultRepRange: [8, 12],
   },
   {
@@ -214,13 +214,13 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Seated Cable Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'cable',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['gym'],
-    whyItWorks: 'Matches horizontal rowing with zero lower-back fatigue and a full shoulder-blade stretch.',
+    whyItWorks: 'Works the back like a bent-over row with no strain on your lower back and a full stretch between the shoulder blades.',
     defaultRepRange: [10, 15],
   },
   {
@@ -228,14 +228,14 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Chest-Supported Dumbbell Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'dumbbell',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Bracing your chest on an incline bench lets you row heavy dumbbells at home with zero lower-back strain.',
+    whyItWorks: 'Lying chest-down on an incline bench lets you row heavy dumbbells at home with no strain on your lower back.',
     defaultRepRange: [8, 12],
   },
   {
@@ -243,14 +243,14 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'TRX Inverted Back Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'bodyweight',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'True horizontal pulling vector using TRX straps or a low bar—walk your feet forward to increase resistance.',
+    whyItWorks: 'A row on straps or a low bar: walk your feet forward to make it harder.',
     defaultRepRange: [10, 15],
   },
   {
@@ -258,14 +258,14 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Bar / Table Inverted Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'bodyweight',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Horizontal bodyweight row under a sturdy low bar or table edge to keep mid-back strength progressing on the road.',
+    whyItWorks: 'A bodyweight row under a sturdy low bar or table, to keep your back getting stronger on the road.',
     defaultRepRange: [10, 16],
   },
   {
@@ -280,7 +280,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Gripping a sturdy doorframe or towel wrapped around a post provides intense mid-back rowing tension in hotel rooms.',
+    whyItWorks: 'Pulling against a sturdy doorframe or a towel around a post works your middle back hard in a hotel room.',
     defaultRepRange: [12, 18],
   },
 
@@ -300,7 +300,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Gold-standard vertical pull for upper-back width and full-stretch lat loading.',
+    whyItWorks: 'The classic pull for a wider upper back, stretching the lats fully at the bottom.',
     defaultRepRange: [6, 10],
   },
   {
@@ -314,7 +314,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-pull',
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym'],
-    whyItWorks: 'Same overhead vertical pulling path as pull-ups with adjustable cable weight increments.',
+    whyItWorks: 'Pulls down along the same path as a pull-up, with small, adjustable weight steps.',
     defaultRepRange: [8, 12],
   },
   {
@@ -329,7 +329,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Full-hang bodyweight vertical pull on your home pull-up bar with a 2-second lowering phase.',
+    whyItWorks: 'A full-hang pull-up on your home bar, lowering for 2 seconds.',
     defaultRepRange: [8, 14],
   },
   {
@@ -344,7 +344,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-pull',
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym'],
-    whyItWorks: 'Counterweight-assisted chin-ups build full-range vertical pulling strength; progression reduces assistance weight down toward unassisted bodyweight reps.',
+    whyItWorks: 'The counterweight helps you through full chin-ups; as you get stronger the help goes down until you can do them alone.',
     defaultRepRange: [6, 10],
   },
   {
@@ -359,7 +359,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Trains overhead shoulder extension and deep lat stretch using a bench and dumbbell when no pull-up bar is handy.',
+    whyItWorks: 'Stretches the lats deeply overhead with just a bench and a dumbbell when there\'s no pull-up bar.',
     defaultRepRange: [10, 14],
   },
   {
@@ -374,7 +374,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Press forearms into the floor and slide your torso forward/back to mimic an overhead lat pulldown anywhere.',
+    whyItWorks: 'Press your forearms into the floor and slide your body to copy a lat pulldown, anywhere.',
     defaultRepRange: [12, 18],
   },
   {
@@ -389,7 +389,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Uses overhead towel leverage or sturdy doorframe anchor for vertical lat abduction and peak squeeze with zero gear.',
+    whyItWorks: 'A towel overhead or a sturdy doorframe lets you pull down and squeeze the lats with no gear.',
     defaultRepRange: [10, 16],
   },
 
@@ -407,7 +407,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-squat',
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym'],
-    whyItWorks: 'Primary knee-dominant compound lift for quad and glute development.',
+    whyItWorks: 'The main squat for building quads and glutes.',
     defaultRepRange: [6, 10],
   },
   {
@@ -421,7 +421,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-squat',
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym'],
-    whyItWorks: 'High quad tension through full knee flexion while unloading your lower back.',
+    whyItWorks: 'Works the quads hard through a deep knee bend while sparing your lower back.',
     defaultRepRange: [10, 15],
   },
   {
@@ -436,7 +436,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Rear-foot-elevated split squat with dumbbells—delivers barbell-level quad and glute stimulus at home.',
+    whyItWorks: 'A split squat with your back foot raised: works your quads and glutes as hard as a barbell, at home.',
     defaultRepRange: [8, 12],
   },
   {
@@ -451,7 +451,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Elevating your heels lets you squat upright with deep knee bend to target the quads with a dumbbell.',
+    whyItWorks: 'Raising your heels lets you squat upright and deep to work the quads with a dumbbell.',
     defaultRepRange: [10, 15],
   },
   {
@@ -466,7 +466,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Puts 100% of bodyweight onto one leg at a time while using TRX straps for balance through full squat depth.',
+    whyItWorks: 'Puts all your bodyweight on one leg at a time, with straps for balance through a full squat.',
     defaultRepRange: [8, 12],
   },
   {
@@ -481,7 +481,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Single-leg split squat with a 3-second lowering phase and bottom pause for high quad stimulus without weights.',
+    whyItWorks: 'Lowering for 3 seconds and pausing at the bottom works your quads hard without weights.',
     defaultRepRange: [12, 18],
   },
   {
@@ -496,7 +496,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Bouncing up halfway, sinking back into the hole, and standing doubles time under tension for quad hypertrophy without weights.',
+    whyItWorks: 'Coming up halfway, sinking back down, then standing keeps your quads working twice as long, so they grow without weights.',
     defaultRepRange: [15, 25],
   },
 
@@ -514,7 +514,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-hinge',
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym'],
-    whyItWorks: 'Total posterior chain power builder for hamstrings, glutes, and back.',
+    whyItWorks: 'Builds the whole back of your body: hamstrings, glutes and back.',
     defaultRepRange: [5, 8],
   },
   {
@@ -529,7 +529,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-hinge',
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym'],
-    whyItWorks: 'Maximizes loaded hamstring stretch via pure hip hinge without resting the bar on the floor.',
+    whyItWorks: 'Bending at the hips without resting the bar on the floor gives the hamstrings their biggest loaded stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -545,7 +545,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Direct home/gym equivalent to Barbell RDL—push hips far back with dumbbells grazing your shins.',
+    whyItWorks: 'The dumbbell version of the Romanian deadlift: push your hips far back with the dumbbells close to your shins.',
     defaultRepRange: [8, 12],
   },
   {
@@ -561,7 +561,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Hinging on one leg doubles the hamstring and glute load per leg—ideal when travelling or lifting light.',
+    whyItWorks: 'Bending at the hips on one leg puts twice the load on each hamstring and glute, ideal when travelling or lifting light.',
     defaultRepRange: [10, 15],
   },
   {
@@ -576,7 +576,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Hands behind head with a flat back and deep hip hinge loads the hamstrings in a deep stretch position with zero gear.',
+    whyItWorks: 'Hands behind your head, back flat and a deep hip bend stretch the hamstrings hard with no gear.',
     defaultRepRange: [15, 25],
   },
 
@@ -594,7 +594,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Direct side-shoulder isolation for shoulder width with zero lower-back fatigue.',
+    whyItWorks: 'Works the side shoulders on their own for wider shoulders, with no strain on your lower back.',
     defaultRepRange: [12, 20],
   },
   {
@@ -607,7 +607,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-sidedelts',
     movementFamilyLabel: 'Side Shoulder Isolation',
     environments: ['gym'],
-    whyItWorks: 'Loads the side shoulder right from the bottom stretch across the hip.',
+    whyItWorks: 'Works the side shoulder from the very bottom of the stretch, across your hip.',
     defaultRepRange: [12, 20],
   },
   {
@@ -621,7 +621,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Suspension Y-Fly directly targets the lateral and upper deltoids using bodyweight leverage.',
+    whyItWorks: 'A Y-shaped raise on straps works your side and upper shoulders with your bodyweight.',
     defaultRepRange: [12, 20],
   },
   {
@@ -635,7 +635,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     environments: ['travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Rotates the supporting shoulder against bodyweight in a side plank to isolate the side delts without weights.',
+    whyItWorks: 'Raising your top arm in a side plank works your side shoulders without weights.',
     defaultRepRange: [12, 20],
   },
   {
@@ -649,7 +649,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Lying face down and abducting arms outward creates high mechanical tension on the lateral delts with zero equipment.',
+    whyItWorks: 'Lying face down and raising your arms out to the sides works your side shoulders hard with no equipment.',
     defaultRepRange: [15, 25],
   },
 
@@ -667,7 +667,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-reardelts',
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['gym'],
-    whyItWorks: 'High-elbow horizontal abduction and external rotation for rear delts and posture.',
+    whyItWorks: 'Pulling high to your face works your rear shoulders and helps your posture.',
     defaultRepRange: [12, 20],
   },
   {
@@ -682,7 +682,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Sweeps the arms out wide with dumbbells to isolate the rear shoulders at home or the gym.',
+    whyItWorks: 'Sweeping the dumbbells out wide works your rear shoulders at home or the gym.',
     defaultRepRange: [12, 20],
   },
   {
@@ -697,7 +697,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Identical high-elbow path to the Cable Face Pull using TRX suspension straps.',
+    whyItWorks: 'The same high-elbow pull as the cable face pull, on straps.',
     defaultRepRange: [12, 20],
   },
   {
@@ -712,7 +712,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Lying face-down and lifting elbows into a W-shape with a 2-second top hold isolates rear delts anywhere.',
+    whyItWorks: 'Lying face down and lifting your elbows into a W, with a 2-second hold at the top, works your rear shoulders anywhere.',
     defaultRepRange: [15, 22],
   },
   {
@@ -727,7 +727,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Prone floor reverse flyes with 2-second peak scapular squeezes isolate the rear delts perfectly anywhere.',
+    whyItWorks: 'Lying face down and lifting your arms out wide, squeezing for 2 seconds, works your rear shoulders anywhere.',
     defaultRepRange: [15, 25],
   },
 
@@ -744,7 +744,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-triceps',
     movementFamilyLabel: 'Triceps Extension',
     environments: ['gym'],
-    whyItWorks: 'Isolates elbow extension for lateral and medial tricep heads with low elbow strain.',
+    whyItWorks: 'Straightens the elbow against the cable to work the triceps with little elbow strain.',
     defaultRepRange: [10, 15],
   },
   {
@@ -758,7 +758,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Places the long head of the triceps in a deep overhead stretch for superior arm growth at home or gym.',
+    whyItWorks: 'Overhead, the longest part of your triceps gets a deep stretch, which helps your arms grow, at home or the gym.',
     defaultRepRange: [10, 15],
   },
   {
@@ -772,7 +772,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Bodyweight skullcrusher on TRX straps—keep elbows high and extend smoothly.',
+    whyItWorks: 'A bodyweight skull crusher on straps: keep your elbows high and straighten your arms smoothly.',
     defaultRepRange: [10, 15],
   },
   {
@@ -786,7 +786,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Close-hand position maximizes elbow flexion/extension to isolate the triceps without equipment.',
+    whyItWorks: 'Hands close together make your triceps do most of the work, with no equipment.',
     defaultRepRange: [10, 18],
   },
   {
@@ -801,7 +801,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Leaning hands against a wall, hotel desk, or bed frame and bending only at the elbows isolates the triceps under stretch.',
+    whyItWorks: 'Leaning on a wall, desk or bed frame and bending only at the elbows works your triceps in a stretch.',
     defaultRepRange: [12, 20],
   },
 
@@ -819,7 +819,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Arms hang behind the torso for a full bottom bicep stretch on an incline bench or standing.',
+    whyItWorks: 'Your arms hang behind your body, giving the biceps a full stretch at the bottom.',
     defaultRepRange: [10, 14],
   },
   {
@@ -832,7 +832,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-biceps',
     movementFamilyLabel: 'Biceps Curl',
     environments: ['gym'],
-    whyItWorks: 'Continuous cable tension from full behind-the-back stretch to top squeeze.',
+    whyItWorks: 'The cable keeps your biceps working from the full stretch behind you to the top squeeze.',
     defaultRepRange: [10, 15],
   },
   {
@@ -846,7 +846,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Keep elbows pinned high in front of you and curl your forehead toward the TRX handles.',
+    whyItWorks: 'Keep your elbows high in front of you and curl your forehead toward the handles.',
     defaultRepRange: [10, 15],
   },
   {
@@ -860,7 +860,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Supinated underhand grip focuses mechanical load directly onto the biceps when travelling.',
+    whyItWorks: 'An underhand grip puts the work straight onto your biceps when you travel.',
     defaultRepRange: [8, 15],
   },
   {
@@ -875,7 +875,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Using doorframe grip angle with underhand elbow flexion produces maximum peak bicep tension without weights.',
+    whyItWorks: 'Curling underhand against a doorframe works your biceps hard without weights.',
     defaultRepRange: [12, 18],
   },
 
@@ -892,7 +892,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-hamstrings',
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['gym'],
-    whyItWorks: 'Trains hamstring knee-flexion from a lengthened seated hip position.',
+    whyItWorks: 'Sitting puts your hamstrings on a stretch, so each curl works them through a long range.',
     defaultRepRange: [10, 15],
   },
   {
@@ -906,7 +906,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Heels in TRX cradles—bridge hips up and curl heels in for intense knee-flexion hamstring work at home.',
+    whyItWorks: 'Heels in the straps: lift your hips and curl your heels in to work the hamstrings hard at home.',
     defaultRepRange: [10, 15],
   },
   {
@@ -920,7 +920,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Slide your heels out and curl them back under a glute bridge to train hamstring knee flexion anywhere.',
+    whyItWorks: 'Slide your heels out and curl them back in under a glute bridge to work the hamstrings anywhere.',
     defaultRepRange: [10, 15],
   },
   {
@@ -935,7 +935,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Walking feet forward from a glute bridge isolates hamstring knee flexion at long muscle lengths with zero equipment.',
+    whyItWorks: 'Walking your feet out from a glute bridge works the hamstrings in a long stretch with no equipment.',
     defaultRepRange: [10, 16],
   },
 
@@ -952,7 +952,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-calves',
     movementFamilyLabel: 'Calf Raise',
     environments: ['gym'],
-    whyItWorks: 'Straight-knee ankle plantarflexion with a 2-second bottom stretch for full calf development.',
+    whyItWorks: 'Straight-knee calf raises with a 2-second stretch at the bottom build the whole calf.',
     defaultRepRange: [10, 15],
   },
   {
@@ -965,7 +965,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-calves',
     movementFamilyLabel: 'Calf Raise',
     environments: ['gym'],
-    whyItWorks: 'Targets the lower calf (soleus) with a deep paused stretch at the bottom.',
+    whyItWorks: 'Works the lower calf with a deep, paused stretch at the bottom.',
     defaultRepRange: [12, 20],
   },
   {
@@ -979,7 +979,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Calf Raise',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Standing on one foot on a step with a dumbbell gives a deep bottom stretch identical to a gym machine.',
+    whyItWorks: 'One foot on a step with a dumbbell gives the same deep stretch as a gym machine.',
     defaultRepRange: [10, 15],
   },
   {
@@ -993,7 +993,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Calf Raise',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Full single-leg bodyweight load with a 2-second pause in the deep heel stretch on any step.',
+    whyItWorks: 'Your full bodyweight on one leg, with a 2-second pause in the deep heel stretch, on any step.',
     defaultRepRange: [12, 20],
   },
   {
@@ -1008,7 +1008,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Calf Raise',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'A 3-second descent and 2-second stretch on a hotel step forces full soleus/gastrocnemius recruitment without weights.',
+    whyItWorks: 'Lowering for 3 seconds and holding the stretch for 2 on a step works the whole calf without weights.',
     defaultRepRange: [15, 25],
   },
 
@@ -1025,7 +1025,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-core',
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym'],
-    whyItWorks: 'Loaded spinal flexion to directly build the abs with progressive cable weight.',
+    whyItWorks: 'Crunching against the cable builds your abs, and you can keep adding weight.',
     defaultRepRange: [12, 20],
   },
   {
@@ -1039,7 +1039,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Curl your pelvis up toward your ribs from a full hang on your pull-up bar to target the lower and mid abs.',
+    whyItWorks: 'From a full hang on your bar, curl your hips up toward your ribs to work your lower and middle abs.',
     defaultRepRange: [10, 16],
   },
   {
@@ -1053,7 +1053,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Feet in TRX straps—pike hips high while flexing your abs hard against suspension resistance.',
+    whyItWorks: 'Feet in the straps: lift your hips high and squeeze your abs hard against the straps.',
     defaultRepRange: [12, 18],
   },
   {
@@ -1067,7 +1067,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Full-stretch ab flexion with lower back pressed into the floor—zero equipment needed.',
+    whyItWorks: 'A full-stretch crunch with your lower back pressed into the floor, no equipment needed.',
     defaultRepRange: [15, 22],
   },
   {
@@ -1082,7 +1082,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Maintains posterior pelvic tilt and deep transverse abdominis bracing with zero equipment anywhere.',
+    whyItWorks: 'Holding your lower back flat and your core braced trains deep core strength anywhere, with no equipment.',
     defaultRepRange: [15, 25],
   },
   {
@@ -1097,7 +1097,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Suspended gymnastic rings demand extreme pectoral stability and core engagement through a deep active stretch.',
+    whyItWorks: 'Rings move freely, so your chest and core work hard to keep you steady through a deep stretch.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1113,7 +1113,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Pull / Lat Pulldown',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Neutral hammer grip aligns shoulder biomechanics while activating the lats, brachialis, and biceps.',
+    whyItWorks: 'A palms-facing grip is easy on the shoulders and works the lats and the front of your upper arms.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1127,7 +1127,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-horizontal-push',
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym'],
-    whyItWorks: 'Flared-elbow clavicular press maximizing horizontal adduction and upper pectoral stretch.',
+    whyItWorks: 'Pressing with elbows wide works the upper chest through a big stretch.',
     defaultRepRange: [10, 12],
   },
   {
@@ -1135,13 +1135,13 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Reverse-grip bent-over row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'barbell',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Row',
     environments: ['gym'],
-    whyItWorks: 'Supinated grip draws elbows tight to torso, targeting lower lats with strong biceps synergist recruitment.',
+    whyItWorks: 'An underhand grip keeps your elbows close, working the lower lats with help from the biceps.',
     defaultRepRange: [10, 12],
   },
   {
@@ -1156,7 +1156,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Curved surface allows spinal extension past neutral for a full abdominal stretch under progressive load.',
+    whyItWorks: 'The curved ball lets your back arch past straight for a full stretch on your abs, and you can add weight.',
     defaultRepRange: [12, 20],
   },
   {
@@ -1171,7 +1171,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Deltoid Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Seated position eliminates leg drive and hip momentum, isolating the lateral deltoid heads completely.',
+    whyItWorks: 'Sitting stops your legs and hips helping, so the side shoulders do all the work.',
     defaultRepRange: [12, 16],
   },
   {
@@ -1185,7 +1185,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-push',
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['gym'],
-    whyItWorks: 'Positions upper arms in extreme abduction, placing direct mechanical tension across medial and posterior delts.',
+    whyItWorks: 'Holding your upper arms wide works your side and rear shoulders directly.',
     defaultRepRange: [10, 12],
   },
   {
@@ -1200,7 +1200,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Deltoid Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Independent dumbbell path allows natural wrist alignment while pulling high for medial delt recruitment.',
+    whyItWorks: 'Dumbbells let your wrists move naturally as you pull high to work the side shoulders.',
     defaultRepRange: [12, 15],
   },
   {
@@ -1215,7 +1215,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Preacher pad prevents shoulder flexion while neutral hammer grip overloads the brachialis and brachioradialis.',
+    whyItWorks: 'The pad keeps your upper arm still while the thumbs-up grip works the muscles that thicken your upper arm and forearm.',
     defaultRepRange: [10, 14],
   },
   {
@@ -1231,7 +1231,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Isolation / Extension',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench'],
-    whyItWorks: 'Bodyweight pressing vector producing high mechanical tension on all three triceps heads.',
+    whyItWorks: 'A bodyweight press that works all three parts of your triceps hard.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1246,7 +1246,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Isolation',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Shoulder hyperextension stretches the long head of the biceps for stretch-mediated hypertrophy.',
+    whyItWorks: 'Your arm behind your body stretches the biceps, and working a muscle in the stretch helps it grow.',
     defaultRepRange: [10, 12],
   },
   {
@@ -1260,7 +1260,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-triceps',
     movementFamilyLabel: 'Triceps Isolation / Extension',
     environments: ['gym'],
-    whyItWorks: 'Places triceps long head under deep passive stretch at shoulder flexion with constant cable resistance.',
+    whyItWorks: 'Overhead, the cable keeps the longest part of your triceps working in a deep stretch.',
     defaultRepRange: [12, 16],
   },
   {
@@ -1276,7 +1276,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-core',
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym', 'home'],
-    whyItWorks: 'Elevating feet on an unstable gym ball challenges anti-extension and deep transverse abdominal stabilizers.',
+    whyItWorks: 'Feet on a wobbly ball makes your core work hard to stop your back from sagging.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1293,7 +1293,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Loaded Carries & Conditioning',
     category: 'Conditioning & Carries',
     environments: ['gym', 'home', 'travel'],
-    whyItWorks: 'Maximal effort intervals stimulate cardiovascular VO2 and high metabolic output while preserving leg musculature.',
+    whyItWorks: 'All-out intervals build your fitness quickly without wearing down your leg muscles.',
     defaultRepRange: [1, 1],
   },
 
@@ -1312,7 +1312,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Pinching a single dumbbell between your arches mimics a prone lying leg curl with zero machine required.',
+    whyItWorks: 'Holding a dumbbell between your feet copies a lying leg curl, with no machine.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1328,7 +1328,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Unilateral loading doubles mechanical tension on the working hamstring and glute medius using modest dumbbell weights.',
+    whyItWorks: 'Working one leg at a time puts the full weight on that hamstring and the side of your glute, so light dumbbells are enough.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1343,7 +1343,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Anchored prone or seated band curls provide direct knee-flexion tension on the hamstrings anywhere.',
+    whyItWorks: 'A band anchored low gives your hamstrings direct curling work, anywhere.',
     defaultRepRange: [12, 20],
   },
   {
@@ -1357,7 +1357,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-hamstrings',
     movementFamilyLabel: 'Hamstring Leg Curl',
     environments: ['gym', 'home'],
-    whyItWorks: 'Eccentric-overloaded knee flexion produces unmatched lengthening tension on the biceps femoris with bodyweight alone.',
+    whyItWorks: 'Lowering yourself slowly works your hamstrings very hard with just your bodyweight.',
     defaultRepRange: [5, 8],
   },
   {
@@ -1371,7 +1371,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-hinge',
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym'],
-    whyItWorks: 'Maximizes horizontal hip-extension torque at peak glute shortening with minimal lumbar axial fatigue.',
+    whyItWorks: 'Pushing your hips up with the bar works the glutes hardest at the top, with little load on your lower back.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1386,7 +1386,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Resting a heavy dumbbell across your hips delivers high peak glute tension with just a bench at home.',
+    whyItWorks: 'A heavy dumbbell across your hips works your glutes hard with just a bench at home.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1401,7 +1401,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Isolates hip extension on one leg to challenge glutes and hamstrings cleanly without any equipment.',
+    whyItWorks: 'Lifting your hips on one leg works your glutes and hamstrings with no equipment.',
     defaultRepRange: [12, 16],
   },
   {
@@ -1415,7 +1415,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-quads',
     movementFamilyLabel: 'Quad Knee Extension',
     environments: ['gym'],
-    whyItWorks: 'Isolates all four quad heads—especially rectus femoris—to failure with zero systemic or lower-back fatigue.',
+    whyItWorks: 'Works all four parts of the quads, and you can push close to your limit without tiring your back.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1430,7 +1430,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Front-racked dumbbells keep your torso upright for deeper knee flexion and quad stimulus than floor deadlifts.',
+    whyItWorks: 'Holding dumbbells at your shoulders keeps you upright, so you bend your knees deeper and work your quads more than a floor deadlift.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1445,7 +1445,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Single-leg stretch under dumbbell load stimulates high quad and glute hypertrophy at lighter weights.',
+    whyItWorks: 'Working one leg deep in the stretch builds your quads and glutes with lighter dumbbells.',
     defaultRepRange: [10, 14],
   },
   {
@@ -1460,7 +1460,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Deep step-ups match the knee-flexion stimulus of squat patterns with friendly joint alignment at home.',
+    whyItWorks: 'Deep step-ups work your legs like a squat and are easy on the joints, at home.',
     defaultRepRange: [10, 12],
   },
   {
@@ -1475,7 +1475,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Quad Knee Extension',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Lengthens the rectus femoris and quads through deep knee flexion under bodyweight leverage.',
+    whyItWorks: 'Bending your knees deeply with your body as the weight stretches and works the front of your thighs.',
     defaultRepRange: [8, 15],
   },
   {
@@ -1490,7 +1490,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Pressing heavy dumbbells from the floor protects the anterior shoulder when you have dumbbells without a bench.',
+    whyItWorks: 'Pressing dumbbells from the floor is easier on the front of your shoulders when you have no bench.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1506,7 +1506,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Loads the pectorals at long muscle lengths across horizontal adduction with very low triceps fatigue.',
+    whyItWorks: 'Works the chest in a deep stretch with very little tiring of your triceps.',
     defaultRepRange: [10, 15],
   },
   {
@@ -1521,7 +1521,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Chest Fly & Adduction',
     planeAngle: 'flat',
     environments: ['gym'],
-    whyItWorks: 'Maintains constant horizontal adduction tension through both the deep stretch and full peak contraction.',
+    whyItWorks: 'Keeps your chest working from the deep stretch right through to the full squeeze.',
     defaultRepRange: [12, 16],
   },
   {
@@ -1536,7 +1536,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-horizontal-push',
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym'],
-    whyItWorks: 'Full-bodyweight closed-chain dip plus external plate load creates massive lower-chest and triceps tension.',
+    whyItWorks: 'Dips with added weight work your lower chest and triceps very hard.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1551,7 +1551,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Bracing one hand on a bench stabilizes the spine and unlocks heavier lat and mid-back overload per arm.',
+    whyItWorks: 'Bracing one hand on a bench keeps your back steady so you can row heavier with each arm.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1566,7 +1566,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Anchored overhead band pulldowns let you drive elbows down to ribs for vertical lat tension anywhere.',
+    whyItWorks: 'A band anchored overhead lets you pull your elbows down to your ribs to work the lats, anywhere.',
     defaultRepRange: [12, 18],
   },
   {
@@ -1581,7 +1581,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Back Row',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Looping a resistance band around your feet trains horizontal scapular retraction and rhomboids at home.',
+    whyItWorks: 'Rowing a band looped around your feet works the middle of your back at home.',
     defaultRepRange: [12, 20],
   },
   {
@@ -1595,7 +1595,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-lats',
     movementFamilyLabel: 'Lat Pullover & Straight-Arm Pulldown',
     environments: ['gym'],
-    whyItWorks: 'Isolates shoulder extension so the lats are taken cleanly near failure before the biceps fatigue.',
+    whyItWorks: 'Straight arms keep the work on the lats, so they tire before your biceps do.',
     defaultRepRange: [12, 16],
   },
   {
@@ -1609,7 +1609,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-pull',
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym'],
-    whyItWorks: 'Neutral palms align humerus with the iliac fibers of the lats for comfortable heavy pulling.',
+    whyItWorks: 'Palms facing each other keeps your arms in line with the lats for comfortable heavy pulling.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1624,7 +1624,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Overhead Shoulder Press',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Rotating through a longer arc recruits anterior and medial deltoid heads while keeping shoulders comfortable.',
+    whyItWorks: 'Turning the dumbbells through a longer arc works the front and side shoulders and stays comfortable.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1639,7 +1639,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Direct horizontal shoulder abduction trains rear delts and lower traps with zero lower-back stress.',
+    whyItWorks: 'Pulling your arms out wide works your rear shoulders and upper back with no strain on your lower back.',
     defaultRepRange: [15, 25],
   },
   {
@@ -1654,7 +1654,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Lowering dumbbells past the temples stretches the triceps long head safely with independent wrists.',
+    whyItWorks: 'Lowering the dumbbells past your temples safely stretches the longest part of your triceps.',
     defaultRepRange: [10, 14],
   },
   {
@@ -1669,7 +1669,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Neutral grip shifts tension strongly onto the brachialis and brachioradialis for overall upper-arm thickness.',
+    whyItWorks: 'A thumbs-up grip works the muscles that thicken your upper arm and forearm.',
     defaultRepRange: [10, 14],
   },
   {
@@ -1683,7 +1683,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-biceps',
     movementFamilyLabel: 'Biceps Curl',
     environments: ['gym'],
-    whyItWorks: 'Cambered grips unload wrist torque while letting you progressively overload heavy elbow flexion.',
+    whyItWorks: 'The angled bar is easier on your wrists while you keep adding weight to your curls.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1700,7 +1700,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Isometric spinal anti-extension builds deep abdominal bracing without spinal flexion fatigue.',
+    whyItWorks: 'Holding a plank builds deep core strength without tiring your back.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1717,7 +1717,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Lateral core anti-flexion strengthens the obliques and quadratus lumborum for heavy squat and hinge bracing.',
+    whyItWorks: 'Holding a side plank strengthens the sides of your core for steadier heavy squats and deadlifts.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1734,7 +1734,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Vertical Lats Pull',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Passive and active dead hangs build forearm grip endurance, scapular depression strength, and shoulder decompression.',
+    whyItWorks: 'Hanging from a bar builds grip, pulls your shoulders down and back, and gives your shoulders a gentle stretch.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1751,7 +1751,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Quad Knee Extension',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Sustained 90-degree isometric knee flexion builds quad tendon tolerance and muscular endurance with zero equipment.',
+    whyItWorks: 'Holding a 90-degree wall sit builds quad endurance and tougher knee tendons with no equipment.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1769,7 +1769,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Conditioning & Carries',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Loaded carries challenge grip, upper back, traps, and three-dimensional core bracing under heavy walking gait.',
+    whyItWorks: 'Carrying heavy weights works your grip, upper back, traps and core as you walk.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1787,7 +1787,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Conditioning & Carries',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Unilateral loaded carry forces high lateral oblique activation to resist side-bending per side.',
+    whyItWorks: 'Carrying a weight in one hand makes the sides of your core work hard to keep you upright.',
     defaultRepRange: [1, 1],
   },
   {
@@ -1801,7 +1801,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-horizontal-push',
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['gym'],
-    whyItWorks: 'Guided horizontal pressing path isolates the chest safely; pulley and cam ratios vary by machine so calibrate effort on Set 1.',
+    whyItWorks: 'The machine guides the press so your chest works safely; machines differ, so judge the weight by how your first set feels.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1816,7 +1816,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Hands elevated on a bench or sturdy edge reduces bodyweight load (~45% BW) so higher-rep chest sets stay crisp.',
+    whyItWorks: 'Hands raised on a bench takes off some bodyweight (about 45%), so higher-rep chest sets stay clean.',
     defaultRepRange: [10, 18],
   },
 
@@ -1837,7 +1837,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'incline',
     aliases: ['Incline BB Bench', 'Incline Bench Press (Barbell)'],
     environments: ['gym'],
-    whyItWorks: 'Targets the clavicular upper-chest fibers through a 30–45 degree incline with heavy bilateral overload.',
+    whyItWorks: 'A 30–45 degree incline works the upper chest with heavy weight.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1854,7 +1854,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['CGBP', 'Close Grip Bench Press'],
     environments: ['gym'],
-    whyItWorks: 'Shoulder-width grip tucks the elbows to shift mechanical torque onto all three triceps heads and upper chest.',
+    whyItWorks: 'Hands shoulder-width apart keeps your elbows in, putting more work on your triceps and upper chest.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1871,7 +1871,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'decline',
     aliases: ['Decline Bench Press (Barbell)'],
     environments: ['gym'],
-    whyItWorks: 'Decline torso path aligns humeral adduction directly with the costal lower-pec fibers.',
+    whyItWorks: 'A decline angle works the lower chest.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1888,7 +1888,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['Feet-Up Bench Press', 'Larsen Press'],
     environments: ['gym'],
-    whyItWorks: 'Extending legs off the floor removes lower-body leg drive so 100% of pressing force comes from the pecs and triceps.',
+    whyItWorks: 'Legs off the floor stop your legs helping, so all the push comes from your chest and triceps.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1905,7 +1905,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['Spoto Press'],
     environments: ['gym'],
-    whyItWorks: 'Pausing 2 cm above the sternum eliminates chest bounce and builds raw bottom-end pressing reversal strength.',
+    whyItWorks: 'Pausing just above your chest removes the bounce and builds strength off the bottom.',
     defaultRepRange: [5, 8],
   },
   {
@@ -1923,7 +1923,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['Football Bar Bench Press', 'Multi-Grip Bar Bench'],
     environments: ['gym'],
-    whyItWorks: 'Neutral parallel handles reduce anterior shoulder shear while preserving barbell pressing overload.',
+    whyItWorks: 'Palms-facing handles are easier on the front of your shoulders while still letting you press heavy.',
     defaultRepRange: [6, 10],
   },
   {
@@ -1941,7 +1941,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['Bench Press (Smith Machine)'],
     environments: ['gym'],
-    whyItWorks: 'Fixed vertical rails remove bar-path stabilization so the pectorals can be pushed safely close to failure.',
+    whyItWorks: 'The fixed bar path means you don\'t balance the bar, so you can push your chest safely close to your limit.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1959,7 +1959,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'incline',
     aliases: ['Incline Bench Press (Smith Machine)'],
     environments: ['gym'],
-    whyItWorks: 'High external stability on a 30-degree bench lets you focus output cleanly onto the clavicular upper chest.',
+    whyItWorks: 'A steady 30-degree bench lets you put your effort into the upper chest.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1976,7 +1976,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'incline',
     aliases: ['Hammer Strength Incline Press', 'Iso-Lateral Incline Press'],
     environments: ['gym'],
-    whyItWorks: 'Converging lever arms match natural humeral adduction from deep upper-chest stretch to full lockout.',
+    whyItWorks: 'The machine arms come together like your arms do, from a deep upper-chest stretch to a full lockout.',
     defaultRepRange: [8, 12],
   },
   {
@@ -1993,7 +1993,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'decline',
     aliases: ['Hammer Strength Decline Press'],
     environments: ['gym'],
-    whyItWorks: 'Converging downward press loads the costal lower chest with high stability and zero spotter needed.',
+    whyItWorks: 'Pressing down and inward works the lower chest, steady and with no spotter needed.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2011,7 +2011,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['1-Arm DB Bench Press', 'Unilateral DB Bench'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Unilateral pressing exposes left-to-right pressing asymmetries while challenging anti-rotation core stability.',
+    whyItWorks: 'Pressing one arm at a time shows if one side is weaker and makes your core resist twisting.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2030,7 +2030,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['KB Floor Press'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Offset kettlebell center of mass stacks wrists neutrally while floor contact protects the anterior shoulder.',
+    whyItWorks: 'The kettlebell\'s shape keeps your wrists straight, and the floor protects the front of your shoulders.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2048,7 +2048,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Incline Chest Fly (Dumbbell)'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Isolates upper-chest horizontal adduction with peak torque in the lengthened stretched position.',
+    whyItWorks: 'Works the upper chest on its own, hardest when the chest is stretched.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2065,7 +2065,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     aliases: ['Butterfly Machine', 'Machine Chest Fly'],
     environments: ['gym'],
-    whyItWorks: 'Cam-profiled adduction keeps uniform resistance from deep pectoral stretch right into full midline squeeze.',
+    whyItWorks: 'The machine keeps the resistance even, from a deep chest stretch to a full squeeze in the middle.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2082,7 +2082,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'incline',
     aliases: ['Incline Cable Fly', 'Upward Cable Crossover'],
     environments: ['gym'],
-    whyItWorks: 'Upward cable path aligns directly with clavicular upper-chest fibers under continuous cable tension.',
+    whyItWorks: 'Raising the cables upward works the upper chest, and the cable keeps it working all the way.',
     defaultRepRange: [12, 16],
   },
   {
@@ -2099,7 +2099,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'decline',
     aliases: ['Cable Crossover', 'Decline Cable Fly'],
     environments: ['gym'],
-    whyItWorks: 'Downward adduction arc targets the costal lower-chest fibers through full cross-body contraction.',
+    whyItWorks: 'Bringing the cables down and across works the lower chest through a full squeeze.',
     defaultRepRange: [12, 16],
   },
   {
@@ -2117,7 +2117,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Anchored band horizontal press adds accommodating lockout resistance anywhere.',
+    whyItWorks: 'A band press gets harder as you straighten your arms, anywhere.',
     defaultRepRange: [12, 20],
   },
   {
@@ -2135,7 +2135,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Isolates pectoral adduction at home or on the road without bench or cable towers.',
+    whyItWorks: 'Works the chest on its own at home or on the road, with no bench or cables.',
     defaultRepRange: [15, 22],
   },
   {
@@ -2153,7 +2153,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Suspended adduction fly loads the pectorals heavily in the stretched position using bodyweight leverage.',
+    whyItWorks: 'A fly on straps works the chest hard in the stretch, using your bodyweight.',
     defaultRepRange: [8, 14],
   },
   {
@@ -2172,7 +2172,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'decline',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Free-moving rings demand intense shoulder stabilization and pectoral recruitment from bottom stretch to support.',
+    whyItWorks: 'Free-moving rings make your shoulders and chest work hard from the bottom stretch to the top.',
     defaultRepRange: [6, 12],
   },
   {
@@ -2190,7 +2190,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'decline',
     aliases: ['Assisted Dip Machine'],
     environments: ['gym'],
-    whyItWorks: 'Counterweight platform lets you train deep controlled dips while progressing steadily toward full bodyweight.',
+    whyItWorks: 'The counterweight helps you do deep, controlled dips while you build up to your full bodyweight.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2207,7 +2207,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'flat',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Shifting torso weight onto one pressing arm increases unilateral chest tension without external weights.',
+    whyItWorks: 'Shifting your weight onto one pressing arm works that side of the chest harder without weights.',
     defaultRepRange: [8, 14],
   },
   {
@@ -2225,7 +2225,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Clap Push-Up', 'Explosive Push-Up'],
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Ballistic upper-body concentric drive trains fast-twitch pressing rate of force development.',
+    whyItWorks: 'Explosive pressing trains you to push fast and powerfully.',
     defaultRepRange: [5, 8],
   },
 
@@ -2247,7 +2247,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Standing DB Press', 'Standing Military Press (Dumbbell)'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Standing overhead dumbbell path challenges trunk bracing while allowing natural scapular-plane shoulder motion.',
+    whyItWorks: 'Pressing dumbbells standing makes your core brace and lets your shoulders move naturally.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2264,7 +2264,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     aliases: ['Seated Military Press'],
     environments: ['gym'],
-    whyItWorks: 'Back support removes lower-back sway so heavy vertical pressing tension goes straight into the delts and triceps.',
+    whyItWorks: 'The back support stops you swaying, so heavy presses go straight into your shoulders and triceps.',
     defaultRepRange: [6, 10],
   },
   {
@@ -2281,7 +2281,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     aliases: ['Z Press'],
     environments: ['gym'],
-    whyItWorks: 'Sitting flat on the floor with legs extended eliminates hip drive and enforces strict thoracic and core posture.',
+    whyItWorks: 'Sitting on the floor with your legs out stops your hips helping and makes you sit up tall.',
     defaultRepRange: [6, 10],
   },
   {
@@ -2298,7 +2298,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     aliases: ['Pin-Loaded Shoulder Press', 'Iso-Lateral Shoulder Press'],
     environments: ['gym'],
-    whyItWorks: 'High external stability lets you drive anterior and medial delts close to failure with low systemic fatigue.',
+    whyItWorks: 'The machine holds you steady, so you can push your front and side shoulders hard without getting worn out.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2315,7 +2315,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Smith Machine',
     planeAngle: 'overhead',
     environments: ['gym'],
-    whyItWorks: 'Guided vertical track stabilizes heavy seated shoulder pressing when targeting pure deltoid hypertrophy.',
+    whyItWorks: 'The guided bar keeps heavy shoulder presses steady, so the work goes into your shoulders.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2333,7 +2333,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'incline',
     aliases: ['Landmine Press', 'Angled Barbell Press'],
     environments: ['gym'],
-    whyItWorks: '55-degree upward arc encourages clean scapular upward rotation for athletes who dislike strict overhead angles.',
+    whyItWorks: 'Pressing up and slightly forward suits lifters who find straight overhead pressing uncomfortable.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2350,7 +2350,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Landmine',
     planeAngle: 'incline',
     environments: ['gym'],
-    whyItWorks: 'Half-kneeling pelvis position locks down lumbar extension while building shoulder-friendly pressing strength.',
+    whyItWorks: 'Kneeling on one knee stops your lower back arching while you build shoulder-friendly pressing strength.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2369,7 +2369,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['KB Strict Press', '1-Arm KB Press'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Rack-to-overhead kettlebell groove naturally externally rotates the humerus at lockout with strong core bracing.',
+    whyItWorks: 'Pressing a kettlebell overhead from your shoulder keeps your arm in a comfortable position, with a braced core.',
     defaultRepRange: [6, 10],
   },
   {
@@ -2388,7 +2388,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['2-KB Clean and Press'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Re-cleaning each rep reloads hip power and scapular positioning for dense full-body overhead strength.',
+    whyItWorks: 'Bringing the weight to your shoulders before each press builds full-body strength overhead.',
     defaultRepRange: [5, 8],
   },
   {
@@ -2406,7 +2406,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Balancing the inverted bell forces maximal grip irradiation and rotator-cuff co-contraction at light loads.',
+    whyItWorks: 'Balancing the bell upside down makes your grip and shoulder muscles work hard with a light weight.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2424,7 +2424,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['HSPU', 'Strict Handstand Push-Up'],
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Inverted closed-chain bodyweight vertical press loading ~85% of body mass onto the delts and triceps.',
+    whyItWorks: 'Upside down against a wall, you press about 85% of your bodyweight with your shoulders and triceps.',
     defaultRepRange: [5, 10],
   },
   {
@@ -2441,7 +2441,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Builds overhead scapular elevation endurance and trunk stiffness with zero equipment.',
+    whyItWorks: 'Builds endurance for reaching overhead and a stiff, steady core, with no equipment.',
     defaultRepRange: [8, 12],
   },
 
@@ -2461,7 +2461,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Pendlay Row', 'Strict Barbell Row'],
     environments: ['gym'],
-    whyItWorks: 'Resetting each rep on the floor with a parallel torso builds explosive concentric upper-back power.',
+    whyItWorks: 'Starting each rep from the floor with your back flat builds explosive upper-back strength.',
     defaultRepRange: [5, 8],
   },
   {
@@ -2478,7 +2478,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Landmine',
     aliases: ['T-Bar Row'],
     environments: ['gym'],
-    whyItWorks: 'Neutral V-handle arc allows heavy mid-back and lat loading with natural elbow path.',
+    whyItWorks: 'The V-handle lets you row heavy for your middle back and lats with a natural elbow path.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2494,7 +2494,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Supported T-Bar Row', 'Chest-Supported Machine Row'],
     environments: ['gym'],
-    whyItWorks: 'Chest pad eliminates lumbar fatigue completely so rhomboids, traps, and lats work to true muscular limit.',
+    whyItWorks: 'The chest pad takes your lower back out of it, so your upper back and lats can work to their limit.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2510,7 +2510,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Seal Row', 'Bench Pull'],
     environments: ['gym'],
-    whyItWorks: 'Lying prone on an elevated bench removes all hip momentum and spinal load for pure horizontal pulling.',
+    whyItWorks: 'Lying face down on a raised bench stops your hips and back helping, so it\'s all pulling.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2527,7 +2527,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Landmine',
     aliases: ['Meadows Row'],
     environments: ['gym'],
-    whyItWorks: 'Perpendicular landmine stance creates a deep scapular stretch and strong upper-back thickness per side.',
+    whyItWorks: 'Standing side-on to a landmine gives a deep stretch between the shoulder blades and a thicker upper back, one side at a time.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2544,7 +2544,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Helms Row'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Bracing sternum on the edge of a bench lets arms hang vertically for maximal protraction stretch.',
+    whyItWorks: 'Resting your chest on the end of a bench lets your arms hang straight down for a big stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2561,7 +2561,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Kroc Row'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'High-rep heavy unilateral rowing builds dense lats, upper-back thickness, and crushing grip endurance.',
+    whyItWorks: 'Heavy, high-rep rows one arm at a time build thick lats, upper back and strong grip.',
     defaultRepRange: [12, 20],
   },
   {
@@ -2569,7 +2569,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Double Kettlebell Gorilla Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Core', 'Biceps'],
+    secondaryMuscles: ['Core', 'Biceps', 'Rear Delts'],
     equipment: 'dumbbell',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
@@ -2579,7 +2579,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Kettlebell Gorilla Row'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Pressing the non-working kettlebell into the floor stabilizes the trunk while the rowing arm pulls hard.',
+    whyItWorks: 'Pressing one kettlebell into the floor keeps you steady while the other arm rows hard.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2587,14 +2587,14 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     name: 'Single-Arm Seated Cable Row',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
+    secondaryMuscles: ['Biceps', 'Rear Delts'],
     equipment: 'cable',
     isIsolation: false,
     movementFamily: 'vector-pillar-horizontal-pull',
     movementFamilyLabel: 'Horizontal Back Row',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Unilateral cable handle allows mild thoracic reach into full lat stretch and clean iliac lat drive.',
+    whyItWorks: 'A single handle lets you reach forward into a full lat stretch and pull straight back.',
     defaultRepRange: [10, 14],
   },
   {
@@ -2609,7 +2609,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Back Row',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Flaring elbows ~45–60 degrees with a wide bar emphasizes rhomboids, mid-traps, and teres major.',
+    whyItWorks: 'Elbows out with a wide bar puts more work on the middle and upper back.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2625,7 +2625,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Hammer Strength High Row'],
     environments: ['gym'],
-    whyItWorks: 'Angled high-to-low lever path bridges vertical and horizontal pulling with full chest-pad support.',
+    whyItWorks: 'The angled machine is between a pulldown and a row, with your chest supported.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2642,7 +2642,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Rings',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Rotating rings freely from pronated stretch to neutral/supinated finish spares the elbows and wrists.',
+    whyItWorks: 'Rings turn freely as you pull, which is kinder to your elbows and wrists.',
     defaultRepRange: [10, 16],
   },
   {
@@ -2657,7 +2657,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Back Row',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Heavy scapular elevation directly overloads the upper trapezius fibers.',
+    whyItWorks: 'Shrugging heavy weight works your upper traps directly.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2673,7 +2673,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     implementLabel: 'Trap Bar',
     environments: ['gym'],
-    whyItWorks: 'Side handles align directly with upper-trap fiber orientation without bar-to-thigh friction.',
+    whyItWorks: 'Side handles line up with your traps and don\'t rub against your thighs.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2689,7 +2689,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Neutral dumbbells at your sides allow slight upward-and-inward shrugging for full upper-trap contraction.',
+    whyItWorks: 'Dumbbells at your sides let you shrug slightly up and in for a full squeeze of the traps.',
     defaultRepRange: [12, 16],
   },
   {
@@ -2705,7 +2705,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Pure incline scapular retraction and protraction isolates the mid-traps and rhomboids.',
+    whyItWorks: 'Squeezing and spreading your shoulder blades on an incline works the middle of your back.',
     defaultRepRange: [12, 18],
   },
 
@@ -2727,7 +2727,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Overhand Pull-Up', 'Strict Pull-Up'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Overhand shoulder adduction builds upper-lat width and teres major strength from a full hang.',
+    whyItWorks: 'An overhand pull-up from a full hang builds a wider upper back.',
     defaultRepRange: [6, 12],
   },
   {
@@ -2744,7 +2744,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Gymnastics & Bodyweight',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Parallel neutral handles keep elbows tracking in the sagittal plane with minimal elbow tendon irritation.',
+    whyItWorks: 'Palms-facing handles keep your elbows in line and are easy on the elbow tendons.',
     defaultRepRange: [6, 12],
   },
   {
@@ -2762,7 +2762,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Rings',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['trx'],
-    whyItWorks: 'Free-rotating rings allow natural forearm supination as you pull from dead hang to chest.',
+    whyItWorks: 'Rings let your forearms turn naturally as you pull from a dead hang to your chest.',
     defaultRepRange: [6, 12],
   },
   {
@@ -2778,7 +2778,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Reverse-Grip Lat Pulldown'],
     environments: ['gym'],
-    whyItWorks: 'Shoulder-width supinated grip maximizes sagittal shoulder extension and lower-lat stretch.',
+    whyItWorks: 'A shoulder-width underhand grip gives the lower lats a full stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2794,7 +2794,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Iliac Lat Pulldown'],
     environments: ['gym'],
-    whyItWorks: 'Kneeling unilateral setup lines cable resistance directly along the iliac lat fibers on each side.',
+    whyItWorks: 'Kneeling and pulling with one arm lines the cable up with the lat on each side.',
     defaultRepRange: [10, 14],
   },
   {
@@ -2810,7 +2810,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Hammer Strength Front Pulldown'],
     environments: ['gym'],
-    whyItWorks: 'Independent diverging-to-converging arms deliver heavy bilateral or unilateral vertical lat overload.',
+    whyItWorks: 'The machine arms move separately, so you can pull heavy with both arms or one.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2826,7 +2826,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Cable Lat Prayer'],
     environments: ['gym'],
-    whyItWorks: 'Hinging slightly forward with a rope increases overhead shoulder-flexion ROM for a deep lat stretch.',
+    whyItWorks: 'Leaning forward slightly with a rope lets your arms reach further overhead for a deep lat stretch.',
     defaultRepRange: [12, 16],
   },
   {
@@ -2842,7 +2842,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Nautilus Pullover'],
     environments: ['gym'],
-    whyItWorks: 'Elbow pads drive pure humeral extension across a 180-degree arc without grip or biceps limitation.',
+    whyItWorks: 'Pads on your elbows let your lats pull through a big arc, without your grip or biceps giving out first.',
     defaultRepRange: [10, 15],
   },
   {
@@ -2859,7 +2859,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Resistance Bands',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'High-anchored band isolates straight-arm lat extension when training at home or travelling.',
+    whyItWorks: 'A band anchored high works your lats with straight arms at home or when travelling.',
     defaultRepRange: [15, 22],
   },
 
@@ -2879,7 +2879,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Front Squat (Barbell)'],
     environments: ['gym'],
-    whyItWorks: 'Anterior bar placement keeps torso upright, maximizing knee-extension moment arm and thoracic strength.',
+    whyItWorks: 'The bar in front keeps you upright, so your quads and upper back work hard.',
     defaultRepRange: [5, 8],
   },
   {
@@ -2894,7 +2894,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Rear-delt shelf shortens spinal moment arm to recruit strong hip and knee extension together.',
+    whyItWorks: 'A low bar on your back shortens the lever, so your hips and knees work hard together.',
     defaultRepRange: [4, 8],
   },
   {
@@ -2910,7 +2910,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Pause Squat'],
     environments: ['gym'],
-    whyItWorks: 'A 2-second motionless pause in deep knee flexion eliminates stretch reflex and builds lengthened quad power.',
+    whyItWorks: 'A 2-second pause at the bottom removes the bounce, building quad strength in the deepest position.',
     defaultRepRange: [5, 8],
   },
   {
@@ -2927,7 +2927,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Safety Squat Bar',
     aliases: ['SSB Squat', 'Yoke Bar Squat'],
     environments: ['gym'],
-    whyItWorks: 'Padded front handles remove shoulder external-rotation stress while cambered sleeves load quads and upper back.',
+    whyItWorks: 'Front handles are easier on your shoulders, and the curved bar works your quads and upper back.',
     defaultRepRange: [6, 10],
   },
   {
@@ -2942,7 +2942,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Consistent depth benchmark and brief static-to-dynamic hip-and-knee drive reduces patellar shear.',
+    whyItWorks: 'The box gives you the same depth every rep and a moment\'s pause before you stand, which is easier on your knees.',
     defaultRepRange: [5, 8],
   },
   {
@@ -2957,7 +2957,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Crook-of-elbow front carry builds immense anterior core, upper-back, and deep-squat strength.',
+    whyItWorks: 'Holding the bar in the crook of your elbows builds a strong core, upper back and deep squat.',
     defaultRepRange: [6, 10],
   },
   {
@@ -2973,7 +2973,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Linear Hack Squat', 'Sled Hack Squat'],
     environments: ['gym'],
-    whyItWorks: 'Back pad locks pelvis in place for maximal knee flexion and lengthened quad tension with low spinal fatigue.',
+    whyItWorks: 'The back pad holds your hips still so you can squat deep and work your quads with little load on your spine.',
     defaultRepRange: [8, 12],
   },
   {
@@ -2988,7 +2988,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Arcing pendulum arm drops resistance slightly in the hole while keeping maximal quad stretch and stability.',
+    whyItWorks: 'The swinging arm is a little easier at the bottom while keeping a big, steady quad stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3003,7 +3003,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Attaching load directly to the hips delivers heavy squat training with zero axial spinal compression.',
+    whyItWorks: 'The weight hangs from your hips, so you squat heavy with no load on your spine.',
     defaultRepRange: [8, 14],
   },
   {
@@ -3019,7 +3019,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     implementLabel: 'Smith Machine',
     environments: ['gym'],
-    whyItWorks: 'Placing feet slightly forward under guided rails lets you sink upright into deep quad-focused knee flexion.',
+    whyItWorks: 'Feet slightly forward on the guided bar let you sit upright into a deep, quad-focused squat.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3034,7 +3034,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Eliminates bilateral leg asymmetries while keeping pelvis supported against the sled pad.',
+    whyItWorks: 'Pressing one leg at a time evens out a stronger and weaker side, with your hips supported.',
     defaultRepRange: [10, 14],
   },
   {
@@ -3049,7 +3049,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Stepping backward keeps shin deceleration smooth while overloading unilateral quad and glute strength.',
+    whyItWorks: 'Stepping backward is gentler on your knees while working each quad and glute hard.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3064,7 +3064,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Dynamic forward stride challenges frontal-plane hip stability and unilateral leg hypertrophy.',
+    whyItWorks: 'Stepping forward tests your balance and builds each leg on its own.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3080,7 +3080,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Standing on a low plate or step increases bottom hip-and-knee flexion stretch for glutes and quads.',
+    whyItWorks: 'Standing on a low plate or step lets you sink deeper for more stretch in your glutes and quads.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3098,7 +3098,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['KB Goblet Squat'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Holding a kettlebell by the horns counterbalances your hips for upright, full-depth squatting.',
+    whyItWorks: 'Holding a kettlebell by the horns balances you so you can squat upright and deep.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3116,7 +3116,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['2-KB Front Squat', 'Rack Kettlebell Squat'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Dual front-racked kettlebells demand fierce anterior core and thoracic bracing alongside deep quad tension.',
+    whyItWorks: 'Two kettlebells at your shoulders make your core and upper back work hard as your quads do.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3132,7 +3132,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Wide externally rotated stance targets quads, glutes, and hip adductors using a single heavy dumbbell.',
+    whyItWorks: 'A wide, toes-out stance works your quads, glutes and inner thighs with one heavy dumbbell.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3149,7 +3149,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Lateral Squat'],
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Frontal-plane single-leg squat simultaneously strengthens the working quad and mobilizes the contralateral adductor.',
+    whyItWorks: 'A side squat on one leg strengthens that leg and stretches the inner thigh of the other.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3165,7 +3165,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Gymnastics & Bodyweight',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Keeping hips extended while knees travel forward stretches rectus femoris intensely across both joints.',
+    whyItWorks: 'Keeping your hips straight while your knees move forward gives the front of your thighs a big stretch.',
     defaultRepRange: [8, 15],
   },
   {
@@ -3182,7 +3182,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Resistance Bands',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Heavy band behind the knees keeps shins vertical to load quads and patellar tendons comfortably.',
+    whyItWorks: 'A band behind your knees keeps your shins upright to work your quads and knee tendons comfortably.',
     defaultRepRange: [12, 20],
   },
   {
@@ -3199,7 +3199,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Petersen Step-Up'],
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Controlled heel-touch step-downs build terminal knee-extension control and VMO tendon resilience.',
+    whyItWorks: 'Slow step-downs to a heel touch build control and tougher knees.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3214,7 +3214,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Quad Knee Extension',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Isolates each quadriceps independently to eliminate post-injury or dominant-leg strength gaps.',
+    whyItWorks: 'Working one leg at a time evens out a weaker leg, for example after an injury.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3229,7 +3229,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Calf Raise',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Extended-knee sled angle loads the biarticular gastrocnemius in a deep stretch with zero shoulder/spinal compression.',
+    whyItWorks: 'Straight knees on the sled stretch your calves deeply, with no load on your shoulders or spine.',
     defaultRepRange: [10, 16],
   },
   {
@@ -3244,7 +3244,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Calf Raise',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Hinged-hip, straight-knee geometry pre-stretches the posterior chain and gastrocnemius for high calf hypertrophy.',
+    whyItWorks: 'Bending at the hips with straight knees stretches your calves first, which helps them grow.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3260,7 +3260,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Strengthens ankle dorsiflexors along the front shin to protect knees and ankles during running and jumping.',
+    whyItWorks: 'Strengthens the muscle at the front of your shin to protect your knees and ankles when you run and jump.',
     defaultRepRange: [15, 25],
   },
 
@@ -3281,7 +3281,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Trap Bar',
     aliases: ['Hex Bar Deadlift', 'High-Handle Trap Bar Deadlift'],
     environments: ['gym'],
-    whyItWorks: 'Stepping inside the hex frame aligns the load with your center of mass, cutting lumbar shear while building total-body force.',
+    whyItWorks: 'Standing inside the hex bar keeps the weight close, so it\'s easier on your lower back while building whole-body strength.',
     defaultRepRange: [5, 8],
   },
   {
@@ -3297,7 +3297,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Sumo Deadlift (Barbell)'],
     environments: ['gym'],
-    whyItWorks: 'Wide externally rotated stance keeps the torso upright, reducing spinal torque and increasing glute and adductor drive.',
+    whyItWorks: 'A wide, toes-out stance keeps you upright, which is easier on your back and works your glutes and inner thighs harder.',
     defaultRepRange: [4, 8],
   },
   {
@@ -3312,7 +3312,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Standing on a 3–5 cm platform increases starting knee and hip flexion to build explosive pull-off-the-floor strength.',
+    whyItWorks: 'Standing on a 3–5 cm platform makes you start lower, building strength off the floor.',
     defaultRepRange: [4, 6],
   },
   {
@@ -3328,7 +3328,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Block Pull', 'Rack Deadlift'],
     environments: ['gym'],
-    whyItWorks: 'Elevated mid-shin or below-knee start overloads upper-back erectors, traps, and hip lockout.',
+    whyItWorks: 'Starting from a raised bar works your upper back, traps and the top of the lift.',
     defaultRepRange: [5, 8],
   },
   {
@@ -3345,7 +3345,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Good Morning (Barbell)'],
     environments: ['gym'],
-    whyItWorks: 'Long spinal lever arm loads the hamstrings, glutes, and spinal erectors intensely at modest absolute bar weights.',
+    whyItWorks: 'Leaning forward with the bar on your back works your hamstrings, glutes and lower back hard with a modest weight.',
     defaultRepRange: [6, 10],
   },
   {
@@ -3360,7 +3360,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Hinging torso between abducted knees on a bench strengthens hip adductors and lumbar erectors.',
+    whyItWorks: 'Leaning forward between wide knees on a bench strengthens your inner thighs and lower back.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3377,7 +3377,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Hyperextension', '45° Back Extension'],
     environments: ['gym'],
-    whyItWorks: 'Hinging purely around the hip pad loads glutes and hamstrings smoothly from lengthened stretch to lockout.',
+    whyItWorks: 'Bending at the hips over the pad works your glutes and hamstrings from a deep stretch all the way up.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3394,7 +3394,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Glute-Ham Raise', 'GHR'],
     environments: ['gym'],
-    whyItWorks: 'Trains simultaneous hip extension and knee flexion across both joints of the biarticular hamstrings.',
+    whyItWorks: 'Straightening your hips while bending your knees works the hamstrings at both ends.',
     defaultRepRange: [6, 12],
   },
   {
@@ -3410,7 +3410,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Reverse Hyper'],
     environments: ['gym'],
-    whyItWorks: 'Swinging pendulum decompresses the lumbar spine at the bottom while contracting glutes and erectors at the top.',
+    whyItWorks: 'The swinging arm takes load off your lower back at the bottom and squeezes your glutes and back at the top.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3426,7 +3426,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Glute Drive', 'Nautilus Glute Drive'],
     environments: ['gym'],
-    whyItWorks: 'Padded lap belt eliminates barbell setup friction while delivering high shortened-position glute tension.',
+    whyItWorks: 'A padded belt means no barbell to set up, and your glutes work hardest at the top.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3442,7 +3442,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     implementLabel: 'Smith Machine',
     environments: ['gym'],
-    whyItWorks: 'Guided vertical bar path removes lateral balancing so you can hold crisp 1-second glute lockouts.',
+    whyItWorks: 'The guided bar means no balancing, so you can hold a clean 1-second squeeze at the top.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3458,7 +3458,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Unilateral bench bridge with a dumbbell on the working hip builds symmetrical glute max and medius strength.',
+    whyItWorks: 'A one-leg bridge on a bench with a dumbbell on your hip builds even glute strength on both sides.',
     defaultRepRange: [10, 14],
   },
   {
@@ -3473,7 +3473,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Horizontal low-pulley resistance vector pulls the hips back into a deep hinge with low spinal compression.',
+    whyItWorks: 'A low cable pulls your hips back into a deep hip bend, with little load on your spine.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3492,7 +3492,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['KB RDL'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Compact kettlebell handles hang directly between or beside the shins for a clean hip-hinge stretch.',
+    whyItWorks: 'Kettlebell handles sit right by your shins for a clean hip bend and stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3510,7 +3510,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['B-Stance DB RDL'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Rear-toe kickstand eliminates balance wobble so ~80% of load drives straight into the working hamstring and glute.',
+    whyItWorks: 'The back toe only steadies you, so about 80% of the load goes into the working hamstring and glute.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3527,7 +3527,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Frog Pump'],
     environments: ['home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Soles-together hip external rotation biases the gluteus maximus at shortened hip extension without gear.',
+    whyItWorks: 'Bridging with the soles of your feet together works the glutes hardest at the top, with no gear.',
     defaultRepRange: [15, 25],
   },
   {
@@ -3544,7 +3544,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Lying Leg Curl', 'Prone Leg Curl'],
     environments: ['gym'],
-    whyItWorks: 'Trains knee flexion with extended hips, emphasizing mid-range tension and sartorius/gracilis/short-head synergy.',
+    whyItWorks: 'Curling with your hips straight works the hamstrings through the middle of the movement.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3560,7 +3560,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Corrects left-to-right hamstring deficits critical for sprint and knee-ligament injury resilience.',
+    whyItWorks: 'Working one leg at a time evens out your hamstrings, which helps protect against sprint and knee injuries.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3576,7 +3576,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Hamstring Leg Curl',
     category: 'Gymnastics & Bodyweight',
     environments: ['gym', 'home'],
-    whyItWorks: 'Co-contracts glutes and hamstrings dynamically as you bridge and curl the ball under your hips.',
+    whyItWorks: 'Bridging and rolling the ball in works your glutes and hamstrings together.',
     defaultRepRange: [10, 16],
   },
   {
@@ -3591,7 +3591,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Glute & Hip Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Slight 30-degree external hip kickback lines up directly with upper and lower glute fibers.',
+    whyItWorks: 'Kicking back at a slight angle out to the side lines up with your upper and lower glutes.',
     defaultRepRange: [12, 16],
   },
   {
@@ -3606,7 +3606,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Glute & Hip Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Directly isolates gluteus medius and minimus to build upper-glute shelf and frontal-plane knee stability.',
+    whyItWorks: 'Works the side of your glutes for a rounder upper glute and steadier knees.',
     defaultRepRange: [12, 20],
   },
   {
@@ -3622,7 +3622,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Glute & Hip Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Strengthens the adductor magnus—a major hip extensor out of the bottom of heavy squats—through full stretch.',
+    whyItWorks: 'Strengthens your inner thighs, which help you drive out of the bottom of heavy squats, through a full stretch.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3640,7 +3640,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Evidence-backed isometric groin and lateral-trunk hold proven to cut athletic adductor strain rates.',
+    whyItWorks: 'A side hold that strengthens your inner thighs and the sides of your core; research links it to fewer groin strains in athletes.',
     defaultRepRange: [1, 1],
   },
 
@@ -3661,7 +3661,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Cuff Behind-Back Lateral Raise'],
     environments: ['gym'],
-    whyItWorks: 'Wrist-cuff cable routing behind the pelvis maximizes moment arm in the first 30 degrees of stretched abduction.',
+    whyItWorks: 'A cuff at your wrist with the cable behind you works the side shoulder hardest at the start of the raise.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3677,7 +3677,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Crossing cables at waist height aligns resistance smoothly with the scapular plane of both medial deltoids.',
+    whyItWorks: 'Crossing the cables at waist height lines them up with both side shoulders.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3692,7 +3692,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Side Shoulder Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Forearm pads bypass grip fatigue completely and deliver smooth cam tension across shoulder abduction.',
+    whyItWorks: 'Forearm pads take your grip out of it and keep the resistance smooth as you raise your arms.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3709,7 +3709,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Side-lying on a 45-degree bench shifts peak gravity torque onto the bottom stretched portion of abduction using dumbbells.',
+    whyItWorks: 'Lying on your side on a 45-degree bench makes the raise hardest at the bottom of the stretch.',
     defaultRepRange: [12, 16],
   },
   {
@@ -3726,7 +3726,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Lu Xiaojun Raise'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Full 180-degree scapular-plane sweep builds medial delts alongside overhead upward-rotator endurance.',
+    whyItWorks: 'Raising your arms all the way overhead in a wide arc builds the side shoulders and endurance for overhead work.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3742,7 +3742,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Rear Delt Machine'],
     environments: ['gym'],
-    whyItWorks: 'Chest pad locks torso still so horizontal shoulder abduction targets posterior deltoids cleanly.',
+    whyItWorks: 'The chest pad holds you still so pulling your arms out wide works your rear shoulders.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3758,7 +3758,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Rear Shoulder Isolation',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: '45-degree downward cross-body pull lines directly up with posterior deltoid fiber angle from full stretch.',
+    whyItWorks: 'Pulling down and across your body lines up with your rear shoulders, from a full stretch.',
     defaultRepRange: [12, 18],
   },
   {
@@ -3774,7 +3774,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Rowing dumbbells wide at ~60 degrees elbow flare overloads rear delts with heavier loads than straight-arm flyes.',
+    whyItWorks: 'Rowing with elbows out wide lets your rear shoulders handle more weight than a straight-arm fly.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3790,7 +3790,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Barbell Curl', 'BB Bicep Curl'],
     environments: ['gym'],
-    whyItWorks: 'Full supination on a straight bar maximizes short- and long-head biceps loading through mid-range flexion.',
+    whyItWorks: 'Palms fully up on a straight bar works both parts of the biceps through the middle of the curl.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3808,7 +3808,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'EZ-Bar',
     aliases: ['Preacher Curl (Barbell)', 'Scott Curl'],
     environments: ['gym'],
-    whyItWorks: 'Angled preacher pad peaks external torque near full elbow extension to drive distal biceps hypertrophy.',
+    whyItWorks: 'The angled pad makes the curl hardest near the bottom, building the lower part of your biceps.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3824,7 +3824,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Cam-assisted preacher pad keeps smooth tension through both the bottom stretch and top squeeze safely.',
+    whyItWorks: 'The machine keeps the resistance smooth through the bottom stretch and top squeeze.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3841,7 +3841,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Bayesian Curl'],
     environments: ['gym'],
-    whyItWorks: 'Stepping forward stretches the biarticular biceps long head across the shoulder with peak early-flexion cable torque.',
+    whyItWorks: 'Stepping forward stretches your biceps across the shoulder, and the cable works them hardest early in the curl.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3859,7 +3859,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Spider Curl'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Chest-down incline angle eliminates torso swing and keeps tension active right up to peak elbow flexion.',
+    whyItWorks: 'Lying chest-down on an incline stops you swinging and keeps the biceps working right to the top.',
     defaultRepRange: [10, 14],
   },
   {
@@ -3876,7 +3876,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Bracing tricep against the inner thigh locks shoulder movement to zero for focused peak-contraction biceps work.',
+    whyItWorks: 'Bracing your arm against your thigh keeps your shoulder still so the biceps do all the work.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3892,7 +3892,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Supinated concentric curl paired with a slow pronated eccentric builds both biceps and forearm extensors.',
+    whyItWorks: 'Curling palms-up and lowering slowly palms-down builds your biceps and forearms.',
     defaultRepRange: [10, 14],
   },
   {
@@ -3907,7 +3907,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Biceps Curl',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Continuous low-pulley rope tension loads brachialis and brachioradialis throughout the entire range.',
+    whyItWorks: 'A low rope keeps the muscles that thicken your upper arm and forearm working the whole way.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3923,7 +3923,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     implementLabel: 'EZ-Bar',
     environments: ['gym'],
-    whyItWorks: 'Pronated grip shifts elbow-flexion work heavily onto brachioradialis and brachialis while balancing elbow health.',
+    whyItWorks: 'An overhand grip puts more work on your forearms and the muscle under your biceps, and is kind to your elbows.',
     defaultRepRange: [10, 15],
   },
   {
@@ -3939,7 +3939,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Strengthens wrist flexors and medial elbow tendons for heavy pulling and gripping resilience.',
+    whyItWorks: 'Strengthens your forearms and inner elbow tendons for stronger grip and pulling.',
     defaultRepRange: [15, 22],
   },
   {
@@ -3957,7 +3957,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'EZ-Bar',
     aliases: ['Lying Triceps Extension', 'Skullcrusher (EZ-Bar)'],
     environments: ['gym'],
-    whyItWorks: 'Angling upper arms slightly back behind vertical keeps constant stretch tension on the triceps long head.',
+    whyItWorks: 'Angling your upper arms slightly back keeps the longest part of your triceps in a stretch.',
     defaultRepRange: [8, 12],
   },
   {
@@ -3975,7 +3975,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'EZ-Bar',
     planeAngle: 'incline',
     environments: ['gym'],
-    whyItWorks: 'Incline bench increases shoulder flexion to stretch the biarticular long head even further at the bottom.',
+    whyItWorks: 'An incline bench lets your arms go further back, stretching the triceps even more at the bottom.',
     defaultRepRange: [10, 14],
   },
   {
@@ -3992,7 +3992,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['JM Blakley Press'],
     environments: ['gym'],
-    whyItWorks: 'Hybrid close-grip press and skullcrusher path allows heavy progressive triceps loading.',
+    whyItWorks: 'Halfway between a close-grip press and a skull crusher, so you can keep adding weight for your triceps.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4009,7 +4009,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Flared-elbow inward extension strongly targets the lateral and medial triceps heads for lockout stability.',
+    whyItWorks: 'Elbows out, lowering the dumbbells inward, works the outer triceps for a strong lockout.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4025,7 +4025,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Unilateral cable alignment lets the humerus sit naturally at the ribcage for a full triceps lockout.',
+    whyItWorks: 'One arm at a time lets your arm sit naturally by your ribs for a full lockout.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4042,7 +4042,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     aliases: ['Katana Triceps Extension', 'Cross-Body Cable Pushdown'],
     environments: ['gym'],
-    whyItWorks: '45-degree cross-cable line matches natural elbow carrying angle from full flexion to full extension.',
+    whyItWorks: 'The cable crosses at 45 degrees to match how your elbow naturally bends and straightens.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4057,7 +4057,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     category: 'Strength',
     environments: ['gym'],
-    whyItWorks: 'Seat belt locks torso down so heavy downward pressing isolates triceps and lower pecs safely.',
+    whyItWorks: 'The seat belt holds you down so heavy presses work your triceps and lower chest safely.',
     defaultRepRange: [8, 12],
   },
   {
@@ -4074,7 +4074,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Strength',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Shoulder extension places the triceps long head into active shortened peak contraction at full elbow lockout.',
+    whyItWorks: 'Your arm behind you squeezes the triceps fully when your elbow locks out.',
     defaultRepRange: [12, 16],
   },
   {
@@ -4092,7 +4092,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Resistance Bands',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'High-door-anchored band replicates gym cable pushdowns with rising resistance into full lockout.',
+    whyItWorks: 'A band anchored high copies a cable pushdown, getting harder as you lock out.',
     defaultRepRange: [15, 22],
   },
 
@@ -4112,7 +4112,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Olympic Weightlifting',
     aliases: ['Power Clean'],
     environments: ['gym'],
-    whyItWorks: 'Gold-standard triple-extension Olympic pull developing explosive lower-body power and rate of force development.',
+    whyItWorks: 'The classic Olympic pull for explosive leg and hip power.',
     defaultRepRange: [2, 5],
   },
   {
@@ -4128,7 +4128,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Olympic Weightlifting',
     aliases: ['Hang Clean'],
     environments: ['gym'],
-    whyItWorks: 'Starting above the knee isolates violent hip extension and fast front-rack turnover with streamlined technique.',
+    whyItWorks: 'Starting above the knee lets you focus on a fast hip drive and a quick catch at your shoulders.',
     defaultRepRange: [3, 5],
   },
   {
@@ -4144,7 +4144,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Olympic Weightlifting',
     aliases: ['Clean'],
     environments: ['gym'],
-    whyItWorks: 'Combines maximal pull velocity off the floor with dynamic front-squat receiving strength.',
+    whyItWorks: 'Combines a fast pull off the floor with catching the bar in a front squat.',
     defaultRepRange: [1, 3],
   },
   {
@@ -4159,7 +4159,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Olympic & Explosive Power',
     category: 'Olympic Weightlifting',
     environments: ['gym'],
-    whyItWorks: 'Complete competition Olympic lift expressing ground-to-overhead power, mobility, and coordination.',
+    whyItWorks: 'The full Olympic lift from floor to overhead, for power, mobility and coordination.',
     defaultRepRange: [1, 3],
   },
   {
@@ -4174,7 +4174,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Olympic & Explosive Power',
     category: 'Olympic Weightlifting',
     environments: ['gym'],
-    whyItWorks: 'High-velocity wide-grip triple extension straight into locked-out overhead stability.',
+    whyItWorks: 'A fast wide-grip pull straight into holding the bar locked overhead.',
     defaultRepRange: [2, 4],
   },
   {
@@ -4189,7 +4189,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Olympic & Explosive Power',
     category: 'Olympic Weightlifting',
     environments: ['gym'],
-    whyItWorks: 'Focuses on rapid hip countermovement and overhead punch without first-pull floor complexity.',
+    whyItWorks: 'Focuses on a fast hip dip and punching the bar overhead, without the pull from the floor.',
     defaultRepRange: [2, 4],
   },
   {
@@ -4205,7 +4205,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Olympic Weightlifting',
     aliases: ['Clean Pull', 'Mid-Thigh Pull'],
     environments: ['gym'],
-    whyItWorks: 'Delivers 100% of Olympic triple-extension power output without requiring front-rack wrist mobility.',
+    whyItWorks: 'All the explosive power of the Olympic pull without needing flexible wrists to catch it.',
     defaultRepRange: [3, 5],
   },
   {
@@ -4222,7 +4222,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     planeAngle: 'overhead',
     aliases: ['Push Press'],
     environments: ['gym'],
-    whyItWorks: 'Short knee-and-hip dip transfers leg momentum into heavy supra-maximal overhead lockout.',
+    whyItWorks: 'A short dip and drive with your legs helps you lock out more weight overhead than a strict press.',
     defaultRepRange: [3, 6],
   },
   {
@@ -4239,7 +4239,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['DB Snatch'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Accessible unilateral ground-to-overhead explosive hip snap with zero barbell wrist constraints.',
+    whyItWorks: 'A one-arm explosive lift from floor to overhead, with no barbell wrist strain.',
     defaultRepRange: [4, 8],
   },
   {
@@ -4256,7 +4256,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Kettlebell',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Crisp ballistic hip hinge guiding the kettlebell into a tight, braced front rack.',
+    whyItWorks: 'A sharp hip snap that brings the kettlebell into a tight, braced hold at your shoulder.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4274,7 +4274,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Russian Kettlebell Swing', 'Two-Hand KB Swing'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Ballistic stretch-shortening hip snap builds posterior-chain power endurance and conditioning simultaneously.',
+    whyItWorks: 'A sharp hip snap builds power in the back of your legs and your fitness at the same time.',
     defaultRepRange: [12, 20],
   },
   {
@@ -4291,7 +4291,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Kettlebell',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Adds strong anti-rotation trunk and shoulder-packing demand to ballistic kettlebell hip swings.',
+    whyItWorks: 'Adds a twist-resisting core and shoulder challenge to the kettlebell swing.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4309,7 +4309,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['TGU', 'Turkish Get Up'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Floor-to-standing overhead transition integrates 360-degree rotator-cuff stability, hip mobility, and trunk control.',
+    whyItWorks: 'Getting up from the floor with a weight overhead builds shoulder stability, hip mobility and core control.',
     defaultRepRange: [2, 5],
   },
   {
@@ -4325,7 +4325,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Plyometrics & Power',
     implementLabel: 'Plyo Box',
     environments: ['gym'],
-    whyItWorks: 'Trains maximal vertical jump impulse while elevated landing reduces eccentric landing impact.',
+    whyItWorks: 'Trains your jump height, and landing on the box is easier on your joints.',
     defaultRepRange: [3, 6],
   },
   {
@@ -4342,7 +4342,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Plyo Box',
     aliases: ['Depth Jump', 'Reactive Drop Jump'],
     environments: ['gym'],
-    whyItWorks: 'True shock-method plyometric sharpening reactive strength index and Achilles/patellar tendon stiffness.',
+    whyItWorks: 'Dropping and rebounding fast trains springy legs and stiffer, tougher tendons.',
     defaultRepRange: [3, 5],
   },
   {
@@ -4358,7 +4358,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Plyometrics & Power',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Maximal horizontal force projection recruiting explosive hip extension anywhere with zero equipment.',
+    whyItWorks: 'Jumping as far as you can builds explosive hip power anywhere, with no equipment.',
     defaultRepRange: [3, 5],
   },
   {
@@ -4374,7 +4374,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Plyometrics & Power',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Fast ground-contact elastic rebounds train lower-limb stiffness and multidirectional agility.',
+    whyItWorks: 'Quick, bouncy footwork trains springy legs and agility in every direction.',
     defaultRepRange: [5, 8],
   },
   {
@@ -4390,7 +4390,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Plyometrics & Power',
     implementLabel: 'Medicine Ball',
     environments: ['gym'],
-    whyItWorks: 'Ballistic full-body triple extension into violent lat-and-abdominal slam without eccentric deceleration.',
+    whyItWorks: 'An explosive full-body slam that works your back and abs, with no lowering phase to slow down.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4406,7 +4406,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Plyometrics & Power',
     implementLabel: 'Medicine Ball',
     environments: ['gym'],
-    whyItWorks: 'Transfers rear-hip internal/external rotation explosively through the obliques into athletic rotational power.',
+    whyItWorks: 'Turning through your hips into a fast throw builds rotational power through your core.',
     defaultRepRange: [5, 8],
   },
 
@@ -4426,7 +4426,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     category: 'Core & Stability',
     environments: ['gym', 'home'],
-    whyItWorks: 'Long-lever anti-extension eccentric loads rectus abdominis and lats heavily at long muscle lengths.',
+    whyItWorks: 'Rolling out slowly with long arms works your abs and back muscles hard in a stretched position.',
     defaultRepRange: [8, 15],
   },
   {
@@ -4443,7 +4443,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['TTB', 'Strict Toes to Bar'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['pullup_bar'],
-    whyItWorks: 'Full-range hanging pelvic posterior tilt and spinal flexion builds high-output abdominal and lat control.',
+    whyItWorks: 'Hanging and curling your hips up through the full range builds strong abs and lats.',
     defaultRepRange: [6, 12],
   },
   {
@@ -4458,7 +4458,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     category: 'Core & Stability',
     environments: ['gym'],
-    whyItWorks: 'Forearm pads remove grip limitation so lower and upper rectus abdominis work cleanly to fatigue.',
+    whyItWorks: 'Forearm pads take your grip out of it so your abs work until they tire.',
     defaultRepRange: [10, 18],
   },
   {
@@ -4473,7 +4473,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     category: 'Core & Stability',
     environments: ['gym'],
-    whyItWorks: 'Pin-loaded spinal flexion lets you apply standard double progression directly to your abs.',
+    whyItWorks: 'A pin-loaded machine crunch lets you add reps and weight to your abs like any other lift.',
     defaultRepRange: [10, 16],
   },
   {
@@ -4489,7 +4489,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Core & Stability',
     aliases: ['Pallof Press'],
     environments: ['gym'],
-    whyItWorks: 'Pressing perpendicular to a cable column builds rotary trunk stiffness across internal and external obliques.',
+    whyItWorks: 'Pressing out from a cable at your side makes your core resist twisting.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4506,7 +4506,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Resistance Bands',
     environments: ['home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Door-anchored band anti-rotation press builds deep oblique and transverse-abdominis stability anywhere.',
+    whyItWorks: 'A door-anchored band press makes your core resist twisting, anywhere.',
     defaultRepRange: [12, 18],
   },
   {
@@ -4521,7 +4521,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Core & Abs',
     category: 'Core & Stability',
     environments: ['gym'],
-    whyItWorks: 'Dynamic diagonal rotation trains internal and external obliques through full thoracic rotation.',
+    whyItWorks: 'Twisting diagonally works the sides of your core through a full turn.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4537,7 +4537,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Core & Stability',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Controlled ribcage rotation in an isometric V-sit challenges obliques and hip flexors without equipment.',
+    whyItWorks: 'Turning your ribs side to side while balanced on your seat works the sides of your core and your hip muscles, with no equipment.',
     defaultRepRange: [16, 24],
   },
   {
@@ -4553,7 +4553,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'McGill Big-3 spinal stabilization drill training cross-body glute-and-multifidus co-contraction with near-zero spine load.',
+    whyItWorks: 'A spine-friendly drill from the McGill Big 3: reach out opposite arm and leg to train the glutes and back muscles with almost no load on your spine.',
     defaultRepRange: [8, 12],
   },
   {
@@ -4571,7 +4571,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Core & Stability',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Pulling elbows isometrically toward toes creates maximal full-body irradiation in half the time of passive planks.',
+    whyItWorks: 'Pulling your elbows toward your toes makes your whole body tense, so the plank works harder in less time.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4589,7 +4589,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Gymnastics & Bodyweight',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Foundational gymnastics posterior-pelvic-tilt isometric teaching rigid rib-to-pelvis connection.',
+    whyItWorks: 'A gymnastics hold that teaches you to lock your ribs and hips together.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4607,7 +4607,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Gymnastics & Bodyweight',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'High-tension scapular depression plus straight-leg hip flexion hold builds elite anterior compression strength.',
+    whyItWorks: 'Pushing your shoulders down while holding straight legs up builds a very strong core.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4625,7 +4625,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Conditioning & Carries',
     implementLabel: 'Trap Bar',
     environments: ['gym'],
-    whyItWorks: 'Heavy hex-bar carries overload grip, upper traps, and dynamic pelvic stability under supra-maximal walking loads.',
+    whyItWorks: 'Heavy hex-bar carries work your grip, upper traps and hip stability as you walk.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4644,7 +4644,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Double Kettlebells',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Anterior rack carry forces upright thoracic extension and diaphragmatic breathing under abdominal brace.',
+    whyItWorks: 'Carrying at your shoulders makes you stand tall and breathe while your abs stay braced.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4663,7 +4663,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Kettlebell',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Walking with a single weight locked overhead trains dynamic scapular upward rotation and lateral trunk stability.',
+    whyItWorks: 'Walking with one weight locked overhead builds steady shoulders and a strong side core.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4682,7 +4682,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Sled',
     aliases: ['Prowler Push'],
     environments: ['gym'],
-    whyItWorks: 'Concentric-only horizontal leg drive builds explosive sprint acceleration and conditioning with minimal muscle soreness.',
+    whyItWorks: 'Pushing a sled builds sprint power and fitness with little muscle soreness, as there is no lowering phase.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4700,7 +4700,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Conditioning & Carries',
     implementLabel: 'Sled',
     environments: ['gym'],
-    whyItWorks: 'Concentric toe-to-heel backward steps pump blood and tension through VMO and patellar tendons with zero eccentric wear.',
+    whyItWorks: 'Walking backwards works the inner quads and knee tendons gently, with no lowering phase to wear them down.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4719,7 +4719,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Erg',
     aliases: ['Rowing Machine Intervals'],
     environments: ['gym'],
-    whyItWorks: 'Zero-impact leg-and-back ergometer intervals build aerobic VO2 max and repeatability without eccentric joint pounding.',
+    whyItWorks: 'Rowing intervals build your fitness with no impact on your joints.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4737,7 +4737,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Conditioning & Carries',
     implementLabel: 'Erg',
     environments: ['gym'],
-    whyItWorks: 'Upper-body-dominant lats-and-core conditioning that spares fatigued legs entirely.',
+    whyItWorks: 'Upper-body conditioning for your lats and core that rests tired legs.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4756,7 +4756,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Erg',
     aliases: ['Echo Bike Sprints', 'Assault Bike'],
     environments: ['gym'],
-    whyItWorks: 'Concentric fan resistance scales exponentially with effort for peak anaerobic power and glycolytic conditioning.',
+    whyItWorks: 'The fan gets harder the harder you push, so short all-out efforts build power and fitness.',
     defaultRepRange: [1, 1],
   },
 
@@ -4776,7 +4776,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Opens hip flexors, adductors, hamstrings, and thoracic rotation in one flowing multi-planar prep drill.',
+    whyItWorks: 'Opens your hips, inner thighs, hamstrings and upper back in one flowing warm-up move.',
     defaultRepRange: [5, 8],
   },
   {
@@ -4792,7 +4792,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Restores active hip internal and external rotation required for pain-free deep squats and pulls.',
+    whyItWorks: 'Restores how your hips turn in and out, for comfortable deep squats and pulls.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4810,7 +4810,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Rear-shin-against-wall lunge unlocks tight rectus femoris and psoas from desk sitting.',
+    whyItWorks: 'A lunge with your back shin against a wall loosens hip flexors that are tight from sitting.',
     defaultRepRange: [1, 1],
   },
   {
@@ -4826,7 +4826,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Pinning the top knee isolates pure mid-back rotation to improve overhead and front-rack positioning.',
+    whyItWorks: 'Holding your top knee down lets your upper back turn, which helps overhead and front-rack positions.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4842,7 +4842,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Segmental spinal flexion-extension paired with thoracic reach preps the spine before heavy sessions.',
+    whyItWorks: 'Rounding and arching your spine one section at a time, with a reach, gets your back ready for heavy work.',
     defaultRepRange: [6, 10],
   },
   {
@@ -4858,7 +4858,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Increases forward shin translation over the toes so squats hit full depth without heel lift or hip shift.',
+    whyItWorks: 'Lets your knees travel further over your toes, so you can squat deep without your heels lifting.',
     defaultRepRange: [8, 12],
   },
   {
@@ -4874,7 +4874,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: [],
-    whyItWorks: 'Activates serratus anterior and lower trapezius upward rotation while keeping ribs stacked.',
+    whyItWorks: 'Wakes up the muscles that move your shoulder blades, keeping your ribs down.',
     defaultRepRange: [8, 12],
   },
   {
@@ -4892,7 +4892,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     aliases: ['Band Dislocates'],
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Wide-grip overhead arc warms up the pec minor, anterior delts, and glenohumeral capsule before pressing.',
+    whyItWorks: 'A wide-grip overhead arc warms up your chest and shoulders before you press.',
     defaultRepRange: [10, 15],
   },
   {
@@ -4909,7 +4909,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Resistance Bands',
     environments: ['gym', 'home', 'travel'],
     requiredHomeEquipment: ['bands'],
-    whyItWorks: 'Directly targets infraspinatus and teres minor rotator-cuff tendons for pressing longevity.',
+    whyItWorks: 'Strengthens the small muscles at the back of your shoulder for years of comfortable pressing.',
     defaultRepRange: [12, 20],
   },
   {
@@ -4925,7 +4925,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     category: 'Mobility & Prehab',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Gravity-resisted 90-degree humeral external rotation strengthens posterior rotator-cuff cuff muscles cleanly.',
+    whyItWorks: 'Rotating your arm up against gravity strengthens the small muscles at the back of your shoulder.',
     defaultRepRange: [12, 18],
   },
   {
@@ -4942,7 +4942,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     implementLabel: 'Kettlebell',
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['dumbbells'],
-    whyItWorks: 'Circling a kettlebell tightly around the head mobilizes thoracic and glenohumeral rotation under light load.',
+    whyItWorks: 'Circling a kettlebell around your head loosens your shoulders and upper back with a light weight.',
     defaultRepRange: [8, 12],
   },
 ];
@@ -5088,7 +5088,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
         workouts.push({
           id: `w-${day}-push`,
           date: dateStr,
-          name: 'Hypertrophy Push Session',
+          name: 'Push Session',
           splitDay: 'Push',
           completed: true,
           completedAt: `${dateStr}T18:45:00Z`,
@@ -5173,7 +5173,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
         workouts.push({
           id: `w-${day}-pull`,
           date: dateStr,
-          name: 'Hypertrophy Pull Session',
+          name: 'Pull Session',
           splitDay: 'Pull',
           completed: true,
           completedAt: `${dateStr}T19:15:00Z`,
@@ -5318,7 +5318,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
         workouts.push({
           id: `w-${day}-upper`,
           date: dateStr,
-          name: 'Upper Hypertrophy Synergy',
+          name: 'Upper Body Session',
           splitDay: 'Upper',
           completed: true,
           completedAt: `${dateStr}T18:10:00Z`,

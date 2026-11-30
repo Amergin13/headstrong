@@ -24,6 +24,8 @@ import {
 } from '../engine/e1rm';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { prescribeFatigueAwareSetRirs } from '../engine/progressionRules';
+import { blockHoldsLoad, blockPhaseForWeek, blockRepRange, blockRir, blockSetCount } from '../engine/periodization';
+import { lighterWeekWeightKg } from '../engine/loadPersonalization';
 import { WORKOUT_TEMPLATES_24 } from '../engine/muscleBuildingProgram';
 import {
   calculateWarmupPrescription,
@@ -480,11 +482,11 @@ export const PROGRAM_OPTIONS: ProgramSplitOption[] = [
   {
     id: 'ppl_upper',
     title: 'Push / Pull / Legs + Upper (4-Day)',
-    badge: 'Recommended for Hypertrophy',
+    badge: 'Recommended for muscle growth',
     recommended: true,
     frequency: '4 sessions per rotation • ~2x/week per muscle',
     rotation: 'Push (Chest/Shoulders) → Pull (Back/Biceps) → Legs → Upper Body',
-    detail: 'The gold standard for muscle growth. Combines focused movement planes with an Upper session for maximum hypertrophy without burnout.',
+    detail: 'A proven split for muscle growth: push, pull and legs days plus an upper-body day, without burning out.',
     firstSession: 'Push Day (Chest, Shoulders & Triceps)',
   },
   {
@@ -499,8 +501,8 @@ export const PROGRAM_OPTIONS: ProgramSplitOption[] = [
   {
     id: 'upper_lower',
     title: 'Upper / Lower (4-Day Power & Mass)',
-    badge: 'Strength & Hypertrophy',
-    frequency: '4 sessions per rotation • Heavy compound stimulus',
+    badge: 'Strength & size',
+    frequency: '4 sessions per rotation • Heavy main lifts',
     rotation: 'Upper Body A → Lower Body A → Upper Body B → Lower Body B',
     detail: 'Time-efficient compound split alternating upper body pressing and pulling with heavy squats and hinges.',
     firstSession: 'Upper Body (Chest, Back & Shoulders)',
@@ -509,9 +511,9 @@ export const PROGRAM_OPTIONS: ProgramSplitOption[] = [
     id: 'full_body',
     title: 'Full Body (3-Day High Frequency)',
     badge: 'Time Efficient',
-    frequency: '3 sessions per rotation • Whole-body stimulus',
+    frequency: '3 sessions per rotation • Whole body each time',
     rotation: 'Full Body A → Full Body B → Full Body C',
-    detail: 'Stimulates major muscle groups 3 times per week with high recovery windows between sessions. Ideal for busy lifters.',
+    detail: 'Trains every major muscle 3 times a week with plenty of rest between sessions. Good for busy lifters.',
     firstSession: 'Full Body A (Squat & Chest)',
   },
 ];
@@ -619,18 +621,15 @@ export function getHypertrophyQueueRecommendation(
   const targetLabel = meta.targetMuscles.toLowerCase();
   const lastSessionName = lastOverall?.splitDay || 'previous';
 
+  const rested = `Up next after ${lastSessionName}: your ${targetLabel} have rested ${hoursSinceLastTargetStimulus}h (about ${meta.recoveryWindowHours}h needed).`;
+  const restDays = `Up next after ${daysSinceLastWorkoutOverall} rest days: your ${targetLabel} are recovered.`;
+  const opener = !lastOverall ? `First up: your ${targetLabel}.` : isSkippedDayAdapted ? restDays : rested;
   if (goalPhase === 'Cut / Recomp') {
-    scienceRationale = isSkippedDayAdapted
-      ? `Retention Shield: Not tied to a calendar: after ${daysSinceLastWorkoutOverall} rest days since ${lastSessionName}, your ${targetLabel} are fully glycogen-replenished. In a caloric deficit, holding working weights at 1–2 RIR preserves 100% of your muscle mass.`
-      : `Retention Shield: Up next after ${lastSessionName}. Your ${targetLabel} have rested ${hoursSinceLastTargetStimulus}h+ (${meta.recoveryWindowHours}h optimal window). In a caloric deficit, focus on high mechanical tension to protect muscle while burning fat.`;
+    scienceRationale = `${opener} While cutting, keep the weights heavy to keep your muscle.`;
   } else if (goalPhase === 'Maingain') {
-    scienceRationale = isSkippedDayAdapted
-      ? `Recomposition Focus: Not tied to a calendar: after ${daysSinceLastWorkoutOverall} rest days, your ${targetLabel} are ready to train. Focus on clean technique, density, and steady Work Capacity Index (WCI) progression.`
-      : `Recomposition Focus: Up next after ${lastSessionName}. Your ${targetLabel} have had ${hoursSinceLastTargetStimulus}h+ of recovery (${meta.recoveryWindowHours}h target). Ready for steady progressive overload.`;
+    scienceRationale = `${opener} Keep your form clean and add reps or weight steadily.`;
   } else {
-    scienceRationale = isSkippedDayAdapted
-      ? `Hypertrophy Wave: Not tied to a calendar: after ${daysSinceLastWorkoutOverall} rest days since ${lastSessionName}, your ${targetLabel} are 100% recharged. Full caloric surplus fuels progressive overload across your working sets.`
-      : `Hypertrophy Wave: Up next after ${lastSessionName}. Your ${targetLabel} have had ${hoursSinceLastTargetStimulus}h+ of rest (${meta.recoveryWindowHours}h optimal window). Full caloric surplus fuels progressive overload and muscle growth.`;
+    scienceRationale = `${opener} Eating a little more than you burn helps you add reps and weight.`;
   }
 
   return {
@@ -989,7 +988,7 @@ export function adaptWorkoutSessionToLocation(
 /**
  * Generates an evidence-based workout session dynamically calibrated to:
  * 1. The athlete's historical Double Progression performance for each lift
- * 2. The current Mesocycle Week (W1 MEV -> W5 MRV -> W6 Deload)
+ * 2. The current block week (engine/periodization.ts BLOCK_WEEKS: accumulation, intensification, realisation)
  * 3. Morning Pixel Watch Readiness state (Primed / Normal / Amber Shield)
  * 4. Active Training Location ('gym' | 'home' | 'travel') & Equipment Profile
  */
@@ -1010,36 +1009,11 @@ export function generateSmartWorkoutSession(
   const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
   const todayStr = localDateString();
 
-  // Determine target RIR & set count modifier by Mesocycle Week (RP Periodization Wave)
-  let baseRir = 2;
-  let finalSetRir = 1;
-  let setDelta = 0;
-
-  if (mesocycleWeek === 1) {
-    baseRir = 3;
-    finalSetRir = 2;
-    setDelta = -1; // MEV intro
-  } else if (mesocycleWeek === 2) {
-    baseRir = 2;
-    finalSetRir = 2;
-    setDelta = 0; // Early MAV
-  } else if (mesocycleWeek === 3) {
-    baseRir = 2;
-    finalSetRir = 1;
-    setDelta = 0; // Core MAV
-  } else if (mesocycleWeek === 4) {
-    baseRir = 1;
-    finalSetRir = 1;
-    setDelta = 1; // High MAV
-  } else if (mesocycleWeek === 5) {
-    baseRir = 1;
-    finalSetRir = 0;
-    setDelta = 1; // Near MRV overreaching
-  } else if (mesocycleWeek === 6) {
-    baseRir = 4;
-    finalSetRir = 3;
-    setDelta = -1; // Planned Deload (MV)
-  }
+  // Sets, reps in reserve, rep ranges and load rule for the week all come from the shared block.
+  const weekRir = blockRir(mesocycleWeek, goalPhase);
+  let baseRir = weekRir.maxRir;
+  let finalSetRir = weekRir.finalRir;
+  const holdLoad = blockHoldsLoad(mesocycleWeek);
 
   // Amber Shield overrides RIR to conservative 2-3 RIR
   if (readinessState === 'Amber Shield') {
@@ -1049,8 +1023,10 @@ export function generateSmartWorkoutSession(
 
   const exercises: ExerciseSession[] = template.exercises.map((item, exIdx) => {
     const def = exMap.get(item.exerciseId);
-    const minReps = def?.defaultRepRange[0] ?? 8;
-    const maxReps = def?.defaultRepRange[1] ?? 12;
+    const pureBodyweight = def?.equipment === 'bodyweight' && !def?.isWeightedCalisthenic;
+    const libraryRange: [number, number] = [def?.defaultRepRange[0] ?? 8, def?.defaultRepRange[1] ?? 12];
+    // Intensification and realisation take ~2 reps off loaded exercises; bodyweight moves keep their range.
+    const [minReps, maxReps] = pureBodyweight ? libraryRange : blockRepRange(libraryRange, mesocycleWeek);
     const meta = def
       ? getExerciseBiomechanicalMeta(def)
       : {
@@ -1059,27 +1035,11 @@ export function generateSmartWorkoutSession(
           sfrScore: 8.0,
         };
 
-    // Calibrate set count for this mesocycle week & goal phase
-    // In Cut / Recomp, caloric deficit limits systemic recovery; volume is scaled to ~85% (Helms et al., 2014)
-    let targetSetCount: number;
-    if (mesocycleWeek === 6) {
-      targetSetCount = 2; // Planned Deload at Maintenance Volume
-    } else if (goalPhase === 'Cut / Recomp') {
-      // Retention Shield: 2-3 working sets per exercise to maintain high mechanical tension without catabolic fatigue
-      targetSetCount = item.highVolumeResponder && mesocycleWeek >= 3 ? 3 : 2;
-    } else if (goalPhase === 'Maingain') {
-      // Consistent MAV sweet spot
-      targetSetCount = item.highVolumeResponder ? 4 : 3;
-    } else {
-      // Lean Bulk: Progressive volume wave from MEV (W1: 2-3 sets) -> MAV (W2-4: 3-4 sets) -> Peak MRV (W5: 4-5 sets)
-      targetSetCount = Math.max(
-        2,
-        Math.min(
-          item.highVolumeResponder ? 5 : 4,
-          item.baseSets + (item.highVolumeResponder && mesocycleWeek >= 3 ? Math.max(0, setDelta) : Math.min(1, Math.max(0, setDelta)))
-        )
-      );
-    }
+    // Working sets for the week (shared block); small, fast-recovering muscles get the goal's extra set at the peak.
+    const targetSetCount = blockSetCount(item.baseSets, mesocycleWeek, {
+      smallMuscle: Boolean(item.highVolumeResponder) || meta.isIsolation,
+      goalPhase,
+    });
 
     // Prescribe physiologically descending (non-increasing) RIR across fixed-load straight sets
     const straightSetRirs = prescribeFatigueAwareSetRirs(targetSetCount, finalSetRir, {
@@ -1116,7 +1076,7 @@ export function generateSmartWorkoutSession(
       tempo: '2010',
       notes:
         goalPhase === 'Cut / Recomp'
-          ? `${item.notes} • Retention Shield: Hold high tension at 1–2 RIR to signal muscle preservation.`
+          ? `${item.notes} • While cutting, keep the weights heavy to keep your muscle.`
           : item.notes,
       sets: seedSets,
     };
@@ -1129,27 +1089,29 @@ export function generateSmartWorkoutSession(
       goalPhase
     );
 
-    // Deload week reduces working weight by ~10% on compounds to unload joints
-    const deloadFactor = mesocycleWeek === 6 && !meta.isIsolation ? 0.9 : 1.0;
-    const baseWorkingWeight = prescription.nextWeightKg || item.defaultWeightKg;
-    const isPureBw = def?.equipment === 'bodyweight' && !def?.isWeightedCalisthenic;
+    // Realisation (deload): same weights as the last normal week (sets are cut, not load).
+    const lastNormal = holdLoad ? findLastCompletedExerciseSession(item.exerciseId, historicalWorkouts) : null;
+    const heldWeight = lastNormal && !lastNormal.isCrossImplementTransfer ? lighterWeekWeightKg(lastNormal.session) : null;
+    const baseWorkingWeight = heldWeight ?? (prescription.nextWeightKg || item.defaultWeightKg);
+    const isPureBw = pureBodyweight;
     const prescribedWeight = isPureBw
       ? 0
       : baseWorkingWeight > 0
-      ? snapLoadKg(baseWorkingWeight * deloadFactor, 'kg', def?.equipment) || baseWorkingWeight
+      ? snapLoadKg(baseWorkingWeight, 'kg', def?.equipment) || baseWorkingWeight
       : 0;
 
     const calibratedSets: WorkoutSet[] = seedSets.map((s, idx) => ({
       ...s,
       targetWeightKg: prescribedWeight,
       actualWeightKg: prescribedWeight,
-      targetReps: prescription.nextTargetReps[idx] ?? minReps,
-      actualReps: prescription.nextTargetReps[idx] ?? minReps,
+      targetReps: holdLoad ? minReps : prescription.nextTargetReps[idx] ?? minReps,
+      actualReps: holdLoad ? minReps : prescription.nextTargetReps[idx] ?? minReps,
       targetRir: straightSetRirs[idx] ?? finalSetRir,
     }));
 
     let warmupSets: WorkoutSet[] = [];
-    if (includeWarmups && mesocycleWeek !== 6 && !seedSession.isIsolation) {
+    // Realisation keeps the same weights, so it keeps the warm-ups too.
+    if (includeWarmups && !seedSession.isIsolation) {
       const isFirstCompound = isFirstCompoundForPillar(
         seedSession,
         exIdx,
@@ -1190,6 +1152,7 @@ export function generateSmartWorkoutSession(
     readinessZScore: readinessState === 'Primed' ? 1.15 : readinessState === 'Amber Shield' ? -1.1 : 0.25,
     location: 'gym',
     exercises,
+    blockPhase: blockPhaseForWeek(mesocycleWeek),
   };
 
   const effectiveLocation =

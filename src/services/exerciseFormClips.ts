@@ -124,7 +124,7 @@ const CLIPS: Record<FormClipPattern, Omit<ExerciseFormClip, 'id' | 'title' | 'eq
       ankle: { x: 136, y: 128 },
       implement: { x: 122, y: 110 },
     },
-    cueSummary: 'Keep front shin stacked and torso tall; drive cleanly through the front mid-foot.',
+    cueSummary: 'Keep front shin stacked and torso tall; drive up through the middle of your front foot.',
   },
   hinge: {
     pattern: 'hinge',
@@ -248,7 +248,7 @@ const CLIPS: Record<FormClipPattern, Omit<ExerciseFormClip, 'id' | 'title' | 'eq
       ankle: { x: 118, y: 128 },
       implement: { x: 118, y: 10 },
     },
-    cueSummary: 'Squeeze glutes and ribs down; press straight up and stack the load cleanly over mid-foot.',
+    cueSummary: 'Squeeze glutes and ribs down; press straight up and keep the weight over the middle of your feet.',
   },
   vertical_pull: {
     pattern: 'vertical_pull',
@@ -310,7 +310,7 @@ const CLIPS: Record<FormClipPattern, Omit<ExerciseFormClip, 'id' | 'title' | 'eq
       ankle: { x: 76, y: 112 },
       implement: { x: 134, y: 76 },
     },
-    cueSummary: 'Keep chest proud, pull elbows cleanly past your ribs without shrugging, and control the reach.',
+    cueSummary: 'Keep chest proud, pull your elbows past your ribs without shrugging, and control the reach.',
   },
   lateral_raise: {
     pattern: 'lateral_raise',

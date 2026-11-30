@@ -15,7 +15,7 @@ import { buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { BiometricLog, ExerciseDefinition, SessionContinuitySummary, UserProfile, WorkoutSession } from '../engine/types';
 import { buildSessionContinuitySummary } from '../engine/continuityEngine';
 import { standardsAge } from '../engine/strengthStandards';
-import { AthleteGoal, GoalProgress, buildAthleteGoals, describeGoalStanding, goalsProgressedBy } from './athleteGoals';
+import { AthleteGoal, CUSTOM_GOAL_PREFIX, GoalProgress, buildAthleteGoals, describeGoalStanding, goalsProgressedBy } from './athleteGoals';
 import { promptOnDeviceModel } from './onDeviceModel';
 import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { SessionProgressReport, buildSessionProgressReport } from './sessionReport';
@@ -155,7 +155,9 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
   const records = personalBestsIn(finished);
   const trainedCount = report.session.exerciseCount;
   const allNew = trainedCount > 0 && firstTimeExercises.length === trainedCount;
-  const outcomeReached = goalProgress.find((g) => g.kind === 'outcome' && g.status === 'reached');
+  // A goal the athlete set themselves leads when several are reached in one workout.
+  const reachedOutcomes = goalProgress.filter((g) => g.kind === 'outcome' && g.status === 'reached');
+  const outcomeReached = reachedOutcomes.find((g) => g.goal.id.startsWith(CUSTOM_GOAL_PREFIX)) ?? reachedOutcomes[0];
   const processGoal = goalProgress.find((g) => g.kind === 'process');
 
   const reachedLabel =
@@ -189,10 +191,10 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
     );
   } else if (allNew) {
     facts.push('Every exercise today was logged for the first time, so these sets are the starting point.');
-    sentences.push('Starting point logged across all lifts—clear targets wait for next session.');
+    sentences.push('Every lift today sets your starting point, so next time you have targets to beat.');
   } else {
     facts.push('No personal bests today; the loads and reps held at their current level.');
-    sentences.push('Loads held steady cleanly today to build your base for the next jump.');
+    sentences.push('Your weights and reps held steady today, ready for the next step up.');
   }
   // The longer view on one lift: its estimated max since the first session on it (concrete load).
   const climbing = [...report.trends]
@@ -450,44 +452,44 @@ export function buildCompletedExerciseSummaries(input: {
         if (isPersonalBest) {
           line2 =
             change > 0
-              ? `Today set a new best at ${topSet}, adding +${change} ${repWord} since last session.`
+              ? `Today set a new best at ${topSet}, adding ${change} ${repWord} since last session.`
               : `Today set a new best at ${topSet}.`;
         } else if (change > 0) {
-          line2 = `Today added +${change} ${repWord} since last session, with a top set of ${topSet}.`;
+          line2 = `Today added ${change} ${repWord} since last session, with a top set of ${topSet}.`;
         } else if (change < 0) {
           line2 = `Today's top set was ${topSet}, under last session; your next targets are set from what you logged.`;
         } else {
-          line2 = `Today matched last session with a top set of ${topSet}, building capacity for your next rep increase.`;
+          line2 = `Today matched last session with a top set of ${topSet}.`;
         }
       } else if (insight.metric === 'added_kg') {
         if (isPersonalBest) {
           line2 =
             change > 0
-              ? `Today set a new best at ${topSet}, adding +${formatWeight(change)} to your top added weight since last session.`
+              ? `Today set a new best at ${topSet}, adding ${formatWeight(change)} to your top added weight since last session.`
               : `Today set a new best at ${topSet}.`;
         } else if (change > 0) {
-          line2 = `Today added +${formatWeight(change)} to your top added weight since last session, with a top set of ${topSet}.`;
+          line2 = `Today added ${formatWeight(change)} to your top added weight since last session, with a top set of ${topSet}.`;
         } else if (change < 0) {
           line2 = `Today's top set was ${topSet}, under last session; your next targets are set from what you logged.`;
         } else {
-          line2 = `Today matched last session with a top set of ${topSet}, holding the load your next increase builds on.`;
+          line2 = `Today matched last session with a top set of ${topSet}.`;
         }
       } else {
         const bwTag = insight.includesBodyweight ? ' (bodyweight + added weight)' : '';
         if (isPersonalBest) {
           line2 =
             change > 0
-              ? `Today set a new best at ${topSet}, adding +${formatWeight(change)} to your estimated max${bwTag} since last session.`
+              ? `Today set a new best at ${topSet}, adding ${formatWeight(change)} to your estimated max${bwTag} since last session.`
               : `Today set a new best at ${topSet}.`;
         } else if (previousTop > 0 && weight(top) > previousTop + 0.01) {
           // A heavier weight starts again at the bottom of the rep range: that is the plan working.
           line2 = `Today moved up to ${formatWeight(weight(top))} for ${top.actualReps} reps; the reps build back up from here.`;
         } else if (change > 0) {
-          line2 = `Today added +${formatWeight(change)} to your estimated max${bwTag} since last session, with a top set of ${topSet}.`;
+          line2 = `Today added ${formatWeight(change)} to your estimated max${bwTag} since last session, with a top set of ${topSet}.`;
         } else if (change < 0) {
           line2 = `Today's top set was ${topSet}, under last session; your next targets are set from what you logged.`;
         } else {
-          line2 = `Today matched last session with a top set of ${topSet}, holding the load your next increase builds on.`;
+          line2 = `Today matched last session with a top set of ${topSet}.`;
         }
       }
     }

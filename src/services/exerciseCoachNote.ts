@@ -355,7 +355,7 @@ export function checkExerciseNote(
   if (/\b(?:rest\s+interval|rest\s+\d+|\d+\s*(?:min|minutes?)\s+(?:of\s+)?rest)\b/i.test(text)) {
     return { problem: 'it mentioned rest time' };
   }
-  if (/\b(?:rir|reps?\s+(?:in\s+reserve|to\s+spare|left|shy\s+of\s+failure)|proximity\s+to\s+failure|to\s+failure)\b/i.test(text)) {
+  if (/\b(?:rir|reps?\s+(?:in\s+reserve|in\s+the\s+tank|to\s+spare|left|shy\s+of\s+failure)|proximity\s+to\s+failure|to\s+failure)\b/i.test(text)) {
     return { problem: 'it mentioned RIR or failure' };
   }
 

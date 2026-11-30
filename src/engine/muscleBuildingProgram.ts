@@ -1,4 +1,5 @@
 import {
+  BlockPhase,
   ExerciseSession,
   IntensityProtocol,
   PlanId,
@@ -9,6 +10,7 @@ import {
 import { localDateString } from '../utils/date';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
+import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_LABEL, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
 
 export const WARMUP_PROTOCOL: WarmupProtocol = {
   description:
@@ -130,6 +132,8 @@ export const INTENSITY_PROTOCOLS: Record<string, IntensityProtocol> = {
 
 export interface ProgramPhaseMeta {
   phaseNumber: number;
+  /** The phase's role in the training block (periodization.ts). Imported plans may not say. */
+  blockPhase?: BlockPhase;
   name: string;
   /** Plain-English phase summary shown on the Workout page, e.g. "Building foundations". */
   shortName: string;
@@ -143,33 +147,37 @@ export interface ProgramPhaseMeta {
 export const PROGRAM_PHASES: ProgramPhaseMeta[] = [
   {
     phaseNumber: 1,
+    blockPhase: 'accumulation',
     shortName: 'Building foundations',
     planSummary: 'Two weeks of paired exercises and plenty of sets, lowering each rep slowly to build a solid base.',
     name: 'Phase 1: Antagonist Supersets & Volume Foundation',
     weeks: [1, 2],
     description:
-      'High-volume 4-set antagonist supersets for Chest/Back and straight sets + arm supersets for Delts/Arms, paired with 10x10 and 10x9 squat leg days.',
-    intensityFocus: 'Volume accumulation, controlled eccentric tempo (3–4s), and structural work capacity.',
+      'Four sets of paired chest and back exercises, straight sets and arm pairs for shoulders and arms, and 10×10 then 10×9 squats on leg day.',
+    intensityFocus: 'Lots of sets, lowering each rep for 3–4 seconds, to build your base.',
   },
   {
     phaseNumber: 2,
+    blockPhase: 'intensification',
     shortName: 'Pushing intensity',
     planSummary: 'Two weeks of fewer, harder sets: heavy weights, rest-pause and drop sets that take you past the point where reps get tough.',
     name: 'Phase 2: High-Intensity Overload (Rest-Pause & Drop-Sets)',
     weeks: [3, 4],
     description:
-      'Low-volume (2 working sets) taken beyond mechanical failure using double/triple rest-pause sets, triple drop-sets, and heavy partial iso-holds, paired with 10x8 squat leg days.',
-    intensityFocus: 'High mechanical tension, motor unit recruitment past technical failure, and 10x8 squats.',
+      'Two hard working sets taken past the point where reps get tough, with rest-pause sets, drop sets and heavy partial holds, and 10×8 squats on leg day.',
+    intensityFocus: 'Heavy weights and very hard sets, with 10×8 squats.',
   },
   {
     phaseNumber: 3,
+    // Density work (giant sets, no rest) is a volume phase: accumulation, not realisation.
+    blockPhase: 'accumulation',
     shortName: 'Building density',
     planSummary: 'Two weeks of back-to-back exercises with no rest between them, for a big pump and more work in less time.',
     name: 'Phase 3: High-Density Giant Sets & Tri-Sets',
     weeks: [5, 6],
     description:
-      'Zero-rest 4-exercise Giant Sets and 3-exercise Tri-Sets to maximize metabolic stress and muscular density, paired with heavy 10x6 squat leg days.',
-    intensityFocus: 'Muscular density, zero-rest intra-group transitions, peak lactate tolerance, and 10x6 heavy squats.',
+      'Giant sets of 4 exercises and tri-sets of 3, back to back with no rest, and heavy 10×6 squats on leg day.',
+    intensityFocus: 'More work in less time, no rest between exercises, and heavy 10×6 squats.',
   },
 ];
 
@@ -211,13 +219,13 @@ export const isActiveSlot = (t: Pick<ProgramWorkoutTemplate, 'kind'>): boolean =
 export const MUSCLE_BUILDING_PROGRAM_META = {
   id: '6-week-muscle-building-plan',
   name: '6-Week Muscle Building Plan',
-  subtitle: 'High-Volume Hypertrophy, High-Intensity Failure & Giant-Set Density',
+  subtitle: 'Lots of sets, then very hard sets, then giant sets',
   description:
-    'An intensive 6-week, 24-workout hypertrophy program structured into three 2-week meso-cycles: Phase 1 builds volume through antagonist supersets; Phase 2 drives mechanical and metabolic failure via low-volume rest-pause and triple drop-sets; Phase 3 maximizes muscular density with 3- and 4-exercise tri-sets and giant sets. Each weekly leg day anchors lower-body development with a 10-set Squat linear intensification progression (10x10 down to 10x6) paired with core work and HIIT sprints.',
+    'A hard 6-week, 24-workout muscle-building plan in three 2-week phases: paired exercises with lots of sets, then fewer very hard sets with rest-pause and drop sets, then giant sets with no rest. Each leg day has 10 sets of squats that get heavier over the plan (10×10 down to 10×6), plus core work and sprints.',
   durationWeeks: 6,
   daysPerWeek: 4,
   scheduleDays: ['Monday', 'Wednesday', 'Friday', 'Saturday'],
-  goal: 'Hypertrophy & Body Recomposition',
+  goal: 'Build muscle and change body composition',
 };
 
 // ============================================================================
@@ -630,17 +638,17 @@ export const EXERCISE_NOTES_MAP: Record<string, string[]> = {
   ],
   'Hammer-grip chin-up': [
     'Grip parallel handles with palms facing each other (neutral hammer grip).',
-    'Start from a full dead hang, retract your scapulae, and pull until your chin clears the bar.',
+    'Start from a full dead hang, pull your shoulder blades back and down, and pull until your chin clears the bar.',
     'Lower under strict 3010 tempo to a complete hang before initiating the next rep.',
   ],
   'Guillotine press': [
     'Lie flat on the bench with feet planted under knees and upper back firmly braced.',
     'Take a shoulder-width overhand grip and unrack the barbell under complete control.',
     'Lower the bar slowly toward your clavicle/neck area with elbows flared at ~90 degrees.',
-    'Drive through the pectorals back to the starting lockout.',
+    'Push through your chest back up to the start.',
   ],
   'Reverse-grip bent-over row': [
-    'Hinge forward at the hips to ~45 degrees with a flat spine, holding the barbell with an underhand (supinated) grip.',
+    'Bend forward at the hips to about 45 degrees with a flat back, holding the barbell with an underhand grip.',
     'Pull the bar smoothly back toward your lower sternum/umbilicus, driving elbows behind your torso.',
     'Pause for 2 seconds at peak contraction before lowering under control.',
   ],
@@ -671,7 +679,7 @@ export const EXERCISE_NOTES_MAP: Record<string, string[]> = {
   ],
   'Triceps dip': [
     'Grip parallel dip bars with arms locked and body upright to emphasize the triceps.',
-    'Lower your body until elbows reach 90 degrees under strict 4010 eccentric tempo.',
+    'Lower your body for 4 seconds until your elbows reach 90 degrees.',
     'Press forcefully through palms to return to full lockout.',
   ],
   'Incline dumbbell biceps curl': [
@@ -682,11 +690,11 @@ export const EXERCISE_NOTES_MAP: Record<string, string[]> = {
   'Kneeling overhead cable triceps extension': [
     'Kneel facing away from a high pulley holding a rope attachment behind your head.',
     'Keep your upper arms stationary beside your ears and extend your forearms forward.',
-    'Squeeze your triceps at lockout, then control the eccentric stretch.',
+    'Squeeze your triceps at the top, then lower slowly into the stretch.',
   ],
   Squat: [
     'Set feet shoulder-width apart with toes flared slightly out and barbell across upper traps.',
-    'Inhale, brace your core 360 degrees, and descend under a strict 4-second eccentric count.',
+    'Breathe in, brace your whole core, and lower for a slow count of 4.',
     'Reach parallel or below, drive feet hard through the floor, and return to standing.',
   ],
   'Decline gym ball plank': [
@@ -733,6 +741,15 @@ export interface TrainingPlan {
   phases: ProgramPhaseMeta[];
   /** Reps in reserve to aim for on a working set in this phase. */
   targetRirForPhase: (phase: number) => number;
+  /** Week-by-week reps in reserve (last set, and the most on any set) for plans built on the shared block. */
+  blockRirForWeek?: (week: number) => { finalRir: number; maxRir: number };
+  /** True when the plan's weeks follow the shared training block (periodization.ts BLOCK_WEEKS). */
+  followsBlock?: boolean;
+  /**
+   * Muscles this plan deliberately trains little or not at all, with the reason. Weekly-volume
+   * screens say so instead of flagging them, and suite 85 accepts them.
+   */
+  volumeNotes?: { muscles: string[]; note: string };
 }
 
 /**
@@ -760,10 +777,11 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
       repTargetType = 'form_failure';
     }
 
-    const phaseEndRir = plan.targetRirForPhase(tmpl.phase);
+    const weekRir = plan.blockRirForWeek?.(tmpl.week);
+    const phaseEndRir = weekRir?.finalRir ?? plan.targetRirForPhase(tmpl.phase);
     const straightSetRirs =
       repTargetType === 'reps' && !isTimed && e.sets >= 2
-        ? prescribeFatigueAwareSetRirs(e.sets, phaseEndRir)
+        ? prescribeFatigueAwareSetRirs(e.sets, phaseEndRir, weekRir ? { maxRir: weekRir.maxRir } : undefined)
         : Array.from({ length: e.sets }, () => phaseEndRir);
 
     const sets: WorkoutSet[] = Array.from({ length: e.sets }).map((_, sIdx) => {
@@ -876,6 +894,10 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
     location: 'gym',
     programWorkoutNumber: tmpl.workoutNumber,
     planId: plan.id,
+    ...(() => {
+      const blockPhase = plan.phases.find((p) => tmpl.week >= p.weeks[0] && tmpl.week <= p.weeks[1])?.blockPhase;
+      return blockPhase ? { blockPhase } : {};
+    })(),
   };
 }
 
@@ -891,6 +913,10 @@ export const MUSCLE_BUILDING_PLAN: TrainingPlan = {
     return PROGRAM_PHASES;
   },
   targetRirForPhase: (phase) => (phase === 1 ? 2 : phase === 2 ? 0 : 1),
+  volumeNotes: {
+    muscles: ['Hamstrings', 'Calves', 'RearDelts'],
+    note: 'This program prioritises upper body and squats; hamstrings, calves and rear shoulders get little or no direct work.',
+  },
 };
 
 /** Hydrates a 6-Week Muscle Building Plan workout. */
@@ -977,7 +1003,12 @@ export type PlanWorkoutStatus = 'done' | 'next' | 'due' | 'upcoming';
 
 export interface PlanWorkoutOverview {
   workoutNumber: number;
+  /** Plan week (1-based). */
+  week: number;
   phase: number;
+  /** Exercises and working sets the template prescribes (0 for an active day). */
+  exerciseCount: number;
+  setCount: number;
   label: string;
   status: PlanWorkoutStatus;
   /** The session logged for this workout in the current run of the plan, when done. */
@@ -994,6 +1025,10 @@ export interface PlanOverview {
   completedCount: number;
   nextWorkoutNumber: number;
   activePhase: number;
+  /** The week the next workout belongs to. */
+  activeWeek: number;
+  /** True when week 1 of this run is a calibration week (an athlete with no earlier lifting data). */
+  calibrating: boolean;
   workouts: PlanWorkoutOverview[];
 }
 
@@ -1055,7 +1090,10 @@ export function buildPlanOverview(
       const activity = assigned.get(t.workoutNumber);
       return {
         workoutNumber: t.workoutNumber,
+        week: t.week,
         phase: t.phase,
+        exerciseCount: 0,
+        setCount: 0,
         label: planWorkoutLabel(t.title),
         status: activity ? 'done' : t.week <= nextWeek ? 'due' : 'upcoming',
         isActive: true,
@@ -1065,7 +1103,10 @@ export function buildPlanOverview(
     const session = current.get(t.workoutNumber);
     return {
       workoutNumber: t.workoutNumber,
+      week: t.week,
       phase: t.phase,
+      exerciseCount: t.exercises.length,
+      setCount: t.exercises.reduce((n, e) => n + e.sets, 0),
       label: planWorkoutLabel(t.title),
       status: t.workoutNumber === nextWorkoutNumber ? 'next' : session ? 'done' : 'upcoming',
       session,
@@ -1076,8 +1117,99 @@ export function buildPlanOverview(
     completedCount: current.size + assigned.size,
     nextWorkoutNumber,
     activePhase: plan.templates.find((t) => t.workoutNumber === nextWorkoutNumber)?.phase ?? 1,
+    activeWeek: nextWeek,
+    calibrating: cycleNumber === 1 && isCalibrationWeek(history, plan),
     workouts,
   };
+}
+
+/** A plan week's phase as athletes see it: the industry name, what it's for, what the week asks. */
+export interface PlanWeekPhase {
+  blockPhase?: BlockPhase;
+  /** "Accumulation", "Intensification", "Realisation", "Calibration", or the plan's own phase name. */
+  label: string;
+  /** What the phase is for, in a sentence or two. */
+  description: string;
+  /** What the week asks for, in one line ("Full sets • Last set about 1 rep short"). */
+  rule?: string;
+}
+
+/** The one description of a plan week used by the Program page, the Workout tab and the coach. */
+export function describePlanWeek(plan: TrainingPlan, week: number, calibrating = false): PlanWeekPhase {
+  const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
+  if (plan.followsBlock && calibrating && week === 1) {
+    return { blockPhase: 'calibration', label: BLOCK_PHASE_LABEL.calibration, description: BLOCK_PHASE_DESCRIPTION.calibration, rule: CALIBRATION_RULE };
+  }
+  if (plan.followsBlock && phase?.blockPhase) {
+    return {
+      blockPhase: phase.blockPhase,
+      label: BLOCK_PHASE_LABEL[phase.blockPhase],
+      description: BLOCK_PHASE_DESCRIPTION[phase.blockPhase],
+      rule: blockWeek(week).rule,
+    };
+  }
+  return {
+    blockPhase: phase?.blockPhase,
+    label: phase?.shortName ?? `Phase ${phase?.phaseNumber ?? 1}`,
+    description: phase?.planSummary ?? '',
+  };
+}
+
+/** One week of a plan, as the Program page shows it. */
+export interface PlanWeekOverview {
+  week: number;
+  phaseNumber: number;
+  blockPhase?: BlockPhase;
+  /** The phase name ("Accumulation", "Calibration", or the plan's own phase name). */
+  phaseLabel: string;
+  /** What the phase is for. */
+  description: string;
+  /** What the week asks for, in one line. */
+  rule?: string;
+  status: 'done' | 'passed' | 'current' | 'upcoming';
+  doneCount: number;
+  total: number;
+  workouts: PlanWorkoutOverview[];
+}
+
+/** Lifting workouts and active days in one week of the plan. */
+export function planWeekShape(plan: TrainingPlan): { lifts: number; activeDays: number } {
+  const first = plan.templates.filter((t) => t.week === (plan.templates[0]?.week ?? 1));
+  return { lifts: first.filter((t) => !isActiveSlot(t)).length, activeDays: first.filter(isActiveSlot).length };
+}
+
+/**
+ * The plan week by week: its phase, what the week asks for and where the athlete is. Plans on the
+ * shared block take week names and rules from periodization.ts; other plans use their own phases.
+ */
+export function buildPlanWeeks(plan: TrainingPlan, overview: PlanOverview): PlanWeekOverview[] {
+  const weeks = [...new Set(plan.templates.map((t) => t.week))].sort((a, b) => a - b);
+  return weeks.map((week) => {
+    const workouts = overview.workouts.filter((w) => w.week === week);
+    const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
+    const described = describePlanWeek(plan, week, overview.calibrating);
+    const doneCount = workouts.filter((w) => w.status === 'done').length;
+    return {
+      week,
+      phaseNumber: phase?.phaseNumber ?? workouts[0]?.phase ?? 1,
+      blockPhase: described.blockPhase,
+      phaseLabel: described.label,
+      description: described.description,
+      rule: described.rule,
+      // A week left behind when the plan moved on (e.g. realisation started early) is 'passed', not done.
+      status:
+        doneCount === workouts.length
+          ? 'done'
+          : week < overview.activeWeek
+          ? 'passed'
+          : week === overview.activeWeek
+          ? 'current'
+          : 'upcoming',
+      doneCount,
+      total: workouts.length,
+      workouts,
+    };
+  });
 }
 
 /** Renames a saved plan session to its plain name (older saves used "W1D1 • Chest and Back (Phase 1)"). */

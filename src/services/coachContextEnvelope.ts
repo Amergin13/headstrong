@@ -963,7 +963,7 @@ export function serializeContextEnvelopeForPrompt(
     : ep.recent_prs;
   const prsText =
     scopedPrs.length > 0
-      ? scopedPrs.map((p) => `${p.exercise_name} E1RM ${formatWeight(p.e1rm_kg, unit)}`).join(', ')
+      ? scopedPrs.map((p) => `${p.exercise_name} estimated max ${formatWeight(p.e1rm_kg, unit)}`).join(', ')
       : 'none';
   const scopedStalls = isFloorScoped
     ? ep.stalled_lifts.filter((s) => todayExerciseIds.has(s.exercise_id))
@@ -1047,7 +1047,7 @@ export function serializeContextEnvelopeForPrompt(
       (b) =>
         `${b.exercise_name} ${formatWeight(b.heaviest_weight_kg, unit)}×${b.heaviest_reps}${
           b.best_1rm_kg ? ` (1RM ${formatWeight(b.best_1rm_kg, unit)})` : ''
-        }${b.e1rm_kg > 0 ? ` [E1RM ${formatWeight(b.e1rm_kg, unit)}]` : ''}`
+        }${b.e1rm_kg > 0 ? ` [estimated max ${formatWeight(b.e1rm_kg, unit)}]` : ''}`
     )
     .join('; ');
   if (!isFloorScoped) {

@@ -25,6 +25,7 @@ import {
 } from './e1rm';
 import { formatWeight, snapLoadKg, WeightUnit } from '../utils/units';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
+import { BLOCK_LENGTH_WEEKS, blockRir, blockWeek } from './periodization';
 
 const MOVEMENT_FAMILY_LABELS: Record<string, string> = {
   'vector-pillar-horizontal-push': 'Horizontal Chest Press',
@@ -581,7 +582,7 @@ export function prescribeExerciseSwap(params: {
       rationale:
         !isCrossFamily && sourceE1rmKg > 0 && bwRx.effectiveBwLoadKg > 0
           ? `Calibrated to ${bwRx.targetReps} reps via Epley against ~${bwRx.effectiveBwLoadKg} kg bodyweight load`
-          : `Hypertrophy range ${minReps}–${maxReps} reps @ ${targetRir} RIR`,
+          : `${minReps}–${maxReps} reps with ${targetRir} in the tank`,
     };
   }
 
@@ -610,7 +611,7 @@ export function prescribeExerciseSwap(params: {
       },
       bodyweightEmaKg
     );
-    rationale = `Matched ~${Math.round(sourceE1rmKg)} kg E1RM stimulus across ${targetReps} reps @ ${targetRir} RIR`;
+    rationale = `Matched to your ~${Math.round(sourceE1rmKg)} kg estimated max for ${targetReps} reps with ${targetRir} in the tank`;
   } else {
     rawTargetWeightKg =
       fallbackTargetWeightKg && fallbackTargetWeightKg > 0
@@ -621,7 +622,7 @@ export function prescribeExerciseSwap(params: {
           : 12
         : 30;
     rationale = isCrossFamily
-      ? `Targets ${targetDef.primaryMuscle.toLowerCase()} • ${minReps}–${maxReps} reps @ ${targetRir} RIR`
+      ? `Targets ${targetDef.primaryMuscle.toLowerCase()} • ${minReps}–${maxReps} reps with ${targetRir} in the tank`
       : `Calibrated for ${minReps}–${maxReps} reps (${goalPhase})`;
   }
 
@@ -643,10 +644,10 @@ export function prescribeExerciseSwap(params: {
       : 'mid');
   const stretchNote =
     derivedProfile === 'lengthened'
-      ? 'Preserves lengthened-stretch stimulus'
+      ? 'Most work in the stretch'
       : derivedProfile === 'shortened'
-      ? 'Shortened peak tension profile'
-      : 'Balanced mid-range resistance curve';
+      ? 'Most work at the squeeze'
+      : 'Even work through the range';
   const derivedStability =
     targetDef.stability ||
     (/(split-squat|bulgarian|lunge|pistol|single-leg|cossack|sissy|step-down|trx|ring|gymball|stability-ball|handstand|bottoms-up|turkish|waiter|windmill)/.test(
@@ -663,15 +664,15 @@ export function prescribeExerciseSwap(params: {
       : 'moderate');
   const stabilityNote =
     derivedStability === 'high'
-      ? 'high external stability'
+      ? 'very stable'
       : derivedStability === 'low'
-      ? 'unilateral/balance stability demand'
-      : 'moderate free-weight stability';
+      ? 'one side at a time, needs balance'
+      : 'some balance needed';
   const secNote =
     targetDef.secondaryMuscles && targetDef.secondaryMuscles.length > 0
       ? ` · 1.0× ${targetDef.primaryMuscle} + 0.5× ${targetDef.secondaryMuscles.join(', ')}`
       : ` · 1.0× ${targetDef.primaryMuscle}`;
-  const biomechanicalSummary = `${stretchNote} (${stabilityNote}${secNote}); original lift's progression curve stays untouched.`;
+  const biomechanicalSummary = `${stretchNote} (${stabilityNote}${secNote}); your original lift's progress is saved.`;
 
   return {
     targetWeightKg: snapLoadKg(rawTargetWeightKg, unit, targetDef.equipment),
@@ -695,10 +696,16 @@ export function findLastCompletedExerciseSession(
   exerciseId: string,
   workouts: WorkoutSession[],
   targetSessionForVectorLookup?: ExerciseSession
-): { session: ExerciseSession; date: string; isCrossImplementTransfer: boolean } | null {
-  const completedWorkouts = workouts
+): { session: ExerciseSession; date: string; isCrossImplementTransfer: boolean; blockPhase?: WorkoutSession['blockPhase'] } | null {
+  // Realisation (deload) sessions are deliberately easy, so they are only used when nothing
+  // else exists; the next weights build on the last normal week (periodization.ts).
+  const byRecency = workouts
     .filter((w) => w.completed)
     .sort((a, b) => (b.completedAt || b.date).localeCompare(a.completedAt || a.date));
+  const completedWorkouts = [
+    ...byRecency.filter((w) => w.blockPhase !== 'realisation'),
+    ...byRecency.filter((w) => w.blockPhase === 'realisation'),
+  ];
 
   const targetVector = targetSessionForVectorLookup
     ? getMovementVectorId(targetSessionForVectorLookup)
@@ -711,7 +718,7 @@ export function findLastCompletedExerciseSession(
   for (const w of completedWorkouts) {
     const exactMatch = w.exercises.find((ex) => ex.exerciseId === exerciseId && hasWorkingSet(ex));
     if (exactMatch) {
-      return { session: exactMatch, date: w.date, isCrossImplementTransfer: false };
+      return { session: exactMatch, date: w.date, isCrossImplementTransfer: false, blockPhase: w.blockPhase };
     }
   }
 
@@ -724,6 +731,7 @@ export function findLastCompletedExerciseSession(
           session: vectorMatch,
           date: w.date,
           isCrossImplementTransfer: vectorMatch.exerciseId !== exerciseId,
+          blockPhase: w.blockPhase,
         };
       }
     }
@@ -921,8 +929,8 @@ export function prescribeDoubleProgression(
   if (readinessState === 'Amber Shield') {
     const snappedHold = isPureBodyweight ? 0 : currentWeight > 0 ? snapLoadKg(currentWeight, unit, session.equipment) : 0;
     const amberReason = isPureBodyweight
-      ? `${transferPrefix}Recovery mode is active. Stop 2–3 reps short of failure on bodyweight sets so your joints and muscles can recover.`
-      : `${transferPrefix}Recovery mode is active. Weight stays at ${formatWeight(snappedHold, unit)} with 2–3 reps left in reserve so your joints and muscles can recover.`;
+      ? `${transferPrefix}Low recovery today: stop with 2–3 reps in the tank so you can recover.`
+      : `${transferPrefix}Low recovery today: weight stays at ${formatWeight(snappedHold, unit)}, and stop with 2–3 reps in the tank.`;
 
     return {
       exerciseId: session.exerciseId,
@@ -937,7 +945,7 @@ export function prescribeDoubleProgression(
       transferredFromExerciseName,
       canonicalE1rmKg,
       isPureBodyweight,
-      calibratedTempoCue: isPureBodyweight ? 'Controlled 3s eccentric tempo' : undefined,
+      calibratedTempoCue: isPureBodyweight ? 'Lower slowly for 3 seconds' : undefined,
     };
   }
 
@@ -998,7 +1006,7 @@ export function prescribeDoubleProgression(
         exerciseId: session.exerciseId,
         nextWeightKg: nextWeight,
         nextTargetReps: targetSets.map(() => minReps),
-        reason: `${transferPrefix}Hit ${sourceMaxReps} reps cleanly on all form-failure sets — increasing weight to ${formatWeight(nextWeight, unit)}.`,
+        reason: `${transferPrefix}You hit ${sourceMaxReps} clean reps on every set, so the weight goes up to ${formatWeight(nextWeight, unit)}.`,
         weightChanged: nextWeight > snappedCurrent + 0.05,
         repsChanged: true,
         isAmberShieldBuffer: false,
@@ -1014,8 +1022,8 @@ export function prescribeDoubleProgression(
       nextWeightKg: snappedCurrent,
       nextTargetReps: targetSets.map((s, idx) => sets[idx]?.actualReps || s.targetReps || minReps),
       reason: isPureBodyweight
-        ? `${transferPrefix}Push each bodyweight set close to crisp technical failure.`
-        : `${transferPrefix}Keeping ${formatWeight(snappedCurrent, unit)} while pushing close to clean technical failure.`,
+        ? `${transferPrefix}Take each set close to your last clean rep.`
+        : `${transferPrefix}Same weight (${formatWeight(snappedCurrent, unit)}): take each set close to your last clean rep.`,
       weightChanged: false,
       repsChanged: false,
       isAmberShieldBuffer: false,
@@ -1080,7 +1088,7 @@ export function prescribeDoubleProgression(
         exerciseId: session.exerciseId,
         nextWeightKg: 0,
         nextTargetReps: evaluation.nextRepsBySet,
-        reason: `${transferPrefix}You hit ${sourceMaxReps} reps on all bodyweight sets! Increasing target by +2 reps (or pause 2 seconds in the stretch) to continue progressive overload without external weights.`,
+        reason: `${transferPrefix}You hit ${sourceMaxReps} reps on every set, so aim for 2 more reps (or pause 2 seconds in the stretch).`,
         weightChanged: false,
         repsChanged: true,
         isAmberShieldBuffer: false,
@@ -1097,8 +1105,8 @@ export function prescribeDoubleProgression(
       const reducedBy = formatWeight(Math.max(0.5, currentWeight - evaluation.nextWeightKg), unit);
       const reasonText =
         evaluation.nextWeightKg <= 0
-          ? `${transferPrefix}You hit ${maxReps} reps across every set — ready for unassisted bodyweight reps (0 kg assistance), resetting target to ${minReps} reps.`
-          : `${transferPrefix}You hit ${maxReps} reps across every set with reps in reserve — reducing assistance by ${reducedBy} to ${formatWeight(evaluation.nextWeightKg, unit)} and resetting target to ${minReps} reps.`;
+          ? `${transferPrefix}You hit ${maxReps} reps on every set, so try it with no assistance, starting at ${minReps} reps.`
+          : `${transferPrefix}You hit ${maxReps} reps on every set, so assistance drops by ${reducedBy} to ${formatWeight(evaluation.nextWeightKg, unit)}, starting again at ${minReps} reps.`;
       return {
         exerciseId: session.exerciseId,
         nextWeightKg: evaluation.nextWeightKg,
@@ -1118,8 +1126,8 @@ export function prescribeDoubleProgression(
     const deltaText = formatWeight(Math.max(0.5, evaluation.nextWeightKg - currentWeight), unit);
     const reasonText =
       goalPhase === 'Cut / Recomp'
-        ? `${transferPrefix}Retention Shield Breakthrough: You hit ${maxReps} reps across all sets! Moving weight up by +${deltaText} to ${formatWeight(evaluation.nextWeightKg, unit)} and resetting target to ${minReps} reps.`
-        : `${transferPrefix}You hit ${maxReps} reps across every set with reps in reserve — moving weight up by +${deltaText} to ${formatWeight(evaluation.nextWeightKg, unit)} and resetting target to ${minReps} reps.`;
+        ? `${transferPrefix}You hit ${maxReps} reps on every set, even while cutting, so the weight goes up ${deltaText} to ${formatWeight(evaluation.nextWeightKg, unit)}, starting again at ${minReps} reps.`
+        : `${transferPrefix}You hit ${maxReps} reps on every set, so the weight goes up ${deltaText} to ${formatWeight(evaluation.nextWeightKg, unit)}, starting again at ${minReps} reps.`;
 
     return {
       exerciseId: session.exerciseId,
@@ -1143,7 +1151,7 @@ export function prescribeDoubleProgression(
         exerciseId: session.exerciseId,
         nextWeightKg: 0,
         nextTargetReps: evaluation.nextRepsBySet,
-        reason: `${transferPrefix}At least one set fell below ${minReps} reps (low: ${evaluation.lowestReps}). Hold bodyweight and build cleanly until every set reaches ${minReps}–${maxReps} reps.`,
+        reason: `${transferPrefix}One set fell below ${minReps} reps (lowest ${evaluation.lowestReps}), so build up until every set reaches ${minReps}–${maxReps} reps.`,
         weightChanged: false,
         repsChanged: evaluation.repsChanged,
         isAmberShieldBuffer: false,
@@ -1152,13 +1160,13 @@ export function prescribeDoubleProgression(
         transferredFromExerciseName,
         canonicalE1rmKg,
         isPureBodyweight: true,
-        calibratedTempoCue: 'Controlled 3s eccentric tempo',
+        calibratedTempoCue: 'Lower slowly for 3 seconds',
       };
     }
 
     const reasonText = evaluation.weightChanged
       ? `${transferPrefix}Set performance dropped below the ${minReps}-rep floor (lowest: ${evaluation.lowestReps} reps) — reducing weight from ${formatWeight(currentWeight, unit)} to ${formatWeight(evaluation.nextWeightKg, unit)} and targeting ${minReps} reps across every set.`
-      : `${transferPrefix}At least one set fell below ${minReps} reps — keeping minimum load (${formatWeight(evaluation.nextWeightKg, unit)}) and targeting ${minReps} reps cleanly across each set.`;
+      : `${transferPrefix}One set fell below ${minReps} reps, so the weight stays at ${formatWeight(evaluation.nextWeightKg, unit)}: aim for ${minReps} clean reps on each set.`;
 
     return {
       exerciseId: session.exerciseId,
@@ -1182,8 +1190,8 @@ export function prescribeDoubleProgression(
       nextWeightKg: evaluation.nextWeightKg,
       nextTargetReps: evaluation.nextRepsBySet,
       reason: isPureBodyweight
-        ? `${transferPrefix}Rep range shifted to ${minReps}–${maxReps} — starting at ${minReps} reps across each set.`
-        : `${transferPrefix}Rep range shifted to ${minReps}–${maxReps} — matched load to ${formatWeight(evaluation.nextWeightKg, unit)} at ${minReps} reps across each set.`,
+        ? `${transferPrefix}New rep range of ${minReps}–${maxReps}: start at ${minReps} reps on each set.`
+        : `${transferPrefix}New rep range of ${minReps}–${maxReps}: ${formatWeight(evaluation.nextWeightKg, unit)} for ${minReps} reps on each set.`,
       weightChanged: evaluation.weightChanged,
       repsChanged: evaluation.repsChanged,
       isAmberShieldBuffer: false,
@@ -1201,7 +1209,7 @@ export function prescribeDoubleProgression(
         exerciseId: session.exerciseId,
         nextWeightKg: 0,
         nextTargetReps: evaluation.nextRepsBySet,
-        reason: `${transferPrefix}Strong bodyweight sets last session${lastSessionDate ? ` (${lastSessionDate})` : ''}. Aiming for +1 rep on your first two sets toward ${maxReps}.`,
+        reason: `${transferPrefix}Strong sets last time${lastSessionDate ? ` (${lastSessionDate})` : ''}: add a rep on your first two sets, working toward ${maxReps}.`,
         weightChanged: false,
         repsChanged: true,
         isAmberShieldBuffer: false,
@@ -1210,7 +1218,7 @@ export function prescribeDoubleProgression(
         transferredFromExerciseName,
         canonicalE1rmKg,
         isPureBodyweight: true,
-        calibratedTempoCue: 'Controlled 3s eccentric tempo',
+        calibratedTempoCue: 'Lower slowly for 3 seconds',
       };
     }
 
@@ -1219,8 +1227,8 @@ export function prescribeDoubleProgression(
       evaluation.repCeilingExpanded && evaluation.repCeilingExplanation
         ? `${transferPrefix}${evaluation.repCeilingExplanation}`
         : goalPhase === 'Cut / Recomp'
-        ? `${transferPrefix}Retention Shield: All sets hit the ${minReps}-rep floor. Keeping ${formatWeight(currentWeight, unit)} and pushing +1 rep toward ${targetCeiling} across every set to preserve lean mass.`
-        : `${transferPrefix}All sets hit at least ${minReps} reps${lastSessionDate ? ` (${lastSessionDate})` : ''}. Keeping weight at ${formatWeight(currentWeight, unit)} until all sets reach ${targetCeiling} reps.`;
+        ? `${transferPrefix}Every set reached ${minReps} reps, so the weight stays at ${formatWeight(currentWeight, unit)}: add a rep toward ${targetCeiling} to keep your muscle while cutting.`
+        : `${transferPrefix}Every set reached ${minReps} reps${lastSessionDate ? ` (${lastSessionDate})` : ''}, so the weight stays at ${formatWeight(currentWeight, unit)} until every set reaches ${targetCeiling}.`;
 
     return {
       exerciseId: session.exerciseId,
@@ -1241,10 +1249,10 @@ export function prescribeDoubleProgression(
 
   // status === 'consolidate' (sets hit >= minReps, e.g., ground-out 0 RIR or incomplete sets -> hold load and reps)
   const holdReason = isPureBodyweight
-    ? `${transferPrefix}Hold reps steady today and focus on clean form and reps in reserve before adding more.`
+    ? `${transferPrefix}Same reps today: keep every rep clean before adding more.`
     : goalPhase === 'Cut / Recomp'
-    ? `${transferPrefix}Retention Shield Active: Holding weight at ${formatWeight(currentWeight, unit)} until all sets finish cleanly with 1+ rep in reserve.`
-    : `${transferPrefix}Keeping ${formatWeight(currentWeight, unit)} today until every prescribed set finishes cleanly with at least 1 rep in reserve.`;
+    ? `${transferPrefix}Same weight (${formatWeight(currentWeight, unit)}) until every set ends with a rep in the tank, to keep your muscle while cutting.`
+    : `${transferPrefix}Same weight (${formatWeight(currentWeight, unit)}) until every set ends with a rep in the tank.`;
 
   return {
     exerciseId: session.exerciseId,
@@ -1259,7 +1267,7 @@ export function prescribeDoubleProgression(
     transferredFromExerciseName,
     canonicalE1rmKg,
     isPureBodyweight,
-    calibratedTempoCue: isPureBodyweight ? 'Controlled 3s eccentric tempo' : undefined,
+    calibratedTempoCue: isPureBodyweight ? 'Lower slowly for 3 seconds' : undefined,
   };
 }
 
@@ -1273,85 +1281,33 @@ export function getSessionProgressNarrative(
   goalPhase: GoalPhase = 'Lean Bulk',
   readinessState: ReadinessState = 'Normal'
 ): { stageHeadline: string; narrativeText: string } {
-  const week = Math.min(6, Math.max(1, mesoWeek));
+  // Week names, sets and effort come from the shared training block (periodization.ts).
+  const rule = blockWeek(mesoWeek);
+  const { finalRir } = blockRir(rule.week, goalPhase);
+  const stageHeadline = `Week ${rule.week} of ${BLOCK_LENGTH_WEEKS} • ${rule.name}`;
 
   if (readinessState === 'Amber Shield') {
     return {
-      stageHeadline: `Week ${week} of 6 • Active Recovery Focus`,
+      stageHeadline: `${stageHeadline} • Low recovery`,
       narrativeText:
-        'Your body needs extra recovery today. Keep your working weights steady and leave 2–3 reps in the tank to protect your muscle gains and keep your streak alive without burnout.',
+        'Your recovery readings are low today. Keep your working weights steady and leave 2–3 reps in the tank on every set.',
     };
   }
-
-  if (goalPhase === 'Lean Bulk') {
-    switch (week) {
-      case 1:
-        return {
-          stageHeadline: 'Week 1 of 6 • Base Accumulation',
-          narrativeText:
-            'Start your training block with clean, controlled reps. Leaving 2 reps in reserve on your working sets builds the foundation to maximize muscle growth over the next 5 weeks.',
-        };
-      case 2:
-        return {
-          stageHeadline: 'Week 2 of 6 • Progressive Momentum',
-          narrativeText:
-            'Your muscles have adapted to the baseline movements. Aim to match or add 1 clean rep on your working sets—this progressive mechanical tension is the primary signal that triggers new muscle growth.',
-        };
-      case 3:
-        return {
-          stageHeadline: 'Week 3 of 6 • Muscle Growth Core',
-          narrativeText:
-            "You're in the hypertrophy sweet spot. Push your working sets with high mechanical tension, leaving 1–2 reps in the tank on your heaviest compounds to maximize muscle fiber recruitment.",
-        };
-      case 4:
-        return {
-          stageHeadline: 'Week 4 of 6 • Peak Stimulus',
-          narrativeText:
-            "Training volume reaches its peak this week. Focus on matching or beating last session's reps on each exercise to spur deep muscular adaptation before fatigue sets in.",
-        };
-      case 5:
-        return {
-          stageHeadline: 'Week 5 of 6 • Maximum Overload',
-          narrativeText:
-            'Final hard push of the block. Give this session everything you have, pushing working sets to 0–1 reps in reserve to fully fatigue target fibers before next week’s planned deload.',
-        };
-      case 6:
-      default:
-        return {
-          stageHeadline: 'Week 6 of 6 • Deload & Muscle Repair',
-          narrativeText:
-            'Active recovery week. Halving your volume dissipates accumulated fatigue and repairs joint tissue, allowing your body to cement newly built muscle and return stronger next block.',
-        };
-    }
-  }
-
-  if (goalPhase === 'Cut / Recomp') {
-    if (week === 6) {
-      return {
-        stageHeadline: 'Week 6 of 6 • Deload & Refresh',
-        narrativeText:
-          'Lighter sets today dissipate systemic fatigue while in a deficit, keeping your metabolism primed and protecting your lean mass.',
-      };
-    }
+  if (rule.phase === 'realisation') {
     return {
-      stageHeadline: `Week ${week} of 6 • Muscle Retention Phase`,
-      narrativeText:
-        'You are training in a caloric deficit. Heavy mechanical tension signals your body that muscle is vital for survival—holding your working weights steady today protects 100% of your lean mass while you burn fat.',
+      stageHeadline,
+      narrativeText: `${rule.description} Leave 3–4 reps in the tank on every set.`,
     };
   }
-
-  // Maingain (Strength & Density)
-  if (week === 6) {
-    return {
-      stageHeadline: 'Week 6 of 6 • Deload & Rebuild',
-      narrativeText:
-        'Lighter sets flush localized muscle fatigue, restore connective tissues, and prime your nervous system for heavy strength output next block.',
-    };
-  }
+  const goalLine =
+    goalPhase === 'Cut / Recomp'
+      ? ' While you lose fat, heavy weights and hard sets help you keep your strength and muscle.'
+      : goalPhase === 'Maingain'
+      ? ' You stay about 2 reps short of failure throughout, to keep progressing without wearing you down.'
+      : '';
   return {
-    stageHeadline: `Week ${week} of 6 • Strength & Density`,
-    narrativeText:
-      'Focus on crisp execution and movement speed. Hitting your target reps with 1–2 reps in reserve builds dense muscle and athletic work capacity while staying lean.',
+    stageHeadline,
+    narrativeText: `${rule.description} Stop the last set of each exercise about ${finalRir} rep${finalRir === 1 ? '' : 's'} short of failure.${goalLine}`,
   };
 }
 

@@ -244,13 +244,13 @@ export function evaluateSessionRecovery(
   if (advisoryStatus === 'trained_today') {
     advisoryMessage = `You already finished ${last?.name ?? 'a workout'} today. Your next session is queued for tomorrow.`;
   } else if (advisoryStatus === 'recovering') {
-    const systemicNote = readinessState === 'Amber Shield' ? ' Systemic recovery is also low today.' : '';
+    const systemicNote = readinessState === 'Amber Shield' ? ' Your overall recovery is also low today.' : '';
     advisoryMessage = `${
       topMuscleNames ? `${topMuscleNames.charAt(0).toUpperCase() + topMuscleNames.slice(1)} still recovering` : 'Target muscles are still recovering'
-    } (full recovery ${formatReadyTime(readyAt ?? now, now)}).${systemicNote} Your planned workout is ready if today fits your schedule—optionally trim 1 set per lift or leave 2–3 RIR.`;
+    } (full recovery ${formatReadyTime(readyAt ?? now, now)}).${systemicNote} You can still train: drop 1 set per lift or keep 2–3 reps in the tank.`;
   } else if (advisoryStatus === 'systemic_low') {
     advisoryMessage =
-      'Systemic recovery signal is low today. Your planned session is ready—optionally trim 1 set per lift or shift to 2–3 RIR.';
+      'Your recovery is low today. Your workout is ready: you can drop 1 set per lift or keep 2–3 reps in the tank.';
   } else {
     advisoryMessage = 'Target muscles are recovered and ready for your planned session.';
   }

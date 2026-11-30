@@ -455,9 +455,9 @@ const MIN_BODY_SPAN_DAYS = 14;
 export const MIN_BIA_OVERLAY_DAYS = 84;
 /** Tape readings closer than this are within measuring error. */
 const TAPE_NOISE_CM = 0.5;
-/** Fasted morning weigh-in guidance for consumer BIA scales. */
+/** Morning weigh-in guidance for smart scales (water shifts move their readings). */
 export const FASTED_BIA_WEIGH_IN_PROMPT =
-  'Weigh in fasted first thing in the morning after using the bathroom so hydration shifts affect BIA less.';
+  'Weigh in first thing in the morning, after the bathroom and before eating, so water shifts move the reading less.';
 
 type TapeSite = 'bicepRightCm' | 'bicepLeftCm' | 'chestCm' | 'thighRightCm' | 'thighLeftCm' | 'waistCm';
 
@@ -483,7 +483,11 @@ export function consumerBiaUncertaintyKg(bodyweightKg: number): number {
   return round1(Math.max(2.0, Math.min(4.9, bw * 0.043)));
 }
 
-function buildBiaDirectionalOverlay(biometrics: BiometricLog[], fallbackBwKg: number): BiaDirectionalOverlay | undefined {
+function buildBiaDirectionalOverlay(
+  biometrics: BiometricLog[],
+  fallbackBwKg: number,
+  fmt: (kg: number) => string
+): BiaDirectionalOverlay | undefined {
   const rows = biometrics
     .filter((b) => fatFreeMassOf(b) > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -496,7 +500,7 @@ function buildBiaDirectionalOverlay(biometrics: BiometricLog[], fallbackBwKg: nu
   );
   const uncertaintyBandKg = consumerBiaUncertaintyKg(last.bodyweightKg || fallbackBwKg);
   const isDirectionalReady = rows.length >= 2 && spanDays >= MIN_BIA_OVERLAY_DAYS;
-  const signed = (n: number) => `${n > 0 ? '+' : ''}${n} kg`;
+  const signed = (n: number) => (n > 0 ? `up ${fmt(n)}` : n < 0 ? `down ${fmt(-n)}` : 'unchanged');
   const fatFreeMassChangeKg =
     rows.length >= 2 ? round1(fatFreeMassOf(last) - fatFreeMassOf(first)) : undefined;
   const fatMassChangeKg =
@@ -505,8 +509,8 @@ function buildBiaDirectionalOverlay(biometrics: BiometricLog[], fallbackBwKg: nu
       : undefined;
 
   const summary = isDirectionalReady && fatFreeMassChangeKg !== undefined
-    ? `12+ week BIA directional overlay (${Math.round(spanDays / 7)} weeks): fat-free mass ${signed(fatFreeMassChangeKg)} (±${uncertaintyBandKg} kg consumer scale uncertainty). Secondary reference only alongside weight, strength, and waist.`
-    : `Consumer BIA fat-free mass has ±${uncertaintyBandKg} kg individual uncertainty. Log fasted morning weigh-ins for 12+ weeks (${spanDays} of ${MIN_BIA_OVERLAY_DAYS} days so far) before reading it as a directional overlay.`;
+    ? `Over ${Math.round(spanDays / 7)} weeks your scale shows lean mass ${signed(fatFreeMassChangeKg)}. Smart scales can be off by about ${fmt(uncertaintyBandKg)} either way, so read it next to your weight, lifts and waist.`
+    : `Smart scales can be off by about ${fmt(uncertaintyBandKg)} on lean mass, so the trend means little until you have 12 weeks of morning weigh-ins (${spanDays} of ${MIN_BIA_OVERLAY_DAYS} days so far).`;
 
   return {
     spanDays,
@@ -533,6 +537,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   const building = phase === 'Lean Bulk';
   const losing = phase === 'Cut / Recomp';
   const hasWeighIn = input.biometrics.some((b) => (b.bodyweightKg || 0) > 0);
+  const fmtKg = (kg: number) => formatWeight(kg, input.profile.weightUnit || 'kg');
   const trend = strengthTrend(input.workouts, hasWeighIn && input.bodyweightKg ? input.bodyweightKg : 0, input.biometrics);
 
   // 1. Strength.
@@ -559,7 +564,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       ? hasWeighIn
         ? 'Needs a week of weigh-ins.'
         : 'Log your weight to measure this.'
-      : `7-day average ${pace.direction === 'steady' ? 'steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${Math.abs(round1(pace.perWeekKg))} kg a week`}: ${
+      : `7-day average ${pace.direction === 'steady' ? 'steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week`}: ${
           pace.pace === 'on' ? 'on pace for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
         } ${pace.goalLabel}.`,
   };
@@ -567,7 +572,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   // 3. Tier-1 Size sign: optional waist circumference (and muscle tape sites when logged).
   // Consumer BIA fat-free mass is retired from Tier-1 goal gating (Siedler et al., 2023) and
   // demoted to a secondary 12+ week directional overlay with an explicit uncertainty band.
-  const biaOverlay = buildBiaDirectionalOverlay(input.biometrics, input.bodyweightKg ?? 80);
+  const biaOverlay = buildBiaDirectionalOverlay(input.biometrics, input.bodyweightKg ?? 80, fmtKg);
   const muscleTape = tapeChange(input.biometrics, ['bicepRightCm', 'bicepLeftCm', 'chestCm', 'thighRightCm', 'thighLeftCm']);
   const waist = tapeChange(input.biometrics, ['waistCm']);
   let size: BodySign;
@@ -606,8 +611,8 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       label: building ? 'Waist & muscle tape (optional)' : 'Waist circumference (optional)',
       met: null,
       detail: building
-        ? 'Optional: tape your waist (and arm, chest or thigh) every 2+ weeks to confirm gain is lean.'
-        : 'Optional: tape your waist every 2+ weeks to confirm fat loss alongside 7-day average weight.',
+        ? 'Optional: tape your waist (and arm, chest or thigh) every couple of weeks to check the gain is muscle.'
+        : 'Optional: tape your waist every couple of weeks to check the loss is fat.',
     };
   }
   // Without a measured tape sign, Tier-1 rests on 7-day EMA bodyweight + anchor-lift E1RM.
@@ -618,27 +623,27 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   const signsMet = signs.filter((s) => s.met === true).length;
   const evidenceLabel =
     evidence === 'tape'
-      ? 'Tracked by 7-day average bodyweight, main-lift estimated max, and tape measurements.'
+      ? 'Based on your 7-day average weight, main-lift estimated max and tape measurements.'
       : evidence === 'weight-and-strength'
-      ? 'Tracked by 7-day average bodyweight and main-lift estimated max (optional waist tape adds a direct size check).'
+      ? 'Based on your 7-day average weight and main-lift estimated max.'
       : evidence === 'strength-only'
-      ? 'Tracked by main-lift estimated max so far. Add morning weigh-ins to track bodyweight pace.'
-      : 'Nothing to judge this on yet.';
+      ? 'Based on your main-lift estimated max so far.'
+      : 'Nothing to go on yet.';
   const nextStep =
     evidence === 'tape'
       ? ''
       : !pace
       ? hasWeighIn
-        ? 'Keep weighing in fasted each morning; a week of weigh-ins shows your 7-day average pace.'
-        : 'Log your weight fasted each morning; a week of weigh-ins shows your 7-day average pace.'
-      : 'Optionally tape your waist every 2 weeks to pair with weight and main-lift strength.';
+        ? 'Keep weighing in each morning before eating; after a week you will see your weight trend.'
+        : 'Weigh in each morning before eating; after a week you will see your weight trend.'
+      : 'Add a waist measurement to track size too.';
 
   return {
     id: CHOSEN_GOAL_ID,
     kind: 'outcome',
     title: GOAL_DISPLAY_NAME[phase],
     detail: signsMeasured > 0 ? `${signsMet} of ${signsMeasured} measured signs are showing` : 'Nothing measured yet',
-    method: `Goal progress uses 7-day average bodyweight, multi-week main-lift estimated max, and optional waist circumference. Consumer smart-scale fat-free mass is shown only as a secondary 12+ week directional trend due to scale measurement error. ${evidenceLabel}`,
+    method: `Progress uses your 7-day average weight, your main-lift estimated max over several weeks and, if you tape it, your waist. Smart-scale lean mass is too rough to count, so it only shows as a 12-week trend.`,
     measure: {
       type: 'body',
       phase,

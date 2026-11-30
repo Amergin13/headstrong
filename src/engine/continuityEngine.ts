@@ -40,6 +40,11 @@ import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units'
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 import { trainingLocationLabel } from './contentStrategy';
 
+/** Default transfer ratio from a family's barbell anchor to another free-weight lift (Treise estimate, needs review). */
+export const DEFAULT_ANCHOR_TRANSFER_RATIO = 0.78;
+/** Default transfer ratio to a single-arm or single-leg free-weight lift (per side; Treise estimate, needs review). */
+export const UNILATERAL_ANCHOR_TRANSFER_RATIO = 0.45;
+
 // ============================================================================
 // Constants (Spec REQ-1 .. REQ-5)
 // ============================================================================
@@ -157,7 +162,8 @@ const PILLAR_TO_PATTERN: Record<string, string> = {
  * Conservative prior ratios converting a canonical barbell anchor e1RM into a first-time
  * standardized free-weight substitute e1RM (total combined load across both hands).
  */
-const ANCHOR_TRANSFER_RATIOS: Record<string, number> = {
+/** Expected strength of a lift relative to the barbell anchor of its family (Treise estimates, need review). */
+export const ANCHOR_TRANSFER_RATIOS: Record<string, number> = {
   'ex-flat-db-press': 0.78,
   'ex-db-bench-press': 0.74,
   'ex-db-floor-press': 0.74,
@@ -360,9 +366,9 @@ export function resolveExerciseMetadata(def: ExerciseDefinition): ExerciseMetada
     } else if (def.id in ANCHOR_TRANSFER_RATIOS) {
       anchorTransferRatio = ANCHOR_TRANSFER_RATIOS[def.id];
     } else if (isUnilateralExercise({ exerciseId: def.id, name: def.name })) {
-      anchorTransferRatio = 0.45;
+      anchorTransferRatio = UNILATERAL_ANCHOR_TRANSFER_RATIO;
     } else {
-      anchorTransferRatio = 0.78;
+      anchorTransferRatio = DEFAULT_ANCHOR_TRANSFER_RATIO;
     }
   }
 
@@ -2077,11 +2083,11 @@ export function buildContinuityCopy(
         : '';
     return {
       kind,
-      tier1: `Estimated from your ${anchorName}${weightPart}. Log Set 1 honestly — Sets 2 & 3 will dial in.`,
+      tier1: `Estimated from your ${anchorName}${weightPart}. Log your first set as it really went, and the next sets adjust.`,
       tier2Bullets: [
-        'Muscle growth responds to hard tension near failure across any tool.',
-        'Set 1 personalizes dumbbell or machine differences immediately for Sets 2–3.',
-        'Your original lift history stays untouched so you pick up where you left off when back.',
+        'Muscles grow from hard sets with any equipment.',
+        'Your first set accounts for the difference between dumbbells, machines and bars.',
+        'Your original lift history is saved, so you pick up where you left off.',
       ],
     };
   }
@@ -2091,11 +2097,11 @@ export function buildContinuityCopy(
     const setupText = context.setupLabel ?? `Feet elevated (~${pct}% BW)`;
     return {
       kind,
-      tier1: `${setupText} keeps tension high. Push close to failure (0–1 RIR) to match gym ${muscleLower} growth.`,
+      tier1: `${setupText} keeps it hard. Take each set close to your last clean rep to grow your ${muscleLower} like in the gym.`,
       tier2Bullets: [
-        'Lighter loads match heavier weights for muscle growth when taken close to failure.',
-        'Elevating leverage keeps reps productive instead of turning sets into endurance drills.',
-        'Short bodyweight-only blocks preserve your gym strength while keeping muscle growth moving.',
+        'Lighter loads build muscle as well as heavy ones when sets end close to your last clean rep.',
+        'A harder setup keeps reps in a muscle-building range instead of turning sets into endurance work.',
+        'A short bodyweight block keeps your gym strength while you keep building muscle.',
       ],
     };
   }
@@ -2103,24 +2109,24 @@ export function buildContinuityCopy(
   if (kind === 'EFFORT_ONLY') {
     return {
       kind,
-      tier1: 'Machine pulley ratios vary by gym. Pick a moderate Set 1 weight and Sets 2–3 will dial in.',
+      tier1: 'Machines vary by gym. Pick a moderate weight for your first set, and the next sets adjust.',
       tier2Bullets: [
-        'Cable/pin machines differ by 1:1 to 4:1 pulley ratios, so effort (RIR) is more accurate than copied numbers.',
-        'Logging Set 1 calibrates Sets 2–3 to this exact machine while keeping weekly muscle progress moving.',
+        'Cable machines differ a lot (pulleys from 1:1 to 4:1), so how hard a set feels is a better guide than a copied number.',
+        'Your first set sets the weight for the rest on this machine.',
       ],
     };
   }
 
   if (kind === 'COARSE_JUMP_EXPANDED') {
     const tier1 = context.isAtEquipmentCap && context.maxDumbbellKg
-      ? `Dumbbells top out at ${formatWeight(context.maxDumbbellKg, unit)}. Building reps here drives the same muscle growth until heavier weights are back.`
-      : `Next weight jump is steep (+${context.coarseJumpPct ?? 15}%). Building reps here drives the same muscle growth until you're ready to step up.`;
+      ? `Dumbbells top out at ${formatWeight(context.maxDumbbellKg, unit)}. Adding reps builds muscle just as well until heavier weights are back.`
+      : `The next weight jump is big (+${context.coarseJumpPct ?? 15}%). Adding reps builds muscle just as well until you're ready for it.`;
     return {
       kind,
       tier1,
       tier2Bullets: [
-        'Adding reps produces equivalent hypertrophy to adding weight.',
-        'Expanding the rep ceiling avoids form breakdown on light dumbbells or coarse stacks.',
+        'Adding reps builds muscle about as well as adding weight.',
+        'More reps instead of a big jump keeps your form clean.',
       ],
     };
   }
@@ -2130,10 +2136,10 @@ export function buildContinuityCopy(
     kind: 'HOME_GYM_REENTRY',
     tier1:
       context.reentryWelcomeCue ??
-      'Your weekly muscle volume stayed on track while away. Match your last gym weight today to confirm readiness before adding load.',
+      'Your weekly sets stayed on track while you were away. Match your last gym weight today before adding more.',
     tier2Bullets: [
-      'Swapped sessions maintained muscle stimulus while your original gym lift history stayed untouched.',
-      'Matching your last gym working load confirms readiness cleanly before stepping up weight again.',
+      'Your swapped sessions kept your muscles working, and your gym lift history is saved.',
+      'Matching your last gym weight first shows you are ready before it goes up again.',
     ],
   };
 }

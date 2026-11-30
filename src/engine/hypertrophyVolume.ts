@@ -12,6 +12,7 @@
  * - MAV: Maximum Adaptive Volume (optimal hypertrophic sweet spot)
  * - MRV: Maximum Recoverable Volume (fatigue ceiling / overreaching threshold)
  */
+import type { ExperienceLevel } from './types';
 
 export interface MuscleVolumeLandmark {
   key: string;
@@ -31,12 +32,12 @@ export interface MuscleVolumeLandmark {
 }
 
 export type VolumeStatus = 
-  | 'below_mv'     // Under-stimulating, risk of atrophy
+  | 'below_mv'     // Below maintenance volume for a trained lifter
   | 'maintenance'  // Preserving existing tissue
   | 'effective'    // Above MEV, stimulating modest growth
   | 'optimal_mav'  // In the physiological sweet spot
   | 'near_mrv'     // High strain, approaching overreaching
-  | 'above_mrv';   // Exceeded recovery capacity (negative returns / injury risk)
+  | 'above_mrv';   // Above maximum recoverable volume (more fatigue than growth)
 
 /**
  * Authoritative science-backed volume landmarks for every major muscle group
@@ -54,7 +55,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 5,
     category: 'High Volume Responder',
     recoveryKineticsHours: 24,
-    fiberProfile: 'Endurance-friendly (recovers in ~24 hrs)',
+    fiberProfile: 'Recovers in about 24 hours',
     scientificRationale: 'Side shoulders put zero strain on your lower back and barely get worked during bench press. Because they recover within 24 hours, they grow best with higher weekly sets (16–26) across 3–5 workouts.',
     recommendedRepRanges: '12–20 reps (cable or dumbbell lateral raises)',
   },
@@ -70,7 +71,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 5,
     category: 'High Volume Responder',
     recoveryKineticsHours: 24,
-    fiberProfile: 'High endurance (recovers in ~24 hrs)',
+    fiberProfile: 'Recovers in about 24 hours',
     scientificRationale: 'Your calves carry your body weight for thousands of steps every day. To make them grow, they need higher weekly volume (16–24 sets) and a 2-second pause in the bottom stretch on every rep.',
     recommendedRepRanges: '10–15 reps (standing), 12–20 reps (seated)',
   },
@@ -86,8 +87,8 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 4,
     category: 'High Volume Responder',
     recoveryKineticsHours: 36,
-    fiberProfile: 'Fast recovery (~36 hrs)',
-    scientificRationale: 'Small posture muscles that recover quickly and keep your shoulder joints healthy. Direct face pulls and reverse flyes build balanced 3D shoulders.',
+    fiberProfile: 'Recovers in about 36 hours',
+    scientificRationale: 'Small muscles that recover quickly. Rows train them too; direct face pulls and reverse flyes add the rest.',
     recommendedRepRanges: '12–20 reps (face pulls, reverse flyes)',
   },
   Back: {
@@ -102,7 +103,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 4,
     category: 'Moderate Tolerance',
     recoveryKineticsHours: 48,
-    fiberProfile: 'Balanced (~48 hr recovery)',
+    fiberProfile: 'Recovers in about 48 hours',
     scientificRationale: 'Your upper back and lats are a large muscle group that handles a strong mix of vertical pull-ups/pulldowns and horizontal rows.',
     recommendedRepRanges: '6–12 reps (pull-ups & barbell rows), 10–15 reps (cable rows)',
   },
@@ -118,8 +119,8 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 3,
     category: 'Fatigue / Damage Sensitive',
     recoveryKineticsHours: 60,
-    fiberProfile: 'Power-focused (needs ~60 hrs rest)',
-    scientificRationale: 'Heavy pressing stretches the chest deeply under load. Doing more than 18 sets per week usually causes sore shoulders and slower recovery rather than extra growth.',
+    fiberProfile: 'Recovers in about 60 hours',
+    scientificRationale: 'Pressing loads the chest through a long range. Beyond about 18 hard sets a week, extra sets add more fatigue than growth for most lifters.',
     recommendedRepRanges: '6–10 reps (barbell press), 8–12 reps (dumbbell or cable press)',
   },
   Quads: {
@@ -134,7 +135,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 3,
     category: 'Fatigue / Damage Sensitive',
     recoveryKineticsHours: 60,
-    fiberProfile: 'High effort (needs ~60 hrs rest)',
+    fiberProfile: 'Recovers in about 60 hours',
     scientificRationale: 'Heavy squats and leg presses are very demanding on your whole body. A focused 12–18 quality sets per week builds maximum leg size without burning you out.',
     recommendedRepRanges: '6–10 reps (squats), 10–15 reps (leg press or leg extensions)',
   },
@@ -150,7 +151,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 2.5,
     category: 'Fatigue / Damage Sensitive',
     recoveryKineticsHours: 72,
-    fiberProfile: 'Slowest recovery (~72 hrs rest)',
+    fiberProfile: 'Recovers in about 72 hours',
     scientificRationale: 'Romanian deadlifts and leg curls create a deep stretch that takes up to 3 days to fully repair. Keep hamstrings in a focused 10–16 set window for best results.',
     recommendedRepRanges: '8–10 reps (Romanian deadlifts), 10–15 reps (seated leg curls)',
   },
@@ -166,8 +167,8 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 3,
     category: 'High Compound Crossover',
     recoveryKineticsHours: 48,
-    fiberProfile: 'Power-focused (~48 hr recovery)',
-    scientificRationale: 'Your triceps already work hard on every bench press and shoulder press. 10–16 total weekly sets (including press credit) is plenty to grow without elbow soreness.',
+    fiberProfile: 'Recovers in about 48 hours',
+    scientificRationale: 'Your triceps already work on every bench press and shoulder press. 10–16 total weekly sets, counting half a set for each pressing set, is plenty to grow.',
     recommendedRepRanges: '10–15 reps (cable pushdowns, overhead extensions)',
   },
   Biceps: {
@@ -182,7 +183,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 4,
     category: 'Moderate Tolerance',
     recoveryKineticsHours: 36,
-    fiberProfile: 'Fast recovery (~36 hrs)',
+    fiberProfile: 'Recovers in about 36 hours',
     scientificRationale: 'Biceps recover fairly quickly after back workouts and respond well to controlled curls with a full stretch at the bottom.',
     recommendedRepRanges: '8–12 reps (dumbbell curls), 10–15 reps (incline or cable curls)',
   },
@@ -198,7 +199,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 3,
     category: 'Moderate Tolerance',
     recoveryKineticsHours: 48,
-    fiberProfile: 'Balanced (~48 hr recovery)',
+    fiberProfile: 'Recovers in about 48 hours',
     scientificRationale: 'Heavily worked during deep squats and deadlifts. Direct hip thrusts or split squats add targeted growth with low back strain.',
     recommendedRepRanges: '8–12 reps (squats, deadlifts, hip thrusts)',
   },
@@ -214,7 +215,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 2,
     category: 'High Compound Crossover',
     recoveryKineticsHours: 48,
-    fiberProfile: 'Balanced (~48 hr recovery)',
+    fiberProfile: 'Recovers in about 48 hours',
     scientificRationale: 'Already heavily worked during flat bench, incline press, and overhead press. Extra front raises are rarely needed.',
     recommendedRepRanges: '6–10 reps (overhead press, incline press)',
   },
@@ -230,7 +231,7 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
     frequencyMax: 4,
     category: 'Moderate Tolerance',
     recoveryKineticsHours: 36,
-    fiberProfile: 'Fast recovery (~36 hrs)',
+    fiberProfile: 'Recovers in about 36 hours',
     scientificRationale: 'Braces your body on heavy lifts, and grows best with 8–16 controlled sets of cable crunches or leg raises.',
     recommendedRepRanges: '12–20 reps (cable crunches, hanging leg raises)',
   },
@@ -331,70 +332,9 @@ export function evaluateVolumeStatus(
     landmark,
     statusLabel: 'Over Weekly Limit',
     tone: 'danger',
-    advice: `Current volume (${weeklySets} sets) is above your safe recovery limit (${landmark.mrv} sets). Take extra rest so your joints can recover.`,
+    advice: `This week's ${weeklySets} sets are above what most lifters recover from (${landmark.mrv} sets). Extra sets past this point add fatigue rather than growth.`,
     percentageOfMavMax,
   };
-}
-
-/**
- * Calculates targeted weekly sets for a given muscle group based on mesocycle week
- * and goal phase (Lean Bulk vs Cut vs Maingain)
- */
-export function getRecommendedSetsForWeek(
-  muscleKey: string,
-  mesoWeek: number, // 1 to 6
-  goalPhase: 'Lean Bulk' | 'Cut / Recomp' | 'Maingain' = 'Lean Bulk'
-): { targetSets: number; rirTarget: string; numericRir: number; phaseNote: string } {
-  const landmark = HYPERTROPHY_VOLUME_LANDMARKS[muscleKey] || HYPERTROPHY_VOLUME_LANDMARKS.Back;
-
-  // During a Cut, recovery capacity is reduced by ~15-20% due to caloric deficit
-  const volumeMultiplier = goalPhase === 'Cut / Recomp' ? 0.85 : 1.0;
-
-  switch (mesoWeek) {
-    case 1: // Intro week at MEV
-      return {
-        targetSets: Math.round(landmark.mev * volumeMultiplier),
-        rirTarget: '2–3 RIR',
-        numericRir: 3,
-        phaseNote: 'Intro week: Establish mind-muscle connection at Minimum Effective Volume.',
-      };
-    case 2: // Early MAV
-      return {
-        targetSets: Math.round(landmark.mavMin * volumeMultiplier),
-        rirTarget: '2 RIR',
-        numericRir: 2,
-        phaseNote: 'Entering Maximum Adaptive Volume sweet spot.',
-      };
-    case 3: // Mid MAV
-      return {
-        targetSets: Math.round(((landmark.mavMin + landmark.mavMax) / 2) * volumeMultiplier),
-        rirTarget: '1–2 RIR',
-        numericRir: 1.5,
-        phaseNote: 'Prime hypertrophy zone. High mechanical tension & volume balance.',
-      };
-    case 4: // Upper MAV
-      return {
-        targetSets: Math.round((landmark.mavMax * 0.95) * volumeMultiplier),
-        rirTarget: '1 RIR',
-        numericRir: 1,
-        phaseNote: 'Peak stimulus accumulation. Heavy metabolic and mechanical load.',
-      };
-    case 5: // Overreaching near MRV
-      return {
-        targetSets: Math.round(landmark.mrv * 0.95 * volumeMultiplier),
-        rirTarget: '0–1 RIR',
-        numericRir: 0.5,
-        phaseNote: 'Functional overreaching week near Maximum Recoverable Volume.',
-      };
-    case 6: // Planned Deload
-    default:
-      return {
-        targetSets: Math.round(landmark.mv * (goalPhase === 'Cut / Recomp' ? 0.9 : 1.0)),
-        rirTarget: '3–4 RIR',
-        numericRir: 3.5,
-        phaseNote: 'Consolidation deload at Maintenance Volume to dissipate systemic fatigue.',
-      };
-  }
 }
 
 export interface GoalAdaptedVolumeRange {
@@ -405,18 +345,34 @@ export interface GoalAdaptedVolumeRange {
 }
 
 /**
- * Adapts a muscle group's weekly hard-set target window to the athlete's active goal phase
- * (Pelland et al., 2026; Helms et al., 2014):
- * - Lean Bulk (Build Muscle): full hypertrophy MAV window.
- * - Cut / Recomp (Lose Fat): retention-focused window centered from MEV to lower-mid MAV.
- * - Maingain (Stay Lean / Strength): tighter quality-volume window emphasizing frequency and tension.
+ * The athlete's weekly hard-set target for a muscle: one range for every screen, summary and AI fact.
+ *
+ * Experience (science register `volume-experience-bands`): the landmarks above are intermediate
+ * values. People new to lifting grow well on less (Schoenfeld, Ogborn & Krieger, 2017; Pelland et
+ * al., 2024: most of the gain comes from the first sets), so a new lifter's range runs from the
+ * maintenance volume (MV) to the bottom of the adaptive range (MAV), for every goal.
+ *
+ * Goal, for intermediate and experienced lifters (Pelland et al., 2024; Helms et al., 2014):
+ * - Lean Bulk (Build Muscle): the full adaptive range.
+ * - Cut / Recomp (Lose Fat): a retention range from about MEV to the lower third of the adaptive range.
+ * - Maingain (Stay Lean): a narrower range around the lower half of the adaptive range.
  */
 export function getGoalAdaptedVolumeRange(
   muscleKey: string,
-  goalPhase: 'Lean Bulk' | 'Cut / Recomp' | 'Maingain' = 'Lean Bulk'
+  goalPhase: 'Lean Bulk' | 'Cut / Recomp' | 'Maingain' = 'Lean Bulk',
+  experienceLevel: ExperienceLevel = 'intermediate'
 ): GoalAdaptedVolumeRange {
   const landmark = HYPERTROPHY_VOLUME_LANDMARKS[muscleKey] || HYPERTROPHY_VOLUME_LANDMARKS.Back;
   const freq = `${landmark.frequencyMin}–${landmark.frequencyMax}×/wk`;
+
+  if (experienceLevel === 'new') {
+    return {
+      minSets: landmark.mv,
+      maxSets: landmark.mavMin,
+      goalLabel: 'New lifter target',
+      frequencyCue: `Spread across ${freq}`,
+    };
+  }
 
   if (goalPhase === 'Cut / Recomp') {
     const minSets = Math.max(landmark.mv, Math.round(landmark.mev * 0.9));
@@ -424,8 +380,8 @@ export function getGoalAdaptedVolumeRange(
     return {
       minSets,
       maxSets,
-      goalLabel: 'Retention target',
-      frequencyCue: `Hold tension across ${freq} without excess fatigue`,
+      goalLabel: 'Keep-muscle target',
+      frequencyCue: `Enough sets across ${freq} to keep your muscle`,
     };
   }
 
@@ -436,15 +392,15 @@ export function getGoalAdaptedVolumeRange(
       minSets,
       maxSets,
       goalLabel: 'Stay-lean target',
-      frequencyCue: `Quality sets spread ${freq} for lean strength`,
+      frequencyCue: `Sets spread across ${freq}`,
     };
   }
 
   return {
     minSets: landmark.mavMin,
     maxSets: landmark.mavMax,
-    goalLabel: 'Hypertrophy target',
-    frequencyCue: `Optimal growth zone across ${freq}`,
+    goalLabel: 'Growth target',
+    frequencyCue: `Spread across ${freq} for growth`,
   };
 }
 

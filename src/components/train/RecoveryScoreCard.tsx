@@ -72,26 +72,26 @@ export const RecoveryScoreCard: React.FC<RecoveryScoreCardProps> = ({
       ? recoveryGate.advisoryMessage
       : 'Your planned session is ready. Sync your watch to view overnight recovery.';
   } else if (isSingleDayDip) {
-    heading = 'Single-day recovery dip';
+    heading = 'One low day';
     body = isRecoveringLocally && recoveryGate
       ? recoveryGate.advisoryMessage
-      : 'One low morning rarely limits strength on its own. Judge by warm-ups and Set 1 RIR—your planned workout is ready.';
+      : 'One low morning rarely affects strength. See how your warm-ups feel: your workout is ready.';
   } else if (isSustainedLow) {
-    heading = `Sustained low recovery (${readiness.consecutiveLowDays || 4} days)`;
+    heading = `Low recovery for ${readiness.consecutiveLowDays || 4} days`;
     body = isRecoveringLocally && recoveryGate
       ? recoveryGate.advisoryMessage
-      : 'Recovery has stayed suppressed over several days. Your planned workout is still ready—optionally trim 1 set per lift or shift to 2–3 RIR.';
+      : 'Your workout is still ready. You can drop 1 set per lift or keep 2–3 reps in the tank.';
   } else if (readiness.state === 'Amber Shield') {
     heading = 'Low recovery today';
     body = isRecoveringLocally && recoveryGate
       ? recoveryGate.advisoryMessage
-      : 'Your planned workout is ready. Optionally trim 1 set per lift or shift to 2–3 RIR.';
+      : 'Your workout is ready. You can drop 1 set per lift or keep 2–3 reps in the tank.';
   } else if (isRecoveringLocally && recoveryGate) {
     heading = 'Muscles still recovering';
     body = recoveryGate.advisoryMessage;
   } else if (readiness.state === 'Primed') {
     heading = "You're ready to push it";
-    body = 'Strong overnight recovery—your planned progression targets are ready.';
+    body = 'Strong recovery overnight. A good day to push.';
   } else {
     heading = 'Train as planned';
     body = 'Your workout follows your plan, adding weight or reps where you earned them last time.';
@@ -170,8 +170,8 @@ export const RecoveryScoreCard: React.FC<RecoveryScoreCardProps> = ({
                 {activeModulation.mode === 'trim_sets'
                   ? '−1 set/lift'
                   : activeModulation.mode === 'conservative_rir'
-                  ? '2–3 RIR'
-                  : '−1 set & 2–3 RIR'}
+                  ? '2–3 in the tank'
+                  : '−1 set & 2–3 in the tank'}
               </span>
             )}
           </div>
@@ -186,7 +186,7 @@ export const RecoveryScoreCard: React.FC<RecoveryScoreCardProps> = ({
               }}
               className="wk-btn-secondary w-full min-h-[44px] justify-center"
             >
-              Trim 1 set / lift
+              Drop 1 set per lift
             </button>
             <button
               type="button"
@@ -198,7 +198,7 @@ export const RecoveryScoreCard: React.FC<RecoveryScoreCardProps> = ({
               }}
               className="wk-btn-secondary w-full min-h-[44px] justify-center"
             >
-              Shift to 2–3 RIR
+              Keep 2–3 reps in the tank
             </button>
           </div>
           {activeModulation && onRestoreModulation && (

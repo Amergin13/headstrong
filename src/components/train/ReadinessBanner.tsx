@@ -1,6 +1,7 @@
 import React from 'react';
 import { ReadinessEvaluation } from '../../engine/readiness';
 import { BiometricLog, GoalPhase } from '../../engine/types';
+import { blockWeek } from '../../engine/periodization';
 import { Watch } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { BiometricCircularGauge } from '../common/BiometricCircularGauge';
@@ -66,12 +67,12 @@ export const ReadinessBanner: React.FC<ReadinessBannerProps> = ({
   const summary =
     readiness.reason ||
     (isPrimed
-      ? `Week ${mesoWeek} Accumulation: Peak parasympathetic recovery detected. You have full capacity to drive progressive overload on your working sets.`
+      ? `Week ${mesoWeek}, ${blockWeek(mesoWeek).name}: Your recovery readings are above your usual. Train as planned and add weight or reps where you can.`
       : isAmber
-      ? 'Systemic fatigue is accumulated. Working loads are held steady and your streak is protected today.'
-      : `Mesocycle Week ${mesoWeek}: Balanced physiological state for hypertrophy stimulus. Standard progressive double progression applies.`);
+      ? 'Your recovery readings are low today. Working weights are held steady.'
+      : `Week ${mesoWeek}, ${blockWeek(mesoWeek).name}: Recovery readings are normal. Train as planned.`);
 
-  // Parse summary for optional prefix bolding (e.g. "Week 1 Accumulation:")
+  // Parse summary for optional prefix bolding (e.g. "Week 3, Accumulation:")
   const colonIndex = summary.indexOf(':');
   const hasPrefix = colonIndex > 0 && colonIndex < 35;
   const prefix = hasPrefix ? summary.slice(0, colonIndex + 1) : null;

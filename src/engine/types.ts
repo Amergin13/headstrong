@@ -62,6 +62,9 @@ export type SubDivision = 'I' | 'II' | 'III' | 'IV';
 
 export type GoalPhase = 'Lean Bulk' | 'Cut / Recomp' | 'Maingain';
 
+/** A week's role in the training block (engine/periodization.ts BLOCK_WEEKS). */
+export type BlockPhase = 'calibration' | 'accumulation' | 'intensification' | 'realisation';
+
 export type ReadinessState = 'Primed' | 'Normal' | 'Amber Shield';
 
 export type Gender = 'male' | 'female';
@@ -503,6 +506,12 @@ export interface WorkoutSession {
   programWorkoutNumber?: number;
   /** Which plan the session belongs to; older saves without it are muscle-plan sessions. */
   planId?: PlanId;
+  /**
+   * The session's role in the training block. A 'realisation' (deload) session keeps the last normal
+   * week's weights and is never used as the starting point for the next weights. A 'calibration'
+   * session (a new lifter's first week) finds starting weights; week 2 is set from it.
+   */
+  blockPhase?: BlockPhase;
   /** Athlete chose to train before the queued session's muscles were recovered. */
   recoveryOverride?: boolean;
   /** Opt-in 1-tap recovery modulation applied by the athlete on a low-recovery or recovering day. */

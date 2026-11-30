@@ -736,8 +736,17 @@ export function evaluateRepRangeDoubleProgression(
   }
 
   // Rule 3: Inside [minReps, effectiveMaxReps] on all sets -> hold load, nudge +1 rep on first two quality sets below effectiveMaxReps.
+  // A set the plan adds this week (more sets than last time) starts at the target of the set before
+  // it, so it progresses with the others instead of trailing a rep behind for the rest of the block.
   let repsAdded = 0;
+  let previousTarget: number | undefined;
   const nextRepsBySet = Array.from({ length: Math.max(1, targetSetCount) }, (_, i) => {
+    if (i >= evalSets.length && previousTarget !== undefined) return previousTarget;
+    const target = nextTargetFor(i);
+    previousTarget = target;
+    return target;
+  });
+  function nextTargetFor(i: number): number {
     const rawLast = repsLastTime(i);
     const reps = isPureBodyweight
       ? Math.min(30, Math.max(minReps, rawLast))
@@ -756,7 +765,7 @@ export function evaluateRepRangeDoubleProgression(
     if (!earnedRep) return reps;
     repsAdded++;
     return Math.min(cap, reps + PROGRESSION_RULES.repStep);
-  });
+  }
 
   return {
     status: repsAdded > 0 ? 'build_reps' : 'consolidate',

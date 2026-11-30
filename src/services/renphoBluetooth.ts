@@ -214,7 +214,7 @@ export const RENPHO_SCALE_METRICS: readonly RenphoScaleMetricDefinition[] = [
     min: 20,
     max: 300,
     manualPrimary: true,
-    description: 'Total body mass smoothed by a 7-day Exponential Moving Average (EMA).',
+    description: 'Your weight averaged over the last 7 days, which smooths out daily swings.',
   },
   {
     id: 'bmi',
@@ -291,7 +291,7 @@ export const RENPHO_SCALE_METRICS: readonly RenphoScaleMetricDefinition[] = [
     min: 10,
     max: 150,
     manualPrimary: false,
-    description: 'Striated contractile muscle attached to the skeleton driving strength and hypertrophy.',
+    description: 'The muscle attached to your skeleton: the muscle you build by training.',
   },
   {
     id: 'muscle_mass',
@@ -335,7 +335,7 @@ export const RENPHO_SCALE_METRICS: readonly RenphoScaleMetricDefinition[] = [
     min: 800,
     max: 5000,
     manualPrimary: false,
-    description: 'Daily resting energy expenditure (kcal/day) driven by fat-free mass.',
+    description: 'Calories your body burns a day at rest, mostly set by your lean mass.',
   },
   {
     id: 'metabolic_age',

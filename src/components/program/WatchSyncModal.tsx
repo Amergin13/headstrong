@@ -476,7 +476,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
       ) : (
         <p className="wk-body mt-4 max-w-prose">
           {selectedProvider === 'whoop' &&
-            'Sync your overnight recovery score, HRV, resting heart rate, and sleep duration automatically to calibrate your daily training volume and RIR targets.'}
+            'Syncs your overnight recovery, HRV, resting heart rate and sleep, so each day’s workout matches how recovered you are.'}
           {selectedProvider === 'health_connect' &&
             (hcBridgeAvailable
               ? isIosHealth

@@ -497,28 +497,8 @@ export function buildCompositionCharts(input: {
     format: fmt.weight,
   });
 
-  // 2. BMI (from RENPHO scale or calculated from weight + entered height)
-  const bmiPoints = measured(biometrics, (l) => {
-    if (l.bmi && l.bmi > 0) return round1(l.bmi);
-    const entryHeightM = l.heightCm && l.heightCm > 0 ? l.heightCm / 100 : heightM;
-    if (entryHeightM > 0 && l.bodyweightKg > 0) {
-      return round1(l.bodyweightKg / (entryHeightM * entryHeightM));
-    }
-    return undefined;
-  });
-  charts.push({
-    id: 'bmi',
-    title: 'BMI',
-    category: 'scale',
-    points: bmiPoints,
-    lastUpdated: bmiPoints[bmiPoints.length - 1]?.date,
-    summary:
-      changeSummary('BMI', bmiPoints, (v) => `${round1(v)}`, (d) => `${round1(d)}`) ||
-      'Connect your RENPHO scale or enter your weight and height to track Body Mass Index (BMI) over time.',
-    format: (v) => `${round1(v)}`,
-  });
-
-  // 3. Body fat percentage
+  // 2. Body fat percentage (BMI, visceral fat and skeletal muscle mass were sunset: BMI adds nothing to
+  // weight for lifters, consumer scales estimate visceral fat poorly, and skeletal muscle repeats lean mass.)
   const bodyFat = measured(biometrics, (l) => l.bodyFatPct);
   charts.push({
     id: 'body-fat',
@@ -545,158 +525,19 @@ export function buildCompositionCharts(input: {
     .sort((a, b) => a.date.localeCompare(b.date));
   charts.push({
     id: 'lean-mass',
-    title: 'Fat free mass',
+    title: 'Lean mass',
     category: 'scale',
     points: lean,
     lastUpdated: lean[lean.length - 1]?.date,
     summary:
-      changeSummary('Fat free mass (everything but fat)', lean, fmt.weight, fmt.weight) ||
-      "Log your weight and body fat on the same day or step onto your RENPHO scale to see your fat-free mass: everything that isn't fat.",
+      changeSummary('Lean mass (everything but fat)', lean, fmt.weight, fmt.weight) ||
+      "Log your weight and body fat on the same day, or step onto your scale, to see your lean mass: everything that isn't fat.",
     format: fmt.weight,
   });
 
-  // Fat-free mass index: lean mass for your height (Kouri et al., 1995). Needs a real height.
-  const ffmi = heightM > 0 ? lean.map((p) => ({ date: p.date, value: round1(p.value / (heightM * heightM) + 6.1 * (1.8 - heightM)) })) : [];
-  const typical = profile.gender === 'female' ? 15 : 19;
-  charts.push({
-    id: 'ffmi',
-    title: 'Muscle for your height',
-    category: 'scale',
-    points: ffmi,
-    lastUpdated: ffmi[ffmi.length - 1]?.date,
-    summary: !heightM
-      ? 'Add your height when you log measurements to see how much muscle you carry for your height (FFMI).'
-      : ffmi.length === 0
-      ? 'Log your body fat to see how much muscle you carry for your height (FFMI).'
-      : `${changeSummary('Your FFMI', ffmi, (v) => `${round1(v)}`, (d) => `${round1(d)}`)} For reference, untrained ${profile.gender === 'female' ? 'women' : 'men'} average about ${typical}.`,
-    format: (v) => `${round1(v)}`,
-  });
-
-  // 5. Subcutaneous fat
-  const subcutaneousFat = measured(biometrics, (l) => l.subcutaneousFatPct);
-  charts.push({
-    id: 'subcutaneous-fat',
-    title: 'Subcutaneous fat',
-    category: 'scale',
-    points: subcutaneousFat,
-    lastUpdated: subcutaneousFat[subcutaneousFat.length - 1]?.date,
-    summary:
-      changeSummary('Subcutaneous fat', subcutaneousFat, pct, (d) => `${round1(d)} ${round1(d) === 1 ? 'point' : 'points'}`) ||
-      'Step onto your RENPHO scale or enter subcutaneous fat % to track fat stored directly beneath the skin.',
-    format: pct,
-  });
-
-  // 6. Visceral fat
-  const visceralFat = measured(biometrics, (l) => l.visceralFat);
-  charts.push({
-    id: 'visceral-fat',
-    title: 'Visceral fat',
-    category: 'scale',
-    points: visceralFat,
-    lastUpdated: visceralFat[visceralFat.length - 1]?.date,
-    summary:
-      changeSummary('Visceral fat index', visceralFat, (v) => `${round1(v)}`, (d) => `${round1(d)}`) ||
-      'Step onto your RENPHO scale or enter your visceral fat rating (healthy range is 1–12) to track deep abdominal fat.',
-    format: (v) => `${round1(v)}`,
-  });
-
-  // 7. Body water
-  const bodyWater = measured(biometrics, (l) => l.bodyWaterPct);
-  charts.push({
-    id: 'body-water',
-    title: 'Body water',
-    category: 'scale',
-    points: bodyWater,
-    lastUpdated: bodyWater[bodyWater.length - 1]?.date,
-    summary:
-      changeSummary('Body water', bodyWater, pct, (d) => `${round1(d)} ${round1(d) === 1 ? 'point' : 'points'}`) ||
-      'Step onto your RENPHO scale or enter body water % to track total cellular hydration over time.',
-    format: pct,
-  });
-
-  // 8. Skeletal muscle mass
-  const skeletalMuscle = measured(biometrics, (l) => l.skeletalMuscleMassKg);
-  charts.push({
-    id: 'skeletal-muscle-mass',
-    title: 'Skeletal muscle mass',
-    category: 'scale',
-    points: skeletalMuscle,
-    lastUpdated: skeletalMuscle[skeletalMuscle.length - 1]?.date,
-    summary:
-      changeSummary('Skeletal muscle mass', skeletalMuscle, fmt.weight, fmt.weight) ||
-      'Step onto your RENPHO scale or log skeletal muscle mass to track contractile muscle tissue attached to your skeleton.',
-    format: fmt.weight,
-  });
-
-  // 9. Muscle mass
-  const muscleMass = measured(biometrics, (l) => l.muscleMassKg);
-  charts.push({
-    id: 'muscle-mass',
-    title: 'Muscle mass',
-    category: 'scale',
-    points: muscleMass,
-    lastUpdated: muscleMass[muscleMass.length - 1]?.date,
-    summary:
-      changeSummary('Total muscle mass', muscleMass, fmt.weight, fmt.weight) ||
-      'Step onto your RENPHO scale or log total muscle mass (skeletal and smooth muscle combined) to track long-term growth.',
-    format: fmt.weight,
-  });
-
-  // 10. Bone mass
-  const boneMass = measured(biometrics, (l) => l.boneMassKg);
-  charts.push({
-    id: 'bone-mass',
-    title: 'Bone mass',
-    category: 'scale',
-    points: boneMass,
-    lastUpdated: boneMass[boneMass.length - 1]?.date,
-    summary:
-      changeSummary('Bone mass', boneMass, (fmt.weightPrecise ?? fmt.weight), (fmt.weightPrecise ?? fmt.weight)) ||
-      'Step onto your RENPHO scale or log bone mineral mass to track skeletal mineral density over time.',
-    format: fmt.weightPrecise ?? fmt.weight,
-  });
-
-  // 11. Protein mass
-  const proteinMass = measured(biometrics, (l) => l.proteinMassKg);
-  charts.push({
-    id: 'protein-mass',
-    title: 'Protein mass',
-    category: 'scale',
-    points: proteinMass,
-    lastUpdated: proteinMass[proteinMass.length - 1]?.date,
-    summary:
-      changeSummary('Protein mass', proteinMass, fmt.weight, fmt.weight) ||
-      'Step onto your RENPHO scale or log protein mass to track structural and contractile cellular protein.',
-    format: fmt.weight,
-  });
-
-  // 12. Basal metabolic rate (BMR)
-  const bmrPoints = measured(biometrics, (l) => l.bmrKcal);
-  charts.push({
-    id: 'bmr',
-    title: 'Basal metabolic rate',
-    category: 'scale',
-    points: bmrPoints,
-    lastUpdated: bmrPoints[bmrPoints.length - 1]?.date,
-    summary:
-      changeSummary('Basal metabolic rate', bmrPoints, (v) => `${Math.round(v)} kcal`, (d) => `${Math.round(d)} kcal`) ||
-      'Step onto your RENPHO scale or log BMR to track daily resting energy expenditure in kcal/day.',
-    format: (v) => `${Math.round(v)} kcal`,
-  });
-
-  // 13. Metabolic age
-  const metabolicAge = measured(biometrics, (l) => l.metabolicAge);
-  charts.push({
-    id: 'metabolic-age',
-    title: 'Metabolic age',
-    category: 'scale',
-    points: metabolicAge,
-    lastUpdated: metabolicAge[metabolicAge.length - 1]?.date,
-    summary:
-      changeSummary('Metabolic age', metabolicAge, (v) => `${Math.round(v)} yrs`, (d) => `${Math.round(d)} yrs`) ||
-      'Step onto your RENPHO scale or log metabolic age to compare your basal metabolic efficiency against age norms.',
-    format: (v) => `${Math.round(v)} yrs`,
-  });
+  // Composition is charted as three numbers: weight, body fat % and lean mass. Other readings a
+  // smart scale reports (muscle mass, water, bone, protein, BMR, metabolic age, FFMI, subcutaneous
+  // fat) repeat these or are weak consumer-scale estimates, so they are stored but not charted.
 
   // 12 Tape Measure Sites (in canonical RENPHO order: neck, shoulder, chest, waist, abdomen, hip, bicep left/right, thigh left/right, calf left/right)
   const neck = measured(biometrics, (l) => l.neckCm);
@@ -852,7 +693,7 @@ export function buildCompositionCharts(input: {
     lastUpdated: calfLeft[calfLeft.length - 1]?.date,
     summary:
       changeSummary('Your left calf', calfLeft, fmt.length, fmt.length) ||
-      'Measure around the widest point of your left calf while standing to track left lower-leg hypertrophy.',
+      'Measure around the widest point of your left calf while standing.',
     format: fmt.length,
   });
 
@@ -865,7 +706,7 @@ export function buildCompositionCharts(input: {
     lastUpdated: calfRight[calfRight.length - 1]?.date,
     summary:
       changeSummary('Your right calf', calfRight, fmt.length, fmt.length) ||
-      'Measure around the widest point of your right calf while standing to track right lower-leg hypertrophy.',
+      'Measure around the widest point of your right calf while standing.',
     format: fmt.length,
   });
 
@@ -935,7 +776,7 @@ export function buildStrengthCharts(input: {
     const last = points[points.length - 1];
     const first = points[0];
     const change = first.value > 0 ? Math.round(((last.value - first.value) / first.value) * 1000) / 10 : 0;
-    const maxLabel = usedBodyweight ? 'estimated one-rep max (bodyweight + added weight)' : 'estimated one-rep max';
+    const maxLabel = usedBodyweight ? 'estimated max (bodyweight + added weight)' : 'estimated max';
     charts.push({
       id: `strength-${pillar}`,
       title,
@@ -1115,8 +956,8 @@ export function buildExerciseProgressChart(input: {
         points.length === 0
           ? `Log ${exercise.name} in a workout to track your progress over time.`
           : points.length === 1
-          ? `Best added weight is ${fmt.weight(last.value)}. Log your bodyweight to see total estimated one-rep max.`
-          : `Best added weight is ${fmt.weight(last.value)}, ${delta >= 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)}. Log your bodyweight to see total estimated one-rep max.`,
+          ? `Best added weight is ${fmt.weight(last.value)}. Log your bodyweight to see your total estimated max.`
+          : `Best added weight is ${fmt.weight(last.value)}, ${delta >= 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)}. Log your bodyweight to see your total estimated max.`,
       format: fmt.weight,
     };
   }
@@ -1153,7 +994,7 @@ export function buildExerciseProgressChart(input: {
     lastUpdated: last?.date,
     summary:
       points.length === 0
-        ? `Log ${exercise.name} in a workout to track your estimated one-rep max over time.`
+        ? `Log ${exercise.name} in a workout to track your estimated max over time.`
         : points.length === 1
         ? `${maxLabel} is ${fmt.weight(last.value)}. This is your starting point.`
         : `${maxLabel} is ${fmt.weight(last.value)}, ${delta >= 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)} across ${points.length} sessions.`,

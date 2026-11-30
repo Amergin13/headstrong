@@ -384,11 +384,11 @@ const BodyDetail: React.FC<{
       </section>
 
       {measure.biaOverlay && (
-        <section className="wk-card" aria-label="Secondary smart-scale directional overlay">
+        <section className="wk-card" aria-label="Smart-scale lean mass">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="wk-title">Smart-scale BIA overlay</h2>
+            <h2 className="wk-title">Smart-scale lean mass</h2>
             <span className="wk-pill shrink-0">
-              {measure.biaOverlay.isDirectionalReady ? '12+ wk directional' : 'Secondary'}
+              {measure.biaOverlay.isDirectionalReady ? '12+ weeks' : 'Rough guide'}
             </span>
           </div>
           <p className="wk-body mt-2 max-w-prose">

@@ -22,6 +22,8 @@ import { snapLoadKg, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
 import { maxSwapStartWeightKg } from './swapRecommendations';
 import { loadIncrementFor } from '../engine/progressionRules';
+import { getPlanById } from '../engine/trainingPlans';
+import { isCalibrationWeek } from '../engine/periodization';
 
 export interface SessionPreparationContext {
   history: WorkoutSession[];
@@ -38,8 +40,9 @@ export interface SessionPreparationContext {
  * Final step for every generated session: personalize weights to this athlete (carry-over from
  * history, learned strength ratios, onboarding calibration) and snap loads to real plates.
  */
-export function prepareSessionForAthlete(session: WorkoutSession, ctx: SessionPreparationContext): WorkoutSession {
+export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPreparationContext): WorkoutSession {
   const unit = ctx.unit || 'kg';
+  const session = markCalibration(input, ctx.history);
   const personalized = personalizeSessionLoads(session, {
     history: ctx.history,
     bodyweightKg: ctx.bodyweightKg,
@@ -69,6 +72,18 @@ export function prepareSessionForAthlete(session: WorkoutSession, ctx: SessionPr
       ),
     })),
   };
+}
+
+/**
+ * A new lifter's first week of a block-based plan is calibration (periodization.ts
+ * isCalibrationWeek): the session is marked so it reads as calibration everywhere, and so the
+ * weights from week 2 come from what the athlete logs in it.
+ */
+export function markCalibration(session: WorkoutSession, history: WorkoutSession[]): WorkoutSession {
+  if (!session.planId || !session.programWorkoutNumber || session.planId.startsWith('custom:')) return session;
+  const plan = getPlanById(session.planId);
+  if (plan.id !== session.planId || session.programWorkoutNumber > plan.workoutsPerWeek) return session;
+  return isCalibrationWeek(history, plan) ? { ...session, blockPhase: 'calibration' } : session;
 }
 
 /**

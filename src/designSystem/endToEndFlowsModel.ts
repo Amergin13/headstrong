@@ -378,7 +378,7 @@ export const FLOW_NODES: FlowNodeSpec[] = [
     laneId: 'workout',
     stepCode: '2.2B',
     title: 'Scientific exercise swap (304)',
-    summary: 'Ranks replacements by role fidelity, joint plane, biarticular stretch, contraindictions & Amber stability.',
+    summary: 'Ranks replacements by how closely they match the movement, the stretch they give, joint comfort and stability on low-recovery days.',
     surfaceTag: 'ExerciseSwapModal',
     sourceModule: 'src/services/swapRecommendations.ts · ExerciseSwapModal.tsx',
     engineRule: 'Offers Swap for today only vs Swap permanently in plan; preserves original lift progression curve.',

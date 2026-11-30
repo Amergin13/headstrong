@@ -1,18 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Pencil, Plus, Sparkles } from 'lucide-react';
-import { PageTopGradient } from '../common/PageTopGradient';
+import React, { useMemo, useState } from 'react';
+import { Pencil, Plus } from 'lucide-react';
 import {
   BiometricLog,
   CustomPlanId,
   ExerciseDefinition,
   ReadinessState,
   WorkoutSession,
-  GoalPhase,
   ProgramSplitType,
   UserProfile,
 } from '../../engine/types';
-import { SplitDayType } from '../../services/workoutGenerator';
-import { SplitEditor } from './SplitEditor';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { ProgramPlanView } from './ProgramPlanView';
@@ -20,17 +16,12 @@ import { ProgramHeaderMenu } from './ProgramHeaderMenu';
 import { ProgramPickerModal } from './ProgramPickerModal';
 import { ImportModalMode, ImportProgramModal } from './ImportProgramModal';
 import { TrainingPlan } from '../../engine/muscleBuildingProgram';
-import { isPlanProgram, canUseMusclePlan } from '../../engine/trainingPlans';
+import { canUseMusclePlan } from '../../engine/trainingPlans';
 import { ParsedProgramImport } from '../../services/spreadsheetProgramImport';
 import { CompetitorCsvImportResult } from '../../services/competitorCsvImport';
 import { ActivityLog } from '../../engine/activeDays';
 import { CustomExerciseModal } from './CustomExerciseModal';
-import { MesocycleManager } from './MesocycleManager';
-import { GoalPhaseSwitcher } from './GoalPhaseSwitcher';
-import { WeeklyVolumeCard } from './WeeklyVolumeCard';
-import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
-import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { calculateWeeklyMuscleVolume } from '../../services/storage';
+import { CoachIntervention } from '../../services/coachInterventions';
 import { isCustomExercise } from '../../services/workoutHistoryEdits';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
@@ -49,11 +40,7 @@ interface ProgramTabProps {
   readinessState: ReadinessState;
   bodyweightKg: number;
   exerciseCatalog: ExerciseDefinition[];
-  activeSplitDay?: string;
   onUpdateProfile: (updated: Partial<UserProfile>) => void;
-  onUpdateGoalPhase?: (phase: GoalPhase) => void;
-  onSelectMesocycleWeek: (week: number) => void;
-  onLaunchSplitDay: (split: SplitDayType) => void;
   onLaunchWorkoutNumber?: (workoutNumber: number) => void;
   onUpdateProgram?: (program: ProgramSplitType) => void;
   onImportProgram?: (
@@ -68,9 +55,6 @@ interface ProgramTabProps {
   onDeleteCustomExercise?: (exerciseId: string) => void;
   onUpdatePastWorkout?: (updated: WorkoutSession) => void;
   onDeletePastWorkout?: (workoutId: string) => void;
-  onOpenOnboarding?: () => void;
-  /** Name of the queued workout, shown on the "Back to workout" link. */
-  activeWorkoutName?: string;
   activeProgramWorkoutNumber?: number;
   onBackToWorkout?: () => void;
   /** Opens Treise coach with a pre-filled HITL program adaptation prompt. */
@@ -85,15 +69,9 @@ interface ProgramTabProps {
   onRemoveProgramOverride?: (overrideId: string) => void;
   /** Clears all accepted program overrides for the current plan. */
   onClearProgramOverrides?: (planId: string) => void;
+  /** The last accepted phase-timing change, with one-tap undo. */
+  phaseChangeUndo?: { label: string; onUndo: () => void };
 }
-
-const HOME_EQUIP_LABELS: Record<string, string> = {
-  bench: 'Bench',
-  dumbbells: 'Dumbbells',
-  trx: 'TRX',
-  pullup_bar: 'Pull-Up Bar',
-  bands: 'Bands',
-};
 
 export const ProgramTab: React.FC<ProgramTabProps> = ({
   profile,
@@ -105,11 +83,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   readinessState,
   bodyweightKg,
   exerciseCatalog,
-  activeSplitDay,
   onUpdateProfile,
-  onUpdateGoalPhase,
-  onSelectMesocycleWeek,
-  onLaunchSplitDay,
   onLaunchWorkoutNumber,
   onUpdateProgram,
   onImportProgram,
@@ -121,8 +95,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onDeleteCustomExercise,
   onUpdatePastWorkout,
   onDeletePastWorkout,
-  onOpenOnboarding,
-  activeWorkoutName,
   activeProgramWorkoutNumber,
   onBackToWorkout,
   onOpenCoachIntervention,
@@ -131,6 +103,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onDismissIntervention,
   onRemoveProgramOverride,
   onClearProgramOverrides,
+  phaseChangeUndo,
 }) => {
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [editingCustomExercise, setEditingCustomExercise] = useState<ExerciseDefinition | null>(null);
@@ -149,22 +122,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
       workouts,
     });
   }, [inspectedExerciseId, exerciseCatalog, workouts]);
-  const isPlan = isPlanProgram(profile.programType);
-  const splitInterventions = useMemo(() => {
-    if (isPlan) return [];
-    const weeklyVolume = calculateWeeklyMuscleVolume(workouts, exerciseCatalog);
-    return detectCoachInterventions({
-      profile,
-      workouts,
-      biometrics,
-      exerciseCatalog,
-      bodyweightEmaKg: bodyweightKg,
-      readinessState,
-      weeklyVolume,
-      activities,
-      trainingPlan,
-    });
-  }, [isPlan, profile, workouts, biometrics, exerciseCatalog, bodyweightKg, readinessState, activities, trainingPlan]);
   const changeProgram = (newProg: ProgramSplitType) => {
     if (onUpdateProgram) {
       onUpdateProgram(newProg);
@@ -172,7 +129,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
       onUpdateProfile({ programType: newProg });
     }
   };
-  const programCardsTopRef = useRef<HTMLDivElement>(null);
 
   const headerMenu = (
     <ProgramHeaderMenu
@@ -186,17 +142,10 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
     />
   );
 
-  const homeEquipItems = profile.homeEquipment || ['bench', 'dumbbells', 'trx', 'pullup_bar'];
-  const homeEquipList =
-    homeEquipItems.map((item) => HOME_EQUIP_LABELS[item] || item).join(', ') || 'Bodyweight';
-
   return (
     <div className="wk -mx-4 px-4 pb-28">
-      {!isPlan && (
-        <PageTopGradient markerRef={programCardsTopRef} deps={[isPlan]} />
-      )}
-      {isPlan && (
-        <ProgramPlanView
+      {/* Every athlete is on a plan (older split programs move to the starter plan on load). */}
+      <ProgramPlanView
           trainingPlan={trainingPlan}
           activities={activities}
           onLogActivity={onLogActivity}
@@ -215,163 +164,11 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onDismissIntervention={onDismissIntervention}
           onRemoveProgramOverride={onRemoveProgramOverride}
           onClearProgramOverrides={onClearProgramOverrides}
+          phaseChangeUndo={phaseChangeUndo}
           onUpdatePastWorkout={onUpdatePastWorkout}
           onDeletePastWorkout={onDeletePastWorkout}
           headerAction={headerMenu}
         />
-      )}
-      {!isPlan && (
-        <>
-          <header className="relative pt-2">
-            <div className="relative flex items-center justify-start pr-12">
-              <h1 className="wk-page-title">Program</h1>
-              {headerMenu}
-            </div>
-          </header>
-
-          <div ref={programCardsTopRef} className="flex flex-col gap-3 mt-5">
-            {(onBackToWorkout || onOpenCoach) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {onBackToWorkout && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onBackToWorkout();
-                    }}
-                    className="wk-btn-secondary"
-                  >
-                    Back to workout{activeWorkoutName ? `: ${activeWorkoutName}` : ''}
-                  </button>
-                )}
-                {onOpenCoach && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onOpenCoach();
-                    }}
-                    className="wk-btn-secondary min-h-[44px] inline-flex items-center gap-2"
-                    style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
-                  >
-                    <Sparkles
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: 'var(--color-coach-accent)' }}
-                      strokeWidth={2.2}
-                      aria-hidden="true"
-                    />
-                    <span>Adapt plan with Treise</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {onAcceptIntervention && onDismissIntervention && (
-              <ProgramAdaptationCarousel
-                interventions={splitInterventions}
-                onAccept={onAcceptIntervention}
-                onDismiss={onDismissIntervention}
-              />
-            )}
-
-            {/* 1. Workout Split & Exercises */}
-            <SplitEditor
-              exerciseCatalog={exerciseCatalog}
-              activeSplitDay={activeSplitDay}
-              activeProgramWorkoutNumber={activeProgramWorkoutNumber}
-              programType={profile.programType}
-              onOpenCreateExercise={() => setShowCreateExercise(true)}
-              onLaunchSplitDay={onLaunchSplitDay}
-              onLaunchWorkoutNumber={onLaunchWorkoutNumber}
-              onChangeProgram={changeProgram}
-              onInspectExercise={(id) => setInspectedExerciseId(id)}
-            />
-
-            {/* 2. 6-Week Training Plan (Mesocycle Periodization) */}
-            <MesocycleManager
-              currentWeek={profile.mesocycleWeek || 1}
-              totalWeeks={6}
-              scheduledWeekLocations={profile.scheduledWeekLocations}
-              onSelectWeek={onSelectMesocycleWeek}
-              onTriggerDeload={() => onSelectMesocycleWeek(6)}
-            />
-
-            {/* 3. Training Goal Phase (Build Muscle / Lose Fat / Stay Lean) */}
-            <GoalPhaseSwitcher
-              currentPhase={profile.goalPhase}
-              onSelectPhase={(phase) => {
-                if (onUpdateGoalPhase) {
-                  onUpdateGoalPhase(phase);
-                } else {
-                  onUpdateProfile({ goalPhase: phase });
-                }
-              }}
-            />
-
-            {/* 4. Weekly Muscle Volume (collapsed summary by default) */}
-            <WeeklyVolumeCard
-              workouts={workouts}
-              exerciseCatalog={exerciseCatalog}
-              goalPhase={profile.goalPhase}
-            />
-
-            {/* 5. Training Locations & Equipment Summary Card */}
-            <div className="wk-card w-full text-left block">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="wk-h1">
-                  Training locations &amp; equipment
-                </h2>
-                {onOpenOnboarding && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onOpenOnboarding();
-                    }}
-                    className="wk-btn-secondary shrink-0"
-                  >
-                    Edit equipment
-                  </button>
-                )}
-              </div>
-
-              <p className="wk-body mt-2">
-                Exercises adapt automatically when you switch location on the Workout tab
-              </p>
-
-              <div className="flex items-end justify-between gap-2 mt-6">
-                <span className="wk-meta-title">
-                  Home setup · {homeEquipItems.length} items
-                </span>
-                <span className="wk-subhead shrink-0">
-                  3 locations
-                </span>
-              </div>
-
-              <div className="mt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} />
-
-              <div
-                className="flex flex-col mt-4 pt-3 gap-2"
-                style={{ borderTop: '1px solid var(--color-border-subtle)' }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="wk-meta-title">Gym</span>
-                  <span className="wk-pill">Barbells, cables &amp; machines</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="wk-meta-title">Home</span>
-                  <span className="wk-pill">{homeEquipList}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="wk-meta-title">Bodyweight / No equipment</span>
-                  <span className="wk-pill">Zero-equipment variations</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
       {customExercises.length > 0 && (
         <section
           aria-label="Custom exercises"
@@ -485,7 +282,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           bodyweightKg={bodyweightKg}
           goalPhase={profile.goalPhase}
           readinessState={readinessState}
-          intervention={splitInterventions.find((i) => i.exerciseId === inspectedExercise.exercise.exerciseId)}
           onAcceptIntervention={onAcceptIntervention}
           onDismissIntervention={onDismissIntervention}
           onAskCoach={

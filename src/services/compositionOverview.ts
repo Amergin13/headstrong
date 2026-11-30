@@ -60,7 +60,7 @@ export interface CompositionInsightSummary {
 export const COMPOSITION_SYSTEM_PROMPT =
   'You write a concise 2-line body composition insight for a strength training app card showing overlaid Weight, Body fat %, and Lean body mass over time. ' +
   'Use only the facts given. Line 1: state how weight, lean mass, and body fat shifted in concrete figures (kg/lb/% points). ' +
-  'Line 2: explain what that tissue partitioning means for the athlete’s goal and one clear next focus. ' +
+  'Line 2: say what that split between muscle and fat means for the athlete’s goal and one clear next focus. ' +
   'Plain, grounded, non-judgmental coach voice—no headings, bullets, clichés, AI self-references, or ungiven numbers. Under 240 characters total. ' +
   buildSummaryVoiceGuidelines('composition_insight');
 
@@ -190,11 +190,11 @@ export function buildCompositionOverview(input: {
   if (allPoints.length === 0) {
     sparse = true;
     fallback =
-      'No weight or body fat logs yet.\nLog morning weigh-ins and body fat % to track muscle vs. fat over time.';
+      'No weight or body fat logged yet.\nWeigh in each morning with body fat % to see muscle and fat change over time.';
   } else if (points.length === 0) {
     sparse = true;
     fallback =
-      `No entries logged in the ${windowLabel}.\nSelect a wider range or log today’s weigh-in to refresh the trend.`;
+      `Nothing logged in the ${windowLabel}.\nPick a longer range or log today’s weigh-in.`;
   } else if (leanMass.count >= 2 && bodyFat.count >= 2 && leanMass.delta !== undefined && bodyFat.delta !== undefined) {
     const lDelta = leanMass.delta;
     const bfDelta = bodyFat.delta;
@@ -204,32 +204,32 @@ export function buildCompositionOverview(input: {
 
     if (lDelta >= 2.0 && bfDelta <= -2.0) {
       fallback =
-        `BIA lean mass shifted ${signedPrecise(lDelta, formatPreciseWeight)} to ${leanNow} and body fat fell ${round1(Math.abs(bfDelta))} points (${bfNow}).\n` +
-        `Directional recomposition signal—confirm with fasted morning weight, main-lift strength, and waist tape.`;
+        `Lean mass rose ${formatPreciseWeight(lDelta)} to ${leanNow} and body fat fell ${round1(Math.abs(bfDelta))} points to ${bfNow}.\n` +
+        `A sign of losing fat while building muscle; check it against your lifts and waist.`;
     } else if (lDelta >= 2.0 && bfDelta <= 0.8) {
       const bfPhrase =
         Math.abs(bfDelta) < 0.1
           ? `body fat held at ${bfNow}`
           : `body fat shifted ${signedPctPoints(bfDelta)} to ${bfNow}`;
       fallback =
-        `BIA lean mass rose ${signedPrecise(lDelta, formatPreciseWeight)} to ${leanNow} while ${bfPhrase}.\n` +
-        `Directional lean-gain trend for ${goalLabel}—weigh in fasted mornings and track over 12+ weeks.`;
+        `Lean mass rose ${formatPreciseWeight(lDelta)} to ${leanNow} while ${bfPhrase}.\n` +
+        `A good sign for ${goalLabel}; scale readings settle into a real trend over 12 weeks.`;
     } else if (bfDelta <= -2.0 && lDelta >= -1.0) {
       fallback =
-        `BIA body fat dropped ${round1(Math.abs(bfDelta))} points to ${bfNow} while lean mass held near ${leanNow}.\n` +
-        `Directional fat-loss signal—confirm with 7-day average weight, waist tape, and steady main lifts.`;
+        `Body fat dropped ${round1(Math.abs(bfDelta))} points to ${bfNow} while lean mass held near ${leanNow}.\n` +
+        `A sign of fat loss; check it against your 7-day average weight and waist.`;
     } else if (bfDelta > 2.0 && lDelta < Math.max(0.5, wDelta * 0.4)) {
       fallback =
-        `BIA body fat climbed ${round1(bfDelta)} points to ${bfNow} with weight ${signedPrecise(wDelta, formatPreciseWeight)}.\n` +
-        `Check 7-day average weight pace and waist tape to keep gain steady.`;
+        `Body fat rose ${round1(bfDelta)} points to ${bfNow} with weight ${wDelta >= 0 ? 'up' : 'down'} ${formatPreciseWeight(Math.abs(wDelta))}.\n` +
+        `Watch your 7-day average weight and waist to keep the gain slow.`;
     } else if (lDelta <= -2.0 && wDelta <= -2.0) {
       fallback =
-        `Weight dropped ${formatPreciseWeight(Math.abs(wDelta))} and BIA lean mass dipped ${formatPreciseWeight(Math.abs(lDelta))} to ${leanNow}.\n` +
-        `Confirm with main-lift strength and waist tape; BIA readings fluctuate with hydration.`;
+        `Weight dropped ${formatPreciseWeight(Math.abs(wDelta))} and lean mass dipped ${formatPreciseWeight(Math.abs(lDelta))} to ${leanNow}.\n` +
+        `Scale readings move with water, so check it against your lifts and waist.`;
     } else {
       fallback =
-        `Weight (${weight.latest !== undefined ? formatPreciseWeight(weight.latest) : '—'}), BIA lean mass (${leanNow}), and body fat (${bfNow}) are within normal scale noise.\n` +
-        `Weigh in fasted mornings and evaluate BIA lean mass as a 12+ week directional trend.`;
+        `Weight (${weight.latest !== undefined ? formatPreciseWeight(weight.latest) : '—'}), lean mass (${leanNow}) and body fat (${bfNow}) are holding steady.\n` +
+        `Changes this small are normal day-to-day scale swings; read lean mass over 12 weeks or more.`;
     }
   } else if (weight.count >= 2 && weight.delta !== undefined) {
     sparse = bodyFat.count === 0;
@@ -237,7 +237,7 @@ export function buildCompositionOverview(input: {
       bodyFat.latest !== undefined ? ` Latest body fat: ${round1(bodyFat.latest)}%.` : '';
     fallback =
       `Weight shifted ${signedPrecise(weight.delta, formatPreciseWeight)} to ${formatPreciseWeight(weight.latest!)}.${bfExtra}\n` +
-      'Log body fat % alongside weigh-ins on two or more days to separate lean mass from fat.';
+      'Log body fat % with your weigh-ins on two or more days to tell muscle from fat.';
   } else {
     sparse = true;
     const parts: string[] = [];
@@ -245,8 +245,8 @@ export function buildCompositionOverview(input: {
     if (leanMass.latest !== undefined) parts.push(`lean mass ${formatPreciseWeight(leanMass.latest)}`);
     if (bodyFat.latest !== undefined) parts.push(`body fat ${round1(bodyFat.latest)}%`);
     fallback =
-      `Starting composition logged (${parts.join(', ')}).\n` +
-      'Log one more morning check-in with weight and body fat % to trace trends.';
+      `Starting point logged (${parts.join(', ')}).\n` +
+      'Log one more morning weigh-in with body fat % to see a trend.';
   }
 
   return {
