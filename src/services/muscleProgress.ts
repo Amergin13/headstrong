@@ -30,7 +30,7 @@ import {
   rebaseIndexSeries,
   timelineCutoffDate,
 } from './progressSeries';
-import { muscleSetsBetween } from './storage';
+import { muscleSetsBetween, PlanWeekHistoryEntry } from './storage';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
 /** A dated value on a chart. */
@@ -78,11 +78,22 @@ const TAPE: Record<string, { label: string; fields: MeasureField[][] }> = {
 };
 
 export interface WeeklySets {
-  /** Last day of the 7-day window. */
+  /** Last day of the window (the 7-day window, or the plan week). */
   date: string;
+  /** On a plan: the plan week ("Week 3"). */
+  label?: string;
+  /** On a plan: the sets that plan week prescribes for the muscle. */
+  planned?: number;
   sets: number;
   /** Tool-level breakdown across Barbell, Dumbbell, Bodyweight & Machine/Cable (sums to sets). */
   byTool?: Record<EquipmentToolBucket, number>;
+}
+
+export interface StrengthLift {
+  exerciseId: string;
+  name: string;
+  /** Best estimated max per session, oldest first. */
+  points: TrendPoint[];
 }
 
 export interface MuscleProgress {
@@ -100,8 +111,13 @@ export interface MuscleProgress {
   strengthIndex: TrendPoint[];
   /** Travel Bridge windows where the muscle stayed trained via substitute tools while anchor lifts paused. */
   bridgeBands?: { startDate: string; endDate: string; label: string }[];
-  /** Exercises that fed the index, main-muscle exercises first. */
+  /** Exercises whose main muscle this is (the lifts that show its strength). */
   exercises: string[];
+  /**
+   * Strength as the lifts that primarily train this muscle, each with its own estimated max per
+   * session (most-trained first). Secondary muscles never count: a leg curl is not calf strength.
+   */
+  strengthLifts: StrengthLift[];
   /** Tape measurement for the muscle, when logged. */
   measurement?: { label: string; points: TrendPoint[] };
   lastTrained?: string;
@@ -126,9 +142,10 @@ function measurementSeries(key: string, biometrics: BiometricLog[]): MuscleProgr
   return points.length ? { label: tape.label, points } : undefined;
 }
 
-const fmtDate = (date: string) => {
-  const [, m, d] = date.split('-');
-  return `${d}/${m}`;
+/** "16/11" this year, "10/12/25" for another year (never a bare date that reads as the future). */
+const fmtDate = (date: string, today: string = localDateString()) => {
+  const [y, m, d] = date.split('-');
+  return y === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y.slice(2)}`;
 };
 
 export function buildMuscleProgress(input: {
@@ -141,6 +158,8 @@ export function buildMuscleProgress(input: {
   formatLength?: (cm: number) => string;
   now?: number;
   weeks?: number;
+  /** On a plan: week 1 to the current week of this run (storage.ts planWeekHistory); bars then read in plan weeks. */
+  planWeeks?: PlanWeekHistoryEntry[];
 }): MuscleProgress[] {
   const now = input.now ?? Date.now();
   const weeks = input.weeks ?? 8;
@@ -164,15 +183,41 @@ export function buildMuscleProgress(input: {
     })
   );
 
+  // Plan weeks, with each week's sets split by tool, when on a plan.
+  const planToolVol = input.planWeeks?.map((w) =>
+    calculateFractionalVolumeByEquipment(w.sessions, input.exerciseCatalog, { maxRir: HARD_SET_MAX_RIR })
+  );
+
   return MUSCLES.flatMap(({ key, group }) => {
-    // Exercises that train this muscle, with their weight in the index.
+    // Strength comes only from exercises whose main muscle this is (secondary muscles get sets, not strength).
     const weightOf = (exerciseId: string): number => {
       const def = catalog.get(exerciseId);
       if (!def) return 0;
-      if (muscleKeysFor(def.primaryMuscle).includes(key)) return 1;
-      if ((def.secondaryMuscles ?? []).some((m) => muscleKeysFor(m).includes(key))) return 0.5;
-      return 0;
+      return muscleKeysFor(def.primaryMuscle).includes(key) ? 1 : 0;
     };
+
+    // Each primary lift's best estimated max per session.
+    const liftPoints = new Map<string, Map<string, number>>();
+    for (const w of done) {
+      const sessionBw = bwForDate(w.date);
+      for (const ex of w.exercises) {
+        if (weightOf(ex.exerciseId) === 0 || isTimedExercise(ex)) continue;
+        const usesBw = ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
+        if (usesBw && sessionBw <= 0) continue;
+        const e = bestSessionE1rmKg(ex, sessionBw, { maxReps: MAX_STRENGTH_REPS });
+        if (e <= 0) continue;
+        const byDate = liftPoints.get(ex.exerciseId) ?? new Map<string, number>();
+        byDate.set(w.date, Math.max(byDate.get(w.date) ?? 0, Math.round(e * 10) / 10));
+        liftPoints.set(ex.exerciseId, byDate);
+      }
+    }
+    const strengthLifts: StrengthLift[] = [...liftPoints.entries()]
+      .map(([exerciseId, byDate]) => ({
+        exerciseId,
+        name: catalog.get(exerciseId)?.name ?? exerciseId,
+        points: [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, value]) => ({ date, value })),
+      }))
+      .sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name));
 
     // Strength index, chain-linked week to week (non-overlapping 7-day windows over all history).
     const firstAt = done.length ? getWorkoutCompletedAt(done[0]) : now;
@@ -221,11 +266,20 @@ export function buildMuscleProgress(input: {
       lastTrained = lastDate;
     }
 
-    const setsByWeek: WeeklySets[] = windows.map((w, i) => ({
-      date: w.to,
-      sets: setsPerWindow[i][key] ?? 0,
-      byTool: toolVolPerWindow[i][key]?.byTool,
-    }));
+    // On a plan, history reads in plan weeks (logged against each week's plan); otherwise 7-day windows.
+    const setsByWeek: WeeklySets[] = input.planWeeks
+      ? input.planWeeks.map((w, i) => ({
+          date: w.endDate,
+          label: `Week ${w.week}`,
+          planned: w.plannedSets[key] ?? 0,
+          sets: w.loggedSets[key]?.total ?? 0,
+          byTool: planToolVol?.[i]?.[key]?.byTool,
+        }))
+      : windows.map((w, i) => ({
+          date: w.to,
+          sets: setsPerWindow[i][key] ?? 0,
+          byTool: toolVolPerWindow[i][key]?.byTool,
+        }));
     // On a plan, "this week" is the plan week (knowledge graph, storage.ts activePlanWeekVolume), the
     // same figure as the Program page and the coach; the history bars stay 7-day windows.
     const kgProfile = input.knowledgeGraph?.muscleProfiles.find((m) => m.muscleKey === key);
@@ -256,26 +310,19 @@ export function buildMuscleProgress(input: {
     const measurement = measurementSeries(key, input.biometrics);
     // Skip muscles with no real training: no strength data and under one set (stray helper credit).
     const totalSets = setsByWeek.reduce((a, w) => a + w.sets, 0);
-    if (!strengthIndex.length && totalSets < 1 && !measurement) return [];
+    if (!strengthIndex.length && !strengthLifts.length && totalSets < 1 && !measurement) return [];
 
     const profile = input.knowledgeGraph?.muscleProfiles.find((m) => m.muscleKey === key);
     const target = profile?.personalizedMav;
-    const label = profile?.displayName ?? (MUSCLE_FRIENDLY_NAMES[group] ?? group).replace(/\b\w/g, (c) => c.toUpperCase());
+    // One name per muscle everywhere (recovery.ts MUSCLE_FRIENDLY_NAMES), as on Program and in the coach.
+    const label = MUSCLE_FRIENDLY_NAMES[group] ?? profile?.displayName ?? group;
     const exercises = [...used.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => catalog.get(id)?.name ?? id);
 
     const planWeek =
       kgProfile?.planWeek !== undefined && kgProfile.plannedSets !== undefined ? { planned: kgProfile.plannedSets, week: kgProfile.planWeek } : undefined;
-    const summary = buildMuscleSummary(
-      weeklySets,
-      target,
-      planWeek,
-      strengthIndex,
-      exercises,
-      measurement,
-      formatLength,
-    );
+    const summary = buildMuscleSummary(weeklySets, target, planWeek, strengthLifts, measurement, formatLength);
 
     return [
       {
@@ -288,6 +335,7 @@ export function buildMuscleProgress(input: {
         strengthIndex,
         ...(bridgeBands.length > 0 ? { bridgeBands } : {}),
         exercises,
+        strengthLifts,
         measurement,
         lastTrained,
         summary,
@@ -300,8 +348,7 @@ function buildMuscleSummary(
   weeklySets: number,
   target: [number, number] | undefined,
   planWeek: { planned: number; week: number } | undefined,
-  strengthIndex: TrendPoint[],
-  exercises: string[],
+  strengthLifts: StrengthLift[],
   measurement: MuscleProgress['measurement'] | undefined,
   formatLength: (cm: number) => string,
 ): string {
@@ -315,16 +362,19 @@ function buildMuscleSummary(
   } else {
     parts.push(`${setsText} hard sets this week.`);
   }
-  if (strengthIndex.length >= 2) {
-    const change = Math.round(strengthIndex[strengthIndex.length - 1].value - 100);
-    const from = fmtDate(strengthIndex[0].date);
+  // Strength: the main lift that trains it (most sessions), in its own terms.
+  const main = strengthLifts.find((l) => l.points.length >= 2) ?? strengthLifts[0];
+  if (main && main.points.length >= 2) {
+    const first = main.points[0];
+    const last = main.points[main.points.length - 1];
+    const change = first.value > 0 ? Math.round((last.value / first.value - 1) * 100) : 0;
     parts.push(
       change === 0
-        ? `Strength has held steady since ${from}.`
-        : `Strength is ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${from}, across ${exercises.length} exercise${exercises.length === 1 ? '' : 's'}.`
+        ? `${main.name} has held steady since ${fmtDate(first.date)}.`
+        : `${main.name} is ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${fmtDate(first.date)}.`
     );
-  } else if (strengthIndex.length === 1) {
-    parts.push('Strength starts here; your trend appears after another week of training it.');
+  } else if (main) {
+    parts.push(`${main.name} is logged once; its trend appears after the next session.`);
   }
   if (measurement && measurement.points.length >= 2) {
     const first = measurement.points[0].value;
@@ -364,6 +414,9 @@ export function filterMuscleProgressByTimeline(
     : undefined;
 
   const bridgeBands = progress.bridgeBands?.filter((b) => b.endDate >= cutoff);
+  const strengthLifts = progress.strengthLifts
+    .map((l) => ({ ...l, points: l.points.filter((p) => p.date >= cutoff) }))
+    .filter((l) => l.points.length > 0);
 
   return {
     ...progress,
@@ -371,14 +424,7 @@ export function filterMuscleProgressByTimeline(
     strengthIndex,
     ...(bridgeBands && bridgeBands.length > 0 ? { bridgeBands } : { bridgeBands: undefined }),
     measurement,
-    summary: buildMuscleSummary(
-      progress.weeklySets,
-      progress.target,
-      progress.planWeek,
-      strengthIndex,
-      progress.exercises,
-      measurement,
-      formatLength,
-    ),
+    strengthLifts,
+    summary: buildMuscleSummary(progress.weeklySets, progress.target, progress.planWeek, strengthLifts, measurement, formatLength),
   };
 }

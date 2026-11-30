@@ -118,6 +118,10 @@ function useCompositionSummaryText(summary: CompositionInsightSummary): string {
 }
 
 interface CompositionCardProps {
+  /** Card title: "Body" on Progress (whole body, then by muscle). */
+  title?: string;
+  /** Label over the weight / lean mass / body fat part when the card holds more than composition ("Composition" inside Body). */
+  sectionLabel?: string;
   biometrics: BiometricLog[];
   goalPhase: GoalPhase;
   onOpenLog?: () => void;
@@ -127,6 +131,8 @@ interface CompositionCardProps {
 }
 
 export const CompositionCard: React.FC<CompositionCardProps> = ({
+  title = 'Composition',
+  sectionLabel,
   biometrics,
   goalPhase,
   onOpenLog,
@@ -289,7 +295,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
   return (
     <section aria-label="Body composition over time" className="wk-card">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="wk-h1 min-w-0">Composition</h2>
+        <h2 className="wk-h1 min-w-0">{title}</h2>
         {onOpenLog && (
           <CardDrillInButton
             onClick={onOpenLog}
@@ -297,6 +303,8 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
           />
         )}
       </div>
+
+      {sectionLabel && <span className="wk-label block mt-3">{sectionLabel}</span>}
 
       <TimelineToggle
         compact
@@ -604,7 +612,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
       {/* Concise 2-line AI summary of body composition insight */}
       <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
         <div className="flex items-center justify-between gap-2 mb-1">
-          <span className="wk-label">Composition insight</span>
+          <span className="wk-label">{title} insight</span>
           {onAskCoach && (
             <button
               type="button"

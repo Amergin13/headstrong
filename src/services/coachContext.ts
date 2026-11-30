@@ -511,7 +511,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const totalAvailable = availableProgressWidgets(profile).length;
     const hooks: CoachHook[] = [{ label: 'What widgets can I add?', text: 'What widgets can I add to progress?' }];
     if (!visibleWidgets.includes('composition')) {
-      hooks.push({ label: 'Add composition card', text: 'Add composition widget to progress' });
+      hooks.push({ label: 'Add Body card', text: 'Add body widget to progress' });
     } else if (!visibleWidgets.includes('balance')) {
       hooks.push({ label: 'Add balance widget', text: 'Add balance widget to progress' });
     }

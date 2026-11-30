@@ -2091,7 +2091,7 @@ export const DesignSystemContent: React.FC<{
                 source="src/components/analytics/StrengthLevelsCard.tsx &amp; BalanceCard.tsx"
                 description="Shift Nudge hierarchy: Mint overall standing pill, elevated inset radar telemetry stage, structured .wk-raised movement tiles, bounded Engine tile, and collapsed methodology drawer."
               />
-              <StrengthLevelsCard report={fixtures.movementReport} latestBiometrics={fixtures.latestBio} />
+              <StrengthLevelsCard report={fixtures.movementReport} />
               <BalanceCard report={balancedWithFindingsReport} />
               <BalanceCard report={fixtures.movementReport} />
             </PhoneStage>

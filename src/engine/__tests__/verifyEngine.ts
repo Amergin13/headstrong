@@ -4217,7 +4217,15 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(chest.measurement?.label === 'Chest' && chest.measurement.points.length === 2 && /Chest measurement up 1.5 cm/.test(chest.summary), `Chest tape measurement is part of the muscle view: "${chest.summary}"`);
     assert(chest.exercises[0] === 'Ring press-up' || chest.exercises.includes('Guillotine press'), `Muscle view lists the exercises that feed it (${chest.exercises.join(', ')})`);
     const triceps = muscles.find((m) => m.key === 'Triceps');
-    assert(Boolean(triceps) && triceps!.strengthIndex.length > 0, 'Helping muscles (triceps in pressing) get credit too');
+    // A helping muscle gets half-credit sets but no strength: strength belongs to the lifts that mainly train it.
+    assert(
+      Boolean(triceps) &&
+        triceps!.setsByWeek.some((w) => w.sets > 0) &&
+        triceps!.strengthLifts.length === 0 &&
+        chest.strengthLifts.length > 0 &&
+        chest.strengthLifts.every((l) => SEED_EXERCISES.find((d) => d.id === l.exerciseId)?.primaryMuscle === 'Chest'),
+      'Helping muscles (triceps in pressing) get sets, not strength; chest strength comes only from chest exercises'
+    );
     // Swapping in a new exercise does not jump the index.
     const swapped = session(3, mNow - 0.5 * DAYM, (k) => k);
     swapped.exercises = swapped.exercises.map((ex) => (ex.exerciseId === 'ex-guillotine-press' ? { ...ex, exerciseId: 'ex-incline-db-press', name: 'Incline dumbbell press', equipment: 'dumbbell' as const } : ex));
@@ -6867,9 +6875,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // Customisable Progress widgets (UI quick menu + AI chat + removed Change flag).
         const pwMod = await import('../../services/progressWidgets');
         assert(
-          pwMod.DEFAULT_PROGRESS_WIDGETS.join() === 'goals,strength-standards,composition,recent-stats' &&
-            pwMod.resolveProgressWidgets(['trophy-case', 'balance', 'body-weight', 'measurements', 'lifetime-stats']).join() === 'strength-standards,composition,recent-stats',
-          'Default Progress cards are one per story (goals, strength, composition, training totals), and older merged widgets map onto them'
+          pwMod.DEFAULT_PROGRESS_WIDGETS.join() === 'goals,strength-standards,composition' &&
+            pwMod.resolveProgressWidgets(['trophy-case', 'balance', 'body-weight', 'measurements', 'lifetime-stats', 'recent-stats']).join() === 'strength-standards,composition',
+          'Default Progress cards are the goal and two lenses (Strength by lift, Body by muscle), and older merged widgets, Training totals included, map onto them'
         );
         const addBal = await say('add balance to my progress page', { ...profile, progressWidgets: ['goals'] });
         assert(
@@ -8354,6 +8362,17 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         { date: '2026-11-10', value: 115.5 },
       ],
       exercises: ['Barbell Bench Press'],
+      strengthLifts: [
+        {
+          exerciseId: 'ex-bench-press',
+          name: 'Barbell Bench Press',
+          points: [
+            { date: '2026-09-01', value: 100 },
+            { date: '2026-10-20', value: 110 },
+            { date: '2026-11-10', value: 115.5 },
+          ],
+        },
+      ],
       measurement: {
         label: 'Chest',
         points: [
@@ -11762,11 +11781,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const compDef = pw59.PROGRESS_WIDGETS.find((w) => w.id === 'composition');
     assert(
       Boolean(compDef) &&
-        compDef!.label === 'Composition' &&
+        compDef!.label === 'Body' &&
         compDef!.defaultEnabled === true &&
         pw59.DEFAULT_PROGRESS_WIDGETS.includes('composition') &&
         pw59.availableProgressWidgets(NEW_USER_PROFILE).some((w) => w.id === 'composition'),
-      'Composition is registered as a default Progress story widget (defaultEnabled: true)'
+      'The Body card (whole body + by muscle, the composition widget) is a default Progress story widget'
     );
 
     const toggledOff = pw59.toggleProgressWidget(undefined, 'composition');

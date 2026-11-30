@@ -586,15 +586,15 @@ export const IA_PROGRESS_TAXONOMY: ProgressTaxonomyGroup[] = [
   },
   {
     id: 'performance',
-    label: 'Performance & Standards',
-    widgetIds: ['trophy-case', 'lifetime-stats', 'recent-stats', 'strength-standards', 'strength-levels', 'balance'],
-    description: 'Tested and estimated 1RM benchmarks, tonnage, and bilateral/structural balance.',
+    label: 'Strength',
+    widgetIds: ['strength-standards', 'trophy-case', 'strength-levels', 'balance'],
+    description: 'By lift: each movement pattern, its level, and the exercises in it with their estimated max and personal bests.',
   },
   {
     id: 'body_recovery',
-    label: 'Body, Recovery & Insights',
-    widgetIds: ['insights', 'body-weight', 'composition', 'measurements', 'steps', 'whoop-summary'],
-    description: 'Weekly muscle set volume, joint load, Knowledge Graph causal insights, Exercise notes timeline, and biometrics.',
+    label: 'Body',
+    widgetIds: ['composition', 'recent-stats', 'lifetime-stats', 'body-weight', 'measurements', 'insights', 'steps', 'whoop-summary'],
+    description: 'Whole body (weight, composition, waist), then each muscle: sets this plan week, the lifts that mainly train it, and its size; joint load and notes.',
   },
 ];
 

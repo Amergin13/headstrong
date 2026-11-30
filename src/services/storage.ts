@@ -1333,8 +1333,7 @@ export function activePlanWeekVolume(
   const plan = resolveActivePlan(profile);
   if (plan.templates.length === 0) return undefined;
   const overview = buildPlanOverview(workouts, plan, activities, profile.planCycleStarts, profile.planStartWorkouts);
-  const lastWeek = Math.max(...plan.templates.map((t) => t.week));
-  const week = Math.min(lastWeek, Math.max(1, Math.ceil(overview.nextWorkoutNumber / Math.max(1, plan.workoutsPerWeek))));
+  const week = currentPlanWeek(plan, overview);
   const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
   return {
     planName: plan.name,
@@ -1380,6 +1379,57 @@ export function sessionPlanWeekSets(
     ),
   ];
   return { week: template.week, loggedSets: muscleVolumeBreakdownOf(sessions, exerciseCatalog) };
+}
+
+/** The plan week the next workout belongs to (1 … the plan's last week). */
+function currentPlanWeek(plan: { templates: { week: number }[]; workoutsPerWeek: number }, overview: ReturnType<typeof buildPlanOverview>): number {
+  const lastWeek = Math.max(...plan.templates.map((t) => t.week));
+  return Math.min(lastWeek, Math.max(1, Math.ceil(overview.nextWorkoutNumber / Math.max(1, plan.workoutsPerWeek))));
+}
+
+/** One plan week so far in this run of the plan: the sessions in it, its hard sets per muscle, and its planned sets. */
+export interface PlanWeekHistoryEntry {
+  week: number;
+  /** The day the week ended (the next week's first workout's start), or today for the current week. */
+  endDate: string;
+  sessions: WorkoutSession[];
+  loggedSets: Record<string, MuscleVolumeBreakdownEntry>;
+  plannedSets: Record<string, number>;
+}
+
+/**
+ * Week 1 to the current week of this run of the plan, each counted like activePlanWeekVolume (every
+ * session finished in the week's window), so muscle history reads in plan weeks. Off a plan: undefined.
+ */
+export function planWeekHistory(
+  profile: UserProfile,
+  workouts: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[],
+  activities: ActivityLog[] = [],
+  now: number = Date.now()
+): PlanWeekHistoryEntry[] | undefined {
+  if (!isPlanProgram(profile.programType)) return undefined;
+  const plan = resolveActivePlan(profile);
+  if (plan.templates.length === 0) return undefined;
+  const overview = buildPlanOverview(workouts, plan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+  const current = currentPlanWeek(plan, overview);
+  const at = (w: WorkoutSession) => new Date(w.completedAt || w.date).getTime();
+  const cycleStart = profile.planCycleStarts?.[plan.id];
+  const out: PlanWeekHistoryEntry[] = [];
+  for (let week = 1; week <= current; week++) {
+    const { sessions } = planWeekSessions(overview, week, workouts, cycleStart, undefined, now);
+    const upTo = overview.workouts.filter((w) => w.week <= week && w.session && !w.isActive).map((w) => at(w.session!));
+    const end = week < current && upTo.length > 0 ? Math.max(...upTo) : now;
+    const inWeek = sessions.filter((s) => at(s) <= end);
+    out.push({
+      week,
+      endDate: localDateString(new Date(end)),
+      sessions: inWeek,
+      loggedSets: muscleVolumeBreakdownOf(inWeek, exerciseCatalog),
+      plannedSets: plannedWeeklyMuscleSets(plan.templates.filter((t) => t.week === week), exerciseCatalog),
+    });
+  }
+  return out;
 }
 
 /**

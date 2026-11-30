@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
-import { BiometricLog } from '../../engine/types';
-import { calculateEngineVitalityScore } from '../../engine/vitality';
 import { MovementStandardsReport, levelLabel } from '../../services/movementStandards';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
@@ -9,7 +7,6 @@ import { StandardsRadar } from './ProgressOverviewCards';
 
 interface StrengthLevelsCardProps {
   report: MovementStandardsReport;
-  latestBiometrics: BiometricLog;
   onSelectExercise?: (exerciseId: string) => void;
   onAskCoach?: () => void;
 }
@@ -22,7 +19,6 @@ interface StrengthLevelsCardProps {
  */
 export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({
   report,
-  latestBiometrics,
   onSelectExercise,
   onAskCoach,
 }) => {
@@ -46,7 +42,6 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({
   const overall = loggedRated.length
     ? levelLabel(loggedRated.reduce((t, l) => t + (l.step ?? 0), 0) / loggedRated.length)
     : null;
-  const cardio = calculateEngineVitalityScore(latestBiometrics);
   const rows = report.levels.find((l) => l.pillar === 'Horizontal Pull');
 
   return (
@@ -198,31 +193,6 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({
           );
         })}
       </ul>
-
-      {/* Dedicated Engine / Cardio & Recovery Telemetry Tile */}
-      <div className="wk-raised flex flex-col gap-2">
-        <span className="wk-label">Engine · Cardio &amp; recovery</span>
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
-            {cardio > 0 && (latestBiometrics?.restingHr || 0) > 0
-              ? `${latestBiometrics.restingHr} bpm resting heart rate`
-              : 'Connect a wearable to score engine vitality'}
-          </span>
-          <span className="wk-number shrink-0">
-            {cardio > 0 ? `${cardio}/100` : '—'}
-          </span>
-        </div>
-        <div
-          className="wk-bar"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={cardio}
-          aria-label="Cardio and recovery score"
-        >
-          <div style={{ width: `${Math.max(0, Math.min(100, cardio))}%` }} />
-        </div>
-      </div>
 
       {/* Progressive Disclosure: Standards & Methodology */}
       <div className="border-t pt-2" style={{ borderColor: 'var(--color-border-subtle)' }}>

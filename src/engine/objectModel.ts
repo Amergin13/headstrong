@@ -175,11 +175,15 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   },
   Muscle: {
     type: 'Muscle',
-    description: 'A muscle group with a weekly set target (on a plan, the plan week’s planned sets).',
+    description:
+      'A muscle group: the sets that train it each week (on a plan, each plan week’s planned sets), its size where measured, and strength from the exercises whose primary muscle it is (the Body lens on Progress).',
     storedIn: 'derived',
     attributes: {
       weeklySets: { source: 'calculated', calculatedBy: 'activePlanWeekVolume' },
+      setsByPlanWeek: { source: 'calculated', calculatedBy: 'planWeekHistory' },
       targetRange: { source: 'calculated', calculatedBy: 'HYPERTROPHY_VOLUME_LANDMARKS' },
+      strengthLifts: { source: 'calculated', calculatedBy: 'buildMuscleProgress' },
+      size: { source: 'logged' },
     },
     relationships: [],
   },
