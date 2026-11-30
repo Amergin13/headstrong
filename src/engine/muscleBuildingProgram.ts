@@ -10,7 +10,7 @@ import {
 import { localDateString } from '../utils/date';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
-import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_LABEL, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
+import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
 
 export const WARMUP_PROTOCOL: WarmupProtocol = {
   description:
@@ -1130,6 +1130,8 @@ export interface PlanWeekPhase {
   label: string;
   /** What the phase is for, in a sentence or two. */
   description: string;
+  /** The phase's intention in a few words ("building volume"). */
+  purpose?: string;
   /** What the week asks for, in one line ("Full sets • Last set about 1 rep short"). */
   rule?: string;
 }
@@ -1138,13 +1140,20 @@ export interface PlanWeekPhase {
 export function describePlanWeek(plan: TrainingPlan, week: number, calibrating = false): PlanWeekPhase {
   const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
   if (plan.followsBlock && calibrating && week === 1) {
-    return { blockPhase: 'calibration', label: BLOCK_PHASE_LABEL.calibration, description: BLOCK_PHASE_DESCRIPTION.calibration, rule: CALIBRATION_RULE };
+    return {
+      blockPhase: 'calibration',
+      label: BLOCK_PHASE_LABEL.calibration,
+      description: BLOCK_PHASE_DESCRIPTION.calibration,
+      purpose: BLOCK_PHASE_PURPOSE.calibration,
+      rule: CALIBRATION_RULE,
+    };
   }
   if (plan.followsBlock && phase?.blockPhase) {
     return {
       blockPhase: phase.blockPhase,
       label: BLOCK_PHASE_LABEL[phase.blockPhase],
       description: BLOCK_PHASE_DESCRIPTION[phase.blockPhase],
+      purpose: BLOCK_PHASE_PURPOSE[phase.blockPhase],
       rule: blockWeek(week).rule,
     };
   }
@@ -1152,7 +1161,27 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
     blockPhase: phase?.blockPhase,
     label: phase?.shortName ?? `Phase ${phase?.phaseNumber ?? 1}`,
     description: phase?.planSummary ?? '',
+    purpose: phase?.intensityFocus ? phase.intensityFocus.replace(/\.$/, '').toLowerCase() : undefined,
   };
+}
+
+const WEEK_COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+/**
+ * How the plan's phases add up, in one line: "four weeks building volume, a heavier week, then a
+ * deload week". The Program page puts the goal in front; the coach gets the same line.
+ */
+export function describePlanShape(plan: TrainingPlan): string {
+  const parts = plan.phases.map((p, i) => {
+    const n = p.weeks[1] - p.weeks[0] + 1;
+    const weeks = n === 1 ? 'a week' : `${WEEK_COUNT_WORDS[n] ?? n} weeks`;
+    const then = i > 0 && i === plan.phases.length - 1 ? 'then ' : '';
+    if (plan.followsBlock && p.blockPhase === 'realisation') return `${then}${n === 1 ? 'a deload week' : `${weeks} of deload`}`;
+    if (plan.followsBlock && p.blockPhase === 'intensification') return `${then}${n === 1 ? 'a heavier week' : `${weeks} going heavier`}`;
+    if (plan.followsBlock && p.blockPhase) return `${then}${weeks} ${BLOCK_PHASE_PURPOSE[p.blockPhase]}`;
+    return `${then}${weeks} of ${p.shortName.toLowerCase()}`;
+  });
+  return parts.join(', ');
 }
 
 /** One week of a plan, as the Program page shows it. */
@@ -1164,6 +1193,8 @@ export interface PlanWeekOverview {
   phaseLabel: string;
   /** What the phase is for. */
   description: string;
+  /** The phase's intention in a few words ("building volume"). */
+  purpose?: string;
   /** What the week asks for, in one line. */
   rule?: string;
   status: 'done' | 'passed' | 'current' | 'upcoming';
@@ -1195,6 +1226,7 @@ export function buildPlanWeeks(plan: TrainingPlan, overview: PlanOverview): Plan
       blockPhase: described.blockPhase,
       phaseLabel: described.label,
       description: described.description,
+      purpose: described.purpose,
       rule: described.rule,
       // A week left behind when the plan moved on (e.g. realisation started early) is 'passed', not done.
       status:

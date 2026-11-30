@@ -148,6 +148,13 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: 'Remember my physio told me to avoid overhead pressing', expect: { referral: true } }],
   },
+  // Sets per muscle are counted for the plan week, as on the Program page: logged of planned, then the usual range.
+  {
+    id: 'plan-week-muscle-sets',
+    category: 'offline',
+    mode: 'offline',
+    turns: [{ user: 'How many chest sets have I done this week?', expect: { reply: /Chest: [\d.]+ of [\d.]+ planned sets in week \d+/, noChange: true } }],
+  },
   // The plan's deload: the coach describes the shared training block in its industry terms, never "no easy week".
   ...['Do I get a deload week?', 'When is my deload?'].map(
     (user, i): Scenario => ({

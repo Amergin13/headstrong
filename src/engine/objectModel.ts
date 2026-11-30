@@ -14,6 +14,8 @@ import type { CoachToolName } from './types';
 export type ObjectType =
   | 'Athlete'
   | 'Program'
+  | 'Phase'
+  | 'Week'
   | 'Workout'
   | 'Exercise'
   | 'Set'
@@ -88,14 +90,44 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   },
   Program: {
     type: 'Program',
-    description: 'A 6-week plan of workouts, with the athlete’s edits to it.',
+    description: 'A 6-week plan of workouts for the athlete’s goal, with their edits to it.',
     storedIn: 'trainingPlans.ts templates + UserProfile.programOverrides / customPlans',
     attributes: {
       name: { source: 'setting' },
+      goal: { source: 'setting' },
+      shape: { source: 'calculated', calculatedBy: 'describePlanShape' },
       position: { source: 'calculated', calculatedBy: 'getNextProgramWorkoutNumber' },
       overview: { source: 'calculated', calculatedBy: 'buildPlanOverview' },
     },
-    relationships: [{ relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' }],
+    relationships: [
+      { relation: 'CONTAINS', to: 'Phase', cardinality: '1:many' },
+      { relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' },
+    ],
+  },
+  Phase: {
+    type: 'Phase',
+    description: 'A run of weeks in the program with one intention: calibration, accumulation, intensification or realisation.',
+    storedIn: 'derived',
+    attributes: {
+      name: { source: 'calculated', calculatedBy: 'BLOCK_PHASE_LABEL' },
+      purpose: { source: 'calculated', calculatedBy: 'BLOCK_PHASE_PURPOSE' },
+      description: { source: 'calculated', calculatedBy: 'BLOCK_PHASE_DESCRIPTION' },
+    },
+    relationships: [{ relation: 'CONTAINS', to: 'Week', cardinality: '1:many' }],
+  },
+  Week: {
+    type: 'Week',
+    description: 'One week of the program: what it asks (sets and effort) and the sets per muscle it adds up to.',
+    storedIn: 'derived',
+    attributes: {
+      rule: { source: 'calculated', calculatedBy: 'describePlanWeek' },
+      plannedSets: { source: 'calculated', calculatedBy: 'plannedWeeklyMuscleSets' },
+      loggedSets: { source: 'calculated', calculatedBy: 'activePlanWeekVolume' },
+    },
+    relationships: [
+      { relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' },
+      { relation: 'TARGETS', to: 'Muscle', cardinality: 'many:many' },
+    ],
   },
   Workout: {
     type: 'Workout',
@@ -143,10 +175,10 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   },
   Muscle: {
     type: 'Muscle',
-    description: 'A muscle group with a weekly set target.',
+    description: 'A muscle group with a weekly set target (on a plan, the plan week’s planned sets).',
     storedIn: 'derived',
     attributes: {
-      weeklySets: { source: 'calculated', calculatedBy: 'calculateWeeklyMuscleVolume' },
+      weeklySets: { source: 'calculated', calculatedBy: 'activePlanWeekVolume' },
       targetRange: { source: 'calculated', calculatedBy: 'HYPERTROPHY_VOLUME_LANDMARKS' },
     },
     relationships: [],

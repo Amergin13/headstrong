@@ -12,7 +12,9 @@ import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engin
 import { calculateE1RM, isTimedExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
-import { buildPlanOverview, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, describePlanShape, describePlanWeek, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { activePlanWeekVolume } from './storage';
+import { HYPERTROPHY_VOLUME_LANDMARKS } from '../engine/hypertrophyVolume';
 import { computeTrainingStreak, getWorkoutCompletedAt } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { detectBodyParts, exerciseStressesBodyPart, needsSafetyReply, reportsPainOrDiscomfort } from '../engine/safetySignals';
@@ -120,6 +122,13 @@ export interface OouxProgram {
   cycle_started_at: string | null;
   overrides_count?: number;
   active_overrides?: string[];
+  /** Program → Phase → Week context, as the Program page shows it. */
+  goal?: string;
+  plan_shape?: string;
+  phase_purpose?: string;
+  week_rule?: string;
+  /** This plan week's hard sets per muscle, logged of planned ("Chest 3/9"). */
+  week_muscle_sets?: string[];
 }
 
 export interface OouxGoal {
@@ -281,6 +290,11 @@ export const OOUX_OBJECT_SCHEMAS = {
       cycle_started_at: { type: ['string', 'null'] },
       overrides_count: { type: 'number' },
       active_overrides: { type: 'array', items: { type: 'string' } },
+      goal: { type: 'string' },
+      plan_shape: { type: 'string' },
+      phase_purpose: { type: 'string' },
+      week_rule: { type: 'string' },
+      week_muscle_sets: { type: 'array', items: { type: 'string' } },
     },
   },
   Workout: {
@@ -572,6 +586,25 @@ export function buildContextEnvelope(input: {
   const completionPct =
     totalWorkouts > 0 ? Math.min(100, Math.round((overview.completedCount / totalWorkouts) * 100)) : 0;
 
+  // Program → Phase → Week: the goal, how the phases add up, this week's purpose and rule, and the
+  // sets per muscle logged this plan week against what it prescribes (same figures as the Program page).
+  const programHierarchy = (): Partial<OouxProgram> => {
+    const weekInfo = describePlanWeek(plan, currentWeek, overview.calibrating);
+    const planWeek = activePlanWeekVolume(profile, workouts, exerciseCatalog, activities, activeWorkout);
+    const muscleSets = planWeek
+      ? Object.entries(planWeek.plannedSets)
+          .filter(([, planned]) => planned > 0)
+          .sort((a, b) => b[1] - a[1])
+          .map(([key, planned]) => `${HYPERTROPHY_VOLUME_LANDMARKS[key]?.displayName ?? key} ${planWeek.loggedSets[key]?.total ?? 0}/${planned}`)
+      : [];
+    return {
+      ...(plan.followsBlock && profile.goalPhase ? { goal: GOAL_DISPLAY_NAME[profile.goalPhase] } : {}),
+      plan_shape: describePlanShape(plan),
+      ...(weekInfo.purpose ? { phase_purpose: weekInfo.purpose } : {}),
+      ...(weekInfo.rule ? { week_rule: weekInfo.rule } : {}),
+      ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
+    };
+  };
   const planOverrides = (profile.programOverrides ?? []).filter((o) => o.planId === plan.id);
   const activeOverrides = planOverrides.map((ov) => {
     if (ov.kind === 'swap_exercise') return `Swap ${ov.targetExerciseName || ov.targetExerciseId} → ${ov.replacementExerciseName || ov.replacementExerciseId}`;
@@ -596,6 +629,7 @@ export function buildContextEnvelope(input: {
     cycle_started_at: profile.planCycleStarts?.[plan.id] ?? null,
     overrides_count: planOverrides.length,
     active_overrides: activeOverrides,
+    ...programHierarchy(),
   };
 
   // Today's Workout OOUX object
@@ -1035,6 +1069,16 @@ export function serializeContextEnvelopeForPrompt(
   const lines = [
     `${modePrefix}Route: ${ws.app_route} | Day mode: ${ws.today_workout.day_instance_kind} | Program completion: ${ws.program.completion_pct}% (${ws.program.completed_workouts}/${ws.program.total_workouts}, Wk ${ws.program.current_week}/${ws.program.total_weeks} Day ${ws.program.current_day_number}).`,
   ];
+  // Program → Phase → Week context, worded as on the Program page.
+  if (ws.program.plan_shape) {
+    lines.push(
+      `Plan: ${ws.program.goal ? `${ws.program.goal}: ` : ''}${ws.program.plan_shape}. Week ${ws.program.current_week} is ${ws.program.phase_name}${
+        ws.program.phase_purpose ? ` (${ws.program.phase_purpose})` : ''
+      }${ws.program.week_rule ? `: ${ws.program.week_rule}` : ''}.${
+        !isFloorScoped && ws.program.week_muscle_sets?.length ? ` Sets per muscle this plan week, logged/planned: ${ws.program.week_muscle_sets.join(', ')}.` : ''
+      }`
+    );
+  }
   if (overlayLine) {
     lines.push(`${overlayLine}${swappedSlots ? ` Swapped slots: ${swappedSlots}.` : ''}`);
   } else if (swappedSlots) {

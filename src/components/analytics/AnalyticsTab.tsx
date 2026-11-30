@@ -40,6 +40,7 @@ import {
   buildGoalRings,
   buildGoalsSummary,
   buildPersonalBests,
+  buildStrengthSummary,
   buildTrainingTotals,
   measurementHighlights,
   trophyCase,
@@ -47,7 +48,8 @@ import {
 import { weightPace } from '../../services/progressSeries';
 import { parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StandardsRadar, StatRow } from './ProgressOverviewCards';
+import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard } from './CompositionCard';
 import { GoalDetailScreen } from './GoalDetailScreen';
 import { GoalSettingsScreen } from './GoalSettingsScreen';
@@ -338,6 +340,20 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     (movementStandards.sideDifferences[0]
       ? `${formatSentenceCase(movementStandards.sideDifferences[0].exerciseName)}: your ${movementStandards.sideDifferences[0].weakerSide} side is at ${movementStandards.sideDifferences[0].symmetryPct}% of the other.`
       : undefined);
+  // Strength insight: how the main lifts are moving and one next step (governed summary pipeline).
+  const strengthSummary = useMemo(
+    () =>
+      buildStrengthSummary({
+        strengthIndex,
+        levels: hasBodyweight ? movementStandards.levels : [],
+        personalBests,
+        balanceNote,
+        formatDate: shortDate,
+        formatWeight: (kg) => units.formatPrecise(kg),
+      }),
+    [strengthIndex, hasBodyweight, movementStandards, personalBests, balanceNote, units]
+  );
+  const strengthInsight = useGoalSummaryText(strengthSummary, !calibrating && hasWidget('strength-standards'));
 
   const openLogWeight = () => {
     setOpenGoalId(null);
@@ -1184,7 +1200,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   : 'Levels compare what you lift with your bodyweight. Log your weight to see them.'}
               </p>
             )}
-            {!calibrating && balanceNote && <p className="wk-caption mt-3 max-w-prose">Balance: {balanceNote}</p>}
             {trophies.length > 0 && (
               <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <div className="flex items-center justify-between gap-2">
@@ -1208,6 +1223,29 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     return { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: shown.value, unit: shown.unit };
                   })}
                 />
+              </div>
+            )}
+            {!calibrating && (
+              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="wk-label">Strength insight</span>
+                  {onOpenCoach && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onOpenCoach({ detail: 'standards' });
+                      }}
+                      className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
+                      style={{ color: 'var(--color-coach-accent)' }}
+                      aria-label="Ask Treise about your strength"
+                    >
+                      <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                      <span>Ask Treise</span>
+                    </button>
+                  )}
+                </div>
+                <CoachSummaryText text={strengthInsight} swapKey={strengthInsight} />
               </div>
             )}
           </OverviewCard>

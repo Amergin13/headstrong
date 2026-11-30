@@ -34,7 +34,7 @@ import {
 } from '../engine/types';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';
-import { calculateWeeklyMuscleVolumeBreakdown } from './storage';
+import { calculateWeeklyMuscleVolumeBreakdown, PlanWeekVolume } from './storage';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 
@@ -269,6 +269,8 @@ export interface ExerciseWeeklyMuscleVolume {
   targetMax: number;
   goalLabel: string;
   frequencyCue?: string;
+  /** On a plan: the sets this plan week prescribes (total/direct/fractional are then logged in the plan week). */
+  planned?: number;
 }
 
 export interface ExerciseDetailModel {
@@ -924,9 +926,11 @@ export function buildProgramWeeklyMuscleVolumes(params: {
   goalPhase?: GoalPhase;
   experienceLevel?: ExperienceLevel;
   now?: Date;
+  /** The plan week (storage.ts activePlanWeekVolume): logged sets come from its workouts, against its planned sets. */
+  planWeek?: PlanWeekVolume;
 }): ExerciseWeeklyMuscleVolume[] {
-  const { workouts, exerciseCatalog, goalPhase = 'Lean Bulk', experienceLevel, now } = params;
-  const breakdownMap = calculateWeeklyMuscleVolumeBreakdown(workouts, exerciseCatalog, undefined, now);
+  const { workouts, exerciseCatalog, goalPhase = 'Lean Bulk', experienceLevel, now, planWeek } = params;
+  const breakdownMap = planWeek?.loggedSets ?? calculateWeeklyMuscleVolumeBreakdown(workouts, exerciseCatalog, undefined, now);
   return PROGRAM_VOLUME_MUSCLE_ORDER.map((graphKey) => {
     const entry = breakdownMap[graphKey] ?? { total: 0, direct: 0, fractional: 0 };
     const range = getGoalAdaptedVolumeRange(graphKey, goalPhase, experienceLevel);
@@ -940,6 +944,7 @@ export function buildProgramWeeklyMuscleVolumes(params: {
       targetMax: range.maxSets,
       goalLabel: range.goalLabel,
       frequencyCue: range.frequencyCue,
+      ...(planWeek ? { planned: planWeek.plannedSets[graphKey] ?? 0 } : {}),
     };
   });
 }

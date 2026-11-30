@@ -28,7 +28,7 @@ import { getLatestBodyweightEma } from '../engine/ema';
 import { HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { localDateString } from '../utils/date';
 import { ProgramWorkoutTemplate, buildPlanOverview, generatePlanWorkout, getSessionPlanId, isActiveSlot, withPlanWorkoutName } from '../engine/muscleBuildingProgram';
-import { isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
+import { getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import { blockPhaseForWeek } from '../engine/periodization';
 import type { BlockPhase } from '../engine/types';
 import { prepareSessionForAthlete } from './sessionPreparation';
@@ -1299,13 +1299,24 @@ export function plannedWeeklyMuscleSets(
   return volume;
 }
 
-/** This week of the athlete's active 6-week plan, and the weekly sets it prescribes per muscle. */
+/**
+ * This week of the athlete's active plan: the weekly sets it prescribes per muscle, and the hard sets
+ * logged so far in this plan week's workouts. On a plan, "this week" for muscle volume is the plan
+ * week (Program → Phase → Week → Workout), not the last 7 calendar days.
+ */
 export interface PlanWeekVolume {
   planName: string;
   week: number;
   /** The week's role in the block, when the plan says (realisation has fewer sets on purpose). */
   blockPhase?: BlockPhase;
   plannedSets: Record<string, number>;
+  /** Hard sets logged since this plan week began (any finished session, and the workout in progress). */
+  loggedSets: Record<string, MuscleVolumeBreakdownEntry>;
+  /**
+   * True when the week's start is known (an earlier plan week, the run's start, or a workout of this
+   * week). When false, `loggedSets` is simply the last 7 days.
+   */
+  anchored: boolean;
   /** Muscles the plan deliberately trains little, with the reason. */
   volumeNotes?: { muscles: string[]; note: string };
 }
@@ -1314,7 +1325,9 @@ export function activePlanWeekVolume(
   profile: UserProfile,
   workouts: WorkoutSession[],
   exerciseCatalog: ExerciseDefinition[],
-  activities: ActivityLog[] = []
+  activities: ActivityLog[] = [],
+  /** The workout in progress, counted when it belongs to this plan week. */
+  activeWorkout?: WorkoutSession
 ): PlanWeekVolume | undefined {
   if (!isPlanProgram(profile.programType)) return undefined;
   const plan = resolveActivePlan(profile);
@@ -1328,8 +1341,74 @@ export function activePlanWeekVolume(
     week,
     blockPhase: phase?.blockPhase ?? (plan.blockRirForWeek ? blockPhaseForWeek(week) : undefined),
     plannedSets: plannedWeeklyMuscleSets(plan.templates.filter((t) => t.week === week), exerciseCatalog),
+    ...(() => {
+      const window = planWeekSessions(overview, week, workouts, profile.planCycleStarts?.[plan.id], activeWorkout);
+      return { loggedSets: muscleVolumeBreakdownOf(window.sessions, exerciseCatalog), anchored: window.anchored };
+    })(),
     volumeNotes: plan.volumeNotes,
   };
+}
+
+/** A plan week runs within this many days of any of its workouts (a later run of the plan is a different week). */
+const PLAN_WEEK_SPAN_DAYS = 10;
+
+/**
+ * The plan week a finished workout belongs to, with the hard sets per muscle logged across that week's
+ * workouts (it included). The finish report uses it; the plan's current week is activePlanWeekVolume.
+ */
+export function sessionPlanWeekSets(
+  session: WorkoutSession,
+  workouts: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[]
+): { week: number; loggedSets: Record<string, MuscleVolumeBreakdownEntry> } | undefined {
+  if (!session.planId || !session.programWorkoutNumber || session.planId.startsWith('custom:')) return undefined;
+  const plan = getPlanById(session.planId);
+  const template = plan.templates.find((t) => t.workoutNumber === session.programWorkoutNumber);
+  if (!template) return undefined;
+  const inWeek = new Set(plan.templates.filter((t) => t.week === template.week).map((t) => t.workoutNumber));
+  const at = new Date(session.completedAt || session.date).getTime();
+  const span = PLAN_WEEK_SPAN_DAYS * 24 * 60 * 60 * 1000;
+  const sessions = [
+    session,
+    ...workouts.filter(
+      (w) =>
+        w.id !== session.id &&
+        w.completed &&
+        w.planId === session.planId &&
+        inWeek.has(w.programWorkoutNumber ?? -1) &&
+        Math.abs(new Date(w.completedAt || w.date).getTime() - at) <= span
+    ),
+  ];
+  return { week: template.week, loggedSets: muscleVolumeBreakdownOf(sessions, exerciseCatalog) };
+}
+
+/**
+ * The sessions in a plan week: every workout finished since the plan week began (the previous plan
+ * week's last workout, or the start of this run of the plan, or 7 days ago when neither is known), so
+ * extra sessions outside the plan count too, plus the workout in progress.
+ */
+function planWeekSessions(
+  overview: ReturnType<typeof buildPlanOverview>,
+  week: number,
+  workouts: WorkoutSession[],
+  cycleStart?: string,
+  activeWorkout?: WorkoutSession,
+  now: number = Date.now()
+): { sessions: WorkoutSession[]; anchored: boolean } {
+  const at = (w: WorkoutSession) => new Date(w.completedAt || w.date).getTime();
+  const earlierWeeks = overview.workouts.filter((w) => w.week < week && w.session && !w.isActive).map((w) => at(w.session!));
+  const thisWeek = overview.workouts.filter((w) => w.week === week && w.session && !w.isActive).map((w) => at(w.session!));
+  const start =
+    earlierWeeks.length > 0
+      ? Math.max(...earlierWeeks)
+      : cycleStart
+      ? new Date(cycleStart).getTime()
+      : thisWeek.length > 0
+      ? Math.min(...thisWeek) - 1
+      : now - 7 * 24 * 60 * 60 * 1000;
+  const finished = workouts.filter((w) => w.completed && at(w) > start);
+  const live = activeWorkout && !activeWorkout.completed && !finished.some((w) => w.id === activeWorkout.id) ? [activeWorkout] : [];
+  return { sessions: [...finished, ...live], anchored: earlierWeeks.length > 0 || Boolean(cycleStart) || thisWeek.length > 0 };
 }
 
 export interface MuscleVolumeBreakdownEntry {
@@ -1413,17 +1492,23 @@ export function calculateWeeklyMuscleVolumeBreakdown(
   const weekStart = new Date(now.getTime());
   weekStart.setDate(weekStart.getDate() - 7);
   const fromDate = localDateString(weekStart);
-  const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
-  const baseKeys = Object.keys(EMPTY_MUSCLE_VOLUME());
-  const breakdown: Record<string, MuscleVolumeBreakdownEntry> = {};
-  for (const key of baseKeys) {
-    breakdown[key] = { total: 0, direct: 0, fractional: 0 };
-  }
   const sessionsToScan = activeWorkout
     ? [activeWorkout, ...workouts.filter((w) => w.id !== activeWorkout.id)]
     : workouts;
-  for (const w of sessionsToScan) {
-    if (w.date < fromDate) continue;
+  return muscleVolumeBreakdownOf(sessionsToScan.filter((w) => w.date >= fromDate), exerciseCatalog);
+}
+
+/** Hard sets per muscle (direct 1.0× and synergist 0.5×) across the given sessions. */
+export function muscleVolumeBreakdownOf(
+  sessions: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[]
+): Record<string, MuscleVolumeBreakdownEntry> {
+  const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
+  const breakdown: Record<string, MuscleVolumeBreakdownEntry> = {};
+  for (const key of Object.keys(EMPTY_MUSCLE_VOLUME())) {
+    breakdown[key] = { total: 0, direct: 0, fractional: 0 };
+  }
+  for (const w of sessions) {
     for (const ex of w.exercises) {
       creditMuscleSetsBreakdown(breakdown, exMap.get(ex.exerciseId), ex.pillar, countHardSets(ex));
     }

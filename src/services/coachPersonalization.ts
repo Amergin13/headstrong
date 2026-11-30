@@ -731,6 +731,7 @@ export type AiSummarySurface =
   | 'exercise_brief'
   | 'workout_summary'
   | 'goals_summary'
+  | 'strength_summary'
   | 'composition_insight';
 
 /**
@@ -745,6 +746,7 @@ export function buildSummaryVoiceGuidelines(surface: AiSummarySurface): string {
       'Surface: gym-floor exercise card — Line 1 states overall progress against goals with concrete figures (or pattern strength on a one-off swap); Line 2 states what today’s load/rep range does to move the athlete’s goal forward (never bare label dumps, "standing in for", or "covering").',
     workout_summary: 'Surface: post-workout recap — earned, understated milestone tone with zero hype.',
     goals_summary: 'Surface: Progress goal card — concise standing plus one concrete next step.',
+    strength_summary: 'Surface: Progress strength card — how the main lifts are moving, where each stands, and one concrete next lift or balance fix.',
     composition_insight: 'Surface: body composition card — neutral, non-judgmental interpretation plus one clear focus.',
   };
   return (

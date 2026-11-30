@@ -44,8 +44,14 @@ import {
   buildGoalCardSummaries,
   buildGoalRings,
   buildGoalsSummary,
+  buildPersonalBests,
+  buildStrengthSummary,
   checkGoalsSummary,
+  generateGoalsSummary,
+  STRENGTH_SUMMARY_SYSTEM_PROMPT,
 } from '../../services/progressOverview';
+import { buildMovementStandards } from '../../services/movementStandards';
+import { strengthIndexSeries } from '../../services/strengthTrend';
 import { buildCompositionOverview, checkCompositionInsight } from '../../services/compositionOverview';
 import { checkSummaryVoiceGuidelines } from '../../services/coachPersonalization';
 import { buildCoachSystemPrompt, processAssistantMessage } from '../../services/aiAssistantService';
@@ -598,7 +604,49 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     today: '2026-11-22',
   });
 
+  // Strength insight: the Strength card's two lines, on the governed summary pipeline.
+  const strengthIndex = strengthIndexSeries(workouts, 81.4, biometrics);
+  const strengthLevels = buildMovementStandards({ workouts, biometrics, bodyweightKg: 81.4, gender: profile.gender }).levels;
+  const strengthPbs = buildPersonalBests(workouts, 81.4, biometrics);
+  const strengthSummary = buildStrengthSummary({
+    strengthIndex,
+    levels: strengthLevels,
+    personalBests: strengthPbs,
+    formatDate: (d) => d,
+    formatWeight: fmtKg,
+    today: '2026-11-22',
+  });
+  const emptyStrength = buildStrengthSummary({ strengthIndex: [], levels: [], personalBests: [], formatDate: (d) => d, formatWeight: fmtKg, today: '2026-11-22' });
+  const balancedStrength = buildStrengthSummary({
+    strengthIndex,
+    levels: strengthLevels,
+    personalBests: strengthPbs,
+    balanceNote: 'Your pulling is behind your pressing.',
+    formatDate: (d) => d,
+    formatWeight: fmtKg,
+    today: '2026-11-22',
+  });
+  let strengthPromptUsed = '';
+  const strengthFromModel = await generateGoalsSummary(strengthSummary, async (system) => {
+    strengthPromptUsed = system;
+    return 'Your main lifts are up 37% since last spring. Keep adding weight to your bench press.';
+  });
+  assert(
+    !strengthSummary.sparse &&
+      strengthSummary.facts.length > 0 &&
+      strengthSummary.fallback.split('\n').length === 2 &&
+      checkGoalsSummary(strengthSummary.fallback.replace('\n', ' '), strengthSummary).problem === undefined &&
+      emptyStrength.sparse &&
+      /Log a few workouts/.test(emptyStrength.fallback) &&
+      balancedStrength.fallback.endsWith('Your pulling is behind your pressing.') &&
+      strengthPromptUsed === STRENGTH_SUMMARY_SYSTEM_PROMPT &&
+      strengthFromModel === null,
+    `Strength insight: two fact-based lines (trend, then the balance gap or the lift closest to its next level), nothing asked of the model when empty, and model text with an invented figure is rejected ("${strengthSummary.fallback.replace(/\n/g, ' / ')}")`
+  );
+
   const allFallbacks: { name: string; text: string }[] = [
+    { name: 'Strength Insight', text: strengthSummary.fallback },
+    { name: 'Strength Insight (empty)', text: emptyStrength.fallback },
     ...(finish ? [{ name: 'Workout Finish', text: finish.fallback }] : []),
     { name: 'Goals Overview', text: goalsSummary.fallback },
     ...goalCards.map((c) => ({ name: `Goal Card (${c.goalId})`, text: c.fallback })),
@@ -786,7 +834,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       label: 'Weekly muscle volume check',
       userMessage: 'Which muscles need more sets this week?',
       place: { tab: 'analytics', detail: 'insights' },
-      expectReplyRegex: /hard sets this week/i,
+      expectReplyRegex: /planned sets in week \d|hard sets this week/i,
       expectHookRegex: /Rebalance my program|weakest lift/i,
     },
     {
@@ -929,6 +977,20 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       add(`library ${e.id} (what Treise does)`, e.practicalApplication);
       add(`library ${e.id} title`, `${e.topic}: ${e.title}`);
     });
+
+    // Program → Phase → Week copy: each goal's plan line, every phase purpose and week rule.
+    {
+      const { buildStarterPlan } = await import('../starterPlan');
+      const { describePlanShape, describePlanWeek } = await import('../muscleBuildingProgram');
+      for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
+        const starter = buildStarterPlan(goal, 'lift4');
+        add(`plan line (${goal})`, describePlanShape(starter));
+        for (let wk = 1; wk <= 6; wk++) {
+          const d = describePlanWeek(starter, wk, wk === 1);
+          add(`plan week ${wk} (${goal})`, `${d.label}: ${d.purpose ?? ''}. ${d.rule ?? ''}`);
+        }
+      }
+    }
 
     // The exercise library's "why it works" lines (the coach quotes them).
     SEED_EXERCISES.forEach((d) => add(`exercise ${d.id} why it works`, (d as { whyItWorks?: string }).whyItWorks));

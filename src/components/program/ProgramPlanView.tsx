@@ -4,12 +4,14 @@ import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
-import { calculateWeeklyMuscleVolume } from '../../services/storage';
+import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
+import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import {
   PlanWorkoutOverview,
   TrainingPlan,
   buildPlanOverview,
   buildPlanWeeks,
+  describePlanShape,
   describePlanWeek,
 } from '../../engine/muscleBuildingProgram';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
@@ -184,6 +186,31 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const currentWeek =
     planWeeks.find((w) => w.week === plan.activeWeek) ?? planWeeks.find((w) => w.status === 'current') ?? planWeeks[0];
   const totalWeeks = planWeeks.length;
+  // Program layer: the goal and how the phases add up to it.
+  const planShape = describePlanShape(trainingPlan);
+  const planLine = trainingPlan.followsBlock && profile.goalPhase
+    ? `${GOAL_DISPLAY_NAME[profile.goalPhase]}: ${planShape}.`
+    : `${planShape.charAt(0).toUpperCase()}${planShape.slice(1)}.`;
+  // Phase layer: the weeks the current phase spans and what it is for.
+  const currentPhase = trainingPlan.phases.find((p) => currentWeek.week >= p.weeks[0] && currentWeek.week <= p.weeks[1]);
+  const phaseSpan = currentPhase
+    ? currentPhase.weeks[0] === currentPhase.weeks[1]
+      ? `Week ${currentPhase.weeks[0]}`
+      : `Weeks ${currentPhase.weeks[0]}–${currentPhase.weeks[1]}`
+    : undefined;
+  // Week layer: sets per muscle logged in this plan week against what the week prescribes.
+  const planWeekVolume = useMemo(
+    () => activePlanWeekVolume(profile, workouts, exerciseCatalog, activities),
+    [profile, workouts, exerciseCatalog, activities]
+  );
+  // Workout layer: each workout's main lifts (the template's, or what was done).
+  const mainLifts = (w: PlanWorkoutOverview): string => {
+    const names = (w.session?.exercises ?? trainingPlan.templates.find((t) => t.workoutNumber === w.workoutNumber)?.exercises ?? []).map((ex) => ex.name);
+    if (names.length === 0) return '';
+    const first = formatSentenceCase(names[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim());
+    return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
+  };
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [openWeeks, setOpenWeeks] = useState<number[]>([]);
 
   const toggleWeek = (week: number) => {
@@ -225,7 +252,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       ? w.activity
         ? describeActivity(w.activity)
         : '20+ minutes of anything active'
-      : `${w.exerciseCount} exercises · ${w.setCount} sets`;
+      : mainLifts(w) || `${w.exerciseCount} exercises · ${w.setCount} sets`;
     const tappable = (done && !w.isActive) || isNext || isDue;
     const content = (
       <>
@@ -282,9 +309,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           <h1 className="wk-page-title">{formatSentenceCase(trainingPlan.name)}</h1>
           {headerAction}
         </div>
+        {/* Program layer: the goal and how the phases serve it. */}
+        <p className="wk-body mt-2 max-w-prose">{planLine}</p>
       </header>
 
-      {/* 1. This week: where you are in the block, what the week asks for, and its workouts (Up next is the focal row). */}
+      {/* 1. This week (focal): its phase and what the phase is for, what the week asks, its workouts
+          (Up next is the focal row), and the sets per muscle the week adds up to. */}
       <section ref={progressRef} aria-labelledby="plan-now-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
         <div>
           <div className="flex items-center justify-between gap-2">
@@ -293,9 +323,22 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             </h2>
             <span className="wk-pill shrink-0">{currentWeek.phaseLabel}</span>
           </div>
+          {phaseSpan && currentWeek.purpose && (
+            <p className="wk-caption mt-1">
+              {phaseSpan}: {currentWeek.purpose}
+            </p>
+          )}
           {currentWeek.rule && <p className="wk-body mt-1">{currentWeek.rule}</p>}
         </div>
         <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
+        <WeeklyVolumeCard
+          embedded
+          workouts={workouts}
+          exerciseCatalog={exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
+        />
       </section>
 
       {/* 2. Suggested and applied changes to the plan (a phase-timing change can be undone in one tap). */}
@@ -318,12 +361,27 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       )}
 
       {onAcceptIntervention && onDismissIntervention && (
-        <ProgramAdaptationCarousel
-          interventions={coachInterventions}
-          onAccept={onAcceptIntervention}
-          onDismiss={onDismissIntervention}
-          className="mt-4"
-        />
+        <>
+          {/* One suggestion at a time (the most important); the rest on request. */}
+          <ProgramAdaptationCarousel
+            interventions={showAllSuggestions ? coachInterventions : coachInterventions.slice(0, 1)}
+            onAccept={onAcceptIntervention}
+            onDismiss={onDismissIntervention}
+            className="mt-4"
+          />
+          {coachInterventions.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setShowAllSuggestions((v) => !v);
+              }}
+              className="wk-btn-secondary w-full mt-3 min-h-[44px]"
+            >
+              {showAllSuggestions ? 'Show one suggestion' : `See all ${coachInterventions.length} suggestions`}
+            </button>
+          )}
+        </>
       )}
 
       {activeOverrides.length > 0 && (
@@ -459,14 +517,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         })}
       </section>
 
-      {/* 4. This week's sets per muscle against the plan and the athlete's usual range. */}
-      <WeeklyVolumeCard
-        workouts={workouts}
-        exerciseCatalog={exerciseCatalog}
-        goalPhase={profile.goalPhase}
-        experienceLevel={profile.experienceLevel}
-        className="mt-4"
-      />
 
       {viewing?.session && (
         <PastWorkoutModal

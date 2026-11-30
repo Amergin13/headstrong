@@ -38,6 +38,14 @@ export const BLOCK_PHASE_DESCRIPTION: Record<BlockPhase, string> = {
     'A deload. About half the sets at the same weights with easy effort, so fatigue clears and your strength shows before the next block.',
 };
 
+/** Each phase's intention in a few words: the Program page's plan line and phase context. */
+export const BLOCK_PHASE_PURPOSE: Record<BlockPhase, string> = {
+  calibration: 'finding your starting weights',
+  accumulation: 'building volume',
+  intensification: 'going heavier',
+  realisation: 'a deload',
+};
+
 export interface BlockWeekRule {
   week: number;
   phase: BlockPhase;

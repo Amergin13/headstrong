@@ -495,8 +495,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Weekly Hypertrophy Volume Landmarks & Fractional Set Accounting',
     kind: 'engine',
     canonicalFiles: ['src/engine/hypertrophyVolume.ts', 'src/services/storage.ts'],
-    additiveRule: 'Compute weekly hard sets exclusively through calculateWeeklyMuscleVolume / calculateWeeklyMuscleVolumeBreakdown and HYPERTROPHY_VOLUME_LANDMARKS; map a primary muscle to its volume key only with MUSCLE_TO_VOLUME_KEY.',
-    ownedSymbols: ['HYPERTROPHY_VOLUME_LANDMARKS', 'MUSCLE_TO_VOLUME_KEY', 'calculateWeeklyMuscleVolume', 'getGoalAdaptedVolumeRange', 'plannedWeeklyMuscleSets', 'activePlanWeekVolume'],
+    additiveRule: 'Compute weekly hard sets exclusively through muscleVolumeBreakdownOf and its windows: on a plan, the plan week (activePlanWeekVolume: logged since the week began, against plannedWeeklyMuscleSets; a finished workout\'s own week via sessionPlanWeekSets); off a plan, the last 7 days (calculateWeeklyMuscleVolume / calculateWeeklyMuscleVolumeBreakdown). Ranges from HYPERTROPHY_VOLUME_LANDMARKS; map a primary muscle to its volume key only with MUSCLE_TO_VOLUME_KEY.',
+    ownedSymbols: ['HYPERTROPHY_VOLUME_LANDMARKS', 'MUSCLE_TO_VOLUME_KEY', 'calculateWeeklyMuscleVolume', 'getGoalAdaptedVolumeRange', 'plannedWeeklyMuscleSets', 'activePlanWeekVolume', 'muscleVolumeBreakdownOf', 'sessionPlanWeekSets'],
     retiredSymbols: ['MUSCLE_TO_GRAPH_KEY', 'PRIMARY_MUSCLE_TO_GRAPH_KEY'],
   },
   {
@@ -530,7 +530,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/periodization.ts'],
     additiveRule: 'Week-by-week sets, reps in reserve, rep-range shifts and load rules come only from BLOCK_WEEKS (blockSetCount, blockRir, blockRepRange, blockHoldsLoad); phase names and descriptions from BLOCK_PHASE_LABEL / BLOCK_PHASE_DESCRIPTION (industry terms: calibration, accumulation, intensification, realisation); calibration from isCalibrationWeek; timing changes from assessBlockTiming. Screens describe a plan week only through describePlanWeek. Never write a week table or phase name in a plan, screen or prompt.',
-    ownedSymbols: ['BLOCK_WEEKS', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
+    ownedSymbols: ['BLOCK_WEEKS', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
     retiredSymbols: ['getRecommendedSetsForWeek', 'MESO_WEEK_PHASE_NAMES', 'GOAL_PHASE3_SUMMARY'],
   },
   {

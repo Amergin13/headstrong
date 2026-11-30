@@ -20,6 +20,8 @@ import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progr
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { detectCoachInterventions } from './coachInterventions';
 import { isWorkingSet as isWorking } from '../engine/sets';
+import { describePlanWeek } from '../engine/muscleBuildingProgram';
+import { formatSentenceCase } from '../utils/typography';
 
 /** Where the coach was opened. */
 export interface CoachPlace {
@@ -477,9 +479,16 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     return composeCoachOpening({
       id: 'program',
       greeting: "Hey — let's look at your training plan.",
-      context: `You're in week ${p.week} of ${p.totalWeeks} of your ${p.plan.name}: ${p.overview.completedCount} of ${p.total} sessions done${p.nextLabel ? `, next is ${p.nextLabel}` : ''}${activeEditCount > 0 ? ` (${activeEditCount} custom adaptation${activeEditCount === 1 ? '' : 's'})` : ''}.`,
+      // Program → Phase → Week, worded as on the Program page.
+      context: (() => {
+        const wk = describePlanWeek(p.plan, p.week, p.overview.calibrating);
+        const phase = wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
+        return `You're in week ${p.week} of ${p.totalWeeks}${phase} of your ${p.plan.name.toLowerCase()}: ${p.overview.completedCount} of ${p.total} sessions done${
+          p.nextLabel ? `, next is ${formatSentenceCase(p.nextLabel)}` : ''
+        }${activeEditCount > 0 ? ` (${activeEditCount} change${activeEditCount === 1 ? '' : 's'} to your plan)` : ''}.`;
+      })(),
       nextActionPrompt: topIntervention
-        ? `Want to review ${topIntervention.title.toLowerCase()}, check this phase's focus, or schedule an away week?`
+        ? `Want to look at the suggestion to ${topIntervention.title.charAt(0).toLowerCase()}${topIntervention.title.slice(1)}, check your sets per muscle this week, or schedule an away week?`
         : "Want to check this phase's focus, swap an exercise across your program, or schedule an away week?",
       hooks: baseHooks,
     });

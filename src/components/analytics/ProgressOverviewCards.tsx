@@ -103,7 +103,8 @@ const Ring: React.FC<{ ring: GoalRing; colour: string; size?: number }> = ({ rin
   );
 };
 
-function useGoalSummaryText(summary: GoalsSummary, active: boolean): string {
+/** A governed summary's text: the checked model version when ready, otherwise its fact-based fallback. */
+export function useGoalSummaryText(summary: GoalsSummary, active: boolean): string {
   const key = `${summary.systemPrompt ?? ''}|${summary.facts.join('|')}`;
   const [written, setWritten] = useState<string | null>(() => getCachedGoalsSummary(summary));
   useEffect(() => {

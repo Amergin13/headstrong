@@ -23,7 +23,8 @@ import {
   generateSeedBiometrics,
   generateSeedWorkouts,
 } from '../../services/seedData';
-import { calculateWeeklyMuscleVolume } from '../../services/storage';
+import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdownOf, plannedWeeklyMuscleSets, sessionPlanWeekSets } from '../../services/storage';
+import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
 import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
@@ -684,6 +685,66 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     noData.blockPhase === 'calibration' && stillCalibrating.length === 0 && strongBench !== undefined && strongBench !== guessedBench,
     `Importing training data skips calibration and week 1 starts from the athlete's numbers (still calibrating: ${stillCalibrating.map(([n]) => n).join(', ') || 'none'}; bench ${guessedBench} kg estimated → ${strongBench} kg from history)`
   );
+
+  // Program → Phase → Week → Workout: on a plan, "this week" for sets per muscle is the plan week.
+  // The Program page, the finish report, the knowledge graph, the coach's answer and its context agree.
+  {
+    const weekProfile = { ...NEW_USER_PROFILE, programType: 'starter_4day', goalPhase: 'Lean Bulk' } as UserProfile;
+    const weekPlan = buildStarterPlan('Lean Bulk', 'lift4');
+    const doneOn = (n: number) => {
+      const s = generatePlanWorkout(weekPlan, n);
+      const day = new Date(2026, 10, 2 + n * 2, 18, 0);
+      return {
+        ...s,
+        id: `pw-${n}`,
+        date: `2026-11-${String(2 + n * 2).padStart(2, '0')}`,
+        completed: true,
+        completedAt: day.toISOString(),
+        planId: weekPlan.id,
+        programWorkoutNumber: n,
+        exercises: s.exercises.map((ex) => ({
+          ...ex,
+          sets: ex.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps, actualRir: 2, actualWeightKg: st.targetWeightKg || 20 })),
+        })),
+      } as WorkoutSession;
+    };
+    const sixDone = [1, 2, 3, 4, 5, 6].map(doneOn);
+    const pw = activePlanWeekVolume(weekProfile, sixDone, SEED_EXERCISES);
+    const week2Logged = muscleVolumeBreakdownOf(sixDone.slice(4), SEED_EXERCISES);
+    const week2Planned = plannedWeeklyMuscleSets(weekPlan.templates.filter((t) => t.week === 2), SEED_EXERCISES);
+    const finishedWeek1 = sessionPlanWeekSets(sixDone[3], sixDone.slice(0, 3), SEED_EXERCISES);
+    const week1Logged = muscleVolumeBreakdownOf(sixDone.slice(0, 4), SEED_EXERCISES);
+    const weekKg = buildAthleteKnowledgeGraph(sixDone, [], SEED_EXERCISES, weekProfile, calculateWeeklyMuscleVolume(sixDone, SEED_EXERCISES) as Record<string, number>);
+    const chest = weekKg.muscleProfiles.find((m) => m.muscleKey === 'Chest');
+    const chestAnswer = answerWeeklySets('how many chest sets this week', weekKg);
+    const weekEnvelope = buildContextEnvelope({
+      profile: weekProfile,
+      activeWorkout: generatePlanWorkout(weekPlan, 7),
+      workouts: sixDone,
+      biometrics: [],
+      exerciseCatalog: SEED_EXERCISES,
+      bodyweightEmaKg: 82,
+      readinessState: 'Normal',
+      weeklyVolume: calculateWeeklyMuscleVolume(sixDone, SEED_EXERCISES) as Record<string, number>,
+    });
+    const envChest = weekEnvelope.working_state.program.week_muscle_sets?.find((m) => m.startsWith('Chest '));
+    assert(
+      pw?.week === 2 &&
+        pw.loggedSets.Chest.total === week2Logged.Chest.total &&
+        pw.loggedSets.Chest.total > 0 &&
+        pw.plannedSets.Chest === week2Planned.Chest &&
+        finishedWeek1?.week === 1 &&
+        finishedWeek1.loggedSets.Chest.total === week1Logged.Chest.total &&
+        chest?.weeklySets === pw.loggedSets.Chest.total &&
+        chest?.plannedSets === pw.plannedSets.Chest &&
+        chest?.planWeek === 2 &&
+        chestAnswer.includes(`${pw.loggedSets.Chest.total} of ${pw.plannedSets.Chest} planned sets in week 2`) &&
+        envChest === `Chest ${pw.loggedSets.Chest.total}/${pw.plannedSets.Chest}` &&
+        weekEnvelope.working_state.program.phase_purpose === 'building volume' &&
+        /four weeks building volume, a heavier week, then a deload week/.test(weekEnvelope.working_state.program.plan_shape ?? ''),
+      `Sets per muscle follow the plan week everywhere: page ${pw?.loggedSets.Chest.total}/${pw?.plannedSets.Chest} in week ${pw?.week}, finish report week ${finishedWeek1?.week}, knowledge graph ${chest?.weeklySets}/${chest?.plannedSets}, coach "${chestAnswer.split('\n')[0]}", context "${envChest}"`
+    );
+  }
 
   const trainedWeeks = buildPlanWeeks(starterPlans[0].plan, buildPlanOverview(generateSeedWorkouts(), starterPlans[0].plan));
   assert(trainedWeeks[0].phaseLabel === BLOCK_PHASE_LABEL.accumulation, `An athlete with earlier training data skips calibration (week 1: ${trainedWeeks[0].phaseLabel})`);

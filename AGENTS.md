@@ -15,7 +15,7 @@ These exist because earlier sessions broke them. A change that violates one is w
 7. **Store kg, display the athlete's unit.** Use `useUnits()` for every weight shown or typed.
 8. **Use local dates** (`localDateString`), never `toISOString().split('T')[0]`.
 9. **One source per number:**
-   - Weekly hard sets: `calculateWeeklyMuscleVolume` / `calculateWeeklyMuscleVolumeBreakdown` over saved workouts only; targets from `getGoalAdaptedVolumeRange` (goal and experience); a plan's own week from `plannedWeeklyMuscleSets`.
+   - Weekly hard sets: on a plan, the plan week (`activePlanWeekVolume`: logged since the week began against `plannedWeeklyMuscleSets`; a finished workout's own week via `sessionPlanWeekSets`); off a plan, `calculateWeeklyMuscleVolume` over the last 7 days. Usual ranges from `getGoalAdaptedVolumeRange`. Program → Phase → Week → Workout is the hierarchy (`OBJECT_MODEL`).
    - Block week (sets, reps in reserve, rep shift, load rule): `BLOCK_WEEKS` in `src/engine/periodization.ts` (calibration for new lifters, accumulation, intensification, realisation); screens use `describePlanWeek`.
    - Estimated max: `calculateE1RM` with exercise id and movement type.
    - Plan position & names: `getNextProgramWorkoutNumber` / `buildPlanOverview` with `resolveActivePlan` (`planWorkoutLabel`).

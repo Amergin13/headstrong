@@ -88,8 +88,10 @@ export interface WeeklySets {
 export interface MuscleProgress {
   key: string;
   label: string;
-  /** Hard sets in the last 7 days (same count as the knowledge graph and exercise cards). */
+  /** This week's hard sets: the plan week on a plan, otherwise the last 7 days (same as the knowledge graph). */
   weeklySets: number;
+  /** On a plan: the sets this plan week prescribes for the muscle, and which week it is. */
+  planWeek?: { planned: number; week: number };
   /** Personal weekly target from the knowledge graph, when it tracks this muscle. */
   target?: [number, number];
   /** Hard sets in each of the last 8 weeks, oldest first. */
@@ -224,7 +226,10 @@ export function buildMuscleProgress(input: {
       sets: setsPerWindow[i][key] ?? 0,
       byTool: toolVolPerWindow[i][key]?.byTool,
     }));
-    const weeklySets = setsByWeek[setsByWeek.length - 1]?.sets ?? 0;
+    // On a plan, "this week" is the plan week (knowledge graph, storage.ts activePlanWeekVolume), the
+    // same figure as the Program page and the coach; the history bars stay 7-day windows.
+    const kgProfile = input.knowledgeGraph?.muscleProfiles.find((m) => m.muscleKey === key);
+    const weeklySets = kgProfile?.planWeek !== undefined ? kgProfile.weeklySets : setsByWeek[setsByWeek.length - 1]?.sets ?? 0;
 
     // Detect Travel Bridge weeks for the muscle's primary barbell anchor exercise
     const primaryBarbellAnchor = [...used.entries()]
@@ -260,9 +265,12 @@ export function buildMuscleProgress(input: {
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => catalog.get(id)?.name ?? id);
 
+    const planWeek =
+      kgProfile?.planWeek !== undefined && kgProfile.plannedSets !== undefined ? { planned: kgProfile.plannedSets, week: kgProfile.planWeek } : undefined;
     const summary = buildMuscleSummary(
       weeklySets,
       target,
+      planWeek,
       strengthIndex,
       exercises,
       measurement,
@@ -275,6 +283,7 @@ export function buildMuscleProgress(input: {
         label,
         weeklySets,
         target,
+        ...(planWeek ? { planWeek } : {}),
         setsByWeek,
         strengthIndex,
         ...(bridgeBands.length > 0 ? { bridgeBands } : {}),
@@ -290,6 +299,7 @@ export function buildMuscleProgress(input: {
 function buildMuscleSummary(
   weeklySets: number,
   target: [number, number] | undefined,
+  planWeek: { planned: number; week: number } | undefined,
   strengthIndex: TrendPoint[],
   exercises: string[],
   measurement: MuscleProgress['measurement'] | undefined,
@@ -297,7 +307,9 @@ function buildMuscleSummary(
 ): string {
   const parts: string[] = [];
   const setsText = Number.isInteger(weeklySets) ? `${weeklySets}` : weeklySets.toFixed(1);
-  if (target) {
+  if (planWeek && planWeek.planned > 0) {
+    parts.push(`${setsText} of ${planWeek.planned} planned sets in week ${planWeek.week}${target ? `; the usual range is ${target[0]}–${target[1]}` : ''}.`);
+  } else if (target) {
     const status = weeklySets < target[0] ? 'below' : weeklySets > target[1] ? 'above' : 'within';
     parts.push(`${setsText} hard sets this week, ${status} your ${target[0]}–${target[1]} target.`);
   } else {
@@ -362,6 +374,7 @@ export function filterMuscleProgressByTimeline(
     summary: buildMuscleSummary(
       progress.weeklySets,
       progress.target,
+      progress.planWeek,
       strengthIndex,
       progress.exercises,
       measurement,

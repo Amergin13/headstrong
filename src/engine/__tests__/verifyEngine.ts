@@ -4161,8 +4161,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(Boolean(pressCard) && pressCard!.points[pressCard!.points.length - 1].value > pressCard!.points[0].value, `Estimated strength rises across the plan on the Progress tab (${pressCard?.title})`);
     const kgEnd = buildAthleteKnowledgeGraph(hist, [], SEED_EXERCISES, prof, calculateWeeklyMuscleVolume(hist, SEED_EXERCISES, undefined, new Date(t)));
     assert(
-      kgEnd.muscleProfiles.some((m) => m.weeklySets > 0) && kgEnd.muscleProfiles.some((m) => m.e1rmVelocityPct > 0),
-      'The knowledge graph records weekly sets per muscle and a rising strength trend from the same workouts'
+      kgEnd.muscleProfiles.some((m) => (m.plannedSets ?? 0) > 0 && m.planWeek !== undefined) && kgEnd.muscleProfiles.some((m) => m.e1rmVelocityPct > 0),
+      'The knowledge graph gives each muscle its plan week and planned sets, and a rising strength trend from the same workouts'
     );
     const pillarsEnd = calculateBestPillarE1rms(hist, 80);
     assert((pillarsEnd['Horizontal Push'] ?? 0) > 0 && (pillarsEnd['Horizontal Pull'] ?? 0) > 0, 'Strength levels fill from the logged workouts');
@@ -4249,7 +4249,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const musclesC = buildMuscleProgress({ workouts: cHist, exerciseCatalog: SEED_EXERCISES, biometrics: [], knowledgeGraph: kgC, bodyweightKg: 80, now: cNow });
     const setMismatch = musclesC.filter((m) => {
       const kgProfile = kgC.muscleProfiles.find((p) => p.muscleKey === m.key);
-      return m.weeklySets !== (weekly[m.key] ?? 0) || (kgProfile && kgProfile.weeklySets !== m.weeklySets);
+      // On a plan the figure is the plan week's (knowledge graph); off a plan, the last 7 days.
+      return kgProfile?.planWeek !== undefined ? kgProfile.weeklySets !== m.weeklySets : m.weeklySets !== (weekly[m.key] ?? 0) || (kgProfile && kgProfile.weeklySets !== m.weeklySets);
     });
     assert(setMismatch.length === 0 && musclesC.length > 3, `Weekly hard sets are identical on cards, Program, the Progress muscle cards and the knowledge graph (${musclesC.map((m) => `${m.key} ${m.weeklySets}`).join(', ')})`);
 
@@ -5593,9 +5594,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     for (const [question, key] of [['how many sets for chest this week', 'Chest'], ['how many sets for back this week', 'Back'], ['how many sets for rear delts', 'RearDelts']] as const) {
       const m = kg.muscleProfiles.find((p) => p.muscleKey === key)!;
       const reply = await ask(question);
+      // On a plan: logged of planned for the plan week (the Program page's figure), then the usual range.
+      const expected =
+        m.plannedSets !== undefined
+          ? reply.includes(`${m.weeklySets} of ${m.plannedSets} planned sets`) && reply.includes(`${m.personalizedMav[0]}–${m.personalizedMav[1]}`)
+          : reply.includes(`${m.weeklySets} of ${m.personalizedMav[0]}–${m.personalizedMav[1]} hard sets`);
       assert(
-        reply.includes(`${m.weeklySets} of ${m.personalizedMav[0]}–${m.personalizedMav[1]} hard sets`) && !/Lumbar|Strain Score|Shoulder Capsule/.test(reply),
-        `Coach: "${question}" gives the exercise card's figure (${m.displayName} ${m.weeklySets} of ${m.personalizedMav[0]}–${m.personalizedMav[1]})`
+        expected && !/Lumbar|Strain Score|Shoulder Capsule/.test(reply),
+        `Coach: "${question}" gives the Program page's figure (${m.displayName} ${m.weeklySets} of ${m.plannedSets ?? `${m.personalizedMav[0]}–${m.personalizedMav[1]}`})`
       );
     }
     assert(!/Side Shoulders/.test(await ask('how many sets for rear delts')), 'Coach: naming rear delts gives only rear delts');
@@ -7110,7 +7116,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       assert(/active day/.test(walked) && !/Planned Movements/.test(walked), 'Reporting a walk explains how it counts as an active day');
       const arms = await ask('how do i get bigger arms');
       const bi = kg.muscleProfiles.find((m) => m.muscleKey === 'Biceps')!;
-      assert(arms.includes(`Biceps: ${bi.weeklySets} of ${bi.personalizedMav[0]}–${bi.personalizedMav[1]}`), 'Growing a muscle is answered with its weekly sets against target, the exercise cards\' count');
+      assert(
+        bi.plannedSets !== undefined
+          ? arms.includes(`Biceps: ${bi.weeklySets} of ${bi.plannedSets} planned sets`)
+          : arms.includes(`Biceps: ${bi.weeklySets} of ${bi.personalizedMav[0]}–${bi.personalizedMav[1]}`),
+        'Growing a muscle is answered with its weekly sets against the plan week (or the usual range off a plan), the Program page\'s count'
+      );
       assert(answerEverydayQuestion({ lowerMsg: 'why does the formula use 30', profile, activeWorkout: active, workouts, biometrics, exerciseCatalog: exercises, readinessState: 'Normal', bodyweightEmaKg: bw, progressSummary: () => '', strengthLevels: () => '' }) === null, 'Formula questions still go to the science cards');
     }
     const kbRest = EXERCISE_SCIENCE_KNOWLEDGE_BASE.find((p) => p.id === 'sp-rest-intervals');
@@ -15386,8 +15397,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         coachPrompt68.includes('1x') &&
         Boolean(swapRx68.biomechanicalSummary?.includes('in the stretch')) &&
         setRowSrc68.includes('MAX_LOGGABLE_RIR') &&
-        // Direct vs fractional weekly sets show on the Program volume card (no longer in exercise detail).
-        weeklyVolSrc68.includes('direct (1.0×)') &&
+        // Direct vs helper (half-credit) weekly sets show on the Program sets-per-muscle rows, in plain words.
+        weeklyVolSrc68.includes('direct +') &&
+        weeklyVolSrc68.includes('count half') &&
         recCardSrc68.includes('One low day') &&
         strCardSrc68.includes('allometric scaling'),
       'Biomechanical metadata (stability, stretch bias, fractional weights) grounds AI Coach prompt, swap rationales, and UI components cleanly'

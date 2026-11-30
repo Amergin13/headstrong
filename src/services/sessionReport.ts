@@ -20,7 +20,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from '../engine/types';
-import { calculateBestPillarE1rms } from './storage';
+import { calculateBestPillarE1rms, sessionPlanWeekSets } from './storage';
 import { isLoggedWorkingSet, setWeightKg as setWeight } from '../engine/sets';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 
@@ -218,18 +218,21 @@ export function buildSessionProgressReport(input: {
     if (!key) continue;
     setsByGraphKey.set(key, (setsByGraphKey.get(key) || 0) + ex.sets.filter(isLoggedWorkingSet).length);
   }
+  // On a plan, "this week" is the plan week this workout belongs to (storage.ts sessionPlanWeekSets).
+  const sessionWeek = sessionPlanWeekSets(session, earlier, input.exerciseCatalog);
   const muscles: MuscleWeekProgress[] = input.knowledgeGraph.muscleProfiles
     .filter((m) => setsByGraphKey.has(m.muscleKey))
     .map((m) => {
       const [targetMin, targetMax] = m.personalizedMav;
+      const weeklySets = sessionWeek ? sessionWeek.loggedSets[m.muscleKey]?.total ?? 0 : m.weeklySets;
       return {
         muscleKey: m.muscleKey,
         name: m.displayName,
         setsThisSession: setsByGraphKey.get(m.muscleKey) || 0,
-        weeklySets: m.weeklySets,
+        weeklySets,
         targetMin,
         targetMax,
-        status: m.weeklySets < targetMin ? 'below' : m.weeklySets > targetMax ? 'above' : 'on-track',
+        status: weeklySets < targetMin ? 'below' : weeklySets > targetMax ? 'above' : 'on-track',
       } as MuscleWeekProgress;
     });
 

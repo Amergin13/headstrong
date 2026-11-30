@@ -83,6 +83,8 @@ export interface MuscleAdaptationProfile {
   recommendation: string;
   /** Hard sets the athlete's plan prescribes for this muscle this week (undefined off-plan). */
   plannedSets?: number;
+  /** The plan week `weeklySets` and `plannedSets` belong to (on a plan). */
+  planWeek?: number;
   /**
    * The one weekly-volume status every surface uses. On a plan the plan's week is the target:
    * 'plan_to_do' (planned sets still to come), 'on_plan', 'over_plan', 'lighter_week', 'not_in_plan'.
@@ -2675,7 +2677,10 @@ export function buildAthleteKnowledgeGraph(
 
   const muscleProfiles: MuscleAdaptationProfile[] = trackedMuscles.map((mKey) => {
     const lm = HYPERTROPHY_VOLUME_LANDMARKS[mKey] || HYPERTROPHY_VOLUME_LANDMARKS.Chest;
-    const weeklySets = Math.round((weeklyVolume[mKey] || 0) * 10) / 10;
+    // On a plan, "this week" is the plan week (sets logged in its workouts); otherwise the last 7 days.
+    const weeklySets = planWeek?.anchored
+      ? Math.round((planWeek.loggedSets[mKey]?.total ?? 0) * 10) / 10
+      : Math.round((weeklyVolume[mKey] || 0) * 10) / 10;
     const stats = muscleLengthenedSets[mKey] || { lengthened: 0, total: 0, sfrSum: 0 };
 
     // 0 = not measured (no sets logged for this muscle yet).
@@ -2702,7 +2707,7 @@ export function buildAthleteKnowledgeGraph(
     if (planWeek && planned !== undefined) {
       if (planned === 0 && weeklySets === 0) volumeStatus = 'not_in_plan';
       else if (planWeek.blockPhase === 'realisation') volumeStatus = 'lighter_week';
-      else if (volumeStatus !== 'on_target') volumeStatus = weeklySets < planned ? 'plan_to_do' : weeklySets <= planned + 1 ? 'on_plan' : 'over_plan';
+      else volumeStatus = weeklySets < planned ? 'plan_to_do' : weeklySets <= planned + 1 ? 'on_plan' : 'over_plan';
     }
     if (planWeek && planned === 0 && weeklySets === 0) {
       recommendation = planWeek.volumeNotes?.muscles.includes(mKey)
@@ -2710,13 +2715,13 @@ export function buildAthleteKnowledgeGraph(
         : `Not trained in your current plan.`;
     } else if (planWeek?.blockPhase === 'realisation') {
       recommendation = `Realisation (deload) week: fewer sets on purpose (${planned ?? 0} planned). Back to normal next week.`;
-    } else if (planWeek && planned !== undefined && (weeklySets < personalMin || weeklySets > personalMax)) {
-      // On a plan, the plan's own sets are the target for the week; the usual range is context.
+    } else if (planWeek && planned !== undefined) {
+      // On a plan, the plan's own sets for the week are the target; the usual range is context.
       recommendation =
         weeklySets < planned
-          ? `${Math.round((planned - weeklySets) * 10) / 10} planned sets still to do this week (${planned} in week ${planWeek.week} of your plan).`
+          ? `${Math.round((planned - weeklySets) * 10) / 10} of ${planned} planned sets still to do in week ${planWeek.week}.`
           : weeklySets <= planned + 1
-          ? `On plan this week (${weeklySets} sets). The usual range at your experience is ${personalMin}–${personalMax}.`
+          ? `On plan for week ${planWeek.week} (${weeklySets} of ${planned} sets). The usual range at your experience is ${personalMin}–${personalMax}.`
           : `More than your plan this week (${weeklySets} sets; ${planned} planned).`;
     } else if (weeklySets < personalMin) {
       recommendation = `Currently ${Math.round((personalMin - weeklySets) * 10) / 10} sets below your target range (${personalMin}–${personalMax} sets). Add 2–3 sets this week.`;
@@ -2734,7 +2739,7 @@ export function buildAthleteKnowledgeGraph(
       avgSfr,
       e1rmVelocityPct,
       recommendation,
-      ...(planned !== undefined ? { plannedSets: planned } : {}),
+      ...(planned !== undefined ? { plannedSets: planned, planWeek: planWeek!.week } : {}),
       volumeStatus,
     };
   });

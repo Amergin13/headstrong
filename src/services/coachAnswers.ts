@@ -157,13 +157,19 @@ export function musclesNamed(lowerMsg: string): string[] {
 }
 
 /**
- * This week's hard sets against the knowledge graph's target, worded like the exercise cards
- * ("7 of 13–19 hard sets"). With no muscle named, the muscles furthest below target.
+ * This week's hard sets, worded like the Program page. On a plan: sets logged this plan week of the
+ * sets it plans ("3 of 9 planned in week 3"), with the usual range for the goal as context. Off a
+ * plan: the last 7 days against the usual range. With no muscle named, the muscles with most to do.
  */
 export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): string {
   const named = musclesNamed(lowerMsg);
+  const onPlan = kg.muscleProfiles.some((m) => m.plannedSets !== undefined);
+  const toDo = (m: (typeof kg.muscleProfiles)[number]) =>
+    m.plannedSets !== undefined ? m.plannedSets - m.weeklySets : m.personalizedMav[0] - m.weeklySets;
   const profiles = named.length
     ? kg.muscleProfiles.filter((m) => named.includes(m.muscleKey))
+    : onPlan
+    ? [...kg.muscleProfiles].filter((m) => (m.plannedSets ?? 0) > 0).sort((a, b) => toDo(b) - toDo(a)).slice(0, 3)
     : [...kg.muscleProfiles].sort((a, b) => a.weeklySets / a.personalizedMav[0] - b.weeklySets / b.personalizedMav[0]).slice(0, 3);
   if (profiles.length === 0) {
     return "Your plan doesn't set a weekly target for that muscle, so there's nothing to compare yet. Ask me about chest, back, shoulders, arms or legs.";
@@ -178,10 +184,10 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
           : m.volumeStatus === 'lighter_week'
           ? 'realisation (deload) week, fewer sets on purpose'
           : m.weeklySets < m.plannedSets
-          ? `${Math.round((m.plannedSets - m.weeklySets) * 10) / 10} planned sets to go`
+          ? `${Math.round((m.plannedSets - m.weeklySets) * 10) / 10} to go`
           : 'on plan';
-      // Same figure as the exercise card, then the plan's own number for the week.
-      return `• ${m.displayName}: ${m.weeklySets} of ${min}–${max} hard sets this week; your plan has ${m.plannedSets} this week (${planStatus}).`;
+      // Same figures as the Program page: logged of planned for the plan week, then the usual range.
+      return `• ${m.displayName}: ${m.weeklySets} of ${m.plannedSets} planned sets in week ${m.planWeek ?? ''} (${planStatus}); the usual range is ${min}–${max} a week.`.replace(' in week  (', ' this week (');
     }
     const status =
       m.weeklySets < min
@@ -191,8 +197,10 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
         : 'on target';
     return `• ${m.displayName}: ${m.weeklySets} of ${min}–${max} hard sets this week (${status}).`;
   });
-  const intro = named.length ? '' : 'The muscles furthest from this week\'s target:\n';
-  return `${intro}${lines.join('\n')}\n\nA hard set is a working set taken within about 3 reps of failure; a muscle that only helps counts half. Your plan builds toward these targets across your plan.`;
+  const intro = named.length ? '' : onPlan ? 'The muscles with the most planned sets still to do this week:\n' : 'The muscles furthest from this week\'s target:\n';
+  return `${intro}${lines.join('\n')}\n\nA hard set is a working set taken within about 3 reps of failure; a muscle that only helps counts half.${
+    onPlan ? ' Each week of your plan sets its own number; it rises through the block.' : ''
+  }`;
 }
 
 /** True when a message asks about personal weekly volume rather than volume formulas, MEV/MRV science, warm-ups, or intensity protocols. */
