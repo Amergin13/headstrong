@@ -48,7 +48,7 @@ import {
 import { weightPace } from '../../services/progressSeries';
 import { parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { DetailHeader, GoalsHero, OverviewCard, RADAR_SHORT_NAME, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
+import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard } from './CompositionCard';
 import { GoalDetailScreen } from './GoalDetailScreen';
@@ -128,8 +128,6 @@ type CompositionView = 'weight' | 'measurements';
 
 /** The Strength screen's movement patterns, in the order the levels chart reads them (rows have no standard). */
 const STRENGTH_PATTERN_ORDER: StrengthPillar[] = ['Squat', 'Hinge', 'Horizontal Push', 'Vertical Push', 'Vertical Pull', 'Horizontal Pull'];
-/** Muscles shown on the Body card before "All muscles". */
-const BODY_CARD_MUSCLES = 5;
 
 const DETAIL_TITLE: Record<ProgressDetail, string> = {
   bests: 'Personal bests',
@@ -258,20 +256,14 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       knowledgeGraph,
       bodyweightKg: hasBodyweight ? bodyweightEmaKg : 0,
       formatLength: fmt.length,
-      weeks: timelineMeta.weeks,
+      // All time: one bar per week since the first workout.
+      weeks: Number.isFinite(timelineMeta.weeks)
+        ? timelineMeta.weeks
+        : Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...workouts.map((w) => parseLocalDate(w.date).getTime()))) / (7 * 24 * 60 * 60 * 1000))),
       // On a plan, muscle history reads in plan weeks (Program → Phase → Week).
       planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
     });
   }, [workouts, exerciseCatalog, biometrics, knowledgeGraph, hasBodyweight, bodyweightEmaKg, fmt, timelineMeta.weeks, profile, activities]);
-  // Body card: the muscles this week trains (most planned sets first), or the most trained off a plan.
-  const bodyMuscles = useMemo(
-    () =>
-      [...muscleProgress]
-        .filter((m) => (m.planWeek?.planned ?? 0) > 0 || m.weeklySets > 0)
-        .sort((a, b) => (b.planWeek?.planned ?? b.weeklySets) - (a.planWeek?.planned ?? a.weeklySets))
-        .slice(0, BODY_CARD_MUSCLES),
-    [muscleProgress]
-  );
   const bodyComposition = useMemo(
     () => buildBodyCompositionKnowledgeGraph(biometrics, profile, fmt),
     [biometrics, profile, fmt]
@@ -478,8 +470,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const [bestsSearchQuery, setBestsSearchQuery] = useState('');
   // Strength screen: lifts grouped by movement pattern, or every exercise by its latest best.
   const [strengthView, setStrengthView] = useState<'pattern' | 'bests'>('pattern');
-  // A muscle to scroll to when the Body screen opens from the Body card.
-  const [focusMuscle, setFocusMuscle] = useState<string | null>(null);
   // Older entry points: personal bests now live on the Strength screen, muscles on the Body screen.
   useEffect(() => {
     if (detail === 'bests') {
@@ -489,12 +479,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       setDetail('weight');
     }
   }, [detail]);
-  useEffect(() => {
-    if (detail !== 'weight' || !focusMuscle) return;
-    const id = `muscle-${focusMuscle}`;
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    setFocusMuscle(null);
-  }, [detail, focusMuscle]);
   const catalogById = useMemo(() => new Map(exerciseCatalog.map((d) => [d.id, d])), [exerciseCatalog]);
 
   /** One personal best: the exercise, when, its best 1RM or estimated max, and its heaviest set. Opens the lift. */
@@ -1183,36 +1167,11 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
               </p>
             )}
-            {/* Your level on each main lift: the chart's shape, then each lift's level and how far it has moved. */}
+            {/* Your level on each main lift as one shape; each lift's level is on the Strength screen. */}
             {calibrating ? null : hasBodyweight && movementStandards.levels.some((l) => l.logged && l.source !== 'none') ? (
-              <>
-                <div className="flex justify-center mt-3">
-                  <StandardsRadar report={movementStandards} />
-                </div>
-                <ul className="flex flex-col mt-2" aria-label="Your level on each main lift">
-                  {movementStandards.levels
-                    .filter((l) => l.source !== 'none')
-                    .map((l, i) => (
-                      <li
-                        key={l.pillar}
-                        className={`flex items-baseline justify-between gap-3 py-2 ${i > 0 ? 'border-t' : ''}`}
-                        style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}
-                      >
-                        <span className="wk-subhead">{RADAR_SHORT_NAME[l.pillar] ?? l.name}</span>
-                        <span className="text-right min-w-0">
-                          <span className="wk-meta-title block" style={{ color: l.logged ? 'var(--color-text-primary)' : undefined }}>
-                            {l.logged && l.tier ? `${l.tier} ${l.subDivision}` : 'Not logged yet'}
-                          </span>
-                          {l.firstLevel && (
-                            <span className="wk-caption block" style={{ color: 'var(--color-status-positive)' }}>
-                              Up from {l.firstLevel}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                </ul>
-              </>
+              <div className="flex justify-center mt-3">
+                <StandardsRadar report={movementStandards} />
+              </div>
             ) : (
               <p className="wk-body mt-3 max-w-prose">
                 {hasBodyweight
@@ -1239,10 +1198,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 </div>
                 <StatRow
                   sentenceLabels
-                  stats={trophies.map((b) => {
-                    const shown = bestValue(b);
-                    return { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: shown.value, unit: shown.unit };
-                  })}
+                  stats={trophies.map((b) =>
+                    // Three across: the weight on one line and the reps under it, so the columns line up.
+                    b.isBodyweight
+                      ? { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: `${b.reps}`, unit: 'reps' }
+                      : { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: units.format(b.weightKg, false), unit: units.unit, note: `${b.reps} reps` }
+                  )}
                 />
               </div>
             )}
@@ -1319,58 +1280,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 </p>
               )}
             </div>
-            {bodyMuscles.length > 0 && (
-              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="wk-label">By muscle</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setDetail('weight');
-                      setFocusMuscle(bodyMuscles[0].key);
-                    }}
-                    className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
-                    style={{ color: 'var(--color-text-secondary)' }}
-                  >
-                    All muscles
-                  </button>
-                </div>
-                <ul className="flex flex-col mt-1" aria-label="Sets this week and strength by muscle">
-                  {bodyMuscles.map((m, i) => {
-                    const lift = m.strengthLifts.find((l) => l.points.length >= 2);
-                    const change = lift ? Math.round((lift.points[lift.points.length - 1].value / lift.points[0].value - 1) * 100) : null;
-                    return (
-                      <li key={m.key} className={i > 0 ? 'border-t' : ''} style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('light');
-                            setFocusMuscle(m.key);
-                            setDetail('weight');
-                          }}
-                          aria-label={`${m.label}: ${m.weeklySets}${m.planWeek ? ` of ${m.planWeek.planned} planned` : ''} sets this week. Open`}
-                          className="w-full min-h-[44px] py-2 flex items-center justify-between gap-3 text-left"
-                        >
-                          <span className="wk-subhead min-w-0 truncate">{m.label}</span>
-                          <span className="text-right shrink-0">
-                            <span className="wk-meta-title block tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
-                              {m.planWeek ? `${m.weeklySets} of ${m.planWeek.planned} sets` : `${m.weeklySets} sets`}
-                            </span>
-                            <span
-                              className="wk-caption block"
-                              style={{ color: change !== null && change > 0 ? 'var(--color-status-positive)' : undefined }}
-                            >
-                              {lift && change !== null ? `${lift.name} ${change > 0 ? 'up' : change < 0 ? 'down' : 'level'}${change !== 0 ? ` ${Math.abs(change)}%` : ''}` : 'No lift trend yet'}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
           </CompositionCard>
         )}
 

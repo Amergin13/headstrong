@@ -26,7 +26,7 @@ export const TimelineToggle: React.FC<TimelineToggleProps> = ({
   if (variant === 'header') {
     return (
       <div
-        className="wk-segments inline-grid grid-cols-4 items-center shrink-0"
+        className="wk-segments inline-grid grid-cols-5 items-center shrink-0"
         role="tablist"
         aria-label={ariaLabel}
       >
@@ -56,7 +56,7 @@ export const TimelineToggle: React.FC<TimelineToggleProps> = ({
 
   return (
     <div
-      className={compact ? 'wk-segments grid-cols-4 mt-3' : 'wk-segments grid-cols-4'}
+      className={compact ? 'wk-segments grid-cols-5 mt-3' : 'wk-segments grid-cols-5'}
       role="tablist"
       aria-label={ariaLabel}
     >

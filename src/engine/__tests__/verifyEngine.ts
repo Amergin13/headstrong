@@ -8270,8 +8270,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   {
     assert(
       DEFAULT_CHART_TIMELINE === '1Y' &&
-        CHART_TIMELINES.map((t) => `${t.id}:${t.days}:${t.weeks}`).join(',') === '1W:7:1,1M:30:4,3M:90:13,1Y:365:52',
-      'CHART_TIMELINES defines 1W (7d/1w), 1M (30d/4w), 3M (90d/13w), 1Y (365d/52w) with 1Y default'
+        CHART_TIMELINES.map((t) => `${t.id}:${t.days}:${t.weeks}`).join(',') === '1W:7:1,1M:30:4,3M:90:13,1Y:365:52,ALL:Infinity:Infinity' &&
+        CHART_TIMELINES[CHART_TIMELINES.length - 1].label === 'All',
+      'CHART_TIMELINES defines 1W (7d/1w), 1M (30d/4w), 3M (90d/13w), 1Y (365d/52w) and All (whole history) after 1Y, with 1Y default'
     );
 
     const today = '2026-11-13';
@@ -8279,7 +8280,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       timelineCutoffDate('1W', today) === '2026-11-07' &&
         timelineCutoffDate('1M', today) === '2026-10-15' &&
         timelineCutoffDate('3M', today) === '2026-08-16' &&
-        timelineCutoffDate('1Y', today) === '2025-11-14',
+        timelineCutoffDate('1Y', today) === '2025-11-14' &&
+        timelineCutoffDate('ALL', today) === '0000-01-01',
       'timelineCutoffDate computes inclusive local date cutoffs without timezone drift'
     );
 
@@ -8302,6 +8304,23 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       summary: 'Full-year summary.',
       format: (v) => `${v.toFixed(1)} kg`,
     };
+    {
+      // All: every entry from the first one, no window to step through, change measured since the first entry.
+      const allView = filterChartByTimeline(
+        { ...sampleChart, points: [{ date: '2024-03-02', value: 88 }, ...sampleChart.points] },
+        'ALL',
+        today
+      );
+      assert(
+        allView.points.length === 5 &&
+          allView.windowRange?.start === '2024-03-02' &&
+          allView.windowRange?.end === today &&
+          allView.windowRange?.canStepBack === false &&
+          allView.windowRange?.canStepForward === false &&
+          !String(allView.summary).includes('Infinity'),
+        'The All range shows the whole history from the first entry, with nothing to step back to'
+      );
+    }
 
     const y1 = filterChartByTimeline(sampleChart, '1Y', today);
     const m3 = filterChartByTimeline(sampleChart, '3M', today);
@@ -8498,7 +8517,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const finishedCardSrc = readSrc('components/train/FinishedWorkoutCards.tsx');
     const trainTabSrc = readSrc('components/train/TrainTab.tsx');
     assert(
-      toggleSrc.includes('wk-segments grid-cols-4') &&
+      // Five ranges: 1W, 1M, 3M, 1Y and All.
+      toggleSrc.includes('wk-segments grid-cols-5') &&
         toggleSrc.includes('wk-segment') &&
         !toggleSrc.includes("background: 'var(--wk-bg)'") &&
         chartCardSrc.includes('<TimelineToggle') &&

@@ -79,7 +79,7 @@ export interface ProgressChart {
   bridgeBands?: { startDate: string; endDate: string; label?: string }[];
 }
 
-export type ChartTimeline = '1W' | '1M' | '3M' | '1Y';
+export type ChartTimeline = '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
 export const DEFAULT_CHART_TIMELINE: ChartTimeline = '1Y';
 
@@ -98,7 +98,12 @@ export const CHART_TIMELINES: readonly ChartTimelineOption[] = [
   { id: '1M', label: '1M', ariaLabel: 'Last month', days: 30, weeks: 4, windowText: 'the last month', periodNoun: 'month' },
   { id: '3M', label: '3M', ariaLabel: 'Last quarter', days: 90, weeks: 13, windowText: 'the last 3 months', periodNoun: 'quarter' },
   { id: '1Y', label: '1Y', ariaLabel: 'Last year', days: 365, weeks: 52, windowText: 'the last year', periodNoun: 'year' },
+  // Everything logged: no window to step through and no earlier period to compare with.
+  { id: 'ALL', label: 'All', ariaLabel: 'All time', days: Infinity, weeks: Infinity, windowText: 'your whole history', periodNoun: 'history' },
 ];
+
+/** True for the all-time range, which has no fixed length. */
+export const isAllTime = (timeline: ChartTimeline): boolean => !Number.isFinite(getTimelineMeta(timeline).days);
 
 export function getTimelineMeta(timeline: ChartTimeline): ChartTimelineOption {
   return CHART_TIMELINES.find((t) => t.id === timeline) ?? CHART_TIMELINES[3];
@@ -107,6 +112,7 @@ export function getTimelineMeta(timeline: ChartTimeline): ChartTimelineOption {
 /** Local YYYY-MM-DD cutoff (inclusive) for a timeline ending on `today`. */
 export function timelineCutoffDate(timeline: ChartTimeline, today = localDateString()): string {
   const meta = getTimelineMeta(timeline);
+  if (!Number.isFinite(meta.days)) return '0000-01-01';
   const start = parseLocalDate(today);
   start.setDate(start.getDate() - (meta.days - 1));
   return localDateString(start);
@@ -237,23 +243,35 @@ export function filterChartByTimeline(
   periodOffset = 0,
 ): ProgressChart {
   const meta = getTimelineMeta(timeline);
-  const safeOffset = Math.max(0, Math.floor(periodOffset));
-  const endObj = parseLocalDate(today);
-  endObj.setDate(endObj.getDate() - safeOffset * meta.days);
-  const end = localDateString(endObj);
-  const startObj = parseLocalDate(end);
-  startObj.setDate(startObj.getDate() - (meta.days - 1));
-  const start = localDateString(startObj);
+  const allTime = !Number.isFinite(meta.days);
+  const safeOffset = allTime ? 0 : Math.max(0, Math.floor(periodOffset));
+  let start: string;
+  let end: string;
+  let priorStart = '';
+  let priorEnd = '';
+  if (allTime) {
+    // From the first entry to today; nothing earlier to compare with.
+    const dates = [...chart.points, ...(chart.secondary ?? [])].map((p) => p.date).sort();
+    end = today;
+    start = dates[0] && dates[0] < today ? dates[0] : today;
+  } else {
+    const endObj = parseLocalDate(today);
+    endObj.setDate(endObj.getDate() - safeOffset * meta.days);
+    end = localDateString(endObj);
+    const startObj = parseLocalDate(end);
+    startObj.setDate(startObj.getDate() - (meta.days - 1));
+    start = localDateString(startObj);
 
-  const priorEndObj = parseLocalDate(start);
-  priorEndObj.setDate(priorEndObj.getDate() - 1);
-  const priorEnd = localDateString(priorEndObj);
-  const priorStartObj = parseLocalDate(priorEnd);
-  priorStartObj.setDate(priorStartObj.getDate() - (meta.days - 1));
-  const priorStart = localDateString(priorStartObj);
+    const priorEndObj = parseLocalDate(start);
+    priorEndObj.setDate(priorEndObj.getDate() - 1);
+    priorEnd = localDateString(priorEndObj);
+    const priorStartObj = parseLocalDate(priorEnd);
+    priorStartObj.setDate(priorStartObj.getDate() - (meta.days - 1));
+    priorStart = localDateString(priorStartObj);
+  }
 
   const points = chart.points.filter((p) => p.date >= start && p.date <= end);
-  const priorPoints = chart.points.filter((p) => p.date >= priorStart && p.date <= priorEnd);
+  const priorPoints = allTime ? [] : chart.points.filter((p) => p.date >= priorStart && p.date <= priorEnd);
   const secondary = chart.secondary?.filter((p) => p.date >= start && p.date <= end);
   const visibleBridgeBands = chart.bridgeBands?.filter((b) => b.endDate >= start && b.startDate <= end);
 
@@ -302,7 +320,7 @@ export function filterChartByTimeline(
         meta,
         false,
         higherIsBetter,
-        `in ${timeline}`
+        allTime ? `since ${shortDate(points[0].date)}` : `in ${timeline}`
       );
     }
   }
@@ -340,7 +358,8 @@ export function filterChartByTimeline(
         : 'within';
     const rangeLowTxt = splitFormattedValueUnit(chart.format(typicalRange.low)).valueText;
     const rangeHighTxt = splitFormattedValueUnit(chart.format(typicalRange.high)).valueText;
-    summary = `Your average ${chart.title.toLowerCase()} during this ${meta.days}-day period (${chart.format(roundedAvg)}) was ${position} its typical range (${rangeLowTxt}–${rangeHighTxt}).`;
+    const period = allTime ? 'across your whole history' : `during this ${meta.days}-day period`;
+    summary = `Your average ${chart.title.toLowerCase()} ${period} (${chart.format(roundedAvg)}) was ${position} its typical range (${rangeLowTxt}–${rangeHighTxt}).`;
   } else if (points.length === 1) {
     summary = `${chart.title} in ${safeOffset === 0 ? meta.windowText : windowRange.label}: ${chart.format(points[0].value)} on ${shortDate(points[0].date)}.`;
   } else {

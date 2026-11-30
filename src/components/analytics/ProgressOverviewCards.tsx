@@ -400,11 +400,12 @@ export const StatRow: React.FC<{
 }> = ({ stats, sentenceLabels = false }) => (
   <dl className="grid grid-cols-3 gap-3 mt-4">
     {stats.map((s) => (
-      <div key={s.label} className="min-w-0 flex flex-col justify-between">
+      <div key={s.label} className="min-w-0 flex flex-col">
         <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
           {s.label}
         </dt>
-        <dd className={`${s.value.length > 6 ? 'wk-subhead tabular-numbers' : 'wk-number'} mt-1`}>
+        {/* Value and note sit together at the bottom, so a wrapped label never knocks a column out of line. */}
+        <dd className={`${s.value.length > 6 ? 'wk-subhead tabular-numbers' : 'wk-number'} mt-auto pt-1`}>
           {s.value}
           {s.unit && (
             <span className="wk-caption ml-1">
