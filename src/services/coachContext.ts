@@ -80,7 +80,7 @@ export function describeCoachPlace(
     };
   }
   const detailLabels: Record<NonNullable<CoachPlace['detail']>, { label: string; placeholder: string }> = {
-    composition: { label: 'Progress · Body', placeholder: 'Ask about fat vs lean mass, or log weight/BF%…' },
+    composition: { label: 'Progress · Composition', placeholder: 'Ask about fat vs lean mass, or log weight/BF%…' },
     measurements: { label: 'Progress · Measurements', placeholder: 'Log a tape site (e.g. "Log waist 82 cm") or check trends…' },
     weight: { label: 'Progress · Body Weight', placeholder: 'Log today’s weight or check your weekly trend…' },
     standards: { label: 'Progress · Strength', placeholder: 'Ask about strength tiers, balance, or rebalance plan…' },

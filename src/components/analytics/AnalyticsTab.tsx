@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Scale, Ruler, ChevronRight, SlidersHorizontal, Sparkles, Target } from 'lucide-react';
+import { Scale, Ruler, ChevronRight, Search, SlidersHorizontal, Sparkles, Target } from 'lucide-react';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { CoachPlace } from '../../services/coachContext';
@@ -48,8 +48,7 @@ import {
 import { weightPace } from '../../services/progressSeries';
 import { parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
-import { IA_PROGRESS_TAXONOMY, ProgressTaxonomyGroup } from '../../engine/contentStrategy';
+import { DetailHeader, GoalsHero, OverviewCard, RADAR_SHORT_NAME, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard } from './CompositionCard';
 import { GoalDetailScreen } from './GoalDetailScreen';
@@ -102,7 +101,7 @@ interface AnalyticsTabProps {
   /** Changes the main goal (Build Muscle, Lose Fat, Stay Lean), which also reshapes the plan. */
   onUpdateGoalPhase: (phase: GoalPhase) => void;
   /** Tells the app which goal or screen is open, so the coach can open with what is on screen. */
-  onContextChange?: (context: { goalId?: string; detail?: CoachPlace['detail'] }) => void;
+  onContextChange?: (context: { goalId?: string; detail?: ProgressDetail }) => void;
   onSaveMeasurements: (entry: MeasurementEntry) => void;
   /** Changes when the "Log Weight" shortcut is used; opens the weigh-in form. */
   openLogWeightRequest?: number;
@@ -129,28 +128,8 @@ type CompositionView = 'weight' | 'measurements';
 
 /** The Strength screen's movement patterns, in the order the levels chart reads them (rows have no standard). */
 const STRENGTH_PATTERN_ORDER: StrengthPillar[] = ['Squat', 'Hinge', 'Horizontal Push', 'Vertical Push', 'Vertical Pull', 'Horizontal Pull'];
-/** Personal bests shown on the Strength segment, newest first. */
-const RECENT_BESTS = 5;
-
-/** Progress is three views, one per IA_PROGRESS_TAXONOMY group: Goals, Strength, Body. */
-type ProgressSegment = 'goals' | 'strength' | 'body';
-const PROGRESS_SEGMENTS: { id: ProgressSegment; group: ProgressTaxonomyGroup['id'] }[] = [
-  { id: 'goals', group: 'goals' },
-  { id: 'strength', group: 'performance' },
-  { id: 'body', group: 'body_recovery' },
-];
-const segmentLabel = (id: ProgressSegment) =>
-  IA_PROGRESS_TAXONOMY.find((g) => g.id === PROGRESS_SEGMENTS.find((s) => s.id === id)!.group)?.label ?? id;
-/** The last segment this viewer used (a per-device convenience; Progress opens on Goals without it). */
-const SEGMENT_KEY = 'treise_progress_segment';
-const readSegment = (): ProgressSegment => {
-  try {
-    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(SEGMENT_KEY) : null;
-    return v === 'strength' || v === 'body' ? v : 'goals';
-  } catch {
-    return 'goals';
-  }
-};
+/** Muscles shown on the Body card before "All muscles". */
+const BODY_CARD_MUSCLES = 5;
 
 const DETAIL_TITLE: Record<ProgressDetail, string> = {
   bests: 'Personal bests',
@@ -158,14 +137,16 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
   recent: 'Recent stats',
   steps: 'Steps',
   whoop: 'Whoop metrics',
-  weight: 'Composition',
-  measurements: 'Measurements',
+  weight: 'Body',
+  measurements: 'Body',
   insights: 'Training insights',
   standards: 'Strength',
   goals: 'Change goals',
   widgets: 'Customize widgets',
 };
 
+/** A lift's name without its kit, for the three-across card: "Barbell Bench Press" → "Bench Press". */
+const shortLiftName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/^(Barbell|Dumbbell|DB|Cable|Machine)\s+/i, '').trim();
 
 const shortDate = (date: string) => {
   const d = parseLocalDate(date);
@@ -198,15 +179,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   onDismissIntervention,
 }) => {
   const [detail, setDetail] = useState<ProgressDetail | null>(null);
-  const [segment, setSegment] = useState<ProgressSegment>(readSegment);
-  const chooseSegment = (next: ProgressSegment) => {
-    setSegment(next);
-    try {
-      localStorage.setItem(SEGMENT_KEY, next);
-    } catch {
-      /* private mode: the choice lasts for this visit only */
-    }
-  };
   const [focusedInsightExerciseId, setFocusedInsightExerciseId] = useState<string | undefined>(undefined);
   const [detailTimeline, setDetailTimeline] = useState<ChartTimeline>(DEFAULT_CHART_TIMELINE);
   /** The goal whose detail is open (a ring was tapped). */
@@ -291,6 +263,15 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
     });
   }, [workouts, exerciseCatalog, biometrics, knowledgeGraph, hasBodyweight, bodyweightEmaKg, fmt, timelineMeta.weeks, profile, activities]);
+  // Body card: the muscles this week trains (most planned sets first), or the most trained off a plan.
+  const bodyMuscles = useMemo(
+    () =>
+      [...muscleProgress]
+        .filter((m) => (m.planWeek?.planned ?? 0) > 0 || m.weeklySets > 0)
+        .sort((a, b) => (b.planWeek?.planned ?? b.weeklySets) - (a.planWeek?.planned ?? a.weeklySets))
+        .slice(0, BODY_CARD_MUSCLES),
+    [muscleProgress]
+  );
   const bodyComposition = useMemo(
     () => buildBodyCompositionKnowledgeGraph(biometrics, profile, fmt),
     [biometrics, profile, fmt]
@@ -429,16 +410,14 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     } else if (openDetailRequest.detail === 'composition' || openDetailRequest.detail === 'overview') {
       setOpenGoalId(null);
       setDetail(null);
-      if (openDetailRequest.detail === 'composition') chooseSegment('body');
     }
     onDetailRequestHandled?.();
   }, [openDetailRequest]);
 
   useEffect(() => {
-    const segmentPlace: CoachPlace['detail'] = segment === 'strength' ? 'standards' : segment === 'body' ? 'composition' : undefined;
-    onContextChange?.({ goalId: openGoalId ?? undefined, detail: openGoalId ? undefined : detail ?? segmentPlace });
+    onContextChange?.({ goalId: openGoalId ?? undefined, detail: openGoalId ? undefined : detail ?? undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [detail, openGoalId, segment]);
+  }, [detail, openGoalId]);
   // Leaving the Progress page clears it.
   useEffect(() => () => onContextChange?.({}), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -448,7 +427,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     setShowUnloggedScaleCharts(false);
     setShowLimbSitesList(false);
     if (typeof window !== 'undefined') window.scrollTo(0, 0);
-  }, [detail, openGoalId, segment]);
+  }, [detail, openGoalId]);
 
   const openLogMeasurements = (site?: BodyMeasurementSite) => {
     setOpenGoalId(null);
@@ -496,17 +475,26 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
 
   const [inspectedExerciseId, setInspectedExerciseId] = useState<string | null>(null);
-  // Strength and Body are segments now; older entry points (coach places, links) open the matching one.
+  const [bestsSearchQuery, setBestsSearchQuery] = useState('');
+  // Strength screen: lifts grouped by movement pattern, or every exercise by its latest best.
+  const [strengthView, setStrengthView] = useState<'pattern' | 'bests'>('pattern');
+  // A muscle to scroll to when the Body screen opens from the Body card.
+  const [focusMuscle, setFocusMuscle] = useState<string | null>(null);
+  // Older entry points: personal bests now live on the Strength screen, muscles on the Body screen.
   useEffect(() => {
-    if (detail === 'standards' || detail === 'bests') {
-      chooseSegment('strength');
-      setDetail(null);
+    if (detail === 'bests') {
+      setStrengthView('bests');
+      setDetail('standards');
     } else if (detail === 'lifetime' || detail === 'recent') {
-      chooseSegment('body');
-      setDetail(null);
+      setDetail('weight');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail]);
+  useEffect(() => {
+    if (detail !== 'weight' || !focusMuscle) return;
+    const id = `muscle-${focusMuscle}`;
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    setFocusMuscle(null);
+  }, [detail, focusMuscle]);
   const catalogById = useMemo(() => new Map(exerciseCatalog.map((d) => [d.id, d])), [exerciseCatalog]);
 
   /** One personal best: the exercise, when, its best 1RM or estimated max, and its heaviest set. Opens the lift. */
@@ -751,6 +739,123 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           />
         )}
 
+        {detail === 'standards' && (
+          <>
+            {hasBodyweight ? (
+              <>
+                <StrengthLevelsCard
+                  report={movementStandards}
+                  onSelectExercise={(id) => setInspectedExerciseId(id)}
+                  onAskCoach={
+                    onOpenCoach
+                      ? () => onOpenCoach({ detail: 'standards' })
+                      : undefined
+                  }
+                />
+                <BalanceCard
+                  report={movementStandards}
+                  intervention={balanceIntervention}
+                  adaptationApplied={balanceAdaptationApplied}
+                  adaptationDismissed={balanceAdaptationDismissed}
+                  onAcceptIntervention={onAcceptIntervention}
+                  onDismissIntervention={onDismissIntervention}
+                  onSelectExercise={(id) => setInspectedExerciseId(id)}
+                  onFixImbalanceWithCoach={
+                    onOpenCoachIntervention
+                      ? (prompt) => onOpenCoachIntervention({ prompt, detail: 'standards' })
+                      : undefined
+                  }
+                />
+              </>
+            ) : (
+              logWeightPrompt
+            )}
+            {/* Strength lens: each movement pattern, its level, then the exercises in it (or every exercise by latest best). */}
+            <div className="wk-segments grid-cols-2" role="tablist" aria-label="Strength view">
+              {(['pattern', 'bests'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={strengthView === v}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setStrengthView(v);
+                  }}
+                  className={`wk-segment ${strengthView === v ? 'is-active' : ''}`}
+                >
+                  {v === 'pattern' ? 'By lift' : 'Latest bests'}
+                </button>
+              ))}
+            </div>
+            {strengthView === 'pattern' ? (
+              <>
+                {STRENGTH_PATTERN_ORDER.map((pillar) => {
+                  const level = movementStandards.levels.find((l) => l.pillar === pillar);
+                  const lifts = personalBests
+                    .filter((b) => {
+                      const def = catalogById.get(b.exerciseId);
+                      return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
+                    })
+                    .sort((a, b) => b.e1rmKg - a.e1rmKg);
+                  if (lifts.length === 0) return null;
+                  return (
+                    <section key={pillar} className="wk-card" aria-label={`${LIFT_SHORT_NAME[pillar] ?? 'Row'} exercises`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="wk-h1">{LIFT_SHORT_NAME[pillar] ?? 'Row'}</h2>
+                        <span className="wk-pill shrink-0">
+                          {!level || level.source === 'none' ? 'No published standard' : level.logged && level.tier ? `${level.tier} ${level.subDivision}` : 'Not logged yet'}
+                        </span>
+                      </div>
+                      <ul className="flex flex-col mt-2">{lifts.map(renderBestRow)}</ul>
+                    </section>
+                  );
+                })}
+                <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises show under each muscle in Body.</p>
+              </>
+            ) : personalBests.length > 0 ? (
+              <section className="wk-card" aria-label="Personal bests by date">
+                <p className="wk-body max-w-prose">Your heaviest logged set, best 1-rep max and estimated max on each exercise, newest first.</p>
+                {personalBests.length > 6 && (
+                  <div className="relative mt-3">
+                    <Search
+                      className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: 'var(--color-text-muted)' }}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="strength-bests-search"
+                      type="search"
+                      value={bestsSearchQuery}
+                      onChange={(e) => setBestsSearchQuery(e.target.value)}
+                      placeholder="Search exercises…"
+                      aria-label="Search personal bests by exercise"
+                      className="wk-field w-full pl-10"
+                    />
+                  </div>
+                )}
+                <ul className="flex flex-col mt-3">
+                  {[...personalBests]
+                    .filter((b) => {
+                      const q = bestsSearchQuery.trim().toLowerCase();
+                      return !q || b.exerciseName.toLowerCase().includes(q);
+                    })
+                    .sort((a, b) => b.date.localeCompare(a.date))
+                    .map(renderBestRow)}
+                </ul>
+              </section>
+            ) : (
+              <div className="wk-card">
+                <p className="wk-body">Finish a workout and your best set on each lift appears here.</p>
+              </div>
+            )}
+            <p className="wk-caption max-w-prose">
+              Last {RECENT_DAYS} days: {recent.workouts.toLocaleString()} workouts, {recent.reps.toLocaleString()} reps, {whole(recent.volumeKg)} {units.unit} lifted. All time:{' '}
+              {lifetime.workouts.toLocaleString()} workouts.
+            </p>
+          </>
+        )}
+
         {(detail === 'weight' || detail === 'measurements') && (() => {
           const isWeight = compositionView === 'weight';
           const primaryCharts = isWeight
@@ -972,6 +1077,42 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   )}
                 </section>
               )}
+              {/* Body lens, by muscle: each muscle's sets (plan weeks), the lifts that mainly train it, and its size. */}
+              {isWeight && (
+                <>
+                  <div className="flex items-baseline justify-between gap-2 mt-2">
+                    <h2 className="wk-h1">By muscle</h2>
+                    <span className="wk-caption shrink-0">{knowledgeGraph.lengthenedStimulusRatio}% of sets in a full stretch</span>
+                  </div>
+                  {muscleProgress.length > 0 ? (
+                    muscleProgress.map((m) => (
+                      <MuscleProgressCard
+                        key={m.key}
+                        id={`muscle-${m.key}`}
+                        progress={m}
+                        formatLength={fmt.length}
+                        formatWeight={(kg) => units.formatPrecise(kg)}
+                        onSelectExercise={(id) => setInspectedExerciseId(id)}
+                      />
+                    ))
+                  ) : (
+                    <div className="wk-card">
+                      <p className="wk-body max-w-prose">Finish a workout to see each muscle&apos;s sets, strength and size here.</p>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setFocusedInsightExerciseId(undefined);
+                      setDetail('insights');
+                    }}
+                    className="wk-btn-secondary w-full"
+                  >
+                    Joint load, full-stretch sets and exercise notes
+                  </button>
+                </>
+              )}
             </>
           );
         })()}
@@ -1001,24 +1142,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     },
   ];
 
-  /** A core lens the athlete turned off in Customize widgets: say so, with the way back. */
-  const hiddenLens = (name: string) => (
-    <section className="wk-card" aria-label={`${name} hidden`}>
-      <p className="wk-body max-w-prose">{name} is turned off in Customize widgets.</p>
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic('light');
-          setDetail('widgets');
-        }}
-        className="wk-btn-secondary w-full mt-4"
-      >
-        Customize widgets
-      </button>
-    </section>
-  );
-  const recentBests = [...personalBests].sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT_BESTS);
-
   const overview = (
     <>
       <header className="relative pt-2">
@@ -1032,355 +1155,379 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         </div>
       </header>
 
-      {/* Goals · Strength · Body: one view at a time, pinned while the page scrolls. */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 pt-3 pb-2" style={{ background: 'var(--wk-bg)' }}>
-        <div className="wk-segments grid-cols-3" role="tablist" aria-label="Progress view">
-          {PROGRESS_SEGMENTS.map((s) => (
-            <button
-              key={s.id}
-              id={`progress-tab-${s.id}`}
-              type="button"
-              role="tab"
-              aria-selected={segment === s.id}
-              aria-controls="progress-panel"
-              onClick={() => {
-                if (segment === s.id) return;
-                triggerHaptic('light');
-                chooseSegment(s.id);
-              }}
-              className={`wk-segment ${segment === s.id ? 'is-active' : ''}`}
-            >
-              {segmentLabel(s.id)}
-            </button>
-          ))}
-        </div>
-      </div>
+      {hasWidget('goals') && (
+        <GoalsHero
+          rings={goalRings}
+          summary={goalsSummary}
+          goals={knowledgeGraph.goals}
+          cardSummaries={goalCardSummaries}
+          onOpenGoal={(id) => {
+            if (id.startsWith('strength-none')) {
+              openLogWeight();
+              return;
+            }
+            setOpenGoalId(id);
+          }}
+        />
+      )}
 
       <div
         ref={cardsTopRef}
-        id="progress-panel"
-        role="tabpanel"
-        aria-labelledby={`progress-tab-${segment}`}
-        className="flex flex-col gap-3 mt-2"
+        className={`flex flex-col gap-3 ${hasWidget('goals') ? 'mt-4' : 'mt-5'}`}
       >
-        {segment === 'goals' &&
-          (hasWidget('goals') ? (
-            <GoalsHero
-              rings={goalRings}
-              summary={goalsSummary}
-              goals={knowledgeGraph.goals}
-              cardSummaries={goalCardSummaries}
-              onOpenGoal={(id) => {
-                if (id.startsWith('strength-none')) {
-                  openLogWeight();
-                  return;
-                }
-                setOpenGoalId(id);
-              }}
-            />
-          ) : (
-            hiddenLens('Goals')
-          ))}
-
-        {/* Strength: standard → movement pattern → exercise. */}
-        {segment === 'strength' && (
-          <>
-            {!hasWidget('strength-standards') ? (
-              hiddenLens('Strength')
-            ) : (
-              <>
-                {calibrating && (
-                  <div className="wk-card">
-                    <p className="wk-body max-w-prose">
-                      Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
-                    </p>
-                  </div>
-                )}
-                {hasBodyweight ? (
-                  <StrengthLevelsCard report={movementStandards} onSelectExercise={(id) => setInspectedExerciseId(id)} />
-                ) : (
-                  logWeightPrompt
-                )}
-                {!calibrating && (
-                  <section className="wk-card" aria-label="Strength insight">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="wk-label">Strength insight</span>
-                      {onOpenCoach && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            triggerHaptic('light');
-                            onOpenCoach({ detail: 'standards' });
-                          }}
-                          className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
-                          style={{ color: 'var(--color-coach-accent)' }}
-                          aria-label="Ask Treise about your strength"
-                        >
-                          <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                          <span>Ask Treise</span>
-                        </button>
-                      )}
-                    </div>
-                    <CoachSummaryText text={strengthInsight} swapKey={strengthInsight} />
-                  </section>
-                )}
-                {hasBodyweight && (
-                  <BalanceCard
-                    report={movementStandards}
-                    intervention={balanceIntervention}
-                    adaptationApplied={balanceAdaptationApplied}
-                    adaptationDismissed={balanceAdaptationDismissed}
-                    onAcceptIntervention={onAcceptIntervention}
-                    onDismissIntervention={onDismissIntervention}
-                    onSelectExercise={(id) => setInspectedExerciseId(id)}
-                    onFixImbalanceWithCoach={
-                      onOpenCoachIntervention
-                        ? (prompt) => onOpenCoachIntervention({ prompt, detail: 'standards' })
-                        : undefined
-                    }
-                  />
-                )}
-                {recentBests.length > 0 ? (
-                  <section className="wk-card" aria-label="Recent personal bests">
-                    <h2 className="wk-h1">Recent personal bests</h2>
-                    <p className="wk-caption mt-1">Newest first. Tap one for its history.</p>
-                    <ul className="flex flex-col mt-2">{recentBests.map(renderBestRow)}</ul>
-                  </section>
-                ) : (
-                  <div className="wk-card">
-                    <p className="wk-body">Finish a workout and your best set on each lift appears here.</p>
-                  </div>
-                )}
-                {STRENGTH_PATTERN_ORDER.map((pillar) => {
-                  const level = movementStandards.levels.find((l) => l.pillar === pillar);
-                  const lifts = personalBests
-                    .filter((b) => {
-                      const def = catalogById.get(b.exerciseId);
-                      return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
-                    })
-                    .sort((a, b) => b.e1rmKg - a.e1rmKg);
-                  if (lifts.length === 0) return null;
-                  return (
-                    <section key={pillar} className="wk-card" aria-label={`${LIFT_SHORT_NAME[pillar] ?? 'Row'} exercises`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="wk-h1">{LIFT_SHORT_NAME[pillar] ?? 'Row'}</h2>
-                        <span className="wk-pill shrink-0">
-                          {!level || level.source === 'none' ? 'No published standard' : level.logged && level.tier ? `${level.tier} ${level.subDivision}` : 'Not logged yet'}
-                        </span>
-                      </div>
-                      <ul className="flex flex-col mt-2">{lifts.map(renderBestRow)}</ul>
-                    </section>
-                  );
-                })}
-                <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises show under each muscle in Body.</p>
-              </>
+        {/* One card per progress story. Strength: trend, level on each lift, personal bests, balance. */}
+        {hasWidget('strength-standards') && (
+          <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={() => setDetail('standards')}>
+            {calibrating && (
+              <p className="wk-body mt-2 max-w-prose">
+                Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
+              </p>
             )}
-            {activeWidgets.map((wid) => {
-              const parsed = parseProgressWidgetId(wid);
-              if (parsed.kind === 'exercise') {
-                const def = exerciseCatalog.find((e) => e.id === parsed.exerciseId);
-                const histEx = def
-                  ? undefined
-                  : workouts.flatMap((w) => w.exercises).find((e) => e.exerciseId === parsed.exerciseId);
-                const exDef = def
-                  ? {
-                      id: def.id,
-                      name: def.name,
-                      equipment: def.equipment,
-                      isRdl: def.isRdl,
-                      isWeightedCalisthenic: def.isWeightedCalisthenic,
-                    }
-                  : histEx
-                  ? {
-                      id: histEx.exerciseId,
-                      name: histEx.name,
-                      equipment: histEx.equipment,
-                      isRdl: histEx.isRdl,
-                      isWeightedCalisthenic: histEx.isWeightedCalisthenic,
-                    }
-                  : null;
-                if (!exDef) return null;
-                const chart = buildExerciseProgressChart({
-                  exercise: exDef,
-                  workouts,
-                  bodyweightKg: hasBodyweight ? bodyweightEmaKg : 0,
-                  biometrics,
-                  exerciseCatalog,
-                  fmt,
-                });
-                return (
-                  <ProgressChartCard
-                    key={wid}
-                    chart={chart}
-                    onOpen={() => setInspectedExerciseId(exDef.id)}
-                    openLabel={`Open details for ${formatSentenceCase(exDef.name)}`}
-                  />
-                );
-              }
-              return null;
-            })}
-            <p className="wk-caption max-w-prose">
-              Last {RECENT_DAYS} days: {recent.workouts.toLocaleString()} workouts, {recent.reps.toLocaleString()} reps, {whole(recent.volumeKg)} {units.unit} lifted. All time:{' '}
-              {lifetime.workouts.toLocaleString()} workouts.
-            </p>
-          </>
+            {/* Your level on each main lift: the chart's shape, then each lift's level and how far it has moved. */}
+            {calibrating ? null : hasBodyweight && movementStandards.levels.some((l) => l.logged && l.source !== 'none') ? (
+              <>
+                <div className="flex justify-center mt-3">
+                  <StandardsRadar report={movementStandards} />
+                </div>
+                <ul className="flex flex-col mt-2" aria-label="Your level on each main lift">
+                  {movementStandards.levels
+                    .filter((l) => l.source !== 'none')
+                    .map((l, i) => (
+                      <li
+                        key={l.pillar}
+                        className={`flex items-baseline justify-between gap-3 py-2 ${i > 0 ? 'border-t' : ''}`}
+                        style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}
+                      >
+                        <span className="wk-subhead">{RADAR_SHORT_NAME[l.pillar] ?? l.name}</span>
+                        <span className="text-right min-w-0">
+                          <span className="wk-meta-title block" style={{ color: l.logged ? 'var(--color-text-primary)' : undefined }}>
+                            {l.logged && l.tier ? `${l.tier} ${l.subDivision}` : 'Not logged yet'}
+                          </span>
+                          {l.firstLevel && (
+                            <span className="wk-caption block" style={{ color: 'var(--color-status-positive)' }}>
+                              Up from {l.firstLevel}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </>
+            ) : (
+              <p className="wk-body mt-3 max-w-prose">
+                {hasBodyweight
+                  ? 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.'
+                  : 'Levels compare what you lift with your bodyweight. Log your weight to see them.'}
+              </p>
+            )}
+            {trophies.length > 0 && (
+              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="wk-label">Personal bests</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setStrengthView('bests');
+                      setDetail('standards');
+                    }}
+                    className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
+                    style={{ color: 'var(--color-text-secondary)' }}
+                  >
+                    See all
+                  </button>
+                </div>
+                <StatRow
+                  sentenceLabels
+                  stats={trophies.map((b) => {
+                    const shown = bestValue(b);
+                    return { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: shown.value, unit: shown.unit };
+                  })}
+                />
+              </div>
+            )}
+            {!calibrating && (
+              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="wk-label">Strength insight</span>
+                  {onOpenCoach && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onOpenCoach({ detail: 'standards' });
+                      }}
+                      className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
+                      style={{ color: 'var(--color-coach-accent)' }}
+                      aria-label="Ask Treise about your strength"
+                    >
+                      <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                      <span>Ask Treise</span>
+                    </button>
+                  )}
+                </div>
+                <CoachSummaryText text={strengthInsight} swapKey={strengthInsight} />
+              </div>
+            )}
+          </OverviewCard>
         )}
 
-        {/* Body: the whole body (composition, measurements), then each muscle. */}
-        {segment === 'body' && (
-          <>
-            {!hasWidget('composition') ? (
-              hiddenLens('Body')
-            ) : (
-              <>
-                <CompositionCard
-                  biometrics={biometrics}
-                  goalPhase={profile.goalPhase}
-                  onOpenLog={() => setDetail('weight')}
-                  onAskCoach={
-                    onOpenCoach
-                      ? () => onOpenCoach({ detail: 'composition' })
-                      : undefined
-                  }
-                >
-                        <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="wk-label">Measurements</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                triggerHaptic('light');
-                                setDetail('measurements');
-                              }}
-                              className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
-                              style={{ color: 'var(--color-text-secondary)' }}
-                            >
-                              {tapeHighlights.length > 0 ? 'See all' : 'Add'}
-                            </button>
-                          </div>
-                          {tapeHighlights.length > 0 ? (
-                            <StatRow
-                              stats={tapeHighlights.map((m) => {
-                                const [value, unit] = fmt.length(m.value).split(' ');
-                                return {
-                                  label: m.label,
-                                  value,
-                                  unit,
-                                  note: m.change === undefined || m.change === 0 ? (m.change === 0 ? 'No change' : 'First reading') : `${m.change > 0 ? 'Up' : 'Down'} ${fmt.length(Math.abs(m.change))}`,
-                                };
-                              })}
-                            />
-                          ) : (
-                            <p className="wk-caption mt-1 max-w-prose">
-                              Add your waist to see size alongside weight: measure at the navel, first thing in the morning.
-                            </p>
-                          )}
-                        </div>
-                </CompositionCard>
-                <div className="flex items-baseline justify-between gap-2 mt-2">
-                  <h2 className="wk-h1">By muscle</h2>
-                  <span className="wk-caption shrink-0">{knowledgeGraph.lengthenedStimulusRatio}% of sets in a full stretch</span>
-                </div>
-                {muscleProgress.length > 0 ? (
-                  muscleProgress.map((m) => (
-                    <MuscleProgressCard
-                      key={m.key}
-                      id={`muscle-${m.key}`}
-                      progress={m}
-                      formatLength={fmt.length}
-                      formatWeight={(kg) => units.formatPrecise(kg)}
-                      onSelectExercise={(id) => setInspectedExerciseId(id)}
-                    />
-                  ))
-                ) : (
-                  <div className="wk-card">
-                    <p className="wk-body max-w-prose">Finish a workout to see each muscle&apos;s sets, strength and size here.</p>
-                  </div>
-                )}
+        {/* Composition: weight, body fat and lean mass, with waist as the size story. */}
+        {hasWidget('composition') && (
+          <CompositionCard
+            title="Body"
+            sectionLabel="Composition"
+            biometrics={biometrics}
+            goalPhase={profile.goalPhase}
+            onOpenLog={() => setDetail('weight')}
+            onAskCoach={
+              onOpenCoach
+                ? () => onOpenCoach({ detail: 'composition' })
+                : undefined
+            }
+          >
+            <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="wk-label">Measurements</span>
                 <button
                   type="button"
                   onClick={() => {
                     triggerHaptic('light');
-                    setFocusedInsightExerciseId(undefined);
-                    setDetail('insights');
+                    setDetail('measurements');
                   }}
-                  className="wk-btn-secondary w-full"
+                  className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
+                  style={{ color: 'var(--color-text-secondary)' }}
                 >
-                  Joint load, full-stretch sets and exercise notes
+                  {tapeHighlights.length > 0 ? 'See all' : 'Add'}
                 </button>
-              </>
-            )}
-            {/* Activity & recovery: steps, plus Whoop when connected. */}
-            {hasWidget('steps') && (
-              <OverviewCard title="Activity & recovery" opens="daily steps history" onOpen={() => setDetail('steps')}>
-                {latestStepsEntry || todaySteps > 0 ? (
-                  <div className="flex items-end justify-between gap-3 mt-4">
-                    <div className="min-w-0">
-                      <p className="wk-caption">
-                        Steps {todaySteps > 0 ? 'today' : `(${shortDate(latestStepsEntry!.date)})`}
-                      </p>
-                      <p className="wk-display mt-1">
-                        {Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()}
-                      </p>
-                      {avgSteps7d !== null && (
-                        <p className="wk-caption mt-2 tabular-nums">
-                          7-day avg {avgSteps7d.toLocaleString()}
-                        </p>
-                      )}
-                      {stepsGoal && (
-                        <span
-                          className="wk-pill mt-2 tabular-nums"
-                          style={{
-                            background: todaySteps >= stepsGoal.target ? 'var(--color-status-positive-soft)' : 'var(--wk-pill)',
-                            color: todaySteps >= stepsGoal.target ? 'var(--wk-accent)' : 'var(--color-status-neutral)',
+              </div>
+              {tapeHighlights.length > 0 ? (
+                <StatRow
+                  stats={tapeHighlights.map((m) => {
+                    const [value, unit] = fmt.length(m.value).split(' ');
+                    return {
+                      label: m.label,
+                      value,
+                      unit,
+                      note: m.change === undefined || m.change === 0 ? (m.change === 0 ? 'No change' : 'First reading') : `${m.change > 0 ? 'Up' : 'Down'} ${fmt.length(Math.abs(m.change))}`,
+                    };
+                  })}
+                />
+              ) : (
+                <p className="wk-caption mt-1 max-w-prose">
+                  Add your waist to see size alongside weight: measure at the navel, first thing in the morning.
+                </p>
+              )}
+            </div>
+            {bodyMuscles.length > 0 && (
+              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="wk-label">By muscle</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setDetail('weight');
+                      setFocusMuscle(bodyMuscles[0].key);
+                    }}
+                    className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
+                    style={{ color: 'var(--color-text-secondary)' }}
+                  >
+                    All muscles
+                  </button>
+                </div>
+                <ul className="flex flex-col mt-1" aria-label="Sets this week and strength by muscle">
+                  {bodyMuscles.map((m, i) => {
+                    const lift = m.strengthLifts.find((l) => l.points.length >= 2);
+                    const change = lift ? Math.round((lift.points[lift.points.length - 1].value / lift.points[0].value - 1) * 100) : null;
+                    return (
+                      <li key={m.key} className={i > 0 ? 'border-t' : ''} style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setFocusMuscle(m.key);
+                            setDetail('weight');
                           }}
+                          aria-label={`${m.label}: ${m.weeklySets}${m.planWeek ? ` of ${m.planWeek.planned} planned` : ''} sets this week. Open`}
+                          className="w-full min-h-[44px] py-2 flex items-center justify-between gap-3 text-left"
                         >
-                          {todaySteps >= stepsGoal.target
-                            ? `Goal met (${stepsGoal.target.toLocaleString()})`
-                            : `${todaySteps.toLocaleString()} / ${stepsGoal.target.toLocaleString()} goal`}
-                        </span>
-                      )}
-                    </div>
-                    {stepsChart.points.length >= 2 && (
-                      <Sparkline
-                        points={stepsChart.points}
-                        tone="telemetry"
-                        positiveProgress={Boolean(stepsGoal && todaySteps >= stepsGoal.target)}
-                        label={`Daily steps from ${Math.round(stepsChart.points[0].value).toLocaleString()} to ${Math.round(stepsChart.points[stepsChart.points.length - 1].value).toLocaleString()}`}
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <p className="wk-body mt-3 max-w-prose">{stepsChart.summary}</p>
-                )}
-                {whoopConfigured && (
-                  <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="wk-label">Whoop</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          setDetail('whoop');
-                        }}
-                        className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
-                        style={{ color: 'var(--color-text-secondary)' }}
-                      >
-                        See all
-                      </button>
-                    </div>
-                    <StatRow
-                      stats={[
-                        { label: 'Recovery', value: whoopSnapshot.recoveryScore !== undefined ? `${Math.round(whoopSnapshot.recoveryScore)}%` : '—' },
-                        { label: 'Day strain', value: whoopSnapshot.dayStrain !== undefined ? whoopSnapshot.dayStrain.toFixed(1) : '—' },
-                        { label: 'Sleep', value: whoopSnapshot.sleepHours !== undefined ? whoopSnapshot.sleepHours.toFixed(1) : '—', unit: whoopSnapshot.sleepHours !== undefined ? 'h' : undefined },
-                      ]}
-                    />
-                  </div>
-                )}
-              </OverviewCard>
+                          <span className="wk-subhead min-w-0 truncate">{m.label}</span>
+                          <span className="text-right shrink-0">
+                            <span className="wk-meta-title block tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
+                              {m.planWeek ? `${m.weeklySets} of ${m.planWeek.planned} sets` : `${m.weeklySets} sets`}
+                            </span>
+                            <span
+                              className="wk-caption block"
+                              style={{ color: change !== null && change > 0 ? 'var(--color-status-positive)' : undefined }}
+                            >
+                              {lift && change !== null ? `${lift.name} ${change > 0 ? 'up' : change < 0 ? 'down' : 'level'}${change !== 0 ? ` ${Math.abs(change)}%` : ''}` : 'No lift trend yet'}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
-          </>
+          </CompositionCard>
+        )}
+
+        {/* Activity & recovery: steps, plus Whoop when connected. */}
+        {hasWidget('steps') && (
+          <OverviewCard title="Activity & recovery" opens="daily steps history" onOpen={() => setDetail('steps')}>
+            {latestStepsEntry || todaySteps > 0 ? (
+              <div className="flex items-end justify-between gap-3 mt-4">
+                <div className="min-w-0">
+                  <p className="wk-caption">
+                    Steps {todaySteps > 0 ? 'today' : `(${shortDate(latestStepsEntry!.date)})`}
+                  </p>
+                  <p className="wk-display mt-1">
+                    {Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()}
+                  </p>
+                  {avgSteps7d !== null && (
+                    <p className="wk-caption mt-2 tabular-nums">
+                      7-day avg {avgSteps7d.toLocaleString()}
+                    </p>
+                  )}
+                  {stepsGoal && (
+                    <span
+                      className="wk-pill mt-2 tabular-nums"
+                      style={{
+                        background: todaySteps >= stepsGoal.target ? 'var(--color-status-positive-soft)' : 'var(--wk-pill)',
+                        color: todaySteps >= stepsGoal.target ? 'var(--wk-accent)' : 'var(--color-status-neutral)',
+                      }}
+                    >
+                      {todaySteps >= stepsGoal.target
+                        ? `Goal met (${stepsGoal.target.toLocaleString()})`
+                        : `${todaySteps.toLocaleString()} / ${stepsGoal.target.toLocaleString()} goal`}
+                    </span>
+                  )}
+                </div>
+                {stepsChart.points.length >= 2 && (
+                  <Sparkline
+                    points={stepsChart.points}
+                    tone="telemetry"
+                    positiveProgress={Boolean(stepsGoal && todaySteps >= stepsGoal.target)}
+                    label={`Daily steps from ${Math.round(stepsChart.points[0].value).toLocaleString()} to ${Math.round(stepsChart.points[stepsChart.points.length - 1].value).toLocaleString()}`}
+                  />
+                )}
+              </div>
+            ) : (
+              <p className="wk-body mt-3 max-w-prose">{stepsChart.summary}</p>
+            )}
+            {whoopConfigured && (
+              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="wk-label">Whoop</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setDetail('whoop');
+                    }}
+                    className="wk-meta-title min-h-[44px] px-2 -my-2 -mr-2"
+                    style={{ color: 'var(--color-text-secondary)' }}
+                  >
+                    See all
+                  </button>
+                </div>
+                <StatRow
+                  stats={[
+                    { label: 'Recovery', value: whoopSnapshot.recoveryScore !== undefined ? `${Math.round(whoopSnapshot.recoveryScore)}%` : '—' },
+                    { label: 'Day strain', value: whoopSnapshot.dayStrain !== undefined ? whoopSnapshot.dayStrain.toFixed(1) : '—' },
+                    { label: 'Sleep', value: whoopSnapshot.sleepHours !== undefined ? whoopSnapshot.sleepHours.toFixed(1) : '—', unit: whoopSnapshot.sleepHours !== undefined ? 'h' : undefined },
+                  ]}
+                />
+              </div>
+            )}
+          </OverviewCard>
+        )}
+
+        {activeWidgets.map((wid) => {
+          const parsed = parseProgressWidgetId(wid);
+          if (parsed.kind === 'exercise') {
+            const def = exerciseCatalog.find((e) => e.id === parsed.exerciseId);
+            const histEx = def
+              ? undefined
+              : workouts.flatMap((w) => w.exercises).find((e) => e.exerciseId === parsed.exerciseId);
+            const exDef = def
+              ? {
+                  id: def.id,
+                  name: def.name,
+                  equipment: def.equipment,
+                  isRdl: def.isRdl,
+                  isWeightedCalisthenic: def.isWeightedCalisthenic,
+                }
+              : histEx
+              ? {
+                  id: histEx.exerciseId,
+                  name: histEx.name,
+                  equipment: histEx.equipment,
+                  isRdl: histEx.isRdl,
+                  isWeightedCalisthenic: histEx.isWeightedCalisthenic,
+                }
+              : null;
+            if (!exDef) return null;
+            const chart = buildExerciseProgressChart({
+              exercise: exDef,
+              workouts,
+              bodyweightKg: hasBodyweight ? bodyweightEmaKg : 0,
+              biometrics,
+              exerciseCatalog,
+              fmt,
+            });
+            return (
+              <ProgressChartCard
+                key={wid}
+                chart={chart}
+                onOpen={() => setInspectedExerciseId(exDef.id)}
+                openLabel={`Open details for ${formatSentenceCase(exDef.name)}`}
+              />
+            );
+          }
+          return null;
+        })}
+
+        {activeWidgets.length === 0 && (
+          <section className="wk-card" aria-label="No widgets selected">
+            <h2 className="wk-h1">Progress widgets hidden</h2>
+            <p className="wk-body mt-2 max-w-prose">
+              Choose what you want to track here, or let Treise pin the widgets you care about.
+            </p>
+            <div className="flex flex-col gap-2 mt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setDetail('widgets');
+                }}
+                className="wk-btn-secondary w-full justify-center min-h-[48px]"
+              >
+                Customize widgets
+              </button>
+              {onOpenCoach && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onOpenCoach({ detail: 'widgets' });
+                  }}
+                  className="wk-btn-secondary w-full min-h-[48px] inline-flex items-center justify-center gap-2"
+                  style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
+                >
+                  <Sparkles
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--color-coach-accent)' }}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                  <span>Ask Treise to set up Progress</span>
+                </button>
+              )}
+            </div>
+          </section>
         )}
       </div>
     </>
@@ -1422,7 +1569,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
   return (
     <div className="wk -mx-4 px-4 pb-28">
-      <PageTopGradient markerRef={cardsTopRef} deps={[detail, openGoalId, segment, workouts.length, activeWidgets.join(',')]} />
+      <PageTopGradient markerRef={cardsTopRef} deps={[detail, openGoalId, workouts.length, activeWidgets.join(',')]} />
       {goalScreen || detailScreen || overview}
 
       {showLogModal && (
