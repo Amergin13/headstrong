@@ -580,7 +580,7 @@ export interface ProgressTaxonomyGroup {
 export const IA_PROGRESS_TAXONOMY: ProgressTaxonomyGroup[] = [
   {
     id: 'goals',
-    label: 'Goals & Adherence',
+    label: 'Goals',
     widgetIds: ['goals'],
     description: 'Weekly session cadence, outcome targets, and pace against goal.',
   },

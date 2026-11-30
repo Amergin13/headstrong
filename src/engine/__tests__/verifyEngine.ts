@@ -8994,7 +8994,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         overviewCardsSrc.includes('wk-meta-title text-center mt-3') &&
         overviewCardsSrc.includes('sentenceLabels') &&
         overviewCardsSrc.includes('<h1 className="wk-nav-title">') &&
-        analyticsTabSrc.includes('sentenceLabels') &&
+        // Personal bests are a list on the Strength segment: lift names in sentence case, never uppercase labels.
+        analyticsTabSrc.includes('<p className="wk-subhead">{formatSentenceCase(b.exerciseName)}</p>') &&
         Boolean(cardArchComp && cardArchComp.logic.rules.length >= 4),
       `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, goal rings & Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
     );
@@ -11152,15 +11153,17 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       activeWorkout: timedWorkout54,
     });
     const insightsCardIdx = analyticsSrc54.indexOf("{detail === 'insights' && (");
-    const standardsCardIdx = analyticsSrc54.indexOf("{detail === 'standards' && (");
+    // Strength is a segment of the overview now, not a screen; insights stay a screen of their own.
+    const standardsCardIdx = analyticsSrc54.indexOf("{segment === 'strength' && (");
     const kgRenderIdx = analyticsSrc54.indexOf('<KnowledgeGraphCard');
     assert(
-      // The Training insights card is retired; its screen opens from Training totals and Strength.
+      // The Training insights card is retired; its screen opens from the Body segment.
       !widgets54.some((w) => w.id === 'insights') &&
         insightsCardIdx > 0 &&
         standardsCardIdx > insightsCardIdx &&
         kgRenderIdx > insightsCardIdx &&
         kgRenderIdx < standardsCardIdx &&
+        analyticsSrc54.slice(standardsCardIdx).indexOf('<KnowledgeGraphCard') === -1 &&
         analyticsSrc54.includes("setDetail('insights')") &&
         appSrc54.includes('onOpenInsights=') &&
         openingInsights.id === 'progress-insights',
