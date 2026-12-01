@@ -126,17 +126,23 @@ function renderBold(text: string): React.ReactNode[] {
   );
 }
 
-/** A reply as far as it is written, each word fading in once as it arrives. */
-function renderArriving(text: string): React.ReactNode[] {
+/** A reply as far as it is written, each word fading in once as it arrives. Words in the first
+ * `alreadyShown` characters were on screen while it streamed, so they stay as they are. */
+function renderArriving(text: string, alreadyShown = 0): React.ReactNode[] {
   const words: React.ReactNode[] = [];
+  let at = 0;
   text.split('**').forEach((segment, i) => {
+    if (i > 0) at += 2;
     for (const word of segment.match(/\s*\S+\s*|\s+/g) ?? []) {
-      const Word = i % 2 === 1 ? 'strong' : 'span';
+      const strong = i % 2 === 1;
+      const Word = strong ? 'strong' : 'span';
+      const className = [at < alreadyShown ? '' : 'wk-chat-word', strong ? 'wk-subhead' : ''].join(' ').trim();
       words.push(
-        <Word key={words.length} className={i % 2 === 1 ? 'wk-chat-word wk-subhead' : 'wk-chat-word'}>
+        <Word key={words.length} className={className || undefined}>
           {word}
         </Word>
       );
+      at += word.length;
     }
   });
   return words;
@@ -308,7 +314,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   const openedWithIdsRef = useRef<Set<string>>();
   openedWithIdsRef.current ??= new Set(messages.map((m) => m.id));
   /** A reply that was already streaming on screen carries on where it is. */
-  const streamedReplyIdRef = useRef<string>();
+  const streamedReplyRef = useRef<{ id: string; length: number }>();
   /** Suggestion rows that have been shown, so each can fold away when it is no longer the latest. */
   const shownHooksRef = useRef(new Map<string, CoachSuggestedAction[]>());
   const shownOpeningHooksRef = useRef(false);
@@ -491,6 +497,12 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     }
   }, [embedded, initialPrompt, messages.length, streamingText, revealing?.visibleText, isProcessing, revealing, scrollThreadToBottom]);
 
+  // Only text that reached the screen counts as already shown: a reply that arrives all at once
+  // is still written out.
+  useEffect(() => {
+    latestStreamingRef.current = streamingText;
+  }, [streamingText]);
+
   // Progressive 60fps word-by-word reveal for arriving assistant replies.
   const startProgressiveReveal = useCallback(
     (messageId: string, fullText: string, alreadyShownPrefix: string) => {
@@ -665,7 +677,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           },
           onPartial: (textSoFar) => {
             if (!isMountedRef.current) return;
-            latestStreamingRef.current = textSoFar || null;
             setStreamingText(textSoFar || null);
           },
         }),
@@ -678,12 +689,14 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       if (result.updatedThreadMemory) {
         threadMemoryRef.current = result.updatedThreadMemory;
       }
-      const streamedPrefix = latestStreamingRef.current ?? '';
+      const streamedPrefix: string = latestStreamingRef.current ?? '';
       latestStreamingRef.current = null;
-      if (streamedPrefix) streamedReplyIdRef.current = result.message.id;
+      if (streamedPrefix) streamedReplyRef.current = { id: result.message.id, length: streamedPrefix.length };
       setStreamingText(null);
       setIsProcessing(false);
       setMessages((prev) => [...prev, result.message]);
+      // In the same render as the message, so it is never seen whole before it is written.
+      startProgressiveReveal(result.message.id, result.message.text, streamedPrefix);
 
       if (!embedded) {
         const tier = await getActiveModelTier();
@@ -724,8 +737,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           result.updatedActivities
         );
       }
-
-      startProgressiveReveal(result.message.id, result.message.text, streamedPrefix);
     } catch (err) {
       console.error('Failed to process message with AI Coach:', err);
       if (!isMountedRef.current) return;
@@ -1192,7 +1203,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                 ? ''
                 : isUser
                   ? 'wk-chat-rise'
-                  : msg.id === streamedReplyIdRef.current
+                  : msg.id === streamedReplyRef.current?.id
                     ? ''
                     : 'wk-chat-grow';
               const showHooks =
@@ -1315,7 +1326,12 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                     )}
 
                     <p className="whitespace-pre-wrap">
-                      {isBeingRevealed ? renderArriving(displayText) : renderBold(displayText)}
+                      {isBeingRevealed
+                        ? renderArriving(
+                            displayText,
+                            msg.id === streamedReplyRef.current?.id ? streamedReplyRef.current.length : 0
+                          )
+                        : renderBold(displayText)}
                     </p>
 
                     {/* Everything under the reply's words unfolds once they are written. */}
