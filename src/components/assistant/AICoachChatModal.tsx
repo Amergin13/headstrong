@@ -36,6 +36,7 @@ import {
 import '../../services/deviceModels';
 
 import { triggerHaptic } from '../../utils/haptics';
+import { SETTLE_EASING, SETTLE_MS, prefersReducedMotion } from '../../utils/motion';
 import {
   Maximize2,
   Minimize2,
@@ -99,7 +100,13 @@ interface AICoachChatModalProps {
   initialPrompt?: string;
 }
 
-const WORD_REVEAL_INTERVAL_MS = 16;
+const WORD_REVEAL_INTERVAL_MS = 24;
+/** Matches `.wk-chat-word`: the last words finish fading in before the reply's buttons unfold. */
+const WORD_FADE_MS = 360;
+/** The thread glides after new content on a spring that never overshoots (higher is quicker), and
+ * keeps watching this long for content still unfolding. */
+const FOLLOW_SPRING = 11;
+const FOLLOW_WATCH_MS = 900;
 const COMPOSER_MAX_HEIGHT_PX = 96;
 
 function liveClockTime(): string {
@@ -117,6 +124,22 @@ function renderBold(text: string): React.ReactNode[] {
       <React.Fragment key={i}>{part}</React.Fragment>
     )
   );
+}
+
+/** A reply as far as it is written, each word fading in once as it arrives. */
+function renderArriving(text: string): React.ReactNode[] {
+  const words: React.ReactNode[] = [];
+  text.split('**').forEach((segment, i) => {
+    for (const word of segment.match(/\s*\S+\s*|\s+/g) ?? []) {
+      const Word = i % 2 === 1 ? 'strong' : 'span';
+      words.push(
+        <Word key={words.length} className={i % 2 === 1 ? 'wk-chat-word wk-subhead' : 'wk-chat-word'}>
+          {word}
+        </Word>
+      );
+    }
+  });
+  return words;
 }
 
 /** Infers a compact native status pill while waiting on a tool action or Knowledge Graph lookup. */
@@ -268,6 +291,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   }>({ height: null, keyboardOpen: false });
 
   const threadRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const revealRafRef = useRef<number | null>(null);
@@ -276,6 +300,18 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   const latestStreamingRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
   const initialPromptHandledRef = useRef<string | undefined>(undefined);
+  const followFrameRef = useRef<number | null>(null);
+  const followUntilRef = useRef(0);
+  const lastScrollTopRef = useRef(0);
+  const hasOpenedRef = useRef(false);
+  /** Messages already there when the sheet opened stay still; only new ones move in. */
+  const openedWithIdsRef = useRef<Set<string>>();
+  openedWithIdsRef.current ??= new Set(messages.map((m) => m.id));
+  /** A reply that was already streaming on screen carries on where it is. */
+  const streamedReplyIdRef = useRef<string>();
+  /** Suggestion rows that have been shown, so each can fold away when it is no longer the latest. */
+  const shownHooksRef = useRef(new Map<string, CoachSuggestedAction[]>());
+  const shownOpeningHooksRef = useRef(false);
   /** Thread-local ephemeral memory (style overrides, temporary constraints, name-use cap). Wiped on New Chat. */
   const threadMemoryRef = useRef<CoachThreadMemory>(createEmptyThreadMemory());
 
@@ -287,25 +323,65 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     setRevealing(null);
   }, []);
 
-  const scrollThreadToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    if (!threadRef.current) return;
-    requestAnimationFrame(() => {
-      if (!autoScrollLockedRef.current) return;
+  /** Glides the thread after its newest content, including content still unfolding, until the
+   * athlete scrolls up. A conversation that has just opened is placed at the bottom at once. */
+  const scrollThreadToBottom = useCallback(() => {
+    followUntilRef.current = performance.now() + FOLLOW_WATCH_MS;
+    if (followFrameRef.current !== null) return;
+    let position: number | undefined;
+    let velocity = 0;
+    let last: number | undefined;
+    const step = (now: number) => {
+      followFrameRef.current = null;
       const el = threadRef.current;
-      if (!el) return;
-      if (behavior === 'smooth' && typeof el.scrollTo === 'function') {
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-      } else {
+      if (!el || !autoScrollLockedRef.current) return;
+      if (!hasOpenedRef.current || prefersReducedMotion()) {
+        hasOpenedRef.current = true;
         el.scrollTop = el.scrollHeight;
+        return;
       }
-    });
+      const target = el.scrollHeight - el.clientHeight;
+      position ??= el.scrollTop;
+      const elapsed = Math.min(64, now - (last ?? now - 16));
+      last = now;
+      // Small steps keep the spring smooth when frames are slow; it eases off as well as in.
+      for (let left = elapsed / 1000; left > 0; left -= 0.008) {
+        const h = Math.min(left, 0.008);
+        velocity += (FOLLOW_SPRING * FOLLOW_SPRING * (target - position) - 2 * FOLLOW_SPRING * velocity) * h;
+        position += velocity * h;
+      }
+      const arrived = Math.abs(target - position) < 0.5 && Math.abs(velocity) < 8;
+      if (arrived) {
+        position = target;
+        velocity = 0;
+      }
+      el.scrollTop = position;
+      if (!arrived || now < followUntilRef.current) followFrameRef.current = requestAnimationFrame(step);
+    };
+    followFrameRef.current = requestAnimationFrame(step);
   }, []);
+
+  /** Call before the opening sheet changes size. It is only as tall as its content, which CSS
+   * can't ease from or to; once a conversation has started, the sheet's CSS transition does it. */
+  const easeSheetFromHere = () => {
+    const sheet = sheetRef.current;
+    if (!sheet || embedded || prefersReducedMotion()) return;
+    const from = sheet.getBoundingClientRect().height;
+    requestAnimationFrame(() => {
+      const to = sheet.getBoundingClientRect().height;
+      if (Math.abs(to - from) < 1) return;
+      sheet.animate?.([{ height: `${from}px` }, { height: `${to}px` }], {
+        duration: SETTLE_MS,
+        easing: SETTLE_EASING,
+      });
+    });
+  };
 
   const requestClose = useCallback(() => {
     if (closing) return;
     inputRef.current?.blur();
     stopReveal();
-    if (embedded || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (embedded || prefersReducedMotion()) {
       onClose();
       return;
     }
@@ -319,6 +395,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       isMountedRef.current = false;
       if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
       if (revealRafRef.current !== null) cancelAnimationFrame(revealRafRef.current);
+      if (followFrameRef.current !== null) cancelAnimationFrame(followFrameRef.current);
+      followFrameRef.current = null;
     };
   }, []);
 
@@ -345,7 +423,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       const keyboardOpen = baselineHeight - currentHeight > 120;
       setViewportMetrics({ height: currentHeight, keyboardOpen });
       if (keyboardOpen && !wasKeyboardOpen && autoScrollLockedRef.current) {
-        scrollThreadToBottom('smooth');
+        scrollThreadToBottom();
       }
       wasKeyboardOpen = keyboardOpen;
     };
@@ -405,7 +483,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     // A static preview holds its place; one playing a request follows the reply as it is written.
     if (embedded && !grew && !initialPrompt) return;
     if (autoScrollLockedRef.current) {
-      scrollThreadToBottom('auto');
+      scrollThreadToBottom();
       setShowNewMsgPill(false);
     } else if (isProcessing || revealing !== null) {
       setShowNewMsgPill(true);
@@ -420,9 +498,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         revealRafRef.current = null;
       }
 
-      const prefersReducedMotion =
-        typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReducedMotion || !fullText) {
+      if (prefersReducedMotion() || !fullText) {
         setRevealing(null);
         return;
       }
@@ -455,19 +531,25 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       setRevealing({ messageId, fullText, visibleText: initialVisible });
 
       let lastTick = performance.now();
+      let writtenAt: number | undefined;
       const step = (now: number) => {
         if (!isMountedRef.current) return;
+        if (writtenAt !== undefined) {
+          if (now - writtenAt < WORD_FADE_MS) {
+            revealRafRef.current = requestAnimationFrame(step);
+            return;
+          }
+          revealRafRef.current = null;
+          setRevealing(null);
+          return;
+        }
         const elapsed = now - lastTick;
         if (elapsed + 1 >= WORD_REVEAL_INTERVAL_MS) {
           const wordsToAdvance = Math.max(1, Math.min(4, Math.floor((elapsed + 1) / WORD_REVEAL_INTERVAL_MS)));
           index = Math.min(tokens.length, index + wordsToAdvance);
           lastTick = now - (elapsed % WORD_REVEAL_INTERVAL_MS);
 
-          if (index >= tokens.length) {
-            revealRafRef.current = null;
-            setRevealing(null);
-            return;
-          }
+          if (index >= tokens.length) writtenAt = now;
           setRevealing({
             messageId,
             fullText,
@@ -487,11 +569,15 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const atBottom = distanceFromBottom <= 28;
-    autoScrollLockedRef.current = atBottom;
+    // While the thread glides it trails new content, so only a move upwards counts as letting go.
+    const movedUp = el.scrollTop < lastScrollTopRef.current - 1;
+    lastScrollTopRef.current = el.scrollTop;
     if (atBottom) {
+      autoScrollLockedRef.current = true;
       setShowNewMsgPill(false);
-    } else if (isProcessing || revealing !== null) {
-      setShowNewMsgPill(true);
+    } else if (movedUp) {
+      autoScrollLockedRef.current = false;
+      if (isProcessing || revealing !== null) setShowNewMsgPill(true);
     }
   };
 
@@ -499,7 +585,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     const el = threadRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    if (distanceFromBottom > 12) {
+    if (distanceFromBottom > 12 && followFrameRef.current === null) {
       autoScrollLockedRef.current = false;
     }
   };
@@ -534,6 +620,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
 
     stopReveal();
     triggerHaptic('light');
+    if (messages.length <= 1) easeSheetFromHere();
 
     const userMsg: AssistantChatMessage = {
       id: `user-${Date.now()}`,
@@ -550,7 +637,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     setIsProcessing(true);
     latestStreamingRef.current = null;
     setStreamingText(null);
-    scrollThreadToBottom('smooth');
+    scrollThreadToBottom();
 
     // On Pixel phones, quietly get the on-device model ready for future answers.
     prepareOnDeviceModel().catch(() => undefined);
@@ -592,6 +679,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       }
       const streamedPrefix = latestStreamingRef.current ?? '';
       latestStreamingRef.current = null;
+      if (streamedPrefix) streamedReplyIdRef.current = result.message.id;
       setStreamingText(null);
       setIsProcessing(false);
       setMessages((prev) => [...prev, result.message]);
@@ -730,7 +818,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           mutationStatus: 'error',
         },
       ]);
-      scrollThreadToBottom('smooth');
+      scrollThreadToBottom();
     }
   };
 
@@ -764,7 +852,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         ],
       },
     ]);
-    scrollThreadToBottom('smooth');
+    scrollThreadToBottom();
   };
 
   const contextNoticeRef = useRef<string | null>(null);
@@ -806,7 +894,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         })),
       },
     ]);
-    requestAnimationFrame(() => scrollThreadToBottom('auto'));
+    requestAnimationFrame(() => scrollThreadToBottom());
   }, [embedded, initialMessages, initialPrompt, place?.tab, place?.exerciseId, place?.detail, place?.goalId, opening.id]);
 
   const handleUndoMutation = (messageId: string, snapshot: CoachUndoSnapshot) => {
@@ -832,7 +920,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         ],
       },
     ]);
-    scrollThreadToBottom('smooth');
+    scrollThreadToBottom();
   };
 
   // Only show suggested actions from the LATEST assistant message so stale chips from earlier turns never linger.
@@ -885,6 +973,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
 
   const toggleExpanded = () => {
     triggerHaptic('light');
+    if (!conversationStarted) easeSheetFromHere();
     setExpanded((v) => !v);
   };
 
@@ -958,12 +1047,14 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           maxHeight: vvHeightPx ? `${Math.round(vvHeightPx * 0.96)}px` : '88dvh',
         }
       : {
+          height: 'auto',
           maxHeight: vvHeightPx ? `${Math.round(vvHeightPx * 0.92)}px` : '88dvh',
         };
 
   const sheetInner = (
     <div
-      className={`${embedded ? 'relative w-full border flex flex-col overflow-hidden' : `${closing ? 'wk-sheet-down' : 'wk-sheet-up'} relative w-full sm:max-w-md border-t flex flex-col overflow-hidden transition-[height,max-height,border-radius] duration-300 ease-out`}`}
+      ref={sheetRef}
+      className={`${embedded ? 'relative w-full border flex flex-col overflow-hidden' : `${closing ? 'wk-sheet-down' : 'wk-sheet-up'} wk-chat-sheet relative w-full sm:max-w-md border-t flex flex-col overflow-hidden`}`}
       style={{
         borderColor: 'var(--color-border-strong)',
         background: 'linear-gradient(180deg, var(--color-bg-surface) 0%, var(--color-bg-canvas) 180px)',
@@ -1083,9 +1174,10 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                 inputRef.current?.blur();
               }
             }}
-            className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain flex flex-col px-4 pt-1 gap-3"
+            className="flex-1 min-h-0 overflow-y-auto no-scrollbar overscroll-contain flex flex-col px-4 pt-1 gap-3 transition-[padding] duration-300"
             style={{
               touchAction: 'pan-y',
+              overflowAnchor: 'none',
               paddingBottom: showNewMsgPill ? 64 : 16,
             }}
           >
@@ -1094,12 +1186,30 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               const isBeingRevealed = revealing?.messageId === msg.id;
               const displayText = isBeingRevealed ? revealing.visibleText : msg.text;
               const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
+              const isNew = !openedWithIdsRef.current!.has(msg.id);
+              const entrance = !isNew
+                ? ''
+                : isUser
+                  ? 'wk-chat-rise'
+                  : msg.id === streamedReplyIdRef.current
+                    ? ''
+                    : 'wk-chat-grow';
+              const showHooks =
+                conversationStarted &&
+                isLatestAssistant &&
+                !isBeingRevealed &&
+                !isProcessing &&
+                Boolean(latestSuggestedActions?.length);
+              if (showHooks) shownHooksRef.current.set(msg.id, latestSuggestedActions!.slice(0, 3));
+              const hooks = shownHooksRef.current.get(msg.id);
 
-              // Before anything is asked, show Treise's greeting, live context, and the 3 highest-likelihood next actions right in the thread.
-              if (msg.id === 'msg-welcome' && !conversationStarted) {
+              // Treise's greeting keeps its shape for the whole conversation; the 3 highest-likelihood
+              // next actions under it fold away once something is asked.
+              if (msg.id === 'msg-welcome') {
                 const topOpeningHooks = quickPrompts.slice(0, 3);
+                if (!conversationStarted) shownOpeningHooksRef.current = true;
                 return (
-                  <div key={msg.id} className="flex flex-col gap-3 py-1">
+                  <div key={msg.id} className="flex flex-col py-1 shrink-0">
                     <div
                       data-coach-greeting="true"
                       className="wk-card wk-body flex flex-col gap-2"
@@ -1115,29 +1225,35 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                         {renderBold(displayText)}
                       </p>
                     </div>
-                    {topOpeningHooks.length > 0 && (
+                    {topOpeningHooks.length > 0 && shownOpeningHooksRef.current && (
                       <div
                         data-coach-opening-hooks="true"
-                        className="flex flex-col gap-2"
+                        className="wk-fold wk-chat-fold"
+                        data-open={!conversationStarted}
+                        aria-hidden={conversationStarted ? true : undefined}
                       >
-                        <span className="wk-label">Suggested next actions</span>
-                        <div className="flex flex-wrap gap-2">
-                          {topOpeningHooks.map((q) => (
-                            <button
-                              key={`welcome-hook-${q.label}`}
-                              type="button"
-                              onClick={() => useHook(q)}
-                              disabled={isProcessing}
-                              className="wk-meta-title min-h-[44px] rounded-full px-4 transition-all active:scale-95 disabled:opacity-50"
-                              style={{
-                                background: 'var(--wk-card)',
-                                color: 'var(--color-text-primary)',
-                                border: '1px solid var(--color-border-strong)',
-                              }}
-                            >
-                              {q.label}
-                            </button>
-                          ))}
+                        <div>
+                          <div className="flex flex-col gap-2 pt-3">
+                            <span className="wk-label">Suggested next actions</span>
+                            <div className="flex flex-wrap gap-2">
+                              {topOpeningHooks.map((q) => (
+                                <button
+                                  key={`welcome-hook-${q.label}`}
+                                  type="button"
+                                  onClick={() => useHook(q)}
+                                  disabled={isProcessing}
+                                  className="wk-meta-title min-h-[44px] rounded-full px-4 transition-all active:scale-95 disabled:opacity-50"
+                                  style={{
+                                    background: 'var(--wk-card)',
+                                    color: 'var(--color-text-primary)',
+                                    border: '1px solid var(--color-border-strong)',
+                                  }}
+                                >
+                                  {q.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1148,7 +1264,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               return (
                 <div
                   key={msg.id}
-                  className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+                  className={`flex flex-col shrink-0 ${isUser ? 'items-end' : 'items-start'}`}
                 >
                   <div
                     data-streaming-bubble={isBeingRevealed ? 'true' : undefined}
@@ -1163,7 +1279,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                     title={isBeingRevealed ? 'Tap to show full reply' : undefined}
                     className={`${isUser ? 'wk-subhead' : 'wk-card wk-body flex flex-col'} ${
                       isBeingRevealed ? 'cursor-pointer' : ''
-                    }`}
+                    } ${entrance}`}
                     style={
                       isUser
                         ? {
@@ -1175,6 +1291,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                           }
                         : {
                             maxWidth: '82%',
+                            // A long reply takes its full width from the first word, so it only grows downwards.
+                            ...(isBeingRevealed && revealing.fullText.length > 48 ? { width: '82%' } : {}),
                             padding: '12px 16px',
                             gap: 8,
                           }
@@ -1195,288 +1313,299 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                       </div>
                     )}
 
-                    <p className="whitespace-pre-wrap">{renderBold(displayText)}</p>
+                    <p className="whitespace-pre-wrap">
+                      {isBeingRevealed ? renderArriving(displayText) : renderBold(displayText)}
+                    </p>
 
-                    {/* 1-tap Retry button when a send failed */}
-                    {!isUser && !isBeingRevealed && failedPromptsByMsgId[msg.id] && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const retryText = failedPromptsByMsgId[msg.id];
-                          setFailedPromptsByMsgId((prev) => {
-                            const next = { ...prev };
-                            delete next[msg.id];
-                            return next;
-                          });
-                          void handleSendMessage(retryText);
-                        }}
-                        disabled={isProcessing}
-                        className="wk-btn-secondary wk-meta-title self-start min-h-[44px] px-4 gap-2 disabled:opacity-50"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5 stroke-[2]" />
-                        <span>Retry</span>
-                      </button>
-                    )}
-
-                    {/* Human-in-the-loop Confirmation Card (Program adaptations & destructive actions) */}
-                    {!isUser && !isBeingRevealed && msg.pendingConfirmation && (() => {
-                      const isProgramAdaptation =
-                        msg.pendingConfirmation.tool_name === 'modify_program' ||
-                        msg.pendingConfirmation.tool_name === 'rebalance_program';
-                      const accentColor = isProgramAdaptation
-                        ? 'var(--color-coach-accent)'
-                        : 'var(--color-status-warning)';
-                      const borderColor = isProgramAdaptation
-                        ? 'rgb(var(--color-coach-accent-rgb) / 0.35)'
-                        : 'rgb(var(--color-status-warning-rgb) / 0.35)';
-                      return (
-                      <div
-                        className="wk-raised flex flex-col gap-2"
-                        style={{ borderColor }}
-                      >
-                        <div className="flex items-start gap-2">
-                          {isProgramAdaptation ? (
-                            <Sparkles
-                              className="w-4 h-4 shrink-0 mt-1"
-                              style={{ color: accentColor }}
-                              strokeWidth={2.2}
-                            />
-                          ) : (
-                            <AlertTriangle
-                              className="w-4 h-4 shrink-0 mt-1"
-                              style={{ color: accentColor }}
-                              strokeWidth={2.2}
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <div className="wk-subhead" style={{ color: accentColor }}>
-                              {msg.pendingConfirmation.title}
-                            </div>
-                            <p className="wk-body mt-1" style={{ color: 'var(--wk-muted)' }}>
-                              {msg.pendingConfirmation.warning}
-                            </p>
-                            {msg.stateDiff && (
-                              <div className="wk-subhead mt-1" style={{ color: 'var(--color-text-primary)' }}>
-                                {formatStateDiffText(msg.stateDiff)}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {msg.pendingConfirmation.status === 'pending' ? (
-                          <div
-                            className={
-                              msg.pendingConfirmation.confirm_label.length +
-                                msg.pendingConfirmation.cancel_label.length >
-                              22
-                                ? 'flex flex-col gap-2'
-                                : 'flex items-center gap-2'
-                            }
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleConfirmPendingAction(msg.id, msg.pendingConfirmation!)}
-                              disabled={isProcessing}
-                              className="wk-button w-full flex-1 px-3 text-center disabled:opacity-50"
-                              style={{
-                                background: 'var(--color-action-primary-bg)',
-                                color: 'var(--color-action-primary-fg)',
-                              }}
-                            >
-                              {msg.pendingConfirmation.confirm_label}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCancelPendingAction(msg.id, msg.pendingConfirmation!.tool_name)
-                              }
-                              disabled={isProcessing}
-                              className={
-                                msg.pendingConfirmation.confirm_label.length +
-                                  msg.pendingConfirmation.cancel_label.length >
-                                22
-                                  ? 'wk-btn-secondary w-full min-h-[44px] px-4 disabled:opacity-50'
-                                  : 'wk-btn-secondary flex-none px-4 disabled:opacity-50'
-                              }
-                            >
-                              {msg.pendingConfirmation.cancel_label}
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="wk-label" style={{ color: 'var(--wk-muted)' }}>
-                            {msg.pendingConfirmation.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
-                          </div>
-                        )}
-                      </div>
-                      );
-                    })()}
-
-                    {/* Inline OOUX Mutation Receipt Card */}
-                    {!isUser && !isBeingRevealed && msg.actionApplied && (
-                      <div className="wk-raised flex flex-col gap-2">
-                        <div className="flex items-start gap-2">
-                          <CheckCircle2
-                            className="w-4 h-4 shrink-0 mt-1"
-                            style={{ color: 'var(--wk-accent)' }}
-                            strokeWidth={2}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="wk-label">
-                              {msg.stateDiff?.label || actionCardLabel(msg.actionApplied.type)}
-                            </div>
-                            <div
-                              className="wk-subhead mt-1"
-                              style={{ color: 'var(--color-text-primary)' }}
-                            >
-                              {msg.stateDiff
-                                ? formatStateDiffText(msg.stateDiff)
-                                : msg.actionApplied.summary}
-                            </div>
-                          </div>
-                        </div>
-
-                        {(msg.navigateTarget || msg.undoSnapshot || msg.actionApplied.type === 'UPDATE_EQUIPMENT') && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {msg.navigateTarget && onNavigateTab && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic('light');
-                                  onNavigateTab(msg.navigateTarget!, msg.navigateDetail);
-                                }}
-                                className="wk-button flex-1 gap-2 px-3 whitespace-nowrap"
-                                style={{
-                                  background: 'var(--color-action-primary-bg)',
-                                  color: 'var(--color-action-primary-fg)',
-                                }}
-                              >
-                                <span>{msg.navigateLabel || 'View'}</span>
-                                <ChevronRight className="w-4 h-4 stroke-[2] shrink-0" />
-                              </button>
-                            )}
-
-                            {msg.undoSnapshot && onUndoAction && (
-                              <button
-                                type="button"
-                                disabled={Boolean(revertedMessageIds[msg.id]) || msg.id !== latestUndoableMessageId}
-                                onClick={() => handleUndoMutation(msg.id, msg.undoSnapshot!)}
-                                className="wk-btn-secondary px-3 gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5 stroke-[2]" />
-                                <span>
-                                  {revertedMessageIds[msg.id]
-                                    ? 'Reverted'
-                                    : msg.id !== latestUndoableMessageId
-                                      ? 'Superseded'
-                                      : 'Undo'}
-                                </span>
-                              </button>
-                            )}
-
-                            {msg.actionApplied.type === 'UPDATE_EQUIPMENT' && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  triggerHaptic('light');
-                                  onViewAllEquipment?.();
-                                }}
-                                className={
-                                  msg.navigateTarget
-                                    ? 'wk-btn-secondary min-h-[44px] px-3 gap-2'
-                                    : 'wk-button min-h-[44px] gap-2'
-                                }
-                                style={
-                                  msg.navigateTarget
-                                    ? undefined
-                                    : {
-                                        background: 'var(--color-action-primary-bg)',
-                                        color: 'var(--color-action-primary-fg)',
-                                      }
-                                }
-                              >
-                                <Dumbbell className="w-4 h-4 stroke-[2]" />
-                                <span>View all equipment</span>
-                                <ChevronRight className="w-4 h-4 stroke-[2]" />
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Scientific Principles & Academic Citations */}
-                    {!isUser && !isBeingRevealed && msg.scientificPrinciplesCited && msg.scientificPrinciplesCited.length > 0 && (
-                      <div className="flex flex-col pt-1 gap-2">
-                        <span
-                          className="wk-label flex items-center gap-2"
-                          style={{ color: 'var(--wk-accent)' }}
-                        >
-                          <FlaskConical className="w-3.5 h-3.5 stroke-[2]" style={{ color: 'var(--wk-accent)' }} />
-                          <span>Scientific rationale</span>
-                        </span>
+                    {/* Everything under the reply's words unfolds once they are written. */}
+                    {!isUser && !isBeingRevealed && (
+                      <div className={isNew ? 'wk-chat-unfold' : undefined}>
                         <div className="flex flex-col gap-2">
-                          {msg.scientificPrinciplesCited.map((sp) => (
-                            <div
-                              key={sp.id}
-                              className="wk-raised flex flex-col gap-2"
+                          {/* 1-tap Retry button when a send failed */}
+                          {failedPromptsByMsgId[msg.id] && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const retryText = failedPromptsByMsgId[msg.id];
+                                setFailedPromptsByMsgId((prev) => {
+                                  const next = { ...prev };
+                                  delete next[msg.id];
+                                  return next;
+                                });
+                                void handleSendMessage(retryText);
+                              }}
+                              disabled={isProcessing}
+                              className="wk-btn-secondary wk-meta-title self-start min-h-[44px] px-4 gap-2 disabled:opacity-50"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="wk-subhead">{sp.title}</span>
-                                <span className="wk-pill shrink-0">{sp.topic}</span>
+                              <RefreshCw className="w-3.5 h-3.5 stroke-[2]" />
+                              <span>Retry</span>
+                            </button>
+                          )}
+
+                          {/* Human-in-the-loop Confirmation Card (Program adaptations & destructive actions) */}
+                          {msg.pendingConfirmation && (() => {
+                            const isProgramAdaptation =
+                              msg.pendingConfirmation.tool_name === 'modify_program' ||
+                              msg.pendingConfirmation.tool_name === 'rebalance_program';
+                            const accentColor = isProgramAdaptation
+                              ? 'var(--color-coach-accent)'
+                              : 'var(--color-status-warning)';
+                            const borderColor = isProgramAdaptation
+                              ? 'rgb(var(--color-coach-accent-rgb) / 0.35)'
+                              : 'rgb(var(--color-status-warning-rgb) / 0.35)';
+                            return (
+                            <div
+                              className="wk-raised flex flex-col gap-2"
+                              style={{ borderColor }}
+                            >
+                              <div className="flex items-start gap-2">
+                                {isProgramAdaptation ? (
+                                  <Sparkles
+                                    className="w-4 h-4 shrink-0 mt-1"
+                                    style={{ color: accentColor }}
+                                    strokeWidth={2.2}
+                                  />
+                                ) : (
+                                  <AlertTriangle
+                                    className="w-4 h-4 shrink-0 mt-1"
+                                    style={{ color: accentColor }}
+                                    strokeWidth={2.2}
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="wk-subhead" style={{ color: accentColor }}>
+                                    {msg.pendingConfirmation.title}
+                                  </div>
+                                  <p className="wk-body mt-1" style={{ color: 'var(--wk-muted)' }}>
+                                    {msg.pendingConfirmation.warning}
+                                  </p>
+                                  {msg.stateDiff && (
+                                    <div className="wk-subhead mt-1" style={{ color: 'var(--color-text-primary)' }}>
+                                      {formatStateDiffText(msg.stateDiff)}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                              {sp.formula && (
+
+                              {msg.pendingConfirmation.status === 'pending' ? (
                                 <div
-                                  className="wk-caption tabular-numbers overflow-x-auto no-scrollbar"
-                                  style={{ color: 'var(--wk-accent)' }}
+                                  className={
+                                    msg.pendingConfirmation.confirm_label.length +
+                                      msg.pendingConfirmation.cancel_label.length >
+                                    22
+                                      ? 'flex flex-col gap-2'
+                                      : 'flex items-center gap-2'
+                                  }
                                 >
-                                  {sp.formula}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleConfirmPendingAction(msg.id, msg.pendingConfirmation!)}
+                                    disabled={isProcessing}
+                                    className="wk-button w-full flex-1 px-3 text-center disabled:opacity-50"
+                                    style={{
+                                      background: 'var(--color-action-primary-bg)',
+                                      color: 'var(--color-action-primary-fg)',
+                                    }}
+                                  >
+                                    {msg.pendingConfirmation.confirm_label}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCancelPendingAction(msg.id, msg.pendingConfirmation!.tool_name)
+                                    }
+                                    disabled={isProcessing}
+                                    className={
+                                      msg.pendingConfirmation.confirm_label.length +
+                                        msg.pendingConfirmation.cancel_label.length >
+                                      22
+                                        ? 'wk-btn-secondary w-full min-h-[44px] px-4 disabled:opacity-50'
+                                        : 'wk-btn-secondary flex-none px-4 disabled:opacity-50'
+                                    }
+                                  >
+                                    {msg.pendingConfirmation.cancel_label}
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="wk-label" style={{ color: 'var(--wk-muted)' }}>
+                                  {msg.pendingConfirmation.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
                                 </div>
                               )}
-                              <div className="wk-caption italic">{sp.academicCitation}</div>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                            );
+                          })()}
 
-                    {!isUser && !isBeingRevealed && (
-                      <div className="wk-caption">
-                        <span>{msg.timestamp}</span>
+                          {/* Inline OOUX Mutation Receipt Card */}
+                          {msg.actionApplied && (
+                            <div className="wk-raised flex flex-col gap-2">
+                              <div className="flex items-start gap-2">
+                                <CheckCircle2
+                                  className="w-4 h-4 shrink-0 mt-1"
+                                  style={{ color: 'var(--wk-accent)' }}
+                                  strokeWidth={2}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="wk-label">
+                                    {msg.stateDiff?.label || actionCardLabel(msg.actionApplied.type)}
+                                  </div>
+                                  <div
+                                    className="wk-subhead mt-1"
+                                    style={{ color: 'var(--color-text-primary)' }}
+                                  >
+                                    {msg.stateDiff
+                                      ? formatStateDiffText(msg.stateDiff)
+                                      : msg.actionApplied.summary}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {(msg.navigateTarget || msg.undoSnapshot || msg.actionApplied.type === 'UPDATE_EQUIPMENT') && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {msg.navigateTarget && onNavigateTab && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        triggerHaptic('light');
+                                        onNavigateTab(msg.navigateTarget!, msg.navigateDetail);
+                                      }}
+                                      className="wk-button flex-1 gap-2 px-3 whitespace-nowrap"
+                                      style={{
+                                        background: 'var(--color-action-primary-bg)',
+                                        color: 'var(--color-action-primary-fg)',
+                                      }}
+                                    >
+                                      <span>{msg.navigateLabel || 'View'}</span>
+                                      <ChevronRight className="w-4 h-4 stroke-[2] shrink-0" />
+                                    </button>
+                                  )}
+
+                                  {msg.undoSnapshot && onUndoAction && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(revertedMessageIds[msg.id]) || msg.id !== latestUndoableMessageId}
+                                      onClick={() => handleUndoMutation(msg.id, msg.undoSnapshot!)}
+                                      className="wk-btn-secondary px-3 gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5 stroke-[2]" />
+                                      <span>
+                                        {revertedMessageIds[msg.id]
+                                          ? 'Reverted'
+                                          : msg.id !== latestUndoableMessageId
+                                            ? 'Superseded'
+                                            : 'Undo'}
+                                      </span>
+                                    </button>
+                                  )}
+
+                                  {msg.actionApplied.type === 'UPDATE_EQUIPMENT' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        triggerHaptic('light');
+                                        onViewAllEquipment?.();
+                                      }}
+                                      className={
+                                        msg.navigateTarget
+                                          ? 'wk-btn-secondary min-h-[44px] px-3 gap-2'
+                                          : 'wk-button min-h-[44px] gap-2'
+                                      }
+                                      style={
+                                        msg.navigateTarget
+                                          ? undefined
+                                          : {
+                                              background: 'var(--color-action-primary-bg)',
+                                              color: 'var(--color-action-primary-fg)',
+                                            }
+                                      }
+                                    >
+                                      <Dumbbell className="w-4 h-4 stroke-[2]" />
+                                      <span>View all equipment</span>
+                                      <ChevronRight className="w-4 h-4 stroke-[2]" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Scientific Principles & Academic Citations */}
+                          {msg.scientificPrinciplesCited && msg.scientificPrinciplesCited.length > 0 && (
+                            <div className="flex flex-col pt-1 gap-2">
+                              <span
+                                className="wk-label flex items-center gap-2"
+                                style={{ color: 'var(--wk-accent)' }}
+                              >
+                                <FlaskConical className="w-3.5 h-3.5 stroke-[2]" style={{ color: 'var(--wk-accent)' }} />
+                                <span>Scientific rationale</span>
+                              </span>
+                              <div className="flex flex-col gap-2">
+                                {msg.scientificPrinciplesCited.map((sp) => (
+                                  <div
+                                    key={sp.id}
+                                    className="wk-raised flex flex-col gap-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="wk-subhead">{sp.title}</span>
+                                      <span className="wk-pill shrink-0">{sp.topic}</span>
+                                    </div>
+                                    {sp.formula && (
+                                      <div
+                                        className="wk-caption tabular-numbers overflow-x-auto no-scrollbar"
+                                        style={{ color: 'var(--wk-accent)' }}
+                                      >
+                                        {sp.formula}
+                                      </div>
+                                    )}
+                                    <div className="wk-caption italic">{sp.academicCitation}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="wk-caption">
+                            <span>{msg.timestamp}</span>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  {conversationStarted &&
-                    isLatestAssistant &&
-                    !isBeingRevealed &&
-                    !isProcessing &&
-                    latestSuggestedActions &&
-                    latestSuggestedActions.length > 0 && (
-                      <div
-                        data-coach-reply-hooks="true"
-                        className="flex flex-col gap-2 mt-3"
-                      >
-                        <span className="wk-label">Suggested next actions</span>
-                        <div className="flex flex-wrap gap-2">
-                          {latestSuggestedActions.slice(0, 3).map((chip) => (
-                            <button
-                              key={`reply-hook-${chip.label}`}
-                              type="button"
-                              onClick={() => useSuggestedChip(chip)}
-                              disabled={isProcessing}
-                              className="wk-meta-title min-h-[44px] rounded-full px-4 transition-all active:scale-95 disabled:opacity-50"
-                              style={{
-                                background: 'var(--wk-card)',
-                                color: 'var(--color-text-primary)',
-                                border: '1px solid var(--color-border-strong)',
-                              }}
-                            >
-                              {chip.label}
-                            </button>
-                          ))}
+                  {hooks && (
+                    <div
+                      data-coach-reply-hooks="true"
+                      className={`wk-fold wk-chat-fold ${isNew ? 'wk-chat-unfold' : ''}`}
+                      data-open={showHooks}
+                      aria-hidden={showHooks ? undefined : true}
+                    >
+                      <div>
+                        <div className="flex flex-col gap-2 pt-3">
+                          <span className="wk-label">Suggested next actions</span>
+                          <div className="flex flex-wrap gap-2">
+                            {hooks.map((chip, chipIndex) => (
+                              <button
+                                key={`reply-hook-${chip.label}`}
+                                type="button"
+                                onClick={() => useSuggestedChip(chip)}
+                                disabled={isProcessing || !showHooks}
+                                className={`wk-meta-title min-h-[44px] rounded-full px-4 transition-all active:scale-95 disabled:opacity-50 ${
+                                  isNew ? 'wk-chat-rise' : ''
+                                }`}
+                                style={{
+                                  background: 'var(--wk-card)',
+                                  color: 'var(--color-text-primary)',
+                                  border: '1px solid var(--color-border-strong)',
+                                  animationDelay: `${120 + chipIndex * 70}ms`,
+                                }}
+                              >
+                                {chip.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    )}
+                    </div>
+                  )}
 
                   {isUser && (
                     <span className="wk-caption mt-1 px-1">
@@ -1488,15 +1617,15 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
             })}
 
             {isProcessing && (
-              <div className="flex items-start">
+              <div className="flex items-start shrink-0 wk-chat-rise">
                 {streamingText ? (
                   <div
                     data-streaming-bubble="true"
-                    className="wk-card wk-body whitespace-pre-wrap"
-                    style={{ maxWidth: '82%', padding: '12px 16px' }}
+                    className="wk-card wk-body whitespace-pre-wrap wk-chat-grow"
+                    style={{ width: '82%', padding: '12px 16px' }}
                     aria-live="polite"
                   >
-                    {renderBold(streamingText)}
+                    {renderArriving(streamingText)}
                   </div>
                 ) : (
                   <div
@@ -1532,10 +1661,10 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                 triggerHaptic('light');
                 autoScrollLockedRef.current = true;
                 setShowNewMsgPill(false);
-                scrollThreadToBottom('smooth');
+                scrollThreadToBottom();
               }}
               aria-label="Scroll to new message"
-              className="wk-meta-title absolute right-4 bottom-2 min-h-[44px] flex items-center rounded-full px-3 gap-1 shadow-lg transition-transform active:scale-95"
+              className="wk-chat-rise wk-meta-title absolute right-4 bottom-2 min-h-[44px] flex items-center rounded-full px-3 gap-1 shadow-lg transition-transform active:scale-95"
               style={{
                 background: 'var(--wk-raised)',
                 color: 'var(--color-text-primary)',
@@ -1581,7 +1710,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                 }
               }}
               onFocus={() => {
-                if (autoScrollLockedRef.current) scrollThreadToBottom('smooth');
+                if (autoScrollLockedRef.current) scrollThreadToBottom();
               }}
               placeholder={placeMeta.placeholder}
               aria-label="Message your coach"

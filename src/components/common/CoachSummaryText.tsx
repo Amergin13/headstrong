@@ -123,7 +123,7 @@ export const CoachSummaryText: React.FC<CoachSummaryTextProps> = ({
         </p>
       </div>
       {shownSecond && (
-        <div className="wk-fold" data-open={Boolean(second)} aria-hidden={second ? undefined : true}>
+        <div className="wk-fold [--fold-gap:var(--space-1)]" data-open={Boolean(second)} aria-hidden={second ? undefined : true}>
           <div>
             <p
               key={swapKey ?? shownSecond}
