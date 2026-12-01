@@ -10,7 +10,7 @@
  * text stays. Nothing leaves the device.
  */
 import { ActivityLog } from '../engine/activeDays';
-import { runReadAloudQaGate } from '../engine/contentStrategy';
+import { runReadAloudQaGate, supersetLabel } from '../engine/contentStrategy';
 import { buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { BiometricLog, ExerciseDefinition, SessionContinuitySummary, UserProfile, WorkoutSession } from '../engine/types';
 import { buildSessionContinuitySummary } from '../engine/continuityEngine';
@@ -382,8 +382,8 @@ export interface CompletedExerciseSummary {
   /** Catalog exercise id (for canonical ExerciseDetailModal drill-in). */
   exerciseId: string;
   exerciseName: string;
-  /** Order chip, e.g. "A1". */
-  chip?: string;
+  /** The superset eyebrow, e.g. "Superset A1", when the exercise is part of one. */
+  superset?: string;
   isPersonalBest: boolean;
   /** Athlete session note logged on this exercise block, if any. */
   athleteNotes?: string;
@@ -497,7 +497,7 @@ export function buildCompletedExerciseSummaries(input: {
       id: ex.id,
       exerciseId: ex.exerciseId,
       exerciseName: ex.name,
-      chip: ex.orderCode || String(index + 1),
+      ...(supersetLabel(ex.orderCode) ? { superset: supersetLabel(ex.orderCode)! } : {}),
       isPersonalBest,
       ...(ex.athleteNotes?.trim() ? { athleteNotes: ex.athleteNotes.trim() } : {}),
       lines: [insight.lines[0], line2],

@@ -22,6 +22,7 @@ import { buildExerciseBridgeBands } from '../../engine/continuityEngine';
 import { TrendChart } from '../common/TrendChart';
 import { localDateString } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
+import { supersetLabel } from '../../engine/contentStrategy';
 import { isUnilateralExercise } from '../../services/movementStandards';
 import { isExerciseComplete, isWorkingSet } from '../../engine/sets';
 
@@ -118,7 +119,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
     exercise.equipment === 'bodyweight' && (!exercise.isWeightedCalisthenic || plannedWeightKg === 0);
   const warmupCount = exercise.sets.filter((s) => !isWorkingSet(s)).length;
   const isTwoDb = exercise.equipment === 'dumbbell' && !usesOneDumbbell(exercise);
-  const chip = exercise.orderCode || (exerciseIndex !== undefined ? String(exerciseIndex) : null);
+  const superset = supersetLabel(exercise.orderCode);
   const hasBestSetHistory = Boolean(insight?.bestSetHistory && insight.bestSetHistory.length > 0);
   const hasSavedNote = Boolean(exercise.athleteNotes?.trim());
   const showNotesSection = notesOpen || hasSavedNote;
@@ -249,8 +250,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
     <section aria-label={exercise.name} className="wk-card">
       {/* Title & 3-dot exercise options menu (details, swap, notes) */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center min-w-0 flex-wrap gap-2">
-          {chip && <span className="wk-pill shrink-0">{chip}</span>}
+        <div className="min-w-0">
+          {superset && <span className="wk-label block mb-1">{superset}</span>}
           <h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>
         </div>
         <OverflowMenu

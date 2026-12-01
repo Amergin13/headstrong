@@ -390,6 +390,15 @@ export function plainLanguagePromptRule(): string {
   return `Use everyday words: ${pairs.join('; ')}. Short sentences; say each point once.`;
 }
 
+/**
+ * The eyebrow over an exercise that belongs to a superset or giant set ("Superset A1"), from its
+ * order code. Plain orders (A, B, 1, 2) are not part of one. Drawn in `.wk-label`.
+ */
+export function supersetLabel(orderCode?: string | null): string | null {
+  const match = orderCode?.trim().match(/^([A-Za-z])(\d+)$/);
+  return match ? `Superset ${match[1].toUpperCase()}${match[2]}` : null;
+}
+
 export type TrainingLocationId = keyof typeof CONTROLLED_VOCABULARY.locations;
 
 /** The one label for a training location ("Gym", "Home", "Bodyweight / No equipment"). */

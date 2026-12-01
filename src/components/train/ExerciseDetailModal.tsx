@@ -339,7 +339,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center flex-wrap gap-2 min-w-0">
-              {exercise.orderCode && <span className="wk-pill shrink-0">{exercise.orderCode}</span>}
               <h2 className="wk-h1">{formatSentenceCase(detail.title)}</h2>
             </div>
             <HeaderActionButton icon={X} label={`Close details for ${exercise.name}`} onClick={onClose} />

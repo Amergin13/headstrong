@@ -3196,6 +3196,18 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   assert(genW1.exercises.length === 5, 'Workout 1 generates 5 exercises across antagonist superset pairs and core');
   assert(genW1.exercises[0].orderCode === 'A1' && genW1.exercises[0].restSeconds === 0, 'Exercise A1 has 0s rest to transition immediately into A2');
   assert(genW1.exercises[1].orderCode === 'A2' && genW1.exercises[1].restSeconds === 60, 'Exercise A2 has 60s rest completing the superset group');
+  {
+    const { supersetLabel } = await import('../contentStrategy');
+    assert(
+      supersetLabel('A1') === 'Superset A1' &&
+        supersetLabel('b2') === 'Superset B2' &&
+        supersetLabel('A') === null &&
+        supersetLabel('3') === null &&
+        supersetLabel(undefined) === null &&
+        supersetLabel(genW1.exercises[0].orderCode) === 'Superset A1',
+      'Only a lettered order with a number (A1, B2) is a superset member and gets the "Superset A1" eyebrow; plain A, B or 1, 2 get none'
+    );
+  }
   assert(genW1.exercises[0].tempo === '3110', 'Exercise A1 has strict 3110 4-digit tempo cue');
 
   // Workout Generation: Phase 2 Wave Reps & Intensity Protocols
@@ -16202,8 +16214,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const progTabSrc72 = fs72.readFileSync(path72.join(process.cwd(), 'src/components/program/ProgramTab.tsx'), 'utf8');
     const pillMatches72 = exCardSrc72.match(/wk-pill/g) || [];
     assert(
-      pillMatches72.length === 1 &&
-        exCardSrc72.indexOf('{chip && <span className="wk-pill shrink-0">{chip}</span>}') <
+      pillMatches72.length === 0 &&
+        exCardSrc72.indexOf('{superset && <span className="wk-label block mb-1">{superset}</span>}') <
           exCardSrc72.indexOf('<h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>') &&
         !exCardSrc72.includes('bodyweight counted') &&
         !exCardSrc72.includes('weeklyMuscleVolume') &&
@@ -16214,7 +16226,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailSrc72.includes('detail.loadExplanation') &&
         progPlanSrc72.includes('<WeeklyVolumeCard') &&
         !progTabSrc72.includes('SplitEditor'),
-      `ExerciseCard has strictly 1 sequence badge pill (found ${pillMatches72.length}) and zero weekly-volume/bodyweight-counted clutter; weekly muscle volume lives on the Program plan view, not exercise detail`
+      `ExerciseCard has no order pill (found ${pillMatches72.length}), shows a Superset eyebrow above the title for superset members, and zero weekly-volume/bodyweight-counted clutter; weekly muscle volume lives on the Program plan view, not exercise detail`
     );
   }
 
