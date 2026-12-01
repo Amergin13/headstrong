@@ -80,7 +80,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
 
   return (
     <section aria-labelledby="balance-title" className="wk-card w-full text-left block">
-      <div className="flex items-start justify-between gap-3">
+      <div className="wk-card-header">
         <h2 id="balance-title" className="wk-h1">
           Balance
         </h2>

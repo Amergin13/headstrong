@@ -249,7 +249,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   return (
     <section aria-label={exercise.name} className="wk-card">
       {/* Title & 3-dot exercise options menu (details, swap, notes) */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="wk-card-header">
         <div className="min-w-0">
           {superset && <span className="wk-label block mb-1">{superset}</span>}
           <h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>
@@ -264,7 +264,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
 
       {/* 2-line dynamic summary (Line 1: Historical Trajectory Anchor, Line 2: Session Stimulus Directive) and minimal trend-line chart */}
       {insight && (showSummary || showChart) && (
-        <div className="flex flex-col gap-3 mt-4">
+        <div className="flex flex-col gap-3">
           {/* Once every working set is ticked, only the progress line stays: today's directive is done. */}
           {showSummary && (
             <CoachSummaryText

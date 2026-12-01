@@ -386,7 +386,7 @@ export const OverviewCard: React.FC<{
   children?: React.ReactNode;
 }> = ({ title, opens, onOpen, children }) => (
   <section aria-label={title} className="wk-card w-full text-left">
-    <div className="flex items-center justify-between gap-3">
+    <div className="wk-card-header">
       <h2 className="wk-title">
         {title}
       </h2>

@@ -160,7 +160,7 @@ export const CompletedExerciseCard: React.FC<{
   const { history } = summary;
   return (
     <section aria-label={`${summary.exerciseName}${summary.isPersonalBest ? ', personal best' : ''}`} className="wk-card">
-      <div className="flex items-center justify-between gap-3">
+      <div className="wk-card-header">
         <div className="min-w-0 flex-1">
           {summary.superset && <span className="wk-label block mb-1">{summary.superset}</span>}
           <div className="flex items-center flex-wrap gap-2">
@@ -182,7 +182,7 @@ export const CompletedExerciseCard: React.FC<{
           />
         )}
       </div>
-      <div className="wk-body flex flex-col gap-1 mt-4">
+      <div className="wk-body flex flex-col gap-1">
         {summary.lines.map((line, i) => (
           <p key={i} className="m-0">
             {line}

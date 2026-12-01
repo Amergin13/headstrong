@@ -68,7 +68,7 @@ export const KnowledgeGraphCard: React.FC<KnowledgeGraphCardProps> = ({
     <div className="flex flex-col gap-3">
       {/* Top Summary Card */}
       <div className="wk-card w-full text-left block">
-        <div className="flex items-start justify-between gap-3">
+        <div className="wk-card-header">
           <h2 className="wk-h1">
             Recovery &amp; body insights
           </h2>

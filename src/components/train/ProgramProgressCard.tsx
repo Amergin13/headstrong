@@ -73,7 +73,7 @@ export const ProgramProgressCard: React.FC<ProgramProgressCardProps> = ({
       aria-label={`${formattedTitle}. ${description}`}
       className="wk-card"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="wk-card-header">
         <h2 className="wk-h1">
           {formattedTitle}
         </h2>
@@ -84,7 +84,7 @@ export const ProgramProgressCard: React.FC<ProgramProgressCardProps> = ({
           />
         )}
       </div>
-      <p className="wk-body mt-2">{description}</p>
+      <p className="wk-body">{description}</p>
     </section>
   );
 };
