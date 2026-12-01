@@ -399,34 +399,75 @@ export const OverviewCard: React.FC<{
   </section>
 );
 
-export const StatRow: React.FC<{
-  stats: { label: string; value: string; unit?: string; note?: string }[];
-  sentenceLabels?: boolean;
-}> = ({ stats, sentenceLabels = false }) => (
-  <dl className="grid grid-cols-3 gap-3 mt-4">
-    {stats.map((s) => (
-      <div key={s.label} className="min-w-0 flex flex-col">
-        <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
-          {s.label}
-        </dt>
-        {/* Value and note sit together at the bottom, so a wrapped label never knocks a column out of line. */}
-        <dd className={`${s.value.length > 6 ? 'wk-subhead tabular-numbers' : 'wk-number'} mt-auto pt-1`}>
-          {s.value}
-          {s.unit && (
-            <span className="wk-caption ml-1">
-              {s.unit}
-            </span>
-          )}
-        </dd>
-        {s.note && (
-          <dd className="wk-caption mt-1">
-            {s.note}
-          </dd>
-        )}
-      </div>
-    ))}
-  </dl>
+interface StatFigure {
+  value: string;
+  unit?: string;
+  note?: string;
+}
+
+interface Stat extends StatFigure {
+  label: string;
+  /** A second figure a tap turns the first over to, with what each side says aloud. */
+  flip?: StatFigure & { frontSpoken: string; backSpoken: string };
+}
+
+const statValueClass = (value: string) => (value.length > 6 ? 'wk-subhead tabular-numbers' : 'wk-number');
+
+const statValue = (figure: StatFigure) => (
+  <>
+    {figure.value}
+    {figure.unit && <span className="wk-caption ml-1">{figure.unit}</span>}
+  </>
 );
+
+export const StatRow: React.FC<{
+  stats: Stat[];
+  sentenceLabels?: boolean;
+}> = ({ stats, sentenceLabels = false }) => {
+  const [turned, setTurned] = useState<Record<string, boolean>>({});
+  return (
+    <dl className="grid grid-cols-3 gap-3 mt-4">
+      {stats.map((s) => (
+        <div key={s.label} className="relative min-w-0 flex flex-col">
+          <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
+            {s.label}
+          </dt>
+          {/* Value and note sit together at the bottom, so a wrapped label never knocks a column out of line. */}
+          {s.flip ? (
+            <dd className="mt-auto pt-1">
+              <button
+                type="button"
+                data-flip
+                data-turned={Boolean(turned[s.label])}
+                className="wk-flip"
+                aria-label={turned[s.label] ? s.flip.backSpoken : s.flip.frontSpoken}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTurned((prev) => ({ ...prev, [s.label]: !prev[s.label] }));
+                }}
+              >
+                {/* Both sides share one cell, so turning never changes the card's height. */}
+                <span className="wk-flip-turn">
+                  {[s, s.flip].map((side, i) => (
+                    <span key={i} className={`wk-flip-side${i ? ' wk-flip-back' : ''}`}>
+                      <span className={`${statValueClass(side.value)} block`}>{statValue(side)}</span>
+                      {side.note && <span className="wk-caption block mt-1">{side.note}</span>}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            </dd>
+          ) : (
+            <>
+              <dd className={`${statValueClass(s.value)} mt-auto pt-1`}>{statValue(s)}</dd>
+              {s.note && <dd className="wk-caption mt-1">{s.note}</dd>}
+            </>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+};
 
 export const Sparkline: React.FC<{
   points: ProgressPoint[];
@@ -576,12 +617,27 @@ export const StrengthOverviewCard: React.FC<{
           <span className="wk-label">Personal bests</span>
           <StatRow
             sentenceLabels
-            stats={trophies.map((b) =>
+            stats={trophies.map((b) => {
               // Three across: the weight on one line and the reps under it, so the columns line up.
-              b.isBodyweight
-                ? { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: `${b.reps}`, unit: 'reps' }
-                : { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: units.format(b.weightKg, false), unit: units.unit, note: `${b.reps} reps` }
-            )}
+              const label = formatSentenceCase(shortLiftName(b.exerciseName));
+              const best = b.isBodyweight
+                ? { label, value: `${b.reps}`, unit: 'reps' }
+                : { label, value: units.format(b.weightKg, false), unit: units.unit, note: `${b.reps} reps` };
+              if (b.e1rmKg <= 0) return best;
+              // A tap turns the best set over to the estimated max.
+              const max = `${units.toDisplayPrecise(b.e1rmKg)}`;
+              const counted = b.includesBodyweight ? ', with bodyweight' : '';
+              return {
+                ...best,
+                flip: {
+                  value: max,
+                  unit: units.unit,
+                  note: 'Estimated max',
+                  frontSpoken: `${label} personal best: ${best.value} ${best.unit}${best.note ? `, ${best.note}` : ''}. Show estimated max`,
+                  backSpoken: `${label} estimated max: ${max} ${units.unit}${counted}. Show personal best`,
+                },
+              };
+            })}
           />
         </div>
       )}

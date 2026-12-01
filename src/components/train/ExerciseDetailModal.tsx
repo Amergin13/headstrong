@@ -250,6 +250,30 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   );
 
 
+  /** Last, Best set and Estimated max, shown the same way on the Overview and History tabs. */
+  const headlineFigures = (cellClass: string) => (
+    <dl className={`wk-figures grid gap-2 ${detail.headlineStats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {detail.headlineStats.map((stat) => (
+        <div key={stat.id} className={`${cellClass} min-w-0 flex flex-col`}>
+          <dt className="wk-label">{stat.label}</dt>
+          {/* Values sit level even when one label wraps, with a line kept for the note under each. */}
+          <dd
+            className="wk-title tabular-nums whitespace-nowrap mt-auto pt-1"
+            style={{
+              color:
+                stat.id === 'best_set' && stat.value !== '—'
+                  ? 'var(--color-status-positive)'
+                  : 'var(--color-text-primary)',
+            }}
+          >
+            {stat.value}
+          </dd>
+          <dd className="wk-caption">{stat.note ?? '\u00a0'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+
   const secondaryButton =
     'wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform';
 
@@ -445,27 +469,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     )}
                   </div>
                 ) : (
-                  <dl className="grid grid-cols-3 gap-2">
-                    <div className="min-w-0">
-                      <dt className="wk-label">Sessions</dt>
-                      <dd className="wk-title tabular-nums whitespace-nowrap mt-1">{detail.sessionCount}</dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="wk-label">Latest</dt>
-                      <dd className="wk-title tabular-nums whitespace-nowrap mt-1">{detail.latestDisplay}</dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="wk-label">Best</dt>
-                      <dd
-                        className="wk-title tabular-nums whitespace-nowrap mt-1"
-                        style={{
-                          color: detail.bestDisplay !== '—' ? 'var(--color-status-positive)' : 'var(--color-text-primary)',
-                        }}
-                      >
-                        {detail.bestDisplay}
-                      </dd>
-                    </div>
-                  </dl>
+                  headlineFigures('')
                 )}
 
                 {detail.loadExplanation && (
@@ -765,47 +769,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               aria-labelledby={`${uid}-tab-history`}
               className="flex flex-col gap-4"
             >
-              <dl className="grid grid-cols-3 gap-2">
-                <div className="wk-raised min-w-0">
-                  <dt className="wk-label">Sessions</dt>
-                  <dd className="wk-title tabular-nums whitespace-nowrap mt-1">{detail.sessionCount}</dd>
-                </div>
-                <div className="wk-raised min-w-0">
-                  <dt className="wk-label">Latest</dt>
-                  <dd className="wk-title tabular-nums whitespace-nowrap mt-1">{detail.latestDisplay}</dd>
-                </div>
-                <div className="wk-raised min-w-0">
-                  <dt className="wk-label">Best</dt>
-                  <dd
-                    className="wk-title tabular-nums whitespace-nowrap mt-1"
-                    style={{
-                      color: detail.bestDisplay !== '—' ? 'var(--color-status-positive)' : 'var(--color-text-primary)',
-                    }}
-                  >
-                    {detail.bestDisplay}
-                  </dd>
-                </div>
-              </dl>
-
-              {(detail.bestOneRepMaxDisplay || detail.heaviestSetDisplay) && (
-                <div
-                  className="wk-raised flex flex-wrap items-center justify-between gap-2"
-                  aria-label="Documented lift maxes"
-                >
-                  {detail.bestOneRepMaxDisplay && (
-                    <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
-                      <span style={{ color: 'var(--color-text-secondary)' }}>Best 1RM: </span>
-                      <strong>{detail.bestOneRepMaxDisplay}</strong>
-                    </span>
-                  )}
-                  {detail.heaviestSetDisplay && (
-                    <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
-                      <span style={{ color: 'var(--color-text-secondary)' }}>Heaviest set: </span>
-                      <strong>{detail.heaviestSetDisplay}</strong>
-                    </span>
-                  )}
-                </div>
-              )}
+              {headlineFigures('wk-raised')}
 
               <TrendChart
                 points={trendSpec.points}
@@ -858,7 +822,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                             <span className="wk-caption tabular-nums">
                               {isTimed
                                 ? `${Math.round(entry.bestE1rmKg)}s top`
-                                : `${units.formatPrecise(entry.bestE1rmKg)} est. max`}
+                                : `${units.formatPrecise(entry.bestE1rmKg)} estimated max`}
                             </span>
                           )}
                         </div>

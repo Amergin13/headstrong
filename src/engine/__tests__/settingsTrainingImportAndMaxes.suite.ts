@@ -329,10 +329,14 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
     formatWeight: (kg) => `${Math.round(kg)} kg`,
     formatPreciseWeight: (kg) => `${kg} kg`,
   });
+  const [lastStat, bestSetStat, maxStat] = detailModel.headlineStats;
   assert(
-    detailModel.bestOneRepMaxDisplay === '122.5 kg' &&
-      Boolean(detailModel.heaviestSetDisplay?.includes('122.5 kg')),
-    `ExerciseDetailModal model surfaces bestOneRepMaxDisplay ("${detailModel.bestOneRepMaxDisplay}") and heaviestSetDisplay ("${detailModel.heaviestSetDisplay}")`
+    detailModel.headlineStats.map((s) => s.label).join('|') === 'Last|Best set|Estimated max' &&
+      bestSetStat.value === '122.5 kg' &&
+      bestSetStat.note === '1 rep' &&
+      lastStat.value !== '—' &&
+      Number.parseFloat(maxStat.value) >= 122.5,
+    `ExerciseDetailModal headlines Last, Best set and Estimated max from imported history (${JSON.stringify(detailModel.headlineStats)})`
   );
 
   const progStates = rebuildIsolatedProgressionStates(merged.merged, 82, {});
@@ -403,7 +407,7 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
       importModalSrc.includes('parseTrainingImportArchiveOrText') &&
       importModalSrc.includes('.zip') &&
       analyticsSrc.includes('bestOneRepMaxKg') &&
-      detailModalSrc.includes('bestOneRepMaxDisplay') &&
+      detailModalSrc.includes('headlineStats') &&
       appSrc.includes("tag: 'Training history imported'") &&
       appSrc.includes("tag: 'Program imported'") &&
       appSrc.includes("setProgressDetailRequest({ detail: 'bests'"),

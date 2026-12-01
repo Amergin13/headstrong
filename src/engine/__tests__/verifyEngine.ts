@@ -11776,14 +11776,42 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       populatedModel.formSteps.length >= 2 &&
         populatedModel.secondaryMuscles.length >= 1 &&
         populatedModel.loggedSessions.length >= 1 &&
-        populatedModel.bestDisplay !== '—' &&
+        populatedModel.headlineStats.length === 3 &&
+        populatedModel.headlineStats.every((s) => s.value !== '—') &&
         Boolean(populatedModel.readinessNote) &&
         trendSpec58.points.length >= 1 &&
         emptyModel.sessionCount === 0 &&
         emptyModel.loggedSessions.length === 0 &&
-        emptyModel.latestDisplay === '—' &&
-        emptyModel.bestDisplay === '—',
+        emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Last —|Best set —|Estimated max —',
       'buildExerciseDetailModel accurately builds muscles, form steps, real workout history, Amber Shield cue, and empty states without fabricated metrics'
+    );
+
+    // Last is the latest session's best set; Best set is the heaviest ever (the least help on an
+    // assisted machine). A hold has no estimated max.
+    const session = (id: string, date: string, ex: typeof sampleEx, weightKg: number, reps: number) => ({
+      ...completedSample,
+      id,
+      date,
+      completed: true,
+      completedAt: `${date}T10:00:00`,
+      exercises: [
+        { ...ex, sets: [{ ...ex.sets[0], completed: true, setType: undefined, actualWeightKg: weightKg, actualReps: reps, actualDurationSeconds: undefined, targetDurationSeconds: undefined }] },
+      ],
+    });
+    const headline = (ex: typeof sampleEx) =>
+      buildExerciseDetailModel({
+        exercise: ex,
+        workouts: [session('hl-old', '2026-10-01', ex, 100, 5), session('hl-new', '2026-10-08', ex, 90, 8)],
+        bodyweightKg: 80,
+        formatWeight: (kg) => `${kg} kg`,
+        formatPreciseWeight: (kg) => `${kg} kg`,
+      }).headlineStats.map((s) => `${s.value} ${s.note ?? ''}`.trim());
+    const workingEx = { ...sampleEx, sets: sampleEx.sets.filter((s) => !s.isWarmup).slice(0, 1) };
+    const lifted = headline(workingEx);
+    const assisted = headline({ ...workingEx, isAssisted: true });
+    assert(
+      lifted[0] === '90 kg 8 reps' && lifted[1] === '100 kg 5 reps' && assisted[1] === '90 kg 8 reps',
+      `Last and Best set read the logged sets (${lifted.join(' / ')}; assisted best ${assisted[1]})`
     );
   }
 

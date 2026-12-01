@@ -296,13 +296,18 @@ export interface ExerciseDetailModel {
   warmupSteps: ReturnType<typeof calculate5StepWarmupRamp>;
   loggedSessions: ExerciseLoggedSessionEntry[];
   sessionCount: number;
-  latestDisplay: string;
-  bestDisplay: string;
+  /** The figures at the top of the exercise screen: last time, best set and estimated max (holds and
+   * unweighted work have no estimated max). A figure with nothing logged reads "—". */
+  headlineStats: ExerciseHeadlineStat[];
   metricTitle: string;
-  /** Heaviest logged working set across history (e.g. "135 kg × 3"), when external load > 0. */
-  heaviestSetDisplay?: string;
-  /** Best tested / logged single-rep set (1RM) on this exercise (e.g. "150 kg"), when a 1-rep set exists. */
-  bestOneRepMaxDisplay?: string;
+}
+
+export interface ExerciseHeadlineStat {
+  id: 'last' | 'best_set' | 'estimated_max';
+  label: 'Last' | 'Best set' | 'Estimated max';
+  value: string;
+  /** Reps in that set, or what the figure counts. */
+  note?: string;
 }
 
 export interface ExerciseTrendSpec {
@@ -685,7 +690,7 @@ export function buildExerciseDetailModel(params: {
     .filter((x): x is ExerciseLoggedSessionEntry => Boolean(x))
     .sort((a, b) => b.completedAtMs - a.completedAtMs);
 
-  // Full-history single-source insight for consistent Latest / All-time best display
+  // Full-history single-source insight, so the estimated max covers every session.
   const fullInsight =
     workouts.length > 0
       ? buildExerciseInsight(
@@ -700,13 +705,6 @@ export function buildExerciseDetailModel(params: {
       : insight;
   const activeInsight = fullInsight ?? insight;
   const metricValues = (activeInsight?.history ?? []).map((h) => h.value ?? h.e1rmKg);
-  const fmtMetric = (v: number) =>
-    activeInsight?.metric === 'time'
-      ? `${Math.round(v)}s`
-      : activeInsight?.metric === 'reps'
-      ? `${Math.round(v)} reps`
-      : formatPreciseWeight(v);
-
   const metricTitle =
     activeInsight?.metric === 'time'
       ? 'Hold duration'
@@ -714,35 +712,47 @@ export function buildExerciseDetailModel(params: {
       ? 'Best set reps'
       : activeInsight?.metric === 'added_kg'
       ? 'Added weight'
-      : 'Est. 1RM';
+      : 'Estimated max';
 
-  const latestVal = metricValues.length > 0 ? metricValues[metricValues.length - 1] : 0;
   const bestVal = metricValues.length > 0 ? Math.max(...metricValues) : 0;
 
-  let heaviestWeightKg = 0;
-  let heaviestReps = 0;
-  let bestSingleRepKg = 0;
-  if (!timed) {
-    for (const sess of loggedSessions) {
-      for (const st of sess.sets) {
-        if (st.durationSeconds) continue;
-        if (st.weightKg > heaviestWeightKg || (st.weightKg === heaviestWeightKg && st.reps > heaviestReps)) {
-          heaviestWeightKg = st.weightKg;
-          heaviestReps = st.reps;
-        }
-        if (st.reps === 1 && st.weightKg > bestSingleRepKg) {
-          bestSingleRepKg = st.weightKg;
-        }
-      }
-    }
-  }
-  const perHandSuffix = isTwoDb ? ' each' : '';
-  const heaviestSetDisplay =
-    heaviestWeightKg > 0 && heaviestReps > 0
-      ? `${formatPreciseWeight(heaviestWeightKg)}${perHandSuffix} × ${heaviestReps}`
-      : undefined;
-  const bestOneRepMaxDisplay =
-    bestSingleRepKg > 0 ? `${formatPreciseWeight(bestSingleRepKg)}${perHandSuffix}` : undefined;
+  // A best set is the heaviest (the least help, on assisted machines), then the most reps; a hold's
+  // is the longest.
+  type LoggedSet = ExerciseLoggedSessionEntry['sets'][number];
+  const counts = (st: LoggedSet) => (timed ? (st.durationSeconds ?? 0) > 0 : !st.durationSeconds && st.reps > 0);
+  const beats = (a: LoggedSet, b: LoggedSet) => {
+    if (timed) return (a.durationSeconds ?? 0) > (b.durationSeconds ?? 0);
+    const heavier = isAssisted ? b.weightKg - a.weightKg : a.weightKg - b.weightKg;
+    return heavier > 0.05 || (Math.abs(heavier) <= 0.05 && a.reps > b.reps);
+  };
+  const bestOf = (sets: LoggedSet[]) =>
+    sets.filter(counts).reduce<LoggedSet | undefined>((best, st) => (!best || beats(st, best) ? st : best), undefined);
+  const setStat = (id: 'last' | 'best_set', st: LoggedSet | undefined): ExerciseHeadlineStat => {
+    const label = id === 'last' ? 'Last' : 'Best set';
+    if (!st) return { id, label, value: '—' };
+    const load = st.weightKg > 0 ? formatPreciseWeight(st.weightKg) : undefined;
+    const perDumbbell = load && isTwoDb ? 'per dumbbell' : undefined;
+    const reps = `${st.reps} ${st.reps === 1 ? 'rep' : 'reps'}`;
+    if (timed) return { id, label, value: `${st.durationSeconds}s`, ...(load ? { note: load } : {}) };
+    if (!load) return { id, label, value: reps };
+    return { id, label, value: load, note: [reps, perDumbbell].filter(Boolean).join(' · ') };
+  };
+  const lastSession = loggedSessions.find((session) => session.sets.some(counts));
+  const hasEstimatedMax = !timed && (activeInsight?.metric ?? 'e1rm') === 'e1rm';
+  const headlineStats: ExerciseHeadlineStat[] = [
+    setStat('last', bestOf(lastSession?.sets ?? [])),
+    setStat('best_set', bestOf(loggedSessions.flatMap((session) => session.sets))),
+    ...(hasEstimatedMax
+      ? [
+          {
+            id: 'estimated_max' as const,
+            label: 'Estimated max' as const,
+            value: bestVal > 0 ? formatPreciseWeight(bestVal) : '—',
+            ...(bestVal > 0 && activeInsight?.includesBodyweight ? { note: 'with bodyweight' } : {}),
+          },
+        ]
+      : []),
+  ];
 
   return {
     title: exercise.name,
@@ -767,11 +777,8 @@ export function buildExerciseDetailModel(params: {
     warmupSteps,
     loggedSessions,
     sessionCount: Math.max(loggedSessions.length, activeInsight?.history.length ?? 0),
-    latestDisplay: latestVal > 0 ? fmtMetric(latestVal) : '—',
-    bestDisplay: bestVal > 0 ? fmtMetric(bestVal) : '—',
+    headlineStats,
     metricTitle,
-    ...(heaviestSetDisplay ? { heaviestSetDisplay } : {}),
-    ...(bestOneRepMaxDisplay ? { bestOneRepMaxDisplay } : {}),
   };
 }
 

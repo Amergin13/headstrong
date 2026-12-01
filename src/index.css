@@ -709,6 +709,59 @@ a:focus-visible {
     margin-top 600ms cubic-bezier(0.4, 0, 0.2, 1) 120ms, visibility 0s linear 720ms;
 }
 
+/* The figures at the top of the exercise screen, abreast. On a narrow phone the type steps down so
+ * each stays inside its card. */
+.wk-figures {
+  container-type: inline-size;
+}
+.wk-figures > .wk-raised {
+  padding-inline: var(--space-2);
+}
+@container (max-width: 300px) {
+  .wk-figures > .wk-raised {
+    padding-inline: var(--space-1);
+  }
+  .wk-figures .wk-label {
+    letter-spacing: 0;
+  }
+  .wk-figures .wk-title {
+    font-size: 16px;
+    line-height: 24px;
+  }
+}
+
+/* A figure that turns over when tapped (a personal best to its estimated max). The whole column is
+ * the tap target. */
+.wk-flip {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.wk-flip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.wk-flip-turn {
+  display: grid;
+  /* Perspective sits here: on the button it would shrink the tap target to the button itself. */
+  transform: perspective(480px) rotateY(0deg);
+  transform-style: preserve-3d;
+  transition: transform 640ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.wk-flip[data-turned='true'] .wk-flip-turn {
+  transform: perspective(480px) rotateY(180deg);
+}
+.wk-flip-side {
+  grid-area: 1 / 1;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.wk-flip-back {
+  transform: rotateY(180deg);
+}
+
 /* AI Coach thread: your message rises in, a reply grows out of the typing dots, its words fade in,
  * then its buttons unfold. The thread itself glides after them (AICoachChatModal). */
 @keyframes wk-chat-rise {
