@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { SETTLE_EASING, SETTLE_MS, prefersReducedMotion, useBeforePaint } from '../../utils/motion';
 
 interface CoachSummaryTextProps {
   /** Narrative text (newline-separated lines or multi-sentence summary). */
@@ -7,7 +8,51 @@ interface CoachSummaryTextProps {
   swapKey?: string;
   /** Split mode: `'lines'` enforces newline lines (2-line card briefs); `'sentences'` splits Sentence 1 vs trailing sentences. */
   splitBy?: 'lines' | 'sentences';
+  /** Writes the first line out letter by letter when it changes (the website's exercise card). */
+  writeFirstLine?: boolean;
   className?: string;
+}
+
+/** How long a line takes to write: the same as the trend line's redraw (`wk-chart-play`). */
+const WRITE_MS = 1100;
+
+/** How many characters of `text` are written so far, or `undefined` once there is nothing to write. */
+function useWrittenLength(text: string, write: boolean): number | undefined {
+  const [progress, setProgress] = useState<{ text: string; length: number }>();
+  useBeforePaint(() => {
+    if (!write || prefersReducedMotion()) {
+      setProgress(undefined);
+      return;
+    }
+    let frame = 0;
+    let start: number | undefined;
+    const step = (now: number) => {
+      start ??= now;
+      const length = Math.min(text.length, Math.floor(((now - start) / WRITE_MS) * text.length));
+      setProgress({ text, length });
+      if (length < text.length) frame = requestAnimationFrame(step);
+    };
+    setProgress({ text, length: 0 });
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [text, write]);
+  return progress?.text === text && progress.length < text.length ? progress.length : undefined;
+}
+
+/** Eases a block to its new height when its text changes, so nothing below it jumps. */
+function useEasedHeight(text: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const previous = useRef<number>();
+  useBeforePaint(() => {
+    const el = ref.current;
+    if (!el) return;
+    const from = previous.current;
+    const to = el.offsetHeight;
+    previous.current = to;
+    if (!from || from === to || !el.animate || prefersReducedMotion()) return;
+    el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: SETTLE_MS, easing: SETTLE_EASING });
+  }, [text]);
+  return ref;
 }
 
 function extractSummaryParts(text: string, splitBy: 'lines' | 'sentences'): string[] {
@@ -37,33 +82,58 @@ export const CoachSummaryText: React.FC<CoachSummaryTextProps> = ({
   text,
   swapKey,
   splitBy = 'sentences',
+  writeFirstLine = false,
   className = '',
 }) => {
   const parts = extractSummaryParts(text, splitBy);
+  const first = parts[0] ?? '';
+  const second = parts[1];
+  // A second line that is leaving stays on screen while it fades and folds away.
+  const [lastSecond, setLastSecond] = useState(second);
+  if (second && second !== lastSecond) setLastSecond(second);
+  const shownSecond = second ?? lastSecond;
+  const written = useWrittenLength(first, writeFirstLine);
+  const firstRef = useEasedHeight(first);
   if (parts.length === 0) return null;
 
   return (
     <div
-      key={swapKey ?? text}
-      className={`wk-text-swap flex flex-col gap-1 text-left ${className}`.trim()}
+      className={`flex flex-col gap-1 text-left ${className}`.trim()}
       style={{
         maxWidth: '58ch',
       }}
       aria-live="polite"
     >
-      <p
-        className="wk-subhead m-0"
-        style={{ color: 'var(--color-text-primary)' }}
-      >
-        {parts[0]}
-      </p>
-      {parts[1] && (
+      <div ref={firstRef} className="overflow-hidden shrink-0">
         <p
-          className="wk-body m-0"
-          style={{ color: 'var(--color-text-secondary)' }}
+          key={swapKey ?? first}
+          className={`${writeFirstLine ? '' : 'wk-text-swap '}wk-subhead m-0`}
+          style={{ color: 'var(--color-text-primary)' }}
         >
-          {parts[1]}
+          {written === undefined ? (
+            first
+          ) : (
+            <>
+              <span className="sr-only">{first}</span>
+              {/* The unwritten rest holds its place, so words never move between lines. */}
+              <span aria-hidden="true" className="wk-writing">{first.slice(0, written)}</span>
+              <span aria-hidden="true" className="opacity-0">{first.slice(written)}</span>
+            </>
+          )}
         </p>
+      </div>
+      {shownSecond && (
+        <div className="wk-fold" data-open={Boolean(second)} aria-hidden={second ? undefined : true}>
+          <div>
+            <p
+              key={swapKey ?? shownSecond}
+              className="wk-text-swap wk-body m-0"
+              style={{ color: 'var(--color-text-secondary)' }}
+            >
+              {shownSecond}
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

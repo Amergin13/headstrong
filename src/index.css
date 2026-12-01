@@ -119,6 +119,7 @@ a:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -672,6 +673,33 @@ a:focus-visible {
 /* A written message replacing its fact-based placeholder fades in instead of jumping. */
 .wk-text-swap {
   animation: wk-fade-in 450ms ease-out both;
+}
+
+/* The caret at the end of a line being written; a shadow, so it never moves the words. */
+.wk-writing {
+  box-shadow: 2px 0 0 var(--color-accent-primary);
+}
+
+/* A line that is no longer needed fades, then its space folds away, so everything below glides up
+ * instead of jumping. Coming back, the space opens first and the words fade in. */
+.wk-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    margin-top 600ms cubic-bezier(0.4, 0, 0.2, 1), opacity 320ms ease-out 200ms;
+}
+.wk-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.wk-fold[data-open='false'] {
+  grid-template-rows: 0fr;
+  /* Folds away the gap above it too. */
+  margin-top: calc(-1 * var(--space-1));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 220ms ease-out, grid-template-rows 600ms cubic-bezier(0.4, 0, 0.2, 1) 120ms,
+    margin-top 600ms cubic-bezier(0.4, 0, 0.2, 1) 120ms, visibility 0s linear 720ms;
 }
 
 /* Three-dot typing indicator in AI Coach (compositor-only transform/opacity for 60fps). */
