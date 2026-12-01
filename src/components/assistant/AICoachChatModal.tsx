@@ -52,6 +52,7 @@ import {
   Sparkles,
   RefreshCw,
 } from 'lucide-react';
+import { HeaderActionButton } from '../common/Header';
 
 interface AICoachChatModalProps {
   profile: UserProfile;
@@ -984,7 +985,6 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   const conversationStarted = messages.length > 1 || isProcessing || revealing !== null;
 
   const toggleExpanded = () => {
-    triggerHaptic('light');
     if (!conversationStarted) easeSheetFromHere();
     setExpanded((v) => !v);
   };
@@ -1120,36 +1120,13 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
             <p className="wk-caption mt-1 truncate">Private · not stored on server</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleExpanded}
-              aria-label={expanded ? 'Shrink Treise to a sheet' : 'Expand Treise to full screen'}
+            <HeaderActionButton
+              icon={expanded ? Minimize2 : Maximize2}
+              label={expanded ? 'Shrink Treise to a sheet' : 'Expand Treise to full screen'}
               aria-pressed={expanded}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-all duration-200 active:scale-90"
-              style={{
-                background: 'var(--wk-card)',
-                borderColor: 'var(--color-border-subtle)',
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              {expanded ? <Minimize2 className="w-5 h-5 stroke-[2]" /> : <Maximize2 className="w-5 h-5 stroke-[2]" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                requestClose();
-              }}
-              aria-label="Close Treise"
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors"
-              style={{
-                background: 'var(--wk-card)',
-                borderColor: 'var(--color-border-subtle)',
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              <X className="w-5 h-5 stroke-[2]" />
-            </button>
+              onClick={toggleExpanded}
+            />
+            <HeaderActionButton icon={X} label="Close Treise" onClick={() => requestClose()} />
           </div>
         </div>
 

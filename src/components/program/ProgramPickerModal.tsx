@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { CustomPlanId, ProgramSplitType, SavedTrainingPlan } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
+import { HeaderActionButton } from '../common/Header';
 
 interface ProgramPickerModalProps {
   programType: ProgramSplitType;
@@ -90,22 +91,7 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
               Each program keeps its own place. Your training history always stays with you.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            aria-label="Close program picker"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-            style={{
-              background: 'var(--wk-raised)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close program picker" onClick={() => onClose()} />
         </div>
 
         <div className="flex flex-col gap-3">

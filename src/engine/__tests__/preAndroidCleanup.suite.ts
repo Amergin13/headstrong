@@ -430,9 +430,9 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
       exCardSrc.includes('buildExerciseBridgeBands') &&
       !exCardSrc.includes('Bridged from') &&
       !exCardSrc.includes('Why this works') &&
-      exDetailSrc.includes('buildExerciseBridgeBands') &&
+      !exDetailSrc.includes('buildExerciseBridgeBands') &&
       progChartCardSrc.includes('bridgeBands={visibleChart.bridgeBands}'),
-    'ExerciseCard strips Bridged from & Why this works clutter, ExerciseSwapModal uses Continuity Engine priors, and all 3 single-exercise E1RM chart surfaces wire Travel Bridge bands'
+    'ExerciseCard strips Bridged from & Why this works clutter, ExerciseSwapModal uses Continuity Engine priors, and the exercise card and Progress chart wire Travel Bridge bands (the History tab sparkline stays plain)'
   );
 
   // 9. Bridged Context Refactored into 2-Sentence Summary & "Why this works" Refactored into AI Coach

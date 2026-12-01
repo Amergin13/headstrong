@@ -14,11 +14,11 @@ import {
   WorkoutSession,
 } from '../../engine/types';
 import { isTimedExercise, usesOneDumbbell } from '../../engine/e1rm';
-import { buildExerciseBridgeBands } from '../../engine/continuityEngine';
 import { buildExerciseInsight, ExerciseInsight, isIsolationOrSmallExercise } from '../../services/exerciseInsight';
 import {
   buildExerciseDetailModel,
   buildExerciseTrendSpec,
+  ExerciseLoggedSessionEntry,
   ExerciseWeeklyMuscleVolume,
 } from '../../services/exerciseDetails';
 import { formatSentenceCase } from '../../utils/typography';
@@ -26,6 +26,8 @@ import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import { localDateString, parseLocalDate } from '../../utils/date';
 import { TrendChart } from '../common/TrendChart';
+import { StatRow } from '../analytics/ProgressOverviewCards';
+import { HeaderActionButton } from '../common/Header';
 import { TempoPacer } from './TempoPacer';
 import { getExerciseFormClip } from '../../services/exerciseFormClips';
 import { ExerciseFormClipPlayer } from './ExerciseFormClipPlayer';
@@ -250,29 +252,52 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   );
 
 
-  /** Last, Best set and Estimated max, shown the same way on the Overview and History tabs. */
-  const headlineFigures = (cellClass: string) => (
-    <dl className={`wk-figures grid gap-2 ${detail.headlineStats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {detail.headlineStats.map((stat) => (
-        <div key={stat.id} className={`${cellClass} min-w-0 flex flex-col`}>
-          <dt className="wk-label">{stat.label}</dt>
-          {/* Values sit level even when one label wraps, with a line kept for the note under each. */}
-          <dd
-            className="wk-title tabular-nums whitespace-nowrap mt-auto pt-1"
-            style={{
-              color:
-                stat.id === 'best_set' && stat.value !== '—'
-                  ? 'var(--color-status-positive)'
-                  : 'var(--color-text-primary)',
-            }}
-          >
-            {stat.value}
-          </dd>
-          <dd className="wk-caption">{stat.note ?? '\u00a0'}</dd>
-        </div>
-      ))}
-    </dl>
+  /** Last, Best set and Est. max as one borderless row (the same one the Strength card uses), shown
+   * the same way on the Overview and History tabs. Est. max is in the accent colour that keys the
+   * sparkline on History. */
+  const headlineFigures = () => (
+    <StatRow
+      flush
+      stats={detail.headlineStats.map((stat) => {
+        const parts = stat.value.match(/^([\d.,]+) (kg|lb|reps)$/);
+        return {
+          label: stat.label,
+          value: parts ? parts[1] : stat.value,
+          ...(parts ? { unit: parts[2] } : {}),
+          // A line is kept under every figure, so the three sit level.
+          note: stat.note ?? '\u00a0',
+          accent: stat.id === 'estimated_max' && stat.value !== '—',
+        };
+      })}
+    />
   );
+
+  /** One set's load and reps, the numbers in primary ink and the units and × muted. */
+  const setLoad = (st: ExerciseLoggedSessionEntry['sets'][number]) => {
+    const muted = { color: 'var(--color-text-muted)' };
+    const reps =
+      st.durationSeconds && st.durationSeconds > 0
+        ? `${st.durationSeconds}s`
+        : st.perSide && st.repsLeft !== undefined && st.repsRight !== undefined
+        ? `${st.repsLeft}/${st.repsRight}`
+        : `${st.reps}`;
+    if (st.weightKg > 0) {
+      return (
+        <>
+          {units.format(st.weightKg, false)}
+          <span style={muted}> {units.unit} × </span>
+          {reps}
+        </>
+      );
+    }
+    const countsReps = !(st.durationSeconds && st.durationSeconds > 0) && !st.perSide;
+    return (
+      <>
+        {reps}
+        {countsReps && <span style={muted}> reps</span>}
+      </>
+    );
+  };
 
   const secondaryButton =
     'wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform';
@@ -312,32 +337,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           className="px-4 pt-4 pb-3 border-b shrink-0 flex flex-col gap-3"
           style={{ borderColor: 'var(--color-border-subtle)' }}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <span className="wk-caption block" style={{ color: 'var(--color-text-secondary)' }}>
-                {detail.equipmentLabel} · {detail.primaryMuscle}
-              </span>
-              <div className="flex items-center flex-wrap gap-2 mt-1">
-                {exercise.orderCode && <span className="wk-pill shrink-0">{exercise.orderCode}</span>}
-                <h2 className="wk-h1">{formatSentenceCase(detail.title)}</h2>
-              </div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center flex-wrap gap-2 min-w-0">
+              {exercise.orderCode && <span className="wk-pill shrink-0">{exercise.orderCode}</span>}
+              <h2 className="wk-h1">{formatSentenceCase(detail.title)}</h2>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onClose();
-              }}
-              aria-label={`Close details for ${exercise.name}`}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-              style={{
-                background: 'var(--wk-raised)',
-                borderColor: 'var(--color-border-strong)',
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              <X className="w-5 h-5 stroke-[2]" aria-hidden="true" />
-            </button>
+            <HeaderActionButton icon={X} label={`Close details for ${exercise.name}`} onClick={onClose} />
           </div>
 
           <div
@@ -453,6 +458,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </section>
               )}
 
+              <span className="wk-caption block" style={{ color: 'var(--color-text-secondary)' }}>
+                {detail.equipmentLabel} · {detail.primaryMuscle}
+              </span>
+
               {/* Primary Focus Card: Today's Target (in workout) OR Performance Snapshot (outside workout) */}
               <section aria-label="Exercise overview and target" className="wk-raised flex flex-col gap-3">
                 {hasActiveTarget ? (
@@ -469,7 +478,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     )}
                   </div>
                 ) : (
-                  headlineFigures('')
+                  headlineFigures()
                 )}
 
                 {detail.loadExplanation && (
@@ -769,93 +778,92 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               aria-labelledby={`${uid}-tab-history`}
               className="flex flex-col gap-4"
             >
-              {headlineFigures('wk-raised')}
+              {headlineFigures()}
 
+              {/* A clean sparkline of the estimated max: run a finger along it to read any session. */}
               <TrendChart
+                variant="minimal"
+                scrub
                 points={trendSpec.points}
                 format={trendSpec.format}
                 positiveProgress={trendSpec.positiveProgress}
-                bridgeBands={
-                  !isTimed
-                    ? buildExerciseBridgeBands(exercise.exerciseId, workouts, exerciseCatalog ?? [])
-                    : undefined
-                }
-                height={200}
+                height={300}
                 label={trendSpec.label}
                 emptyTitle={trendSpec.emptyTitle}
                 emptyMessage={trendSpec.emptyMessage}
               />
 
-              <section aria-label="History and performance" className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="wk-label">History &amp; performance</h3>
-                  {onOpenNotesHistory && detail.loggedSessions.some((s) => Boolean(s.athleteNote)) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onClose();
-                        onOpenNotesHistory();
-                      }}
-                      className="wk-caption min-h-[44px] inline-flex items-center underline decoration-dotted underline-offset-2"
-                      style={{ color: 'var(--color-text-secondary)' }}
-                    >
-                      All exercise notes
-                    </button>
-                  )}
-                </div>
+              {onOpenNotesHistory && detail.loggedSessions.some((s) => Boolean(s.athleteNote)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onClose();
+                    onOpenNotesHistory();
+                  }}
+                  className="wk-caption self-end min-h-[44px] inline-flex items-center underline decoration-dotted underline-offset-2"
+                  style={{ color: 'var(--color-text-secondary)' }}
+                >
+                  All exercise notes
+                </button>
+              )}
 
-                {detail.loggedSessions.length === 0 ? (
-                  <p className="wk-body">
-                    No completed sessions logged for {formatSentenceCase(exercise.name)} yet. Finished working sets will appear here.
-                  </p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {detail.loggedSessions.slice(0, 8).map((entry) => (
-                      <li
-                        key={entry.workoutId}
-                        className="wk-raised flex flex-col gap-2"
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="wk-subhead">{formatSessionDate(entry.date)}</span>
-                          {entry.bestE1rmKg > 0 && (
-                            <span className="wk-caption tabular-nums">
-                              {isTimed
-                                ? `${Math.round(entry.bestE1rmKg)}s top`
-                                : `${units.formatPrecise(entry.bestE1rmKg)} estimated max`}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {entry.sets.map((st, idx) => (
-                            <span
-                              key={idx}
-                              className="wk-pill tabular-nums"
-                              style={{ color: 'var(--color-text-primary)' }}
-                            >
-                              {st.durationSeconds && st.durationSeconds > 0
-                                ? st.weightKg > 0
-                                  ? `${units.format(st.weightKg)} × ${st.durationSeconds}s`
-                                  : `${st.durationSeconds}s`
-                                : st.perSide && st.repsLeft !== undefined && st.repsRight !== undefined
-                                ? `${st.weightKg > 0 ? `${units.format(st.weightKg)} × ` : ''}${st.repsLeft}/${st.repsRight}`
-                                : st.weightKg > 0
-                                ? `${units.format(st.weightKg)} × ${st.reps}`
-                                : `${st.reps} reps`}
-                              {st.rir !== undefined ? ` @${st.rir}R` : ''}
-                            </span>
-                          ))}
-                        </div>
-                        {entry.athleteNote && (
-                          <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
-                            &ldquo;{entry.athleteNote}&rdquo;
-                          </p>
+              {detail.loggedSessions.length === 0 ? (
+                <p className="wk-body">
+                  No completed sessions logged for {formatSentenceCase(exercise.name)} yet. Finished working sets will appear here.
+                </p>
+              ) : (
+                <div className="flex flex-col">
+                  {detail.loggedSessions.slice(0, 8).map((entry) => (
+                    <section
+                      key={entry.workoutId}
+                      aria-label={`${formatSessionDate(entry.date)} session`}
+                      className="border-t py-4 flex flex-col gap-2"
+                      style={{ borderColor: 'var(--color-border-subtle)' }}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h3 className="wk-subhead">{formatSessionDate(entry.date)}</h3>
+                        {entry.bestE1rmKg > 0 && (
+                          <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
+                            {isTimed
+                              ? `${Math.round(entry.bestE1rmKg)}s top`
+                              : `${units.formatPrecise(entry.bestE1rmKg)} est. max`}
+                          </span>
                         )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                      </div>
+                      {/* One row per set, in the same columns as the workout logger: set, load × reps, reps in the tank. */}
+                      <ol className="flex flex-col">
+                        {entry.sets.map((st, idx) => (
+                          <li
+                            key={idx}
+                            className="grid items-baseline gap-3 py-1 tabular-nums"
+                            style={{ gridTemplateColumns: '24px minmax(0, 1fr) auto' }}
+                          >
+                            <span className="wk-caption" style={{ color: 'var(--color-text-muted)' }}>
+                              {idx + 1}
+                            </span>
+                            <span className="wk-body" style={{ color: 'var(--color-text-primary)', maxWidth: 'none' }}>
+                              {setLoad(st)}
+                            </span>
+                            <span
+                              className="wk-caption text-right"
+                              style={{ color: 'var(--color-text-muted)' }}
+                              title={st.rir !== undefined ? `${st.rir} reps in the tank` : undefined}
+                            >
+                              {st.rir !== undefined ? `@${st.rir}R` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      {entry.athleteNote && (
+                        <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
+                          &ldquo;{entry.athleteNote}&rdquo;
+                        </p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

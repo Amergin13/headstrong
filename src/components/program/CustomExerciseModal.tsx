@@ -7,6 +7,7 @@ import {
 } from '../../engine/types';
 import { X, Check, Trash2 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
+import { HeaderActionButton } from '../common/Header';
 
 interface CustomExerciseModalProps {
   existingExercise?: ExerciseDefinition;
@@ -105,19 +106,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
       <div className="wk-card w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto space-y-5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="wk-h1">{isEditing ? 'Edit custom exercise' : 'Add custom exercise'}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close custom exercise modal"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--wk-raised)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-4 h-4 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close custom exercise modal" onClick={onClose} />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

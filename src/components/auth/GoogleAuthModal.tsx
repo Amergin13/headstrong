@@ -20,6 +20,7 @@ import {
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { ProfileSettingsSections } from './ProfileSettingsSections';
+import { HeaderActionButton } from '../common/Header';
 
 interface GoogleAuthModalProps {
   currentUser: AuthUser | null;
@@ -152,22 +153,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
           <h1 id="auth-modal-title" className="wk-page-title">
             Profile
           </h1>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-            style={{
-              background: 'var(--wk-card)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-            aria-label="Close profile"
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close profile" onClick={() => onClose()} />
         </header>
 
         <div className="flex flex-col mt-5 gap-3">

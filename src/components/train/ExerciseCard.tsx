@@ -248,8 +248,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   return (
     <section aria-label={exercise.name} className="wk-card">
       {/* Title & 3-dot exercise options menu (details, swap, notes) */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center min-w-0 flex-wrap gap-2 pt-1">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center min-w-0 flex-wrap gap-2">
           {chip && <span className="wk-pill shrink-0">{chip}</span>}
           <h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>
         </div>

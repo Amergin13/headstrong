@@ -386,8 +386,8 @@ export const OverviewCard: React.FC<{
   children?: React.ReactNode;
 }> = ({ title, opens, onOpen, children }) => (
   <section aria-label={title} className="wk-card w-full text-left">
-    <div className="flex items-start justify-between gap-3">
-      <h2 className="wk-title pt-1">
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="wk-title">
         {title}
       </h2>
       <CardDrillInButton
@@ -407,6 +407,8 @@ interface StatFigure {
 
 interface Stat extends StatFigure {
   label: string;
+  /** The figure that keys a chart beside it: drawn in the accent colour. */
+  accent?: boolean;
   /** A second figure a tap turns the first over to, with what each side says aloud. */
   flip?: StatFigure & { frontSpoken: string; backSpoken: string };
 }
@@ -423,10 +425,15 @@ const statValue = (figure: StatFigure) => (
 export const StatRow: React.FC<{
   stats: Stat[];
   sentenceLabels?: boolean;
-}> = ({ stats, sentenceLabels = false }) => {
+  /** Without the usual space above, when the row sits in a container that spaces its own children. */
+  flush?: boolean;
+}> = ({ stats, sentenceLabels = false, flush = false }) => {
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   return (
-    <dl className="grid grid-cols-3 gap-3 mt-4">
+    <dl
+      className={`grid gap-3 ${flush ? '' : 'mt-4'}`}
+      style={{ gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, stats.length))}, minmax(0, 1fr))` }}
+    >
       {stats.map((s) => (
         <div key={s.label} className="relative min-w-0 flex flex-col">
           <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
@@ -459,7 +466,12 @@ export const StatRow: React.FC<{
             </dd>
           ) : (
             <>
-              <dd className={`${statValueClass(s.value)} mt-auto pt-1`}>{statValue(s)}</dd>
+              <dd
+                className={`${statValueClass(s.value)} mt-auto pt-1`}
+                style={s.accent ? { color: 'var(--color-accent-primary)' } : undefined}
+              >
+                {statValue(s)}
+              </dd>
               {s.note && <dd className="wk-caption mt-1">{s.note}</dd>}
             </>
           )}

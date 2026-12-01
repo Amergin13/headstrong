@@ -28,6 +28,7 @@ import { useUnits } from '../../utils/unitsContext';
 import { WeightUnit } from '../../utils/units';
 import { isWorkingSet } from '../../engine/sets';
 import { trainingLocationLabel } from '../../engine/contentStrategy';
+import { HeaderActionButton } from '../common/Header';
 
 export type ExerciseSwapScope = 'today' | 'permanent';
 
@@ -338,22 +339,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            aria-label="Close swap exercise dialog"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-            style={{
-              background: 'var(--wk-raised)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-4 h-4 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close swap exercise dialog" onClick={() => onClose()} />
         </div>
 
         {/* Currently Selected Exercise */}

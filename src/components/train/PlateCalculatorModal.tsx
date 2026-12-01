@@ -10,6 +10,7 @@ import {
 import { triggerHaptic } from '../../utils/haptics';
 import { LB_PER_KG } from '../../utils/units';
 import { useUnits } from '../../utils/unitsContext';
+import { HeaderActionButton } from '../common/Header';
 
 interface PlateCalculatorModalProps {
   initialWeightKg: number;
@@ -102,18 +103,7 @@ export const PlateCalculatorModal: React.FC<PlateCalculatorModalProps> = ({
               <p className="wk-caption">{effectiveLocation === 'home' ? 'Home' : 'Gym'} plate inventory · Max {maxLoadableTotal} {unit}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            aria-label="Close plate calculator"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-colors border border-[var(--color-border-strong)] shrink-0"
-            style={{ background: 'var(--wk-raised)', color: 'var(--color-text-secondary)' }}
-          >
-            <X className="w-4 h-4 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close plate calculator" onClick={() => onClose()} />
         </div>
 
         {/* Target Weight & Bar Weight Selector */}

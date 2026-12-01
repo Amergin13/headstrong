@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ACTIVITY_LABELS, ActivityType, MIN_ACTIVE_MINUTES } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
+import { HeaderActionButton } from '../common/Header';
 
 const TYPES: ActivityType[] = ['walk', 'run', 'cycle', 'swim', 'class', 'sport', 'row', 'elliptical', 'hike', 'strength', 'other'];
 const MINUTES = [20, 30, 45, 60];
@@ -47,19 +48,7 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
               {MIN_ACTIVE_MINUTES} minutes or more counts as an active day.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center shrink-0"
-            style={{
-              background: 'var(--wk-raised)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close" onClick={onClose} />
         </div>
 
         <fieldset className="mt-5">

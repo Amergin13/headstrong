@@ -10,6 +10,7 @@ import {
   RestNotificationStatus,
   setRestChimeMuted,
 } from '../../services/restAlerts';
+import { HeaderActionButton } from './Header';
 
 export type { RestTimerContext };
 
@@ -218,18 +219,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onDismiss();
-              }}
-              aria-label="Close rest timer"
-              className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-[var(--color-border-strong)] transition-colors"
-              style={{ background: 'var(--wk-raised)', color: 'var(--color-text-secondary)' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <HeaderActionButton icon={X} label="Close rest timer" onClick={() => onDismiss()} />
           </div>
         </div>
 

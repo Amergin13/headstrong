@@ -38,6 +38,9 @@ interface TrendChartProps {
   emptyMessage?: string;
   /** Visual density mode: 'default' shows axes, gridlines, node labels, and date footer; 'minimal' shows only the trend line, gradient fill, and endpoint dot. */
   variant?: 'default' | 'minimal';
+  /** Minimal only: a sparkline you can run a finger or pointer along. A dashed line and the readout
+   * under it follow, with the start date on the left. Always drawn in the accent colour. */
+  scrub?: boolean;
 }
 
 const W = 1000;
@@ -129,8 +132,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   emptyTitle = 'No data yet',
   emptyMessage = 'Log this exercise to set your starting point.',
   variant = 'default',
+  scrub = false,
 }) => {
   const isMinimal = variant === 'minimal';
+  const scrubbing = scrub && isMinimal && points.length > 1;
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const lineGradientId = useId();
   const areaGradientId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -266,10 +273,23 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       : [];
 
   const last = main[main.length - 1];
+  const focusIndex = scrubbing && activeIndex !== null && main[activeIndex] ? activeIndex : main.length - 1;
+  const focus = main[focusIndex];
+  const scrubTo = (clientX: number) => {
+    const el = plotRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const x = Math.max(0, Math.min(W, ((clientX - rect.left) / Math.max(1, rect.width)) * W));
+    let nearest = 0;
+    main.forEach((pt, i) => {
+      if (Math.abs(pt.x - x) < Math.abs(main[nearest].x - x)) nearest = i;
+    });
+    setActiveIndex(nearest);
+  };
   const isPositiveTrend =
     positiveProgress ??
     (tone === 'strength' && main.length >= 2 && main[main.length - 1].raw > main[0].raw);
-  const accentColor = isPositiveTrend
+  const accentColor = isPositiveTrend || scrubbing
     ? 'var(--color-accent-primary)'
     : tone === 'biometric'
     ? 'var(--color-data-telemetry)'
@@ -392,7 +412,21 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           </div>
         )}
 
-        <div className="relative w-full" style={{ height: plotHeight }}>
+        <div
+          ref={plotRef}
+          className={`relative w-full${scrubbing ? ' select-none' : ''}`}
+          style={{ height: plotHeight, ...(scrubbing ? { touchAction: 'pan-y' } : {}) }}
+          {...(scrubbing
+            ? {
+                onPointerDown: (e: React.PointerEvent) => scrubTo(e.clientX),
+                onPointerMove: (e: React.PointerEvent) => {
+                  if (e.buttons > 0 || e.pointerType === 'mouse') scrubTo(e.clientX);
+                },
+                onPointerLeave: () => setActiveIndex(null),
+                onPointerCancel: () => setActiveIndex(null),
+              }
+            : {})}
+        >
           {!isMinimal && (
             <svg
               viewBox={`0 0 ${W} ${H}`}
@@ -489,6 +523,19 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 vectorEffect="non-scaling-stroke"
               />
             )}
+            {scrubbing && activeIndex !== null && (
+              <line
+                x1={focus.x}
+                x2={focus.x}
+                y1={0}
+                y2={H}
+                stroke="var(--color-text-muted)"
+                strokeOpacity={0.7}
+                strokeWidth={1.5}
+                strokeDasharray="3 5"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
             <path
               d={path(main)}
               fill="none"
@@ -559,9 +606,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               style={{
                 width: isMinimal ? 10 : 12,
                 height: isMinimal ? 10 : 12,
-                left: `calc(${(last.x / W) * 100}% - ${isMinimal ? 5 : 6}px)`,
-                top: `calc(${(last.y / H) * 100}% - ${isMinimal ? 5 : 6}px)`,
-                background: isMinimal ? accentColor : 'var(--color-text-primary)',
+                left: `calc(${(focus.x / W) * 100}% - ${isMinimal ? 5 : 6}px)`,
+                top: `calc(${(focus.y / H) * 100}% - ${isMinimal ? 5 : 6}px)`,
+                background: isMinimal && !scrubbing ? accentColor : 'var(--color-text-primary)',
                 boxShadow: '0 0 0 3px rgb(var(--color-bg-canvas-rgb) / 0.8)',
               }}
               aria-hidden="true"
@@ -582,6 +629,16 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             </span>
           )}
         </div>
+
+        {/* Sparkline footer: where it starts, and the point being read (the latest until scrubbed). */}
+        {scrubbing && (
+          <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
+            <span>{dayMonth(points[0].date, points)}</span>
+            <span>
+              {dayMonth(points[focusIndex].date, points)} · {points[focusIndex].detailLabel ?? format(points[focusIndex].value)}
+            </span>
+          </div>
+        )}
 
         {/* X-axis footer aligned with the plot column (default full mode only) */}
         {!isMinimal && <div aria-hidden="true" />}
