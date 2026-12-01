@@ -124,6 +124,12 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     ],
   };
 
+  /** The same weigh-ins with a body fat reading, for the composition card. */
+  const compositionBiometrics: BiometricLog[] = biometrics.map((b, i) => ({
+    ...b,
+    bodyFatPct: Number((18.4 - i * 0.04).toFixed(1)),
+  }));
+
   const latestBio = biometrics[biometrics.length - 1];
   const bodyweightKg = getLatestBodyweightEma(biometrics) || 81.5;
 
@@ -525,6 +531,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   };
 
   return {
+    compositionBiometrics,
     today,
     profile,
     onboardingNewProfile,

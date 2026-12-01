@@ -2078,10 +2078,7 @@ export const DesignSystemContent: React.FC<{
                 source="src/components/analytics/CompositionCard.tsx"
               />
               <CompositionCard
-                biometrics={fixtures.biometrics.map((b, i) => ({
-                  ...b,
-                  bodyFatPct: Number((18.4 - i * 0.04).toFixed(1)),
-                }))}
+                biometrics={fixtures.compositionBiometrics}
                 goalPhase={fixtures.profile.goalPhase}
                 onOpenLog={() => undefined}
               />
