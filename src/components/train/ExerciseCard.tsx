@@ -62,6 +62,8 @@ interface ExerciseCardProps {
   showChart?: boolean;
   /** Progressive disclosure: whether to show the per-set RIR column (default: true). */
   showRir?: boolean;
+  /** Writes the progress line out when the last working set is ticked (the website's card). */
+  writeProgressLine?: boolean;
 }
 
 export const ExerciseCard: React.FC<ExerciseCardProps> = ({
@@ -92,6 +94,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   showSummary = true,
   showChart = true,
   showRir = true,
+  writeProgressLine = false,
 }) => {
   const units = useUnits();
   const [detailOpen, setDetailOpen] = useState(false);
@@ -266,6 +269,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             <CoachSummaryText
               text={isExerciseComplete(exercise.sets) ? insight.lines[0] : note ?? insight.summary}
               splitBy="lines"
+              writeFirstLine={writeProgressLine && isExerciseComplete(exercise.sets)}
             />
           )}
           {showChart && (

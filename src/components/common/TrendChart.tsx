@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { localDateOffset, parseLocalDate } from '../../utils/date';
+import { useBeforePaint } from '../../utils/motion';
 import type { ChartTone, ChartTypicalRange } from '../../services/progressSeries';
 
 
@@ -138,7 +139,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const prevSigRef = useRef(signature);
   const [animVersion, setAnimVersion] = useState(0);
 
-  useEffect(() => {
+  // Before paint, so new data is never seen drawn in full a frame before it redraws.
+  useBeforePaint(() => {
     if (prevSigRef.current !== signature) {
       prevSigRef.current = signature;
       if (points.length > 0) {

@@ -93,6 +93,7 @@ const Workout: React.FC = () => {
           fixtures.profile.goalPhase
         )}
         showRir={false}
+        writeProgressLine
         onUpdateSet={(setId, updated) =>
           setExercise((prev) => ({ ...prev, sets: prev.sets.map((s) => (s.id === setId ? { ...s, ...updated } : s)) }))
         }
