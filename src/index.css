@@ -676,9 +676,13 @@ a:focus-visible {
   animation: wk-fade-in 450ms ease-out both;
 }
 
-/* The caret at the end of a line being written; a shadow, so it never moves the words. */
-.wk-writing {
-  box-shadow: 2px 0 0 var(--color-accent-primary);
+/* The caret at the end of a line being written; out of flow, so it never moves the words. */
+.wk-writing::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 1.2em;
+  background: var(--color-accent-primary);
 }
 
 /* A line that is no longer needed fades, then its space folds away, so everything below glides up
