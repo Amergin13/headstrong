@@ -685,11 +685,13 @@ a:focus-visible {
  * instead of jumping. Coming back, the space opens first and the words fade in. */
 .wk-fold {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition: grid-template-rows 600ms cubic-bezier(0.4, 0, 0.2, 1),
     margin-top 600ms cubic-bezier(0.4, 0, 0.2, 1), opacity 320ms ease-out 200ms;
 }
 .wk-fold > * {
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
@@ -731,10 +733,12 @@ a:focus-visible {
 }
 .wk-chat-unfold {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   animation: wk-chat-unfold 520ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
 }
 .wk-chat-unfold > * {
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
