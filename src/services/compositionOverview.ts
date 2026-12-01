@@ -1,5 +1,5 @@
 /**
- * Overlaid body composition time-series and AI insight builder for the optional
+ * Body composition time-series and AI insight builder for the optional
  * `composition` Progress widget.
  *
  * Formulas match `buildCompositionCharts` and `buildBodyCompositionKnowledgeGraph`:
@@ -62,7 +62,7 @@ export interface CompositionInsightSummary {
 }
 
 export const COMPOSITION_SYSTEM_PROMPT =
-  'You write a concise 2-line body composition insight for a strength training app card showing overlaid Weight, Body fat %, and Lean body mass over time. ' +
+  'You write a concise 2-line body composition insight for a strength training app card showing Weight, Body fat %, and Lean body mass over time. ' +
   'Use only the facts given. Line 1: state how weight, lean mass, and body fat shifted in concrete figures (kg/lb/% points). ' +
   'Line 2: give the answer — what those figures, with the waist and lift trends when listed, mean for the athlete’s goal. ' +
   'Never ask the athlete to check, compare, watch, monitor or read anything; you have already looked. ' +
