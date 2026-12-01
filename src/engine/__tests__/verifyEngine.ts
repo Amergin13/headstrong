@@ -9014,7 +9014,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         overviewCardsSrc.includes('wk-meta-title text-center mt-3') &&
         overviewCardsSrc.includes('sentenceLabels') &&
         overviewCardsSrc.includes('<h1 className="wk-nav-title">') &&
-        analyticsTabSrc.includes('sentenceLabels') &&
+        // The Trophy lifts moved into StrengthOverviewCard, which the Progress overview renders.
+        /StrengthOverviewCard: React\.FC[\s\S]*?<StatRow\s+sentenceLabels/.test(overviewCardsSrc) &&
+        analyticsTabSrc.includes('<StrengthOverviewCard') &&
         Boolean(cardArchComp && cardArchComp.logic.rules.length >= 4),
       `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, goal rings & Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
     );

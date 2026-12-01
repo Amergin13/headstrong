@@ -1,122 +1,264 @@
 import './isolate';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import '../index.css';
 import { CompositionCard } from '../components/analytics/CompositionCard';
-import { StrengthLevelsCard } from '../components/analytics/StrengthLevelsCard';
+import { StrengthOverviewCard } from '../components/analytics/ProgressOverviewCards';
 import { AICoachChatModal } from '../components/assistant/AICoachChatModal';
-import { ImportProgramModal } from '../components/program/ImportProgramModal';
 import { ExerciseCard } from '../components/train/ExerciseCard';
+import { ExerciseDetailModal } from '../components/train/ExerciseDetailModal';
 import { buildShowcaseFixtures } from '../designSystem/showcaseFixtures';
 import { MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
-import { setWeightKg } from '../engine/sets';
-import { ReadinessState } from '../engine/types';
+import { isWorkingSet } from '../engine/sets';
+import { ExerciseSession, ReadinessState } from '../engine/types';
+import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../services/exerciseInsight';
+import { buildStrengthSummary, trophyCase } from '../services/progressOverview';
 import { localDateOffset } from '../utils/date';
-import { getPreviousWorkingSets } from '../services/exerciseInsight';
 import { UnitsProvider } from '../utils/unitsContext';
 
 /**
  * Marketing embeds: embed.html?card=<name> shows one real app card for the website to frame, so
  * the site can't drift from the app. Compose existing components only; never restyle or rewrite
- * a card here. Data is the design system's sample athlete and is labelled "Example data".
+ * a card here. Data is the design system's sample athlete.
  */
 
 const fixtures = buildShowcaseFixtures('kg');
 const nothing = () => undefined;
+const formatWeight = (kg: number) => fixtures.fmt.weightPrecise?.(kg) ?? fixtures.fmt.weight(kg);
 
+/** Today's exercise with nothing ticked yet, one step up from last time so finishing it moves the trend. */
+function freshExercise(): ExerciseSession {
+  const planned = fixtures.squatExercise;
+  const last = getPreviousWorkingSets(planned.exerciseId, fixtures.workouts)[0];
+  return {
+    ...planned,
+    sets: planned.sets.map((s) => ({
+      ...s,
+      completed: false,
+      completedAt: undefined,
+      actualWeightKg: undefined,
+      actualReps: undefined,
+      actualRir: undefined,
+      ...(last && isWorkingSet(s) ? { targetWeightKg: last.weightKg + 2.5, targetReps: last.reps } : {}),
+    })),
+  };
+}
+
+/** The Workout tab's exercise card where the only thing a visitor can do is tick sets. */
 const Workout: React.FC = () => {
-  const [exercise, setExercise] = useState(fixtures.squatExercise);
+  const [exercise, setExercise] = useState(freshExercise);
+  const ref = useRef<HTMLDivElement>(null);
   const def = fixtures.exerciseCatalog.find((d) => d.id === exercise.exerciseId);
+  const muscleLabel = def ? MUSCLE_FRIENDLY_NAMES[def.primaryMuscle] : undefined;
+  const history = workoutsForExerciseCard(fixtures.workouts, fixtures.activeWorkout, exercise);
+
+  // Every other control keeps its look but takes no clicks, typing or focus.
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const lock = () =>
+      root
+        .querySelectorAll('button:not([data-set-done]), input, textarea, select, a')
+        .forEach((el) => el.setAttribute('inert', ''));
+    lock();
+    const observer = new MutationObserver(lock);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <ExerciseCard
-      exerciseIndex={1}
-      totalExercises={fixtures.activeWorkout.exercises.length}
-      exercise={exercise}
-      exerciseDef={def}
-      workouts={fixtures.workouts}
-      prescription={fixtures.prescription}
-      quest={fixtures.quest}
-      readinessState={'Normal' as ReadinessState}
-      muscleLabel={def ? MUSCLE_FRIENDLY_NAMES[def.primaryMuscle] : undefined}
-      previousSets={getPreviousWorkingSets(exercise.exerciseId, fixtures.workouts)}
-      insight={fixtures.squatInsight}
-      onUpdateSet={(setId, updated) =>
-        setExercise((prev) => ({ ...prev, sets: prev.sets.map((s) => (s.id === setId ? { ...s, ...updated } : s)) }))
-      }
-      onCompleteSet={(setId) =>
-        setExercise((prev) => ({
-          ...prev,
-          sets: prev.sets.map((s) =>
-            s.id === setId
-              ? {
-                  ...s,
-                  completed: !s.completed,
-                  actualWeightKg: setWeightKg(s),
-                  actualReps: s.actualReps ?? s.targetReps,
-                  actualRir: s.actualRir ?? s.targetRir,
-                }
-              : s
-          ),
-        }))
-      }
-      onAddSet={nothing}
-      onOpenDetail={nothing}
-      onOpenSwap={nothing}
-      onOpenPlateCalc={nothing}
+    <div ref={ref} className="embed-sets-only">
+      <ExerciseCard
+        exerciseIndex={1}
+        totalExercises={fixtures.activeWorkout.exercises.length}
+        exercise={exercise}
+        exerciseDef={def}
+        exerciseCatalog={fixtures.exerciseCatalog}
+        workouts={history}
+        prescription={fixtures.prescription}
+        quest={fixtures.quest}
+        readinessState={'Normal' as ReadinessState}
+        bodyweightKg={fixtures.bodyweightKg}
+        muscleLabel={muscleLabel}
+        previousSets={getPreviousWorkingSets(exercise.exerciseId, fixtures.workouts)}
+        insight={buildExerciseInsight(
+          exercise,
+          history,
+          'Normal' as ReadinessState,
+          fixtures.bodyweightKg,
+          12,
+          formatWeight,
+          fixtures.biometrics,
+          muscleLabel,
+          fixtures.profile.goalPhase
+        )}
+        showRir={false}
+        onUpdateSet={(setId, updated) =>
+          setExercise((prev) => ({ ...prev, sets: prev.sets.map((s) => (s.id === setId ? { ...s, ...updated } : s)) }))
+        }
+        // SetRow has already ticked the set through onUpdateSet; the rest timer belongs to the app.
+        onCompleteSet={nothing}
+        onAddSet={nothing}
+      />
+    </div>
+  );
+};
+
+const Strength: React.FC = () => {
+  const report = fixtures.movementReport;
+  const insight = buildStrengthSummary({
+    levels: report.levels,
+    personalBests: fixtures.personalBests,
+    balanceNote: report.imbalances[0]?.message,
+    formatWeight,
+  }).fallback;
+  return (
+    <StrengthOverviewCard
+      onOpen={nothing}
+      calibrating={false}
+      hasBodyweight
+      report={report}
+      trophies={trophyCase(fixtures.personalBests)}
+      insight={insight}
+      onAskCoach={nothing}
     />
   );
 };
 
-const Coach: React.FC = () => (
-  <AICoachChatModal
-    embedded
-    embeddedHeight="calc(100dvh - 48px)"
-    // Asked live, so the reply is the app's own offline coach, not written for the website.
-    initialPrompt="I only have 30 minutes today"
-    profile={fixtures.profile}
-    activeWorkout={fixtures.activeWorkout}
-    // Nothing from the last few days, so the coach opens on today's workout, not a recovery check.
-    workouts={fixtures.workouts.filter((w) => w.date <= localDateOffset(-4))}
-    biometrics={fixtures.biometrics}
-    exerciseCatalog={fixtures.exerciseCatalog}
-    bodyweightEmaKg={fixtures.bodyweightKg}
-    readinessState={'Primed' as ReadinessState}
-    weeklyVolume={fixtures.weeklyVolume}
-    activities={fixtures.activitiesRecent}
-    place={{ tab: 'train' }}
-    onClose={nothing}
-    onApplyAction={nothing}
-  />
-);
-
-const CARDS: Record<string, { render: () => React.ReactNode; sample: boolean }> = {
-  workout: { render: () => <Workout />, sample: true },
-  strength: { render: () => <StrengthLevelsCard report={fixtures.movementReport} />, sample: true },
-  body: {
-    render: () => (
-      <CompositionCard biometrics={fixtures.compositionBiometrics} goalPhase={fixtures.profile.goalPhase} />
-    ),
-    sample: true,
-  },
-  import: {
-    render: () => (
-      <ImportProgramModal initialMode="history" exerciseCatalog={fixtures.exerciseCatalog} onClose={nothing} />
-    ),
-    sample: false,
-  },
-  coach: { render: () => <Coach />, sample: true },
+/** The exercise's History view with two years of bench press behind it. */
+const History: React.FC = () => {
+  // Today's first exercise, the bench press, without its place in today's workout.
+  const [exercise] = useState(() => ({ ...freshExercise(), orderCode: undefined }));
+  const def = fixtures.exerciseCatalog.find((d) => d.id === exercise.exerciseId);
+  return (
+    <div className="embed-history">
+      <ExerciseDetailModal
+        initialTab="history"
+        exercise={exercise}
+        exerciseDef={def}
+        exerciseCatalog={fixtures.exerciseCatalog}
+        workouts={fixtures.benchHistory}
+        bodyweightKg={fixtures.bodyweightKg}
+        muscleLabel={def ? MUSCLE_FRIENDLY_NAMES[def.primaryMuscle] : undefined}
+        goalPhase={fixtures.profile.goalPhase}
+        readinessState={'Normal' as ReadinessState}
+        onClose={nothing}
+      />
+    </div>
+  );
 };
 
-const card = CARDS[new URLSearchParams(window.location.search).get('card') ?? ''];
+/** A common request, played once the coach is on screen: short on time, then taking up the offer. */
+const COACH_REQUEST = 'I only have 30 minutes today';
+const COACH_FOLLOW_UP = 'Yes, trim it';
+/** The end of the coach's offer; it shows once the first reply has been written out. */
+const COACH_OFFER = 'faster express session';
+const GREETING_PAUSE_MS = 1200;
+const READING_PAUSE_MS = 3500;
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+/**
+ * A demonstration of the coach, not a chat: the visitor watches one real exchange about the sample
+ * athlete, answered by the app's own tools and, where the app uses it, the cloud model.
+ */
+const Coach: React.FC = () => {
+  const [profile, setProfile] = useState(fixtures.profile);
+  const [activeWorkout, setActiveWorkout] = useState(fixtures.activeWorkout);
+  const [request, setRequest] = useState<string>();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Watch only: nothing in the card takes typing, clicks or focus.
+    el.setAttribute('inert', '');
+    const timers: number[] = [];
+    let replies: MutationObserver | undefined;
+    // Ask only when a visitor can see the card, so page loads alone never run the coach.
+    const onScreen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        onScreen.disconnect();
+        replies = new MutationObserver(() => {
+          if (!el.textContent?.includes(COACH_OFFER)) return;
+          replies?.disconnect();
+          timers.push(window.setTimeout(() => setRequest(COACH_FOLLOW_UP), READING_PAUSE_MS));
+        });
+        replies.observe(el, { childList: true, subtree: true, characterData: true });
+        timers.push(window.setTimeout(() => setRequest(COACH_REQUEST), GREETING_PAUSE_MS));
+      },
+      { threshold: 0.6 }
+    );
+    onScreen.observe(el);
+    return () => {
+      onScreen.disconnect();
+      replies?.disconnect();
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  return (
+    <div ref={ref}>
+      <AICoachChatModal
+        embedded
+        embeddedHeight={COACH_HEIGHT}
+        initialPrompt={request}
+        profile={profile}
+        activeWorkout={activeWorkout}
+        // Nothing from the last few days, so the coach opens on today's workout, not a recovery check.
+        workouts={fixtures.workouts.filter((w) => w.date <= localDateOffset(-4))}
+        biometrics={fixtures.biometrics}
+        exerciseCatalog={fixtures.exerciseCatalog}
+        bodyweightEmaKg={fixtures.bodyweightKg}
+        readinessState={'Primed' as ReadinessState}
+        weeklyVolume={fixtures.weeklyVolume}
+        activities={fixtures.activitiesRecent}
+        place={{ tab: 'train' }}
+        onClose={nothing}
+        onApplyAction={(nextProfile, nextWorkout) => {
+          if (nextProfile) setProfile((prev) => ({ ...prev, ...nextProfile }));
+          if (nextWorkout) setActiveWorkout(nextWorkout);
+        }}
+      />
+    </div>
+  );
+};
+
+const COACH_HEIGHT = 640;
+
+const CARDS: Record<string, () => React.ReactNode> = {
+  workout: () => <Workout />,
+  strength: () => <Strength />,
+  body: () => (
+    <CompositionCard biometrics={fixtures.compositionBiometrics} goalPhase={fixtures.profile.goalPhase} />
+  ),
+  history: () => <History />,
+  // The name the website used before the history view replaced the import card.
+  import: () => <History />,
+  coach: () => <Coach />,
+};
+
+const cardName = new URLSearchParams(window.location.search).get('card') ?? '';
+const card = CARDS[cardName];
+const root = document.getElementById('root')!;
+
+// Tell the website how tall the card is, so the frame fits it as it changes (and when it asks).
+// (The history view overlays the page, measures 0 here, and keeps the height the website gave it.)
+const reportHeight = () =>
+  window.parent.postMessage(
+    { type: 'treise-embed-height', card: cardName, height: Math.ceil(root.getBoundingClientRect().height) },
+    '*'
+  );
+new ResizeObserver(reportHeight).observe(root);
+window.addEventListener('message', (event) => {
+  if (event.data?.type === 'treise-embed-measure') reportHeight();
+});
+
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <UnitsProvider unit="kg">
       {card ? (
-        <main className="wk px-3 py-2">
-          {card.sample && <p className="wk-caption pb-2 text-center">Example data</p>}
-          {card.render()}
-        </main>
+        // flow-root keeps the card's margins inside the measured height.
+        <main className="wk flow-root">{card()}</main>
       ) : (
         <p className="wk-body p-4">Unknown card. Use one of: {Object.keys(CARDS).join(', ')}.</p>
       )}

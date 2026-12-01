@@ -1,6 +1,7 @@
 /**
  * Cuts the marketing embed (embed.html) off from everything real before any app code loads:
- * saved athlete data, the AI model, the API and telemetry. The embed only ever shows sample data.
+ * saved athlete data, on-device models, the API and telemetry. Only the coach card reaches the
+ * cloud model. The embed only ever holds sample data.
  * Must stay the first import of src/embed/main.tsx.
  */
 
@@ -24,16 +25,20 @@ for (const name of ['localStorage', 'sessionStorage'] as const) {
   Object.defineProperty(window, name, { configurable: true, value: memoryStorage() });
 }
 
-// No on-device model: every card shows the app's fact-based text.
+// No on-device model: every visitor gets the same text and the same cloud coach.
 for (const name of ['LanguageModel', 'ai'] as const) {
   Object.defineProperty(window, name, { configurable: true, value: undefined });
 }
 
-// No API calls (cloud coach, token proxies, telemetry).
+// No API calls (token proxies, telemetry), except the coach card's own replies from the model.
+const coachCard = new URLSearchParams(window.location.search).get('card') === 'coach';
 const realFetch = window.fetch.bind(window);
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-  if (url.pathname.startsWith('/api/')) return Promise.reject(new TypeError('The embed makes no API calls.'));
+  const coachReply = coachCard && url.origin === window.location.origin && url.pathname === '/api/coach/generate';
+  if (url.pathname.startsWith('/api/') && !coachReply) {
+    return Promise.reject(new TypeError('The embed does not call this API.'));
+  }
   return realFetch(input, init);
 };
 Object.defineProperty(navigator, 'sendBeacon', { configurable: true, value: () => false });

@@ -402,14 +402,15 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   useEffect(() => {
     const grew = messages.length > prevLenRef.current;
     prevLenRef.current = messages.length;
-    if (embedded && !grew) return;
+    // A static preview holds its place; one playing a request follows the reply as it is written.
+    if (embedded && !grew && !initialPrompt) return;
     if (autoScrollLockedRef.current) {
       scrollThreadToBottom('auto');
       setShowNewMsgPill(false);
     } else if (isProcessing || revealing !== null) {
       setShowNewMsgPill(true);
     }
-  }, [embedded, messages.length, streamingText, revealing?.visibleText, isProcessing, revealing, scrollThreadToBottom]);
+  }, [embedded, initialPrompt, messages.length, streamingText, revealing?.visibleText, isProcessing, revealing, scrollThreadToBottom]);
 
   // Progressive 60fps word-by-word reveal for arriving assistant replies.
   const startProgressiveReveal = useCallback(

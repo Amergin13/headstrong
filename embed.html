@@ -12,8 +12,37 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* See-through around the card, so it sits straight on the website. */
+      html,
+      body,
+      #root > .wk {
+        background: transparent !important;
+      }
+      html {
+        color-scheme: normal !important;
+      }
+      /* History view: the app's pop-up sheet, filling the frame without its dimmed backdrop. */
+      body > [role='dialog'] {
+        background: transparent !important;
+        backdrop-filter: none !important;
+        align-items: flex-start !important;
+        padding: 0 !important;
+      }
+      body > [role='dialog'] > .wk-card {
+        max-height: 100vh !important;
+      }
+      /* Workout card: only the set ticks answer. */
+      .embed-sets-only * {
+        pointer-events: none !important;
+      }
+      .embed-sets-only [data-set-done],
+      .embed-sets-only [data-set-done] * {
+        pointer-events: auto !important;
+      }
+    </style>
   </head>
-  <body class="bg-surface-canvas text-white antialiased overflow-x-hidden">
+  <body class="antialiased overflow-hidden">
     <div id="root"></div>
     <script type="module" src="/src/embed/main.tsx"></script>
   </body>

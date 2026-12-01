@@ -86,7 +86,7 @@ import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
 import { RecoveryScoreCard } from './RecoveryScoreCard';
 import { buildWeekStrip } from '../../services/sessionSchedule';
-import { buildExerciseInsight, getPreviousWorkingSets } from '../../services/exerciseInsight';
+import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
   acceptExerciseNote,
@@ -1902,17 +1902,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
           const exWorkingSets = ex.sets.filter((s) => isWorkingSet(s));
           const isBlockCompleted = exWorkingSets.length > 0 && exWorkingSets.every((s) => s.completed);
-          const liveInsightWorkouts = isBlockCompleted
-            ? [
-                ...workouts.filter((w) => w.id !== activeWorkout.id),
-                {
-                  ...activeWorkout,
-                  completed: true,
-                  completedAt: new Date().toISOString(),
-                  exercises: [ex],
-                },
-              ]
-            : workouts;
+          const liveInsightWorkouts = workoutsForExerciseCard(workouts, activeWorkout, ex);
 
           const lastAthleteNote = (() => {
             const ordered = workouts

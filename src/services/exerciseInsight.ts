@@ -563,6 +563,23 @@ function computeAnchorLiftProgress(
   };
 }
 
+/**
+ * The history an exercise card on the Workout tab reads: once every working set is ticked, today's
+ * work joins it, so the summary and trend line move straight away.
+ */
+export function workoutsForExerciseCard(
+  workouts: WorkoutSession[],
+  activeWorkout: WorkoutSession,
+  exercise: ExerciseSession
+): WorkoutSession[] {
+  const working = exercise.sets.filter((s) => isWorkingSet(s));
+  if (working.length === 0 || !working.every((s) => s.completed)) return workouts;
+  return [
+    ...workouts.filter((w) => w.id !== activeWorkout.id),
+    { ...activeWorkout, completed: true, completedAt: new Date().toISOString(), exercises: [exercise] },
+  ];
+}
+
 export function buildExerciseInsight(
   exercise: ExerciseSession,
   workouts: WorkoutSession[],

@@ -45,9 +45,12 @@ const PAD_TOP = 64;
 const PAD_BOTTOM = 28;
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const dayMonth = (date: string) => {
+/** dd/mm, with the year when the chart runs across more than one year. */
+const dayMonth = (date: string, points: { date: string }[]) => {
   const d = parseLocalDate(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const spansYears = points[0]?.date.slice(0, 4) !== points[points.length - 1]?.date.slice(0, 4);
+  return spansYears ? `${label}/${String(d.getFullYear()).slice(-2)}` : label;
 };
 
 const stripTrailingUnit = (formatted: string): string =>
@@ -584,7 +587,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         {!isMinimal && single && (
           <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
             <span>Starting point</span>
-            <span>{dayMonth(points[0].date)}</span>
+            <span>{dayMonth(points[0].date, points)}</span>
           </div>
         )}
 
@@ -619,9 +622,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
 
         {!isMinimal && !single && calendarDays.length <= 1 && (
           <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
-            <span>{dayMonth(points[0].date)}</span>
+            <span>{dayMonth(points[0].date, points)}</span>
             <span>
-              {dayMonth(points[points.length - 1].date)} · {points[points.length - 1].detailLabel ?? format(points[points.length - 1].value)}
+              {dayMonth(points[points.length - 1].date, points)} · {points[points.length - 1].detailLabel ?? format(points[points.length - 1].value)}
             </span>
           </div>
         )}
