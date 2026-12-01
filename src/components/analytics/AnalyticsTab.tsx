@@ -60,7 +60,7 @@ import { calculateEmaSeries, hasMeasuredBodyweight, latestBodyweightLog } from '
 import { triggerHaptic } from '../../utils/haptics';
 import '../../services/deviceModels';
 import { useUnits } from '../../utils/unitsContext';
-import { kgToUnit } from '../../utils/units';
+import { kgToUnit, formatLength } from '../../utils/units';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildPlanOverview } from '../../engine/muscleBuildingProgram';
 import { isPlanProgram, resolveActivePlan } from '../../engine/trainingPlans';
@@ -201,7 +201,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       // Exact values (not rounded to plate steps) so small body changes show.
       weight: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 10) / 10} ${units.unit}`,
       weightPrecise: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 100) / 100} ${units.unit}`,
-      length: (cm) => (units.unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${Math.round(cm * 10) / 10} cm`),
+      length: (cm) => formatLength(cm, units.unit),
     }),
     [units]
   );
@@ -1157,7 +1157,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             report={movementStandards}
             trophies={trophies}
             insight={strengthInsight}
-            onAskCoach={onOpenCoach ? () => onOpenCoach({ detail: 'standards' }) : undefined}
           />
         )}
 
@@ -1169,11 +1168,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             biometrics={biometrics}
             goalPhase={profile.goalPhase}
             onOpenLog={() => setDetail('weight')}
-            onAskCoach={
-              onOpenCoach
-                ? () => onOpenCoach({ detail: 'composition' })
-                : undefined
-            }
+            workouts={workouts}
           >
             <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
               <div className="flex items-center justify-between gap-2">

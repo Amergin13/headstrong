@@ -747,7 +747,7 @@ export function buildSummaryVoiceGuidelines(surface: AiSummarySurface): string {
     workout_summary: 'Surface: post-workout recap — earned, understated milestone tone with zero hype.',
     goals_summary: 'Surface: Progress goal card — concise standing plus one concrete next step.',
     strength_summary: 'Surface: Progress strength card — how the main lifts are moving, where each stands, and one concrete next lift or balance fix.',
-    composition_insight: 'Surface: body composition card — neutral, non-judgmental interpretation plus one clear focus.',
+    composition_insight: 'Surface: body composition card — neutral, non-judgmental interpretation that leads with the answer and never asks the athlete to go and check something.',
   };
   return (
     'Treise voice & context rules: warm, direct thought partner (never pushy or third-person); lead with what matters most; ' +

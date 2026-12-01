@@ -2080,6 +2080,7 @@ export const DesignSystemContent: React.FC<{
               <CompositionCard
                 biometrics={fixtures.compositionBiometrics}
                 goalPhase={fixtures.profile.goalPhase}
+                workouts={fixtures.workouts}
                 onOpenLog={() => undefined}
               />
 

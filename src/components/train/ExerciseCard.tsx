@@ -23,7 +23,7 @@ import { TrendChart } from '../common/TrendChart';
 import { localDateString } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { isUnilateralExercise } from '../../services/movementStandards';
-import { isWorkingSet } from '../../engine/sets';
+import { isExerciseComplete, isWorkingSet } from '../../engine/sets';
 
 interface ExerciseCardProps {
   exerciseIndex?: number;
@@ -261,9 +261,10 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       {/* 2-line dynamic summary (Line 1: Historical Trajectory Anchor, Line 2: Session Stimulus Directive) and minimal trend-line chart */}
       {insight && (showSummary || showChart) && (
         <div className="flex flex-col gap-3 mt-4">
+          {/* Once every working set is ticked, only the progress line stays: today's directive is done. */}
           {showSummary && (
             <CoachSummaryText
-              text={note ?? insight.summary}
+              text={isExerciseComplete(exercise.sets) ? insight.lines[0] : note ?? insight.summary}
               splitBy="lines"
             />
           )}

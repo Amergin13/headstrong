@@ -1,10 +1,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
-import { BiometricLog, GoalPhase } from '../../engine/types';
+import { BiometricLog, GoalPhase, WorkoutSession } from '../../engine/types';
 import { parseLocalDate } from '../../utils/date';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
-import { kgToUnit } from '../../utils/units';
+import { kgToUnit, formatLength } from '../../utils/units';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton } from '../common/Header';
 import { TimelineToggle } from './TimelineToggle';
@@ -125,7 +124,8 @@ interface CompositionCardProps {
   biometrics: BiometricLog[];
   goalPhase: GoalPhase;
   onOpenLog?: () => void;
-  onAskCoach?: () => void;
+  /** Completed workouts, so the insight can say what the lifts did over the same weeks. */
+  workouts?: WorkoutSession[];
   /** More of the composition story (e.g. waist and tape measurements), shown before the insight. */
   children?: React.ReactNode;
 }
@@ -136,7 +136,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
   biometrics,
   goalPhase,
   onOpenLog,
-  onAskCoach,
+  workouts,
   children,
 }) => {
   const units = useUnits();
@@ -153,8 +153,10 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
         timeline,
         formatWeight: (kg) => units.format(kg),
         formatPreciseWeight: (kg) => units.formatPrecise(kg),
+        formatLength: (cm) => formatLength(cm, units.unit),
+        workouts,
       }),
-    [biometrics, goalPhase, timeline, units]
+    [biometrics, goalPhase, timeline, units, workouts]
   );
 
   const summaryText = useCompositionSummaryText(overview.summary);
@@ -611,24 +613,6 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
 
       {/* Concise 2-line AI summary of body composition insight */}
       <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <span className="wk-label">{title} insight</span>
-          {onAskCoach && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onAskCoach();
-              }}
-              className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
-              style={{ color: 'var(--color-coach-accent)' }}
-              aria-label="Ask Treise about your body composition"
-            >
-              <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-              <span>Ask Treise</span>
-            </button>
-          )}
-        </div>
         <CoachSummaryText
           text={summaryText}
           splitBy="lines"

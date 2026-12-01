@@ -26,6 +26,12 @@ export function isDoneWorkingSet(s: SetShape): boolean {
   return Boolean(s.completed) && isWorkingSet(s);
 }
 
+/** Every working set is ticked: the exercise is finished for today (warm-ups don't count). */
+export function isExerciseComplete(sets: SetShape[]): boolean {
+  const working = sets.filter(isWorkingSet);
+  return working.length > 0 && working.every((s) => s.completed);
+}
+
 /** A working set marked done with at least one rep logged: the set every progress figure counts. */
 export function isLoggedWorkingSet(s: SetShape): boolean {
   return isDoneWorkingSet(s) && (s.actualReps ?? 0) > 0;

@@ -185,6 +185,11 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
       date: localDateOffset(-daysAgo, now),
       bodyweightKg: Number((84.8 - 3.4 * progress + 1.1 * Math.sin(progress * 8) + wobble).toFixed(1)),
       bodyFatPct: Number((21.6 - 5.2 * progress + 0.5 * Math.sin(progress * 13) + wobble * 0.4).toFixed(1)),
+      // A tape measurement about once a week, the waist coming in as the fat comes off, a little faster lately.
+      waistCm:
+        daysAgo % 8 === 0
+          ? Number((91.5 - 8 * progress - 1.8 * Math.max(0, 1 - daysAgo / 60) + wobble * 0.15).toFixed(1))
+          : undefined,
     };
   });
 

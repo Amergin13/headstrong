@@ -127,7 +127,7 @@ import {
   X,
 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
-import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../../engine/sets';
+import { isDoneWorkingSet, isExerciseComplete, isWorkingSet, setWeightKg } from '../../engine/sets';
 import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
 
 interface TrainTabProps {
@@ -1900,8 +1900,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             ex.name
           );
 
-          const exWorkingSets = ex.sets.filter((s) => isWorkingSet(s));
-          const isBlockCompleted = exWorkingSets.length > 0 && exWorkingSets.every((s) => s.completed);
+          const isBlockCompleted = isExerciseComplete(ex.sets);
           const liveInsightWorkouts = workoutsForExerciseCard(workouts, activeWorkout, ex);
 
           const lastAthleteNote = (() => {
