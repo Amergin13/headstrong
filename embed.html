@@ -32,12 +32,16 @@
       body > [role='dialog'] > .wk-card {
         max-height: 100vh !important;
       }
-      /* Workout card: only the set ticks answer. */
-      .embed-sets-only * {
+      /* Cards that answer in one way only: set ticks, and personal bests turning over. */
+      .embed-live-only *,
+      .embed-live-only .wk-flip::after {
         pointer-events: none !important;
       }
-      .embed-sets-only [data-set-done],
-      .embed-sets-only [data-set-done] * {
+      .embed-live-only [data-set-done],
+      .embed-live-only [data-set-done] *,
+      .embed-live-only [data-flip],
+      .embed-live-only [data-flip] *,
+      .embed-live-only [data-flip]::after {
         pointer-events: auto !important;
       }
     </style>

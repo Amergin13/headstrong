@@ -44,6 +44,23 @@ function freshExercise(): ExerciseSession {
   };
 }
 
+/** Every control but `live` keeps its look but takes no clicks, typing or focus (embed.html
+ * handles clicks; this handles typing and focus). */
+function useOnlyResponds(ref: React.RefObject<HTMLElement>, live: string) {
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const lock = () =>
+      root
+        .querySelectorAll(`button:not(${live}), input, textarea, select, a`)
+        .forEach((el) => el.setAttribute('inert', ''));
+    lock();
+    const observer = new MutationObserver(lock);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [ref, live]);
+}
+
 /** The Workout tab's exercise card where the only thing a visitor can do is tick sets. */
 const Workout: React.FC = () => {
   const [exercise, setExercise] = useState(freshExercise);
@@ -51,23 +68,10 @@ const Workout: React.FC = () => {
   const def = fixtures.exerciseCatalog.find((d) => d.id === exercise.exerciseId);
   const muscleLabel = def ? MUSCLE_FRIENDLY_NAMES[def.primaryMuscle] : undefined;
   const history = workoutsForExerciseCard(fixtures.workouts, fixtures.activeWorkout, exercise);
-
-  // Every other control keeps its look but takes no clicks, typing or focus.
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const lock = () =>
-      root
-        .querySelectorAll('button:not([data-set-done]), input, textarea, select, a')
-        .forEach((el) => el.setAttribute('inert', ''));
-    lock();
-    const observer = new MutationObserver(lock);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, []);
+  useOnlyResponds(ref, '[data-set-done]');
 
   return (
-    <div ref={ref} className="embed-sets-only">
+    <div ref={ref} className="embed-live-only">
       <ExerciseCard
         exerciseIndex={1}
         totalExercises={fixtures.activeWorkout.exercises.length}
@@ -113,15 +117,20 @@ const Strength: React.FC = () => {
     balanceNote: report.imbalances[0]?.message,
     formatWeight,
   }).fallback;
+  const ref = useRef<HTMLDivElement>(null);
+  useOnlyResponds(ref, '[data-flip]');
   return (
-    <StrengthOverviewCard
-      onOpen={nothing}
-      calibrating={false}
-      hasBodyweight
-      report={report}
-      trophies={trophyCase(fixtures.personalBests)}
-      insight={insight}
-    />
+    // The only thing a visitor can do here is turn a personal best over to its estimated max.
+    <div ref={ref} className="embed-live-only">
+      <StrengthOverviewCard
+        onOpen={nothing}
+        calibrating={false}
+        hasBodyweight
+        report={report}
+        trophies={trophyCase(fixtures.personalBests)}
+        insight={insight}
+      />
+    </div>
   );
 };
 
