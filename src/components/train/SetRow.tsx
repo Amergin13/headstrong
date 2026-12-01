@@ -363,6 +363,7 @@ export const SetRow: React.FC<SetRowProps> = ({
       <button
         type="button"
         onClick={handleToggleComplete}
+        data-set-done
         aria-label={set.completed ? `Mark ${label.toLowerCase()} not done` : `Complete ${label.toLowerCase()}`}
         title={set.completed ? `${label} logged` : `Log ${label.toLowerCase()}`}
         aria-pressed={set.completed}

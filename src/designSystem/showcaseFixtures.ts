@@ -54,6 +54,56 @@ import { localDateOffset, localDateString } from '../utils/date';
 import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
 import { isWorkingSet } from '../engine/sets';
 
+const BENCH_ID = 'ex-bench-press';
+
+/**
+ * Two years of bench press for the website's history view: one session a week working up from 52.5 kg
+ * by adding reps, then weight, joining the sample athlete's recent sessions.
+ */
+function buildBenchHistory(recent: WorkoutSession[], now: Date): WorkoutSession[] {
+  const benched = recent.filter((w) => w.exercises.some((e) => e.exerciseId === BENCH_ID));
+  if (benched.length === 0) return [];
+  const template = benched[0];
+  const exercise = template.exercises.find((e) => e.exerciseId === BENCH_ID)!;
+  const earliest = benched.map((w) => w.date).sort()[0];
+  const dates: string[] = [];
+  for (let daysAgo = 728; localDateOffset(-daysAgo, now) < earliest; daysAgo -= 7) {
+    dates.push(localDateOffset(-daysAgo, now));
+  }
+  const repsWithinStep = [7, 8, 8, 9, 9, 10, 10, 11];
+  const weightSteps = 11; // 52.5 kg to 77.5 kg
+  const older = dates.map((date, i): WorkoutSession => {
+    const step = Math.min(weightSteps - 1, Math.floor((i / dates.length) * weightSteps));
+    const stepStart = Math.ceil((step * dates.length) / weightSteps);
+    const weightKg = 52.5 + step * 2.5;
+    const reps = repsWithinStep[Math.min(repsWithinStep.length - 1, i - stepStart)];
+    return {
+      ...template,
+      id: `ds-bench-${date}`,
+      date,
+      completedAt: `${date}T18:45:00`,
+      exercises: [
+        {
+          ...exercise,
+          id: `ds-bench-ex-${date}`,
+          sets: [0, 1, 2].map((n) => ({
+            id: `ds-bench-${date}-${n}`,
+            setNumber: n + 1,
+            targetWeightKg: weightKg,
+            actualWeightKg: weightKg,
+            targetReps: reps,
+            actualReps: n === 2 ? reps - 1 : reps,
+            targetRir: 2,
+            actualRir: 2,
+            completed: true,
+          })),
+        },
+      ],
+    };
+  });
+  return [...older, ...benched];
+}
+
 export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   const now = new Date();
   const today = localDateString(now);
@@ -124,11 +174,21 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     ],
   };
 
-  /** The same weigh-ins with a body fat reading, for the composition card. */
-  const compositionBiometrics: BiometricLog[] = biometrics.map((b, i) => ({
-    ...b,
-    bodyFatPct: Number((18.4 - i * 0.04).toFixed(1)),
-  }));
+  /** Fourteen months of weigh-ins with body fat, so every time range on the composition card differs. */
+  const compositionDays = 425;
+  const compositionBiometrics: BiometricLog[] = Array.from({ length: Math.floor(compositionDays / 2) + 1 }, (_, i) => {
+    const daysAgo = compositionDays - 1 - i * 2;
+    const progress = 1 - daysAgo / compositionDays;
+    const wobble = Math.sin(i * 0.9) * 0.35 + Math.sin(i * 0.23) * 0.25;
+    return {
+      ...biometrics[biometrics.length - 1],
+      date: localDateOffset(-daysAgo, now),
+      bodyweightKg: Number((84.8 - 3.4 * progress + 1.1 * Math.sin(progress * 8) + wobble).toFixed(1)),
+      bodyFatPct: Number((21.6 - 5.2 * progress + 0.5 * Math.sin(progress * 13) + wobble * 0.4).toFixed(1)),
+    };
+  });
+
+  const benchHistory = buildBenchHistory(workouts, now);
 
   const latestBio = biometrics[biometrics.length - 1];
   const bodyweightKg = getLatestBodyweightEma(biometrics) || 81.5;
@@ -531,6 +591,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   };
 
   return {
+    benchHistory,
     compositionBiometrics,
     today,
     profile,

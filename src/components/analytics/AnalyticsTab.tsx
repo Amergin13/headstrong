@@ -48,7 +48,7 @@ import {
 import { weightPace } from '../../services/progressSeries';
 import { parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StandardsRadar, StatRow, useGoalSummaryText } from './ProgressOverviewCards';
+import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard } from './CompositionCard';
 import { GoalDetailScreen } from './GoalDetailScreen';
@@ -144,7 +144,6 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
 };
 
 /** A lift's name without its kit, for the three-across card: "Barbell Bench Press" → "Bench Press". */
-const shortLiftName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/^(Barbell|Dumbbell|DB|Cable|Machine)\s+/i, '').trim();
 
 const shortDate = (date: string) => {
   const d = parseLocalDate(date);
@@ -1151,62 +1150,15 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       >
         {/* One card per progress story. Strength: trend, level on each lift, personal bests, balance. */}
         {hasWidget('strength-standards') && (
-          <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={() => setDetail('standards')}>
-            {calibrating && (
-              <p className="wk-body mt-2 max-w-prose">
-                Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
-              </p>
-            )}
-            {/* Your level on each main lift as one shape; each lift's level is on the Strength screen. */}
-            {calibrating ? null : hasBodyweight && movementStandards.levels.some((l) => l.logged && l.source !== 'none') ? (
-              <div className="flex justify-center mt-3">
-                <StandardsRadar report={movementStandards} />
-              </div>
-            ) : (
-              <p className="wk-body mt-3 max-w-prose">
-                {hasBodyweight
-                  ? 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.'
-                  : 'Levels compare what you lift with your bodyweight. Log your weight to see them.'}
-              </p>
-            )}
-            {trophies.length > 0 && (
-              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <span className="wk-label">Personal bests</span>
-                <StatRow
-                  sentenceLabels
-                  stats={trophies.map((b) =>
-                    // Three across: the weight on one line and the reps under it, so the columns line up.
-                    b.isBodyweight
-                      ? { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: `${b.reps}`, unit: 'reps' }
-                      : { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: units.format(b.weightKg, false), unit: units.unit, note: `${b.reps} reps` }
-                  )}
-                />
-              </div>
-            )}
-            {!calibrating && (
-              <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="wk-label">Strength insight</span>
-                  {onOpenCoach && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onOpenCoach({ detail: 'standards' });
-                      }}
-                      className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
-                      style={{ color: 'var(--color-coach-accent)' }}
-                      aria-label="Ask Treise about your strength"
-                    >
-                      <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                      <span>Ask Treise</span>
-                    </button>
-                  )}
-                </div>
-                <CoachSummaryText text={strengthInsight} swapKey={strengthInsight} />
-              </div>
-            )}
-          </OverviewCard>
+          <StrengthOverviewCard
+            onOpen={() => setDetail('standards')}
+            calibrating={calibrating}
+            hasBodyweight={hasBodyweight}
+            report={movementStandards}
+            trophies={trophies}
+            insight={strengthInsight}
+            onAskCoach={onOpenCoach ? () => onOpenCoach({ detail: 'standards' }) : undefined}
+          />
         )}
 
         {/* Composition: weight, body fat and lean mass, with waist as the size story. */}

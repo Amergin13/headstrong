@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, Minus } from 'lucide-react';
+import { Check, ChevronLeft, Minus, Sparkles } from 'lucide-react';
 import { MovementStandardsReport, LIFT_SHORT_NAME } from '../../services/movementStandards';
 import {
   GoalRing,
   GoalsSummary,
+  PersonalBest,
   RingSegment,
   SingleGoalSummary,
   buildGoalCardSummaries,
@@ -16,6 +17,8 @@ import { ProgressPoint } from '../../services/progressSeries';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton } from '../common/Header';
 import { triggerHaptic } from '../../utils/haptics';
+import { formatSentenceCase } from '../../utils/typography';
+import { useUnits } from '../../utils/unitsContext';
 import { isOnDeviceModelReady } from '../../services/onDeviceModel';
 
 /**
@@ -31,6 +34,8 @@ function goalRingColour(ring: GoalRing): string {
 }
 
 const TRACK = 'var(--color-border-track)';
+
+const shortLiftName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/^(Barbell|Dumbbell|DB|Cable|Machine)\s+/i, '').trim();
 
 const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: number; colour: string; delay?: number }> = ({ segments, radius, width, colour, delay = 0 }) => {
   const length = 2 * Math.PI * radius;
@@ -530,6 +535,81 @@ export const StandardsRadar: React.FC<{
         );
       })}
     </svg>
+  );
+};
+
+/**
+ * Progress → Strength: the levels chart, personal bests and the strength insight. Shown on the
+ * Progress overview and framed by the website embed (src/embed/main.tsx).
+ */
+export const StrengthOverviewCard: React.FC<{
+  onOpen: () => void;
+  /** Week 1 of a plan: levels and the insight wait for logged weights. */
+  calibrating: boolean;
+  hasBodyweight: boolean;
+  report: MovementStandardsReport;
+  trophies: PersonalBest[];
+  insight: string;
+  onAskCoach?: () => void;
+}> = ({ onOpen, calibrating, hasBodyweight, report, trophies, insight, onAskCoach }) => {
+  const units = useUnits();
+  return (
+    <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={onOpen}>
+      {calibrating && (
+        <p className="wk-body mt-2 max-w-prose">
+          Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
+        </p>
+      )}
+      {/* Your level on each main lift as one shape; each lift's level is on the Strength screen. */}
+      {calibrating ? null : hasBodyweight && report.levels.some((l) => l.logged && l.source !== 'none') ? (
+        <div className="flex justify-center mt-3">
+          <StandardsRadar report={report} />
+        </div>
+      ) : (
+        <p className="wk-body mt-3 max-w-prose">
+          {hasBodyweight
+            ? 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.'
+            : 'Levels compare what you lift with your bodyweight. Log your weight to see them.'}
+        </p>
+      )}
+      {trophies.length > 0 && (
+        <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+          <span className="wk-label">Personal bests</span>
+          <StatRow
+            sentenceLabels
+            stats={trophies.map((b) =>
+              // Three across: the weight on one line and the reps under it, so the columns line up.
+              b.isBodyweight
+                ? { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: `${b.reps}`, unit: 'reps' }
+                : { label: formatSentenceCase(shortLiftName(b.exerciseName)), value: units.format(b.weightKg, false), unit: units.unit, note: `${b.reps} reps` }
+            )}
+          />
+        </div>
+      )}
+      {!calibrating && (
+        <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="wk-label">Strength insight</span>
+            {onAskCoach && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onAskCoach();
+                }}
+                className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
+                style={{ color: 'var(--color-coach-accent)' }}
+                aria-label="Ask Treise about your strength"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                <span>Ask Treise</span>
+              </button>
+            )}
+          </div>
+          <CoachSummaryText text={insight} swapKey={insight} />
+        </div>
+      )}
+    </OverviewCard>
   );
 };
 
