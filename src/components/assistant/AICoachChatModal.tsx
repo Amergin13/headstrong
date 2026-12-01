@@ -335,27 +335,28 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       followFrameRef.current = null;
       const el = threadRef.current;
       if (!el || !autoScrollLockedRef.current) return;
+      let arrived = true;
       if (!hasOpenedRef.current || prefersReducedMotion()) {
         hasOpenedRef.current = true;
         el.scrollTop = el.scrollHeight;
-        return;
+      } else {
+        const target = el.scrollHeight - el.clientHeight;
+        position ??= el.scrollTop;
+        const elapsed = Math.min(64, now - (last ?? now - 16));
+        last = now;
+        // Small steps keep the spring smooth when frames are slow; it eases off as well as in.
+        for (let left = elapsed / 1000; left > 0; left -= 0.008) {
+          const h = Math.min(left, 0.008);
+          velocity += (FOLLOW_SPRING * FOLLOW_SPRING * (target - position) - 2 * FOLLOW_SPRING * velocity) * h;
+          position += velocity * h;
+        }
+        arrived = Math.abs(target - position) < 0.5 && Math.abs(velocity) < 8;
+        if (arrived) {
+          position = target;
+          velocity = 0;
+        }
+        el.scrollTop = position;
       }
-      const target = el.scrollHeight - el.clientHeight;
-      position ??= el.scrollTop;
-      const elapsed = Math.min(64, now - (last ?? now - 16));
-      last = now;
-      // Small steps keep the spring smooth when frames are slow; it eases off as well as in.
-      for (let left = elapsed / 1000; left > 0; left -= 0.008) {
-        const h = Math.min(left, 0.008);
-        velocity += (FOLLOW_SPRING * FOLLOW_SPRING * (target - position) - 2 * FOLLOW_SPRING * velocity) * h;
-        position += velocity * h;
-      }
-      const arrived = Math.abs(target - position) < 0.5 && Math.abs(velocity) < 8;
-      if (arrived) {
-        position = target;
-        velocity = 0;
-      }
-      el.scrollTop = position;
       if (!arrived || now < followUntilRef.current) followFrameRef.current = requestAnimationFrame(step);
     };
     followFrameRef.current = requestAnimationFrame(step);
