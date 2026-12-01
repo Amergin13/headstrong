@@ -18,7 +18,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/embed\.html/],
       },
       includeAssets: [
         'favicon.ico',
@@ -125,6 +125,11 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {
+      // embed.html: single app cards framed by the marketing website (src/embed/main.tsx).
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        embed: path.resolve(__dirname, 'embed.html'),
+      },
       output: {
         // Path-based so CommonJS packages (react, react-dom) and static data catalogs land in dedicated chunks.
         manualChunks(id) {

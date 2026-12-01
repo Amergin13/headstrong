@@ -6,7 +6,7 @@ These rules apply to every tool that edits this repo (Claude, Gemini/Antigravity
 
 These exist because earlier sessions broke them. A change that violates one is wrong.
 
-1. **Never fabricate data or claims.** No fake users, leaderboards, heart rates, sleep, HRV, durations, simulated syncs, demo sign-ins, latency numbers, hardware badges or made-up scores. Missing data is stored as `0`/`undefined` and shown as "—" or an empty state. Sample data appears only after the athlete loads the demo. One exception: a chart for an exercise never logged shows a dimmed shape labelled "Example" (no numbers).
+1. **Never fabricate data or claims.** No fake users, leaderboards, heart rates, sleep, HRV, durations, simulated syncs, demo sign-ins, latency numbers, hardware badges or made-up scores. Missing data is stored as `0`/`undefined` and shown as "—" or an empty state. Sample data appears only after the athlete loads the demo. Two exceptions: a chart for an exercise never logged shows a dimmed shape labelled "Example" (no numbers), and the website embed (`embed.html`) shows sample data labelled "Example data".
 2. **Never put secrets in client code.** OAuth client secrets and API keys live only in Vercel env vars and are used only in `api/`. CI fails if `client_secret` appears in `dist/assets`.
 3. **Never claim what isn't built.** No "cloud sync", "community", hardware or acceleration claims unless built end to end. `public/privacy.html` (and its copy `public/privacy/index.html`) must match exactly what the code sends; the coherence suite checks the cloud prompt.
 4. **Safety beats engagement; Treise is never a medical practitioner.** Pain, injury, warning-symptom and medical-condition messages always get the fixed reply from `buildSafetyResponse`, which recommends a doctor or physiotherapist every time. What counts is decided only by `classifySafetySignal` in `src/engine/safetySignals.ts`; the model never answers these. No surface diagnoses, treats, prescribes rehab or medication, says training with pain or a condition is safe, or picks exercises for an injury (`MEDICAL_BOUNDARY` in `contentStrategy.ts`, enforced on model output by `clinicalAdviceIn`).
@@ -86,6 +86,7 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 
 ## 3. App structure
 
+- `embed.html?card=…` (`src/embed/main.tsx`) frames real app cards for the marketing website (repo `headstrong-ready`): sample data labelled "Example data", cut off from storage, model and API by `src/embed/isolate.ts`. Compose existing components only.
 - Four tabs: Workout (`TrainTab.tsx`), Program (`ProgramTab.tsx` / `ProgramPlanView.tsx`), AI Coach (`AICoachChatModal.tsx`), Progress (`AnalyticsTab.tsx`). No XP, levels or leaderboards.
 - Android: native bridges `HealthConnectBridge.kt` and `ScaleBridge.kt`. Build releases only with `./gradlew bundleRelease`; never `bubblewrap build/update` (it deletes the bridges).
 
