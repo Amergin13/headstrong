@@ -160,10 +160,10 @@ export const CompletedExerciseCard: React.FC<{
   const { history } = summary;
   return (
     <section aria-label={`${summary.exerciseName}${summary.isPersonalBest ? ', personal best' : ''}`} className="wk-card">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center flex-wrap gap-2 pt-1">
-            {summary.chip && <span className="wk-pill shrink-0">{summary.chip}</span>}
+          {summary.superset && <span className="wk-label block mb-1">{summary.superset}</span>}
+          <div className="flex items-center flex-wrap gap-2">
             <h3 className="wk-h1 min-w-0">{formatSentenceCase(summary.exerciseName)}</h3>
             {summary.isPersonalBest && (
               <span
