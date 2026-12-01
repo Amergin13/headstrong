@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, Minus, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, Minus } from 'lucide-react';
 import { MovementStandardsReport, LIFT_SHORT_NAME } from '../../services/movementStandards';
 import {
   GoalRing,
@@ -550,8 +550,7 @@ export const StrengthOverviewCard: React.FC<{
   report: MovementStandardsReport;
   trophies: PersonalBest[];
   insight: string;
-  onAskCoach?: () => void;
-}> = ({ onOpen, calibrating, hasBodyweight, report, trophies, insight, onAskCoach }) => {
+}> = ({ onOpen, calibrating, hasBodyweight, report, trophies, insight }) => {
   const units = useUnits();
   return (
     <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={onOpen}>
@@ -588,24 +587,6 @@ export const StrengthOverviewCard: React.FC<{
       )}
       {!calibrating && (
         <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="wk-label">Strength insight</span>
-            {onAskCoach && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onAskCoach();
-                }}
-                className="inline-flex items-center gap-2 wk-meta-title min-h-[44px] px-2 -my-2 -mr-2 rounded-lg active:opacity-75 transition-opacity"
-                style={{ color: 'var(--color-coach-accent)' }}
-                aria-label="Ask Treise about your strength"
-              >
-                <Sparkles className="w-4 h-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-                <span>Ask Treise</span>
-              </button>
-            )}
-          </div>
           <CoachSummaryText text={insight} swapKey={insight} />
         </div>
       )}

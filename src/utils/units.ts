@@ -30,6 +30,11 @@ export function feetInchesToCm(feet: number, inches: number): number {
   return Math.round((feet * INCHES_PER_FOOT + inches) * CM_PER_INCH);
 }
 
+/** A tape measurement to 0.1: centimetres, or inches for athletes who use pounds. */
+export function formatLength(cm: number, unit: WeightUnit): string {
+  return unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${Math.round(cm * 10) / 10} cm`;
+}
+
 /** Formats a stored height in cm for display, e.g. "178 cm" or "5'10\"". */
 export function formatHeight(cm: number, unit: HeightUnit): string {
   if (unit === 'ft_in') {

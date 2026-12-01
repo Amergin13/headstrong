@@ -1022,6 +1022,45 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       }
     }
 
+    // The insight's second line answers from the waist and the lifts; it never sends the athlete off to look.
+    const bench = (date: string, kg: number) =>
+      ({
+        id: `comp-lift-${date}`, date, name: 'Push', splitDay: 'Push', completed: true, completedAt: `${date}T18:00:00`,
+        exercises: [{
+          id: `comp-lift-ex-${date}`, exerciseId: 'ex-bench-press', name: 'Barbell Bench Press', pillar: 'Horizontal Push', equipment: 'barbell', minReps: 8, maxReps: 12,
+          sets: [{ id: `comp-lift-set-${date}`, setNumber: 1, targetWeightKg: kg, actualWeightKg: kg, targetReps: 8, actualReps: 8, targetRir: 2, actualRir: 2, completed: true }],
+        }],
+      }) as WorkoutSession;
+    const risingLifts = [bench('2026-08-24', 70), bench('2026-09-28', 75), bench('2026-11-16', 80)];
+    const secondLine = (logs: BiometricLog[], lifts: WorkoutSession[] = []) =>
+      buildCompositionOverview({ biometrics: logs, goalPhase: 'Lean Bulk', timeline: '1Y', formatWeight: fmtKg, workouts: lifts, today: '2026-11-25' }).summary.fallback.split('\n')[1];
+    const answers = Object.entries(scaleRuns)
+      .filter(([name]) => name !== 'none' && name !== 'one')
+      .flatMap(([, logs]) => [
+        secondLine(logs),
+        secondLine(logs, risingLifts),
+        secondLine(logs.map((l) => ({ ...l, waistCm: undefined })), [...risingLifts].map((w, i, all) => ({ ...all[all.length - 1 - i], date: w.date, completedAt: w.completedAt }))),
+      ]);
+    const homework = answers.filter((a) => /\b(check|compare|monitor|keep an eye|watch|read|log|weigh)\b/i.test(a));
+    const waisted = [scaleDay('2026-08-20', 80, 22, 88), scaleDay('2026-11-20', 80, 18, 84)];
+    assert(
+      homework.length === 0 &&
+        secondLine(waisted, risingLifts) === "Your waist is down 4 cm and your lifts are going up: you're losing fat and building muscle." &&
+        !/waist|lifts/i.test(secondLine(waisted.map((l) => ({ ...l, waistCm: undefined })))) &&
+        checkCompositionInsight('Lean mass is up and body fat is down.\nCheck it against your lifts and waist.', { facts: [] }).problem !== undefined,
+      `Composition insight leads with the answer from waist and lifts, claims neither when unlogged, and never asks the athlete to check (found: ${homework.join(' | ') || 'none'})`
+    );
+
+    // The exercise card drops today's directive once this is true.
+    const { isExerciseComplete } = await import('../sets');
+    const tick = (completed: boolean, setType: 'working' | 'warmup' = 'working') => ({ completed, setType });
+    assert(
+      isExerciseComplete([tick(false, 'warmup'), tick(true), tick(true)]) &&
+        !isExerciseComplete([tick(true), tick(false)]) &&
+        !isExerciseComplete([tick(true, 'warmup')]),
+      'An exercise is complete once every working set is ticked; warm-ups neither finish nor block it'
+    );
+
     // Library and form-cue text (never model replies) also avoids anatomy jargon.
     const { anatomyJargonIn } = await import('../contentStrategy');
     const { buildExerciseDetailModel, buildInspectExerciseSession } = await import('../../services/exerciseDetails');

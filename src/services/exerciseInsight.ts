@@ -27,7 +27,7 @@ import {
   WorkoutSet,
 } from '../engine/types';
 import { localDateString } from '../utils/date';
-import { isWorkingSet, isWorkingSet as isWorking, isLoggedWorkingSet as done, setWeightKg as weightOf, isDoneWorkingSet, setWeightKg } from '../engine/sets';
+import { isWorkingSet, isWorkingSet as isWorking, isLoggedWorkingSet as done, setWeightKg as weightOf, isDoneWorkingSet, isExerciseComplete, setWeightKg } from '../engine/sets';
 
 /**
  * Formats an exercise's prescribed rep range (e.g., "8–12 reps") when it spans a range.
@@ -572,8 +572,7 @@ export function workoutsForExerciseCard(
   activeWorkout: WorkoutSession,
   exercise: ExerciseSession
 ): WorkoutSession[] {
-  const working = exercise.sets.filter((s) => isWorkingSet(s));
-  if (working.length === 0 || !working.every((s) => s.completed)) return workouts;
+  if (!isExerciseComplete(exercise.sets)) return workouts;
   return [
     ...workouts.filter((w) => w.id !== activeWorkout.id),
     { ...activeWorkout, completed: true, completedAt: new Date().toISOString(), exercises: [exercise] },

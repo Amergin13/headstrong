@@ -14070,12 +14070,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'src/components/train/RecoveryScoreCard.tsx',
       'src/components/train/WorkoutFinishScreen.tsx',
       'src/components/program/ProgramPlanView.tsx',
-      'src/components/analytics/CompositionCard.tsx',
       'src/components/analytics/StrengthLevelsCard.tsx',
       'src/components/analytics/GoalDetailScreen.tsx',
       'src/components/analytics/GoalSettingsScreen.tsx',
       'src/components/analytics/ProgressWidgetsScreen.tsx',
     ];
+    // The Progress overview insights answer on the card itself, with no header and no coach button.
+    const overviewInsightFiles = ['src/components/analytics/CompositionCard.tsx', 'src/components/analytics/ProgressOverviewCards.tsx'];
+    const insightChrome = overviewInsightFiles.filter((f) =>
+      /Ask Treise|(Composition|Strength|\{title\}) insight</.test(fs65.readFileSync(path65.join(process.cwd(), f), 'utf8'))
+    );
     const missingTriggers = triggerFiles.filter(
       (f) => !fs65.readFileSync(path65.join(process.cwd(), f), 'utf8').includes('Treise')
     );
@@ -14086,8 +14090,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         modalSrc65.includes('describeCoachPlace') &&
         // The thread lasts for the visit (it is never stored); there is no separate New chat button.
         !modalSrc65.includes('New chat') &&
-        missingTriggers.length === 0,
-      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill (no New chat button), and all 9 inline Treise triggers are wired (missing: ${missingTriggers.join(', ') || 'none'})`
+        missingTriggers.length === 0 &&
+        insightChrome.length === 0,
+      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill (no New chat button), all 8 inline Treise triggers are wired (missing: ${missingTriggers.join(', ') || 'none'}), and the overview insights carry no header or coach button (found: ${insightChrome.join(', ') || 'none'})`
     );
   }
 

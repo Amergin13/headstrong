@@ -120,7 +120,6 @@ const Strength: React.FC = () => {
       report={report}
       trophies={trophyCase(fixtures.personalBests)}
       insight={insight}
-      onAskCoach={nothing}
     />
   );
 };
@@ -229,7 +228,11 @@ const CARDS: Record<string, () => React.ReactNode> = {
   workout: () => <Workout />,
   strength: () => <Strength />,
   body: () => (
-    <CompositionCard biometrics={fixtures.compositionBiometrics} goalPhase={fixtures.profile.goalPhase} />
+    <CompositionCard
+      biometrics={fixtures.compositionBiometrics}
+      goalPhase={fixtures.profile.goalPhase}
+      workouts={fixtures.workouts}
+    />
   ),
   history: () => <History />,
   // The name the website used before the history view replaced the import card.
