@@ -31,6 +31,7 @@ import {
 import { localDateString } from '../../utils/date';
 import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
+import { HeaderActionButton } from '../common/Header';
 
 export type LogModalMode = 'weight' | 'measurements';
 
@@ -1092,21 +1093,14 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
                 : 'Log measurements'}
             </h3>
           </div>
-          <button
-            type="button"
+          <HeaderActionButton
+            icon={X}
+            label="Close modal"
             onClick={() => {
               disconnectBle();
-              onClose();
+                            onClose();
             }}
-            aria-label="Close modal"
-            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-[var(--wk-raised)] hover:bg-[var(--wk-pill)] border flex items-center justify-center"
-            style={{
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-4 h-4 stroke-[2]" />
-          </button>
+          />
         </div>
 
         {/* Auto-Saved Confirmation Banner */}

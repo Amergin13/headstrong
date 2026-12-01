@@ -61,6 +61,7 @@ import {
   SessionsIllustration,
 } from './OnboardingIllustrations';
 import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
+import { HeaderActionButton } from '../common/Header';
 
 export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6;
 export const ONBOARDING_TOTAL_STEPS = 6;
@@ -840,18 +841,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </div>
         <div className="flex justify-end" style={{ width: 88 }}>
           {returning ? (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onClose();
-              }}
-              aria-label="Close"
-              className={`w-11 h-11 min-h-[44px] min-w-[44px] -mr-2 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--wk-raised)] ${focusRingClass}`}
-              style={{ color: 'var(--color-text-secondary)' }}
-            >
-              <X className="w-5 h-5 stroke-[2]" />
-            </button>
+            <HeaderActionButton icon={X} label="Close" onClick={() => onClose()} />
           ) : (
             !isLast && (
               <button

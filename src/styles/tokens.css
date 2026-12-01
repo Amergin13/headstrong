@@ -67,6 +67,13 @@
   --color-border-track: rgba(224, 234, 242, 0.14);
   --color-rim-highlight: rgba(224, 234, 242, 0.12);
 
+  /* Header action buttons (>, ..., X): a quiet circle that lifts on hover */
+  --color-icon-button-bg: rgba(255, 255, 255, 0.06);
+  --color-icon-button-bg-hover: rgba(255, 255, 255, 0.12);
+  --color-icon-button-border: rgba(255, 255, 255, 0.10);
+  --color-icon-button-fg: rgba(255, 255, 255, 0.75);
+  --color-icon-button-fg-hover: var(--palette-white);
+
   /* Floating bar & sheet chrome tokens */
   --color-glass-rim: rgba(255, 255, 255, 0.08);
   --color-glass-glow-strong: rgba(255, 255, 255, 0.17);

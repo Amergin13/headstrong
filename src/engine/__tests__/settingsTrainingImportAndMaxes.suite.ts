@@ -331,12 +331,12 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
   });
   const [lastStat, bestSetStat, maxStat] = detailModel.headlineStats;
   assert(
-    detailModel.headlineStats.map((s) => s.label).join('|') === 'Last|Best set|Estimated max' &&
+    detailModel.headlineStats.map((s) => s.label).join('|') === 'Last|Best set|Est. max' &&
       bestSetStat.value === '122.5 kg' &&
       bestSetStat.note === '1 rep' &&
       lastStat.value !== '—' &&
       Number.parseFloat(maxStat.value) >= 122.5,
-    `ExerciseDetailModal headlines Last, Best set and Estimated max from imported history (${JSON.stringify(detailModel.headlineStats)})`
+    `ExerciseDetailModal headlines Last, Best set and Est. max from imported history (${JSON.stringify(detailModel.headlineStats)})`
   );
 
   const progStates = rebuildIsolatedProgressionStates(merged.merged, 82, {});

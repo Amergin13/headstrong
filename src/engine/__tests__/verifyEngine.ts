@@ -11704,7 +11704,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !exCardSrc58.includes('aria-expanded') &&
         !exCardSrc58.includes('rotate(90deg)') &&
         exCardSrc58.includes('<OverflowMenu') &&
-        commonHeaderSrc58.includes('<MoreHorizontal') &&
+        commonHeaderSrc58.includes('icon={MoreHorizontal}') &&
+        commonHeaderSrc58.includes('<HeaderActionButton') &&
         commonHeaderSrc58.includes('role="menu"') &&
         exCardSrc58.includes('onOpenDetail') &&
         exCardSrc58.includes('<ExerciseDetailModal') &&
@@ -11736,7 +11737,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailModalSrc58.includes('<TempoPacer') &&
         detailModalSrc58.includes('<TrendChart') &&
         detailModalSrc58.includes('Form &amp; execution') &&
-        detailModalSrc58.includes('History &amp; performance') &&
+        !detailModalSrc58.includes('History &amp; performance') &&
+        detailModalSrc58.includes('<StatRow') &&
+        detailModalSrc58.includes('scrub') &&
+        !detailModalSrc58.includes('wk-pill tabular-nums') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
         pastWorkoutSrc58.includes('onSelectExercise'),
       'ExerciseDetailModal exposes a consistent 3-tab canonical view (Overview, Form, History) wired across Workout, Progress and Past Workouts'
@@ -11782,7 +11786,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         trendSpec58.points.length >= 1 &&
         emptyModel.sessionCount === 0 &&
         emptyModel.loggedSessions.length === 0 &&
-        emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Last —|Best set —|Estimated max —',
+        emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Last —|Best set —|Est. max —',
       'buildExerciseDetailModel accurately builds muscles, form steps, real workout history, Amber Shield cue, and empty states without fabricated metrics'
     );
 

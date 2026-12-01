@@ -709,25 +709,41 @@ a:focus-visible {
     margin-top 600ms cubic-bezier(0.4, 0, 0.2, 1) 120ms, visibility 0s linear 720ms;
 }
 
-/* The figures at the top of the exercise screen, abreast. On a narrow phone the type steps down so
- * each stays inside its card. */
-.wk-figures {
-  container-type: inline-size;
+/* Header action buttons (>, ..., X): one 36px circle with a 44px tap target around it. The target
+ * overlaps the space around the circle (negative margin), so the layout only sees 36px. */
+.wk-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-icon-button-fg);
+  -webkit-tap-highlight-color: transparent;
 }
-.wk-figures > .wk-raised {
-  padding-inline: var(--space-2);
+.wk-icon-button-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-icon-button-border);
+  background: var(--color-icon-button-bg);
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
-@container (max-width: 300px) {
-  .wk-figures > .wk-raised {
-    padding-inline: var(--space-1);
-  }
-  .wk-figures .wk-label {
-    letter-spacing: 0;
-  }
-  .wk-figures .wk-title {
-    font-size: 16px;
-    line-height: 24px;
-  }
+.wk-icon-button:hover {
+  color: var(--color-icon-button-fg-hover);
+}
+.wk-icon-button:hover .wk-icon-button-face {
+  background: var(--color-icon-button-bg-hover);
+}
+.wk-icon-button:active .wk-icon-button-face {
+  transform: scale(0.95);
 }
 
 /* A figure that turns over when tapped (a personal best to its estimated max). The whole column is

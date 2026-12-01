@@ -58,6 +58,12 @@ export const SEMANTIC_COLOR = {
 
   dataTelemetry: 'var(--color-data-telemetry)',
 
+  iconButtonBg: 'var(--color-icon-button-bg)',
+  iconButtonBgHover: 'var(--color-icon-button-bg-hover)',
+  iconButtonBorder: 'var(--color-icon-button-border)',
+  iconButtonFg: 'var(--color-icon-button-fg)',
+  iconButtonFgHover: 'var(--color-icon-button-fg-hover)',
+
   coachAccent: 'var(--color-coach-accent)',
   coachSurface: 'var(--color-coach-surface)',
 

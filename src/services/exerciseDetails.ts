@@ -304,7 +304,7 @@ export interface ExerciseDetailModel {
 
 export interface ExerciseHeadlineStat {
   id: 'last' | 'best_set' | 'estimated_max';
-  label: 'Last' | 'Best set' | 'Estimated max';
+  label: 'Last' | 'Best set' | 'Est. max';
   value: string;
   /** Reps in that set, or what the figure counts. */
   note?: string;
@@ -746,7 +746,7 @@ export function buildExerciseDetailModel(params: {
       ? [
           {
             id: 'estimated_max' as const,
-            label: 'Estimated max' as const,
+            label: 'Est. max' as const,
             value: bestVal > 0 ? formatPreciseWeight(bestVal) : '—',
             ...(bestVal > 0 && activeInsight?.includesBodyweight ? { note: 'with bodyweight' } : {}),
           },

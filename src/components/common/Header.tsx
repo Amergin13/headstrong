@@ -1,7 +1,44 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronRight, Flame, MoreHorizontal } from 'lucide-react';
+import { Check, ChevronRight, Flame, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { UserProfile, ReadinessState } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
+
+export interface HeaderActionButtonProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onClick' | 'aria-label'> {
+  icon: LucideIcon;
+  /** The spoken name, and the tooltip unless `title` is given. */
+  label: string;
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Keeps the tap from reaching a card that is itself tappable. */
+  stopPropagation?: boolean;
+}
+
+/**
+ * The one circular icon button for the top right of every card and sheet (open `>`, more `...`,
+ * close `X`): a 36px circle, an 18px icon at a 1.75 stroke, and a 44px tap target (`.wk-icon-button`).
+ */
+export const HeaderActionButton = React.forwardRef<HTMLButtonElement, HeaderActionButtonProps>(
+  ({ icon: Icon, label, title, onClick, stopPropagation = false, className = '', ...rest }, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      title={title ?? label}
+      className={`wk-icon-button ${className}`.trim()}
+      {...rest}
+      onClick={(e) => {
+        if (stopPropagation) e.stopPropagation();
+        triggerHaptic('light');
+        onClick?.(e);
+      }}
+    >
+      <span className="wk-icon-button-face">
+        <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+    </button>
+  )
+);
+HeaderActionButton.displayName = 'HeaderActionButton';
 
 export interface CardDrillInButtonProps {
   onClick: () => void;
@@ -10,31 +47,14 @@ export interface CardDrillInButtonProps {
   stopPropagation?: boolean;
 }
 
-/** Canonical 44x44 bordered drill-in trigger shared across interactive cards. */
+/** The `>` that opens a card's detail: a HeaderActionButton. */
 export const CardDrillInButton: React.FC<CardDrillInButtonProps> = ({
   onClick,
   label,
   title,
   stopPropagation = false,
 }) => (
-  <button
-    type="button"
-    onClick={(e) => {
-      if (stopPropagation) e.stopPropagation();
-      triggerHaptic('light');
-      onClick();
-    }}
-    aria-label={label}
-    title={title ?? label}
-    className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[var(--color-border-strong)] inline-flex items-center justify-center shrink-0 transition-colors active:scale-95"
-    style={{
-      background: 'var(--color-action-secondary-bg)',
-      color: 'var(--color-action-secondary-fg)',
-      boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
-    }}
-  >
-    <ChevronRight className="wk-chevron" style={{ color: 'var(--color-action-secondary-fg)' }} strokeWidth={2} aria-hidden="true" />
-  </button>
+  <HeaderActionButton icon={ChevronRight} label={label} title={title} onClick={onClick} stopPropagation={stopPropagation} />
 );
 
 export interface OverflowMenuItem {
@@ -79,25 +99,14 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
 
   return (
     <div className="relative inline-flex items-center shrink-0">
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic('light');
-          setOpen((o) => !o);
-        }}
-        aria-label={triggerAriaLabel}
+      <HeaderActionButton
+        icon={MoreHorizontal}
+        label={triggerAriaLabel}
+        title={triggerTitle}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={triggerTitle ?? triggerAriaLabel}
-        className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[var(--color-border-strong)] inline-flex items-center justify-center shrink-0 transition-colors active:scale-95"
-        style={{
-          background: 'var(--color-action-secondary-bg)',
-          color: 'var(--color-action-secondary-fg)',
-          boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
-        }}
-      >
-        <MoreHorizontal className="w-5 h-5" strokeWidth={2} aria-hidden="true" />
-      </button>
+        onClick={() => setOpen((o) => !o)}
+      />
 
       {open && (
         <>

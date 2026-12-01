@@ -9,6 +9,7 @@ import {
   getStravaConfig,
 } from "../../services/activitySources";
 import { triggerHaptic } from "../../utils/haptics";
+import { HeaderActionButton } from '../common/Header';
 
 interface ActivityConnectionsModalProps {
   profile: UserProfile;
@@ -79,15 +80,7 @@ export const ActivityConnectionsModal: React.FC<
               active days automatically.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 border border-[var(--color-border-strong)]"
-            style={{ background: "var(--wk-raised)", color: "var(--color-text-secondary)" }}
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close" onClick={onClose} />
         </div>
 
         {/* Strava: off for the beta (see STRAVA_ENABLED) */}

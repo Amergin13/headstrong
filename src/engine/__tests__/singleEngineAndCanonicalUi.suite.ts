@@ -233,8 +233,9 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     finishedCardsSrc.includes('onOpenDetail?: () => void') &&
       finishedCardsSrc.includes('<CardDrillInButton') &&
-      read('src/components/common/Header.tsx').includes('min-w-[44px] min-h-[44px]'),
-    'CompletedExerciseCard exposes an accessible >=44px bordered CardDrillInButton trigger to canonical ExerciseDetailModal'
+      read('src/components/common/Header.tsx').includes('wk-icon-button') &&
+      /\.wk-icon-button \{[^}]*width: 44px;[^}]*height: 44px;/.test(read('src/index.css')),
+    'CompletedExerciseCard exposes an accessible >=44px circular CardDrillInButton (HeaderActionButton) trigger to canonical ExerciseDetailModal'
   );
 
   // Explicit card primitives, single radar, single ring & 48px intervention bar consolidation

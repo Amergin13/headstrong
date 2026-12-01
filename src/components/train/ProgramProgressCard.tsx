@@ -73,8 +73,8 @@ export const ProgramProgressCard: React.FC<ProgramProgressCardProps> = ({
       aria-label={`${formattedTitle}. ${description}`}
       className="wk-card"
     >
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="wk-h1 pt-1">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="wk-h1">
           {formattedTitle}
         </h2>
         {onOpen && (

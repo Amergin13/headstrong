@@ -9,6 +9,7 @@ import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { isDoneWorkingSet, isTimedSet, setWeightKg } from '../../engine/sets';
+import { HeaderActionButton } from '../common/Header';
 
 interface PastWorkoutModalProps {
   workoutNumber?: number;
@@ -178,22 +179,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                 <span>Edit</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onClose();
-              }}
-              aria-label="Close workout"
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-              style={{
-                background: 'var(--wk-raised)',
-                borderColor: 'var(--color-border-strong)',
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              <X className="w-5 h-5 stroke-[2]" />
-            </button>
+            <HeaderActionButton icon={X} label="Close workout" onClick={() => onClose()} />
           </div>
         </div>
 

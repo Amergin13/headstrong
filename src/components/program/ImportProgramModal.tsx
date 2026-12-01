@@ -12,6 +12,7 @@ import {
 } from '../../services/competitorCsvImport';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
+import { HeaderActionButton } from '../common/Header';
 
 export type ImportModalMode = 'history' | 'spreadsheet';
 
@@ -203,22 +204,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              onClose();
-            }}
-            aria-label="Close importer"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full border flex items-center justify-center transition-colors shrink-0"
-            style={{
-              background: 'var(--wk-raised)',
-              borderColor: 'var(--color-border-strong)',
-              color: 'var(--color-text-secondary)',
-            }}
-          >
-            <X className="w-5 h-5 stroke-[2]" />
-          </button>
+          <HeaderActionButton icon={X} label="Close importer" onClick={() => onClose()} />
         </div>
 
         <div
