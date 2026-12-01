@@ -11969,13 +11969,15 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       compCardSrc.includes('useUnits()') &&
         compCardSrc.includes('<TimelineToggle') &&
         compCardSrc.includes('<CoachSummaryText') &&
-        compCardSrc.includes('hasBodyFatSeries') &&
+        compCardSrc.includes('data-layer="lean-mass"') &&
+        compCardSrc.includes('data-layer="body-fat"') &&
+        !compCardSrc.includes('<circle') &&
         compCardSrc.includes('Lean mass') &&
         compCardSrc.includes('Body fat') &&
         analyticsSrc59.includes("hasWidget('composition')") &&
         analyticsSrc59.includes('<CompositionCard') &&
         dsSrc59.includes('<CompositionCard'),
-      'CompositionCard, AnalyticsTab, and DesignSystemApp expose the optional dual-axis Composition widget'
+      'CompositionCard, AnalyticsTab, and DesignSystemApp expose the optional Composition widget as one stacked area chart without point markers'
     );
   }
 
