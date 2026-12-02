@@ -331,13 +331,10 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         }
       }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[88vh] shadow-2xl flex flex-col overflow-hidden p-0">
+      <div className="wk-card wk-sheet w-full max-w-lg max-h-[88vh] shadow-2xl flex flex-col overflow-hidden">
         {/* Persistent Header + 3-Tab Segmented Navigation */}
-        <div
-          className="px-4 pt-4 pb-3 border-b shrink-0 flex flex-col gap-3"
-          style={{ borderColor: 'var(--color-border-subtle)' }}
-        >
-          <div className="flex items-center justify-between gap-3">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
             <div className="flex items-center flex-wrap gap-2 min-w-0">
               <h2 className="wk-h1">{formatSentenceCase(detail.title)}</h2>
             </div>
@@ -375,10 +372,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         </div>
 
         {/* Tab Panel Scroll Body */}
-        <div
-          ref={scrollBodyRef}
-          className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4"
-        >
+        <div ref={scrollBodyRef} className="wk-sheet-body">
           {/* TAB 1: OVERVIEW — Immediate target, progression, quick workout tools & anatomy */}
           {activeTab === 'overview' && (
             <div

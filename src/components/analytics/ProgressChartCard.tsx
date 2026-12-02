@@ -70,7 +70,7 @@ export const ProgressChartCard: React.FC<{
 
   return (
     <section aria-label={chart.title} className="wk-card">
-      <div className="flex items-center justify-between gap-2">
+      <div className="wk-card-header">
         <h2 className="wk-h1 min-w-0">
           {chart.title}
         </h2>

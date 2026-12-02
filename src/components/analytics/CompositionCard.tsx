@@ -189,7 +189,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
 
   return (
     <section aria-label="Body composition over time" className="wk-card">
-      <div className="flex items-center justify-between gap-2">
+      <div className="wk-card-header">
         <h2 className="wk-h1 min-w-0">{title}</h2>
         {onOpenLog && (
           <CardDrillInButton
@@ -199,7 +199,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
         )}
       </div>
 
-      {sectionLabel && <span className="wk-label block mt-3">{sectionLabel}</span>}
+      {sectionLabel && <span className="wk-label block">{sectionLabel}</span>}
 
       <TimelineToggle
         compact
