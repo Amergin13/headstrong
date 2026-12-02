@@ -39,7 +39,6 @@ interface ExerciseCardProps {
   bodyweightKg?: number;
   lastAthleteNote?: { date: string; text: string };
   onUpdateNotes?: (notes: string) => void;
-  onOpenNotesHistory?: () => void;
   onUpdateSet: (setId: string, updated: Partial<WorkoutSet>) => void;
   onCompleteSet: (setId: string) => void;
   onAddSet: (isWarmup?: boolean) => void;
@@ -78,7 +77,6 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   bodyweightKg = 0,
   lastAthleteNote,
   onUpdateNotes,
-  onOpenNotesHistory,
   onUpdateSet,
   onCompleteSet,
   onAddSet,
@@ -410,27 +408,11 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             placeholder="Add cues, seat/pin setup, tightness, or how this felt…"
             className="wk-textarea resize-none"
           />
-          {lastAthleteNote &&
-            (onOpenNotesHistory ? (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onOpenNotesHistory();
-                }}
-                title={`${lastAthleteNote.text} — open exercise notes history`}
-                className="wk-caption w-full text-left flex items-center gap-1 min-h-[44px] underline decoration-dotted underline-offset-2"
-                style={{ color: 'var(--color-text-secondary)' }}
-              >
-                <span className="truncate">
-                  Last note ({lastAthleteNote.date}): &ldquo;{lastAthleteNote.text}&rdquo;
-                </span>
-              </button>
-            ) : (
-              <p className="wk-caption truncate" title={lastAthleteNote.text}>
-                Last note ({lastAthleteNote.date}): &ldquo;{lastAthleteNote.text}&rdquo;
-              </p>
-            ))}
+          {lastAthleteNote && (
+            <p className="wk-caption truncate" title={lastAthleteNote.text}>
+              Last note ({lastAthleteNote.date}): &ldquo;{lastAthleteNote.text}&rdquo;
+            </p>
+          )}
         </div>
       )}
 
@@ -447,7 +429,6 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           onAddSet={onAddSet}
           onOpenSwap={onOpenSwap}
           onOpenPlateCalc={onOpenPlateCalc}
-          onOpenNotesHistory={onOpenNotesHistory}
           onClose={() => setDetailOpen(false)}
         />
       )}

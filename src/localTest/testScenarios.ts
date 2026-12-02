@@ -32,7 +32,7 @@ import {
 } from '../services/storage';
 import { adaptWorkoutSessionToLocation } from '../services/workoutGenerator';
 import { localDateString } from '../utils/date';
-import { TabId } from '../components/common/NavigationBar';
+import type { TabId } from '../engine/types';
 
 export type LocalScenarioId =
   | 'fresh-onboarding'

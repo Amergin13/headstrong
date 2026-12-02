@@ -61,7 +61,20 @@ export interface ObjectDefinition {
   storedIn: string;
   attributes: Record<string, AttributeDefinition>;
   relationships: RelationshipDefinition[];
+  /** How screens show this object (the coach can read every object). See UiExposure. */
+  exposure: UiExposure;
+  /** For 'inContext' objects: the objects whose screens show it. */
+  shownOn?: ObjectType[];
 }
+
+/**
+ * How much of an object or topic the screens show. The AI Coach can read and explain all of them.
+ * - 'destination': it has its own card, screen or sheet.
+ * - 'inContext': it appears only as a line or value inside another object's card, and only when it
+ *   changes what that object means today. Never its own card, tab or page.
+ * - 'coachOnly': no card, tab or page; the coach references it in answers.
+ */
+export type UiExposure = 'destination' | 'inContext' | 'coachOnly';
 
 export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   Athlete: {
@@ -87,6 +100,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       { relation: 'COMPARED_WITH', to: 'StrengthStandard', cardinality: '1:many' },
       { relation: 'WRITES', to: 'ExerciseNote', cardinality: '1:many' },
     ],
+    exposure: 'destination',
   },
   Program: {
     type: 'Program',
@@ -103,6 +117,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       { relation: 'CONTAINS', to: 'Phase', cardinality: '1:many' },
       { relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' },
     ],
+    exposure: 'destination',
   },
   Phase: {
     type: 'Phase',
@@ -114,6 +129,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       description: { source: 'calculated', calculatedBy: 'BLOCK_PHASE_DESCRIPTION' },
     },
     relationships: [{ relation: 'CONTAINS', to: 'Week', cardinality: '1:many' }],
+    exposure: 'inContext',
+    shownOn: ['Program'],
   },
   Week: {
     type: 'Week',
@@ -128,6 +145,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       { relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' },
       { relation: 'TARGETS', to: 'Muscle', cardinality: 'many:many' },
     ],
+    exposure: 'inContext',
+    shownOn: ['Program', 'Workout'],
   },
   Workout: {
     type: 'Workout',
@@ -140,6 +159,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       durationMinutes: { source: 'calculated' },
     },
     relationships: [{ relation: 'CONTAINS', to: 'Exercise', cardinality: 'many:many' }],
+    exposure: 'destination',
   },
   Exercise: {
     type: 'Exercise',
@@ -160,6 +180,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       { relation: 'INVOLVES', to: 'Joint', cardinality: 'many:many' },
       { relation: 'NOTED_IN', to: 'ExerciseNote', cardinality: '1:many' },
     ],
+    exposure: 'destination',
   },
   Set: {
     type: 'Set',
@@ -172,6 +193,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       countsTowardsStrength: { source: 'calculated', calculatedBy: 'isStrengthSet' },
     },
     relationships: [],
+    exposure: 'inContext',
+    shownOn: ['Exercise'],
   },
   Muscle: {
     type: 'Muscle',
@@ -186,6 +209,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       size: { source: 'logged' },
     },
     relationships: [],
+    exposure: 'destination',
   },
   Joint: {
     type: 'Joint',
@@ -195,6 +219,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       weeklyLoad: { source: 'calculated', calculatedBy: 'buildAthleteKnowledgeGraph' },
     },
     relationships: [],
+    exposure: 'coachOnly',
   },
   Goal: {
     type: 'Goal',
@@ -204,6 +229,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       progress: { source: 'calculated', calculatedBy: 'buildAthleteGoals' },
     },
     relationships: [{ relation: 'MEASURED_BY', to: 'Exercise', cardinality: 'many:many' }],
+    exposure: 'destination',
   },
   ExerciseNote: {
     type: 'ExerciseNote',
@@ -214,6 +240,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       reportsPain: { source: 'calculated', calculatedBy: 'reportsPainOrDiscomfort' },
     },
     relationships: [{ relation: 'ABOUT', to: 'Exercise', cardinality: 'many:many' }],
+    exposure: 'inContext',
+    shownOn: ['Exercise'],
   },
   Memory: {
     type: 'Memory',
@@ -224,6 +252,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       bodyParts: { source: 'calculated', calculatedBy: 'detectBodyParts' },
     },
     relationships: [{ relation: 'RESTRICTS', to: 'Exercise', cardinality: 'many:many' }],
+    exposure: 'inContext',
+    shownOn: ['Athlete'],
   },
   BiometricReading: {
     type: 'BiometricReading',
@@ -235,6 +265,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       hrv: { source: 'logged' },
     },
     relationships: [{ relation: 'SETS_READINESS_FOR', to: 'Workout', cardinality: '1:many' }],
+    exposure: 'destination',
   },
   StrengthStandard: {
     type: 'StrengthStandard',
@@ -244,6 +275,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       level: { source: 'calculated', calculatedBy: 'buildMovementStandards' },
     },
     relationships: [],
+    exposure: 'destination',
   },
   ActiveDay: {
     type: 'ActiveDay',
@@ -253,8 +285,83 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       minutes: { source: 'logged' },
     },
     relationships: [],
+    exposure: 'inContext',
+    shownOn: ['Week'],
   },
 };
+
+/**
+ * Insight topics that are not objects of their own. Each names where it may appear and how the coach
+ * reads it. Nothing here gets a card, tab or page: in-context topics add a line to the object they
+ * change, and coach-only topics live in the coach's answers. (This replaced the Training insights page.)
+ */
+export interface ExposureTopic {
+  id: string;
+  topic: string;
+  exposure: Exclude<UiExposure, 'destination'>;
+  shownOn?: ObjectType[];
+  /** What a screen may show, in plain words. */
+  onScreen: string;
+  /** Where the coach reads it. */
+  coachReads: string;
+}
+
+export const UI_EXPOSURE_TOPICS: ExposureTopic[] = [
+  {
+    id: 'recovery',
+    topic: 'Recovery and readiness (sleep, HRV, watch recovery, muscles still recovering)',
+    exposure: 'inContext',
+    shownOn: ['Workout'],
+    onScreen:
+      'Only when it changes today’s workout: one advisory line on the Workout with the 1-tap lighter weight. No recovery score, bars or a card that says there is no data.',
+    coachReads: 'buildCoachSystemPrompt (recovery level, watch readings when asked), answerShouldTrain',
+  },
+  {
+    id: 'joint-load',
+    topic: 'Estimated weekly joint load and spinal (axial) load',
+    exposure: 'coachOnly',
+    onScreen: 'Nothing. The joints an exercise uses stay a fact on the Exercise sheet.',
+    coachReads: 'buildCoachSystemPrompt (“Joint load: …”), deriveContraindicationEdges',
+  },
+  {
+    id: 'full-stretch-share',
+    topic: 'Share of the week’s sets done at long muscle length',
+    exposure: 'coachOnly',
+    onScreen: 'Nothing.',
+    coachReads: 'buildCoachSystemPrompt (insights from buildAthleteKnowledgeGraph)',
+  },
+  {
+    id: 'science-library',
+    topic: 'The exercise-science library: how weights, sets and recovery are worked out',
+    exposure: 'coachOnly',
+    onScreen: 'Nothing. A line on an object may say what a rule did today, never the library itself.',
+    coachReads: 'EXERCISE_SCIENCE_KNOWLEDGE_BASE in aiAssistantService answers',
+  },
+  {
+    id: 'volume-headroom',
+    topic: 'Room for more weekly sets on a muscle',
+    exposure: 'inContext',
+    shownOn: ['Week'],
+    onScreen: 'Off a plan only, on the week’s sets per muscle. On a plan the plan week sets the sets, so it never suggests adding sets.',
+    coachReads: 'buildCoachSystemPrompt (weekly volume against getGoalAdaptedVolumeRange)',
+  },
+  {
+    id: 'exercise-notes',
+    topic: 'The athlete’s own notes on an exercise over time',
+    exposure: 'inContext',
+    shownOn: ['Exercise'],
+    onScreen: 'On the Exercise sheet’s history, next to the session each note was written in.',
+    coachReads: 'buildCoachSystemPrompt (exerciseNotesHistory, local only)',
+  },
+  {
+    id: 'bodyweight-training',
+    topic: 'Progressing bodyweight exercises while away from kit',
+    exposure: 'inContext',
+    shownOn: ['Workout'],
+    onScreen: 'On the Workout when the location has no kit: how today’s exercises get harder without weight.',
+    coachReads: 'buildCoachSystemPrompt (location and exercises)',
+  },
+];
 
 /** When an action asks before it changes anything. */
 export type ActionConfirmation =

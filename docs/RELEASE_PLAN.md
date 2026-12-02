@@ -1,0 +1,244 @@
+# Treise release plan
+
+**Written:** 2026-12-02 · **Based on:** `main` at `13780474` (PR #13) · **Current horizon:** 1
+
+This is the one place work toward release is tracked, by any tool (Claude, Gemini/Antigravity or another). `docs/COHERENCE_PLAN.md` is the history and evidence behind it; its open items now live here as units of work. Code is the source of truth: if this file and the code disagree, fix this file.
+
+## Horizons
+
+| Horizon | What | Status |
+|---|---|---|
+| **H1: smart tracker** | Take the fitness experience from ok to great: the right weight, reps and sets every session, wherever you train, explained plainly, with a coach that acts on the same objects as the screens. Release: Play Store production and the PWA (v1.1.0). | **Now** |
+| H2: habit | Behavioural psychology and neuroscience to reinforce training habits. | After H1 release. H1 keeps the ground ready: `computeTrainingStreak`, the Progress process-habit ring and the telemetry events below. No H2 features ship in H1. |
+| H3: nutrition *or* community | Not decided. | Decide about 6 weeks after H1 release, using [the H3 decision](#h3-decision). |
+
+## What "great" means: the H1 release bar
+
+H1 ships when all of these hold:
+
+1. Every **Must** unit below is Done.
+2. The [release-candidate checks](#4-release-candidate) pass, including a walk-through of every use case on a real Android phone.
+3. Coach quality: safety and medical recall 100% on suite 86 and `eval:coach`; wrong changes 0; unsupported numbers shown 0; follow-ups resolved ≥ 95%.
+4. Load quality: every case in the golden load table (H1-02) matches; no default swap raises spinal or joint load.
+5. The release metrics in H1-09 are measurable from live telemetry from day 1.
+
+## How work is tracked
+
+**A unit of work** is one outcome an athlete would notice or a risk removed, with:
+
+- one owner domain in `CANONICAL_ARCHITECTURE_REGISTRY` (extend the owner; never a second copy);
+- a **Done when** that a check proves, and the check stays in the suites afterwards, so the unit can't quietly regress;
+- the [use cases](#use-cases-the-qa-matrix) it touches, which decide what QA it needs;
+- a size of one to three sessions. Bigger: split it (H1-02a, H1-02b).
+
+**Status:** `Next` → `Doing` → `Review` (PR open) → `Done` (merged and checked), or `Blocked` (waiting on someone outside the code). At most **one unit in Doing per tool**; units that touch the same files run one after another, never in parallel.
+
+**Branches and pull requests:** one branch per unit, named for the tool and unit (`claude/h1-02-load-decisions`). The PR title starts with the unit ID (`[H1-02] …`) and fills in the PR template. Tick the unit's boxes and change its status here **in the same PR**.
+
+**New ideas** go in [Later](#later), not on the board, unless they block a Must.
+
+**Where to look:** the **Project** page of the design-system site (`npm run design-system`) shows this board, what's waiting on you and the latest QA results. It reads this file, so edit here.
+
+**Weekly review (15 minutes):** update statuses, run `npm run qa:release` on `main` and `COACH_EVAL_BASE_URL=… npm run eval:coach`, and look at the contact sheet end to end.
+
+## The quality gate
+
+Every change passes the tiers that apply to it. Commands are in `package.json`.
+
+### 1. Every change: automated (`npm run qa`)
+
+Type check, engine suites (incl. suite 85 coherence and suite 86 coach conversations), API proxy tests, production build, and `test:local:e2e` (the local API routes plus all 13 Local Test Lab scenarios rendering without an error screen). CI runs the first four on every PR. Add `npm run audit:swaps` when a change touches swaps, exercise data or load rules.
+
+### 2. Every UI, copy or number change: visual (`npm run qa:screens`)
+
+Renders every scenario on Workout, Program and Progress as a 412px phone (full page height) and writes `qa/screens/<branch>-<sha>/index.html`, grouped by use case. It flags error screens, sideways scrolling and console errors automatically. Pass the use cases you touched to sweep only those (`npm run qa:screens -- UC3 UC4`). Look at every touched row: right numbers, right words, nothing clipped or repeated. Say in the PR which use cases you checked.
+
+### 3. Every unit of work: on a phone
+
+`npm run local`, open the LAN address on a phone, and walk each touched use case in the Local Test Lab. Add the unit's **Done when** check to the suites.
+
+### 4. Release candidate
+
+`npm run qa:release` (everything above, plus `audit:swaps` and `verify:playstore`), `eval:coach` against the release deployment, a walk-through of all use cases on a real Android phone, the privacy policy and store data-safety answers checked against what the code sends, version bump, release notes. Build the bundle only with `./gradlew bundleRelease`.
+
+## Use cases: the QA matrix
+
+The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two in step.
+
+| ID | Use case | Local Test Lab scenarios | Automated cover | What good looks like |
+|---|---|---|---|---|
+| UC1 | Start: onboarding to first workout | `fresh-onboarding`, `starter-day1-calibrated` | e2e render; suite 85 (calibration, imports) | Three steps, a plan, a first workout with calibration explained; no invented numbers. |
+| UC2 | Train today: targets, logging, finish | `mid-plan-normal`, `today-finished` | e2e render; engine suites | Today's weight and reps readable in 3 seconds; a set logs in one tap; finish shows true time and sets. |
+| UC3 | Next session: weights, reps and sets move correctly | `primed-progression`, `mid-plan-normal`, `returning-cycle-2` | progression suites; golden load table (H1-02) | The next target follows the rule and the card says why in one line. |
+| UC4 | Swap and location: gym, home, travel | `home-gym`, `travel-bodyweight` | `audit:swaps`; suite 85 swap rules | Same muscle and pattern; conservative or calibrated start; never more spinal load. |
+| UC5 | Recovery and readiness | `recovery-gate-blocked`, `amber-shield`, `active-days-wearables` | readiness and recovery suites | Advisory, never blocking; one-tap opt-in changes. |
+| UC6 | Program: where am I, what changes | `mid-plan-normal`, `returning-cycle-2` | suite 85 (block weeks, plan volume) | Week, phase and this week's workouts once each; suggestions with one-tap undo. |
+| UC7 | Progress: strength, body, insights | `strength-imbalances-female`, `mid-plan-normal` | progress and AI-surface suites | Each fact once; insights lead with the answer; nothing shown without data. |
+| UC8 | Coach: questions, actions, safety | `mid-plan-normal` (open the coach) | suite 86; `eval:coach` | Safety and medical replies fixed; questions change nothing; actions confirm and undo. |
+| UC9 | Units and saved data | `imperial-lb` | storage, migration and backup round-trip tests | Every weight in the athlete's unit; nothing lost across updates, tabs or a backup restore. |
+
+## H1 board
+
+| ID | Unit | Priority | Status | Use cases |
+|---|---|---|---|---|
+| H1-01 | Tracking and QA foundation | Must | Review | all |
+| H1-02 | Load decisions are one coherent rule set | Must | Done | UC1–UC5, UC9 |
+| H1-03 | One card system | Must | Doing | UC2, UC5–UC7 |
+| H1-04 | All copy follows the guidelines | Must | Next | all |
+| H1-05 | The object model and the AI act as one | Must | Next | UC2, UC4, UC6, UC8 |
+| H1-06 | The core logging loop is fast and calm | Should | Next | UC2, UC3 |
+| H1-07 | Science reviewed by a qualified coach | Should | Blocked: reviewer | UC3, UC4 |
+| H1-08 | Store and privacy compliance | Must | Blocked: you | UC8, UC9 |
+| H1-09 | Release metrics | Must | Next | all |
+| H1-10 | Repository hygiene | Should | Next | none |
+| H1-11 | Insights live on their objects | Must | Review | UC2, UC5–UC7 |
+
+**Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
+
+### H1-01 Tracking and QA foundation
+
+- [x] This plan, the use-case matrix and the board.
+- [x] `npm run qa`, `npm run qa:screens`, `npm run qa:release`.
+- [x] PR template with the unit ID, use cases and checks.
+- [x] Project page on the design-system site (`npm run design-system`, or open `design-system.html`): the board, what needs you, and the latest QA, coach and review results, read from this file and `qa/status.json`.
+- [ ] Protect `main` on GitHub: require a PR and the CI checks (was C3; needs you).
+
+**Done when:** every PR after this one names a unit and shows its checks.
+
+### H1-02 Load decisions are one coherent rule set
+
+**Outcome:** for any exercise, session, swap, location or recovery state, one function answers "what do I lift next, and why": weight, reps, sets and reps in the tank, with the reason. Screens, swaps and the coach all show that answer.
+
+**Evidence now:** the rules are spread across `progression.ts` (1,313 lines), `progressionRules.ts`, `loadPersonalization.ts`, `continuityEngine.ts` (3,060 lines), `sessionPreparation.ts`, `swapRecommendations.ts` and `periodization.ts`. `TrainTab.tsx:529` works out an added exercise's starting weight inline (60% of a base weight, rounded to 2.5) outside those owners. The golden swap table (B3) is automated but not yet reviewed.
+
+- [x] Map every path that sets a weight, rep target or set count (session to session, swap, location switch, low recovery, calibration, block week, added exercise, lb rounding). The decision order is on the Project page under **Training rules**.
+- [x] Low recovery limits the weight, never sets or reps: nothing goes up, with a 1-tap option to lift about 5% lighter, to the nearest loadable weight (`lowRecoveryWeightKg`, register `recovery-low-day-load`). Every screen and coach answer uses the `LOW_RECOVERY_*` sentences; a lighter day is never the anchor for the next session.
+- [x] Warm-ups are worked out from today's working weight whenever it changes (`warmupSetsForWorkingWeight`, register `warmup-ramp`), with plain labels. The inline warm-up maths in `TrainTab.tsx` is retired (`forbiddenPatterns`).
+- [x] Every rule in plain words on the Project page: decision order, block weeks, worked examples computed live, and the science register by area with evidence and sources.
+- [x] One entry point returns the prescription and a reason trace; the existing owners become its steps. Retire inline load maths in components (`retiredSymbols`, `forbiddenPatterns`). *`prescribeExerciseLoad` / `explainExerciseLoad` in `loadPersonalization.ts`. Every weight a component writes now comes from the engine: Add exercise is `prepareAddedExercise` (the 60% maths and the 12/16/40 kg seed are gone), a logged set is carried forward by `carryLoggedSetForward`, Add set / Add warm-up set are `addSetToExercise`, and set 1 recalibration is `recalibrateSetsAfterSet1`. `npm run qa` proves it on screen in Chrome: (1) the Workout tab's sets equal the engine's in 8 scenarios (51 exercises); (2) in 5 scenarios (UC3 progression and mid-plan, UC4 home gym, UC5 low recovery, pounds) it logs a heavier set, adds a set, a warm-up and an exercise, takes the swap sheet's recommendation and asks the coach "why are my weights what they are today", and fails unless every number matches the engine (`scripts/scenarioActions.ts`). It found and fixed three bugs: off-plan athletes got 0 kg for an added exercise, an added warm-up in pounds wasn't a loadable weight, and the coach answered "why are my weights…" with the workout briefing (suite 86 `why-weights-today-*`).*
+- [x] Golden load table: about 30 hand-checked cases across those paths, in suite 85. *32 cases in `src/engine/prescriptionExamples.ts`: progression, rep-range change, heavier block week, pounds, low recovery, calibration, lighter week, swaps, home and travel, added exercise, warm-ups.*
+- [x] The exercise card's second line and the coach's "why" read the same reason trace. *The coach's answer is `explainExerciseLoad`; suite 85 checks the card and coach agree on every exercise today, normal and low recovery, and on the Local Test Lab's UC3/UC4/UC5 and pounds scenarios that the card, coach and swap sheet give the same numbers (35 exercises, 6 swaps, with the swap picked for the day's location and recovery as the sheet does); the qa click-through checks the same on screen. The app now prepares workouts at today's real recovery, so nothing goes up on a low day.*
+- [x] `docs/EXERCISE_SCIENCE.md` describes the flow (`npm run docs:science`): decision order and worked examples.
+
+**Done when:** the golden table passes, no component computes a load, and UC3/UC4 sweeps show the same numbers on the card, the swap sheet and in the coach.
+
+### H1-03 One card system
+
+**Outcome:** every surface is either a single-signal component or one of three card archetypes (action card, diagnostic card, drill-in sheet), each with a fixed slot order built only from existing tokens and text styles. The spec is `ds-card-archetypes` in `src/engine/knowledgeGraph.ts`, shown on the design-system page.
+
+**Evidence now:** about 80 elements use `wk-card`; 9 use the `.wk-card-header` archetype added in PR #13. The header row centres its button, so the button moves when a "Superset A1" eyebrow appears.
+
+**Decisions (2026-12-02):** the proposed card spec's structure is adopted (component vs card, the four-question routing, three archetypes, five slots, guardrails) with the design system's own values (20px titles, 12/16px text, 24/12/8px radii, 16px padding, tokens only). Action cards lead with the two-line summary; diagnostic cards put it under the canvas after a hairline. A summary never sets the athlete homework, including single-point states.
+
+- [x] Write the spec into `ds-card-archetypes` and render it on the design-system page.
+- [x] Inventory every card and sheet: component or which archetype, and what differs from its slot order ([card inventory](quality/card-inventory.md)).
+- [x] Header row: the button aligns with the top so an eyebrow never moves it.
+- [x] Migrate cards to their archetype, first pass (2026-12-02): every titled card is on `.wk-card-header`; 11 dialogs moved to the sheet layout (`wk-sheet-header` / `wk-sheet-body`); the finish summaries and the Muscle summary moved under their numbers; non-grouping eyebrows ("Session takeaway") removed. Dialogs and forms rule added to `ds-card-archetypes`.
+- [ ] Migrate cards, second pass: borderless KPI strips for Strength levels, Balance and Sets per muscle (raised sub-cards today); the two-line summary for Sets per muscle and the measurement and lift charts; "Goal takeaway" eyebrow on the goals ring.
+- [x] Rewrite single-point summaries that set homework ("check in again…") to state what is known (chart single point, first weigh-in, short weigh-in run, no-weigh-in composition line). The goal card's `nextStep` ("Keep weighing in each morning…", `athleteGoals.ts`) and the composition empty state (`compositionOverview.ts`) still set homework; they move to H1-04.
+- [x] Suite checks: every titled `wk-card` uses the header archetype; every dialog uses the sheet layout; diagnostic summaries sit under their numbers (Composition, Muscle, both finish cards); one weigh-in or tape reading sets no homework (suite 85).
+- [x] `npm run design-system:sync`; the catalog shows each archetype once (`ReadinessBanner` retired).
+
+**Done when:** the checks pass and the full `qa:screens` sweep shows each card's slots in its archetype's order, with the same title position, spacing and action placement on every card.
+
+### H1-11 Insights live on their objects
+
+**Outcome:** screens show insights only on the object they change (Workout, Program and Week, Exercise, Progress cards); recovery internals, joint load and the science library have no card, tab or page, and the AI Coach can still read and explain all of them. The policy is each object's `exposure` in `OBJECT_MODEL` plus `UI_EXPOSURE_TOPICS` (`src/engine/objectModel.ts`).
+
+**Evidence now:** the Training insights page (`KnowledgeGraphCard`) and `RecoveryScoreCard` are deleted and listed as retired symbols. Recovery shows only as the Workout advisory when it changes today, with the 1-tap lighter weight; the Workout options no longer offer a recovery card toggle (the saved `showRecoveryCard` field is kept, unused, so no migration). Exercise notes show on the Exercise sheet's history. The on-plan "add sets" insight is gone and insight text is sentence case with no homework. Suite 85 checks the coach still reads joint and recovery data, that no component reads a coach-only topic, and that "room for more sets" appears off a plan only; suite 86 has offline joint-load and science scenarios. Before: the page set homework ("Aim for an earlier bedtime", "Log morning weigh-ins"), used Title Case, and told on-plan athletes to add 1–2 sets.
+
+**Decisions (2026-12-02):** recovery appears only when it changes today's workout, as one advisory line with the 1-tap lighter weight (no score, no bars, no "no data" card). Joint load, full-stretch share and the science library are coach-only. Room for more sets shows on the week's sets only off a plan. Exercise notes move to the Exercise sheet's history. Body composition stays on the Composition card.
+
+- [x] Codify the exposure policy and its coach-context check.
+- [x] Remove the `insights` Progress destination, `KnowledgeGraphCard`, the Body button and the `openInsightsRequest` wiring; "All exercise notes" opens the Exercise sheet's history instead.
+- [x] Workout: fold `RecoveryScoreCard` and the recovery advisory into one advisory line that shows only when recovery changes today's session.
+- [x] Week: room-for-more-sets line off a plan only; delete the on-plan "add 1–2 extra sets" insight.
+- [x] Rewrite the remaining insight text to state answers in sentence case with no homework (sleep, weigh-ins, composition).
+- [x] Suite checks: no Progress detail or card renders a coach-only topic; the coach answers a joint-load and a science question offline (suite 86).
+- [x] `npm run design-system:sync` and `qa:screens` for Workout, Program, Exercise and Progress.
+
+**Done when:** the checks pass, Progress has no Training insights page, and the sweep shows each insight only on its object.
+
+### H1-04 All copy follows the guidelines
+
+**Outcome:** every word on screen follows the plain-language and voice rules, not only the text built in the engine and services.
+
+**Evidence now:** the jargon gate runs over 1,538 deterministic texts (F12), but not over strings written in components. The `home-gym` Program sweep shows a suggestion titled "Bring up deadlift & hinge in 6 week starter plan", repeating the plan name, which F15 said had been removed.
+
+- [ ] Fix the plan-name repeat in suggestion titles.
+- [ ] Run component text through `runReadAloudQaGate` and the glossary check in a suite.
+- [ ] Voice pass over every screen in the full sweep: sentence case, each fact once, answers first, no filler.
+
+**Done when:** the component-copy check passes and a full sweep review finds nothing.
+
+### H1-05 The object model and the AI act as one
+
+**Outcome:** every action in `ACTIONS` has one function that the screen and the coach both call; the coach is measured, not trusted.
+
+**Evidence now:** 21 actions; logging a set, adding an exercise and reordering still have separate screen and coach code (E1). The deterministic router hasn't been slimmed (E2). No typed "undo that" (E3). Suite 86 has 58 conversations against a 100–200 target (D1). One real-model run so far, 2026-11-29 (D2).
+
+- [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
+- [ ] D1: suite 86 to 100+ scenarios (medical, swaps, open questions).
+- [ ] E2: slim the router in `aiAssistantService.ts` behind suite 86.
+- [ ] E3: typed "undo that" / "put it back".
+- [ ] Offline answers use the same graph queries as the model's facts.
+- [ ] D2: weekly `eval:coach`, history in `docs/quality/coach-eval-history.jsonl`.
+
+**Done when:** the action check passes, suite 86 has 100+ scenarios at the release-bar scores, and four weekly real-model runs are logged.
+
+### H1-06 The core logging loop is fast and calm
+
+**Outcome:** the most repeated job (see the target, lift, log, rest, next) needs the fewest taps and no thinking.
+
+- [ ] Write a tap budget, e.g. log a set as prescribed in one tap, change the weight in two, and measure the current flow against it.
+- [ ] Fix the gaps; add the budget to the UC2 walk-through.
+
+**Done when:** the budget is met on a phone in UC2 and UC3.
+
+### H1-07 Science reviewed by a qualified coach
+
+Was B3, F3 and E5. A strength and conditioning coach fills in `docs/quality/science-review.csv` (start with the `product_estimate` rules and the chin-up ratio) and the reviewer columns in `docs/quality/swap-audit.csv`; a qualified reviewer marks exercise joint data `reviewed`. Agreed changes land in code and the register together.
+
+**Done when:** the review columns are filled and the golden swap table is a reviewed fixture.
+
+### H1-08 Store and privacy compliance
+
+Was C2. Update the Play Console data-safety form (and App Store privacy answers) to match what the code sends to the server and Gemini; `PLAY_CONSOLE_BETA_ANSWERS.md` still says data never leaves the device. Decide the installed app name ("Treise: Hypertrophy & Strength Tracker" in the manifests). Check the Play service-provider rules.
+
+**Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
+
+### H1-09 Release metrics
+
+**Outcome:** know from day 1 whether H1 is great, from events that already exist in `src/engine/telemetrySchema.ts` (no message text).
+
+- [ ] Activation: `onboarding.completed` → first `workout.completed` within 7 days.
+- [ ] Return: a second-week `workout.completed`; `program.week_completed`.
+- [ ] Trust in the numbers: `workout.exercise_swapped` re-swaps and undo within 10 minutes; `coach.action_undone`; `coach.answer_rejected` by reason.
+- [ ] One place to read them weekly (a query over `api/telemetry/ingest.ts` output).
+
+**Done when:** the weekly review can read these numbers for the previous week.
+
+### H1-10 Repository hygiene
+
+- [ ] Stop tracking `node_modules/` (18,305 files are committed although `.gitignore` lists it).
+- [ ] Delete merged local branches.
+- [ ] Root docs that contradict the rules: `PRODUCT_REQUIREMENTS_SPEC.md` calls itself "Locked & Final" and `PRODUCT_GOVERNANCE.md` still describes an XP economy and leaderboards (rule: none). Archive or correct them.
+
+**Done when:** a fresh clone is code only, and every root doc agrees with `AGENTS.md`.
+
+## H3 decision
+
+Decide about 6 weeks after the H1 release, on:
+
+1. **What athletes ask for**: feedback and coach questions about food versus other people.
+2. **Fit with the product's promises**: nutrition can stay on the device like the rest of Treise and feeds the body-composition goals already on Progress. Community needs accounts, a server and moderation, and the rules today forbid leaderboards. It would mean new privacy promises.
+3. **Effort and risk**: nutrition needs a food database and its own science review; community needs safety and moderation work.
+
+## Later
+
+Ideas that aren't H1 Musts. Move one onto the board only by agreeing to drop or delay something.
+
+- Encrypted opt-in backup (SWOT o1).
+- Google Health web sync for Fitbit and Pixel (SWOT o2).
+- Cycle-over-cycle comparison (SWOT o3).
+- Splitting the largest files (`coachTools.ts`, `aiAssistantService.ts`, `TrainTab.tsx`) as they are touched (E4).

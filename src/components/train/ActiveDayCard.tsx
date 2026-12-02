@@ -18,7 +18,7 @@ interface ActiveDayCardProps {
  */
 export const ActiveDayCard: React.FC<ActiveDayCardProps> = ({ thisWeek, recent, onLog, onRemove, onOpenApps }) => (
   <section className="wk-card w-full text-left block" aria-labelledby="active-day-title">
-    <div className="flex items-start justify-between gap-3">
+    <div className="wk-card-header">
       <h2 id="active-day-title" className="wk-h1">
         Active day
       </h2>

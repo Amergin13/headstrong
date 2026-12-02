@@ -221,7 +221,6 @@ export const App: React.FC = () => {
   const [onboardingOpen, setOnboardingOpen] = useState(!profile.onboardingCompleted);
   // Bumped by the "Log Weight" home-screen shortcut; the Progress tab opens its weigh-in form.
   const [logWeightRequest, setLogWeightRequest] = useState(0);
-  const [openInsightsRequest, setOpenInsightsRequest] = useState<{ nonce: number; exerciseId?: string } | null>(null);
   const [logActivityOpen, setLogActivityOpen] = useState(false);
   const [activityAppsOpen, setActivityAppsOpen] = useState(false);
   const [competitorImportOpen, setCompetitorImportOpen] = useState(false);
@@ -365,9 +364,9 @@ export const App: React.FC = () => {
   ): WorkoutSession => {
     const location = opts.location ?? profile.activeLocation ?? 'gym';
     // Same swap as the one-tap place switch on the Workout tab, before weights are personalized.
-    // Amber Shield is advisory (opt-in modulation via 1-tap button), so planned progression targets
-    // stay intact unless the athlete explicitly opts in.
-    const effectiveReadiness = readiness.state === 'Amber Shield' ? 'Normal' : readiness.state;
+    // Low recovery: nothing goes up (science register `recovery-low-day-load`); the workout is never
+    // blocked, and the lighter weight stays a 1-tap opt-in on the Workout tab.
+    const effectiveReadiness = readiness.state;
     const placed =
       opts.isProgramPlan && location !== 'gym'
         ? adaptWorkoutSessionToLocation(
@@ -585,13 +584,18 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.programType, activePlan.id, workouts, profile.planCycleStarts, profile.planStartWorkouts]);
 
-  // Keep the active unstarted session's advisory readinessState label synced without forcibly
-  // cancelling progression (Amber Shield modulation is opt-in via the 1-tap advisory buttons).
+  // When recovery changes before anything is logged, the unstarted session's weights are worked out
+  // again for it (low recovery: nothing goes up; back to normal: planned progression returns). A session
+  // the athlete already lightened by hand keeps their choice.
   useEffect(() => {
     if (!isPlanProgram(profile.programType) || !activeWorkout.programWorkoutNumber) return;
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
     if (activeWorkout.readinessState === readiness.state) return;
-    setActiveWorkout((prev) => ({ ...prev, readinessState: readiness.state }));
+    setActiveWorkout((prev) =>
+      prev.recoveryModulation
+        ? { ...prev, readinessState: readiness.state }
+        : prepareSession(prev, { isProgramPlan: true, location: 'gym' })
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readiness.state, activeWorkout.programWorkoutNumber]);
 
@@ -1969,11 +1973,6 @@ export const App: React.FC = () => {
             onLogActivity={() => setLogActivityOpen(true)}
             onOpenActivityApps={() => setActivityAppsOpen(true)}
             onRemoveActivity={activitySync.removeActivity}
-            onOpenInsights={(exerciseId) => {
-              setOpenInsightsRequest({ nonce: Date.now(), exerciseId });
-              setActiveTab('analytics');
-              window.scrollTo({ top: 0 });
-            }}
             onSwitchSplitDay={
               isPlanProgram(profile.programType)
                 ? undefined
@@ -2017,8 +2016,6 @@ export const App: React.FC = () => {
             onSaveMeasurements={handleSaveMeasurements}
             openLogWeightRequest={logWeightRequest}
             onLogWeightRequestHandled={() => setLogWeightRequest(0)}
-            openInsightsRequest={openInsightsRequest}
-            onInsightsRequestHandled={() => setOpenInsightsRequest(null)}
             openDetailRequest={progressDetailRequest}
             onDetailRequestHandled={() => setProgressDetailRequest(null)}
             readinessState={readiness.state}

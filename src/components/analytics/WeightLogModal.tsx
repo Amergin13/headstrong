@@ -1076,32 +1076,28 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
       className="wk fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-md"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="wk-card wk-sheet w-full max-w-lg shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            {mode === 'weight' ? (
-              <Scale className="w-5 h-5 stroke-[2] shrink-0" style={{ color: 'var(--color-text-primary)' }} />
-            ) : (
-              <Ruler className="w-5 h-5 stroke-[2] shrink-0" style={{ color: 'var(--color-text-primary)' }} />
-            )}
-            <h3 className="wk-h1 truncate">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">
               {mode === 'weight'
                 ? 'Log weight'
                 : singleSiteMode
                 ? `Log ${activeSiteDef.label.toLowerCase()}`
                 : 'Log measurements'}
             </h3>
+            <HeaderActionButton
+              icon={X}
+              label="Close modal"
+              onClick={() => {
+                disconnectBle();
+                onClose();
+              }}
+            />
           </div>
-          <HeaderActionButton
-            icon={X}
-            label="Close modal"
-            onClick={() => {
-              disconnectBle();
-                            onClose();
-            }}
-          />
         </div>
+        <div className="wk-sheet-body">
 
         {/* Auto-Saved Confirmation Banner */}
         {autoSavedBanner && mode === 'measurements' && (
@@ -1478,6 +1474,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );

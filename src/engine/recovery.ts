@@ -1,6 +1,9 @@
 import { ExerciseDefinition, MuscleGroup, ReadinessState, WorkoutSession, WorkoutSet } from './types';
 import { daysBetweenLocalDates, localDateString } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet } from './sets';
+import { LOW_RECOVERY_LOAD_FRACTION, lowRecoveryWeightKg } from './progressionRules';
+import { isAssistedExercise } from './e1rm';
+import type { WeightUnit } from '../utils/units';
 
 /**
  * Muscle-level recovery model behind the Asynchronous Hypertrophy Queue.
@@ -252,10 +255,10 @@ export function evaluateSessionRecovery(
     const systemicNote = readinessState === 'Amber Shield' ? ' Your overall recovery is also low today.' : '';
     advisoryMessage = `${
       topMuscleNames ? `${topMuscleNames.charAt(0).toUpperCase() + topMuscleNames.slice(1)} still recovering` : 'Target muscles are still recovering'
-    } (full recovery ${formatReadyTime(readyAt ?? now, now)}).${systemicNote} You can still train: drop 1 set per lift or keep 2–3 reps in the tank.`;
+    } (full recovery ${formatReadyTime(readyAt ?? now, now)}).${systemicNote} You can still train: ${LOW_RECOVERY_OPTION_SENTENCE}`;
   } else if (advisoryStatus === 'systemic_low') {
     advisoryMessage =
-      'Your recovery is low today. Your workout is ready: you can drop 1 set per lift or keep 2–3 reps in the tank.';
+      `Your recovery is low today. Your workout is ready: ${LOW_RECOVERY_OPTION_SENTENCE}`;
   } else {
     advisoryMessage = 'Target muscles are recovered and ready for your planned session.';
   }
@@ -277,16 +280,31 @@ export function evaluateSessionRecovery(
 }
 
 /**
- * Applies a 1-tap opt-in recovery modulation to an active workout without blocking or hiding it:
- * - 'trim_sets': removes 1 uncompleted working set per exercise (down to a minimum of 1 working set).
- * - 'conservative_rir': shifts uncompleted working sets to 2–3 RIR.
- * - 'both': applies both set trim and 2–3 RIR buffer.
- * Preserves the original planned sets so the athlete can restore them with 1 tap.
+ * Low-recovery wording, in one place (science register `recovery-low-day-load`). Every surface that
+ * advises on a low-recovery day (readiness card, recovery card, exercise card, coach) uses these,
+ * so the app never tells the athlete to cut sets or stop further from failure on a low day.
  */
-export function applyRecoveryModulation(
-  session: WorkoutSession,
-  mode: 'trim_sets' | 'conservative_rir' | 'both'
-): WorkoutSession {
+export const LOW_RECOVERY_LOAD_PERCENT = Math.round((1 - LOW_RECOVERY_LOAD_FRACTION) * 100);
+export const LOW_RECOVERY_OPTION_LABEL = 'Lighter weight today';
+/** What happens on a low day without any tap. */
+export const LOW_RECOVERY_DEFAULT_SENTENCE = 'weights and reps stay at last time\'s, with your usual sets.';
+/** The one opt-in change offered on a low day. */
+export const LOW_RECOVERY_OPTION_SENTENCE = `you can lift about ${LOW_RECOVERY_LOAD_PERCENT}% lighter and keep your sets and reps.`;
+/** The default and the option together, as one sentence pair (sentence case). */
+export const LOW_RECOVERY_ADVICE_SHORT = `Weights and reps stay at last time's, with your usual sets. If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
+/** What the coach chip sends; routes to `adjust_workout_volume` with `deload_load`. */
+export const LOW_RECOVERY_COACH_PROMPT = `Lighter weight today: take about ${LOW_RECOVERY_LOAD_PERCENT}% off today's weights`;
+/** One-line advice for coach answers and summaries. */
+export const LOW_RECOVERY_ADVICE = `Recovery is low today, so nothing goes up: ${LOW_RECOVERY_DEFAULT_SENTENCE} If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
+
+/**
+ * Applies the 1-tap opt-in low-recovery change to an active workout without blocking or hiding it:
+ * every working set not yet logged gets the low-recovery weight (about 5% lighter, to the nearest
+ * loadable weight; more assistance on assisted moves). Sets, reps and reps in the tank are unchanged.
+ * The original sets are kept so the athlete can restore them with 1 tap. Warm-ups are left as they
+ * are: they are already well below the working weight.
+ */
+export function applyRecoveryModulation(session: WorkoutSession, unit: WeightUnit = 'kg'): WorkoutSession {
   const baselineByEx: Record<string, WorkoutSet[]> =
     session.recoveryModulation?.originalSetsByExerciseId ??
     Object.fromEntries(session.exercises.map((ex) => [ex.id, ex.sets.map((s) => ({ ...s }))]));
@@ -296,43 +314,21 @@ export function applyRecoveryModulation(
       const current = ex.sets.find((c) => c.id === s.id);
       return current?.completed ? { ...current } : { ...s };
     });
-
-    let workingIndices = sourceSets
-      .map((s, i) => ({ s, i }))
-      .filter(({ s }) => isWorkingSet(s));
-
-    let kept = sourceSets;
-    if ((mode === 'trim_sets' || mode === 'both') && workingIndices.length > 1) {
-      // Remove the last uncompleted working set so at least 1 working set remains.
-      const removable = [...workingIndices].reverse().find(({ s }) => !s.completed);
-      if (removable) {
-        kept = sourceSets.filter((_, idx) => idx !== removable.i);
-      }
-    }
-
-    if (mode === 'conservative_rir' || mode === 'both') {
-      kept = kept.map((s) => {
-        if (s.completed || !isWorkingSet(s)) return s;
-        const shiftedRir = Math.max(2, Math.min(3, (s.targetRir ?? 2) <= 1 ? 2 : 3));
-        return {
-          ...s,
-          targetRir: shiftedRir,
-          actualRir: s.actualRir !== undefined ? shiftedRir : undefined,
-        };
-      });
-    }
-
-    return {
-      ...ex,
-      sets: kept.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
-    };
+    const isAssisted = isAssistedExercise(ex);
+    const sets = sourceSets.map((s, idx) => {
+      if (s.completed || !isWorkingSet(s)) return { ...s, setNumber: idx + 1 };
+      if (s.targetWeightKg <= 0 && !isAssisted) return { ...s, setNumber: idx + 1 };
+      const lighter = lowRecoveryWeightKg(s.targetWeightKg, ex.equipment, unit, { isAssisted });
+      return { ...s, setNumber: idx + 1, targetWeightKg: lighter, actualWeightKg: lighter };
+    });
+    return { ...ex, sets };
   });
 
   return {
     ...session,
     exercises,
     recoveryModulation: {
-      mode,
+      mode: 'lighter_load',
       appliedAt: new Date().toISOString(),
       originalSetsByExerciseId: baselineByEx,
     },

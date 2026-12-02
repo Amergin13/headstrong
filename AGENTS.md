@@ -1,6 +1,6 @@
 # Treise Rules for Coding Agents
 
-These rules apply to every tool that edits this repo (Claude, Gemini/Antigravity, or anything else). **Code is the source of truth:** this file points to code rather than restating it. If this file and the code disagree, fix this file. The current refactor plan and its status live in `docs/COHERENCE_PLAN.md`; read it before any refactor.
+These rules apply to every tool that edits this repo (Claude, Gemini/Antigravity, or anything else). **Code is the source of truth:** this file points to code rather than restating it. If this file and the code disagree, fix this file. Work toward release is tracked in `docs/RELEASE_PLAN.md` (horizons, units of work, QA gate); read it before starting work. `docs/COHERENCE_PLAN.md` is the history behind it.
 
 ## 0. Non-Negotiables (override everything below)
 
@@ -32,10 +32,10 @@ These exist because earlier sessions broke them. A change that violates one is w
 ### Starting Point for All New Work (Mandatory Pre-Flight Protocol)
 
 1. **One tool per branch.** Work on a branch named for the tool (`claude/…`, `gemini/…`). Never edit `main` while another tool is working.
-2. **Read `docs/COHERENCE_PLAN.md`** and tick off what you finish in the same change.
+2. **Read `docs/RELEASE_PLAN.md`**, work on one unit of work (branch and PR title name its ID), and tick it off in the same change.
 3. **Find the owner** in `CANONICAL_ARCHITECTURE_REGISTRY` before editing; extend it rather than creating a file.
 4. **UI work:** follow rule 13. **AI or copy work:** follow rule 14.
-5. **Verify** with the checks in rule 11. Keep this file under 15,000 bytes by pointing to code.
+5. **Verify** with the checks in rule 11 (`npm run qa` runs them) and review `npm run qa:screens` for the use cases you touched. Keep this file under 15,000 bytes by pointing to code.
 
 ### Canonical Architecture Registry
 
@@ -92,4 +92,4 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 
 ## 12. System Evaluation: Strengths, Weaknesses, Opportunities & Risks (SWOT)
 
-The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governance.ts`. The agreed plan for addressing it, and its progress, is `docs/COHERENCE_PLAN.md`.
+The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governance.ts`. The agreed plan for addressing it, and its progress, is `docs/RELEASE_PLAN.md`.

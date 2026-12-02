@@ -32,6 +32,7 @@ import {
   RenphoScaleMetricUnitKind,
 } from '../services/renphoBluetooth';
 import { isDoneWorkingSet, setWeightKg } from './sets';
+import { isPlanProgram } from './trainingPlans';
 
 /** Joint-load points per weighted hard set (Treise estimate, needs expert review; docs/EXERCISE_SCIENCE.md). */
 export const JOINT_LOAD_POINTS = { compoundSet: 4.2, isolationSet: 2.4, failureSetWeight: 1.25 } as const;
@@ -387,7 +388,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Nighttime Heart Rate Variability (log-transformed HRV RMSSD to normalize right-skewed autonomic distributions) and Resting Heart Rate (RHR) benchmarked against a 14-day rolling baseline reflect parasympathetic autonomic nervous system balance. Telemetry from Fitbit, Whoop 4.0, or Android Health Connect tracks systemic recovery. Suppressed HRV combined with elevated resting pulse signals central nervous system fatigue and incomplete microtrauma repair.',
     academicCitation: 'Plews et al. (2013); Buchheit (2014); Altini & Plews (2021); Whoop 4.0 Telemetry Validation (2022)',
     practicalApplication:
-      'Sets the day from your recovery: high (a good day to push for a new best), normal (train as planned) or low (weights hold and you stop with 2–3 reps in the tank). Works with Pixel Watch, Fitbit, Whoop or Health Connect.',
+      'Sets the day from your recovery: high (a good day to push for a new best), normal (train as planned) or low (weights and reps hold at last time\'s, with an opt-in to lift about 5% lighter; sets never drop). Works with Pixel Watch, Fitbit, Whoop or Health Connect.',
     keywords: ['daily readiness z-score & wearable telemetry (fitbit, whoop, android health connect)', 
       'readiness', 'z-score', 'hrv', 'heart rate variability', 'hrv baseline', '14-day baseline', 'rmssd',
       'resting hr', 'resting heart rate', 'rhr', 'sleep', 'amber shield', 'primed', 'recovery', 'recovery score',
@@ -1040,38 +1041,53 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
   },
   {
     id: 'ds-card-archetypes',
-    name: 'Card Typographic Archetypes (Telemetry Chart, KPI Summary, Active Execution, Structured Breakdown)',
+    name: 'Card system: one component type and three card archetypes',
     category: 'card',
     anatomy: {
-      container: 'wk-card rounded-3xl bg-[var(--color-bg-surface)] p-4 (Card Type A/B/C/D over Treise Slate canvas)',
-      typography: 'Card Title: .wk-h1/.wk-title (20px/600 --color-text-primary) | Subhead: .wk-subhead (16px/500 --color-text-primary) | KPI Hero: .wk-display (32px/700 --color-text-primary) + unit (12px/400 .wk-caption) | Body: .wk-body (16px/400 --color-text-secondary) | Eyebrow: .wk-label (12px/500 uppercase --color-text-muted) | Micro Title: .wk-meta-title (12px/500 sentence case --color-text-secondary) | Footnote: .wk-caption (12px/400 --color-text-muted)',
-      colors: '--color-text-primary anchors titles & KPI values; 0.78 --color-text-secondary carries prose, meta titles & date ranges; 0.60 --color-text-muted carries labels, units, captions & inactive segments; semantic accents are rationed to deltas, lines & completion checks',
+      container:
+        'Card: .wk-card (--radius-card 24px, --space-4 16px padding, --wk-card surface). Rows inside a card (workout rows, swap options): --radius-control 12px. Cells and controls inside a row (weight and rep inputs, segmented tabs): --radius-inset 8px, so corners nest concentrically. Sheet: .wk-card.wk-sheet with .wk-sheet-header (16px, then a --color-border-subtle hairline) and a scrolling .wk-sheet-body. Every block (eyebrow, title, summary, chart, SET column, KPI strip) starts at the card\'s 16px inner edge.',
+      typography:
+        'Title .wk-title / .wk-h1 (20px/600 --color-text-primary) | Eyebrow .wk-label (12px/500 uppercase --color-text-muted) | Summary line 1, the verdict: .wk-subhead (16px/500 --color-text-primary) | Summary line 2, the lever or signal: .wk-body (16px/400 --color-text-secondary) | KPI value .wk-number (20px/600) or .wk-display (32px/700), tabular-nums | Unit .wk-caption (12px/400 --color-text-muted) | Column header .wk-label | Status badge .wk-pill (non-interactive only)',
+      colors:
+        'Titles and KPI values --color-text-primary; summary line 2 and meta --color-text-secondary; labels, units and captions --color-text-muted; hairlines --color-border-subtle; the accent (--color-accent-primary / --color-status-positive) only for progress, a plotted trend line, a completed state, and the one KPI that keys the plotted line. Never the accent on neutral metadata such as a superset eyebrow. No raw colours: every value is a token.',
       states: {
-        telemetryChart: 'ProgressChartCard & MuscleProgressCard: Title (--color-text-primary) + Timeline (500 active / 400 muted) -> Eyebrow (.wk-label) -> Hero (.wk-display 32/700 + 12/400 unit) -> Delta pill (500) + Date range (.wk-meta-title) -> TrendChart -> Narrative summary (.wk-body below plot)',
-        kpiSummary: 'OverviewCard / WhoopStrainCard / WorkoutFinishScreen: Title (--color-text-primary) -> 3-col StatRow (.wk-label or .wk-meta-title -> .wk-number 20/600 or .wk-display 32/700 --color-text-primary + 12/400 unit -> .wk-caption)',
-        activeExecution: 'ProgramProgressCard (Phase title + description + 44px arrow button to Program) · CurrentSessionCard (Workout title + completed sets bar) · ExerciseCard / RecoveryScoreCard ([superset members only: .wk-label eyebrow "Superset A1"] -> Title + action controls -> 2-line Insight -> TrendChart -> .wk-label headers -> SetRow; no order pill)',
-        structuredBreakdown: 'StrengthLevelsCard / BalanceCard / KnowledgeGraphCard / Plan phases: Card Title (--color-text-primary) + optional .wk-pill -> Lead prose (.wk-body 0.78) -> Nested items (.wk-subhead 16px/500 --color-text-primary paired with secondary/muted standing) -> Caption',
+        component:
+          'Component (status or utility): one live state at a glance, e.g. the workout progress bar (6/16 sets) or the Workout recovery advisory. Uses the card surface, radius, tabular figures, the accent for progress and the HeaderActionButton, but not the card slots or the two-line summary.',
+        action:
+          'Action card (prime, then execute): ExerciseCard, the week hub. Header -> summary (top, no divider under it) -> canvas (optional trend line, then the sets grid or workout rows) -> optional expandable footer. The summary leads so the cue flows straight into the sets.',
+        diagnostic:
+          'Diagnostic card (inspect, then synthesise): Composition, a measurement, Strength. Header (with the > HeaderActionButton) -> optional time scope (the existing TimelineToggle, directly under the header) -> canvas (borderless KPI strip and chart) -> hairline -> summary underneath -> optional secondary link.',
+        drillIn:
+          'Drill-in sheet (navigate, then deep-dive): ExerciseDetailModal. Fixed top: title (no eyebrow) + close HeaderActionButton -> Overview | Form | History tabs -> hairline. Overview: standing and milestone -> summary (the only tab with one) -> anatomy and specs -> footer that depends on the entry point (today\'s prescription and Swap from a workout; In your program and Similar exercises from elsewhere). History: borderless KPI strip (Last, Best set, Est. max; the accent on Est. max, which the line plots) -> trend line -> flat hairline-separated session log (Set | Load x Reps | Reps in reserve).',
+        sparse:
+          'One data point: keep both summary lines and state what is known, never a task for the athlete. "Your starting point is 40.2 cm." with a line 2 that adds a fact (what it is measured against, or what the first reading shows), not "check back in a week".',
       },
-      touchTarget: '44px minimum on interactive timeline toggles, date steppers, row triggers & buttons',
+      touchTarget: 'HeaderActionButton is a 36px circle inside a 44px touch target; every row, tab and toggle >= 44px',
     },
     logic: {
       rules: [
-        'Card header archetype (every card with a title and an action): 16px card padding, then a .wk-card-header row — 36px tall (the height of a HeaderActionButton) and vertically centred — so the title sits 22px from the card top whether or not the card has a button, and the first block under it starts 12px below. Sheets use .wk-sheet: the card itself has no padding; .wk-sheet-header (16px, then a hairline) holds the same .wk-card-header row and tabs, and .wk-sheet-body scrolls at the same 16px. Never put p-0 on a .wk-card (it cannot undo the card padding).',
-        'Telemetry Chart Card (ProgressChartCard): Render Card Title in full --color-text-primary (.wk-h1), Headline Eyebrow in .wk-label (12px/500 muted), KPI Unit in 12px/400 .wk-caption beside .wk-display (32px/700), Date Range in .wk-meta-title (12px/500 --color-text-secondary, e.g. Oct 17 – Nov 15, 2026), TrendChart directly below KPI/delta controls (intermediate nodes in 400 --color-text-secondary, latest in 500 --color-text-primary), and Narrative Summary (.wk-body) below the chart.',
-        'KPI Summary Card (Overview / StatRow / Finish): Pair crisp .wk-h1/.wk-title (--color-text-primary) with .wk-label metric names (or .wk-meta-title for exercise lift names like Trophy case), .wk-number (20px/600) or .wk-display (32px/700) values, and subdued 12px/400 .wk-caption units.',
-        'Active Execution Card (ExerciseCard / RecoveryScoreCard): a superset or giant-set member carries a calm .wk-label eyebrow ("Superset A1", 12px/500 uppercase muted, mb-1) directly above its title, and nothing marks a plain exercise; Exercise Title anchors at 20px/600 --color-text-primary, 2-line coach brief renders in 16px/400 --color-text-secondary, table headers sit calmly in .wk-label (12px/500 muted), and logged SetRow values step cleanly ahead of unconfirmed smart defaults.',
-        'Structured Breakdown Card (StrengthLevelsCard / KnowledgeGraphCard / Personal Bests / Modals): Top Card Title uses 20px/600 --color-text-primary (.wk-h1/.wk-title); lead description stays 16px/400 --color-text-secondary (.wk-body, never dimmed to --wk-muted); every nested item or subsection header steps down to .wk-subhead (16px/500 --color-text-primary) so internal hierarchy never collides with the card header.',
+        'Component or card: a surface that shows one live status, score or progress readout with no multi-part workflow or coaching summary is a component, exempt from the card slots and the two-line summary. A surface that owns a whole job (doing a lift, reading a trend, exploring history) is a card and must be exactly one of the three archetypes.',
+        'Choosing the archetype, in order: (1) only one live status, score or progress bar -> component; (2) opened from another card to explore tabs, form or raw history -> drill-in sheet; (3) the athlete acts inside it (logging sets, choosing a workout) -> action card; (4) the athlete reviews progress or measurements in a feed -> diagnostic card.',
+        'Card header archetype: 16px card padding, then a .wk-card-header row as tall as a HeaderActionButton (36px), so the title sits at the same height on every card and the first block starts 12px below. An eyebrow (.wk-label, only for grouping such as "Superset A1"; never on a standalone exercise or a sheet) sits above the title and never moves the button: the button aligns with the top of the header row. Sheets use .wk-sheet (the card has no padding; .wk-sheet-header holds the same header row and tabs; .wk-sheet-body scrolls at 16px). Never put p-0 on a .wk-card.',
+        'Header actions: every icon-only header button (>, ..., X) is the circular HeaderActionButton. Never mix square and circular icon buttons. Bordered pills (.wk-pill) are only for non-interactive status badges such as "Building volume".',
+        'Two-line summary (CoachSummaryText): line 1 is the verdict, line 2 the lever (action cards) or the signal the chart does not show (diagnostic cards). Two or three lines in all, complete spoken sentences, no shorthand (·, —, "Next:") outside labels, pills and table columns, and never a figure already shown in the KPI strip. Action cards lead with it; diagnostic cards place it under the canvas, after a hairline; drill-in sheets show it on Overview only; components and raw logs never carry it. It never sets the athlete homework.',
+        'Numbers: tabular figures on every KPI, chart readout, set row and timer; units step down to .wk-caption so the numeral carries the weight. KPIs sit in a borderless strip of up to three columns, never in individual raised sub-cards. In a time series the strip sits above the chart when it is the current readout or colour key of the plotted line; in a profile (the Strength radar) the shape comes first and the strip under it is supporting proof.',
+        'Charts follow the plain data vis rule: no axes, gridlines or labels that repeat what is already on screen. Time scope controls always sit above everything they change, never under a summary that changes with them. Never colour a KPI with the accent when the chart plots a different measure.',
+        'Dialogs and forms: every dialog (swap, plate calculator, logging, import, settings sheets) uses the sheet layout: .wk-card.wk-sheet, a fixed .wk-sheet-header holding a .wk-card-header row (title, then the close HeaderActionButton), a hairline, then a scrolling .wk-sheet-body. Only drill-in sheets add the Overview | Form | History tabs. Settings and form cards (profile, goals, widgets, onboarding steps) use the .wk-card-header row and carry no two-line summary.',
+        'Supersets in the feed are grouped by proximity only: every exercise card full width, no connector rail, indent or group shell; 8px between cards of one superset and 24px between separate exercises or groups.',
       ],
       variants: {
-        telemetryChart: 'ProgressChartCard & MuscleProgressCard',
-        kpiSummary: 'OverviewCard, StatRow, WhoopStrainCard & WorkoutFinishScreen summary cards',
-        activeExecution: 'ProgramProgressCard, CurrentSessionCard, ExerciseCard, RecoveryScoreCard & ReadinessBanner',
-        structuredBreakdown: 'StrengthLevelsCard, BalanceCard, KnowledgeGraphCard & PastWorkout/Goal/Program list cards',
+        component: 'Status and utility components · CurrentSessionCard progress',
+        action: 'Action card · ExerciseCard, ProgramProgressCard (week hub)',
+        diagnostic: 'Diagnostic card · CompositionCard, MuscleProgressCard (measurements), StrengthOverviewCard, ProgressChartCard',
+        drillIn: 'Drill-in sheet · ExerciseDetailModal',
+        dialog: 'Dialog sheet · ExerciseSwapModal, PlateCalculatorModal, WeightLogModal and every other dialog',
+        form: 'Form card · ProfileSettingsSections, GoalSettingsScreen, ProgressWidgetsScreen',
       },
-      accessibility: 'Clear scannability for fatigued gym users; zero muted card headers; WCAG 2.1 AA >= 4.5:1 on all ink tiers',
+      accessibility: 'Scannable for tired gym users; zero muted card headers; WCAG 2.1 AA >= 4.5:1 on all ink tiers; 44px touch targets; sheets keep role="dialog" and tab roles',
     },
-    tailwindTokens: 'wk-card wk-h1 wk-title wk-nav-title wk-subhead wk-body wk-label wk-meta-title wk-caption wk-page-title wk-display wk-number wk-pill',
-    rationale: 'Guarantees that every card across Workout, Program, Progress, and Modals shares an unmistakable scan order (Title -> Primary Anchor -> Supportive Prose -> Muted Metadata) built from one baseline.',
+    tailwindTokens: 'wk-card wk-sheet wk-sheet-header wk-sheet-body wk-card-header wk-raised wk-h1 wk-title wk-subhead wk-body wk-label wk-caption wk-number wk-display wk-pill --radius-card --radius-control --radius-inset --color-border-subtle --color-accent-primary',
+    rationale: 'Every surface is either a single-signal component or one of three card archetypes, each with a fixed slot order, built only from existing tokens and text styles, so any screen reads the same way: what it is, the answer, the evidence.',
   },
   {
     id: 'ds-badge-status',
@@ -2380,7 +2396,7 @@ export function buildBodyCompositionKnowledgeGraph(
 
   let recompositionStatus: BodyCompositionKnowledgeProfile['recompositionStatus'] = 'insufficient_data';
   let recompositionSummary =
-    'Weigh in each morning (and tape your waist if you like) to see how your body changes alongside your lifts.';
+    'No weigh-ins yet, so there is no body trend to set against your lifts.';
 
   const ffmDelta = ffmTrend?.delta;
   const bfDelta = bfTrend?.delta;
@@ -2413,7 +2429,7 @@ export function buildBodyCompositionKnowledgeGraph(
     recompositionSummary = `Signs of losing fat while building muscle: ${parts.join(', ')}.`;
   } else if (strongBiaLeanGain && ffmDelta !== undefined) {
     recompositionStatus = 'lean_gain';
-    recompositionSummary = `Smart-scale lean mass is up ${fmt.weight(ffmDelta)} over 12+ weeks; scales are rough at this, so check it against your weight, lifts and waist.`;
+    recompositionSummary = `Smart-scale lean mass is up ${fmt.weight(ffmDelta)} over 12+ weeks; on its own a scale is a rough guide to muscle.`;
   } else if ((waistDelta !== undefined && waistDelta <= -0.5) || strongBiaFatLoss) {
     recompositionStatus = 'fat_loss';
     const lost: string[] = [];
@@ -2920,7 +2936,7 @@ export function buildAthleteKnowledgeGraph(
   const fastestMuscle = [...muscleProfiles].sort((a, b) => b.e1rmVelocityPct - a.e1rmVelocityPct)[0];
   // Only a fast-recovering muscle that is actually below its weekly range, in a week with training.
   const underVolumeHighResponder =
-    totalHardSetsWeek > 0
+    totalHardSetsWeek > 0 && !isPlanProgram(profile.programType)
       ? muscleProfiles.find(
           // Off a plan only: on a plan, the plan's sets are the week's target.
           (m) => (m.muscleKey === 'SideDelts' || m.muscleKey === 'Calves') && m.volumeStatus === 'below'
@@ -2941,18 +2957,18 @@ export function buildAthleteKnowledgeGraph(
     insights.push({
       id: 'pkg-insight-whoop-strain',
       category: 'Autonomic',
-      title: 'Recovery and Workout Strain',
-      impactMetric: `${recVal}% Recovery • ${strainVal} Strain`,
+      title: 'Recovery and workout strain',
+      impactMetric: `${recVal}% recovery • ${strainVal} strain`,
       narrative: isGreen
         ? `Your recovery is ${recVal}% (green) after ${strainVal} workout strain. You're well recovered, so it's a good day to push for more reps or weight.`
         : isYellow
         ? `Your recovery is ${recVal}% (yellow) after ${strainVal} workout strain. Train as planned, stopping 1–2 reps short of failure.`
-        : `Your recovery is ${recVal}% (red) after ${strainVal} workout strain. Keep today's weights steady and stop 2–3 reps short of failure so your body can catch up.`,
+        : `Your recovery is ${recVal}% (red) after ${strainVal} workout strain. Today's weights and reps hold at last time's; if it feels heavy, lift about 5% lighter and keep your sets.`,
       actionableStep: isGreen
-        ? 'Push for the upper boundary of your rep targets to earn progressive load jumps.'
+        ? 'Today is a good day to reach the top of your rep targets.'
         : isYellow
         ? 'Keep your usual pace and stop 1–2 reps short of failure on every working set.'
-        : 'On the big lifts, stop 2–3 reps short of failure today.',
+        : 'On the big lifts, hold last time\'s weight today; go about 5% lighter if it feels heavy.',
     });
   }
 
@@ -2960,29 +2976,29 @@ export function buildAthleteKnowledgeGraph(
     {
       id: 'pkg-insight-1',
       category: 'Hypertrophy',
-      title: `${underVolumeHighResponder.displayName} Can Handle More Sets`,
-      impactMetric: `Fast Recovery`,
+      title: `${underVolumeHighResponder.displayName} can take more sets`,
+      impactMetric: 'Fast recovery',
       narrative: `${underVolumeHighResponder.displayName} recover in about 24 hours and put zero strain on your lower back. You are at ${underVolumeHighResponder.weeklySets} sets this week (target range: ${underVolumeHighResponder.personalizedMav[0]}–${underVolumeHighResponder.personalizedMav[1]} sets).`,
-      actionableStep: `Add 1–2 extra sets of ${underVolumeHighResponder.displayName} at the end of your workout for faster growth.`,
+      actionableStep: `1–2 more sets of ${underVolumeHighResponder.displayName.toLowerCase()} a week would bring them into range.`,
     });
   insights.push(
     {
       id: 'pkg-insight-2',
       category: 'Biomechanical',
-      title: `Full-Stretch Exercises (${lengthenedStimulusRatio}% of Sets)`,
-      impactMetric: `${lengthenedStimulusRatio}% Full Stretch`,
+      title: `Full-stretch exercises (${lengthenedStimulusRatio}% of sets)`,
+      impactMetric: `${lengthenedStimulusRatio}% full stretch`,
       narrative: `Out of your weekly sets, ${lengthenedStimulusRatio}% work the muscle in a deep stretch (like Romanian Deadlifts, Incline Dumbbell Press, and Calf Raises), which studies often link to more growth than the same work at short lengths.`,
       actionableStep:
         lengthenedStimulusRatio >= 55
-          ? `Great exercise mix—keep controlling the lowering phase for 2 seconds on every rep.`
-          : `Include more full-stretch movements like Incline Dumbbell Press or Seated Leg Curls.`,
+          ? 'Your exercise mix already favours the stretch.'
+          : 'Exercises such as incline dumbbell press or seated leg curls would add more work at full stretch.',
     },
   );
   if (highestStrainJoint.strainScore > 0) insights.push(
     {
       id: 'pkg-insight-3',
       category: 'Joint Health',
-      title: `${highestStrainJoint.joint} Check (${highestStrainJoint.strainScore}/100)`,
+      title: `${highestStrainJoint.joint} load (${highestStrainJoint.strainScore}/100)`,
       impactMetric: highestStrainJoint.status,
       narrative: `Most of the load on your ${highestStrainJoint.joint.toLowerCase()} this week came from ${highestStrainJoint.topContributors.join(', ')}.`,
       actionableStep: highestStrainJoint.biomechanicalAdvice,
@@ -2997,8 +3013,8 @@ export function buildAthleteKnowledgeGraph(
       narrative: `Over your last ${sleepDays.length} nights with watch data you averaged ${avgSleep} hours of sleep. Most lifters recover best with 7–9 hours.`,
       actionableStep:
         avgSleep >= 7
-          ? 'Keep it up. Push for weight increases on well-rested days.'
-          : 'Aim for an earlier bedtime this week, and keep weights steady on short-sleep days.',
+          ? 'Your sleep supports adding weight when your sets earn it.'
+          : 'Short nights slow recovery; weights hold on short-sleep days rather than drop.',
     });
   }
 
@@ -3024,17 +3040,17 @@ export function buildAthleteKnowledgeGraph(
     insights.push({
       id: 'pkg-insight-body-composition',
       category: 'Hypertrophy',
-      title: 'Body Composition & Tape Trends',
+      title: 'Body composition and tape trends',
       impactMetric:
         bfTrend?.latest !== undefined
           ? `${bfTrend.latest}% body fat${ffmTrend?.latest ? ` • ${bodyFmt.weight(ffmTrend.latest)} lean mass` : ''}`
           : waistTrend?.latest !== undefined
-          ? `${bodyFmt.length(waistTrend.latest)} Waist`
-          : `${bodyComposition.populatedTapeCount} Tape Sites`,
+          ? `${bodyFmt.length(waistTrend.latest)} waist`
+          : `${bodyComposition.populatedTapeCount} tape sites`,
       narrative: `${bodyComposition.recompositionSummary}${asymPair ? ` ${asymPair.summary}` : ''}`,
       actionableStep: asymPair
-        ? `Begin unilateral arm/leg sets on your ${asymPair.dominantSide === 'right' ? 'left' : 'right'} side and match reps on the dominant side.`
-        : 'Log morning weigh-ins and tape measurements weekly under consistent conditions to track lean mass and circumferences.',
+        ? `Single-arm and single-leg sets, matching reps to your ${asymPair.dominantSide === 'right' ? 'left' : 'right'} side, close the gap.`
+        : bodyComposition.recompositionSummary,
     });
   }
 
@@ -3047,12 +3063,12 @@ export function buildAthleteKnowledgeGraph(
     insights.push({
       id: 'pkg-insight-travel-bw',
       category: 'Hypertrophy',
-      title: 'Bodyweight Mechanical Tension Progression',
-      impactMetric: 'Effective Tension',
+      title: 'Building muscle with bodyweight',
+      impactMetric: 'Higher reps, slower lowering',
       narrative:
         'Without gym weights, muscles still grow from higher rep targets (up to 30 reps, stopping 1–2 reps short of failure) and slow 3-second lowering, which keeps tension on the muscle at its longest.',
       actionableStep:
-        'Focus on full range of motion with a 2-second paused stretch at the bottom of each bodyweight rep.',
+        'A 2-second pause at the bottom of each rep keeps the muscle working at full stretch.',
     });
   }
 
@@ -3158,8 +3174,8 @@ export function buildAthleteKnowledgeGraph(
       category: 'Joint Health',
       title:
         entries.length >= 2
-          ? `Recurring Note: ${flaggedName}`
-          : `Discomfort Note: ${flaggedName}`,
+          ? `Recurring note on ${flaggedName}`
+          : `Discomfort note on ${flaggedName}`,
       impactMetric: `${entries.length} ${entries.length === 1 ? 'note' : 'notes'}`,
       narrative:
         entries.length >= 2
@@ -3176,14 +3192,14 @@ export function buildAthleteKnowledgeGraph(
     insights.push({
       id: 'pkg-insight-notes-fatigue',
       category: 'Autonomic',
-      title: 'Exercise Notes Show Elevated Fatigue',
+      title: 'Your notes show heavy sessions',
       impactMetric: `${fatigueNotes.length} heavy logs`,
       narrative:
         lowRecoveryMatches > 0
           ? `${fatigueNotes.length} recent exercise notes mention heavy or grinding sets, with ${lowRecoveryMatches} on low-recovery days (${fatigueNotes[0].exerciseName} on ${fatigueNotes[0].date}).`
           : `You flagged heavy or grinding effort in ${fatigueNotes.length} sessions (latest: ${fatigueNotes[0].exerciseName} on ${fatigueNotes[0].date}: "${fatigueNotes[0].note}").`,
       actionableStep:
-        'Keep the same weight until the bar moves quickly again with 1–2 reps in the tank.',
+        'Weights hold until the bar moves quickly again with 1–2 reps in the tank.',
     });
   }
 
@@ -3193,7 +3209,7 @@ export function buildAthleteKnowledgeGraph(
     insights.push({
       id: 'pkg-insight-notes-log',
       category: 'Biomechanical',
-      title: 'Exercise Notes & Cues Tracked',
+      title: 'Your exercise notes',
       impactMetric: `${exerciseNotesHistory.length} ${exerciseNotesHistory.length === 1 ? 'note' : 'notes'}`,
       narrative: `Latest on ${latestNote.exerciseName} (${latestNote.date}): "${latestNote.note}" across ${uniqueExCount} ${uniqueExCount === 1 ? 'exercise' : 'exercises'}.`,
       actionableStep:

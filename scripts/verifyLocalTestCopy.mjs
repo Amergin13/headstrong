@@ -3,10 +3,10 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CHROME_PATH, launchBrowser, openPhonePage } from './cdpBrowser.mjs';
 
 const PORT = 5175;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 async function waitForServer(url, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
@@ -78,20 +78,21 @@ function verifyAllScenariosInChrome() {
     ['starter-day1-calibrated', ['6 week starter plan', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
     ['returning-cycle-2', ['Cycle 2', '6 Week Starter Plan', 'Open Local Test Lab']],
-    ['recovery-gate-blocked', ['Muscles still recovering', 'Trim 1 set / lift']],
-    ['amber-shield', ['Single-day recovery dip', 'Trim 1 set / lift', 'Open Local Test Lab']],
-    ['primed-progression', ["You're ready to push it", 'Barbell Back Squat']],
+    ['recovery-gate-blocked', ['Muscles still recovering', 'Lighter weight today']],
+    ['amber-shield', ['One low day', 'Lighter weight today', 'Open Local Test Lab']],
+    // A good recovery day changes nothing, so no recovery card shows (H1-11: recovery is in context only).
+    ['primed-progression', ['Barbell Back Squat'], ["You're ready to push it", 'Recovery advisory', 'Lighter weight today']],
     ['today-finished', ['Completed', 'sets', 'Open Local Test Lab']],
     ['home-gym', ['Dumbbell', 'Open Local Test Lab']],
     ['travel-bodyweight', ['Push-Up', 'Open Local Test Lab']],
     ['imperial-lb', ['lb', 'Open Local Test Lab']],
-    ['strength-imbalances-female', ['Strength standards', 'Progress', 'Open Local Test Lab']],
-    ['active-days-wearables', ['Progress', 'Strength standards', 'Open Local Test Lab']],
+    ['strength-imbalances-female', ['Strength', 'Chin-up', 'Open Local Test Lab']],
+    ['active-days-wearables', ['Progress', 'moved up a level', 'Open Local Test Lab']],
   ];
 
   const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'treise-e2e-'));
   try {
-    for (const [id, tokens] of expectations) {
+    for (const [id, tokens, absent = []] of expectations) {
       const url = `${BASE_URL}/?scenario=${encodeURIComponent(id)}`;
       const dom = execFileSync(
         CHROME_PATH,
@@ -115,10 +116,219 @@ function verifyAllScenariosInChrome() {
           `Scenario ${id} DOM missing expected text/attribute "${token}"`
         );
       }
-      console.log(`✓ Scenario "${id}" rendered cleanly (${tokens.join(', ')})`);
+      for (const token of absent) {
+        assert.ok(!dom.toLowerCase().includes(token.toLowerCase()), `Scenario ${id} DOM shows "${token}", which should not appear`);
+      }
+      console.log(`✓ Scenario "${id}" rendered cleanly (${tokens.join(', ')}${absent.length ? `; not ${absent.join(', ')}` : ''})`);
     }
   } finally {
     fs.rmSync(tmpProfile, { recursive: true, force: true });
+  }
+}
+
+/**
+ * H1-02: the Workout tab shows exactly the engine's prescription. For each scenario, every set's
+ * weight, reps and reps in reserve rendered on screen must equal what the load engine prescribed
+ * (scripts/scenarioLoads.ts), so no screen can work out its own load.
+ */
+function verifyRenderedLoadsMatchEngine() {
+  if (!fs.existsSync(CHROME_PATH)) {
+    console.log('ℹ️  Google Chrome not found; skipping rendered-load checks.');
+    return;
+  }
+  const ids = ['mid-plan-normal', 'primed-progression', 'returning-cycle-2', 'recovery-gate-blocked', 'amber-shield', 'active-days-wearables', 'home-gym', 'imperial-lb'];
+  const engine = JSON.parse(
+    execFileSync('npx', ['tsx', 'scripts/scenarioLoads.ts', ...ids], { encoding: 'utf8', maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+  );
+  const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'treise-loads-'));
+  const attr = (tag, name) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1];
+  let exercises = 0;
+  try {
+    for (const id of ids) {
+      const dom = execFileSync(
+        CHROME_PATH,
+        ['--headless=new', '--no-sandbox', '--disable-gpu', '--log-level=3', `--user-data-dir=${tmpProfile}`, '--window-size=412,915', '--virtual-time-budget=3500', '--dump-dom', `${BASE_URL}/?scenario=${id}&tab=train`],
+        { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+      for (const [name, expected] of Object.entries(engine[id])) {
+        const marker = `role="table" aria-label="${name.replace(/&/g, '&amp;').replace(/"/g, '&quot;')} sets"`;
+        const start = dom.indexOf(marker);
+        assert.ok(start >= 0, `Scenario ${id}: no set table for ${name}`);
+        const next = dom.indexOf('role="table"', start + marker.length);
+        const table = dom.slice(start, next > 0 ? next : undefined);
+        const bySet = new Map();
+        for (const tag of table.match(/<input[^>]*>/g) ?? []) {
+          const label = attr(tag, 'aria-label') ?? '';
+          const m = /^((?:Warm-up set|Set) \d+) (.*)$/.exec(label);
+          if (!m) continue;
+          const row = bySet.get(m[1]) ?? { w: 'BW' };
+          const value = attr(tag, 'value') ?? '';
+          if (/weight/i.test(m[2])) row.w = value || 'BW';
+          else if (/repetitions|seconds/i.test(m[2])) row.r = value;
+          else if (/reserve/i.test(m[2])) row.i = value;
+          bySet.set(m[1], row);
+        }
+        const shown = [...bySet.values()].map((r) => `${r.w}x${r.r}@${r.i}`);
+        assert.deepEqual(shown, expected, `Scenario ${id}: ${name} shows ${shown.join(' ')} but the engine prescribed ${expected.join(' ')}`);
+        exercises++;
+      }
+    }
+  } finally {
+    fs.rmSync(tmpProfile, { recursive: true, force: true });
+  }
+  console.log(`✓ Rendered weights, reps and reps in the tank equal the engine's on ${exercises} exercises across ${ids.length} scenarios`);
+}
+
+/** In-page helpers for the click-through check: read a set table, click, type like a person. */
+const PAGE_HELPERS = String.raw`window.__q = {
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  read(name) {
+    const t = document.querySelector('[role="table"][aria-label="' + name + ' sets"]');
+    if (!t) return null;
+    const rows = new Map();
+    for (const i of t.querySelectorAll('input')) {
+      const m = /^((?:Warm-up set|Set) \d+) (.*)$/.exec(i.getAttribute('aria-label') || '');
+      if (!m) continue;
+      const r = rows.get(m[1]) ?? { w: 'BW' };
+      if (/weight/i.test(m[2])) r.w = i.value || 'BW';
+      else if (/repetitions|seconds/i.test(m[2])) r.r = i.value;
+      else if (/reserve/i.test(m[2])) r.i = i.value;
+      rows.set(m[1], r);
+    }
+    return [...rows.values()].map((r) => r.w + 'x' + r.r + '@' + r.i);
+  },
+  find(text) {
+    const leaf = [...document.querySelectorAll('button, [role="menuitem"], span, div')].find(
+      (e) => (e.getAttribute('aria-label') || '').startsWith(text) || (e.children.length === 0 && e.textContent.trim() === text)
+    );
+    return leaf ? leaf.closest('button, [role="menuitem"]') ?? leaf : null;
+  },
+  async click(text) {
+    const el = this.find(text);
+    if (!el) throw new Error('No control "' + text + '"');
+    el.scrollIntoView({ block: 'center' });
+    el.click();
+    await this.sleep(400);
+  },
+  async type(input, value) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await this.sleep(300);
+  },
+};`;
+
+/**
+ * H1-02: the Workout tab's in-workout actions are wired to the load engine. In Chrome, for each
+ * scenario: log the second working set at 5 kg (or the lb equivalent) more, add a set, add a
+ * warm-up, then add an exercise from the Add exercise sheet. After each step the set table must
+ * equal what the engine gives for the same actions (scripts/scenarioActions.ts).
+ */
+async function verifyWorkoutActionsMatchEngine() {
+  if (!fs.existsSync(CHROME_PATH)) {
+    console.log('ℹ️  Google Chrome not found; skipping click-through checks.');
+    return;
+  }
+  const ids = ['primed-progression', 'mid-plan-normal', 'amber-shield', 'imperial-lb', 'home-gym'];
+  const engine = JSON.parse(
+    execFileSync('npx', ['tsx', 'scripts/scenarioActions.ts', ...ids], { encoding: 'utf8', maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+  );
+  const browser = await launchBrowser();
+  try {
+    for (const id of ids) {
+      const want = engine[id];
+      const page = await openPhonePage(browser, `${BASE_URL}/?scenario=${id}&tab=train`);
+      try {
+        await page.evaluate(PAGE_HELPERS);
+        const name = JSON.stringify(want.exercise);
+        const step = async (label, script, expected) => {
+          const shown = await page.evaluate(`(async () => { const q = window.__q; ${script}; await q.sleep(500); return q.read(${name}); })()`);
+          assert.deepEqual(shown, expected, `Scenario ${id}, ${label}: screen shows ${JSON.stringify(shown)} but the engine gives ${JSON.stringify(expected)}`);
+        };
+        await step(
+          `${want.edit.label} logged at ${want.edit.weight}`,
+          `const w = [...document.querySelectorAll('[role="table"][aria-label=' + JSON.stringify(${name} + ' sets') + '] input')].find((i) => (i.getAttribute('aria-label') || '').startsWith(${JSON.stringify(want.edit.label + ' ')}) && /weight/i.test(i.getAttribute('aria-label')));
+           if (!w) throw new Error('No weight input for ${want.edit.label}');
+           await q.type(w, ${JSON.stringify(want.edit.weight)});
+           await q.click(${JSON.stringify('Complete ' + want.edit.label.toLowerCase())})`,
+          want.afterEdit
+        );
+        await step('Add set', `await q.click('More options for ' + ${name}); await q.click('Add set')`, want.afterAddSet);
+        await step('Add warm-up set', `await q.click('More options for ' + ${name}); await q.click('Add warm-up set')`, want.afterAddWarmup);
+        const added = await page.evaluate(`(async () => {
+          const q = window.__q;
+          await q.click('Workout options');
+          await q.click('Add exercise');
+          await q.type(document.querySelector('input[type="search"]'), 'incline');
+          const pick = [...document.querySelectorAll('button')].find((b) => b.textContent.toLowerCase().startsWith(${JSON.stringify(want.added.name.toLowerCase())}));
+          if (!pick) throw new Error('Add exercise sheet has no ${want.added.name}');
+          pick.click();
+          await q.sleep(800);
+          return q.read(${JSON.stringify(want.added.name)});
+        })()`);
+        assert.deepEqual(added, want.added.sets, `Scenario ${id}, Add exercise: screen shows ${JSON.stringify(added)} but the engine gives ${JSON.stringify(want.added.sets)}`);
+      } finally {
+        await page.close();
+      }
+      // Swap sheet: the recommended replacement, swapped for today, shows the engine's swap.
+      const swapPage = await openPhonePage(browser, `${BASE_URL}/?scenario=${id}&tab=train`);
+      try {
+        await swapPage.evaluate(PAGE_HELPERS);
+        const swap = await swapPage.evaluate(`(async () => {
+          const q = window.__q;
+          await q.click('More options for ' + ${JSON.stringify(want.swap.from)});
+          await q.click('Swap exercise');
+          await q.sleep(600);
+          const rec = document.querySelector('section[aria-label="Recommended swap"]');
+          if (!rec) throw new Error('Swap sheet shows no recommended swap');
+          const recommended = rec.textContent;
+          const today = [...rec.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Swap for today only');
+          if (!today) throw new Error('Recommended swap has no "Swap for today only"');
+          today.click();
+          await q.sleep(800);
+          return { recommended, sets: q.read(${JSON.stringify(want.swap.to)}) };
+        })()`);
+        assert.ok(
+          swap.recommended.toLowerCase().includes(want.swap.to.toLowerCase()),
+          `Scenario ${id}: the swap sheet recommends something other than the engine's ${want.swap.to}`
+        );
+        assert.deepEqual(swap.sets, want.swap.sets, `Scenario ${id}, swap ${want.swap.from} → ${want.swap.to}: screen shows ${JSON.stringify(swap.sets)} but the engine gives ${JSON.stringify(want.swap.sets)}`);
+      } finally {
+        await swapPage.close();
+      }
+      // Coach: "why are my weights what they are today" names the weights the Workout tab shows.
+      const coachPage = await openPhonePage(browser, `${BASE_URL}/?scenario=${id}&tab=train`);
+      try {
+        await coachPage.evaluate(PAGE_HELPERS);
+        const reply = await coachPage.evaluate(`(async () => {
+          const q = window.__q;
+          await q.click('Open Treise AI coach');
+          await q.sleep(800);
+          const box = document.querySelector('[aria-label="Message your coach"]');
+          if (!box) throw new Error('No coach message box');
+          const proto = box.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, 'value').set.call(box, 'why are my weights what they are today');
+          box.dispatchEvent(new Event('input', { bubbles: true }));
+          await q.sleep(300);
+          await q.click('Send message');
+          // The reply streams in: read from the question onwards until every weight has appeared.
+          const reply = () => {
+            const t = [...document.querySelectorAll('[role="dialog"]')].map((d) => d.innerText).join(' ');
+            const at = t.lastIndexOf('why are my weights what they are today');
+            return at < 0 ? '' : t.slice(at);
+          };
+          const want = ${JSON.stringify(want.coachWeights)};
+          for (let i = 0; i < 240 && !want.every((w) => reply().includes(w)); i++) await q.sleep(250);
+          return reply();
+        })()`);
+        const missing = want.coachWeights.filter((w) => !reply.includes(w));
+        assert.equal(missing.length, 0, `Scenario ${id}: the coach's "why are my weights" answer doesn't name ${missing.join(', ')} shown on the Workout tab`);
+      } finally {
+        await coachPage.close();
+      }
+      console.log(`✓ Scenario "${id}": logging a heavier set, Add set, Add warm-up set, Add exercise, the swap sheet and the coach show the engine's numbers`);
+    }
+  } finally {
+    browser.close();
   }
 }
 
@@ -150,6 +360,8 @@ async function main() {
     await waitForServer(`${BASE_URL}/`);
     await verifyLocalApiRoutes();
     verifyAllScenariosInChrome();
+    verifyRenderedLoadsMatchEngine();
+    await verifyWorkoutActionsMatchEngine();
     console.log('\nALL LOCAL TEST COPY API & 13 USE-CASE RENDER CHECKS PASSED!');
   } catch (err) {
     console.error('\nLocal test copy verification failed:', err);

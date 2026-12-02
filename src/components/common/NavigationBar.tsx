@@ -2,7 +2,8 @@ import React from 'react';
 import { Dumbbell, CalendarDays, TrendingUp } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 
-export type TabId = 'train' | 'program' | 'chat' | 'analytics';
+import type { TabId } from '../../engine/types';
+export type { TabId };
 
 interface NavigationBarProps {
   activeTab: TabId;

@@ -43,9 +43,10 @@ import {
 import {
   applyRecoveryModulation,
   clearRecoveryModulation,
+  LOW_RECOVERY_LOAD_PERCENT,
+  LOW_RECOVERY_OPTION_LABEL,
   computeMuscleRecovery,
   evaluateSessionRecovery,
-  formatReadyTime,
   MUSCLE_FRIENDLY_NAMES,
   READY_THRESHOLD, getWorkoutCompletedAt } from '../../engine/recovery';
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
@@ -56,7 +57,7 @@ import { stepsOnDate } from '../../services/athleteGoals';
 import { ActiveDayCard } from './ActiveDayCard';
 import {
   buildSwappedSessionExercises,
-  prepareSessionForAthlete,
+  prepareAddedExercise,
   startingWeightForNewExercise,
   swapExerciseInWorkout,
 } from '../../services/sessionPreparation';
@@ -75,7 +76,6 @@ import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import {
   calculateE1RM,
   isTimedExercise,
-  usesOneDumbbell,
 } from '../../engine/e1rm';
 import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
@@ -85,7 +85,6 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { RecoveryScoreCard } from './RecoveryScoreCard';
 import { buildWeekStrip } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
@@ -101,10 +100,10 @@ import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import '../../services/deviceModels';
 import {
-  calculateWarmupPrescription,
   generateWarmupSets,
   isFirstCompoundForPillar,
 } from '../../engine/warmup';
+import { addSetToExercise, carryLoggedSetForward } from '../../engine/loadPersonalization';
 import {
   getSplitDaysForProgram,
   SplitDayType,
@@ -174,7 +173,6 @@ interface TrainTabProps {
   /** Removes a logged activity by ID. */
   onRemoveActivity?: (id: string) => void;
   /** Opens Progress -> Training insights (optionally focused on an exercise's notes history). */
-  onOpenInsights?: (exerciseId?: string) => void;
   /** Opens Treise coach with a pre-filled OOUX HITL intervention prompt. */
   onOpenCoachIntervention?: (opts: { prompt: string; exerciseId?: string }) => void;
   /** Opens Treise coach in Workout context (optionally scoped to an exercise or prompt). */
@@ -228,7 +226,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onLogActivity,
   onOpenActivityApps,
   onRemoveActivity,
-  onOpenInsights,
   onOpenCoachIntervention,
   onOpenCoach,
   onAcceptIntervention,
@@ -267,7 +264,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const activeDisplayCount = [
     workoutDisplay.showProgramCard,
     workoutDisplay.showSessionCard,
-    workoutDisplay.showRecoveryCard,
     workoutDisplay.showExerciseSummaries,
     workoutDisplay.showExerciseCharts,
     workoutDisplay.showStepsCard,
@@ -277,7 +273,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const isDefaultWorkoutDisplay =
     workoutDisplay.showProgramCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showProgramCard &&
     workoutDisplay.showSessionCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showSessionCard &&
-    workoutDisplay.showRecoveryCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showRecoveryCard &&
     workoutDisplay.showExerciseSummaries === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseSummaries &&
     workoutDisplay.showExerciseCharts === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseCharts &&
     workoutDisplay.showStepsCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showStepsCard &&
@@ -356,7 +351,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           const def = exMap.get(ex.exerciseId);
           const sourceWeight = setWeightKg(sourceSet);
           const sourceReps = sourceSet.actualReps ?? sourceSet.targetReps;
-          const sourceDuration = sourceSet.actualDurationSeconds ?? sourceSet.targetDurationSeconds;
           const sourceRir = sourceSet.actualRir ?? sourceSet.targetRir ?? 2;
 
           let handledBySet1Recalibration = false;
@@ -472,24 +466,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           }
 
           if (!handledBySet1Recalibration) {
-            for (let i = completedIndex + 1; i < updatedSets.length; i++) {
-              if (!updatedSets[i].completed && isWorkingSet(updatedSets[i])) {
-                // Carry adjusted working load & reps forward without flattening descending straight-set targetRir.
-                const preservedTargetRir = Math.min(updatedSets[i].targetRir ?? sourceRir, sourceRir);
-                updatedSets[i] = {
-                  ...updatedSets[i],
-                  targetWeightKg: sourceWeight,
-                  actualWeightKg: sourceWeight,
-                  targetReps: sourceReps,
-                  actualReps: sourceReps,
-                  ...(sourceDuration !== undefined
-                    ? { targetDurationSeconds: sourceDuration, actualDurationSeconds: sourceDuration }
-                    : {}),
-                  targetRir: preservedTargetRir,
-                  actualRir: preservedTargetRir,
-                };
-              }
-            }
+            return { ...ex, sets: carryLoggedSetForward(updatedSets, completedIndex) };
           }
         }
       }
@@ -515,70 +492,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const handleAddSet = (exerciseId: string, isWarmup = false) => {
     const nextExercises = activeWorkout.exercises.map((ex) => {
       if (ex.id !== exerciseId) return ex;
-      const workingSets = ex.sets.filter((s) => isWorkingSet(s));
-      const firstWorkingSet = workingSets[0] ?? ex.sets[0];
-      const baseWeight = firstWorkingSet?.actualWeightKg ?? firstWorkingSet?.targetWeightKg ?? 20;
-
-      if (isWarmup) {
-        const isDumbbell = ex.equipment === 'dumbbell';
-        const isPureBw = ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic;
-        const prescription = calculateWarmupPrescription(ex, baseWeight, false);
-        const suggested = prescription.sets[0];
-        const warmupWeight = isPureBw
-          ? 0
-          : suggested?.weightKg ?? Math.max(isDumbbell ? 8 : 20, Math.round((baseWeight * 0.6) / 2.5) * 2.5);
-        const warmupReps = suggested?.reps ?? 6;
-        const warmupRir = suggested?.rir ?? 3;
-
-        const warmupSet: WorkoutSet = {
-          id: `set-warmup-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-          setNumber: 1,
-          targetWeightKg: warmupWeight,
-          actualWeightKg: warmupWeight,
-          targetReps: warmupReps,
-          actualReps: warmupReps,
-          targetRir: warmupRir,
-          actualRir: warmupRir,
-          completed: false,
-          isWarmup: true,
-          setType: 'warmup',
-        };
-        const combined = [warmupSet, ...ex.sets].map((s, idx) => ({
-          ...s,
-          setNumber: idx + 1,
-        }));
-        return {
-          ...ex,
-          sets: combined,
-        };
-      }
-
-      const lastWorkingSet = workingSets[workingSets.length - 1] ?? ex.sets[ex.sets.length - 1];
-      const newWeight = lastWorkingSet?.actualWeightKg ?? lastWorkingSet?.targetWeightKg ?? baseWeight;
-      const newReps = lastWorkingSet?.actualReps ?? lastWorkingSet?.targetReps ?? ex.minReps;
-      const timed = isTimedExercise(ex);
-      const holdSecs =
-        lastWorkingSet?.actualDurationSeconds ??
-        lastWorkingSet?.targetDurationSeconds ??
-        ex.durationSeconds ??
-        45;
-      const newSet: WorkoutSet = {
-        id: `set-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        setNumber: ex.sets.length + 1,
-        targetWeightKg: newWeight,
-        actualWeightKg: newWeight,
-        targetReps: timed ? 1 : newReps,
-        actualReps: timed ? 1 : newReps,
-        ...(timed ? { targetDurationSeconds: holdSecs, actualDurationSeconds: holdSecs } : {}),
-        targetRir: 2,
-        actualRir: 2,
-        completed: false,
-        setType: 'working',
-      };
-      return {
-        ...ex,
-        sets: [...ex.sets, newSet],
-      };
+      return addSetToExercise(ex, isWarmup, `set-${isWarmup ? 'warmup-' : ''}${Date.now()}-${Math.random().toString(36).substring(2, 6)}`, units.unit);
     });
     onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
     trackMetric('workout.set_added', 1, {
@@ -639,16 +553,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   const buildBaseExerciseSession = (def: ExerciseDefinition): ExerciseSession => {
     const meta = getExerciseBiomechanicalMeta(def);
-    const isPureBw = def.equipment === 'bodyweight' && !def.isWeightedCalisthenic;
     const timed = isTimedExercise(def);
     const holdSeconds = def.defaultDurationSeconds || 45;
-    const defaultSeedWeight = isPureBw
-      ? 0
-      : def.equipment === 'dumbbell'
-      ? usesOneDumbbell(def)
-        ? 16
-        : 12
-      : 40;
     return {
       id: `active-ex-${Date.now()}`,
       exerciseId: def.id,
@@ -679,7 +585,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       sets: [1, 2, 3].map((n) => ({
         id: `s-${Date.now()}-${n}`,
         setNumber: n,
-        targetWeightKg: defaultSeedWeight,
+        targetWeightKg: 0,
         targetReps: timed ? 1 : def.defaultRepRange[0],
         targetRir: n === 3 ? 1 : 2,
         ...(timed
@@ -708,23 +614,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   };
 
   const handleAddExerciseToSession = (def: ExerciseDefinition) => {
-    const baseEx = buildBaseExerciseSession(def);
-    const unloaded: ExerciseSession = {
-      ...baseEx,
-      sets: baseEx.sets.map((s) => ({ ...s, targetWeightKg: 0, actualWeightKg: 0 })),
-    };
-    const prepared = prepareSessionForAthlete(
-      { ...activeWorkout, exercises: [unloaded] },
-      {
-        history: workouts,
-        bodyweightKg: bodyweightEmaKg,
-        readinessState: readiness.state,
-        gender: profile.gender,
-        experienceLevel: profile.experienceLevel,
-        unit: units.unit,
-        isProgramPlan: Boolean(trainingPlan),
-      }
-    ).exercises[0];
+    const prepared = prepareAddedExercise(activeWorkout, buildBaseExerciseSession(def), {
+      history: workouts,
+      bodyweightKg: bodyweightEmaKg,
+      readinessState: readiness.state,
+      gender: profile.gender,
+      experienceLevel: profile.experienceLevel,
+      unit: units.unit,
+    });
     const nextExercises = reindexPlainOrderCodes([...activeWorkout.exercises, prepared]);
     onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
     trackMetric('workout.exercise_added', 1, {
@@ -914,14 +811,15 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const recoveryGate = evaluateSessionRecovery(activeWorkout, workouts, exerciseCatalog, Date.now(), readiness.state);
   const showTrainedTodaySummary =
     recoveryGate.trainedToday && completedSets === 0 && !activeWorkout.recoveryOverride;
+  const set1Confirmation = evaluateSet1RirConfirmation(activeWorkout);
   const hasRecoveryAdvisory =
     !recoveryGate.trainedToday && (!recoveryGate.isReady || readiness.state === 'Amber Shield');
-  const handleModulateSession = (mode: 'trim_sets' | 'conservative_rir' | 'both') => {
+  const handleModulateSession = () => {
     trackMetric('recovery.modulation_applied', 1, {
-      action: mode,
+      action: 'lighter_load',
       readiness: readiness.state,
     });
-    onUpdateWorkout(applyRecoveryModulation(activeWorkout, mode));
+    onUpdateWorkout(applyRecoveryModulation(activeWorkout, profile.weightUnit || 'kg'));
   };
   const handleRestoreModulation = () => {
     trackMetric('recovery.modulation_applied', 1, {
@@ -1005,15 +903,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   const LOCATION_CONFIG: Array<{ id: TrainingLocation; label: string; detail: string }> = TRAINING_LOCATION_OPTIONS.map((o) =>
     o.id === 'home' ? { ...o, detail: homeGearDetail } : o
-  );
-
-  const hasRecoveryMechanism = Boolean(
-    isWearableConnected(profile) || profile.whoopAccessToken || profile.fitbitAccessToken
-  );
-  const hasWatchData = Boolean(
-    hasRecoveryMechanism &&
-      latestBiometrics &&
-      (latestBiometrics.hrvRmssd !== undefined || latestBiometrics.restingHr !== undefined)
   );
 
   // Program card: plan phase and position, or the mesocycle week for standard splits.
@@ -1421,20 +1310,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               sessionRef={sessionBlockRef}
             />
           )}
-          {workoutDisplay.showRecoveryCard && hasRecoveryMechanism && (
-            <RecoveryScoreCard
-              readiness={readiness}
-              latestBiometrics={latestBiometrics}
-              isConnected={isWearableConnected(profile)}
-              recoveryGate={recoveryGate}
-              set1Confirmation={evaluateSet1RirConfirmation(activeWorkout)}
-              activeModulation={activeWorkout.recoveryModulation}
-              onModulateSession={handleModulateSession}
-              onRestoreModulation={handleRestoreModulation}
-              onOpen={onOpenWatchSync}
-              onAskCoach={onOpenCoach ? () => onOpenCoach() : undefined}
-            />
-          )}
         </>
       ) : null}
 
@@ -1443,7 +1318,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           aria-label={overviewStepDay.isToday ? "Today's steps" : `${overviewStepDay.label} steps`}
           className="wk-card"
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="wk-card-header">
             <div>
               <h2 className="wk-title flex items-center gap-2">
                 <Footprints className="w-4 h-4 shrink-0" style={{ color: 'var(--color-data-telemetry)' }} strokeWidth={2.2} aria-hidden="true" />
@@ -1524,7 +1399,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       {isFutureInspected && inspectedDay && (
         inspectedDay.status === 'planned' && inspectedDay.plannedSession ? (
           <section aria-label="Upcoming training day" className="wk-card">
-            <div className="flex items-start justify-between gap-2">
+            <div className="wk-card-header">
               <div>
                 <div className="flex items-center flex-wrap gap-2">
                   <h2 className="wk-h1">
@@ -1585,7 +1460,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           </section>
         ) : (
           <section aria-label="Planned rest day" className="wk-card">
-            <div className="flex items-start justify-between gap-2">
+            <div className="wk-card-header">
               <div>
                 <h2 className="wk-h1">Planned rest day</h2>
                 <p className="wk-caption mt-1">
@@ -1619,7 +1494,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
       {isRestDayToday && (!inspectedDay || inspectedDay.isToday) && !todayFinished && (
         <section aria-label="Rest day status" className="wk-card">
+          <div className="wk-card-header">
           <h2 className="wk-h1">Rest day logged</h2>
+          </div>
           <p className="wk-body mt-2 max-w-prose">
             {activeWorkout.name} is queued for your next training day. Focus on steps, active recovery or rest today.
           </p>
@@ -1652,131 +1529,58 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         </section>
       )}
 
-      {/* Calm, non-blocking recovery advisory indicator when no wearable card already shows it */}
+      {/* Recovery shows only here, and only when it changes today's workout (UI_EXPOSURE_TOPICS 'recovery'):
+          one advisory with the optional 1-tap lighter weight. Never blocking, no score or per-muscle bars. */}
       {showActiveExercises &&
-        hasRecoveryAdvisory &&
-        !(workoutDisplay.showRecoveryCard && hasRecoveryMechanism) && (
+        hasRecoveryAdvisory && (
           <section aria-label="Recovery advisory" className="wk-card flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="wk-subhead">
-                  {readiness.state === 'Amber Shield' ? 'Low recovery today' : 'Muscles still recovering'}
+                  {readiness.state !== 'Amber Shield'
+                    ? 'Muscles still recovering'
+                    : readiness.trendStatus === 'single_day_dip'
+                      ? 'One low day'
+                      : readiness.trendStatus === 'sustained_low'
+                        ? `Low recovery for ${readiness.consecutiveLowDays || 4} days`
+                        : 'Low recovery today'}
                 </h2>
                 <p className="wk-body mt-1 max-w-prose">
                   {recoveryGate.advisoryMessage}
                 </p>
               </div>
-              <span
-                className="wk-pill shrink-0"
-                style={{ background: 'var(--color-status-warning-soft)', color: 'var(--color-status-warning)' }}
-              >
-                Advisory
-              </span>
             </div>
 
-            {recoveryGate.limitingMuscles.length > 0 && (
-              <ul className="flex flex-col gap-2" aria-label="Muscle recovery">
-                {recoveryGate.limitingMuscles.slice(0, 3).map((m) => (
-                  <li key={m.muscle}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
-                        {MUSCLE_FRIENDLY_NAMES[m.muscle]}
-                      </span>
-                      <span className="wk-caption tabular-nums">
-                        {m.recoveryPct}% • ready {formatReadyTime(m.readyAt)}
-                      </span>
-                    </div>
-                    <div
-                      className="wk-bar"
-                      role="progressbar"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={m.recoveryPct}
-                      aria-label={`${MUSCLE_FRIENDLY_NAMES[m.muscle]} recovery`}
-                    >
-                      <div
-                        style={{
-                          width: `${m.recoveryPct}%`,
-                          background:
-                            m.recoveryPct >= 67
-                              ? 'var(--color-status-positive)'
-                              : m.recoveryPct >= 34
-                              ? 'var(--color-status-warning)'
-                              : 'var(--color-status-danger)',
-                        }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            {readiness.state === 'Amber Shield' && set1Confirmation.status !== 'pending' && set1Confirmation.message && (
+              <p className="wk-body" style={{ color: 'var(--color-text-secondary)' }}>
+                {set1Confirmation.message}
+              </p>
             )}
 
             <div className="flex flex-col gap-2 pt-2 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
               <div className="flex items-center justify-between gap-2">
-                <span className="wk-label">Optional modulation</span>
+                <span className="wk-label">Optional today</span>
                 {activeWorkout.recoveryModulation && (
                   <span
                     className="wk-pill"
                     style={{ background: 'var(--color-status-warning-soft)', color: 'var(--color-status-warning)' }}
                   >
-                    {activeWorkout.recoveryModulation.mode === 'trim_sets'
-                      ? '−1 set/lift'
-                      : activeWorkout.recoveryModulation.mode === 'conservative_rir'
-                      ? '2–3 in the tank'
-                      : '−1 set & 2–3 in the tank'}
+                    About {LOW_RECOVERY_LOAD_PERCENT}% lighter
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={
-                    activeWorkout.recoveryModulation?.mode === 'trim_sets' ||
-                    activeWorkout.recoveryModulation?.mode === 'both'
-                  }
-                  onClick={() => {
-                    triggerHaptic('light');
-                    if (activeWorkout.recoveryModulation?.mode === 'trim_sets') handleRestoreModulation();
-                    else
-                      handleModulateSession(
-                        activeWorkout.recoveryModulation?.mode === 'conservative_rir' ? 'both' : 'trim_sets'
-                      );
-                  }}
-                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
-                >
-                  Drop 1 set per lift
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={
-                    activeWorkout.recoveryModulation?.mode === 'conservative_rir' ||
-                    activeWorkout.recoveryModulation?.mode === 'both'
-                  }
-                  onClick={() => {
-                    triggerHaptic('light');
-                    if (activeWorkout.recoveryModulation?.mode === 'conservative_rir') handleRestoreModulation();
-                    else
-                      handleModulateSession(
-                        activeWorkout.recoveryModulation?.mode === 'trim_sets' ? 'both' : 'conservative_rir'
-                      );
-                  }}
-                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
-                >
-                  Keep 2–3 reps in the tank
-                </button>
-              </div>
-              {activeWorkout.recoveryModulation && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    handleRestoreModulation();
-                  }}
-                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
-                >
-                  Restore planned session
-                </button>
-              )}
+              <button
+                type="button"
+                aria-pressed={Boolean(activeWorkout.recoveryModulation)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  if (activeWorkout.recoveryModulation) handleRestoreModulation();
+                  else handleModulateSession();
+                }}
+                className="wk-btn-secondary w-full min-h-[44px] justify-center"
+              >
+                {activeWorkout.recoveryModulation ? 'Back to planned weights' : LOW_RECOVERY_OPTION_LABEL}
+              </button>
               {recoveredAlternative && onSwitchSplitDay && (
                 <button
                   type="button"
@@ -1801,7 +1605,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         return (
           <>
             <section aria-label="Completed training day" className="wk-card">
-              <div className="flex items-start justify-between gap-2">
+              <div className="wk-card-header">
                 <div className="min-w-0">
                   <div className="flex items-center flex-wrap gap-2">
                     <h2 className="wk-h1">
@@ -1932,7 +1736,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               bodyweightKg={measuredBodyweightKg}
               lastAthleteNote={lastAthleteNote}
               onUpdateNotes={(notes) => handleUpdateExerciseNotes(ex.id, notes)}
-              onOpenNotesHistory={onOpenInsights ? () => onOpenInsights(ex.exerciseId) : undefined}
               onUpdateSet={(setId, updated) => handleUpdateSet(ex.id, setId, updated)}
               onCompleteSet={(setId) => {
                 const s = ex.sets.find((item) => item.id === setId);
@@ -2027,23 +1830,15 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-md"
           style={{ background: 'var(--color-bg-scrim)' }}
         >
-          <div className="wk-card w-full max-w-md shadow-2xl flex flex-col gap-3" style={{ maxHeight: '85vh' }}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="wk-h1">Workout page defaults</h3>
-                <p className="wk-caption mt-1">
-                  Choose which cards, summaries and charts appear on your Workout screen.
-                </p>
+          <div className="wk-card wk-sheet w-full max-w-md shadow-2xl flex flex-col overflow-hidden" style={{ maxHeight: '85vh' }}>
+            <div className="wk-sheet-header">
+              <div className="wk-card-header">
+                <h3 className="wk-h1 min-w-0">Workout page defaults</h3>
+                <HeaderActionButton icon={X} label="Close workout page settings" onClick={() => setShowWorkoutDisplayModal(false)} />
               </div>
-              <button
-                type="button"
-                onClick={() => setShowWorkoutDisplayModal(false)}
-                aria-label="Close workout page settings"
-                className="wk-btn-secondary min-h-[44px]"
-              >
-                Close
-              </button>
             </div>
+            <div className="wk-sheet-body">
+              <p className="wk-caption">Choose which cards, summaries and charts appear on your Workout screen.</p>
 
             <ul className="flex flex-col overflow-y-auto no-scrollbar" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
               {(
@@ -2057,11 +1852,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                     key: 'showSessionCard' as const,
                     title: 'Current session card',
                     description: "Show today's workout title and completed sets progress bar.",
-                  },
-                  {
-                    key: 'showRecoveryCard' as const,
-                    title: 'Recovery score card',
-                    description: 'Daily readiness from Whoop or your smart watch when connected.',
                   },
                   {
                     key: 'showExerciseSummaries' as const,
@@ -2152,6 +1942,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                 Done
               </button>
             </div>
+            </div>
           </div>
         </div>
       )}
@@ -2205,7 +1996,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               onAddSet={(isWarmup) => handleAddSet(detailEx.id, isWarmup)}
               onOpenSwap={() => setSwappingExercise(detailEx)}
               onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
-              onOpenNotesHistory={onOpenInsights ? () => onOpenInsights(detailEx.exerciseId) : undefined}
               intervention={programInterventions.find((i) => i.exerciseId === detailEx.exerciseId)}
               onAcceptIntervention={onAcceptIntervention}
               onDismissIntervention={onDismissIntervention}
@@ -2248,7 +2038,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             goalPhase={profile.goalPhase}
             readinessState={readiness.state}
             onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
-            onOpenNotesHistory={onOpenInsights ? () => onOpenInsights(inspected.exercise.exerciseId) : undefined}
             intervention={programInterventions.find((i) => i.exerciseId === inspected.exercise.exerciseId)}
             onAcceptIntervention={onAcceptIntervention}
             onDismissIntervention={onDismissIntervention}
@@ -2337,18 +2126,17 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           onClick={() => setShowAddExerciseModal(false)}
         >
           <div
-            className="wk-card w-full sm:max-w-md rounded-b-none sm:rounded-2xl max-h-[85vh] flex flex-col gap-4"
+            className="wk-card wk-sheet flex flex-col overflow-hidden w-full sm:max-w-md rounded-b-none sm:rounded-2xl max-h-[85vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="wk-h1">Add exercise</h3>
-                <p className="wk-caption mt-1">
-                  Adds to today&apos;s session with your personalized starting weight
-                </p>
+            <div className="wk-sheet-header">
+              <div className="wk-card-header">
+                <h3 className="wk-h1 min-w-0">Add exercise</h3>
+                <HeaderActionButton icon={X} label="Close add exercise modal" onClick={() => setShowAddExerciseModal(false)} />
               </div>
-              <HeaderActionButton icon={X} label="Close add exercise modal" onClick={() => setShowAddExerciseModal(false)} />
             </div>
+            <div className="wk-sheet-body">
+              <p className="wk-caption">Adds to today&apos;s session with your personalized starting weight.</p>
 
             <div className="relative">
               <Search
@@ -2420,6 +2208,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   );
                 });
               })()}
+            </div>
             </div>
           </div>
         </div>

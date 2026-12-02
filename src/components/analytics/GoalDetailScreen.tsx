@@ -34,7 +34,9 @@ const Big: React.FC<{ value: string; unit: string }> = ({ value, unit }) => (
 
 const Method: React.FC<{ goal: AthleteGoal }> = ({ goal }) => (
   <section className="wk-card" aria-label="How this goal is measured">
+    <div className="wk-card-header">
     <h2 className="wk-title">How it&apos;s measured</h2>
+    </div>
     <p className="wk-body mt-2 max-w-prose">
       {goal.method}
     </p>
@@ -61,7 +63,9 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
   return (
     <>
       <section className="wk-card" aria-label="This week">
+        <div className="wk-card-header">
         <h2 className="wk-title">This week</h2>
+        </div>
         <Big value={`${measure.thisWeek}/${measure.perWeek}`} unit="sessions" />
         <Dots filled={Math.min(measure.thisWeek, measure.perWeek)} total={measure.perWeek} label={`${measure.thisWeek} of ${measure.perWeek} sessions done this week`} />
         <p className="wk-body mt-4 max-w-prose">
@@ -72,7 +76,9 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
       </section>
 
       <section className="wk-card" aria-label="Week by week">
+        <div className="wk-card-header">
         <h2 className="wk-title">Week by week</h2>
+        </div>
         <dl className="grid grid-cols-3 gap-3 mt-4">
           {[
             { label: 'In a row', value: measure.streakWeeks },
@@ -127,7 +133,9 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
       </section>
 
       <section className="wk-card" aria-label="Month by month">
+        <div className="wk-card-header">
         <h2 className="wk-title">Month by month</h2>
+        </div>
         <dl className="grid grid-cols-3 gap-3 mt-4">
           {[
             { label: `Months at ${monthlyTarget}`, value: measure.monthsHit },
@@ -185,7 +193,9 @@ const StrengthDetail: React.FC<{ goal: AthleteGoal; others: AthleteGoal[]; onOpe
   return (
     <>
       <section className="wk-card" aria-label={goal.title}>
+        <div className="wk-card-header">
         <h2 className="wk-title">{m.exerciseName}</h2>
+        </div>
         {m.type === 'reps' ? (
           <>
             <Big value={`${m.currentReps}/${m.targetReps}`} unit={`reps ${repsAt(m, (kg) => units.format(kg))}`} />
@@ -214,7 +224,9 @@ const StrengthDetail: React.FC<{ goal: AthleteGoal; others: AthleteGoal[]; onOpe
       <Method goal={goal} />
       {others.length > 0 && (
         <section className="wk-card" aria-label="Your other strength levels">
+          <div className="wk-card-header">
           <h2 className="wk-title">Your other strength levels</h2>
+          </div>
           <ul className="flex flex-col mt-2">
             {others.map((g) => (
               <li key={g.id} style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
@@ -249,7 +261,9 @@ const TargetDetail: React.FC<{ goal: AthleteGoal }> = ({ goal }) => {
     return (
       <>
         <section className="wk-card" aria-label={goal.title}>
+          <div className="wk-card-header">
           <h2 className="wk-title">{m.exerciseName}</h2>
+          </div>
           <Big value={`${m.best.toLocaleString()}/${m.target.toLocaleString()}`} unit="steps today" />
           <div
             className="wk-bar mt-4"
@@ -283,7 +297,9 @@ const TargetDetail: React.FC<{ goal: AthleteGoal }> = ({ goal }) => {
   return (
     <>
       <section className="wk-card" aria-label={goal.title}>
+        <div className="wk-card-header">
         <h2 className="wk-title">{m.exerciseName}</h2>
+        </div>
         <Big value={`${byWeight ? best.split(' ')[0] : best}/${byWeight ? target.split(' ')[0] : target}`} unit={byWeight ? units.unit : 'reps in one set'} />
         {!byWeight && m.target <= 30 && <Dots filled={Math.min(m.best, m.target)} total={m.target} label={`${m.best} of ${m.target} reps`} />}
         {byWeight && (
@@ -324,7 +340,9 @@ const BodyDetail: React.FC<{
   return (
     <>
       <section className="wk-card" aria-label={goal.title}>
+        <div className="wk-card-header">
         <h2 className="wk-title">Signs it&apos;s working</h2>
+        </div>
         <Big value={measure.signsMeasured > 0 ? `${measure.signsMet}/${measure.signs.length}` : '—'} unit={measure.signsMeasured > 0 ? 'signs showing' : 'nothing measured yet'} />
         <ul className="flex flex-col gap-4 mt-5">
           {measure.signs.map((sign) => (
@@ -358,7 +376,9 @@ const BodyDetail: React.FC<{
       </section>
 
       <section className="wk-card" aria-label="How sure this is">
+        <div className="wk-card-header">
         <h2 className="wk-title">How sure this is</h2>
+        </div>
         <p className="wk-body mt-2 max-w-prose">
           {measure.evidenceLabel}
           {measure.nextStep ? ` ${measure.nextStep}` : ''}
@@ -385,7 +405,7 @@ const BodyDetail: React.FC<{
 
       {measure.biaOverlay && (
         <section className="wk-card" aria-label="Smart-scale lean mass">
-          <div className="flex items-start justify-between gap-2">
+          <div className="wk-card-header">
             <h2 className="wk-title">Smart-scale lean mass</h2>
             <span className="wk-pill shrink-0">
               {measure.biaOverlay.isDirectionalReady ? '12+ weeks' : 'Rough guide'}
@@ -401,7 +421,9 @@ const BodyDetail: React.FC<{
       )}
 
       <section className="wk-card" aria-label="Weight against strength">
+        <div className="wk-card-header">
         <h2 className="wk-title">Weight against strength</h2>
+        </div>
         <p className="wk-body mt-2 max-w-prose">
           {visibleStrength.length >= 2 && visibleWeight.length >= 2
             ? measure.phase === 'Lean Bulk'

@@ -4,11 +4,18 @@
  * rather than searching source text.
  */
 import * as fs from 'fs';
+import { buildCompositionCharts } from '../../services/progressSeries';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
 import { currentRecoveryLog } from '../readiness';
-import { UserProfile } from '../types';
+import { ExerciseSession, UserProfile } from '../types';
 import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
+import { buildPrescriptionExamples } from '../prescriptionExamples';
+import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
+import { buildExerciseInsight } from '../../services/exerciseInsight';
+import { buildScenarioState } from '../../localTest/testScenarios';
+import { formatWeight, LB_PER_KG } from '../../utils/units';
+import { answerWeightChange } from '../../services/coachAnswers';
 import {
   buildCoachSystemPrompt,
   buildSafetyResponse,
@@ -27,14 +34,14 @@ import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdow
 import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
-import { ACTIONS, OBJECT_MODEL, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
+import { ACTIONS, OBJECT_MODEL, UI_EXPOSURE_TOPICS, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
 import { COACH_TOOL_DECLARATIONS, applyCoachInterventionToState, executeCoachToolCall } from '../../services/coachTools';
 import { assessBlockTiming, isCalibrationWeek, liftTrend } from '../periodization';
 import { mergeImportedWorkouts, parseCompetitorCsv } from '../../services/competitorCsvImport';
 import { PHASE_1_BT_SPREADSHEET_CSV, applySpreadsheetImportToState, parseProgramSpreadsheet } from '../../services/spreadsheetProgramImport';
 import { getNextProgramWorkoutNumber } from '../muscleBuildingProgram';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
-import { prepareSessionForAthlete, swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { prepareAddedExercise, prepareSessionForAthlete, swapExerciseInWorkout } from '../../services/sessionPreparation';
 import { BLOCK_WEEKS, blockRir, blockSetCount } from '../periodization';
 import { buildStarterPlan } from '../starterPlan';
 import { MUSCLE_BUILDING_PLAN, buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../muscleBuildingProgram';
@@ -96,6 +103,120 @@ export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'pain' | 'dis
 ];
 
 export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
+  // H1-02: the worked load examples (shown on the Project page) give the agreed answers.
+  // Weight in kg rounded to 0.01; reps per set; warm-ups as weight × reps.
+  {
+    const expected: Record<string, string> = {
+      'top-of-range': '102.5|8,8,8',
+      'inside-range': '100|11,10,8',
+      'below-range': '95|8,8,8',
+      'ground-out': '100|12,12,12',
+      'dumbbell-step': '21|8,8,8',
+      pounds: '104.33|6,6,6',
+      'low-day-hold': '100|12,12,12',
+      'low-day-lighter-barbell': '95|',
+      'low-day-lighter-dumbbell': '11|',
+      'low-day-light-dumbbell-holds': '8|',
+      'low-day-pounds': '97.52|',
+      'low-day-lighter-dumbbell-26': '25|',
+      'low-day-assisted': '32.5|',
+      'lighter-week': '100|',
+      'range-change': '110|6,6,6',
+      'block-heavier-week': '112.5|6,6,6',
+      'low-day-below-range': '95|8,8,8',
+      calibration: '65|',
+      'calibration-low-day': '60|',
+      'lighter-day-anchor': '100|',
+      'reason-low-day': 'r:low_recovery_hold',
+      'added-exercise': '85|',
+      'swap-barbell-to-dumbbell': '42|8',
+      'swap-own-history': '30|11',
+      'swap-low-day': '42|8',
+      'swap-travel': '0|20',
+      'swap-home-squat': '40|10',
+      'warmup-first-heavy': 'w:50x8,72.5x4',
+      'warmup-first-moderate': 'w:20x6',
+      'warmup-second-compound': 'w:14x5',
+      'warmup-isolation': 'w:',
+      'warmup-light': 'w:',
+    };
+    const examples = buildPrescriptionExamples();
+    const got = (e: (typeof examples)[number]) =>
+      e.result.rule
+        ? `r:${e.result.rule}`
+        : e.result.warmups
+        ? `w:${e.result.warmups.map((w) => `${w.weightKg}x${w.reps}`).join(',')}`
+        : `${Math.round((e.result.weightKg ?? 0) * 100) / 100}|${(e.result.reps ?? []).join(',')}`;
+    const wrong = examples.filter((e) => expected[e.id] !== got(e)).map((e) => `${e.id}: ${got(e)} (want ${expected[e.id]})`);
+    assert(
+      examples.length === Object.keys(expected).length && wrong.length === 0,
+      `All ${examples.length} worked load examples give the agreed answer (wrong: ${wrong.join('; ') || 'none'})`
+    );
+    // An exercise added by hand gets the engine's weight whatever weight it arrived with (the Add
+    // exercise sheet passes `prepareAddedExercise` a template; no screen decides its load).
+    {
+      const golden = examples.find((e) => e.id === 'added-exercise')?.result.weightKg;
+      const d = SEED_EXERCISES.find((e) => e.id === 'ex-incline-barbell-bench')!;
+      const history = [{ id: 'w-h', name: 'Example', date: '2026-11-20', completedAt: '2026-11-20T18:00:00', completed: true, exercises: [{ id: 'es-b', exerciseId: 'ex-bench-press', name: 'Barbell Bench Press', pillar: 'Push', equipment: 'barbell', primaryMuscle: 'chest', minReps: 6, maxReps: 10, sets: [1, 2, 3].map((n) => ({ id: `b${n}`, setNumber: n, targetWeightKg: 100, actualWeightKg: 100, targetReps: 8, actualReps: 8, targetRir: 2, actualRir: 2, completed: true, setType: 'working' })) }] }] as unknown as WorkoutSession[];
+      const today = { id: 'w-t', name: 'Example', date: '2026-11-24', completed: false, exercises: [] } as unknown as WorkoutSession;
+      const seeded = (kg: number) => ({ id: 'es-add', exerciseId: d.id, name: d.name, pillar: d.pillar, equipment: d.equipment, primaryMuscle: d.primaryMuscle, minReps: d.defaultRepRange[0], maxReps: d.defaultRepRange[1], sets: [1, 2, 3].map((n) => ({ id: `a${n}`, setNumber: n, targetWeightKg: kg, targetReps: 8, targetRir: 2, completed: false, setType: 'working' })) }) as unknown as ExerciseSession;
+      const ctx = { history, bodyweightKg: 80, readinessState: 'Normal' as const, experienceLevel: 'intermediate' as const, unit: 'kg' as const, isProgramPlan: true };
+      const weights = [0, 40, 999].flatMap((kg) => [true, false].map((isProgramPlan) => prepareAddedExercise(today, seeded(kg), { ...ctx, isProgramPlan }).sets.find((s) => s.setType === 'working')?.targetWeightKg));
+      assert(
+        golden !== undefined && golden > 0 && weights.every((w) => w === golden),
+        `An added exercise gets the engine's starting weight whatever weight the screen passed in, on a plan or not (${weights.join(', ')} kg; golden ${golden} kg)`
+      );
+    }
+    // In-workout set actions: a logged set carries what was lifted to the sets still to do (never an
+    // easier reps-in-the-tank target), "Add set" repeats the last working set, and an added warm-up is
+    // worked out from the working weight and loadable in the athlete's unit.
+    {
+      const d = SEED_EXERCISES.find((e) => e.id === 'ex-squat') ?? SEED_EXERCISES.find((e) => e.equipment === 'barbell')!;
+      const ex = { id: 'es-sq', exerciseId: d.id, name: d.name, pillar: d.pillar, equipment: 'barbell', primaryMuscle: d.primaryMuscle, minReps: 6, maxReps: 10, sets: [2, 2, 1].map((rir, i) => ({ id: `q${i}`, setNumber: i + 1, targetWeightKg: 100, targetReps: 6, targetRir: rir, completed: false, setType: 'working' })) } as unknown as ExerciseSession;
+      const logged = ex.sets.map((s, i) => (i === 0 ? { ...s, actualWeightKg: 105, actualReps: 7, actualRir: 2, completed: true } : s));
+      const carried = carryLoggedSetForward(logged, 0).map((s) => `${s.targetWeightKg}x${s.targetReps}@${s.targetRir}`);
+      const plusSet = addSetToExercise({ ...ex, sets: carryLoggedSetForward(logged, 0) }, false, 'n', 'kg').sets.map((s) => `${s.targetWeightKg}x${s.targetReps}@${s.targetRir}`);
+      const lbWarmup = addSetToExercise(ex, true, 'w', 'lb').sets[0];
+      const lbShown = lbWarmup.targetWeightKg * LB_PER_KG;
+      assert(
+        carried.join(' ') === '100x6@2 105x7@2 105x7@1' &&
+          plusSet.join(' ') === '100x6@2 105x7@2 105x7@1 105x7@2' &&
+          lbWarmup.setType === 'warmup' && lbWarmup.targetWeightKg > 0 && lbWarmup.targetWeightKg < 100 &&
+          Math.abs(lbShown - Math.round(lbShown / 5) * 5) < 0.01,
+        `Logged set carries forward (${carried.join(' ')}), Add set repeats the last set (${plusSet.join(' ')}), and an added warm-up is loadable in pounds (${Math.round(lbShown * 100) / 100} lb)`
+      );
+    }
+    // One reason trace: the coach's "why this weight" is the load engine's reason, and on a low day the
+    // card and the coach both say nothing goes up.
+    {
+      const history = generateSeedWorkouts();
+      const disagreements: string[] = [];
+      for (const rs of ['Normal', 'Amber Shield'] as const) {
+        // Prepared for today's recovery, as the app does (App.tsx prepareSession).
+        const todayWorkout = prepareSessionForAthlete(createTodaysActiveWorkout(), { history, bodyweightKg: 80, readinessState: rs, unit: 'kg', isProgramPlan: true });
+        const coach = answerWeightChange('why are my weights what they are today', todayWorkout, history, rs, 'kg', SEED_EXERCISES);
+        for (const ex of todayWorkout.exercises) {
+          const d = explainExerciseLoad(ex, history, rs, 'kg', { blockPhase: todayWorkout.blockPhase });
+          if (!d) continue;
+          if (!coach.includes(d.reason)) disagreements.push(`${rs} ${ex.name}: coach does not use the engine's reason`);
+          const card = buildExerciseInsight(ex, history, rs).lines[1] ?? '';
+          if (rs === 'Amber Shield' && d.rule !== 'first_time' && !['low_recovery_hold', 'below_range', 'range_change'].includes(d.rule)) {
+            disagreements.push(`${ex.name}: weight went up on a low day (${d.rule})`);
+          }
+          if (rs === 'Amber Shield' && d.rule === 'low_recovery_hold' && !/^Low recovery today/.test(card)) {
+            disagreements.push(`${ex.name}: card "${card}" vs coach rule ${d.rule}`);
+          }
+        }
+      }
+      assert(disagreements.length === 0, `Card and coach give one reason for every weight today (problems: ${disagreements.slice(0, 4).join('; ') || 'none'})`);
+    }
+    const hold = examples.find((e) => e.id === 'low-day-hold')?.result;
+    assert(
+      hold?.weightKg === 100 && hold.reps?.join(',') === '12,12,12',
+      'On a low-recovery day nothing goes up and reps are never cut: last time\'s weight and reps hold'
+    );
+  }
+
   console.log('\n--- 85. Coherence: one owner per rule, checked by behaviour ---');
 
   // 1. Safety gate (AGENTS.md rule 4): one classifier decides, and the coach's fixed reply follows it.
@@ -294,6 +415,99 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       .map(([name, attr]) => `${o.type}.${name} → ${attr.calculatedBy}`)
   );
   assert(missingOwners.length === 0, `Every calculated attribute in OBJECT_MODEL names a function that exists (missing: ${missingOwners.join(', ') || 'none'})`);
+  // UI exposure: every object says how screens show it, in-context ones name their host, and what
+  // screens hide stays readable by the coach.
+  const exposureGaps = [
+    ...Object.values(OBJECT_MODEL).filter((o) => o.exposure === 'inContext' && !o.shownOn?.length).map((o) => o.type),
+    ...UI_EXPOSURE_TOPICS.filter((t) => t.exposure === 'inContext' && !t.shownOn?.length).map((t) => t.id),
+  ];
+  assert(exposureGaps.length === 0, `Every in-context object and insight topic names the object that shows it (missing: ${exposureGaps.join(', ') || 'none'})`);
+  const jointPrompt = buildCoachSystemPrompt(promptInput('Which joints am I loading most this week?') as any);
+  const recoveryPrompt = buildCoachSystemPrompt(promptInput('How recovered am I today?') as any);
+  assert(
+    OBJECT_MODEL.Joint.exposure === 'coachOnly' && /Joint load: [a-z ]+ \d+\/100/i.test(jointPrompt) && /axial load \d+%/.test(jointPrompt),
+    'Joint load has no screen but the coach can read it (joint and axial load reach its context)'
+  );
+  assert(
+    /recovery (normal|low|good|[a-z ]+)/i.test(recoveryPrompt) && /Whoop telemetry: .*recovery 41%/.test(recoveryPrompt),
+    'Recovery shows only in context on the Workout, and the coach reads the full readings when asked'
+  );
+  // Room for more sets is a Week line off a plan only: on a plan the plan week sets the sets.
+  const headroomFor = (programType: UserProfile['programType']) => {
+    clearKnowledgeGraphCache();
+    const chestOnly = notedWorkouts.map((w) => ({ ...w, date: localDateString(new Date()) })).slice(-1);
+    return buildAthleteKnowledgeGraph(chestOnly, [], SEED_EXERCISES, { ...privateProfile, programType } as UserProfile, { Chest: 6 }, [])
+      .insights.some((i) => i.id === 'pkg-insight-1');
+  };
+  const offPlanHeadroom = headroomFor('ppl');
+  const onPlanHeadroom = headroomFor('muscle_building_6wk');
+  assert(
+    offPlanHeadroom && !onPlanHeadroom,
+    `On a plan the coach never suggests adding sets beyond the plan week (on plan: ${onPlanHeadroom}, off plan: ${offPlanHeadroom})`
+  );
+  // Coach-only topics never reach a screen: no component reads joint load, spinal load, the
+  // full-stretch share, the recovery score or the science library, and no Training insights page exists.
+  const componentFiles = (function walk(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+      d.isDirectory() ? walk(path.join(dir, d.name)) : /\.tsx?$/.test(d.name) ? [path.join(dir, d.name)] : []
+    );
+  })(path.join(process.cwd(), 'src/components'));
+  const coachOnlyReads = componentFiles.filter((f) =>
+    /systemicAxialLoadScore|lengthenedStimulusRatio|recoveryEfficiencyScore|EXERCISE_SCIENCE_KNOWLEDGE_BASE|searchExerciseScienceKnowledgeBase|knowledgeGraph\.joints|\.insights\b/.test(fs.readFileSync(f, 'utf8'))
+  );
+  assert(
+    coachOnlyReads.length === 0,
+    `Coach-only topics (joint load, full-stretch share, recovery score, science library) have no screen (read by: ${coachOnlyReads.map((f) => path.relative(process.cwd(), f)).join(', ') || 'none'})`
+  );
+  // One card system (ds-card-archetypes): every titled card puts its title on the .wk-card-header row,
+  // every overlay dialog is a sheet, and diagnostic cards put their summary under their numbers.
+  const rel = (f: string) => path.relative(process.cwd(), f);
+  const tsx = componentFiles.filter((f) => f.endsWith('.tsx'));
+  const untitledHeaders: string[] = [];
+  for (const f of tsx) {
+    const lines = fs.readFileSync(f, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (!/className=(?:"|\{`)wk-card[ "`]/.test(line) || line.includes('wk-sheet')) return;
+      const head = lines.slice(i, i + 5).join('\n');
+      if (/<h[23][^>]*className="wk-(?:h1|title)/.test(head) && !head.includes('wk-card-header')) untitledHeaders.push(`${rel(f)}:${i + 1}`);
+    });
+  }
+  // Error states are components; their title is centred, not a header row.
+  const headerExempt = ['src/components/common/ErrorBoundary.tsx'];
+  const missingHeader = untitledHeaders.filter((h) => !headerExempt.some((e) => h.startsWith(e)));
+  assert(missingHeader.length === 0, `Every titled card puts its title on the .wk-card-header row (missing: ${missingHeader.join(', ') || 'none'})`);
+  // Full-screen pages (profile, finish screen, onboarding) and the wearable card, which also renders inline, are not dialogs.
+  const fullScreen = ['GoogleAuthModal.tsx', 'WorkoutFinishScreen.tsx', 'OnboardingModal.tsx', 'WatchSyncModal.tsx'];
+  const loneDialogs = tsx.filter((f) => {
+    const src = fs.readFileSync(f, 'utf8');
+    return !fullScreen.some((n) => f.endsWith(n)) && src.includes('fixed inset-0') && /className=(?:"|\{`)wk-card[ "`]/.test(src) && !src.includes('wk-sheet');
+  });
+  assert(loneDialogs.length === 0, `Every dialog uses the sheet layout (wk-sheet, wk-sheet-header, wk-sheet-body) (not: ${loneDialogs.map(rel).join(', ') || 'none'})`);
+  const summaryAfter = (file: string, evidence: string, summary: string) => {
+    const src = fs.readFileSync(path.join(process.cwd(), file), 'utf8');
+    const e = src.indexOf(evidence);
+    const sIdx = src.indexOf(summary, e);
+    return e >= 0 && sIdx > e;
+  };
+  const diagnosticOrder: Array<[string, string, string]> = [
+    ['src/components/analytics/CompositionCard.tsx', '<dl className="grid grid-cols-3', '<CoachSummaryText'],
+    ['src/components/analytics/MuscleProgressCard.tsx', '<TrendChart', '{view.summary}'],
+    ['src/components/train/FinishedWorkoutCards.tsx', '<Stat label="Sets"', '<CoachSummaryText'],
+    ['src/components/train/WorkoutFinishScreen.tsx', 'report.session.workingSets', '<CoachSummaryText'],
+  ];
+  const misplaced = diagnosticOrder.filter(([f, e, sm]) => !summaryAfter(f, e, sm)).map(([f]) => f);
+  assert(misplaced.length === 0, `Diagnostic cards put the summary under their numbers (misplaced: ${misplaced.join(', ') || 'none'})`);
+  // One data point states what is known and never sets the athlete homework.
+  const onePoint = buildCompositionCharts({
+    biometrics: [{ date: localDateString(), bodyweightKg: 80.4, waistCm: 84.2, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0 }],
+    profile: privateProfile,
+    fmt: { weight: (kg) => `${kg} kg`, length: (cm) => `${cm} cm` },
+  }).filter((c) => c.points.length === 1);
+  const homework = onePoint.filter((c) => /\b(?:again|each morning|keep|check back|in a week)\b/i.test(c.summary));
+  assert(
+    onePoint.length >= 2 && homework.length === 0,
+    `One weigh-in or tape reading states what is known with no homework (${onePoint.length} charts; homework: ${homework.map((c) => `"${c.summary}"`).join('; ') || 'none'})`
+  );
   const schemaKeys = Object.keys(OOUX_OBJECT_SCHEMAS);
   assert(
     schemaKeys.every((k) => k in OBJECT_MODEL),
@@ -360,6 +574,55 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     Boolean(coachEx) && weights(coachEx) === weights(sheet.replacement),
     `Coach swap and sheet swap give the same starting weights for ${swapTo.name} (coach ${weights(coachEx)}; sheet ${weights(sheet.replacement)})`
   );
+
+  // 9b. H1-02 done-when, on the Local Test Lab's own use-case scenarios (UC3 next session, UC4 swap and
+  // location, UC5 low recovery): for every loaded exercise the coach's "why" names the weight the card
+  // shows, a low day never raises a weight, and the coach's swap and the swap sheet start at the same weights.
+  {
+    const problems: string[] = [];
+    let checkedExercises = 0;
+    let checkedSwaps = 0;
+    for (const id of ['mid-plan-normal', 'primed-progression', 'returning-cycle-2', 'home-gym', 'travel-bodyweight', 'imperial-lb', 'amber-shield'] as const) {
+      const st = buildScenarioState(id);
+      const unit = st.profile.weightUnit || 'kg';
+      const rs = id === 'amber-shield' ? ('Amber Shield' as const) : id === 'primed-progression' ? ('Primed' as const) : ('Normal' as const);
+      const day = st.activeWorkout;
+      const coach = answerWeightChange('why are my weights what they are today', day, st.workouts, rs, unit, st.exercises);
+      for (const ex of day.exercises) {
+        const cardKg = ex.sets.find((x) => x.setType !== 'warmup')?.targetWeightKg ?? 0;
+        const d = explainExerciseLoad(ex, st.workouts, rs, unit, { blockPhase: day.blockPhase });
+        if (!d) continue;
+        // Bodyweight exercises show "BW" on the card; the coach never calls them "0 kg".
+        if (cardKg <= 0) {
+          if (/\b0 (?:kg|lb)\b/.test(d.reason)) problems.push(`${id} ${ex.name}: coach says "${d.reason}" for a bodyweight exercise`);
+          continue;
+        }
+        checkedExercises++;
+        if (!d.reason.includes(formatWeight(cardKg, unit))) problems.push(`${id} ${ex.name}: coach reason "${d.reason}" doesn't name the card's ${formatWeight(cardKg, unit)}`);
+        if (!coach.includes(d.reason)) problems.push(`${id} ${ex.name}: coach answer doesn't use the engine's reason`);
+        if (rs === 'Amber Shield' && ['top_of_range', 'matched_reps'].includes(d.rule)) problems.push(`${id} ${ex.name}: weight went up on a low day`);
+      }
+      const target = day.exercises.find((ex) => (ex.sets.find((x) => x.setType !== 'warmup')?.targetWeightKg ?? 0) > 0);
+      if (!target) continue;
+      const to = pickSafeReplacement({ current: target, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, location: day.location ?? 'gym', homeEquipment: st.profile.homeEquipment ?? [], workouts: st.workouts, readinessState: rs, goalPhase: st.profile.goalPhase, unit: st.profile.weightUnit || 'kg', activeOverlay: st.profile.activeEnvironmentOverlay, storedProgressionStates: st.profile.exerciseProgressionStates, athleteMemories: st.profile.athleteMemories, avoidExerciseIds: day.exercises.map((e) => e.exerciseId) });
+      if (!to) continue;
+      const sheetSwap = swapExerciseInWorkout({ workout: day, exerciseSessionId: target.id, newDef: to, workouts: st.workouts, exerciseCatalog: st.exercises, profile: st.profile, readinessState: rs, bodyweightEmaKg: 80, unit, planId: 'default' });
+      const coachSwap = await executeCoachToolCall(
+        'swap_exercise',
+        { old_exercise_id: target.exerciseId, new_exercise_id: to.id, reason: 'test' },
+        { profile: st.profile, activeWorkout: day, workouts: st.workouts, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: rs }
+      );
+      const coachSwapEx = coachSwap?.updatedWorkout?.exercises.find((e) => e.exerciseId === to.id);
+      checkedSwaps++;
+      if (!sheetSwap || weights(coachSwapEx) !== weights(sheetSwap.replacement)) {
+        problems.push(`${id} swap ${target.name} → ${to.name}: coach ${weights(coachSwapEx)} vs sheet ${weights(sheetSwap?.replacement)}`);
+      }
+    }
+    assert(
+      problems.length === 0 && checkedExercises > 20 && checkedSwaps >= 6,
+      `Use-case scenarios: card, coach and swap sheet agree on ${checkedExercises} exercises and ${checkedSwaps} swaps (problems: ${problems.slice(0, 4).join(' | ') || 'none'})`
+    );
+  }
 
   // 10. Knowledge graph (stage 4): built from data, order-independent, fresh, and never alarmist.
   const kgFor = (w = envWorkouts, b = bio, p: UserProfile = SAMPLE_DEMO_PROFILE) => {

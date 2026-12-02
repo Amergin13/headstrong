@@ -11,6 +11,9 @@ const WATCHED_PREFIXES = [
   'src/engine/contentStrategy.ts',
   'src/utils/typography.ts',
   'tailwind.config.js',
+  'docs/RELEASE_PLAN.md',
+  'docs/quality/',
+  'qa/status.json',
 ];
 
 function isDesignSystemSourceFile(filePath, root) {

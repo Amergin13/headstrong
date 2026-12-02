@@ -30,6 +30,51 @@ export const PROGRESSION_RULES = {
   maxSessionIncreaseFraction: 0.1,
 } as const;
 
+/**
+ * Low recovery changes the weight, never the sets or the reps (science register
+ * `recovery-low-day-load`). On a low day nothing goes up: the weight and rep targets stay at last
+ * time's. The athlete can opt in to a lighter weight: about 5% off, to the nearest weight they
+ * can load, so the planned sets and reps still end with the planned reps in the tank. Hard sets
+ * close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight
+ * keeps the stimulus, while fewer sets or stopping further from failure would cut it.
+ */
+export const LOW_RECOVERY_LOAD_FRACTION = 0.95;
+/** If the next loadable weight down is more than this much lighter, the weight holds instead. */
+export const LOW_RECOVERY_MAX_DROP_FRACTION = 0.1;
+
+/**
+ * A lighter weight: `fraction` of `weightKg`, snapped to the nearest weight the equipment can load,
+ * but always at least one step lighter than `weightKg` (and never below one step).
+ */
+export function reduceWeightKg(weightKg: number, fraction: number, equipment: string, unit: WeightUnit = 'kg'): number {
+  if (weightKg <= 0) return weightKg;
+  const step = loadIncrementFor(equipment, unit);
+  let snapped = snapLoadKg(weightKg * fraction, unit, equipment);
+  for (let i = 0; i < 10 && snapped >= weightKg - 1e-9; i++) {
+    const lower = snapLoadKg(snapped - step, unit, equipment);
+    if (lower >= snapped - 1e-9) break;
+    snapped = lower;
+  }
+  return Math.max(Math.min(step, weightKg), snapped);
+}
+
+/**
+ * The low-recovery weight for one exercise (see LOW_RECOVERY_LOAD_FRACTION). Assisted movements
+ * get more assistance instead (one step), and when the nearest lighter weight would be more than
+ * LOW_RECOVERY_MAX_DROP_FRACTION below (e.g. a light dumbbell), the weight holds.
+ */
+export function lowRecoveryWeightKg(
+  weightKg: number,
+  equipment: string,
+  unit: WeightUnit = 'kg',
+  options: { isAssisted?: boolean } = {}
+): number {
+  if (weightKg <= 0 && !options.isAssisted) return weightKg;
+  if (options.isAssisted) return snapLoadKg(weightKg + loadIncrementFor(equipment, unit), unit, equipment);
+  const lighter = reduceWeightKg(weightKg, LOW_RECOVERY_LOAD_FRACTION, equipment, unit);
+  return lighter < weightKg * (1 - LOW_RECOVERY_MAX_DROP_FRACTION) - 1e-9 ? weightKg : lighter;
+}
+
 export function loadIncrementFor(equipment: string, unit: WeightUnit = 'kg'): number {
   if (unit === 'lb') return 5 / LB_PER_KG;
   if (equipment === 'dumbbell') return PROGRESSION_RULES.dumbbellIncrementKg;
@@ -359,7 +404,8 @@ export interface RepRangeEvaluationResult {
 /**
  * Single authoritative double-progression evaluator across rep ranges (Helms, Morgan & Valdez, 2019;
  * Israetel, Feather & Helms, 2020):
- * 1. If Amber Shield recovery is active: hold weight and reps conservatively.
+ * 1. If recovery is low: nothing goes up, so weight and reps hold at last time's (a set below the
+ *    range still lowers the weight, as in rule 2).
  * 2. If any working set fell below `minReps`: reduce load by at least one real increment (scaled
  *    via Epley to match `minReps`), and reset targets to `minReps` across all sets.
  * 3. If all prescribed working sets reached `maxReps` with quality effort (>= 1 RIR unless
@@ -530,7 +576,9 @@ export function evaluateRepRangeDoubleProgression(
     };
   }
 
-  if (readinessState === 'Amber Shield') {
+  // Low recovery: nothing goes up (science register `recovery-low-day-load`). A set that fell
+  // below the range last time still brings the weight down (Rule 1 below), since that never raises it.
+  if (readinessState === 'Amber Shield' && lowestReps >= sourceMinReps) {
     return {
       status: 'amber_hold',
       nextWeightKg: heldWeightKg,

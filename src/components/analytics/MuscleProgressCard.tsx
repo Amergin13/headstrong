@@ -201,12 +201,11 @@ export const MuscleProgressCard: React.FC<{
   const mainLift = view.strengthLifts.find((l) => l.points.length >= 2) ?? view.strengthLifts[0];
   return (
     <section id={id} aria-label={view.label} className="wk-card scroll-mt-20">
-      <h2 className="wk-h1">{view.label}</h2>
-      <p className="wk-caption mt-1">
+      <div className="wk-card-header">
+        <h2 className="wk-h1">{view.label}</h2>
+      </div>
+      <p className="wk-caption">
         {view.lastTrained ? `Last trained ${dayMonth(view.lastTrained)}` : 'Not trained yet'}
-      </p>
-      <p className="wk-body mt-4 max-w-prose">
-        {view.summary}
       </p>
 
       <h3 className="wk-subhead mt-5 mb-2">
@@ -296,7 +295,10 @@ export const MuscleProgressCard: React.FC<{
         </>
       )}
 
-
+      {/* Diagnostic card: the summary sits under the charts, after a hairline (ds-card-archetypes). */}
+      <p className="wk-body mt-5 pt-4 border-t max-w-prose" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        {view.summary}
+      </p>
     </section>
   );
 };

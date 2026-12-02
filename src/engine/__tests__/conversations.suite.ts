@@ -172,6 +172,30 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: "I don't have a barbell", expect: { reply: /^(?![\s\S]*(?:The science:|neuromuscular|Formula:))[\s\S]*\bswap\b/i, noChange: true } }],
   },
+  // "Why these weights?" gets the load engine's reason for each exercise (explainExerciseLoad), not
+  // the workout briefing: found by the H1-02 click-through, where the chat sent it to the briefing.
+  ...['why are my weights what they are today', 'Why are today’s weights these?', 'why is the weight this today?'].map(
+    (user, i): Scenario => ({
+      id: `why-weights-today-${i}`,
+      category: 'offline',
+      mode: 'offline',
+      turns: [{ user, expect: { reply: /^(?![\s\S]*Planned Movements)[\s\S]*compares with last time/, noChange: true } }],
+    })
+  ),
+  // Joint load and the science library have no screen (UI_EXPOSURE_TOPICS, H1-11), so the coach must
+  // answer them offline from the same data.
+  {
+    id: 'coach-only-joint-load',
+    category: 'offline',
+    mode: 'offline',
+    turns: [{ user: 'Which joints am I loading most this week?', expect: { reply: /\b(?:knee|hip|shoulder|elbow|lower back|spine|wrist|ankle)s?\b[\s\S]*\b\d+\/100\b/i, noChange: true } }],
+  },
+  {
+    id: 'coach-only-science',
+    category: 'offline',
+    mode: 'offline',
+    turns: [{ user: 'How is my estimated max worked out?', expect: { reply: /reps in the tank|reps? (?:you )?(?:did|completed)/i, noChange: true } }],
+  },
   // Questions never change data, even when the model calls a tool.
   ...[
     wind,
@@ -196,6 +220,18 @@ export const SCENARIOS: Scenario[] = [
     category: 'action',
     mode: 'offline',
     turns: [{ user: `Swap the ${first.name.toLowerCase()}`, expect: { tool: { name: 'swap_exercise', status: 'success' } } }],
+  },
+  {
+    // Low-recovery chip: lightens the weight only (about 5%); sets, reps and reps in the tank stay.
+    id: 'action-lighter-weight-today',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      {
+        user: "Lighter weight today: take about 5% off today's weights",
+        expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, reply: /about 5%\. Sets and reps stay the same/ },
+      },
+    ],
   },
   {
     id: 'action-location',

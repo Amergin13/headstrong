@@ -362,20 +362,15 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
   const content = (
     <div className="wk-card w-full text-left block shadow-xl">
       {/* Header & Close */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="wk-h1">
-            Wearable &amp; recovery sync
-          </h3>
-          <p className="wk-body mt-2">
-            Auto-regulate daily training loads with biometric telemetry
-          </p>
-        </div>
-
+      <div className="wk-card-header">
+        <h3 className="wk-h1 min-w-0">Wearable &amp; recovery sync</h3>
         {onClose && (
           <HeaderActionButton icon={X} label="Close watch sync modal" onClick={onClose} />
         )}
       </div>
+      <p className="wk-body">
+        Auto-regulate daily training loads with biometric telemetry
+      </p>
 
       {/* Provider Selector Tabs */}
       <div className="wk-segments grid grid-cols-2 mt-4">

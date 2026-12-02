@@ -16,7 +16,9 @@ import {
   UNILATERAL_LOAD_FRACTION,
 } from './e1rm';
 import { EMA_ALPHA } from './ema';
-import { PROGRESSION_RULES, EQUIPMENT_JUMP_EXPANSION_THRESHOLD } from './progressionRules';
+import { PROGRESSION_RULES, EQUIPMENT_JUMP_EXPANSION_THRESHOLD, LOW_RECOVERY_LOAD_FRACTION, LOW_RECOVERY_MAX_DROP_FRACTION } from './progressionRules';
+import { WARMUP_PROTOCOL } from './warmup';
+import { LIGHTER_DAY_ANCHOR_WINDOW_DAYS } from './progression';
 import { HYPERTROPHY_VOLUME_LANDMARKS } from './hypertrophyVolume';
 import { AMBER_SHIELD_RECOVERY_MULTIPLIER, MUSCLE_RECOVERY_HOURS, STREAK_MAX_REST_DAYS } from './recovery';
 import {
@@ -189,6 +191,26 @@ export const SCIENCE_RULES: ScienceRule[] = [
     review: unreviewed,
   },
   {
+    id: 'warmup-ramp',
+    area: 'Weights and progression',
+    rule: 'Warm-ups are worked out from today\'s working weight whenever it is set or changes. The first big lift for a muscle group gets two ramp sets when heavy (about half the working weight × 8, then about three-quarters × 4), or one set at about 60% × 6 when moderate. A second big lift for muscles already warm gets one set at about 60% × 5. Single-joint exercises, bodyweight exercises and light working weights get none; weighted pull-ups and dips get one set at bodyweight × 5. Every warm-up, including one the athlete adds, is rounded to a weight they can load in their own unit (kg or lb). Warm-ups never count as hard sets.',
+    values: {
+      'Heavy first lift': `${fmt(WARMUP_PROTOCOL.firstRampFraction * 100)}% × ${WARMUP_PROTOCOL.firstRampReps}, ${fmt(WARMUP_PROTOCOL.secondRampFraction * 100)}% × ${WARMUP_PROTOCOL.secondRampReps}`,
+      'Moderate first lift / second lift': `${fmt(WARMUP_PROTOCOL.singleFraction * 100)}% × ${WARMUP_PROTOCOL.singleRepsFirst} / × ${WARMUP_PROTOCOL.singleRepsSecond}`,
+      'Heavy from (kg, barbell / dumbbell pair)': `${WARMUP_PROTOCOL.heavyKg} / ${WARMUP_PROTOCOL.heavyDumbbellKg}`,
+      'No warm-up below (kg, barbell / dumbbell pair)': `${WARMUP_PROTOCOL.minKg} / ${WARMUP_PROTOCOL.minDumbbellKg}`,
+    },
+    code: ['src/engine/warmup.ts#calculateWarmupPrescription', 'src/engine/warmup.ts#warmupSetsForWorkingWeight'],
+    evidence: 'framework',
+    sources: [
+      'Ribeiro et al. (2020), specific warm-up sets before resistance training',
+      'McCrary et al. (2015), warm-up and performance (systematic review)',
+      'Percentages and thresholds are Treise\'s choice within common coaching practice',
+    ],
+    poliquin: { relation: 'aligned', note: 'Poliquin also ramped with fewer, heavier warm-up sets on the first lift and little or none afterwards.' },
+    review: unreviewed,
+  },
+  {
     id: 'progression-coarse-jumps',
     area: 'Weights and progression',
     rule: 'When the next available weight is a big jump (over 7.5%, common with dumbbells), the rep range is widened instead of forcing the jump.',
@@ -309,7 +331,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'recovery-amber-triggers',
     area: 'Recovery and readiness',
-    rule: 'Low recovery also triggers on any one of: HRV down more than 15% from baseline, resting heart rate up 4 bpm or more, or under 6 hours\' sleep. It holds loads, asks for 2–3 reps in reserve, and stretches muscle recovery windows by 1.2×.',
+    rule: 'Low recovery also triggers on any one of: HRV down more than 15% from baseline, resting heart rate up 4 bpm or more, or under 6 hours\' sleep. What it changes in the workout is in recovery-low-day-load; it also stretches muscle recovery windows by 1.2×.',
     values: {
       'HRV drop (%)': AMBER_HRV_DROP_PCT,
       'Resting HR rise (bpm)': AMBER_RHR_RISE_BPM,
@@ -320,6 +342,33 @@ export const SCIENCE_RULES: ScienceRule[] = [
     evidence: 'product_estimate',
     sources: ['Thresholds are Treise\'s choice, informed by HRV-monitoring practice'],
     poliquin: { relation: 'not_in_book', note: '' },
+    review: unreviewed,
+  },
+  {
+    id: 'recovery-low-day-load',
+    area: 'Recovery and readiness',
+    rule: 'On a low-recovery day nothing goes up: the weight and rep targets stay at last time\'s, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight holds; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.',
+    values: {
+      'Lighter option': `${fmt((1 - LOW_RECOVERY_LOAD_FRACTION) * 100)}% off, nearest loadable weight`,
+      'Largest drop before holding': `${fmt(LOW_RECOVERY_MAX_DROP_FRACTION * 100)}%`,
+      'Normal session that replaces a lighter one as anchor (days)': LIGHTER_DAY_ANCHOR_WINDOW_DAYS,
+    },
+    code: [
+      'src/engine/progressionRules.ts#lowRecoveryWeightKg',
+      'src/engine/recovery.ts#applyRecoveryModulation',
+      'src/engine/progression.ts#findLastCompletedExerciseSession',
+    ],
+    evidence: 'framework',
+    sources: [
+      'Helms et al. (2016), RIR-based RPE scale for resistance training',
+      'Greig et al. (2020), autoregulation in resistance training',
+      'Schoenfeld et al. (2017), low- vs high-load training and hypertrophy (meta-analysis)',
+      'Refalo et al. (2023), proximity to failure and hypertrophy (meta-analysis)',
+      'Knowles et al. (2018), inadequate sleep and muscle strength',
+      'Bell et al. (2023), deloading practices in strength and physique sports (Delphi consensus)',
+      'The 5% figure is Treise\'s choice within the usual autoregulation range',
+    ],
+    poliquin: { relation: 'not_in_book', note: 'Wearable recovery data postdates the book.' },
     review: unreviewed,
   },
   {

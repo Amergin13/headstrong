@@ -219,7 +219,7 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
           triggerHaptic('light');
           setCardOpen((prev) => !prev);
         }}
-        className="w-full text-left flex items-center justify-between gap-3 min-h-[44px]"
+        className="wk-card-header w-full text-left"
       >
         <div className="min-w-0">
           <h2 id="program-weekly-volume-title" className="wk-h1">

@@ -1,5 +1,8 @@
 import type { ActivityLog } from './activeDays';
 
+/** The app's four tabs (Workout, Program, AI Coach, Progress). */
+export type TabId = 'train' | 'program' | 'chat' | 'analytics';
+
 export type StrengthPillar =
   | 'Squat'
   | 'Hinge'
@@ -516,7 +519,8 @@ export interface WorkoutSession {
   recoveryOverride?: boolean;
   /** Opt-in 1-tap recovery modulation applied by the athlete on a low-recovery or recovering day. */
   recoveryModulation?: {
-    mode: 'trim_sets' | 'conservative_rir' | 'both';
+    /** 'lighter_load' is the only option offered; the others can still be in workouts saved before 2026-12. */
+    mode: 'lighter_load' | 'trim_sets' | 'conservative_rir' | 'both';
     appliedAt: string;
     originalSetsByExerciseId?: Record<string, WorkoutSet[]>;
   };

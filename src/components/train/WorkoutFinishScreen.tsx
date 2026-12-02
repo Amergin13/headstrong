@@ -188,12 +188,11 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
 
         {/* Summary, volume and sets */}
         <section className="wk-card mt-5" aria-label="Workout summary">
-          <span className="wk-label block mb-1" style={{ color: 'var(--wk-muted)' }}>
-            Session takeaway
-          </span>
-          <CardTitle>{headline}</CardTitle>
-          <CoachSummaryText text={summary} splitBy="sentences" className="mt-3" />
-          <div className="flex gap-14 pt-5 mt-5 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+          <div className="wk-card-header">
+            <CardTitle>{headline}</CardTitle>
+          </div>
+          {/* Diagnostic card: the numbers first, then the summary under a hairline (ds-card-archetypes). */}
+          <div className="flex gap-14">
             <div>
               <p className="wk-label" style={{ color: 'var(--wk-muted)' }}>
                 Volume ({units.unit})
@@ -206,6 +205,9 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
               </p>
               <BigNumber value={`${report.session.workingSets}`} />
             </div>
+          </div>
+          <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+            <CoachSummaryText text={summary} splitBy="sentences" />
           </div>
         </section>
 

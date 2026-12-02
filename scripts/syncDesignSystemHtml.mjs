@@ -101,14 +101,16 @@ function buildHtmlDocument({ compiledCss, renderedRootMarkup }) {
         var pageBtns = Array.prototype.slice.call(document.querySelectorAll('[data-ds-page]'));
         var catalogPanel = document.querySelector('[data-ds-page-panel="catalog"]');
         var flowsPanel = document.querySelector('[data-ds-page-panel="flows"]');
+        var projectPanel = document.querySelector('[data-ds-page-panel="project"]');
         var catalogControls = document.querySelector('[data-ds-catalog-controls="true"]');
         var catalogNav = document.querySelector('[data-ds-catalog-nav="true"]');
         function setStandalonePage(pageId) {
-          var isFlows = pageId === 'flows';
-          if (catalogPanel) catalogPanel.style.display = isFlows ? 'none' : 'block';
-          if (flowsPanel) flowsPanel.style.display = isFlows ? 'block' : 'none';
-          if (catalogControls) catalogControls.style.display = isFlows ? 'none' : 'flex';
-          if (catalogNav) catalogNav.style.display = isFlows ? 'none' : 'flex';
+          var isCatalog = pageId === 'catalog';
+          if (catalogPanel) catalogPanel.style.display = isCatalog ? 'block' : 'none';
+          if (flowsPanel) flowsPanel.style.display = pageId === 'flows' ? 'block' : 'none';
+          if (projectPanel) projectPanel.style.display = pageId === 'project' ? 'block' : 'none';
+          if (catalogControls) catalogControls.style.display = isCatalog ? 'flex' : 'none';
+          if (catalogNav) catalogNav.style.display = isCatalog ? 'flex' : 'none';
           pageBtns.forEach(function (b) {
             var active = b.getAttribute('data-ds-page') === pageId;
             b.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -118,12 +120,17 @@ function buildHtmlDocument({ compiledCss, renderedRootMarkup }) {
         }
         pageBtns.forEach(function (btn) {
           btn.addEventListener('click', function () {
-            var pg = btn.getAttribute('data-ds-page') || 'catalog';
+            var pg = btn.getAttribute('data-ds-page') || 'project';
             setStandalonePage(pg);
-            try { history.replaceState(null, '', pg === 'flows' ? '#flows' : '#catalog'); } catch (_e) {}
+            try { history.replaceState(null, '', '#' + pg); } catch (_e) {}
           });
         });
-        if (window.location.hash === '#flows') setStandalonePage('flows');
+        var startHash = window.location.hash.replace('#', '');
+        if (startHash === 'flows' || startHash === 'catalog' || startHash === 'project') setStandalonePage(startHash);
+        else if (startHash && document.getElementById(startHash) && catalogPanel && catalogPanel.contains(document.getElementById(startHash))) setStandalonePage('catalog');
+        document.querySelectorAll('[data-ds-catalog-nav="true"] a').forEach(function (a) {
+          a.addEventListener('click', function () { setStandalonePage('catalog'); });
+        });
 
         var flowVp = document.querySelector('[data-flow-viewport="true"]');
         var flowStage = document.querySelector('[data-flow-stage="true"]');

@@ -122,9 +122,11 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
   return (
     <>
       <section className="wk-card" aria-labelledby="goal-main">
+        <div className="wk-card-header">
         <h2 id="goal-main" className="wk-title">
           Your main goal
         </h2>
+        </div>
         <p className="wk-body mt-2 max-w-prose">
           This shapes your plan&apos;s sets and reps, and how your progress is judged.
         </p>
@@ -136,9 +138,11 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
       </section>
 
       <section className="wk-card" aria-labelledby="goal-sessions">
+        <div className="wk-card-header">
         <h2 id="goal-sessions" className="wk-title">
           Sessions a week
         </h2>
+        </div>
         <p className="wk-body mt-2 max-w-prose">
           Your plan is built on {planPerWeek} a week. Workouts and active days of 20 minutes or more both count.
         </p>
@@ -176,9 +180,11 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
       </section>
 
       <section className="wk-card" aria-labelledby="goal-strength">
+        <div className="wk-card-header">
         <h2 id="goal-strength" className="wk-title">
           Strength level to follow
         </h2>
+        </div>
         <p className="wk-body mt-2 max-w-prose">
           The lift whose next level is one of your goals. Every lift&apos;s level is still tracked in Strength standards.
         </p>
@@ -206,7 +212,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
       </section>
 
       <section className="wk-card" aria-labelledby="goal-own">
-        <div className="flex items-start justify-between gap-2">
+        <div className="wk-card-header">
           <h2 id="goal-own" className="wk-title">
             Goals of your own
           </h2>
