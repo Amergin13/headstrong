@@ -158,30 +158,31 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
         if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[85vh] overflow-y-auto flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="wk-h1">{headingText}</h3>
-            <p className="wk-caption mt-1">
-              {formatSessionDate(session.date)}
-              {session.durationMinutes ? ` • ${session.durationMinutes} min` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {onSaveWorkout && !isEditing && exercises.length > 0 && (
-              <button
-                type="button"
-                onClick={enterEditMode}
-                aria-label="Edit logged workout"
-                className="wk-btn-secondary min-h-[44px] px-3 inline-flex items-center gap-1"
-              >
-                <Pencil className="w-4 h-4 stroke-[2]" aria-hidden="true" />
-                <span>Edit</span>
-              </button>
-            )}
+      <div className="wk-card wk-sheet flex flex-col overflow-hidden w-full max-w-lg max-h-[85vh]">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">{headingText}</h3>
             <HeaderActionButton icon={X} label="Close workout" onClick={() => onClose()} />
           </div>
         </div>
+        <div className="wk-sheet-body">
+          <div className="flex items-center justify-between gap-3">
+              <p className="wk-caption">
+                {formatSessionDate(session.date)}
+                {session.durationMinutes ? `, ${session.durationMinutes} min` : ''}
+              </p>
+              {onSaveWorkout && !isEditing && exercises.length > 0 && (
+                <button
+                  type="button"
+                  onClick={enterEditMode}
+                  aria-label="Edit logged workout"
+                  className="wk-btn-secondary min-h-[44px] px-3 inline-flex items-center gap-1 shrink-0"
+                >
+                  <Pencil className="w-4 h-4 stroke-[2]" aria-hidden="true" />
+                  <span>Edit</span>
+                </button>
+              )}
+            </div>
 
         {exercises.length === 0 ? (
           <p className="wk-body">No working sets were logged in this workout.</p>
@@ -427,6 +428,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>,
     document.body

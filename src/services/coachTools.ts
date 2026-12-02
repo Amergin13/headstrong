@@ -36,8 +36,8 @@ import {
   prescribeDoubleProgression,
   prescribeExerciseSwap,
 } from '../engine/progression';
-import { loadIncrementFor } from '../engine/progressionRules';
-import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
+import { reduceWeightKg } from '../engine/progressionRules';
+import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { canUseMusclePlan, getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import {
   AssistantActionType,
@@ -743,7 +743,6 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
           enum: [
             'showExerciseCharts',
             'showExerciseSummaries',
-            'showRecoveryCard',
             'showSessionCard',
             'showProgramCard',
             'showStepsCard',
@@ -1554,7 +1553,9 @@ export async function executeAdjustWorkoutVolume(
       ? Math.max(5, Math.min(40, Math.abs(rawArgs.load_delta_pct)))
       : parsedPctMatch
         ? Math.max(5, Math.min(40, Number(parsedPctMatch[1])))
-        : 10;
+        : /\bdeload\b/i.test(detailText)
+          ? 10
+          : LOW_RECOVERY_LOAD_PERCENT;
 
   const unit = context.profile.weightUnit || 'kg';
   let changed = false;
@@ -1607,17 +1608,14 @@ export async function executeAdjustWorkoutVolume(
     }
 
     if (rawArgs.modifier_type === 'deload_load') {
-      const factor = 1 - loadDropPct / 100;
+      // Lighter weight only: sets, reps and reps in the tank stay as planned (science rule
+      // `recovery-low-day-load`). Rounded down to a loadable weight by the shared helper.
       const nextWorking = working.map((s) => {
         if (s.completed || s.targetWeightKg <= 0) return s;
-        const reduced = snapLoadKg(Math.max(loadIncrementFor(ex.equipment), s.targetWeightKg * factor), unit, ex.equipment);
+        const reduced = reduceWeightKg(s.targetWeightKg, 1 - loadDropPct / 100, ex.equipment, unit);
+        if (reduced >= s.targetWeightKg) return s;
         changed = true;
-        return {
-          ...s,
-          targetWeightKg: reduced,
-          actualWeightKg: reduced,
-          targetRir: Math.max(2, s.targetRir),
-        };
+        return { ...s, targetWeightKg: reduced, actualWeightKg: reduced };
       });
       return { ...ex, sets: [...warmups, ...nextWorking] };
     }
@@ -1649,7 +1647,7 @@ export async function executeAdjustWorkoutVolume(
       : `${workingCountBefore} working sets`;
   const nextDisplay =
     rawArgs.modifier_type === 'deload_load'
-      ? `-${Math.round(loadDropPct)}% weight, 2+ reps in the tank (${workingCountAfter} sets)`
+      ? `-${Math.round(loadDropPct)}% weight, same sets and reps (${workingCountAfter} sets)`
       : `${workingCountAfter} working sets`;
 
   const scopeLabel = specificEx ? `**${specificEx.name}** in **${activeWorkout.name}**` : `**${activeWorkout.name}**`;
@@ -1672,7 +1670,7 @@ export async function executeAdjustWorkoutVolume(
     },
     summaryText:
       rawArgs.modifier_type === 'deload_load'
-        ? `Lightened uncompleted sets on ${scopeLabel} by ~${Math.round(loadDropPct)}%: stop each set with 2 reps in the tank.`
+        ? `Lightened the sets still to do on ${scopeLabel} by about ${Math.round(loadDropPct)}%. Sets and reps stay the same.`
         : `Adjusted ${scopeLabel} from ${workingCountBefore} to **${workingCountAfter} working sets**.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
@@ -4269,7 +4267,7 @@ export async function executeOverrideRecoveryGate(
         : `${musclesText} still recovering · ready ${readyLabel}`,
       warning: rec.isReady
         ? `This unlocks ${activeWorkout.name} right now on your Workout tab.`
-        : `Your ${musclesText} are still recovering. If you train anyway, stop with 2–3 reps in the tank.`,
+        : `Your ${musclesText} are still recovering. If you train anyway, ${LOW_RECOVERY_OPTION_SENTENCE}`,
       confirm_label: 'Train anyway',
       cancel_label: 'Respect recovery',
       preview_diff: diff,
@@ -4281,7 +4279,7 @@ export async function executeOverrideRecoveryGate(
       mutationStatus: 'awaiting_confirmation',
       summaryText: rec.isReady
         ? `Confirm below to unlock **${activeWorkout.name}** on your Workout tab.`
-        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway. If you go ahead, stop with 2–3 reps in the tank.`,
+        : `Your **${musclesText}** are still recovering (ready ${readyLabel}). Confirm below if you still want to unlock **${activeWorkout.name}** and train anyway. If you go ahead, ${LOW_RECOVERY_OPTION_SENTENCE}`,
       stateDiff: diff,
       pendingConfirmation,
     };
@@ -4293,7 +4291,7 @@ export async function executeOverrideRecoveryGate(
     actionType: 'OVERRIDE_RECOVERY',
     updatedWorkout: { ...activeWorkout, recoveryOverride: true },
     stateDiff: diff,
-    summaryText: `Unlocked **${activeWorkout.name}** on your Workout tab. Stop with 2–3 reps in the tank while those muscles recover.`,
+    summaryText: `Unlocked **${activeWorkout.name}** on your Workout tab. While those muscles recover, ${LOW_RECOVERY_OPTION_SENTENCE}`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });
@@ -5007,7 +5005,7 @@ export function buildSuggestedActions(params: {
     const logNext = buildLogSetHookFor(nextActiveEx);
     return dedupeAgainstUserMessage(
       [
-        { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+        { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
         { label: '25-min express workout', prompt: "Shorten today's workout" },
         ...(logNext ? [logNext] : []),
         { label: 'Today workout brief', prompt: 'What am I lifting today?' },
@@ -5062,7 +5060,7 @@ export function buildSuggestedActions(params: {
     if (isLowOrRecovering) {
       return dedupeAgainstUserMessage(
         [
-          { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+          { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
           { label: 'Take a rest day', prompt: 'Take a rest day today' },
           { label: 'Log 20m active day', prompt: 'Log 20 min walk' },
           { label: 'Today workout brief', prompt: 'What am I lifting today?' },
@@ -5157,7 +5155,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: 'Today workout brief', prompt: 'What am I lifting today?' },
-        { label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" },
+        { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
         { label: "I'm away next week", prompt: "I'll be away travelling next week" },
         { label: 'Weekly schedule', prompt: 'How does the weekly schedule work?' },
       ],
@@ -5201,6 +5199,6 @@ export function buildSuggestedActions(params: {
       prompt: `What can I swap ${todayFirstEx} for?`,
     });
   }
-  defaults.push({ label: 'Drop 1 set per lift', prompt: "Trim 1 working set per exercise in today's workout" });
+  defaults.push({ label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT });
   return dedupeAgainstUserMessage(defaults, lastUserMessage);
 }

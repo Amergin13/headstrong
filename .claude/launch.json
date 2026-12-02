@@ -23,6 +23,15 @@
         "--strictPort"
       ],
       "port": 5200
+    },
+    {
+      "name": "treise-local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "local"
+      ],
+      "port": 5174
     }
   ]
 }

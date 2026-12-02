@@ -214,7 +214,7 @@ export const INITIAL_GOVERNANCE_ITEMS: GovernanceChangeItem[] = [
       'Readiness simulator pill was previously too prominent on the main screen; now tucked cleanly into a collapsible status bar.',
     lockedInvariant:
       'Amber Shield state (Z <= -0.8 or sleep < 6h) must hold weight static, shift target RIR to 2–3, and protect workout streaks.',
-    files: ['src/engine/readiness.ts', 'src/components/train/ReadinessBanner.tsx'],
+    files: ['src/engine/readiness.ts', 'src/components/train/TrainTab.tsx'],
   },
   {
     id: 'gov-onboarding-first-time-to-value',
@@ -312,7 +312,7 @@ export const INITIAL_GOVERNANCE_ITEMS: GovernanceChangeItem[] = [
     rationale:
       'Athletes and the AI Coach require deterministic, peer-reviewed exercise science models to explain why weights, rep targets, stabilization multipliers (1.18x DB, 1.20x RDL), volume landmarks (Israetel), deficit scaling (85% volume cap, Helms 2014), and relative strength standards (DOTS polynomial) are calculated the way they are. Relying on ungrounded LLM inference risks hallucinations, inconsistent equations, or unscientific advice.',
     whatWorkedWell:
-      'Codified 18 authoritative ScientificPrinciple models directly inside knowledgeGraph.ts. Grounded aiAssistantService.ts with queryExerciseScienceKnowledgeBase to provide exact LaTeX/KaTeX formulas, physiological rationale, and academic citations without hallucination. Created searchable "Science & Logic" tab in KnowledgeGraphCard.tsx.',
+      'Codified 18 authoritative ScientificPrinciple models directly inside knowledgeGraph.ts. Grounded aiAssistantService.ts with queryExerciseScienceKnowledgeBase to provide exact LaTeX/KaTeX formulas, physiological rationale, and academic citations without hallucination. The library is coach-only (UI_EXPOSURE_TOPICS): the coach explains it; no screen lists it.',
     critiqueAndRisks:
       'Never allow the AI assistant to guess or approximate exercise science formulas when authoritative deterministic models exist.',
     lockedInvariant:
@@ -320,7 +320,6 @@ export const INITIAL_GOVERNANCE_ITEMS: GovernanceChangeItem[] = [
     files: [
       'src/engine/knowledgeGraph.ts',
       'src/services/aiAssistantService.ts',
-      'src/components/analytics/KnowledgeGraphCard.tsx',
       'src/components/assistant/AICoachChatModal.tsx',
     ],
   },
@@ -451,8 +450,9 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Objects, Attributes, Relationships & Actions (OOUX)',
     kind: 'engine',
     canonicalFiles: ['src/engine/objectModel.ts'],
-    additiveRule: 'Define objects, their relationships and every athlete-facing action once in OBJECT_MODEL / ACTIONS; every coach tool must be an ACTION, and questions never run actions (messageAllowsActions).',
-    ownedSymbols: ['OBJECT_MODEL', 'ACTIONS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems'],
+    additiveRule: 'Define objects, their relationships and every athlete-facing action once in OBJECT_MODEL / ACTIONS; every coach tool must be an ACTION, and questions never run actions (messageAllowsActions). What screens may show is each object\'s exposure plus UI_EXPOSURE_TOPICS: in-context insights sit on the object they change, coach-only topics (joint load, the science library) get no card or page, and the coach can read all of them.',
+    ownedSymbols: ['OBJECT_MODEL', 'UI_EXPOSURE_TOPICS', 'ACTIONS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems'],
+    retiredSymbols: ['KnowledgeGraphCard', 'RecoveryScoreCard', 'ReadinessBanner'],
   },
   {
     id: 'canon-swap-action',
@@ -481,7 +481,18 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
       'src/engine/progression.ts',
       'src/engine/loadPersonalization.ts',
     ],
-    additiveRule: 'Extend PROGRESSION_RULES, evaluateRepRangeDoubleProgression, and personalizeSessionLoads here (swap ranking lives in services/swapRecommendations.ts rankSwapRecommendations); never create a second progression or swap-ranking engine.',
+    additiveRule: 'Extend PROGRESSION_RULES, evaluateRepRangeDoubleProgression, and personalizeSessionLoads here (swap ranking lives in services/swapRecommendations.ts rankSwapRecommendations); never create a second progression or swap-ranking engine. Lighter weights (low recovery, coach deload) go to the nearest loadable weight below through reduceWeightKg / lowRecoveryWeightKg.',
+    ownedSymbols: ['reduceWeightKg', 'lowRecoveryWeightKg', 'LOW_RECOVERY_LOAD_FRACTION', 'LIGHTER_DAY_ANCHOR_WINDOW_DAYS', 'prescribeExerciseLoad', 'explainExerciseLoad', 'LoadDecision', 'carryLoggedSetForward', 'addSetToExercise'],
+    forbiddenPatterns: ['snapLoadKg\\(Math\\.max\\(loadIncrementFor'],
+  },
+  {
+    id: 'canon-warmups',
+    domain: 'Warm-Up Sets (How Many, How Heavy, How Many Reps)',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/warmup.ts'],
+    additiveRule: 'Work out warm-up sets only in warmup.ts from today\'s working weight (calculateWarmupPrescription, warmupSetsForWorkingWeight, extraWarmupSet); never scale old warm-ups by a ratio or write warm-up percentages inline.',
+    ownedSymbols: ['calculateWarmupPrescription', 'warmupSetsForWorkingWeight', 'extraWarmupSet', 'generateWarmupSets'],
+    forbiddenPatterns: ['baseWeight \\* 0\\.6', 'targetWeightKg \\* ratio'],
   },
   {
     id: 'canon-continuity',
@@ -504,7 +515,9 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Unified Local Muscle Recovery & Systemic Readiness (Amber Shield)',
     kind: 'engine',
     canonicalFiles: ['src/engine/recovery.ts', 'src/engine/readiness.ts'],
-    additiveRule: 'Extend local recovery windows and readiness scoring in recovery.ts / readiness.ts; never compute separate recovery scores per tab.',
+    additiveRule: 'Extend local recovery windows and readiness scoring in recovery.ts / readiness.ts; never compute separate recovery scores per tab. Low recovery limits the weight only (applyRecoveryModulation, opt-in); every surface words it with the LOW_RECOVERY_* sentences, never "drop a set" or "2–3 reps in the tank".',
+    ownedSymbols: ['applyRecoveryModulation', 'LOW_RECOVERY_ADVICE_SHORT', 'LOW_RECOVERY_OPTION_SENTENCE', 'LOW_RECOVERY_DEFAULT_SENTENCE', 'LOW_RECOVERY_COACH_PROMPT'],
+    forbiddenPatterns: ['2–3 reps in the tank', 'Drop 1 set per lift'],
   },
   {
     id: 'canon-strength-standards',
@@ -586,7 +599,6 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
       'src/components/analytics/AnalyticsTab.tsx',
       'src/components/analytics/StrengthLevelsCard.tsx',
       'src/components/analytics/BalanceCard.tsx',
-      'src/components/analytics/KnowledgeGraphCard.tsx',
     ],
     additiveRule: 'Every exercise drill-in across Workout, Program, Progress, and Coach must open the single canonical ExerciseDetailModal via buildInspectExerciseSession / buildExerciseDetailModel; never build a second exercise detail modal or card.',
   },
@@ -668,7 +680,6 @@ export const APPROVED_COMPONENT_FILES: readonly string[] = [
   'src/components/analytics/CompositionCard.tsx',
   'src/components/analytics/GoalDetailScreen.tsx',
   'src/components/analytics/GoalSettingsScreen.tsx',
-  'src/components/analytics/KnowledgeGraphCard.tsx',
   'src/components/analytics/MuscleProgressCard.tsx',
   'src/components/analytics/ProgressChartCard.tsx',
   'src/components/analytics/ProgressOverviewCards.tsx',
@@ -708,8 +719,6 @@ export const APPROVED_COMPONENT_FILES: readonly string[] = [
   'src/components/train/FinishedWorkoutCards.tsx',
   'src/components/train/PlateCalculatorModal.tsx',
   'src/components/train/ProgramProgressCard.tsx',
-  'src/components/train/ReadinessBanner.tsx',
-  'src/components/train/RecoveryScoreCard.tsx',
   'src/components/train/SetRow.tsx',
   'src/components/train/TempoPacer.tsx',
   'src/components/train/TrainTab.tsx',

@@ -5,6 +5,7 @@
  * Used by scripts/scienceDoc.ts (`npm run docs:science`) and by suite 85 (the files must match).
  * No dates in the output, so the check only fails when the science changes.
  */
+import { LOAD_DECISION_ORDER, buildPrescriptionExamples } from '../prescriptionExamples';
 import { EvidenceLevel, PoliquinRelation, SCIENCE_RULES, ScienceRule } from '../scienceRegistry';
 import { HYPERTROPHY_VOLUME_LANDMARKS, getGoalAdaptedVolumeRange } from '../hypertrophyVolume';
 import { buildStarterPlan } from '../starterPlan';
@@ -115,6 +116,7 @@ export function renderScienceMarkdown(rules: ScienceRule[] = SCIENCE_RULES): str
     ...(Object.keys(EVIDENCE_LABEL) as EvidenceLevel[]).map((e) => `| ${e} | ${EVIDENCE_LABEL[e]} |`),
     '',
   ];
+  if (rules === SCIENCE_RULES) lines.push(...decisionFlowSection());
   const areas = [...new Set(rules.map((r) => r.area))];
   for (const area of areas) {
     lines.push(`## ${area}`, '');
@@ -147,4 +149,23 @@ export function renderScienceCsv(rules: ScienceRule[] = SCIENCE_RULES): string {
       .join(',')
   );
   return `${[header.join(','), ...rows].join('\n')}\n`;
+}
+
+/** How the rules combine for one exercise, and the worked examples suite 85 checks. */
+function decisionFlowSection(): string[] {
+  const cell = (x: string) => x.replace(/\|/g, '\\|');
+  return [
+    "## How today's numbers are decided",
+    '',
+    ...LOAD_DECISION_ORDER.map((step, i) => `${i + 1}. ${step}`),
+    '',
+    '### Worked examples',
+    '',
+    'Computed by the app\'s own code (`src/engine/prescriptionExamples.ts`); suite 85 fails if any answer changes.',
+    '',
+    '| Situation | Last time | Today | Rule |',
+    '|---|---|---|---|',
+    ...buildPrescriptionExamples().map((e) => `| ${cell(e.situation)} | ${cell(e.lastTime)} | ${cell(e.today)} | ${e.rule} |`),
+    '',
+  ];
 }

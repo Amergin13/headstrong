@@ -93,18 +93,16 @@ export const PlateCalculatorModal: React.FC<PlateCalculatorModalProps> = ({
       className="wk fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-sm max-h-[88vh] overflow-y-auto shadow-2xl space-y-5">
+      <div className="wk-card wk-sheet w-full max-w-sm max-h-[88vh] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Disc className="w-5 h-5 shrink-0" style={{ color: 'var(--color-text-secondary)' }} />
-            <div className="min-w-0">
-              <h3 className="wk-h1 truncate">Barbell plate calculator</h3>
-              <p className="wk-caption">{effectiveLocation === 'home' ? 'Home' : 'Gym'} plate inventory · Max {maxLoadableTotal} {unit}</p>
-            </div>
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">Barbell plate calculator</h3>
+            <HeaderActionButton icon={X} label="Close plate calculator" onClick={() => onClose()} />
           </div>
-          <HeaderActionButton icon={X} label="Close plate calculator" onClick={() => onClose()} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-caption">{effectiveLocation === 'home' ? 'Home' : 'Gym'} plates, up to {maxLoadableTotal} {unit} on the bar.</p>
 
         {/* Target Weight & Bar Weight Selector */}
         <div className="space-y-3">
@@ -292,6 +290,7 @@ export const PlateCalculatorModal: React.FC<PlateCalculatorModalProps> = ({
         >
           Close calculator
         </button>
+        </div>
       </div>
     </div>
   );

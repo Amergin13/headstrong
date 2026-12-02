@@ -1,3 +1,4 @@
+import { LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
 import {
   evaluateRepRangeDoubleProgression,
   hadQualityEffort,
@@ -24,6 +25,7 @@ import {
   usesOneDumbbell,
 } from './e1rm';
 import { formatWeight, snapLoadKg, WeightUnit } from '../utils/units';
+import { daysBetweenLocalDates } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 import { BLOCK_LENGTH_WEEKS, blockRir, blockWeek } from './periodization';
 
@@ -427,7 +429,8 @@ export function prescribeExerciseSwap(params: {
   const isPureBw =
     location === 'travel' ||
     (targetDef.equipment === 'bodyweight' && !targetDef.isWeightedCalisthenic);
-  const targetRir = readinessState === 'Amber Shield' ? 3 : 2;
+  // Low recovery never changes reps in the tank; it holds the weight (see recovery-low-day-load).
+  const targetRir = 2;
   const timed = isTimedExercise(targetDef);
 
   const exactHistory = findLastCompletedExerciseSession(targetDef.id, workouts);
@@ -692,6 +695,9 @@ export function prescribeExerciseSwap(params: {
 /**
  * Finds the most recent completed ExerciseSession for a given exerciseId OR its Canonical Movement Vector
  */
+/** How far back a normal session can be and still replace a lighter low-recovery day as the anchor. */
+export const LIGHTER_DAY_ANCHOR_WINDOW_DAYS = 28;
+
 export function findLastCompletedExerciseSession(
   exerciseId: string,
   workouts: WorkoutSession[],
@@ -715,11 +721,26 @@ export function findLastCompletedExerciseSession(
 
   // 1. The exercise's own last session, however long ago: its own history is the best guide to
   //    what to lift next, even when a similar movement was trained more recently.
-  for (const w of completedWorkouts) {
-    const exactMatch = w.exercises.find((ex) => ex.exerciseId === exerciseId && hasWorkingSet(ex));
-    if (exactMatch) {
-      return { session: exactMatch, date: w.date, isCrossImplementTransfer: false, blockPhase: w.blockPhase };
+  //    A session the athlete chose to lift lighter on a low-recovery day is skipped when a normal
+  //    session of the same exercise came within the 28 days before it, so one lighter day never
+  //    pulls the next targets down (science rule `recovery-low-day-load`).
+  const exactMatches = completedWorkouts.flatMap((w) => {
+    const ex = w.exercises.find((e) => e.exerciseId === exerciseId && hasWorkingSet(e));
+    return ex ? [{ w, ex }] : [];
+  });
+  if (exactMatches.length > 0) {
+    const [first] = exactMatches;
+    let pick = first;
+    if (first.w.recoveryModulation?.mode === 'lighter_load') {
+      const normal = exactMatches.find(
+        ({ w }) =>
+          w.recoveryModulation?.mode !== 'lighter_load' &&
+          w.blockPhase === first.w.blockPhase &&
+          Math.abs(daysBetweenLocalDates(w.date, first.w.date)) <= LIGHTER_DAY_ANCHOR_WINDOW_DAYS
+      );
+      if (normal) pick = normal;
     }
+    return { session: pick.ex, date: pick.w.date, isCrossImplementTransfer: false, blockPhase: pick.w.blockPhase };
   }
 
   // 2. Never done before: the most recent exercise with the same movement pattern.
@@ -929,8 +950,8 @@ export function prescribeDoubleProgression(
   if (readinessState === 'Amber Shield') {
     const snappedHold = isPureBodyweight ? 0 : currentWeight > 0 ? snapLoadKg(currentWeight, unit, session.equipment) : 0;
     const amberReason = isPureBodyweight
-      ? `${transferPrefix}Low recovery today: stop with 2–3 reps in the tank so you can recover.`
-      : `${transferPrefix}Low recovery today: weight stays at ${formatWeight(snappedHold, unit)}, and stop with 2–3 reps in the tank.`;
+      ? `${transferPrefix}Low recovery today: nothing goes up. If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`
+      : `${transferPrefix}Low recovery today: weight stays at ${formatWeight(snappedHold, unit)} with last time's reps. If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
 
     return {
       exerciseId: session.exerciseId,
@@ -1290,7 +1311,7 @@ export function getSessionProgressNarrative(
     return {
       stageHeadline: `${stageHeadline} • Low recovery`,
       narrativeText:
-        'Your recovery readings are low today. Keep your working weights steady and leave 2–3 reps in the tank on every set.',
+        `Your recovery readings are low today, so nothing goes up: ${LOW_RECOVERY_ADVICE_SHORT}`,
     };
   }
   if (rule.phase === 'realisation') {

@@ -92,17 +92,32 @@ export function markCalibration(session: WorkoutSession, history: WorkoutSession
  * every generated session), never from another exercise's number. Null when the exercise has no
  * known default (a custom exercise or a weighted bodyweight move).
  */
+/**
+ * The one path for an exercise added by hand: whatever weights it arrived with are dropped and the
+ * load engine prepares it like any planned exercise (own history, else a start scaled from the
+ * athlete's other lifts; warm-ups; low recovery). Used by the Workout tab's "Add exercise" sheet.
+ */
+export function prepareAddedExercise(
+  session: WorkoutSession,
+  exercise: ExerciseSession,
+  ctx: SessionPreparationContext
+): ExerciseSession {
+  const unloaded = {
+    ...exercise,
+    sets: exercise.sets.map((s) => ({ ...s, targetWeightKg: 0, actualWeightKg: 0 })),
+  };
+  // Always from the catalog's starting weights scaled by the athlete's other lifts: an added
+  // exercise has no template weight to scale, so the off-plan path would start it at 0 kg.
+  return prepareSessionForAthlete({ ...session, exercises: [unloaded] }, { ...ctx, isProgramPlan: true }).exercises[0];
+}
+
 export function startingWeightForNewExercise(
   session: WorkoutSession,
   exercise: ExerciseSession,
   ctx: SessionPreparationContext
 ): number | null {
-  const unloaded = {
-    ...exercise,
-    sets: exercise.sets.map((s) => ({ ...s, targetWeightKg: 0, actualWeightKg: 0 })),
-  };
-  const prepared = prepareSessionForAthlete({ ...session, exercises: [unloaded] }, { ...ctx, isProgramPlan: true });
-  const weight = prepared.exercises[0].sets.find((s) => isWorkingSet(s))?.targetWeightKg ?? 0;
+  const prepared = prepareAddedExercise(session, exercise, ctx);
+  const weight = prepared.sets.find((s) => isWorkingSet(s))?.targetWeightKg ?? 0;
   return weight > 0 ? weight : null;
 }
 

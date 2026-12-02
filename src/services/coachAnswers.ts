@@ -14,8 +14,8 @@ import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { buildPlanOverview, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { findLastCompletedExerciseSession } from '../engine/progression';
-import { hadQualityEffort } from '../engine/progressionRules';
-import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
+import { explainExerciseLoad } from '../engine/loadPersonalization';
+import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import {
   BiometricLog,
@@ -102,10 +102,10 @@ export function answerShouldTrain(
       .map((m) => `${MUSCLE_FRIENDLY_NAMES[m.muscle] ?? m.muscle} ${Math.round(m.recoveryPct)}%`)
       .join(', ');
     const when = gate.readyAt ? formatReadyTime(gate.readyAt, now) : 'soon';
-    return `Yes, if today fits your schedule—your muscles in ${activeWorkout.name} are still recovering (${slowest}, full recovery ${when}), so a rest or active day suits you best. You can still train: drop 1 set per lift or stop with 2–3 reps in the tank.`;
+    return `Yes, if today fits your schedule—your muscles in ${activeWorkout.name} are still recovering (${slowest}, full recovery ${when}), so a rest or active day suits you best. You can still train: ${LOW_RECOVERY_OPTION_SENTENCE}`;
   }
   if (readinessState === 'Amber Shield') {
-    return `Yes. Your muscles are ready for ${activeWorkout.name}, but recovery is low today: train as planned, or drop 1 set per lift and stop with 2–3 reps in the tank.`;
+    return `Yes. Your muscles are ready for ${activeWorkout.name}, but recovery is low today: nothing goes up. ${LOW_RECOVERY_ADVICE_SHORT}`;
   }
   if (readinessState === 'Primed') {
     return `Yes. Your muscles have recovered for ${activeWorkout.name} and your recovery is high, so it's a good day to push your first working sets.`;
@@ -246,45 +246,12 @@ export function answerWeightChange(
     : best > 0
       ? scored.filter((s) => s.hits === best).map((s) => s.ex)
       : [];
-  const fmtExLoad = (kg: number, ex: ExerciseSession) =>
-    `${formatWeight(kg, unit)}${usesTwoDumbbells(ex) && kg > 0 ? ' each' : ''}`;
-  const explain = (ex: ExerciseSession): string | null => {
-    const today = ex.sets.filter(isWorking);
-    if (!today.length) return null;
-    const todayKg = today[0].targetWeightKg;
-    const todayReps = today.map((s) => s.targetReps);
-    const last = findLastCompletedExerciseSession(ex.exerciseId, workouts);
-    if (!last) return `${ex.name}: first time, so today's ${fmtExLoad(todayKg, ex)} is a starting point worked out from your other lifts. Your first sets show where you really are.`;
-    const done = last.session.sets.filter((s) => s.completed && isWorking(s));
-    if (!done.length) return null;
-    const lastKg = Math.max(...done.map((s) => setWeightKg(s)));
-    const lastReps = done.map((s) => s.actualReps ?? s.targetReps);
-    const top = last.session.maxReps;
-    const allAtTop = done.length === last.session.sets.filter(isWorking).length && done.every((s) => (s.actualReps ?? s.targetReps) >= top && hadQualityEffort(s.actualRir, s.targetRir));
-    const repsText = (r: number[]) => r.join(', ');
-    if (readinessState === 'Amber Shield' && todayKg <= lastKg) {
-      return `${ex.name}: held at ${fmtExLoad(todayKg, ex)} because your recovery is low today.`;
-    }
-    if (todayKg > lastKg + 0.01) {
-      if (ex.minReps !== last.session.minReps || ex.maxReps !== last.session.maxReps) {
-        return `${ex.name}: ${fmtExLoad(lastKg, ex)} → ${fmtExLoad(todayKg, ex)} because your rep range changed to ${ex.minReps}–${ex.maxReps}, and the weight was matched to what you lifted.`;
-      }
-      return allAtTop
-        ? `${ex.name}: ${fmtExLoad(lastKg, ex)} → ${fmtExLoad(todayKg, ex)} because every set reached the top of ${top} reps last time (${repsText(lastReps)}). Reps go back to ${ex.minReps} and build up again.`
-        : `${ex.name}: ${fmtExLoad(lastKg, ex)} → ${fmtExLoad(todayKg, ex)}, matched to how many reps you managed last time (${repsText(lastReps)}).`;
-    }
-    if (todayKg < lastKg - 0.01) {
-      const lowestLast = Math.min(...lastReps);
-      const bestLast = Math.max(...lastReps);
-      return bestLast < last.session.minReps
-        ? `${ex.name}: ${fmtExLoad(lastKg, ex)} → ${fmtExLoad(todayKg, ex)} because your best set last time (${bestLast} reps) was under the ${last.session.minReps}–${top} range, so the weight was matched to what you could lift.`
-        : `${ex.name}: ${fmtExLoad(lastKg, ex)} → ${fmtExLoad(todayKg, ex)} because you couldn't hit at least ${last.session.minReps} reps across every set last time (${repsText(lastReps)}, low: ${lowestLast}), so the weight was lowered to keep all sets in the ${last.session.minReps}–${top} range.`;
-    }
-    const repsUp = todayReps.some((r, i) => r > (lastReps[i] ?? 0));
-    return repsUp
-      ? `${ex.name}: same ${fmtExLoad(todayKg, ex)}, aiming for ${repsText(todayReps)} reps (last time ${repsText(lastReps)}). The weight goes up once every set reaches ${ex.maxReps}.`
-      : `${ex.name}: same ${fmtExLoad(todayKg, ex)} and reps as last time, so match them before adding more.`;
-  };
+  // One reason trace: the load engine says which rule set each weight, and why.
+  const explain = (ex: ExerciseSession): string | null =>
+    explainExerciseLoad(ex, workouts, readinessState, unit, {
+      blockPhase: activeWorkout.blockPhase,
+      lighterToday: activeWorkout.recoveryModulation?.mode === 'lighter_load',
+    })?.reason ?? null;
   const targets = named.length ? named : activeWorkout.exercises;
   const lines = targets.map(explain).filter((l): l is string => Boolean(l));
   if (!lines.length) return "I couldn't find a logged session to compare with yet. Once you've done an exercise, I can tell you why its weight changes.";
@@ -689,8 +656,7 @@ function completedByTime(workouts: WorkoutSession[]): WorkoutSession[] {
 
 /** Today's effort target in plain words ("reps in the tank"), from the plan's own targets. */
 function effortToday(activeWorkout: WorkoutSession, readinessState: ReadinessState): string {
-  if (readinessState === 'Amber Shield') return '2–3 reps in the tank (your recovery is low today)';
-  const rirs = [...new Set(activeWorkout.exercises.flatMap((e) => e.sets.filter(isWorking).map((s) => s.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
+    const rirs = [...new Set(activeWorkout.exercises.flatMap((e) => e.sets.filter(isWorking).map((s) => s.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
   if (!rirs.length) return '1–2 reps in the tank';
   if (rirs.length === 1) return rirs[0] === 0 ? 'nothing in the tank (all-out sets)' : `${plural(rirs[0], 'rep')} in the tank`;
   return `${rirs[0]}–${rirs[rirs.length - 1]} reps in the tank, depending on the exercise`;
@@ -851,7 +817,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const whoopSummary = buildWhoopCoachingSummary(biometrics, workouts, profile);
     const tip =
       readinessState === 'Amber Shield'
-        ? ' Your recovery is low today, so keep the weights steady, stop with 2–3 reps in the tank, and get to bed early tonight.'
+        ? ` Your recovery is low today, so nothing goes up: ${LOW_RECOVERY_DEFAULT_SENTENCE} If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE} Get to bed early tonight.`
         : readinessState === 'Primed'
         ? ' Your recovery is high today: a good day to push for the top of your rep range.'
         : ' Sleep 7–9 hours and stop most sets with 1–2 reps in the tank.';

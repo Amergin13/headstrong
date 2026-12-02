@@ -27,3 +27,6 @@ app/build/
 # Build output (Vercel builds from source)
 dist/
 .dist-api-test/
+
+# QA screen sweeps (npm run qa:screens)
+qa/

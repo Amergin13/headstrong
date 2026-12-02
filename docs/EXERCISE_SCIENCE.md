@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**38 rules.** 10 established, 19 coaching framework, 9 Treise estimates. **0 reviewed** by a qualified person so far.
+**40 rules.** 10 established, 21 coaching framework, 9 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -17,6 +17,58 @@ Open [quality/science-review.csv](quality/science-review.csv), fill in `reviewer
 | established | Established research or standard formula |
 | framework | Coaching framework (sensible; exact numbers not measured per athlete) |
 | product_estimate | Treise estimate (needs expert review) |
+
+## How today's numbers are decided
+
+1. **Safety first.** Pain, injury or a medical condition gets the fixed reply recommending a doctor or physiotherapist. The app never picks exercises or weights around an injury.
+2. **Find last time.** The exercise's own last session, however long ago. A lighter week is never the starting point, and nor is a low-recovery day lifted lighter when a normal session came in the 28 days before it. Never done it: the most recent exercise with the same movement, converted. Never trained: a starting weight from body weight, experience and the plan's template.
+3. **Apply the week of the block.** The week sets how many sets, how many reps in the tank and whether reps shift (table below). A new lifter's first week calibrates: the weight they settled on sets the next one.
+4. **Double progression.** Every set at the top of the range with reps in the tank: add one step (barbell 2.5 kg, dumbbell 1 kg per hand, machine 2.5 kg, or 5 lb) and go back to the bottom of the range. Inside the range: same weight, one more rep on up to two sets. Below the range: drop at least a step. Reached the top only by grinding to failure: hold. No jump is ever more than 10% plus one step.
+5. **Low recovery limits the weight, never sets or reps.** Nothing goes up: weight and reps hold at last time's (a weight still comes down if a set fell below the range). One optional tap lifts about 5% lighter, to the nearest weight you can load, keeping every set and rep. Low recovery several days running brings the lighter week forward; that is where sets drop.
+6. **Swaps and location changes.** The new exercise's own last session wins when there is one. Otherwise the starting weight is converted from the exercise it replaces by estimated max and equipment (never heavier than that estimate), and with no kit it becomes a bodyweight version with reps set to match the effort. Low recovery never makes a swap heavier.
+7. **An exercise added by hand** starts from its own default weight scaled by what the athlete lifts on other exercises, on a plan or not. Whatever weight the screen had is ignored.
+8. **Round to real weights** in the athlete's unit (plates, dumbbells, 5 lb steps), never above the target.
+9. **Warm-ups last,** worked out from the final working weight (examples below).
+10. **During the workout, the athlete's own sets lead.** After set 1, the remaining sets are re-aimed from what was actually lifted. After any later set, the sets still to do take the weight and reps just logged, and their reps in the tank never get easier. "Add set" repeats the last working set. "Add warm-up set" is worked out from the working weight and rounded to a weight you can load.
+
+### Worked examples
+
+Computed by the app's own code (`src/engine/prescriptionExamples.ts`); suite 85 fails if any answer changes.
+
+| Situation | Last time | Today | Rule |
+|---|---|---|---|
+| Every set reached the top of the range with reps in the tank | 100 kg: 3 × 12 reps, 2 in the tank (range 8–12) | 102.5 kg: 3 × 8 reps | progression-double |
+| Inside the range: build reps before weight | 100 kg: 10, 9, 8 reps, 2 in the tank (range 8–12) | 100 kg: 11, 10, 8 reps | progression-double |
+| A set fell below the bottom of the range | 100 kg: 8, 7, 6 reps, 1 in the tank (range 8–12) | 95 kg: 3 × 8 reps | progression-double |
+| Top of the range, but ground out to failure | 100 kg: 3 × 12 reps, to failure (range 8–12) | 100 kg: 3 × 12 reps | progression-double |
+| Dumbbells go up by the smallest dumbbell step | 20 kg: 3 × 12 reps, 2 in the tank (range 8–12) | 21 kg: 3 × 8 reps | progression-double |
+| Athlete trains in pounds: steps are 5 lb | 225 lb: 3 × 8 reps, 2 in the tank (range 6–8) | 230 lb: 3 × 6 reps | progression-double |
+| Low recovery today, even though last time earned an increase | 100 kg: 3 × 12 reps, 2 in the tank (range 8–12) | 100 kg: 3 × 12 reps | recovery-low-day-load |
+| Low recovery, athlete taps "Lighter weight today" (barbell) | Planned 100 kg | 95 kg, same sets and reps | recovery-low-day-load |
+| Low recovery, lighter option on 12 kg dumbbells | Planned 12 kg | 11 kg, same sets and reps | recovery-low-day-load |
+| Low recovery, lighter option on 26 kg dumbbells | Planned 26 kg | 25 kg, same sets and reps | recovery-low-day-load |
+| Low recovery, lighter option on 8 kg dumbbells | Planned 8 kg | 8 kg (holds: the next weight down is more than 10% lighter), same sets and reps | recovery-low-day-load |
+| Low recovery, lighter option in pounds | Planned 225 lb | 215 lb, same sets and reps | recovery-low-day-load |
+| Low recovery on an assisted pull-up: more assistance | Planned 30 kg of assistance | 32.5 kg of assistance, same sets and reps | recovery-low-day-load |
+| The lighter week (realisation) after a normal week | Last normal week: 100 kg, 3 × 8 | 100 kg, about half the sets, bottom of the range, easy effort | periodisation-realisation |
+| The rep range drops from 8–12 to 6–8 (a new phase) | 100 kg: 3 × 10 reps, 2 in the tank (range 8–12) | 110 kg: 3 × 6 reps (range 6–8) | progression-double |
+| Low recovery after a set fell short: the weight still comes down | 100 kg: 8, 7, 6 reps, 1 in the tank (range 8–12) | 95 kg: 3 × 8 reps | recovery-low-day-load |
+| Into the heavier week (intensification): reps shift down, weight goes up to match | 100 kg: 3 × 10, 2 in the tank (range 8–12) | 112.5 kg: 3 × 6 (range 6–10), 1 in the tank | periodisation-block |
+| A new lifter's first week: the weight they settled on sets the next | Settled on 60 kg × 10 with 3 in the tank | 65 kg × 8 with 2 in the tank (matched by estimated max) | periodisation-calibration |
+| First-week calibration on a low-recovery day | Settled on 60 kg × 10 with 3 in the tank | 60 kg (never above last time on a low day) | recovery-low-day-load |
+| The session after a lighter low-recovery day | Last week 100 kg × 10; then a lighter day at 95 kg × 10 | Builds on 100 kg (the lighter day is skipped as the starting point) | recovery-low-day-load |
+| What the coach says when asked "why this weight?" on a low day | 100 kg × 12, 12, 12 | Barbell Bench Press: held at 100 kg because your recovery is low today, so nothing goes up. Sets and reps stay as planned. | recovery-low-day-load |
+| An exercise added by hand, never done before | Bench press 100 kg × 8 (no incline history) | Incline bench: 85 kg, from its own starting weight scaled by what you lift on other exercises | progression-personalized-start |
+| Swap barbell bench for dumbbells, never done before | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 42 kg × 8 (range 8–12), 2 in the tank | swaps-starting-load |
+| Swap to an exercise with its own history: its own last session wins | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 30 kg × 11 (range 8–12), 2 in the tank | swaps-starting-load |
+| The same swap on a low-recovery day | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 42 kg × 8 (range 8–12), 2 in the tank | swaps-starting-load |
+| Travelling with no kit: bench press becomes push-ups | Barbell Bench Press: 100 kg × 8 | Standard Floor Push-Up: bodyweight, 20 reps (range 12–20), 2 in the tank | swaps-starting-load |
+| Training at home: back squat becomes a dumbbell goblet squat | Barbell Back Squat: 100 kg × 8 | Heels-Elevated DB Goblet Squat: 40 kg × 10 (range 10–15), 2 in the tank | swaps-starting-load |
+| First big lift for these muscles, heavy | Working weight 100 kg | 50 kg × 8, then 72.5 kg × 4 | warmup-ramp |
+| First big lift for these muscles, moderate weight | Working weight 35 kg | 20 kg × 6 | warmup-ramp |
+| A second big lift for muscles already warm | Working weight 24 kg | 14 kg × 5 | warmup-ramp |
+| Single-joint exercise | Working weight 10 kg | No warm-up sets | warmup-ramp |
+| Light working weight | Working weight 20 kg | No warm-up sets | warmup-ramp |
 
 ## Strength estimation
 
@@ -112,6 +164,23 @@ Double progression. Every working set at the top of the rep range with good effo
 - **Sources:** Progressive overload (ACSM position stand, 2009); Double progression is a long-standing coaching method
 - **Poliquin:** Same idea as Poliquin. Poliquin also progressed load once rep targets were met; he favoured frequent changes of rep range, which Treise does by phase rather than every few sessions.
 - **Code:** [`PROGRESSION_RULES`](../src/engine/progressionRules.ts), [`evaluateRepRangeDoubleProgression`](../src/engine/progressionRules.ts)
+- **Review:** unreviewed
+
+### warmup-ramp
+
+Warm-ups are worked out from today's working weight whenever it is set or changes. The first big lift for a muscle group gets two ramp sets when heavy (about half the working weight × 8, then about three-quarters × 4), or one set at about 60% × 6 when moderate. A second big lift for muscles already warm gets one set at about 60% × 5. Single-joint exercises, bodyweight exercises and light working weights get none; weighted pull-ups and dips get one set at bodyweight × 5. Every warm-up, including one the athlete adds, is rounded to a weight they can load in their own unit (kg or lb). Warm-ups never count as hard sets.
+
+| Value | Now |
+|---|---|
+| Heavy first lift | 50% × 8, 72% × 4 |
+| Moderate first lift / second lift | 60% × 6 / × 5 |
+| Heavy from (kg, barbell / dumbbell pair) | 40 / 18 |
+| No warm-up below (kg, barbell / dumbbell pair) | 25 / 10 |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Ribeiro et al. (2020), specific warm-up sets before resistance training; McCrary et al. (2015), warm-up and performance (systematic review); Percentages and thresholds are Treise's choice within common coaching practice
+- **Poliquin:** Same idea as Poliquin. Poliquin also ramped with fewer, heavier warm-up sets on the first lift and little or none afterwards.
+- **Code:** [`calculateWarmupPrescription`](../src/engine/warmup.ts), [`warmupSetsForWorkingWeight`](../src/engine/warmup.ts)
 - **Review:** unreviewed
 
 ### progression-coarse-jumps
@@ -255,7 +324,7 @@ Daily readiness combines HRV, resting heart rate and sleep, each compared with t
 
 ### recovery-amber-triggers
 
-Low recovery also triggers on any one of: HRV down more than 15% from baseline, resting heart rate up 4 bpm or more, or under 6 hours' sleep. It holds loads, asks for 2–3 reps in reserve, and stretches muscle recovery windows by 1.2×.
+Low recovery also triggers on any one of: HRV down more than 15% from baseline, resting heart rate up 4 bpm or more, or under 6 hours' sleep. What it changes in the workout is in recovery-low-day-load; it also stretches muscle recovery windows by 1.2×.
 
 | Value | Now |
 |---|---|
@@ -268,6 +337,22 @@ Low recovery also triggers on any one of: HRV down more than 15% from baseline, 
 - **Sources:** Thresholds are Treise's choice, informed by HRV-monitoring practice
 - **Poliquin:** Not covered by the book
 - **Code:** [`AMBER_HRV_DROP_PCT`](../src/engine/readiness.ts), [`AMBER_SHIELD_RECOVERY_MULTIPLIER`](../src/engine/recovery.ts)
+- **Review:** unreviewed
+
+### recovery-low-day-load
+
+On a low-recovery day nothing goes up: the weight and rep targets stay at last time's, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight holds; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.
+
+| Value | Now |
+|---|---|
+| Lighter option | 5% off, nearest loadable weight |
+| Largest drop before holding | 10% |
+| Normal session that replaces a lighter one as anchor (days) | 28 |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Helms et al. (2016), RIR-based RPE scale for resistance training; Greig et al. (2020), autoregulation in resistance training; Schoenfeld et al. (2017), low- vs high-load training and hypertrophy (meta-analysis); Refalo et al. (2023), proximity to failure and hypertrophy (meta-analysis); Knowles et al. (2018), inadequate sleep and muscle strength; Bell et al. (2023), deloading practices in strength and physique sports (Delphi consensus); The 5% figure is Treise's choice within the usual autoregulation range
+- **Poliquin:** Not covered by the book. Wearable recovery data postdates the book.
+- **Code:** [`lowRecoveryWeightKg`](../src/engine/progressionRules.ts), [`applyRecoveryModulation`](../src/engine/recovery.ts), [`findLastCompletedExerciseSession`](../src/engine/progression.ts)
 - **Review:** unreviewed
 
 ### recovery-fresh-reading

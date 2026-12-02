@@ -6,7 +6,7 @@
  * athlete to finish ("Set a goal of …").
  */
 import { ActivityLog } from '../engine/activeDays';
-import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt } from '../engine/recovery';
+import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_OPTION_LABEL } from '../engine/recovery';
 import { isTimedExercise, usesOneDumbbell } from '../engine/e1rm';
 import { BiometricLog, ExerciseDefinition, ExerciseSession, ReadinessState, UserProfile, WorkoutSession, WorkoutSet, isWhoopConfigured } from '../engine/types';
 import { calculateSessionTonnage } from '../engine/wci';
@@ -37,7 +37,6 @@ export interface CoachPlace {
     | 'weight'
     | 'measurements'
     | 'composition'
-    | 'insights'
     | 'standards'
     | 'goals'
     | 'widgets';
@@ -88,7 +87,6 @@ export function describeCoachPlace(
     widgets: { label: 'Tracking cards', placeholder: 'Add or remove a tracking card…' },
     steps: { label: 'Progress · Steps', placeholder: 'Log steps, check your average, or set a target…' },
     whoop: { label: 'Progress · Recovery', placeholder: 'Ask about HRV, strain, or today’s readiness…' },
-    insights: { label: 'Progress · Insights', placeholder: 'Ask about weekly muscle sets, joints, or recovery…' },
     bests: { label: 'Progress · Bests', placeholder: 'Ask about your best lifts or estimated maxes…' },
     recent: { label: 'Progress · Recent', placeholder: 'Ask about your last session, tonnage, or progression…' },
     lifetime: { label: 'Progress · Lifetime', placeholder: 'Ask about your total sessions, volume, or streak…' },
@@ -326,7 +324,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   }
   if (isAmber) {
     hooks.push({ label: 'Why recovery is low', text: 'How is my recovery today?' });
-    hooks.push({ label: 'Drop 1 set per lift', text: "Trim 1 working set per exercise in today's workout" });
+    hooks.push({ label: LOW_RECOVERY_OPTION_LABEL, text: LOW_RECOVERY_COACH_PROMPT });
     hooks.push({ label: 'Take a rest day', text: 'Take a rest day today' });
   } else {
     hooks.push({ label: "Today's briefing", text: "Give me a briefing for today's workout and targets" });
@@ -345,7 +343,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     id: 'workout-ready',
     greeting: isAmber ? "Hey — I'm right here with you for today's session." : "Hey — ready to get after today's workout?",
     context: isAmber
-      ? `${activeWorkout.name} is ready, but recovery is low today: weights hold steady, and stop with 2–3 reps in the tank.`
+      ? `${activeWorkout.name} is ready, but recovery is low today. ${LOW_RECOVERY_ADVICE_SHORT}`
       : `${activeWorkout.name} is ready: ${activeWorkout.exercises.length} exercises${first ? `, starting with ${first.name}` : ''}.`,
     nextActionPrompt: isAmber
       ? 'Want to check why recovery is low, trim a set per lift for a lighter session, or move today to a rest day?'
@@ -646,24 +644,6 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         { label: 'Log weight', text: 'Log weight ', fill: true },
         { label: 'How much protein?', text: 'How much protein do I need?' },
         { label: 'How does the 7-day average work?', text: 'How is my 7-day bodyweight average calculated?' },
-      ],
-    });
-  }
-  if (place.detail === 'insights') {
-    const completedCount = workouts.filter((w) => w.completed).length;
-    return composeCoachOpening({
-      id: 'progress-insights',
-      greeting: "Hey — here's your training and recovery check-in.",
-      context:
-        completedCount > 0
-          ? `I'm tracking your weekly muscle sets, joint load, recovery readiness, and session notes across ${completedCount} finished workout${completedCount === 1 ? '' : 's'}.`
-          : 'I track your weekly muscle sets, joint load, recovery readiness, and session notes as you log workouts.',
-      nextActionPrompt: 'Want to see which muscles need more sets this week, check your joint strain, or review your recovery status?',
-      hooks: [
-        { label: 'Which muscles need sets?', text: 'Which muscles need more sets this week?' },
-        { label: 'How am I recovering?', text: 'How am I recovering?' },
-        { label: 'Joint strain check', text: 'How is my joint strain?' },
-        ownGoal,
       ],
     });
   }

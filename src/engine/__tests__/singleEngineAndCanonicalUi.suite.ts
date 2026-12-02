@@ -219,7 +219,6 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const analyticsTabSrc = read('src/components/analytics/AnalyticsTab.tsx');
   const strengthLevelsSrc = read('src/components/analytics/StrengthLevelsCard.tsx');
   const balanceCardSrc = read('src/components/analytics/BalanceCard.tsx');
-  const knowledgeGraphCardSrc = read('src/components/analytics/KnowledgeGraphCard.tsx');
 
   assert(
     trainTabSrc.includes("import { ExerciseDetailModal } from './ExerciseDetailModal'") &&
@@ -241,8 +240,6 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   // Explicit card primitives, single radar, single ring & 48px intervention bar consolidation
   assert(
     read('src/components/train/ProgramProgressCard.tsx').includes('<CardDrillInButton') &&
-      read('src/components/train/RecoveryScoreCard.tsx').includes('<CardDrillInButton') &&
-      read('src/components/train/RecoveryScoreCard.tsx').includes('<CircularRing') &&
       read('src/components/analytics/CompositionCard.tsx').includes('<CardDrillInButton') &&
       read('src/components/analytics/ProgressChartCard.tsx').includes('<CardDrillInButton') &&
       read('src/components/analytics/ProgressOverviewCards.tsx').includes('<CardDrillInButton') &&
@@ -265,9 +262,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     analyticsTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       analyticsTabSrc.includes('onSelectExercise={(id) => setInspectedExerciseId(id)}') &&
       strengthLevelsSrc.includes('onSelectExercise?: (exerciseId: string) => void') &&
-      balanceCardSrc.includes('onSelectExercise?: (exerciseId: string) => void') &&
-      knowledgeGraphCardSrc.includes('onSelectExercise?: (exerciseId: string) => void'),
-    'Progress tab routes Trophy Case, pinned exercise charts, StrengthLevelsCard, BalanceCard, and KnowledgeGraphCard notes to canonical ExerciseDetailModal'
+      balanceCardSrc.includes('onSelectExercise?: (exerciseId: string) => void'),
+    'Progress tab routes Trophy Case, pinned exercise charts, StrengthLevelsCard and BalanceCard to canonical ExerciseDetailModal'
   );
 
   // -------------------------------------------------------------------------

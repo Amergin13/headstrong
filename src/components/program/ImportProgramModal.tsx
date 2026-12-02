@@ -176,36 +176,15 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
       className="wk fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-sm"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div
-              className="w-10 h-10 flex items-center justify-center shrink-0 rounded-lg"
-              style={{
-                background: 'var(--wk-pill)',
-                color: 'var(--color-accent-primary)',
-                border: '1px solid var(--color-border-subtle)',
-              }}
-            >
-              {isHistory ? (
-                <History className="w-5 h-5" aria-hidden="true" />
-              ) : (
-                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
-              )}
-            </div>
-            <div>
-              <h3 className="wk-h1">
-                {isHistory ? 'Import training history' : 'Import training program'}
-              </h3>
-              <p className="wk-body mt-1">
-                {isHistory
-                  ? 'Select an export file from your previous training app or log. Treise automatically detects the format, converts units, matches exercises, and documents your best 1-rep maxes and heaviest sets.'
-                  : 'Select your program spreadsheet (.csv or .tsv). Treise automatically parses your phases, workouts, sets, and rep ranges, and scales your starting weights.'}
-              </p>
-            </div>
+      <div className="wk-card wk-sheet w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">{isHistory ? 'Import training history' : 'Import training program'}</h3>
+            <HeaderActionButton icon={X} label="Close importer" onClick={() => onClose()} />
           </div>
-          <HeaderActionButton icon={X} label="Close importer" onClick={() => onClose()} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-body">{isHistory ? 'Select an export file from your previous training app or log. Treise automatically detects the format, converts units, matches exercises, and documents your best 1-rep maxes and heaviest sets.' : 'Select your program spreadsheet (.csv or .tsv). Treise automatically parses your phases, workouts, sets, and rep ranges, and scales your starting weights.'}</p>
 
         <div
           className="wk-raised flex flex-col gap-2"
@@ -308,6 +287,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
             <Upload className="w-4 h-4" aria-hidden="true" />
             <span>{isHistory ? 'Choose training file' : 'Choose program file'}</span>
           </button>
+        </div>
         </div>
       </div>
     </div>,

@@ -16,7 +16,7 @@ import {
 import { getGoalAdaptedVolumeRange, HYPERTROPHY_VOLUME_LANDMARKS } from '../engine/hypertrophyVolume';
 import { calculate5StepWarmupRamp } from '../engine/muscleBuildingProgram';
 import { getMovementFamilyLabel, getMovementVectorId } from '../engine/progression';
-import { MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
+import { LOW_RECOVERY_ADVICE_SHORT, MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
 import {
   BiometricLog,
   EquipmentType,
@@ -623,7 +623,7 @@ export function buildExerciseDetailModel(params: {
 
   const readinessNote =
     readinessState === 'Amber Shield'
-      ? prescription?.reason || 'Low recovery today: weight holds steady, and stop with 2–3 reps in the tank.'
+      ? prescription?.reason || `Low recovery today: ${LOW_RECOVERY_ADVICE_SHORT}`
       : null;
 
   const warmupSteps = exercise.useWarmupProtocol ? calculate5StepWarmupRamp(currentWeight) : [];

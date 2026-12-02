@@ -1,6 +1,7 @@
 import { BiometricLog, ReadinessState, WearableProvider, WorkoutSession } from './types';
 import { isDoneWorkingSet } from './sets';
 import { localDateString } from '../utils/date';
+import { LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
 
 /** Daily readiness = 0.50 × HRV z − 0.30 × resting-HR z + 0.20 × sleep score (docs/EXERCISE_SCIENCE.md). */
 export const READINESS_WEIGHTS = { hrv: 0.5, rhr: 0.3, sleep: 0.2 } as const;
@@ -82,7 +83,7 @@ export function evaluateSet1RirConfirmation(activeWorkout?: WorkoutSession | nul
         actualRir,
         targetRir,
         message:
-          'Your first set felt harder than planned. You can drop 1 set per lift or stop with 2–3 reps in the tank.',
+          `Your first set felt harder than planned. Keep your sets and reps; ${LOW_RECOVERY_OPTION_SENTENCE}`,
       };
     }
     return {
@@ -404,7 +405,7 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         whoopLowTrend.trendStatus === 'sustained_low'
-          ? `Recovery has been low for ${whoopLowTrend.consecutiveLowDays} days (${recScore}%). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          ? `Recovery has been low for ${whoopLowTrend.consecutiveLowDays} days (${recScore}%). Your workout is ready: ${LOW_RECOVERY_ADVICE_SHORT}`
           : `One low reading (${recScore}%). That rarely affects strength: see how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: 'whoop',
@@ -485,7 +486,7 @@ export function calculateDailyReadiness(
           sleepHours: sleepVal,
           reason:
             strainTrend.trendStatus === 'sustained_low'
-              ? `Recovery has been low for ${strainTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+              ? `Recovery has been low for ${strainTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: ${LOW_RECOVERY_ADVICE_SHORT}`
               : `One low reading (${triggers.join(', ')}). See how your warm-ups feel before changing anything.`,
           streakProtected: true,
           provider: 'fitbit',
@@ -542,7 +543,7 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         fitbitLowTrend.trendStatus === 'sustained_low'
-          ? `Readiness has been low for ${fitbitLowTrend.consecutiveLowDays} days (${drs}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          ? `Readiness has been low for ${fitbitLowTrend.consecutiveLowDays} days (${drs}). Your workout is ready: ${LOW_RECOVERY_ADVICE_SHORT}`
           : `One low reading (${drs}). See how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: 'fitbit',
@@ -584,7 +585,7 @@ export function calculateDailyReadiness(
       sleepHours: sleepVal,
       reason:
         hcLowTrend.trendStatus === 'sustained_low'
-          ? `Recovery has been low for ${hcLowTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: you can drop 1 set per lift or stop with 2–3 reps in the tank.`
+          ? `Recovery has been low for ${hcLowTrend.consecutiveLowDays} days (${triggers.join(', ')}). Your workout is ready: ${LOW_RECOVERY_ADVICE_SHORT}`
           : `One low reading (${triggers.join(', ')}). See how your warm-ups feel before changing anything.`,
       streakProtected: true,
       provider: effectiveProvider || undefined,

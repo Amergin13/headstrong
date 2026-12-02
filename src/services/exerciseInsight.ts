@@ -176,7 +176,7 @@ export function buildSwappedExerciseCopy(params: {
 
   let line2: string;
   if (readinessState === 'Amber Shield') {
-    line2 = isTimed ? 'Low recovery today: hold steady and stop a little earlier.' : `Low recovery today: steady effort${reps}, and stop a little earlier.`;
+    line2 = isTimed ? 'Low recovery today: hold for the planned time.' : `Low recovery today: steady weight${reps}; go lighter if it feels heavy.`;
   } else if (isTimed) {
     line2 = 'Hold steady today to build core strength and endurance.';
   } else if (calibrationMode === 'SET_1_RECALIBRATED') {
@@ -342,11 +342,11 @@ export function buildGoalDrivenLine2(params: {
   const say = (line: string) => ({ line2: line, factLine2: line });
 
   if (readinessState === 'Amber Shield') {
-    if (isTimed) return say('Low recovery today: hold steady and stop a little earlier.');
+    if (isTimed) return say('Low recovery today: hold for the planned time.');
     if (!hasOwnHistory) return say(`Low recovery today: start light${reps} to set your next targets.`);
-    if (isReentry) return say(`Low recovery today: match your last gym weight${reps} and stop a little earlier.`);
-    if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}, and stop a little earlier.`);
-    return say(`Low recovery today: same weight as last time${reps}, and stop a little earlier.`);
+    if (isReentry) return say(`Low recovery today: match your last gym weight${reps}; go lighter if it feels heavy.`);
+    if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}.`);
+    return say(`Low recovery today: same weight as last time${reps}; go lighter if it feels heavy.`);
   }
 
   if (isTimed) {

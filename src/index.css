@@ -711,13 +711,24 @@ a:focus-visible {
 
 /* Card header archetype: a title row as tall as a header action button (36px), so the title sits the
  * same distance from the top of every card whether or not it has a button, and 12px from whatever
- * comes next. */
+ * comes next. The button (or status pill) aligns with the top of the row, so an eyebrow above the
+ * title ("Superset A1") grows the title block downwards and never moves the button. */
 .wk-card-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 36px;
+}
+.wk-card-header > :first-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 36px;
+}
+/* A status pill is 24px tall: centre it on the 36px title row. */
+.wk-card-header > .wk-pill {
+  margin-top: 6px;
 }
 .wk-card-header + * {
   margin-top: var(--space-3);

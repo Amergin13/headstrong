@@ -29,9 +29,11 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({
   if (!report.levels.some((l) => l.logged)) {
     return (
       <section aria-label="Strength levels" className="wk-card w-full text-left block">
+        <div className="wk-card-header">
         <h2 className="wk-h1">
           Strength levels
         </h2>
+        </div>
         <p className="wk-body mt-2">
           Finish a workout to see your level on each movement, compared with lifters of your sex, bodyweight and age.
         </p>
@@ -47,7 +49,7 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({
   return (
     <section aria-label="Strength levels" className="wk-card w-full text-left flex flex-col gap-4">
       {/* Header + Overall Standing Focal Anchor */}
-      <div className="flex items-start justify-between gap-3">
+      <div className="wk-card-header">
         <div className="min-w-0">
           <h2 className="wk-h1">
             Strength levels

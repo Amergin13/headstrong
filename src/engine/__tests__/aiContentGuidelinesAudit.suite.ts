@@ -744,7 +744,6 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     { label: 'Workout exercise drill-in', place: { tab: 'train', exerciseId: 'ex-flat-db-press' }, workout: activeWithSwaps },
     { label: 'Program tab', place: { tab: 'program' } },
     { label: 'Progress overview', place: { tab: 'analytics' } },
-    { label: 'Progress -> Insights', place: { tab: 'analytics', detail: 'insights' } },
     { label: 'Progress -> Standards', place: { tab: 'analytics', detail: 'standards' } },
     { label: 'Progress -> Composition', place: { tab: 'analytics', detail: 'composition' } },
     { label: 'Progress -> Measurements', place: { tab: 'analytics', detail: 'measurements' } },
@@ -830,7 +829,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     {
       label: 'Weekly muscle volume check',
       userMessage: 'Which muscles need more sets this week?',
-      place: { tab: 'analytics', detail: 'insights' },
+      place: { tab: 'program' },
       expectReplyRegex: /planned sets in week \d|hard sets this week/i,
       expectHookRegex: /Rebalance my program|weakest lift/i,
     },

@@ -66,22 +66,15 @@ export const ActivityConnectionsModal: React.FC<
       className="wk fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm"
       style={{ background: "var(--color-bg-scrim)" }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3
-              id="activity-apps-title"
-              className="wk-h1"
-            >
-              Activity apps
-            </h3>
-            <p className="wk-body mt-2 max-w-prose">
-              Rides, runs, walks and classes of 20 minutes or more are added as
-              active days automatically.
-            </p>
+      <div className="wk-card wk-sheet w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 id="activity-apps-title" className="wk-h1 min-w-0">Activity apps</h3>
+            <HeaderActionButton icon={X} label="Close" onClick={onClose} />
           </div>
-          <HeaderActionButton icon={X} label="Close" onClick={onClose} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-body max-w-prose">Rides, runs, walks and classes of 20 minutes or more are added as active days automatically.</p>
 
         {/* Strava: off for the beta (see STRAVA_ENABLED) */}
         {STRAVA_ENABLED && (
@@ -254,6 +247,7 @@ export const ActivityConnectionsModal: React.FC<
             </button>
           )}
         </section>
+        </div>
       </div>
     </div>,
     document.body,

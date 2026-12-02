@@ -131,7 +131,7 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
   return (
     <>
       <section className="wk-card" aria-label="Progress widgets summary">
-        <div className="flex items-center justify-between gap-2">
+        <div className="wk-card-header">
           <h2 className="wk-title">Shown on Progress</h2>
           <span className="wk-pill shrink-0">{activeWidgets.length} active</span>
         </div>
@@ -209,7 +209,9 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
       {tab === 'overview' && (
         <>
           <section className="wk-card" aria-label="Overview cards">
+            <div className="wk-card-header">
             <h2 className="wk-title">Overview cards</h2>
+            </div>
             <ul className="flex flex-col mt-3">
               {overviewWidgets.map((widget) => (
                 <WidgetRow
@@ -229,7 +231,9 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
 
       {tab === 'exercises' && (
         <section className="wk-card" aria-label="Exercise progression widgets">
+          <div className="wk-card-header">
           <h2 className="wk-title">Exercise progressions</h2>
+          </div>
           <p className="wk-caption mt-1">
             Track estimated max or reps over time for any specific lift.
           </p>

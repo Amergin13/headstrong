@@ -83,7 +83,7 @@ import { spelledNumberNotInFacts, clinicalAdviceIn } from './factChecks';
 import { detectGoalChange } from './coachGoals';
 import { detectProgressWidgetChange } from './progressWidgets';
 import { buildExerciseNoteFacts } from './exerciseCoachNote';
-import { MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
+import { LOW_RECOVERY_ADVICE_SHORT, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { findLastCompletedExerciseSession } from '../engine/progression';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import type { CoachPlace } from './coachContext';
@@ -1537,7 +1537,7 @@ async function processAssistantMessageCore(
     // Workout screen display toggles (only when NOT targeting Progress page widgets)
     const displayToggleMatch =
       !progressWidgetChange &&
-      /\b(hide|show|turn\s+off|turn\s+on|disable|enable)\s+(?:the\s+|my\s+)?(exercise\s+charts?|exercise\s+summar(?:y|ies)|recovery\s+card|session\s+card|program\s+card|steps?\s+card)(?:\s+on\s+(?:the\s+)?workout(?:\s+(?:tab|screen|page))?)?$/i.exec(
+      /\b(hide|show|turn\s+off|turn\s+on|disable|enable)\s+(?:the\s+|my\s+)?(exercise\s+charts?|exercise\s+summar(?:y|ies)|session\s+card|program\s+card|steps?\s+card)(?:\s+on\s+(?:the\s+)?workout(?:\s+(?:tab|screen|page))?)?$/i.exec(
         cleanLowerForCmd
       );
     if (displayToggleMatch) {
@@ -1547,9 +1547,7 @@ async function processAssistantMessageCore(
         ? 'showExerciseCharts'
         : rawCard.includes('summar')
           ? 'showExerciseSummaries'
-          : rawCard.includes('recovery')
-            ? 'showRecoveryCard'
-            : rawCard.includes('session')
+          : rawCard.includes('session')
               ? 'showSessionCard'
               : rawCard.includes('program')
                 ? 'showProgramCard'
@@ -1558,7 +1556,6 @@ async function processAssistantMessageCore(
         display_setting: setting as
           | 'showExerciseCharts'
           | 'showExerciseSummaries'
-          | 'showRecoveryCard'
           | 'showSessionCard'
           | 'showProgramCard'
           | 'showStepsCard',
@@ -1715,7 +1712,7 @@ async function processAssistantMessageCore(
         cleanLowerForCmd
       ) ||
       /\bset\s+.+\s+to\s+\d+\s+(?:working\s+)?sets?\b/i.test(cleanLowerForCmd) ||
-      /\bdeload\s+(?:today'?s?\s+)?(?:workout|weights|loads|session)\b|\b(?:shorten|trim)\s+(?:today'?s?\s+)?(?:workout|session)\b|\bmake\s+(?:today'?s?\s+)?(?:workout|session)\s+shorter\b/i.test(
+      /\blighter\s+weights?\s+today\b|\b(?:take|knock)\s+(?:about\s+|around\s+)?\d+(?:\.\d+)?\s*%\s+off\b|\b(?:lower|lighten|reduce|drop)\s+(?:my\s+|the\s+)?(?:today'?s?\s+)?(?:weights|loads)\b|\bdeload\s+(?:today'?s?\s+)?(?:workout|weights|loads|session)\b|\b(?:shorten|trim)\s+(?:today'?s?\s+)?(?:workout|session)\b|\bmake\s+(?:today'?s?\s+)?(?:workout|session)\s+shorter\b/i.test(
         cleanLowerForCmd
       ) ||
       /\bshorten\s+(?:today'?s?\s+)?(?:workout|session)\b|\badjust\s+(?:today'?s?\s+)?(?:workout|session)\s+to\s+(?:fit|be\s+shorter)\b/i.test(
@@ -2220,7 +2217,7 @@ async function processAssistantMessageCore(
   } else if (volumeCmdMatch) {
     const modifierType = /\b(increase|add)\b/i.test(cleanLowerForCmd)
       ? 'increase_sets'
-      : /\bdeload\b/i.test(cleanLowerForCmd)
+      : /\bdeload\b|\blighter\s+weights?\b|%\s+off\b|\b(?:lower|lighten|reduce|drop)\s+(?:my\s+|the\s+)?(?:today'?s?\s+)?(?:weights|loads)\b/i.test(cleanLowerForCmd)
         ? 'deload_load'
         : /\b(shorten|trim|shorter)\b/i.test(cleanLowerForCmd)
           ? 'short_on_time'
@@ -2714,6 +2711,8 @@ async function processAssistantMessageCore(
     (/\b(go|goes|went|gone|change[ds]?|up|down|drop(ped)?|increase[ds]?|same|heavier|lighter|more|less|higher|lower|set\s+to|prescribed|chosen|picked)\b/.test(
       lowerMsg
     ) ||
+      // "why are my weights what they are today", "why is the weight this today?"
+      /\bwhy\s+(?:are|is)\s+(?:my\s+|the\s+|today['’]?s\s+|these\s+)*(?:weights?|loads?)\b|\bwhy\b.*\b(?:weights?|loads?)\b.*\b(?:today|these|this|what they are)\b/.test(lowerMsg) ||
       Boolean(findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)))
   ) {
     answerText = answerWeightChange(
@@ -3058,12 +3057,12 @@ async function processAssistantMessageCore(
           } else if (recScore >= 34) {
             answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Train as planned.`;
           } else {
-            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Recovery is low, so your weights hold steady today and you stop with 2–3 reps in the tank.`;
+            answerText = `Your Whoop recovery is at ${recScore}% (${zoneLabel} zone)${readings}. Recovery is low, so nothing goes up today. ${LOW_RECOVERY_ADVICE_SHORT}`;
           }
         } else if (readinessState === 'Primed') {
           answerText = `Your recovery is high today${scoreText}${readings}. You're well recovered, so it's a good day to push the weight on your first working sets.`;
         } else if (readinessState === 'Amber Shield') {
-          answerText = `Your recovery is low today${scoreText}${readings}. Your weights hold steady today, and stop with 2–3 reps in the tank.`;
+          answerText = `Your recovery is low today${scoreText}${readings}. Nothing goes up today. ${LOW_RECOVERY_ADVICE_SHORT}`;
         } else if (kg.recoveryEfficiencyScore > 0) {
           answerText = `Your recovery looks normal${scoreText}${readings}. Follow today's targets as planned.`;
         } else {
@@ -3484,7 +3483,7 @@ async function processAssistantMessageCore(
             const working = named.sets.filter((st) => isWorkingSet(st));
             const def = exerciseCatalog.find((d) => d.id === named.exerciseId);
             const first = working[0];
-            const rir = readinessState === 'Amber Shield' ? '2–3' : `${first?.targetRir ?? 2}`;
+            const rir = `${first?.targetRir ?? 2}`;
             const namedBrief = cardLines(named);
             const pairSuffix = usesTwoDumbbells(named) && (first?.targetWeightKg ?? 0) > 0 ? ' each' : '';
             const swapWhy = buildSwapWhyThisWorksForExercise({
@@ -3705,9 +3704,7 @@ async function processAssistantMessageCore(
             const setCount = isWorkoutEx ? workingSets.length : 3;
             const plannedRir = workingSets[0]?.targetRir;
             const targetRir =
-              readinessState === 'Amber Shield'
-                ? '2–3 reps in the tank'
-                : plannedRir === undefined
+              plannedRir === undefined
                 ? '1–2 reps in the tank'
                 : plannedRir === 1
                 ? '1 rep in the tank'
@@ -3791,7 +3788,7 @@ async function processAssistantMessageCore(
               readinessState === 'Primed'
                 ? `Your recovery is high today${recoveryReadingsClause(latestBio)}, so it's a good day to push your first working sets.`
                 : readinessState === 'Amber Shield'
-                ? `Your recovery is low today${recoveryReadingsClause(latestBio)}. Keep the planned weights and stop each set with 2–3 reps in the tank.`
+                ? `Your recovery is low today${recoveryReadingsClause(latestBio)}. Nothing goes up today. ${LOW_RECOVERY_ADVICE_SHORT}`
                 : `${kg.recoveryEfficiencyScore > 0 ? `Recovery looks normal (${kg.recoveryEfficiencyScore}/100). ` : ''}Lower each rep under control and stop each set with ${effortForBriefing}.`
             }\n\nAsk me about any exercise's targets, warm-up sets, rest times or swaps.`;
 

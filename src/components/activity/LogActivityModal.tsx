@@ -38,18 +38,15 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
       className="wk fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="log-activity-title" className="wk-h1">
-              Log active session
-            </h3>
-            <p className="wk-body mt-2">
-              {MIN_ACTIVE_MINUTES} minutes or more counts as an active day.
-            </p>
+      <div className="wk-card wk-sheet w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 id="log-activity-title" className="wk-h1 min-w-0">Log active session</h3>
+            <HeaderActionButton icon={X} label="Close" onClick={onClose} />
           </div>
-          <HeaderActionButton icon={X} label="Close" onClick={onClose} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-body">{MIN_ACTIVE_MINUTES} minutes or more counts as an active day.</p>
 
         <fieldset className="mt-5">
           <legend className="wk-label mb-2">
@@ -137,6 +134,7 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
         >
           Save
         </button>
+        </div>
       </div>
     </div>,
     document.body

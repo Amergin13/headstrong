@@ -12,7 +12,6 @@ import { planWeekHistory } from '../../services/storage';
 import { standardsAge } from '../../engine/strengthStandards';
 import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
 import { LogModalMode, MeasurementEntry, WeightLogModal } from './WeightLogModal';
-import { KnowledgeGraphCard } from './KnowledgeGraphCard';
 import { ProgressChartCard } from './ProgressChartCard';
 import { MuscleProgressCard } from './MuscleProgressCard';
 import { buildMuscleProgress } from '../../services/muscleProgress';
@@ -84,7 +83,7 @@ const CHART_ID_TO_TAPE_SITE: Partial<Record<string, BodyMeasurementSite>> = {
 };
 
 /** The overview, or one of the screens its cards open. */
-type ProgressDetail = 'bests' | 'lifetime' | 'recent' | 'steps' | 'whoop' | 'weight' | 'measurements' | 'insights' | 'standards' | 'goals' | 'widgets';
+type ProgressDetail = 'bests' | 'lifetime' | 'recent' | 'steps' | 'whoop' | 'weight' | 'measurements' | 'standards' | 'goals' | 'widgets';
 
 interface AnalyticsTabProps {
   workouts: WorkoutSession[];
@@ -106,9 +105,6 @@ interface AnalyticsTabProps {
   /** Changes when the "Log Weight" shortcut is used; opens the weigh-in form. */
   openLogWeightRequest?: number;
   onLogWeightRequestHandled?: () => void;
-  /** Opens Training insights (e.g. from an exercise card's last session note). */
-  openInsightsRequest?: { nonce: number; exerciseId?: string } | null;
-  onInsightsRequestHandled?: () => void;
   /** Opens a specific Progress sub-view or goal detail (e.g. from Treise action cards). */
   openDetailRequest?: { detail?: string; goalId?: string; nonce: number } | null;
   onDetailRequestHandled?: () => void;
@@ -137,7 +133,6 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
   whoop: 'Whoop metrics',
   weight: 'Body',
   measurements: 'Body',
-  insights: 'Training insights',
   standards: 'Strength',
   goals: 'Change goals',
   widgets: 'Customize widgets',
@@ -165,8 +160,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   onSaveMeasurements,
   openLogWeightRequest = 0,
   onLogWeightRequestHandled,
-  openInsightsRequest = null,
-  onInsightsRequestHandled,
   openDetailRequest = null,
   onDetailRequestHandled,
   readinessState = 'Normal',
@@ -176,7 +169,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   onDismissIntervention,
 }) => {
   const [detail, setDetail] = useState<ProgressDetail | null>(null);
-  const [focusedInsightExerciseId, setFocusedInsightExerciseId] = useState<string | undefined>(undefined);
   const [detailTimeline, setDetailTimeline] = useState<ChartTimeline>(DEFAULT_CHART_TIMELINE);
   /** The goal whose detail is open (a ring was tapped). */
   const [openGoalId, setOpenGoalId] = useState<string | null>(null);
@@ -365,15 +357,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   }, [openLogWeightRequest]);
 
   useEffect(() => {
-    if (openInsightsRequest && openInsightsRequest.nonce > 0) {
-      setOpenGoalId(null);
-      setFocusedInsightExerciseId(openInsightsRequest.exerciseId);
-      setDetail('insights');
-      onInsightsRequestHandled?.();
-    }
-  }, [openInsightsRequest]);
-
-  useEffect(() => {
     if (!openDetailRequest || openDetailRequest.nonce <= 0) return;
     const validDetails: ProgressDetail[] = [
       'bests',
@@ -383,7 +366,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       'whoop',
       'weight',
       'measurements',
-      'insights',
       'standards',
       'goals',
       'widgets',
@@ -396,7 +378,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       validDetails.includes(openDetailRequest.detail as ProgressDetail)
     ) {
       setOpenGoalId(null);
-      setFocusedInsightExerciseId(undefined);
       setDetail(openDetailRequest.detail as ProgressDetail);
     } else if (openDetailRequest.detail === 'composition' || openDetailRequest.detail === 'overview') {
       setOpenGoalId(null);
@@ -439,7 +420,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
   const logWeightPrompt = (
     <div className="wk-card">
+      <div className="wk-card-header">
       <h2 className="wk-h1">Strength levels</h2>
+      </div>
       <p className="wk-body mt-3 max-w-prose">
         Strength levels compare what you lift with your bodyweight. Log your weight to see them.
       </p>
@@ -525,7 +508,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         {detail === 'steps' && (
           <>
             <section className="wk-card" aria-label="Daily step summary">
+              <div className="wk-card-header">
               <h2 className="wk-title">Daily steps</h2>
+              </div>
               <StatRow
                 stats={[
                   {
@@ -563,7 +548,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             <ProgressChartCard chart={stepsChart} />
             {stepsChart.points.length > 0 && (
               <section className="wk-card" aria-label="Recent daily step counts">
+                <div className="wk-card-header">
                 <h2 className="wk-title">Recent days</h2>
+                </div>
                 <ul className="flex flex-col mt-3">
                   {[...stepsChart.points].reverse().slice(0, 14).map((pt) => (
                     <li
@@ -586,7 +573,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         {detail === 'whoop' && whoopConfigured && (
           <>
             <section className="wk-card" aria-label="Whoop metrics summary">
-              <div className="flex items-center justify-between gap-3">
+              <div className="wk-card-header">
                 <h2 className="wk-title">Latest Whoop metrics</h2>
                 {whoopSnapshot.latestDate && <span className="wk-pill">{shortDate(whoopSnapshot.latestDate)}</span>}
               </div>
@@ -701,18 +688,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           />
         )}
 
-        {detail === 'insights' && (
-          <KnowledgeGraphCard
-            workouts={workouts}
-            biometrics={biometrics}
-            exerciseCatalog={exerciseCatalog}
-            profile={profile}
-            weeklyVolume={weeklyVolume}
-            knowledgeGraph={knowledgeGraph}
-            focusExerciseId={focusedInsightExerciseId}
-            onSelectExercise={(id) => setInspectedExerciseId(id)}
-          />
-        )}
 
         {detail === 'standards' && (
           <>
@@ -776,7 +751,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   if (lifts.length === 0) return null;
                   return (
                     <section key={pillar} className="wk-card" aria-label={`${LIFT_SHORT_NAME[pillar] ?? 'Row'} exercises`}>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="wk-card-header">
                         <h2 className="wk-h1">{LIFT_SHORT_NAME[pillar] ?? 'Row'}</h2>
                         <span className="wk-pill shrink-0">
                           {!level || level.source === 'none' ? 'No published standard' : level.logged && level.tier ? `${level.tier} ${level.subDivision}` : 'Not logged yet'}
@@ -884,7 +859,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
               {isWeight && bodyComposition.populatedScaleCount > 0 && (
                 <div className="wk-card space-y-3">
+                  <div className="wk-card-header">
                   <h2 className="wk-title">Composition</h2>
+                  </div>
                   <p className="wk-body text-[color:var(--wk-body)] max-w-prose">{bodyComposition.recompositionSummary}</p>
                   <p className="wk-caption max-w-prose">
                     Smart scales can be {units.format(2, false)}–{units.format(5)} out on lean mass (Siedler et al., 2023). Weigh in at the same time each morning and read lean mass as a trend, alongside your average weight and waist.
@@ -908,7 +885,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
               {!isWeight && measuredSymmetryPairs.length > 0 && (
                 <div className="wk-card space-y-3">
+                  <div className="wk-card-header">
                   <h2 className="wk-title">Symmetry</h2>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                     {measuredSymmetryPairs.map((pair) => (
                       <div key={pair.id} className="wk-raised">
@@ -977,7 +956,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
               {!isWeight && unmeasuredSites.length > 0 && (
                 <section aria-label="Body measurement sites" className="wk-card space-y-2">
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="wk-card-header">
                     <h2 className="wk-title">
                       {primaryCharts.length > 0 ? 'Add another site' : 'Measure a body part'}
                     </h2>
@@ -1053,10 +1032,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               {/* Body lens, by muscle: each muscle's sets (plan weeks), the lifts that mainly train it, and its size. */}
               {isWeight && (
                 <>
-                  <div className="flex items-baseline justify-between gap-2 mt-2">
-                    <h2 className="wk-h1">By muscle</h2>
-                    <span className="wk-caption shrink-0">{knowledgeGraph.lengthenedStimulusRatio}% of sets in a full stretch</span>
-                  </div>
+                  <h2 className="wk-h1 mt-2">By muscle</h2>
                   {muscleProgress.length > 0 ? (
                     muscleProgress.map((m) => (
                       <MuscleProgressCard
@@ -1073,17 +1049,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       <p className="wk-body max-w-prose">Finish a workout to see each muscle&apos;s sets, strength and size here.</p>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setFocusedInsightExerciseId(undefined);
-                      setDetail('insights');
-                    }}
-                    className="wk-btn-secondary w-full"
-                  >
-                    Joint load, full-stretch sets and exercise notes
-                  </button>
                 </>
               )}
             </>
@@ -1324,7 +1289,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
         {activeWidgets.length === 0 && (
           <section className="wk-card" aria-label="No widgets selected">
+            <div className="wk-card-header">
             <h2 className="wk-h1">Progress widgets hidden</h2>
+            </div>
             <p className="wk-body mt-2 max-w-prose">
               Choose what you want to track here, or let Treise pin the widgets you care about.
             </p>

@@ -81,18 +81,15 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
       className="wk fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="wk-h1">
-              Change program
-            </h3>
-            <p className="wk-body mt-2">
-              Each program keeps its own place. Your training history always stays with you.
-            </p>
+      <div className="wk-card wk-sheet w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">Change program</h3>
+            <HeaderActionButton icon={X} label="Close program picker" onClick={() => onClose()} />
           </div>
-          <HeaderActionButton icon={X} label="Close program picker" onClick={() => onClose()} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-body">Each program keeps its own place. Your training history always stays with you.</p>
 
         <div className="flex flex-col gap-3">
           {allOptions.map((opt) => {
@@ -165,6 +162,7 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
               </div>
             );
           })}
+        </div>
         </div>
       </div>
     </div>,

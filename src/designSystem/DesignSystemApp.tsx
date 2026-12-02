@@ -26,8 +26,6 @@ import { TrendChart } from '../components/common/TrendChart';
 import { RestTimerModal } from '../components/common/RestTimerModal';
 import { WorkoutPageHeader } from '../components/train/WorkoutPageHeader';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from '../components/train/ProgramProgressCard';
-import { RecoveryScoreCard } from '../components/train/RecoveryScoreCard';
-import { ReadinessBanner } from '../components/train/ReadinessBanner';
 import { ActiveDayCard } from '../components/train/ActiveDayCard';
 import { ExerciseCard } from '../components/train/ExerciseCard';
 import { ExerciseDetailModal } from '../components/train/ExerciseDetailModal';
@@ -57,9 +55,9 @@ import { CompositionCard } from '../components/analytics/CompositionCard';
 import { StrengthLevelsCard } from '../components/analytics/StrengthLevelsCard';
 import { BalanceCard } from '../components/analytics/BalanceCard';
 import { MuscleProgressCard } from '../components/analytics/MuscleProgressCard';
-import { KnowledgeGraphCard } from '../components/analytics/KnowledgeGraphCard';
 import { ChartTimeline } from '../services/progressSeries';
 import { EndToEndFlowsBoard } from './EndToEndFlowsBoard';
+import { ProjectBoard } from './ProjectBoard';
 import { buildShowcaseFixtures } from './showcaseFixtures';
 import { parseDesignTokens, parseWkCssSpecs } from './tokenParser';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
@@ -315,7 +313,7 @@ export const DesignSystemContent: React.FC<{
   unit: WeightUnit;
   onChangeUnit: (u: WeightUnit) => void;
 }> = ({ unit, onChangeUnit }) => {
-  const [activeDsPage, setActiveDsPage] = useState<'catalog' | 'flows'>('catalog');
+  const [activeDsPage, setActiveDsPage] = useState<'project' | 'catalog' | 'flows'>('project');
   const [previewWidth, setPreviewWidth] = useState<'448' | '375'>('448');
   const [activeNavTab, setActiveNavTab] = useState<TabId>('train');
   const [timeline, setTimeline] = useState<ChartTimeline>('1M');
@@ -503,8 +501,10 @@ export const DesignSystemContent: React.FC<{
       const q = new URLSearchParams(window.location.search).get('page');
       if (h === '#flows' || q === 'flows') {
         setActiveDsPage('flows');
-      } else if (h === '#catalog' || q === 'catalog') {
+      } else if (h === '#catalog' || q === 'catalog' || SECTIONS.some((s) => h === `#${s.id}`)) {
         setActiveDsPage('catalog');
+      } else if (h === '#project' || q === 'project') {
+        setActiveDsPage('project');
       }
     };
     checkHashOrQuery();
@@ -620,7 +620,7 @@ export const DesignSystemContent: React.FC<{
       style={{
         background: 'var(--color-bg-canvas)',
         color: 'var(--color-text-primary)',
-        paddingBottom: activeDsPage === 'flows' ? '0px' : '96px',
+        paddingBottom: activeDsPage === 'catalog' ? '96px' : '0px',
       }}
     >
       {/* Top Sticky Control & Jump Bar */}
@@ -646,17 +646,18 @@ export const DesignSystemContent: React.FC<{
               >
                 Treise<span style={{ color: 'var(--color-coach-accent)' }}>.</span>
               </span>
-              <span className="wk-title">Design system</span>
+              <span className="wk-title">Project & design system</span>
 
               {/* Primary Design System Page Switcher: Catalog vs End-to-End Flows Board */}
               <div
-                className="wk-segments inline-grid grid-cols-2"
+                className="wk-segments inline-grid grid-cols-3"
                 role="tablist"
                 aria-label="Design system pages"
                 style={{ background: 'var(--color-bg-surface)' }}
               >
                 {(
                   [
+                    { id: 'project', label: 'Project' },
                     { id: 'catalog', label: 'Component catalog' },
                     { id: 'flows', label: 'End-to-end flows' },
                   ] as const
@@ -672,7 +673,7 @@ export const DesignSystemContent: React.FC<{
                       onClick={() => {
                         setActiveDsPage(pg.id);
                         if (typeof window !== 'undefined') {
-                          window.history.replaceState(null, '', pg.id === 'flows' ? '#flows' : '#catalog');
+                          window.history.replaceState(null, '', `#${pg.id}`);
                         }
                       }}
                       className={`wk-segment px-3 ${selected ? 'is-active' : ''}`}
@@ -699,7 +700,7 @@ export const DesignSystemContent: React.FC<{
             <div
               data-ds-catalog-controls="true"
               className="flex flex-wrap items-center gap-2"
-              style={{ display: activeDsPage === 'flows' ? 'none' : 'flex' }}
+              style={{ display: activeDsPage === 'catalog' ? 'flex' : 'none' }}
             >
               {/* Unit switcher */}
               <div
@@ -760,7 +761,7 @@ export const DesignSystemContent: React.FC<{
           <div
             data-ds-catalog-nav="true"
             className="flex flex-col gap-2 min-w-0"
-            style={{ display: activeDsPage === 'flows' ? 'none' : 'flex' }}
+            style={{ display: activeDsPage === 'catalog' ? 'flex' : 'none' }}
           >
             <nav aria-label="Design system sections" className="w-full min-w-0 flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
               {SECTIONS.map((s) => (
@@ -783,6 +784,14 @@ export const DesignSystemContent: React.FC<{
           </div>
         </div>
       </header>
+
+      {/* Project page: release state and what to do next, read from docs/RELEASE_PLAN.md and QA runs */}
+      <div
+        data-ds-page-panel="project"
+        style={{ display: activeDsPage === 'project' ? 'block' : 'none' }}
+      >
+        <ProjectBoard />
+      </div>
 
       {/* Page 2: End-to-End Product Flows Figma Board (kept mounted in SSR DOM, toggled cleanly) */}
       <div
@@ -1213,49 +1222,48 @@ export const DesignSystemContent: React.FC<{
             </div>
           </div>
 
-          {/* Product-Wide Card Archetypes & Ink/Weight Governance */}
+          {/* Card system: rendered from ds-card-archetypes (src/engine/knowledgeGraph.ts), the one spec. */}
           <div className="wk-card space-y-4 min-w-0">
             <StageHeader
-              title="Card typographic archetypes &amp; baseline rules"
+              title="Card system: one component type, three card archetypes"
               source="src/engine/knowledgeGraph.ts"
               dsId="ds-card-archetypes"
             />
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
-              {[
-                {
-                  type: 'A · Telemetry / Chart Card',
-                  examples: 'ProgressChartCard, MuscleProgressCard',
-                  scan: '1) .wk-h1 #FFFFFF + Toggle (500 active / 400 muted) -> 2) .wk-label (12/500 muted) -> 3) .wk-display (32/700) + 12/400 .wk-caption unit -> 4) Delta pill (500) + Date range (.wk-meta-title Oct 17 – Nov 15, 2026) -> 5) TrendChart (400 intermediate / 500 latest) -> 6) .wk-body summary below plot.',
-                },
-                {
-                  type: 'B · KPI Summary / Stat Card',
-                  examples: 'OverviewCard, StatRow, WorkoutFinishScreen',
-                  scan: '1) .wk-h1/.wk-title #FFFFFF + Chevron -> 2) 3-col StatRow: .wk-label (12/500 muted) or .wk-meta-title (Trophy lifts) -> .wk-number (20/600) or .wk-display (32/700) #FFFFFF + 12/400 .wk-caption unit -> .wk-caption note.',
-                },
-                {
-                  type: 'C · Active Execution Card',
-                  examples: 'ExerciseCard, RecoveryScoreCard, ReadinessBanner',
-                  scan: '1) .wk-h1 #F5F8FB + >=44px icon controls -> 2) .wk-pill order/status tag (12/500 sentence case) -> 3) 2-line Insight (.wk-body 16/400 secondary) -> 4) Table header (.wk-label 12/500 muted) -> 5) SetRow (20/600 #F5F8FB done vs 0.80 pending vs 0.65 PREV/units).',
-                },
-                {
-                  type: 'D · Structured Breakdown Card',
-                  examples: 'StrengthLevelsCard, BalanceCard, KnowledgeGraphCard, Plan phases',
-                  scan: '1) .wk-h1 #FFFFFF + optional .wk-pill -> 2) Lead copy (.wk-body 16/400 0.78 — never dimmed to --wk-muted) -> 3) Nested rows use .wk-subhead (16/500 #FFFFFF) + secondary standing -> .wk-caption.',
-                },
-              ].map((card) => (
-                <div
-                  key={card.type}
-                  className="wk-raised space-y-2 min-w-0"
-                  style={{ border: '1px solid var(--color-border-subtle)' }}
-                >
-                  <div className="wk-subhead">{card.type}</div>
-                  <div className="wk-caption">{card.examples}</div>
-                  <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
-                    {card.scan}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {(() => {
+              const spec = TREISE_DESIGN_SYSTEM.find((c) => c.id === 'ds-card-archetypes');
+              if (!spec) return null;
+              const kinds = ['component', 'action', 'diagnostic', 'drillIn'] as const;
+              return (
+                <>
+                  <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+                    {kinds.map((k) => {
+                      const [type, examples] = (spec.logic.variants[k] ?? '').split(' · ');
+                      return (
+                        <div
+                          key={k}
+                          className="wk-raised space-y-2 min-w-0"
+                          style={{ border: '1px solid var(--color-border-subtle)' }}
+                        >
+                          <div className="wk-subhead">{type}</div>
+                          <div className="wk-caption">{examples}</div>
+                          <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
+                            {spec.anatomy.states[k]}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <ol className="space-y-2 list-decimal pl-5">
+                    {spec.logic.rules.map((rule) => (
+                      <li key={rule} className="wk-body">
+                        {rule}
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="wk-caption">{spec.anatomy.states.sparse}</p>
+                </>
+              );
+            })()}
           </div>
         </section>
 
@@ -1889,35 +1897,6 @@ export const DesignSystemContent: React.FC<{
               </div>
 
               <StageHeader
-                title="RecoveryScoreCard (Green / Amber / Red) &amp; ReadinessBanner"
-                source="src/components/train/RecoveryScoreCard.tsx"
-              />
-              <RecoveryScoreCard
-                readiness={fixtures.greenReadiness}
-                latestBiometrics={fixtures.latestBio}
-                isConnected
-                onOpen={() => undefined}
-              />
-              <RecoveryScoreCard
-                readiness={fixtures.amberReadiness}
-                latestBiometrics={fixtures.amberBio}
-                isConnected
-                onOpen={() => undefined}
-              />
-              <RecoveryScoreCard
-                readiness={fixtures.lowReadiness}
-                latestBiometrics={fixtures.lowBio}
-                isConnected
-                onOpen={() => undefined}
-              />
-              <ReadinessBanner
-                readiness={fixtures.greenReadiness}
-                latestBiometrics={fixtures.latestBio}
-                isConnected
-                mesoWeek={2}
-              />
-
-              <StageHeader
                 title="ActiveDayCard (Non-training cardio day)"
                 source="src/components/train/ActiveDayCard.tsx"
               />
@@ -2160,17 +2139,6 @@ export const DesignSystemContent: React.FC<{
                 </>
               )}
 
-              <StageHeader
-                title="KnowledgeGraphCard (Recovery &amp; Body Insights)"
-                source="src/components/analytics/KnowledgeGraphCard.tsx"
-              />
-              <KnowledgeGraphCard
-                workouts={fixtures.workouts}
-                biometrics={fixtures.biometrics}
-                exerciseCatalog={fixtures.exerciseCatalog}
-                profile={fixtures.profile}
-                weeklyVolume={fixtures.weeklyVolume}
-              />
             </PhoneStage>
           </div>
         </section>

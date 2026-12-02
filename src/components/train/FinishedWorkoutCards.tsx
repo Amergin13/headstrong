@@ -26,17 +26,19 @@ export const FinishedWorkoutSummaryCard: React.FC<{ finish: WorkoutFinish }> = (
   const { session } = finish.report;
   return (
     <section className="wk-card" aria-labelledby="finished-workout-title">
-      <span className="wk-label block mb-1" style={{ color: 'var(--wk-muted)' }}>
-        Session takeaway
-      </span>
-      <h2 id="finished-workout-title" className="wk-title">
-        Today&apos;s workout finished
-      </h2>
-      <CoachSummaryText text={summary} splitBy="sentences" className="mt-3" />
-      <dl className="flex flex-wrap gap-12 pt-5 mt-5 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+      <div className="wk-card-header">
+        <h2 id="finished-workout-title" className="wk-title">
+          Today&apos;s workout finished
+        </h2>
+      </div>
+      {/* Diagnostic card: the numbers first, then the summary under a hairline (ds-card-archetypes). */}
+      <dl className="flex flex-wrap gap-12">
         <Stat label={`Volume (${units.unit})`} value={Math.round(units.toDisplay(session.volumeKg)).toLocaleString()} />
         <Stat label="Sets" value={`${session.workingSets}`} />
       </dl>
+      <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <CoachSummaryText text={summary} splitBy="sentences" />
+      </div>
     </section>
   );
 };
@@ -85,7 +87,7 @@ export const WhoopStrainCard: React.FC<WhoopStrainCardProps> = ({
 
   return (
     <section className={`wk-card ${className}`.trim()} style={style} aria-label="Whoop strain summary">
-      <div className="flex items-center justify-between gap-3">
+      <div className="wk-card-header">
         <h3 className="wk-title">
           Whoop strain
         </h3>

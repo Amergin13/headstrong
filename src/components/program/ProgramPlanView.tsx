@@ -318,7 +318,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           (Up next is the focal row), and the sets per muscle the week adds up to. */}
       <section ref={progressRef} aria-labelledby="plan-now-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
         <div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="wk-card-header">
             <h2 id="plan-now-title" className="wk-h1">
               Week {currentWeek.week} of {totalWeeks}
             </h2>
@@ -383,7 +383,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
 
       {activeOverrides.length > 0 && (
         <section aria-labelledby="program-adaptations-title" className="wk-card mt-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="wk-card-header">
             <div>
               <h2 id="program-adaptations-title" className="wk-h1">
                 Changes to your plan
@@ -447,9 +447,11 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       {/* 3. The whole plan, in one card: each phase as a label over its weeks (tap a week for its workouts). */}
       <section aria-labelledby="plan-all-weeks-title" className="wk-card mt-4 flex flex-col gap-4 text-left">
         <div>
+          <div className="wk-card-header">
           <h2 id="plan-all-weeks-title" className="wk-h1">
             The whole plan
           </h2>
+          </div>
           <p className="wk-caption mt-1">
             {plan.completedCount} of {TOTAL} workouts done{isFirstRun ? '' : ` · Run ${plan.cycleNumber}`}
           </p>

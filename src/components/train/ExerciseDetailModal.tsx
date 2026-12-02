@@ -59,7 +59,6 @@ export interface ExerciseDetailModalProps {
   onAddSet?: (isWarmup?: boolean) => void;
   onOpenSwap?: () => void;
   onOpenPlateCalc?: (weightKg: number) => void;
-  onOpenNotesHistory?: () => void;
   /** Contextual OOUX HITL intervention surfaced for this movement, when applicable. */
   intervention?: CoachIntervention;
   /** Directly accepts the surfaced intervention and persists changes across the product. */
@@ -96,7 +95,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   onAddSet,
   onOpenSwap,
   onOpenPlateCalc,
-  onOpenNotesHistory,
   intervention,
   onAcceptIntervention,
   onDismissIntervention,
@@ -335,9 +333,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         {/* Persistent Header + 3-Tab Segmented Navigation */}
         <div className="wk-sheet-header">
           <div className="wk-card-header">
-            <div className="flex items-center flex-wrap gap-2 min-w-0">
-              <h2 className="wk-h1">{formatSentenceCase(detail.title)}</h2>
-            </div>
+            <h2 className="wk-h1 min-w-0">{formatSentenceCase(detail.title)}</h2>
             <HeaderActionButton icon={X} label={`Close details for ${exercise.name}`} onClick={onClose} />
           </div>
 
@@ -786,20 +782,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 emptyMessage={trendSpec.emptyMessage}
               />
 
-              {onOpenNotesHistory && detail.loggedSessions.some((s) => Boolean(s.athleteNote)) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onClose();
-                    onOpenNotesHistory();
-                  }}
-                  className="wk-caption self-end min-h-[44px] inline-flex items-center underline decoration-dotted underline-offset-2"
-                  style={{ color: 'var(--color-text-secondary)' }}
-                >
-                  All exercise notes
-                </button>
-              )}
 
               {detail.loggedSessions.length === 0 ? (
                 <p className="wk-body">

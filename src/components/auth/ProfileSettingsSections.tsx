@@ -223,8 +223,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
           aria-expanded={openSection === 'profile'}
           className="w-full text-left block"
         >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="wk-subhead">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">
               Athlete profile &amp; heart rate
             </h3>
             <div className="flex items-center shrink-0 gap-2">
@@ -568,8 +568,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
           aria-expanded={openSection === 'inventory'}
           className="w-full text-left block"
         >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="wk-subhead">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">
               Home equipment &amp; plate increments
             </h3>
             <div className="flex items-center shrink-0 gap-2">
@@ -759,8 +759,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
           aria-expanded={openSection === 'wearable'}
           className="w-full text-left block"
         >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="wk-subhead">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">
               Wearable &amp; recovery
             </h3>
             <div className="flex items-center shrink-0 gap-2">
@@ -841,8 +841,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
             aria-expanded={openSection === 'imports'}
             className="w-full text-left block"
           >
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="wk-subhead">
+            <div className="wk-card-header">
+              <h3 className="wk-h1 min-w-0">
                 Training data &amp; lift maxes
               </h3>
               <div className="flex items-center shrink-0 gap-2">
@@ -976,8 +976,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
           aria-expanded={openSection === 'data'}
           className="w-full text-left block"
         >
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="wk-subhead">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">
               Data backup &amp; privacy
             </h3>
             <div className="flex items-center shrink-0 gap-2">

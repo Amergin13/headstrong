@@ -2882,8 +2882,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   assert(
     autonomicInsight !== undefined &&
       autonomicInsight.category === 'Autonomic' &&
-      autonomicInsight.impactMetric.includes('49% Recovery') &&
-      autonomicInsight.impactMetric.includes('11.4 Strain'),
+      autonomicInsight.impactMetric.includes('49% recovery') &&
+      autonomicInsight.impactMetric.includes('11.4 strain'),
     `Knowledge Graph produces Autonomic causal insight integrating 49% Recovery and 11.4 Strain`
   );
   assert(
@@ -4342,7 +4342,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       profile: NEW_USER_PROFILE,
       fmt: { weight: (kg) => `${kg} kg`, length: (cm) => `${cm} cm` },
     }).find((c) => c.id === 'bodyweight')!;
-    assert(!/a week \(/.test(twoDays.summary) && /weekly pace appears after a week/.test(twoDays.summary), `No weekly pace from less than a week of weigh-ins: "${twoDays.summary}"`);
+    assert(!/a week \(/.test(twoDays.summary) && /over less than a week/.test(twoDays.summary), `No weekly pace from less than a week of weigh-ins: "${twoDays.summary}"`);
 
     const noWeight = buildCompositionCharts({ biometrics: [], profile: NEW_USER_PROFILE, fmt: { weight: (kg) => `${kg} kg`, length: (cm) => `${cm} cm` } });
     assert(noWeight.every((c) => c.points.length === 0), 'With no weigh-ins, no bodyweight value is shown anywhere (no 80 kg placeholder)');
@@ -8742,7 +8742,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         !trainTabSrc.includes("? 'Next' : 'Today'") &&
         !trainTabSrc.includes("'Today: ") &&
         !trainTabSrc.includes('Today: ${') &&
-        trainTabSrc.includes('workoutDisplay.showRecoveryCard && hasRecoveryMechanism') &&
+        !trainTabSrc.includes('RecoveryScoreCard') &&
+        trainTabSrc.includes('hasRecoveryAdvisory && (') &&
         trainTabSrc.includes('isNonTrainingView') &&
         trainTabSrc.includes('showActiveExercises') &&
         trainTabSrc.includes('<ActiveDayCard') &&
@@ -8751,7 +8752,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         progCardSrc.includes('<CardDrillInButton') &&
         progCardSrc.includes('label={`Open program (${formattedTitle})`}') &&
         progCardSrc.includes('Workout sets completed'),
-      'Workout page separates ProgramProgressCard (phase + description + arrow link to Program) and CurrentSessionCard (workout title + sets bar), gates both in Workout options, gates RecoveryScoreCard on wearable connection, and hides workout cards on non-training days'
+      'Workout page separates ProgramProgressCard (phase + description + arrow link to Program) and CurrentSessionCard (workout title + sets bar), gates both in Workout options, shows recovery only as the in-context advisory when it changes today, and hides workout cards on non-training days'
     );
     assert(
       /\.wk-input\s*\{[\s\S]*?min-height:\s*48px;/.test(idxCssSrc) &&
@@ -9632,7 +9633,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(queryKb('movement')?.id !== 'sp-hypertrophy-landmarks', 'Word boundaries prevent "movement" from falsely matching "mv"');
     assert(queryKb('systematic')?.id !== 'sp-ema-bw', 'Word boundaries prevent "systematic" from falsely matching "ema"');
 
-    // Formula & citation search powers KnowledgeGraphCard Science & Logic tab
+    // Formula & citation search over the coach-only science library
     assert(searchKb('Saeterbakken').some((p) => p.id === 'sp-db-multiplier'), 'Citation search finds Saeterbakken in sp-db-multiplier');
     assert(searchKb('0.50·Z_ln(HRV)').some((p) => p.id === 'sp-autonomic-readiness'), 'Formula search finds ln(HRV) Z-score equation');
 
@@ -10956,7 +10957,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       notedKg.exerciseNotesHistory.length === 2 &&
         notedKg.exerciseNotesHistory[0].category === 'pain_discomfort' &&
-        notedKg.insights.some((i) => i.id === 'pkg-insight-notes-discomfort' && i.title.includes('Recurring Note')) &&
+        notedKg.insights.some((i) => i.id === 'pkg-insight-notes-discomfort' && i.title.includes('Recurring note')) &&
         Boolean(notedFinish?.report) &&
         notedFinish!.report.session.exerciseCount === 1,
       'Knowledge graph ingests exercise session notes across dates and derives longitudinal insights'
@@ -11024,7 +11025,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       serializeContextEnvelopeForPrompt: serializeEnv54,
     } = await import('../../services/coachContextEnvelope');
     const { PROGRESS_WIDGETS: widgets54 } = await import('../../services/progressWidgets');
-    const { buildCoachOpening: opening54 } = await import('../../services/coachContext');
     const { buildCoachSystemPrompt: buildSys54 } = await import('../../services/aiAssistantService');
 
     // 1. Controlled Vocabulary & Ontology specs
@@ -11038,7 +11038,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         cs54.CORE_OBJECT_DEFINITIONS.some((o) => o.objectName === 'ActiveDay') &&
         cs54.CORE_OBJECT_DEFINITIONS.some((o) => o.objectName === 'ExerciseNote') &&
         cs54.PRAGMATIC_VISIBILITY_MATRIX.length >= 6 &&
-        cs54.IA_PROGRESS_TAXONOMY.some((g) => g.widgetIds.includes('insights')),
+        !cs54.IA_PROGRESS_TAXONOMY.some((g) => g.widgetIds.includes('insights')),
       'Information Strategy defines Controlled Vocabulary, Objects vs Concepts, IA Progress Taxonomy, and 6 Pragmatic contexts'
     );
     assert(
@@ -11060,13 +11060,13 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         swapSrc54.includes('Swap exercise') &&
         !swapSrc54.includes('Change exercise') &&
         cardSrc54.includes('Swap exercise') &&
-        cardSrc54.includes('onOpenNotesHistory') &&
+        !cardSrc54.includes('onOpenNotesHistory') &&
         activeDaySrc54.includes('Active day') &&
         activeDaySrc54.includes('Log active day') &&
         !activeDaySrc54.includes('Log a session') &&
         !coachAnsSrc54.includes('Log a session') &&
         setRowSrc54.includes("placeholder={showBwToken ? 'BW' : undefined}"),
-      'UI components & Coach answers enforce single Controlled Vocabulary, BW set semiotics, and notes choreography link'
+      'UI components & Coach answers enforce single Controlled Vocabulary, BW set semiotics, and notes shown in place (no link to a separate notes page)'
     );
 
     // 3. Expanded 7-Object OOUX schemas + ContextEnvelope grounding for timed holds, notes, and ActiveDay
@@ -11143,7 +11143,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       bodyweightEmaKg: 80,
       readinessState: 'Normal',
       activities: [activeDay54],
-      place: { tab: 'analytics', detail: 'insights' },
+      place: { tab: 'train' },
     });
     const promptEnv54 = serializeEnv54(env54);
     const sysPrompt54 = buildSys54({
@@ -11156,7 +11156,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       bodyweightEmaKg: 80,
       readinessState: 'Normal',
       activities: [activeDay54],
-      place: { tab: 'analytics', detail: 'insights' },
+      place: { tab: 'train' },
     });
     assert(
       env54.working_state.today_workout.exercises[0].is_timed === true &&
@@ -11172,33 +11172,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'ContextEnvelope & Coach prompt carry timed durations, athlete notes, ActiveDay records, and canonical Bodyweight location'
     );
 
-    // 4. Progress IA Taxonomy: Training insights separated cleanly from Strength standards
+    // 4. Insights live on their objects (H1-11): Progress has no Training insights page and no link to one.
     const analyticsSrc54 = fs54.readFileSync(path54.join(repo54, 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
     const appSrc54 = fs54.readFileSync(path54.join(repo54, 'src/App.tsx'), 'utf8');
-    const openingInsights = opening54({
-      place: { tab: 'analytics', detail: 'insights' },
-      profile: NEW_USER_PROFILE,
-      workouts: [completedNoteWorkout54],
-      biometrics: [],
-      bodyweightEmaKg: 0,
-      exerciseCatalog: SEED_EXERCISES,
-      readinessState: 'Normal',
-      activeWorkout: timedWorkout54,
-    });
-    const insightsCardIdx = analyticsSrc54.indexOf("{detail === 'insights' && (");
-    const standardsCardIdx = analyticsSrc54.indexOf("{detail === 'standards' && (");
-    const kgRenderIdx = analyticsSrc54.indexOf('<KnowledgeGraphCard');
     assert(
-      // The Training insights card is retired; its screen opens from Training totals and Strength.
       !widgets54.some((w) => w.id === 'insights') &&
-        insightsCardIdx > 0 &&
-        standardsCardIdx > insightsCardIdx &&
-        kgRenderIdx > insightsCardIdx &&
-        kgRenderIdx < standardsCardIdx &&
-        analyticsSrc54.includes("setDetail('insights')") &&
-        appSrc54.includes('onOpenInsights=') &&
-        openingInsights.id === 'progress-insights',
-      'Progress separates Training insights (KnowledgeGraph + Notes timeline) from Strength standards and wires Coach + ExerciseCard choreography'
+        !analyticsSrc54.includes("'insights'") &&
+        !analyticsSrc54.includes('KnowledgeGraphCard') &&
+        !appSrc54.includes('onOpenInsights') &&
+        !fs54.existsSync(path54.join(repo54, 'src/components/analytics/KnowledgeGraphCard.tsx')),
+      'Progress has no Training insights page; exercise notes stay on the Exercise sheet and joint load and science stay with the coach'
     );
 
     // 5. Design System & synced HTML contract
@@ -11435,9 +11418,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         exCardSrc.includes('<CoachSummaryText') &&
         progPlanSrc.includes('text-left') &&
         finishScreenSrc.includes('<CoachSummaryText') &&
-        finishScreenSrc.includes('Session takeaway') &&
+        // Eyebrows only group (ds-card-archetypes), so the finish cards carry no "Session takeaway" label.
+        !finishScreenSrc.includes('Session takeaway') &&
         finishCardsSrc.includes('<CoachSummaryText') &&
-        finishCardsSrc.includes('Session takeaway') &&
+        !finishCardsSrc.includes('Session takeaway') &&
         finishCardsSrc.includes('border-t') &&
         overviewCardsSrc55.includes('<CoachSummaryText') &&
         overviewCardsSrc55.includes('Goal takeaway') &&
@@ -14113,7 +14097,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const modalSrc65 = fs65.readFileSync(path65.join(process.cwd(), 'src/components/assistant/AICoachChatModal.tsx'), 'utf8');
     const triggerFiles = [
       'src/components/train/ExerciseDetailModal.tsx',
-      'src/components/train/RecoveryScoreCard.tsx',
       'src/components/train/WorkoutFinishScreen.tsx',
       'src/components/program/ProgramPlanView.tsx',
       'src/components/analytics/StrengthLevelsCard.tsx',
@@ -14347,22 +14330,26 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       `Amber Shield scales local recovery hours by 1.2x and caps local pct <=85% (normal ${evalNormal66.recoveryPct}% vs amber ${evalAmber66.recoveryPct}%)`
     );
 
-    const modBoth66 = applyMod66(queuedPush66, 'both');
+    // Low recovery limits the weight, never the sets, reps or reps in the tank (recovery-low-day-load).
+    const modBoth66 = applyMod66(queuedPush66, 'kg');
     const restored66 = clearMod66(modBoth66);
+    const modSets66 = modBoth66.exercises[0].sets;
     assert(
-      modBoth66.exercises[0].sets.length === 2 &&
-        modBoth66.exercises[0].sets.every((s: any) => s.targetRir >= 2) &&
-        modBoth66.recoveryModulation?.mode === 'both' &&
+      modSets66.length === 3 &&
+        modSets66.every((s: any) => s.targetWeightKg === 85 && s.targetReps === 8 && s.targetRir === 2) &&
+        modBoth66.recoveryModulation?.mode === 'lighter_load' &&
         restored66.exercises[0].sets.length === 3 &&
+        restored66.exercises[0].sets.every((s: any) => s.targetWeightKg === 90) &&
         restored66.recoveryModulation === undefined,
-      '1-tap opt-in recovery modulation trims 1 set + shifts to 2–3 RIR and restores planned sets cleanly'
+      `1-tap low-recovery option lightens 90 kg to 85 kg (nearest loadable weight), keeps 3 sets × 8 reps and planned reps in the tank, and restores cleanly (got ${modSets66.map((s: any) => `${s.targetWeightKg}×${s.targetReps}@${s.targetRir}`).join(', ')})`
     );
 
     const trainTabSrc66 = fs66.readFileSync(path66.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     assert(
       !trainTabSrc66.includes('Your muscles are still recovering') &&
-        trainTabSrc66.includes('Drop 1 set per lift') &&
-        trainTabSrc66.includes('Keep 2–3 reps in the tank'),
+        trainTabSrc66.includes('LOW_RECOVERY_OPTION_LABEL') &&
+        !trainTabSrc66.includes('Drop 1 set per lift') &&
+        !trainTabSrc66.includes('2–3 reps in the tank'),
       'TrainTab never hides today’s workout behind a blocking rest gate and offers 1-tap opt-in modulation'
     );
 
@@ -15480,7 +15467,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const setRowSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/SetRow.tsx'), 'utf8');
     const detailModalSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     const weeklyVolSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/program/WeeklyVolumeCard.tsx'), 'utf8');
-    const recCardSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/RecoveryScoreCard.tsx'), 'utf8');
+    const recCardSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     const strCardSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/analytics/StrengthLevelsCard.tsx'), 'utf8');
     assert(
       legCurlBio68.stability === 'high' &&
@@ -16037,14 +16024,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const progOverviewSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/ProgressOverviewCards.tsx'), 'utf8');
     const progPlanSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/program/ProgramPlanView.tsx'), 'utf8');
     const analyticsSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
-    const kgCardSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/KnowledgeGraphCard.tsx'), 'utf8');
     assert(
       trainSrc71.includes("getActiveModelTier()) !== 'local'") &&
         compCardSrc71.includes('setTimeout(') &&
         progOverviewSrc71.includes('setTimeout(') &&
         progPlanSrc71.includes('knowledgeGraph,') &&
-        analyticsSrc71.includes('knowledgeGraph={knowledgeGraph}') &&
-        kgCardSrc71.includes('knowledgeGraph ??'),
+        analyticsSrc71.includes('buildAthleteKnowledgeGraph'),
       'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline and carousel summaries, and single-pass Knowledge Graph sharing'
     );
   }

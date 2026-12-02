@@ -315,32 +315,16 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
       className="wk fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-sm shadow-2xl max-h-[85vh] overflow-y-auto space-y-4">
+      <div className="wk-card wk-sheet w-full max-w-sm shadow-2xl flex flex-col overflow-hidden max-h-[85vh]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
-              style={{
-                background: 'var(--wk-raised)',
-                color: 'var(--color-text-primary)',
-                borderColor: 'var(--color-border-subtle)',
-              }}
-            >
-              <ArrowRightLeft className="w-4 h-4 stroke-[2]" />
-            </div>
-            <div>
-              <h3 id="swap-exercise-title" className="wk-h1">
-                Swap exercise
-              </h3>
-              <p className="wk-caption mt-1">
-                Best match for <strong style={{ color: 'var(--color-text-primary)' }}>{familyLabel}</strong>
-              </p>
-            </div>
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 id="swap-exercise-title" className="wk-h1 min-w-0">Swap exercise</h3>
+            <HeaderActionButton icon={X} label="Close swap exercise dialog" onClick={() => onClose()} />
           </div>
-
-          <HeaderActionButton icon={X} label="Close swap exercise dialog" onClick={() => onClose()} />
         </div>
+        <div className="wk-sheet-body">
+          <p className="wk-caption">Best match for <strong style={{ color: 'var(--color-text-primary)' }}>{familyLabel}</strong></p>
 
         {/* Currently Selected Exercise */}
         <div className="wk-raised space-y-1">
@@ -577,6 +561,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

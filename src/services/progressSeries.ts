@@ -415,7 +415,7 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 function changeSummary(label: string, points: ProgressPoint[], format: (v: number) => string, delta: (v: number) => string): string {
   if (points.length === 0) return '';
   const last = points[points.length - 1];
-  if (points.length === 1) return `${label}: ${format(last.value)}. Log it again in a week or two to see your trend.`;
+  if (points.length === 1) return `${label} starts at ${format(last.value)}, measured ${shortDate(last.date)}.`;
   const first = points[0];
   const diff = last.value - first.value;
   const direction = Math.abs(diff) < 1e-9 ? 'unchanged' : diff > 0 ? `up ${delta(diff)}` : `down ${delta(-diff)}`;
@@ -492,11 +492,11 @@ export function buildCompositionCharts(input: {
   const emaPoints = ema.map((e) => ({ date: e.date, value: e.ema }));
   let weightSummary = 'Log your weight each morning, after the toilet and before eating, to start this chart.';
   if (emaPoints.length === 1) {
-    weightSummary = `First weigh-in: ${fmt.weight(emaPoints[0].value)}. Weigh in each morning to see your 7-day average.`;
+    weightSummary = `Your first weigh-in is ${fmt.weight(emaPoints[0].value)}, on ${shortDate(emaPoints[0].date)}.`;
   } else if (emaPoints.length >= 2 && daysBetweenLocalDates(emaPoints[0].date, emaPoints[emaPoints.length - 1].date) < 7) {
     // A weekly pace from less than a week of weigh-ins is noise (water, food, timing).
     const last = emaPoints[emaPoints.length - 1];
-    weightSummary = `Your 7-day average is ${fmt.weight(last.value)}. Keep weighing in each morning; your weekly pace appears after a week.`;
+    weightSummary = `Your 7-day average is ${fmt.weight(last.value)}, from ${emaPoints.length} weigh-ins over less than a week.`;
   } else if (emaPoints.length >= 2) {
     const pace = weightPace(biometrics, profile.goalPhase)!;
     const direction =

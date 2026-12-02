@@ -224,7 +224,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     score: -1.6,
     readinessScore: 26,
     streakProtected: true,
-    reason: 'Overnight recovery is in the red zone (26%). Keep 2–3 reps in reserve or take a rest day.',
+    reason: 'Overnight recovery is in the red zone (26%). Weights and reps hold at last time\'s; lift about 5% lighter if it feels heavy.',
   };
 
   const prescription = prescribeDoubleProgression(

@@ -1,5 +1,7 @@
 # Treise coherence plan
 
+> **History.** Open items here (B3, C2, C3, D1, D2, E1–E5, F3, stage 4 and 5 leftovers) moved to units of work in [`docs/RELEASE_PLAN.md`](RELEASE_PLAN.md) on 2026-12-02. Track new work there.
+
 **Status:** stages 1–5 merged to `main` (f070c115, with Gemini's review fixes); follow-up fixes on `claude/review-fixes`; see [Re-evaluation](#re-evaluation-2026-11-29) · **Written:** 2026-11-29 · **Based on commit:** `55fa6014`
 **Sources:** Claude's code review and probes, revised after Gemini's review of the same repo.
 

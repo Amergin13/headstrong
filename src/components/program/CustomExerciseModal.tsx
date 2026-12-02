@@ -103,11 +103,14 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
       className="wk fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md"
       style={{ background: 'var(--color-bg-scrim)' }}
     >
-      <div className="wk-card w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="wk-h1">{isEditing ? 'Edit custom exercise' : 'Add custom exercise'}</h3>
-          <HeaderActionButton icon={X} label="Close custom exercise modal" onClick={onClose} />
+      <div className="wk-card wk-sheet w-full max-w-sm shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
+        <div className="wk-sheet-header">
+          <div className="wk-card-header">
+            <h3 className="wk-h1 min-w-0">{isEditing ? 'Edit custom exercise' : 'Add custom exercise'}</h3>
+            <HeaderActionButton icon={X} label="Close custom exercise modal" onClick={onClose} />
+          </div>
         </div>
+        <div className="wk-sheet-body">
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -290,6 +293,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
             </div>
           )}
         </form>
+        </div>
       </div>
     </div>
   );
