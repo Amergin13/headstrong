@@ -1579,6 +1579,17 @@ async function processAssistantMessageCore(
 
   const profileUpdateCandidate = (() => {
     if (isAdvisoryQuestion) return null;
+    // Smart scale / tape cards on the logging sheets: "add my smart scale", "hide the smart tape card"
+    const deviceCardMatch =
+      /^(?:(add|connect|pair|set\s*up|link|show|bring\s+back|restore|turn\s+on|enable)|(hide|remove|turn\s+off|disable|dismiss))\s+(?:a\s+|an\s+|the\s+|my\s+)?(renpho\s+|smart\s+|bluetooth\s+)*(scale|tape(?:\s+measure)?)(\s+card)?(?:\s+(?:back|again|to\s+(?:treise|the\s+app)))?$/i.exec(
+        cleanLowerForCmd
+      );
+    if (deviceCardMatch && (deviceCardMatch[1] || deviceCardMatch[3] || deviceCardMatch[5])) {
+      return {
+        display_setting: (deviceCardMatch[4].startsWith('tape') ? 'showTapeCard' : 'showScaleCard') as 'showScaleCard' | 'showTapeCard',
+        display_enabled: Boolean(deviceCardMatch[1]),
+      };
+    }
     // Units: "switch my units to lb", "use kg", "change weights to pounds"
     const unitMatch =
       /\b(?:switch|change|set|use|show|display)\b.*\b(?:units?|weights?|loads?)\b.*\b(kg|kilos?|kilograms?|lb|lbs|pounds?)\b/i.exec(

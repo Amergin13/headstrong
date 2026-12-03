@@ -741,6 +741,10 @@ export interface WorkoutDisplaySettings {
   showExerciseCharts?: boolean;
   /** Show the daily steps card on Workout overview / rest days (default: true). */
   showStepsCard?: boolean;
+  /** Show the smart scale card on Log weight (default: true). The athlete can hide it there; Settings or the coach bring it back. */
+  showScaleCard?: boolean;
+  /** Show the smart tape card on Log measurements (default: true). Hidden and restored the same way. */
+  showTapeCard?: boolean;
   /**
    * Progressive disclosure for RIR (reps in reserve) tracking on sets:
    * - `undefined`: hidden by default for `'new'` lifters (clean weight × reps), shown for `'intermediate'` / `'experienced'`.
@@ -756,6 +760,8 @@ export const DEFAULT_WORKOUT_DISPLAY_SETTINGS: Required<Omit<WorkoutDisplaySetti
   showExerciseSummaries: true,
   showExerciseCharts: true,
   showStepsCard: true,
+  showScaleCard: true,
+  showTapeCard: true,
 };
 
 export function resolveWorkoutDisplaySettings(
@@ -768,6 +774,8 @@ export function resolveWorkoutDisplaySettings(
     showExerciseSummaries: settings?.showExerciseSummaries ?? DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseSummaries,
     showExerciseCharts: settings?.showExerciseCharts ?? DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseCharts,
     showStepsCard: settings?.showStepsCard ?? DEFAULT_WORKOUT_DISPLAY_SETTINGS.showStepsCard,
+    showScaleCard: settings?.showScaleCard ?? DEFAULT_WORKOUT_DISPLAY_SETTINGS.showScaleCard,
+    showTapeCard: settings?.showTapeCard ?? DEFAULT_WORKOUT_DISPLAY_SETTINGS.showTapeCard,
     showRirTracking: settings?.showRirTracking,
   };
 }

@@ -288,6 +288,17 @@ export const SCENARIOS: Scenario[] = [
       { user: 'Yes', expect: { noChange: true } },
     ],
   },
+  // The smart scale and tape cards on the logging sheets can be hidden there and brought back from chat.
+  {
+    id: 'device-card-hide-then-add-back',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: 'Hide the smart scale card', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /Hid the smart scale card/ } },
+      { user: 'Add my smart scale', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /back on \*\*Log weight\*\*.*Pair/ } },
+      { user: 'Connect my Renpho smart tape', expect: { noChange: true, reply: /already on Log measurements/ } },
+    ],
+  },
   // A question goes to the model without the tool declarations (it can never run one), which is most
   // of the prompt; the model's answer is still shown.
   {

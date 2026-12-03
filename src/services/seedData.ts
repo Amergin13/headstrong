@@ -4973,8 +4973,11 @@ export const NEW_USER_PROFILE: UserProfile = {
 export const SAMPLE_DEMO_PROFILE: UserProfile = {
   name: 'Alex Vance',
   gender: 'male',
+  sexEntered: true,
   age: 28,
+  ageEntered: true,
   heightCm: 178,
+  measuredHeightCm: 178,
   goalPhase: 'Lean Bulk',
   programType: 'starter_6wk',
   mesocycleWeek: 3,

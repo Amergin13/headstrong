@@ -1374,9 +1374,22 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           biometrics={biometrics}
           initialMode={logModalMode}
           initialSite={logModalSite}
-          heightCm={profile.measuredHeightCm}
+          heightCm={
+            profile.measuredHeightCm ??
+            [...biometrics].reverse().find((b) => typeof b.heightCm === 'number' && b.heightCm > 0)?.heightCm
+          }
           athleteAge={profile.ageEntered ? profile.age : undefined}
           athleteGender={profile.sexEntered ? profile.gender : undefined}
+          showScaleCard={profile.workoutDisplay?.showScaleCard !== false}
+          showTapeCard={profile.workoutDisplay?.showTapeCard !== false}
+          onHideDeviceCard={(kind) =>
+            onUpdateProfile({
+              workoutDisplay: {
+                ...(profile.workoutDisplay ?? {}),
+                [kind === 'scale' ? 'showScaleCard' : 'showTapeCard']: false,
+              },
+            })
+          }
           onSave={handleSaveAndShowComposition}
           onAutoCapture={handleSaveAndShowComposition}
           onClose={() => setShowLogModal(false)}

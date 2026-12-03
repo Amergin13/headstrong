@@ -739,7 +739,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'update_athlete_profile',
     description:
-      'Update athlete profile settings or Workout screen display preferences: weight units (kg/lb), age, strength standard category (male/female), experience level, height, or Workout card display toggles.',
+      'Update athlete profile settings or display preferences: weight units (kg/lb), age, strength standard category (male/female), experience level, height, Workout card display toggles, or the smart scale / smart tape cards on Log weight and Log measurements (use these when the athlete wants to add, connect or set up a Renpho smart scale or tape).',
     parameters: {
       type: 'object',
       properties: {
@@ -774,8 +774,10 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
             'showSessionCard',
             'showProgramCard',
             'showStepsCard',
+            'showScaleCard',
+            'showTapeCard',
           ],
-          description: 'Workout screen display card toggle to update.',
+          description: 'Display card toggle to update: Workout screen cards, or showScaleCard / showTapeCard for the smart scale and tape cards on the logging sheets.',
         },
         display_enabled: {
           type: 'boolean',
@@ -4538,6 +4540,8 @@ const DISPLAY_SETTING_LABELS: Record<keyof WorkoutDisplaySettings, string> = {
   showSessionCard: 'session card',
   showProgramCard: 'program card',
   showStepsCard: 'daily steps card',
+  showScaleCard: 'smart scale card',
+  showTapeCard: 'smart tape card',
   showRirTracking: 'RIR tracking',
 };
 
@@ -4551,6 +4555,8 @@ export async function executeUpdateAthleteProfile(
   let updatedWorkout: WorkoutSession | undefined;
   let navTarget: 'train' | 'program' | 'analytics' | undefined;
   let navLabel: string | undefined;
+  let deviceCardDetail: 'weight' | 'measurements' | undefined;
+  let deviceCardSummary: string | undefined;
 
   if (rawArgs.weight_unit === 'kg' || rawArgs.weight_unit === 'lb') {
     const prevUnit = context.profile.weightUnit || 'kg';
@@ -4646,8 +4652,41 @@ export async function executeUpdateAthleteProfile(
     const lbl = DISPLAY_SETTING_LABELS[rawArgs.display_setting];
     prevParts.push(`${lbl}: ${resolved[rawArgs.display_setting] ? 'shown' : 'hidden'}`);
     nextParts.push(`${lbl}: ${desired ? 'shown' : 'hidden'}`);
-    navTarget = 'train';
-    navLabel = 'View Workout';
+    const deviceCard = rawArgs.display_setting === 'showScaleCard' || rawArgs.display_setting === 'showTapeCard';
+    if (deviceCard) {
+      if (resolved[rawArgs.display_setting] === desired && Object.keys(patch).length === 1) {
+        delete patch.workoutDisplay;
+        prevParts.pop();
+        nextParts.pop();
+        return {
+          toolName: 'update_athlete_profile',
+          actionType: 'UPDATE_PROFILE',
+          mutationStatus: 'noop',
+          summaryText:
+            rawArgs.display_setting === 'showScaleCard'
+              ? desired
+                ? 'The smart scale card is already on Log weight. Open it and tap Pair scale.'
+                : 'The smart scale card is already hidden.'
+              : desired
+              ? 'The smart tape card is already on Log measurements. Open it and tap Pair tape.'
+              : 'The smart tape card is already hidden.',
+        };
+      }
+      navTarget = 'analytics';
+      navLabel = rawArgs.display_setting === 'showScaleCard' ? 'Open Body' : 'View Measurements';
+      deviceCardDetail = rawArgs.display_setting === 'showScaleCard' ? 'weight' : 'measurements';
+      deviceCardSummary =
+        rawArgs.display_setting === 'showScaleCard'
+          ? desired
+            ? 'The smart scale card is back on **Log weight**. Open it and tap **Pair scale** to connect your Renpho scale.'
+            : 'Hid the smart scale card on **Log weight**.'
+          : desired
+          ? 'The smart tape card is back on **Log measurements**. Open it and tap **Pair tape** to connect your Renpho tape.'
+          : 'Hid the smart tape card on **Log measurements**.';
+    } else {
+      navTarget = 'train';
+      navLabel = 'View Workout';
+    }
   }
 
   if (Object.keys(patch).length === 0) {
@@ -4677,10 +4716,17 @@ export async function executeUpdateAthleteProfile(
       previous_state: { display: prevParts.join(' · ') },
       new_state: { display: nextParts.join(' · ') },
     },
-    summaryText: `Updated your profile: **${nextParts.join(' · ')}**.${unitSnapNote}`,
+    summaryText:
+      deviceCardSummary && nextParts.length === 1
+        ? deviceCardSummary
+        : `Updated your profile: **${nextParts.join(' · ')}**.${unitSnapNote}`,
     navigateTarget: navTarget,
     navigateLabel: navLabel,
-    navigateDetail: navLabel === 'View Standards' ? { detail: 'standards' } : undefined,
+    navigateDetail: deviceCardDetail
+      ? { detail: deviceCardDetail }
+      : navLabel === 'View Standards'
+      ? { detail: 'standards' }
+      : undefined,
   });
 }
 

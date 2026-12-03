@@ -20,7 +20,7 @@ import { calculateWci, calculateHrrPercentage } from '../wci';
 import { kilgoreThresholdsKg, KILGORE_STANDARDS } from '../kilgoreStandards';
 import { getThresholds, POLIQUIN_CHIN_UP_TO_BENCH, standardsAge } from '../strengthStandards';
 import { calculateEngineVitalityScore, generate7PillarRadarData } from '../vitality';
-import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession } from '../types';
+import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession, resolveWorkoutDisplaySettings } from '../types';
 import {
   getExerciseBiomechanicalMeta,
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
@@ -769,6 +769,24 @@ assert(
     loadProfile().name === 'Alex Vance',
   `importUserDataJSON restores all ${restored.workouts.length} workouts and athlete profile`
 );
+
+// A hidden smart scale / tape card survives a backup round trip; old backups without it show both cards.
+{
+  const exportAfterImport = (json: string) => {
+    importUserDataJSON(json);
+    return exportAllUserDataJSON();
+  };
+  const withHidden = JSON.parse(backupJson);
+  withHidden.profile.workoutDisplay = { ...(withHidden.profile.workoutDisplay ?? {}), showScaleCard: false };
+  importUserDataJSON(exportAfterImport(JSON.stringify(withHidden)));
+  const hiddenScale = loadProfile().workoutDisplay;
+  importUserDataJSON(backupJson);
+  const resolvedOld = resolveWorkoutDisplaySettings(loadProfile().workoutDisplay);
+  assert(
+    hiddenScale?.showScaleCard === false && resolvedOld.showScaleCard && resolvedOld.showTapeCard,
+    'A hidden smart scale card survives export and import; a backup without the setting shows both device cards'
+  );
+}
 
 // 13. Knowledge Graph Biomechanical Exercise Alternatives & Location Adaptation (Gym / Home / Travel)
 console.log('\n[13. Biomechanical Exercise Alternatives & Gym / Home / Travel Adaptation]');
@@ -4978,7 +4996,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       weightLogModalSrc.includes('Listening for your scale') &&
         weightLogModalSrc.includes('Reconnect your scale') &&
         !weightLogModalSrc.includes('Option 2: Step on RENPHO Scale') &&
-        weightLogModalSrc.includes('How tape measurements are pulled into the app:'),
+        weightLogModalSrc.includes('It fills in and moves to the next one.') &&
+        !weightLogModalSrc.includes('How smart tape works'),
       'WeightLogModal keeps manual weight entry first, with one scale alert (pair, connected, listening, reconnect), and keeps tape measurements separate'
     );
   }
