@@ -28,6 +28,8 @@ async function main() {
   // What the calls cost: characters sent (the proxy's input), and Gemini's token counts when it reports them.
   const sent = { chars: 0, toolCalls: 0 };
   const tokens = { input: 0, cached: 0, output: 0, thinking: 0, reported: 0 };
+  // Which model answered each call (the proxy falls back to another Flash-Lite when one is busy).
+  const servedBy: Record<string, number> = {};
   // Keep the real network fetch: runScenario replaces globalThis.fetch with the function below.
   const nativeFetch = globalThis.fetch.bind(globalThis);
   const realFetch = (mode: 'cloud' | 'offline') => (_turn: ScenarioTurn) =>
@@ -51,7 +53,10 @@ async function main() {
         const copy = res.clone();
         try {
           const body = (await copy.json()) as { model?: string; usage?: { input: number; cached: number; output: number; thinking: number } };
-          if (body.model) model = body.model;
+          if (body.model) {
+            model = body.model;
+            servedBy[body.model] = (servedBy[body.model] ?? 0) + 1;
+          }
           if (body.usage) {
             tokens.input += body.usage.input;
             tokens.cached += body.usage.cached;
@@ -75,6 +80,8 @@ async function main() {
     scenarios: results.length,
     modelCalls,
     modelErrors,
+    ...(requestedModel ? { requestedModel } : {}),
+    servedBy,
     sentChars: sent.chars,
     callsWithTools: sent.toolCalls,
     ...(tokens.reported ? { tokens } : {}),
@@ -88,6 +95,7 @@ async function main() {
     process.exit(3);
   }
   console.log(`Model calls: ${modelCalls} (${modelErrors} errors), ${sent.toolCalls} with tools, ${sent.chars} characters sent (${modelCalls ? Math.round(sent.chars / modelCalls) : 0} a call)`);
+  console.log(`Served by: ${Object.entries(servedBy).map(([m, n]) => `${m} ${n}`).join(', ') || 'none'}`);
   if (tokens.reported) {
     console.log(`Tokens over ${tokens.reported} replies: input ${tokens.input} (cached ${tokens.cached}), output ${tokens.output}, thinking ${tokens.thinking}`);
   }

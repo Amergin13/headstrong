@@ -187,7 +187,12 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - "Yes" to the coach's own trim offer is carried out by the app (`COACH_OFFERS`, `openOffer`), so the website coach demo makes no API call at all.
 - The proxy reports token use (`coach.api.tokens`, and `usage` in each reply), waits for a slow model instead of asking a second one, has no full-Flash fallback, and refuses callers without the app's Origin, with 30 requests a minute and 400 a day per address.
 - Real-model eval 85/85 before release (`docs/quality/coach-eval-history.jsonl`).
-- Next: measure Gemini's implicit cache with the token counts, then decide whether to move per-question facts out of the system instruction, and compare 3.1 Flash-Lite on quality.
+- Measured live with Gemini's token counts:
+  - With tools, a call is about 8,170 input tokens; without them, 2,890.
+  - A chat call now costs about $0.0013 on 3.5 Flash-Lite.
+  - Implicit caching hits only on exact repeats, so moving per-question facts out of the system instruction would save nothing; not done.
+- 3.1 Flash-Lite also passes 85/85 at about $0.0009 a call. It stays off: the eval checks rules, not how helpful the prose is, and Google retires 3.1 in May 2027. Switching needs only `GEMINI_MODEL` in Vercel.
+- Explicit caching (tools plus fixed rules, about 6,000 tokens) costs about $4 a month in storage and pays off above roughly 90 tool calls a day; revisit at that volume.
 
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
 - [ ] D1: suite 86 to 100+ scenarios (medical, swaps, open questions).
