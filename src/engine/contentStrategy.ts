@@ -1077,6 +1077,23 @@ const PLAIN_TERM_RULES = CONTROLLED_VOCABULARY.plainTerms.map((t) => ({
 }));
 
 /**
+ * Charts, graphs and tables come only from the app's own components, chosen by coachVisualsFor
+ * (coachAnswers.ts) and drawn with the Progress cards. Model text never draws one: no markdown
+ * tables, code blocks, diagram syntax, bar or sparkline characters, or "here's a chart" claims.
+ */
+export function drawsVisualInText(text: string): boolean {
+  if (/```|~~~/.test(text)) return true;
+  if (/^\s*\|?\s*:?-{3,}:?\s*\|/m.test(text)) return true;
+  if (text.split('\n').filter((l) => (l.match(/\|/g) || []).length >= 2).length >= 2) return true;
+  if (/[▁▂▃▄▅▆▇█░▒▓■□▪▫▬]{2,}/.test(text)) return true;
+  if (/(?:^|\s)(?:[#=*+|]{5,}|-{5,}>?)(?=\s|$)/m.test(text)) return true;
+  if (/\b(?:mermaid|graph\s+(?:TD|LR|TB|RL)|flowchart\s+(?:TD|LR)|xychart|<svg|<canvas|<table)\b/i.test(text)) return true;
+  return /\b(?:here(?:'s| is)\s+(?:a|an|your)\s+(?:quick\s+|simple\s+)?(?:chart|graph|plot|table|diagram)|i(?:'ve|'ll| have| will)?\s+(?:drawn|draw|plotted|plot|sketched|sketch|made|make|created|create|generated|generate)\s+(?:you\s+)?(?:a|an|this)\s+(?:quick\s+|simple\s+)?(?:chart|graph|plot|table|diagram))\b/i.test(
+    text.replace(/[’']/g, "'")
+  );
+}
+
+/**
  * Erika Hall's "Read Aloud" QA Gate:
  * Rejects any dynamic string or error message that sounds like a raw database error,
  * internal engineering jargon, or pushy cheerleading rather than a grounded strength coach.
@@ -1090,6 +1107,9 @@ export function runReadAloudQaGate(text: string): ReadAloudQaResult {
     if (rule.pattern.test(text)) {
       violations.push(rule.reason);
     }
+  }
+  if (drawsVisualInText(text || '')) {
+    violations.push('Drew a chart, graph or table in text (the app shows its own charts beside the answer)');
   }
   const lower = (text || '').toLowerCase();
   for (const rule of PLAIN_TERM_RULES) {
