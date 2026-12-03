@@ -12071,6 +12071,49 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       );
     }
 
+    // 2b. The Body screen's summary cards: Measurements and Muscle groups in words.
+    {
+      const len = (cm: number) => `${Math.round(cm * 10) / 10} cm`;
+      const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+      const site = (id: string, a: number, b: number) => ({ id, points: [{ date: day(40), value: a }, { date: day(2), value: b }] });
+      const base = { symmetry: [], timeline: 'ALL' as const, formatLength: len };
+      const bulkLean = compMod.buildMeasurementsSummary({ ...base, goalPhase: 'Lean Bulk', charts: [site('chest', 98, 101), site('waist', 82, 82.3)] });
+      const bulkFat = compMod.buildMeasurementsSummary({ ...base, goalPhase: 'Lean Bulk', charts: [site('bicep-right', 36, 37.2), site('waist', 82, 84)] });
+      const cutGood = compMod.buildMeasurementsSummary({ ...base, goalPhase: 'Cut / Recomp', charts: [site('waist', 86, 83), site('chest', 100, 100.2)] });
+      const steady = compMod.buildMeasurementsSummary({
+        ...base,
+        goalPhase: 'Maingain',
+        charts: [site('bicep-left', 36, 36.3), site('bicep-right', 37.6, 37.8)],
+        symmetry: [{ id: 'bicep', status: 'mild_asymmetry', dominantSide: 'right', diffCm: 1.5 }],
+      });
+      const first = compMod.buildMeasurementsSummary({ ...base, goalPhase: 'Lean Bulk', charts: [{ id: 'hips', points: [{ date: day(3), value: 100 }] }] });
+      const none = compMod.buildMeasurementsSummary({ ...base, goalPhase: 'Lean Bulk', charts: [] });
+      const { buildMuscleGroupsSummary } = await import('../../services/muscleProgress');
+      const { runReadAloudQaGate } = await import('../contentStrategy');
+      const muscle = (key: string, label: string, sets: number, planned: number, lift: [number, number]) => ({
+        key, label, weeklySets: sets, planWeek: { planned, week: 2 }, setsByWeek: [], strengthIndex: [], exercises: [],
+        strengthLifts: [{ exerciseId: key, name: key, points: [{ date: day(20), value: lift[0] }, { date: day(2), value: lift[1] }] }],
+        summary: '',
+      });
+      const muscles = buildMuscleGroupsSummary([
+        muscle('Chest', 'Chest', 2, 8, [100, 106]),
+        muscle('Calves', 'Calves', 0, 6, [80, 76]),
+        muscle('Back', 'Back', 8, 8, [120, 120]),
+      ]);
+      const lines = [bulkLean, bulkFat, cutGood, steady, first, none, muscles];
+      assert(
+        /chest is up 3 cm/.test(bulkLean) && /lean gain Build Muscle/.test(bulkLean) &&
+          /part of the gain is fat/.test(bulkFat) &&
+          /waist is down 3 cm/.test(cutGood) && /fat loss Lose Fat/.test(cutGood) &&
+          /within 1 cm/.test(steady) && /right arm is 1\.5 cm bigger than your left/.test(steady) &&
+          /starting point: 1 site/.test(first) && /^No measurements yet/.test(none) &&
+          /1 of 3 muscles has had its planned sets for week 2; your (?:calves and chest|chest and calves) have the most to go/.test(muscles) &&
+          /rising in your chest, and slipping in your calves/.test(muscles) &&
+          lines.every((l) => l.split('\n').length === 2 && runReadAloudQaGate(l).passed && !/\b(check|compare|monitor|weigh)\b/i.test(l)),
+        `Body summary cards: Measurements says what changed and what it means for the goal (else left/right balance); Muscle groups says this week's sets and where strength is moving (${lines.join(' | ')})`
+      );
+    }
+
     // 3. AI insight grounding & unit checks
     const validDraft = `Lean mass climbed +2.4 kg to 66.4 kg while body fat dropped 2 points (18%). Training continues driving clean recomposition toward Build Muscle.`;
     const hallucinatedNumber = `Lean mass climbed +9.9 kg while body fat fell 2 points (18%). Keeping intensity high sustains progress.`;

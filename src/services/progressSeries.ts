@@ -130,6 +130,19 @@ export function getTimelineMeta(timeline: ChartTimeline): ChartTimelineOption {
   return CHART_TIMELINES.find((t) => t.id === timeline) ?? CHART_TIMELINES[3];
 }
 
+/** A timeline as a phrase for summaries: "Nothing logged in the last 30 days." */
+export function timelineWindowLabel(timeline: ChartTimeline): string {
+  return timeline === '1W'
+    ? 'last 7 days'
+    : timeline === '1M'
+    ? 'last 30 days'
+    : timeline === '3M'
+    ? 'last 3 months'
+    : timeline === '1Y'
+    ? 'last year'
+    : 'whole history';
+}
+
 /** Local YYYY-MM-DD cutoff (inclusive) for a timeline ending on `today`. */
 export function timelineCutoffDate(timeline: ChartTimeline, today = localDateString()): string {
   const meta = getTimelineMeta(timeline);

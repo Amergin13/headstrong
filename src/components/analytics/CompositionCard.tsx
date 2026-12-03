@@ -23,7 +23,8 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 /** Height of each row's line: enough to read its shape beside the figure. */
 const ROW_CHART_HEIGHT = 56;
 
-function useCompositionSummaryText(summary: CompositionInsightSummary): string {
+/** The composition summary: the checked model text when it is ready, else the data-based lines. */
+export function useCompositionSummaryText(summary: CompositionInsightSummary): string {
   const key = summary.facts.join('|');
   const [written, setWritten] = useState<string | null>(() => getCachedCompositionInsight(summary));
 

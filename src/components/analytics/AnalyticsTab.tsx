@@ -14,7 +14,7 @@ import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta } from
 import { LogModalMode, MeasurementEntry, WeightLogModal } from './WeightLogModal';
 import { ProgressChartCard } from './ProgressChartCard';
 import { MuscleProgressCard } from './MuscleProgressCard';
-import { buildMuscleProgress } from '../../services/muscleProgress';
+import { buildMuscleGroupsSummary, buildMuscleProgress } from '../../services/muscleProgress';
 import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import {
   averageRecentSteps,
@@ -49,7 +49,8 @@ import { formatShortDate, parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
-import { CompositionCard } from './CompositionCard';
+import { CompositionCard, useCompositionSummaryText } from './CompositionCard';
+import { buildCompositionOverview, buildMeasurementsSummary } from '../../services/compositionOverview';
 import { GoalDetailScreen } from './GoalDetailScreen';
 import { GoalSettingsScreen } from './GoalSettingsScreen';
 import { ProgressWidgetsScreen } from './ProgressWidgetsScreen';
@@ -272,6 +273,34 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         .map(({ c }) => c),
     [compositionCharts, compositionView]
   );
+
+  // The Body screen's summary card: what the charts or cards below show, in words (one per segment).
+  const compositionDetailOverview = useMemo(
+    () =>
+      buildCompositionOverview({
+        biometrics,
+        goalPhase: profile.goalPhase,
+        timeline: detailTimeline,
+        formatWeight: (kg) => units.format(kg),
+        formatPreciseWeight: (kg) => units.formatPrecise(kg),
+        formatLength: fmt.length,
+        workouts,
+      }),
+    [biometrics, profile.goalPhase, detailTimeline, units, fmt, workouts]
+  );
+  const compositionDetailSummary = useCompositionSummaryText(compositionDetailOverview.summary);
+  const measurementsSummary = useMemo(
+    () =>
+      buildMeasurementsSummary({
+        charts: compositionCharts.filter((c) => c.category === 'tape'),
+        symmetry: bodyComposition.bilateralSymmetry,
+        goalPhase: profile.goalPhase,
+        timeline: detailTimeline,
+        formatLength: fmt.length,
+      }),
+    [compositionCharts, bodyComposition, profile.goalPhase, detailTimeline, fmt]
+  );
+  const muscleGroupsSummary = useMemo(() => buildMuscleGroupsSummary(muscleProgress), [muscleProgress]);
 
   // The overview: goals, personal bests, totals, and the lean weight and measurement views.
   const goalRings = useMemo(() => buildGoalRings(knowledgeGraph.goals, (kg) => units.format(kg)), [knowledgeGraph, units]);
@@ -839,9 +868,46 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   </button>
                 ))}
               </div>
+              {/* The time scope sits above everything it changes, the summary card included. */}
+              {detail !== 'muscles' && primaryCharts.length > 0 && (
+                <TimelineToggle
+                  value={detailTimeline}
+                  onChange={setDetailTimeline}
+                  ariaLabel={isWeight ? 'Body weight charts timeline' : 'Body measurements charts timeline'}
+                />
+              )}
+
+              {/* Summary card (action card: header, two-line summary, then the one action): what the
+                  charts or cards below show, in words, so the athlete never has to read them to find out. */}
+              <section className="wk-card" aria-label={`${BODY_SEGMENTS.find((v) => v.detail === detail)?.label ?? 'Body'} summary`}>
+                <div className="wk-card-header">
+                  <h2 className="wk-title">{BODY_SEGMENTS.find((v) => v.detail === detail)?.label}</h2>
+                </div>
+                <CoachSummaryText
+                  text={detail === 'muscles' ? muscleGroupsSummary : isWeight ? compositionDetailSummary : measurementsSummary}
+                  splitBy="lines"
+                  swapKey={`${detail}:${detailTimeline}`}
+                />
+                {detail !== 'muscles' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      if (isWeight) openLogWeight();
+                      else openLogMeasurements();
+                    }}
+                    className="wk-button gap-2 w-full mt-4 active:scale-[0.98] transition-transform"
+                    style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+                  >
+                    {isWeight ? <Scale className="w-4 h-4 stroke-[2]" /> : <Ruler className="w-4 h-4 stroke-[2]" />}
+                    <span>{isWeight ? 'Log weight' : 'Log measurements'}</span>
+                  </button>
+                )}
+              </section>
+
               {detail === 'muscles' ? (
                 /* Muscle groups: each muscle's hard sets (plan weeks), strength, size and what it means. */
-                muscleProgress.length > 0 ? (
+                muscleProgress.length > 0 &&
                   muscleProgress.map((m) => (
                     <MuscleProgressCard
                       key={m.key}
@@ -851,56 +917,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       formatWeight={(kg) => units.formatPrecise(kg)}
                     />
                   ))
-                ) : (
-                  <div className="wk-card">
-                    <p className="wk-body max-w-prose">No workout finished yet, so no muscle group has sets, strength or size to show.</p>
-                  </div>
-                )
               ) : (
               <>
-              {/* Focused actions at the top matching the active screen */}
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    if (isWeight) openLogWeight();
-                    else openLogMeasurements();
-                  }}
-                  className="wk-button gap-2 active:scale-[0.98] transition-transform"
-                  style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-                >
-                  {isWeight ? <Scale className="w-4 h-4 stroke-[2]" /> : <Ruler className="w-4 h-4 stroke-[2]" />}
-                  <span>{isWeight ? 'Log weight' : 'Log measurements'}</span>
-                </button>
-              </div>
-
-              {isWeight && bodyComposition.populatedScaleCount > 0 && (
-                <div className="wk-card space-y-3">
-                  <div className="wk-card-header">
-                  <h2 className="wk-title">Composition</h2>
-                  </div>
-                  <p className="wk-body text-[color:var(--wk-body)] max-w-prose">{bodyComposition.recompositionSummary}</p>
-                  <p className="wk-caption max-w-prose">
-                    Smart scales can be {units.format(2, false)}–{units.format(5)} out on lean mass (Siedler et al., 2023). Weigh in at the same time each morning and read lean mass as a trend, alongside your average weight and waist.
-                  </p>
-                  {visibleCompositionCharts.some((c) => c.id !== 'bodyweight' && c.points.length > 0) && (
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-1">
-                      {visibleCompositionCharts
-                        .filter((c) => c.id !== 'bodyweight' && c.points.length > 0)
-                        .map((c) => (
-                          <div key={c.id} className="min-w-0">
-                            <dt className="wk-caption">{c.title}</dt>
-                            <dd className="wk-subhead tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
-                              {c.format(c.points[c.points.length - 1].value)}
-                            </dd>
-                          </div>
-                        ))}
-                    </dl>
-                  )}
-                </div>
-              )}
-
               {!isWeight && measuredSymmetryPairs.length > 0 && (
                 <div className="wk-card space-y-3">
                   <div className="wk-card-header">
@@ -929,11 +947,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
               {primaryCharts.length > 0 && (
                 <>
-                  <TimelineToggle
-                    value={detailTimeline}
-                    onChange={setDetailTimeline}
-                    ariaLabel={isWeight ? 'Body weight charts timeline' : 'Body measurements charts timeline'}
-                  />
                   {primaryCharts.map((chart) => (
                     <ProgressChartCard
                       key={chart.id}

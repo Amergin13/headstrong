@@ -72,3 +72,8 @@ export function formatSentenceCase(text: string): string {
     .map((segment) => sentenceCaseClause(segment))
     .join(': ');
 }
+
+/** Joins words for a sentence: "a", "a and b", "a, b and c". */
+export function listAnd(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}

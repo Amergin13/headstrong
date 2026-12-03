@@ -493,12 +493,12 @@ Body fat and lean mass from a consumer scale only count as a trend over 12+ week
 
 ### composition-change
 
-The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss.
+The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.
 
 | Value | Now |
 |---|---|
 | Weight steady band (kg) | 0.5 |
-| Waist steady band (cm) | 1 |
+| Tape steady band, any site (cm) | 1 |
 | Smoothing (days) | 7 |
 
 - **Evidence:** Treise estimate (needs expert review)
