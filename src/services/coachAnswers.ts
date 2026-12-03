@@ -8,6 +8,7 @@
  * - weekly sets and targets: the knowledge graph's muscle profiles (exercise cards, Progress)
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
+import { listAnd } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
@@ -632,7 +633,6 @@ export function buildWhoopCoachingSummary(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const friendly = (m: string) => (MUSCLE_FRIENDLY_NAMES[m as keyof typeof MUSCLE_FRIENDLY_NAMES] ?? m).toLowerCase();
-const listAnd = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const daysAgoText = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
 function completedByTime(workouts: WorkoutSession[]): WorkoutSession[] {

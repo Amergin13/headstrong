@@ -24,6 +24,7 @@ import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
 import { BiometricLog, ExerciseDefinition, MuscleGroup, WorkoutSession, WorkoutSet } from '../engine/types';
 import { localDateString } from '../utils/date';
+import { listAnd } from '../utils/typography';
 import {
   ChartTimeline,
   getTimelineMeta,
@@ -427,4 +428,75 @@ export function filterMuscleProgressByTimeline(
     strengthLifts,
     summary: buildMuscleSummary(progress.weeklySets, progress.target, progress.planWeek, strengthLifts, measurement, formatLength),
   };
+}
+
+/** Muscle names that take "is"/"has" ("your chest has"); the rest are plural ("your calves have"). */
+const SINGULAR_MUSCLES = new Set(['Chest', 'Back', 'Core']);
+
+/** Whole-percent change in a muscle's main lift (the same lift and rounding as its card), if it has a trend. */
+export function mainLiftChangePct(m: MuscleProgress): number | undefined {
+  const main = m.strengthLifts.find((l) => l.points.length >= 2);
+  if (!main) return undefined;
+  const first = main.points[0].value;
+  const last = main.points[main.points.length - 1].value;
+  return first > 0 ? Math.round((last / first - 1) * 100) : undefined;
+}
+
+/**
+ * Two lines that say what the muscle group cards below show, so the athlete doesn't have to read
+ * each one: line 1 is this week's sets across muscles (plan week, else the usual range), line 2
+ * which muscles are getting stronger or slipping, from each muscle's main lift. Facts only.
+ */
+export function buildMuscleGroupsSummary(muscles: MuscleProgress[]): string {
+  if (!muscles.length) return 'No workout finished yet.\nEach muscle shows its weekly hard sets, strength and size from your first workout.';
+  const name = (m: MuscleProgress) => m.label.toLowerCase();
+  const verb = (list: MuscleProgress[], singular: string, plural: string) =>
+    list.length === 1 && SINGULAR_MUSCLES.has(list[0].key) ? singular : plural;
+
+  let line1: string;
+  const onPlan = muscles.filter((m) => m.planWeek && m.planWeek.planned > 0);
+  const tracked = muscles.filter((m) => m.target);
+  if (onPlan.length) {
+    const week = onPlan[0].planWeek!.week;
+    const left = onPlan
+      .filter((m) => m.weeklySets < m.planWeek!.planned)
+      .sort((a, b) => b.planWeek!.planned - b.weeklySets - (a.planWeek!.planned - a.weeklySets));
+    if (!left.length) line1 = `Every muscle has had its planned sets for week ${week}.`;
+    else {
+      const most = left.slice(0, 2);
+      const reached = onPlan.length - left.length;
+      line1 = `${reached} of ${onPlan.length} muscles ${reached === 1 ? 'has had its' : 'have had their'} planned sets for week ${week}; your ${listAnd(most.map(name))} ${verb(most, 'has', 'have')} the most to go.`;
+    }
+  } else if (tracked.length) {
+    const below = tracked
+      .filter((m) => m.weeklySets < m.target![0])
+      .sort((a, b) => b.target![0] - b.weeklySets - (a.target![0] - a.weeklySets));
+    const inRange = tracked.filter((m) => m.weeklySets >= m.target![0] && m.weeklySets <= m.target![1]);
+    if (!below.length) line1 = `Every muscle is at or above its usual weekly sets.`;
+    else {
+      const most = below.slice(0, 2);
+      line1 = `${inRange.length} of ${tracked.length} muscles ${inRange.length === 1 ? 'is in its' : 'are in their'} usual weekly range; your ${listAnd(most.map(name))} ${verb(most, 'is', 'are')} furthest below.`;
+    }
+  } else {
+    const top = [...muscles].sort((a, b) => b.weeklySets - a.weeklySets).filter((m) => m.weeklySets > 0).slice(0, 3);
+    line1 = top.length
+      ? `Your ${listAnd(top.map(name))} got the most hard sets this week.`
+      : 'No hard sets logged this week.';
+  }
+
+  const withTrend = muscles.map((m) => ({ m, pct: mainLiftChangePct(m) })).filter((x): x is { m: MuscleProgress; pct: number } => x.pct !== undefined);
+  const rising = withTrend.filter((x) => x.pct > 0).sort((a, b) => b.pct - a.pct).map((x) => x.m);
+  const slipping = withTrend.filter((x) => x.pct < 0).sort((a, b) => a.pct - b.pct).map((x) => x.m);
+  let line2: string;
+  if (!withTrend.length) line2 = 'Your first sessions set each muscle\'s starting strength.';
+  else if (rising.length && slipping.length)
+    line2 = `Strength is rising in your ${listAnd(rising.slice(0, 3).map(name))}, and slipping in your ${listAnd(slipping.slice(0, 2).map(name))}.`;
+  else if (rising.length)
+    line2 = rising.length === withTrend.length && rising.length > 3
+      ? 'Strength is rising in every muscle you have trained more than once.'
+      : `Strength is rising in your ${listAnd(rising.slice(0, 3).map(name))}${withTrend.length > rising.length ? ', and holding in the rest' : ''}.`;
+  else if (slipping.length)
+    line2 = `Strength is slipping in your ${listAnd(slipping.slice(0, 3).map(name))}${withTrend.length > slipping.length ? ', and holding in the rest' : ''}.`;
+  else line2 = 'Strength is holding steady in every muscle with a trend.';
+  return `${line1}\n${line2}`;
 }

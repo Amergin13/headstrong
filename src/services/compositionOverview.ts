@@ -15,12 +15,13 @@
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../engine/types';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { listAnd } from '../utils/typography';
 import { daysBetweenLocalDates, formatShortDate, localDateString } from '../utils/date';
 import { calculateEmaSeries } from '../engine/ema';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
 import { markPromptRejected, mismatchedWeightUnit, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { promptOnDeviceModel } from './onDeviceModel';
-import { ChartTimeline, GOAL_RATE, timelineCutoffDate } from './progressSeries';
+import { ChartTimeline, GOAL_RATE, timelineCutoffDate, timelineWindowLabel } from './progressSeries';
 import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
@@ -145,7 +146,7 @@ function signedPctPoints(delta: number): string {
   return `${delta > 0 ? '+' : '-'}${abs}`;
 }
 
-/** Smaller waist changes than this are within tape-measure error. */
+/** Smaller tape changes than this (the waist or any other site) are within tape-measure error. */
 export const WAIST_CHANGE_CM = 1;
 /** Smaller changes in the 7-day average weight than this are day-to-day water and food, not a trend. */
 export const WEIGHT_STEADY_KG = 0.5;
@@ -310,16 +311,7 @@ export function buildCompositionOverview(input: {
   const since = rows.map((r) => r.points[0]?.date).filter(Boolean).sort()[0];
 
   const goalLabel = GOAL_DISPLAY_NAME[goalPhase] ?? 'Build Muscle';
-  const windowLabel =
-    timeline === '1W'
-      ? 'last 7 days'
-      : timeline === '1M'
-      ? 'last 30 days'
-      : timeline === '3M'
-      ? 'last 3 months'
-      : timeline === '1Y'
-      ? 'last year'
-      : 'whole history';
+  const windowLabel = timelineWindowLabel(timeline);
 
   const facts: string[] = [
     `Goal: ${goalLabel}.`,
@@ -689,4 +681,115 @@ export async function generateCompositionInsight(
     return coalesceAiGeneration(rejectKey, run, (text) => cacheCompositionInsight(summary, text));
   }
   return run();
+}
+
+
+// Measurements overview (the Body screen's Measurements segment)
+// ---------------------------------------------------------------------------------------------
+
+/** Tape sites by what they mostly show: muscle (bigger is growth) or fat (bigger is fat). */
+const MUSCLE_TAPE_SITES = new Set(['neck', 'shoulders', 'chest', 'bicep-left', 'bicep-right', 'thigh-left', 'thigh-right', 'calf-left', 'calf-right']);
+const FAT_TAPE_SITES = new Set(['waist', 'hips']);
+const TAPE_SITE_NAME: Record<string, string> = {
+  neck: 'neck',
+  shoulders: 'shoulders',
+  chest: 'chest',
+  waist: 'waist',
+  hips: 'hips',
+  'bicep-left': 'left arm',
+  'bicep-right': 'right arm',
+  'thigh-left': 'left thigh',
+  'thigh-right': 'right thigh',
+  'calf-left': 'left calf',
+  'calf-right': 'right calf',
+};
+const PLURAL_SITES = new Set(['shoulders', 'hips']);
+const PAIR_NAME: Record<string, string> = { bicep: 'arm', thigh: 'thigh', calf: 'calf' };
+
+/**
+ * Two lines that say what the tape measurements below show, so the athlete doesn't have to read each
+ * chart: line 1 is what changed (changes under WAIST_CHANGE_CM are tape error), line 2 what it means
+ * for the goal, or the left/right balance when nothing has moved. Facts only; no homework.
+ */
+export function buildMeasurementsSummary(input: {
+  /** Tape charts (progressSeries ids), all time. */
+  charts: { id: string; points: { date: string; value: number }[] }[];
+  /** Left/right pairs from the body composition graph. */
+  symmetry: { id: string; status: string; dominantSide?: string; diffCm?: number }[];
+  goalPhase: GoalPhase;
+  timeline: ChartTimeline;
+  formatLength: (cm: number) => string;
+  today?: string;
+}): string {
+  const cutoff = timelineCutoffDate(input.timeline, input.today);
+  const sites = input.charts
+    .filter((c) => TAPE_SITE_NAME[c.id] && c.points.length > 0)
+    .map((c) => ({ id: c.id, all: c.points, points: c.points.filter((p) => p.date >= cutoff) }));
+  if (!sites.length) return 'No measurements yet.\nEach site you measure shows here with its change, and left and right side by side.';
+  const inWindow = sites.filter((s) => s.points.length > 0);
+  if (!inWindow.length) {
+    const last = sites.flatMap((s) => s.all).reduce((a, p) => (p.date > a ? p.date : a), '');
+    return `Nothing measured in the ${timelineWindowLabel(input.timeline)}.\nYour last measurement was on ${formatShortDate(last, 'auto')}.`;
+  }
+  const since = inWindow.map((s) => s.points[0].date).reduce((a, d) => (d < a ? d : a));
+  const changes = inWindow
+    .filter((s) => s.points.length >= 2)
+    .map((s) => ({ id: s.id, change: Math.round((s.points[s.points.length - 1].value - s.points[0].value) * 10) / 10 }));
+  const moved = changes.filter((c) => Math.abs(c.change) >= WAIST_CHANGE_CM).sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+
+  let line1: string;
+  if (moved.length) {
+    const phrases = moved.slice(0, 3).map((c, i) => {
+      const name = TAPE_SITE_NAME[c.id];
+      const verb = i === 0 ? (PLURAL_SITES.has(c.id) ? ' are' : ' is') : '';
+      return `your ${name}${verb} ${c.change > 0 ? 'up' : 'down'} ${input.formatLength(Math.abs(c.change))}`;
+    });
+    const text = listAnd(phrases);
+    line1 = `${text.charAt(0).toUpperCase()}${text.slice(1)} since ${formatShortDate(since, 'auto')}.`;
+  } else if (changes.length) {
+    line1 = `Every site is within ${input.formatLength(WAIST_CHANGE_CM)} of ${formatShortDate(since, 'auto')}, inside the tape's error.`;
+  } else {
+    line1 = `Your starting point: ${inWindow.length} ${inWindow.length === 1 ? 'site' : 'sites'} measured, from ${formatShortDate(since, 'auto')}.`;
+  }
+
+  const grew = moved.some((c) => MUSCLE_TAPE_SITES.has(c.id) && c.change > 0);
+  const muscleDown = moved.some((c) => MUSCLE_TAPE_SITES.has(c.id) && c.change < 0);
+  const fatUp = moved.some((c) => FAT_TAPE_SITES.has(c.id) && c.change > 0);
+  const fatDown = moved.some((c) => FAT_TAPE_SITES.has(c.id) && c.change < 0);
+  const goal = GOAL_DISPLAY_NAME[input.goalPhase] ?? 'your goal';
+  let line2: string | undefined;
+  if (input.goalPhase === 'Lean Bulk') {
+    if (grew && fatUp) line2 = 'Your waist or hips are growing too, so part of the gain is fat.';
+    else if (grew && fatDown) line2 = 'Bigger muscles with a smaller waist is muscle gained as fat comes off.';
+    else if (grew) line2 = `Bigger muscles with a steady waist is the lean gain ${goal} is after.`;
+    else if (fatUp) line2 = 'Your waist is growing while your muscles hold, which points to fat rather than muscle.';
+    else if (muscleDown) line2 = `Smaller muscle measurements work against ${goal}.`;
+  } else if (input.goalPhase === 'Cut / Recomp') {
+    if (fatDown && muscleDown) line2 = 'Your muscles are shrinking too, which suggests the deficit is steep.';
+    else if (fatDown) line2 = `A smaller waist with your muscles holding is the fat loss ${goal} is after.`;
+    else if (fatUp) line2 = `A growing waist works against ${goal}.`;
+    else if (grew) line2 = 'Your muscles are growing while you cut, which is muscle gained.';
+  } else {
+    if (fatUp) line2 = `A growing waist works against ${goal}.`;
+    else if (grew) line2 = `Muscle growing with ${fatDown ? 'a smaller' : 'a steady'} waist is what ${goal} is after.`;
+    else if (fatDown) line2 = 'A smaller waist with your muscles holding is fat coming off.';
+  }
+  if (!line2) {
+    const uneven = input.symmetry
+      .filter((p) => (p.status === 'mild_asymmetry' || p.status === 'notable_asymmetry') && p.diffCm !== undefined)
+      .sort((a, b) => Math.abs(b.diffCm!) - Math.abs(a.diffCm!))[0];
+    const balanced = input.symmetry.filter((p) => p.status === 'balanced');
+    if (uneven) {
+      const part = PAIR_NAME[uneven.id] ?? uneven.id;
+      const big = uneven.dominantSide === 'left' ? 'left' : 'right';
+      line2 = `Your ${big} ${part} is ${input.formatLength(Math.abs(uneven.diffCm!))} bigger than your ${big === 'left' ? 'right' : 'left'}.`;
+    } else if (balanced.length) {
+      line2 = `Your left and right ${listAnd(balanced.map((p) => `${PAIR_NAME[p.id] ?? p.id}s`))} are evenly matched.`;
+    } else if (moved.length || changes.length) {
+      line2 = 'Muscle sites growing with a steady waist would mean lean gain.';
+    } else {
+      line2 = 'Each site below shows its change from this reading on.';
+    }
+  }
+  return `${line1}\n${line2}`;
 }

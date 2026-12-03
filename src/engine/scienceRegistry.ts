@@ -493,8 +493,8 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'composition-change',
     area: 'Body composition',
-    rule: 'The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss.',
-    values: { 'Weight steady band (kg)': WEIGHT_STEADY_KG, 'Waist steady band (cm)': WAIST_CHANGE_CM, 'Smoothing (days)': COMPOSITION_SMOOTHING_DAYS },
+    rule: 'The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.',
+    values: { 'Weight steady band (kg)': WEIGHT_STEADY_KG, 'Tape steady band, any site (cm)': WAIST_CHANGE_CM, 'Smoothing (days)': COMPOSITION_SMOOTHING_DAYS },
     code: ['src/services/compositionOverview.ts#WEIGHT_STEADY_KG'],
     evidence: 'product_estimate',
     sources: ['Ross et al. (2020), waist circumference as a vital sign (IAS/ICCR consensus)', 'Siedler et al. (2023), consumer BIA accuracy'],
