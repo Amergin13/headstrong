@@ -28,16 +28,20 @@
  * compares them before and after a workout.
  */
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
-import { calculateE1RM } from '../engine/e1rm';
+import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
+import { calculateEmaSeries } from '../engine/ema';
+import { PlanOverview, TrainingPlan, buildPlanRoadmap, describePlanWeek, planMainLiftIds } from '../engine/muscleBuildingProgram';
+import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { BiometricLog, CustomGoal, ExerciseSession, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
-import { localDateString, parseLocalDate } from '../utils/date';
+import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { formatWeight } from '../utils/units';
+import { formatPreciseWeight, formatWeight } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
 import { weightPace } from './progressSeries';
+import { WEIGHT_STEADY_KG } from './compositionOverview';
 import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
 import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
@@ -123,6 +127,8 @@ export interface BodySign {
   /** null = not measured yet. */
   met: boolean | null;
   detail: string;
+  /** The sign in a few words, for a one-line row ("11 of 24 lifts up", "+0.5 kg a week, on pace"). */
+  short: string;
 }
 
 /**
@@ -552,6 +558,12 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
         : building
         ? `${trend.improved} of ${plural(trend.repeated, 'repeated lift')} stronger than when first logged (at least half is the sign).`
         : `${trend.heldOrImproved} of ${plural(trend.repeated, 'repeated lift')} held or stronger than when first logged (at least 4 in 5 is the sign).`,
+    short:
+      trend.repeated === 0
+        ? 'Repeat a lift to start'
+        : building
+        ? `${trend.improved} of ${trend.repeated} lifts up`
+        : `${trend.heldOrImproved} of ${trend.repeated} lifts held`,
   };
 
   // 2. Bodyweight at the pace that suits the goal.
@@ -565,8 +577,15 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
         ? 'Needs a week of weigh-ins.'
         : 'Log your weight to measure this.'
       : `7-day average ${pace.direction === 'steady' ? 'steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week`}: ${
-          pace.pace === 'on' ? 'on pace for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
+          pace.pace === 'on' ? 'on pace for' : pace.wrongWay ? 'the wrong way for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
         } ${pace.goalLabel}.`,
+    short: !pace
+      ? hasWeighIn
+        ? 'Needs a week of weigh-ins'
+        : 'Not logged yet'
+      : `${pace.direction === 'steady' ? 'Steady' : `${pace.perWeekKg > 0 ? '+' : '−'}${formatPreciseWeight(Math.abs(pace.perWeekKg), input.profile.weightUnit || 'kg')} a week`}, ${
+          pace.pace === 'on' ? 'on pace' : pace.wrongWay ? 'the wrong way' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
+        }`,
   };
 
   // 3. Tier-1 Size sign: optional waist circumference (and muscle tape sites when logged).
@@ -603,6 +622,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
         : 'Waist steady',
       met,
       detail: `By tape since your first reading: ${parts}.`,
+      short: `${parts.charAt(0).toUpperCase()}${parts.slice(1)}`,
     };
   } else {
     evidence = 'none';
@@ -613,6 +633,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       detail: building
         ? 'Optional: tape your waist (and arm, chest or thigh) every couple of weeks to check the gain is muscle.'
         : 'Optional: tape your waist every couple of weeks to check the loss is fat.',
+      short: 'Not measured',
     };
   }
   // Without a measured tape sign, Tier-1 rests on 7-day EMA bodyweight + anchor-lift E1RM.
@@ -899,4 +920,184 @@ export function describeGoalStanding(goal: AthleteGoal, formatWeight: (kg: numbe
     return m.metric === 'weight' ? `${formatWeight(m.best)} of ${formatWeight(m.target)}` : `${m.best} of ${m.target} reps`;
   }
   return m.signsMeasured > 0 ? `${m.signsMet} of ${m.signsMeasured} measured signs showing` : 'Nothing measured yet';
+}
+
+// ---------------------------------------------------------------------------------------------
+// The plan as the road to the chosen goal (the Program page's verdict card and the coach)
+// ---------------------------------------------------------------------------------------------
+
+export type PlanGoalVerdict = 'on_track' | 'partly' | 'off_track' | 'too_early';
+
+export const PLAN_GOAL_VERDICT_LABEL: Record<PlanGoalVerdict, string> = {
+  on_track: 'On track',
+  partly: 'Partly on track',
+  off_track: 'Not on track yet',
+  too_early: 'Too early to tell',
+};
+
+/** One of the chosen goal's signs as the plan reads it. 'later' is a sign this phase isn't meant to move. */
+export interface PlanGoalSign {
+  id: BodySign['id'];
+  label: 'Strength' | 'Weight' | 'Size';
+  state: 'met' | 'not_met' | 'later' | 'not_measured';
+  text: string;
+  /** For 'later': the week the plan expects it to show. */
+  dueWeek?: number;
+}
+
+export interface PlanGoalStory {
+  goalName: string;
+  verdict: PlanGoalVerdict;
+  verdictLabel: string;
+  /** Line 1: what has changed since the plan began. Line 2: how the plan gets the athlete there from here. */
+  lines: [string, string];
+  signs: PlanGoalSign[];
+  /** The same story as plain facts, for the coach. */
+  facts: string[];
+}
+
+/** A main lift whose estimated max moves less than this since the plan began is holding steady. */
+export const PLAN_LIFT_STEADY_KG = 1;
+
+const GOAL_DOING: Record<GoalPhase, string> = {
+  'Lean Bulk': 'building muscle',
+  'Cut / Recomp': 'losing fat',
+  Maingain: 'staying lean',
+};
+
+/** "Barbell Back Squat" → "Back squat": the lift as people say it. */
+const liftName = (name: string): string => {
+  const plain = name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/^Barbell\s+/i, '').trim();
+  return `${plain.charAt(0).toUpperCase()}${plain.slice(1).toLowerCase()}`;
+};
+
+/**
+ * Is the plan getting the athlete to their chosen goal? Judged on the chosen goal's own signs
+ * (strength, weight pace, size), except that a strength sign is not held against the plan before the
+ * phase where strength is meant to show (STRENGTH_SHOWS_IN): fatigue hides it while sets climb.
+ * Line 1 states what changed since this run of the plan began (7-day average weight, main lifts'
+ * estimated max); line 2 ties that to the phase the athlete is in and what comes next.
+ */
+export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPlan; overview: PlanOverview }): PlanGoalStory {
+  const { plan, overview, profile, workouts, biometrics } = input;
+  const phase: GoalPhase = profile.goalPhase || 'Lean Bulk';
+  // Calculated changes to 0.1 (never rounded to plate sizes).
+  const fmtKg = (kg: number) => formatPreciseWeight(kg, profile.weightUnit || 'kg');
+  const goal = chosenGoal(input);
+  const body = goal.measure as BodyMeasure;
+
+  const nowPhase = describePlanWeek(plan, overview.activeWeek, overview.calibrating).blockPhase;
+  const strengthPhase = plan.followsBlock ? plan.phases.find((p) => p.blockPhase === STRENGTH_SHOWS_IN) : undefined;
+  const strengthWeek = strengthPhase?.weeks[0];
+  const beforeStrength =
+    strengthWeek !== undefined && overview.activeWeek < strengthWeek && (nowPhase === 'accumulation' || nowPhase === 'calibration');
+
+  const LABEL: Record<BodySign['id'], PlanGoalSign['label']> = { strength: 'Strength', weight: 'Weight', size: 'Size' };
+  const signs: PlanGoalSign[] = body.signs.map((s) => {
+    const later = s.id === 'strength' && s.met === false && beforeStrength;
+    return {
+      id: s.id,
+      label: LABEL[s.id],
+      state: later ? 'later' : s.met === null ? 'not_measured' : s.met ? 'met' : 'not_met',
+      text: s.short,
+      dueWeek: later ? strengthWeek : undefined,
+    };
+  });
+  const judged = signs.filter((s) => s.state === 'met' || s.state === 'not_met');
+  const met = judged.filter((s) => s.state === 'met').length;
+  const verdict: PlanGoalVerdict =
+    judged.length === 0 ? 'too_early' : met === judged.length ? 'on_track' : met === 0 ? 'off_track' : 'partly';
+
+  // Line 1: since this run of the plan began.
+  const planSessions = overview.workouts.filter((w) => w.session && !w.isActive).map((w) => w.session as WorkoutSession);
+  const startDate = planSessions.map((w) => w.date).sort()[0];
+  const parts: string[] = [];
+  let liftsMove: 'up' | 'down' | 'mixed' | 'steady' | undefined;
+  if (startDate) {
+    // Weight: the one current pace (weightPace), the figure the goal check and Body use.
+    const pace = weightPace(biometrics, phase);
+    if (pace) {
+      const how = pace.pace === 'on' ? 'the pace that suits' : pace.wrongWay ? 'the wrong way for' : `${pace.pace} than suits`;
+      parts.push(
+        pace.direction === 'steady'
+          ? `Your weight is holding steady, ${how} ${GOAL_DOING[phase]}.`
+          : `Your weight is ${pace.direction === 'gaining' ? 'rising' : 'falling'} about ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week, ${how} ${GOAL_DOING[phase]}.`
+      );
+    }
+
+    const bw = input.bodyweightKg || 80;
+    const mainIds = planMainLiftIds(plan);
+    const done = workouts.filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
+    const lifts: { name: string; change: number }[] = [];
+    for (const id of mainIds) {
+      const pts = done
+        .map((w) => {
+          const ex = w.exercises.find((e) => e.exerciseId === id);
+          return ex ? { date: w.date, name: ex.name, e1rm: bestSessionE1rmKg(ex, bw) } : undefined;
+        })
+        .filter((p): p is { date: string; name: string; e1rm: number } => Boolean(p && p.e1rm > 0));
+      const inPlan = pts.filter((p) => p.date >= startDate);
+      const before = pts.filter((p) => p.date < startDate).pop();
+      const from = before ?? (inPlan.length >= 2 ? inPlan[0] : undefined);
+      const to = inPlan[inPlan.length - 1];
+      if (from && to && to !== from) lifts.push({ name: liftName(to.name), change: round1(to.e1rm - from.e1rm) });
+    }
+    const allUp = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => b.change - a.change);
+    const allDown = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => a.change - b.change);
+    liftsMove = allUp.length && allDown.length ? 'mixed' : allUp.length ? 'up' : allDown.length ? 'down' : lifts.length ? 'steady' : undefined;
+    const said = [
+      ...allUp.slice(0, allDown.length ? 1 : 2).map((l) => `${l.name.toLowerCase()} is up ${fmtKg(l.change)}`),
+      ...allDown.slice(0, 1).map((l) => `${l.name.toLowerCase()} is down ${fmtKg(-l.change)}`),
+    ];
+    if (said.length) parts.push(`Since the plan began, ${said.join(' and ')}.`);
+    else if (lifts.length) parts.push('Your main lifts have held steady since the plan began.');
+  }
+  const line1 = parts.length
+    ? parts.join(' ')
+    : startDate
+    ? 'Nothing to compare yet: a week of weigh-ins and a second session of your main lifts fill this in.'
+    : 'Your first workout sets the starting point this plan builds from.';
+
+  // Line 2: how the plan gets there from here.
+  const roadmap = buildPlanRoadmap(plan, overview, phase);
+  const nextStep = roadmap.find((s) => s.status === 'upcoming');
+  const deloadWeek = plan.phases.find((p) => p.blockPhase === 'realisation')?.weeks[0];
+  let line2: string;
+  if (nowPhase === 'calibration') {
+    line2 = 'This week finds your starting weights; from week 2 the plan builds on them.';
+  } else if (nowPhase === 'accumulation' && strengthWeek !== undefined) {
+    line2 =
+      phase === 'Cut / Recomp'
+        ? `Holding your lifts is the aim while you lose fat. Week ${strengthWeek} goes heavier to keep your strength.`
+        : liftsMove === 'up'
+        ? `Your lifts are rising even as sets climb. Week ${strengthWeek} goes heavier to push them further.`
+        : liftsMove === 'mixed'
+        ? `A dip while sets climb is normal. Strength should show in week ${strengthWeek}, when the weights go up.`
+        : `Flat lifts are normal while sets climb. Strength should show in week ${strengthWeek}, when the weights go up.`;
+  } else if (nowPhase === 'intensification') {
+    line2 = `This is where strength should show: heavier weights for fewer reps.${
+      deloadWeek ? ` Week ${deloadWeek} is lighter, so it comes through.` : ''
+    }`;
+  } else if (nowPhase === 'realisation') {
+    line2 = "This lighter week clears fatigue, so it's the fairest read of your strength. The next run starts from the weights you end on.";
+  } else if (nextStep) {
+    line2 = `Next: ${nextStep.job.toLowerCase()}, from week ${nextStep.weeks[0]}.`;
+  } else {
+    line2 = 'This is the last phase of the plan. The next run starts from the weights you end on.';
+  }
+
+  const goalName = GOAL_DISPLAY_NAME[phase];
+  return {
+    goalName,
+    verdict,
+    verdictLabel: PLAN_GOAL_VERDICT_LABEL[verdict],
+    lines: [line1, line2],
+    signs,
+    facts: [
+      `${goalName} on this plan: ${PLAN_GOAL_VERDICT_LABEL[verdict].toLowerCase()}.`,
+      line1,
+      line2,
+      ...signs.map((s) => `${s.label}: ${s.text}${s.state === 'later' ? ` (expected from week ${s.dueWeek})` : ''}.`),
+    ],
+  };
 }

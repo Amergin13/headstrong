@@ -99,6 +99,7 @@ import {
   answerExerciseBiomechanics,
   answerExerciseHistory,
   answerGoalsStatus,
+  answerPlanGoal,
   answerLastSessionTonnage,
   answerPlanPosition,
   answerProgramOverrides,
@@ -2687,6 +2688,11 @@ async function processAssistantMessageCore(
     )
   ) {
     answerText = answerAthleteMemories(profile);
+  } else if (
+    !isExplicitActionIntent &&
+    /\b(is (?:my|the|this) (?:plan|program|programme|training) working|is it working|am i on track|on track (?:for|with) my goal|(?:my|the) roadmap|is (?:my|the) (?:plan|program) getting me)\b/i.test(lowerMsg)
+  ) {
+    answerText = answerPlanGoal(profile, workouts, biometrics, input.activities ?? [], hasMeasuredBw ? bodyweightEmaKg : undefined);
   } else if (
     !isExplicitActionIntent &&
     /\b(what (?:are|is) my goals?|show (?:me )?my goals?|my active goals?|how are my goals)\b/i.test(lowerMsg)

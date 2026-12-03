@@ -543,8 +543,16 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/periodization.ts'],
     additiveRule: 'Week-by-week sets, reps in reserve, rep-range shifts and load rules come only from BLOCK_WEEKS (blockSetCount, blockRir, blockRepRange, blockHoldsLoad); phase names and descriptions from BLOCK_PHASE_LABEL / BLOCK_PHASE_DESCRIPTION (industry terms: calibration, accumulation, intensification, realisation); calibration from isCalibrationWeek; timing changes from assessBlockTiming. Screens describe a plan week only through describePlanWeek. Never write a week table or phase name in a plan, screen or prompt.',
-    ownedSymbols: ['BLOCK_WEEKS', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
+    ownedSymbols: ['BLOCK_WEEKS', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'BLOCK_PHASE_GOAL_VALUE', 'STRENGTH_SHOWS_IN', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
     retiredSymbols: ['getRecommendedSetsForWeek', 'MESO_WEEK_PHASE_NAMES', 'GOAL_PHASE3_SUMMARY'],
+  },
+  {
+    id: 'canon-plan-goal-story',
+    domain: 'Program Page: Is the Plan Getting the Athlete to Their Goal (Verdict, Roadmap, Main Lifts)',
+    kind: 'engine',
+    canonicalFiles: ['src/services/athleteGoals.ts', 'src/engine/muscleBuildingProgram.ts'],
+    additiveRule: 'The Program verdict and its two lines come only from buildPlanGoalStory (the chosen goal\'s signs, weightPace, main-lift estimated max since the plan began); the phases as jobs for the goal only from buildPlanRoadmap with BLOCK_PHASE_GOAL_VALUE; main lifts only from planMainLiftIds. The Program page, the coach opening, answerPlanGoal and the coach context all read these; never word a verdict or a phase job anywhere else.',
+    ownedSymbols: ['buildPlanGoalStory', 'PLAN_GOAL_VERDICT_LABEL', 'buildPlanRoadmap', 'planMainLiftIds'],
   },
   {
     id: 'canon-science-register',

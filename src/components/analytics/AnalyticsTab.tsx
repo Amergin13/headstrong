@@ -105,6 +105,9 @@ interface AnalyticsTabProps {
   /** Changes when the "Log Weight" shortcut is used; opens the weigh-in form. */
   openLogWeightRequest?: number;
   onLogWeightRequestHandled?: () => void;
+  /** Bumped to open waist logging (from the Program page's goal card). */
+  openLogWaistRequest?: number;
+  onLogWaistRequestHandled?: () => void;
   /** Opens a specific Progress sub-view or goal detail (e.g. from Treise action cards). */
   openDetailRequest?: { detail?: string; goalId?: string; nonce: number } | null;
   onDetailRequestHandled?: () => void;
@@ -164,6 +167,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   onSaveMeasurements,
   openLogWeightRequest = 0,
   onLogWeightRequestHandled,
+  openLogWaistRequest = 0,
+  onLogWaistRequestHandled,
   openDetailRequest = null,
   onDetailRequestHandled,
   readinessState = 'Normal',
@@ -446,6 +451,13 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     setLogModalSite(site);
     setShowLogModal(true);
   };
+
+  useEffect(() => {
+    if (openLogWaistRequest > 0) {
+      openLogMeasurements('waist');
+      onLogWaistRequestHandled?.();
+    }
+  }, [openLogWaistRequest]);
 
   const measuredSymmetryPairs = bodyComposition.bilateralSymmetry.filter(
     (p) => p.status !== 'insufficient_data'

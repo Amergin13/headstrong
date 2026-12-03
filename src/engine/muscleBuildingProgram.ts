@@ -1,6 +1,7 @@
 import {
   BlockPhase,
   ExerciseSession,
+  GoalPhase,
   IntensityProtocol,
   PlanId,
   WarmupProtocol,
@@ -10,7 +11,7 @@ import {
 import { localDateString } from '../utils/date';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
-import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
+import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
 
 export const WARMUP_PROTOCOL: WarmupProtocol = {
   description:
@@ -1240,6 +1241,59 @@ export function buildPlanWeeks(plan: TrainingPlan, overview: PlanOverview): Plan
       doneCount,
       total: workouts.length,
       workouts,
+    };
+  });
+}
+
+/** Main lifts: the first exercise of each lifting workout in an ordinary week (block timing, the Program verdict). */
+export function planMainLiftIds(plan: TrainingPlan): string[] {
+  const weeks = [...new Set(plan.templates.map((t) => t.week))].sort((a, b) => a - b);
+  const ordinary = weeks.includes(2) ? 2 : weeks[0];
+  return [
+    ...new Set(plan.templates.filter((t) => t.week === ordinary && !isActiveSlot(t)).map((t) => t.exercises[0]?.exerciseId).filter(Boolean)),
+  ] as string[];
+}
+
+/** One phase of the plan on the Program roadmap: the job it does for the goal, then what it is. */
+export interface PlanRoadmapStep {
+  phaseNumber: number;
+  blockPhase?: BlockPhase;
+  /** The phase's own name ("Accumulation"), shown small under the job. */
+  name: string;
+  /** What the phase does for the goal ("Grow muscle"). */
+  job: string;
+  /** What the athlete does in it and why, in one line. */
+  line: string;
+  weeks: [number, number];
+  /** "Weeks 1–4" or "Week 5". */
+  span: string;
+  status: 'done' | 'current' | 'upcoming';
+  /** Upcoming phases: "Starts next week", "Starts in 3 weeks". */
+  startsIn?: string;
+}
+
+/**
+ * The plan as a road to the athlete's goal: each phase with the job it does for that goal
+ * (BLOCK_PHASE_GOAL_VALUE), its weeks and where the athlete is. Plans off the shared block use
+ * their own phase names and summaries.
+ */
+export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goalPhase: GoalPhase = 'Lean Bulk'): PlanRoadmapStep[] {
+  const week = overview.activeWeek;
+  return plan.phases.map((phase) => {
+    const [first, last] = phase.weeks;
+    const status: PlanRoadmapStep['status'] = week > last ? 'done' : week >= first ? 'current' : 'upcoming';
+    const value = plan.followsBlock && phase.blockPhase ? BLOCK_PHASE_GOAL_VALUE[phase.blockPhase][goalPhase] : undefined;
+    const away = first - week;
+    return {
+      phaseNumber: phase.phaseNumber,
+      blockPhase: phase.blockPhase,
+      name: plan.followsBlock && phase.blockPhase ? BLOCK_PHASE_LABEL[phase.blockPhase] : phase.name,
+      job: value?.job ?? phase.shortName,
+      line: value?.line ?? phase.planSummary,
+      weeks: phase.weeks,
+      span: first === last ? `Week ${first}` : `Weeks ${first}–${last}`,
+      status,
+      startsIn: status !== 'upcoming' ? undefined : away === 1 ? 'Starts next week' : `Starts in ${away} weeks`,
     };
   });
 }

@@ -12,7 +12,7 @@ import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engin
 import { calculateE1RM, isTimedExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
-import { buildPlanOverview, describePlanShape, describePlanWeek, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanRoadmap, describePlanShape, describePlanWeek, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { activePlanWeekVolume } from './storage';
 import { HYPERTROPHY_VOLUME_LANDMARKS } from '../engine/hypertrophyVolume';
 import { computeTrainingStreak, getWorkoutCompletedAt } from '../engine/recovery';
@@ -35,7 +35,7 @@ import {
 import { localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatWeight } from '../utils/units';
-import { buildAthleteGoals } from './athleteGoals';
+import { buildAthleteGoals, buildPlanGoalStory } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
 import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, isTimedSet, setWeightKg, isStrengthSet } from '../engine/sets';
@@ -129,6 +129,10 @@ export interface OouxProgram {
   week_rule?: string;
   /** This plan week's hard sets per muscle, logged of planned ("Chest 3/9"). */
   week_muscle_sets?: string[];
+  /** Is the plan getting the athlete to their goal (buildPlanGoalStory): verdict and what comes next. No body figures. */
+  goal_verdict?: string;
+  /** Each phase as the job it does for the goal ("Weeks 1–4 Accumulation: grow muscle (now)"). */
+  roadmap?: string[];
 }
 
 export interface OouxGoal {
@@ -295,6 +299,8 @@ export const OOUX_OBJECT_SCHEMAS = {
       phase_purpose: { type: 'string' },
       week_rule: { type: 'string' },
       week_muscle_sets: { type: 'array', items: { type: 'string' } },
+      goal_verdict: { type: 'string' },
+      roadmap: { type: 'array', items: { type: 'string' } },
     },
   },
   Workout: {
@@ -603,6 +609,17 @@ export function buildContextEnvelope(input: {
       ...(weekInfo.purpose ? { phase_purpose: weekInfo.purpose } : {}),
       ...(weekInfo.rule ? { week_rule: weekInfo.rule } : {}),
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
+      ...(plan.followsBlock
+        ? (() => {
+            const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg: bodyweightEmaKg, plan, overview });
+            return {
+              goal_verdict: `${story.verdictLabel}. ${story.lines[1]}`,
+              roadmap: buildPlanRoadmap(plan, overview, profile.goalPhase).map(
+                (s) => `${s.span} ${s.name}: ${s.job.toLowerCase()}${s.status === 'current' ? ' (now)' : s.status === 'done' ? ' (done)' : ''}`
+              ),
+            };
+          })()
+        : {}),
     };
   };
   const planOverrides = (profile.programOverrides ?? []).filter((o) => o.planId === plan.id);
@@ -1078,6 +1095,9 @@ export function serializeContextEnvelopeForPrompt(
         !isFloorScoped && ws.program.week_muscle_sets?.length ? ` Sets per muscle this plan week, logged/planned: ${ws.program.week_muscle_sets.join(', ')}.` : ''
       }`
     );
+    if (!isFloorScoped && ws.program.roadmap?.length) {
+      lines.push(`Roadmap: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}`);
+    }
   }
   if (overlayLine) {
     lines.push(`${overlayLine}${swappedSlots ? ` Swapped slots: ${swappedSlots}.` : ''}`);

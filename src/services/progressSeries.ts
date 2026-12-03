@@ -552,6 +552,8 @@ export interface WeightPace {
   direction: 'gaining' | 'losing' | 'steady';
   /** Against the pace that suits the athlete's goal. */
   pace: 'on' | 'faster' | 'slower';
+  /** Moving against the goal (gaining while losing fat, losing while building muscle). */
+  wrongWay: boolean;
   goalLabel: string;
 }
 
@@ -574,7 +576,14 @@ export function weightPace(biometrics: BiometricLog[], goalPhase: GoalPhase | un
     perWeekKg,
     perWeekPct,
     direction: Math.abs(perWeekKg) < 0.05 ? 'steady' : perWeekKg > 0 ? 'gaining' : 'losing',
-    pace: perWeekPct >= goal.min && perWeekPct <= goal.max ? 'on' : perWeekPct > goal.max ? 'faster' : 'slower',
+    // Faster means further the goal's way: above the range when gaining, below it when losing.
+    pace:
+      perWeekPct >= goal.min && perWeekPct <= goal.max
+        ? 'on'
+        : (goal.min >= 0 ? perWeekPct > goal.max : goal.max <= 0 ? perWeekPct < goal.min : Math.abs(perWeekPct) > goal.max)
+        ? 'faster'
+        : 'slower',
+    wrongWay: Math.abs(perWeekKg) >= 0.05 && ((goal.min > 0 && perWeekKg < 0) || (goal.max < 0 && perWeekKg > 0)),
     goalLabel: goal.label,
   };
 }

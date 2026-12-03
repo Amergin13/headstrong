@@ -46,6 +46,46 @@ export const BLOCK_PHASE_PURPOSE: Record<BlockPhase, string> = {
   realisation: 'a deload',
 };
 
+/**
+ * What each phase does for the athlete's goal, for the Program roadmap and the coach: a few words
+ * (the job, led with on screen above the phase name) and one line on what the athlete does and why.
+ * Matches GOAL_BLOCK_RULES (no extra volume when losing fat, never near failure when staying lean).
+ */
+export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job: string; line: string }>> = {
+  calibration: {
+    'Lean Bulk': { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
+    'Cut / Recomp': { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
+    Maingain: { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
+  },
+  accumulation: {
+    'Lean Bulk': {
+      job: 'Grow muscle',
+      line: 'Sets and effort climb each week to drive growth. Fatigue builds too, so lifts can feel flat.',
+    },
+    'Cut / Recomp': {
+      job: 'Keep your muscle',
+      line: 'Hard sets with no extra volume, so your muscle stays while you lose fat and you can still recover.',
+    },
+    Maingain: {
+      job: 'Build steady volume',
+      line: 'Sets and effort rise week by week, never closer than about 2 reps from failure.',
+    },
+  },
+  intensification: {
+    'Lean Bulk': { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets.' },
+    'Cut / Recomp': { job: 'Hold your strength', line: 'Heavier weights for about 2 fewer reps keep your strength up while you eat less.' },
+    Maingain: { job: 'Turn volume into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets.' },
+  },
+  realisation: {
+    'Lean Bulk': { job: 'Let your strength show', line: 'About half the sets at easy effort, so fatigue clears and your new strength comes through.' },
+    'Cut / Recomp': { job: 'Recover and see where you stand', line: 'About half the sets at easy effort, so fatigue clears and your strength shows.' },
+    Maingain: { job: 'Let your strength show', line: 'About half the sets at easy effort, so fatigue clears and your strength comes through.' },
+  },
+};
+
+/** The phase whose flat lifts are expected (fatigue masks strength while volume climbs). */
+export const STRENGTH_SHOWS_IN: BlockPhase = 'intensification';
+
 export interface BlockWeekRule {
   week: number;
   phase: BlockPhase;
