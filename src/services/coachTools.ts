@@ -72,7 +72,9 @@ import {
 } from '../engine/types';
 import { ensureWarmupSetsOnExercise, isFirstCompoundForPillar } from '../engine/warmup';
 import { localDateOffset, localDateString } from '../utils/date';
-import { formatSentenceCase } from '../utils/typography';
+import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
+import type { CoachTurnSubject } from './coachPersonalization';
+import { liftName } from './athleteGoals';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatPreciseWeight, formatWeight, snapLoadKg, unitToKg } from '../utils/units';
 import { parseEnvironmentConstraintText } from './environmentOverlayParser';
@@ -90,7 +92,7 @@ import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
 import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
-import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
+import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';
@@ -823,6 +825,8 @@ export interface CoachToolExecutionContext {
   readinessState: ReadinessState;
   place?: CoachPlace;
   supabaseSyncFn?: SupabaseSyncHook;
+  /** Kit taken or missing in this conversation; swaps never pick an exercise that needs it. */
+  unavailableKit?: SessionKit[];
 }
 
 export interface CoachToolOutcome {
@@ -1368,6 +1372,9 @@ function findBestReplacementExercise(
   }
 
   const existingIds = new Set(todayWorkout.exercises.map((e) => e.exerciseId));
+  const takenKitIds = (context.unavailableKit ?? []).length
+    ? catalog.filter((d) => context.unavailableKit!.some((k) => exerciseUsesKit(d, k))).map((d) => d.id)
+    : [];
   // The same ranking and fallbacks as ExerciseSwapModal and program safety swaps.
   return pickSafeReplacement({
     current: currentEx,
@@ -1382,7 +1389,7 @@ function findBestReplacementExercise(
     readinessState: context.readinessState,
     goalPhase: context.profile.goalPhase,
     unit: context.profile.weightUnit || 'kg',
-    avoidExerciseIds: [...existingIds, ...avoidedIds],
+    avoidExerciseIds: [...existingIds, ...avoidedIds, ...takenKitIds],
   });
 }
 
@@ -1444,17 +1451,40 @@ export async function executeSwapExercise(
   const finalReplacement = swapped.replacement;
   const updatedWorkout: WorkoutSession = swapped.workout;
 
-  const reasonSuffix = rawArgs.reason ? ` (${rawArgs.reason})` : '';
+  // The reply says why; the receipt card says what changed and the new targets.
+  const unit = context.profile.weightUnit || 'kg';
+  const working = finalReplacement.sets.filter((st) => isWorkingSet(st));
+  const firstSet = working[0];
+  const reps = finalReplacement.minReps === finalReplacement.maxReps ? `${finalReplacement.minReps}` : `${finalReplacement.minReps}–${finalReplacement.maxReps}`;
+  const load =
+    firstSet && firstSet.targetWeightKg > 0
+      ? ` at ${formatWeight(firstSet.targetWeightKg, unit)}${usesTwoDumbbells(finalReplacement) ? ' each' : ''}`
+      : finalReplacement.equipment === 'bodyweight'
+      ? ' at bodyweight'
+      : '';
+  const prescription = working.length ? `${working.length} × ${reps}${load}` : undefined;
+  const oldDef = exerciseCatalog.find((d) => d.id === targetEx.exerciseId);
+  const muscle = (MUSCLE_FRIENDLY_NAMES[replacement.primaryMuscle] ?? replacement.primaryMuscle).toLowerCase();
+  const takenKit = (context.unavailableKit ?? []).find((k) => exerciseUsesKit({ ...targetEx, requiredHomeEquipment: oldDef?.requiredHomeEquipment }, k));
+  const KIT_SAID: Record<SessionKit, string> = {
+    incline_bench: 'the incline bench',
+    bench: 'a bench',
+    rack: 'a rack',
+    barbell: 'a barbell',
+    dumbbell: 'dumbbells',
+    cable: 'the cables',
+    machine: 'that machine',
+  };
+  const fit = [
+    oldDef?.primaryMuscle === replacement.primaryMuscle ? `trains the same muscles (${muscle})` : `trains your ${muscle}`,
+    ...(takenKit ? [`doesn't need ${KIT_SAID[takenKit]}`] : []),
+  ].join(' and ');
   const swapWhy = buildSwapWhyThisWorksForExercise({
     exercise: finalReplacement,
     exerciseCatalog,
-    unit: context.profile.weightUnit || 'kg',
+    unit,
   });
-  const whyClause = swapWhy
-    ? `\n\n**Why this works:** ${swapWhy.tier1} ${swapWhy.whyBullets[0] ?? ''}`.trimEnd()
-    : replacement.whyItWorks
-    ? `\n\n**Why this works:** ${replacement.whyItWorks}`
-    : '';
+  const weightLine = swapWhy ? ` ${swapWhy.tier1}` : '';
   return commitMutationTransaction({
     context,
     toolName: 'swap_exercise',
@@ -1463,13 +1493,13 @@ export async function executeSwapExercise(
     stateDiff: {
       object_type: 'Workout',
       object_id: activeWorkout.id,
-      label: 'Exercise Swapped',
+      label: 'Swapped for today',
       previous_state: { display: targetEx.name, exercise_id: targetEx.exerciseId },
-      new_state: { display: replacement.name, exercise_id: replacement.id },
+      new_state: { display: replacement.name, exercise_id: replacement.id, ...(prescription ? { detail: prescription } : {}) },
     },
-    summaryText: `Swapped **${targetEx.name}** → **${replacement.name}** in **${activeWorkout.name}**${reasonSuffix}.${whyClause}`,
+    summaryText: `Swapped in **${replacement.name}** for ${targetEx.name}: it ${fit}.${weightLine}`,
     navigateTarget: 'train',
-    navigateLabel: 'View Workout',
+    navigateLabel: 'View workout',
   });
 }
 
@@ -4171,7 +4201,7 @@ export async function executeLogWorkoutSet(
     : repsLeft !== undefined && repsRight !== undefined
       ? `L ${repsLeft} / R ${repsRight} reps`
       : `${nextReps} reps`;
-  const rirLabel = `${nextRir} RIR`;
+  const rirLabel = `${nextRir} ${nextRir === 1 ? 'rep' : 'reps'} in the tank`;
   const workingNum = workingPos + 1;
 
   return commitMutationTransaction({
@@ -4192,7 +4222,7 @@ export async function executeLogWorkoutSet(
         display: `${targetEx.name} Set ${workingNum}: ${loadLabel} × ${perfLabel} @ ${rirLabel}`,
       },
     },
-    summaryText: `Logged **Set ${workingNum}** on **${targetEx.name}**: **${loadLabel} × ${perfLabel}** @ ${rirLabel}${unilateral && repsLeft !== undefined && repsRight !== undefined && repsLeft !== repsRight ? ` (tracking the weaker side at ${nextReps} reps for balanced progression)` : ''}.`,
+    summaryText: `Logged set ${workingNum} on **${targetEx.name}**: **${loadLabel} × ${perfLabel}** with ${rirLabel}${unilateral && repsLeft !== undefined && repsRight !== undefined && repsLeft !== repsRight ? ` (tracking the weaker side at ${nextReps} reps for balanced progression)` : ''}.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });
@@ -4665,10 +4695,10 @@ export async function executeUpdateAthleteProfile(
           summaryText:
             rawArgs.display_setting === 'showScaleCard'
               ? desired
-                ? 'The smart scale card is already on Log weight. Open it and tap Pair scale.'
+                ? 'The smart scale card is already on Log weight, where you can pair your scale.'
                 : 'The smart scale card is already hidden.'
               : desired
-              ? 'The smart tape card is already on Log measurements. Open it and tap Pair tape.'
+              ? 'The smart tape card is already on Log measurements, where you can pair your tape.'
               : 'The smart tape card is already hidden.',
         };
       }
@@ -4678,10 +4708,10 @@ export async function executeUpdateAthleteProfile(
       deviceCardSummary =
         rawArgs.display_setting === 'showScaleCard'
           ? desired
-            ? 'The smart scale card is back on **Log weight**. Open it and tap **Pair scale** to connect your Renpho scale.'
+            ? 'The smart scale card is back on **Log weight**, where you can pair your Renpho scale.'
             : 'Hid the smart scale card on **Log weight**.'
           : desired
-          ? 'The smart tape card is back on **Log measurements**. Open it and tap **Pair tape** to connect your Renpho tape.'
+          ? 'The smart tape card is back on **Log measurements**, where you can pair your Renpho tape.'
           : 'Hid the smart tape card on **Log measurements**.';
     } else {
       navTarget = 'train';
@@ -4928,6 +4958,13 @@ export function enforceMutationTruthfulness(
   return replyText;
 }
 
+/** Names in a chip as people write them ("Swap incline dumbbell press for…"), whatever built it. */
+const CHIP_NAME_RE = /\b(?:[A-Z][a-z]+(?:-[A-Z]?[a-z]+)?\s+){1,5}[A-Z][a-z]+(?:-[A-Z]?[a-z]+)?\b(?!\s+—)/g;
+function chipCase(text: string): string {
+  const names = text.match(CHIP_NAME_RE) ?? [];
+  return sentenceCaseNamesInProse(text, names);
+}
+
 function dedupeAgainstUserMessage(
   chips: CoachSuggestedAction[],
   lastUserMessage?: string,
@@ -4942,10 +4979,99 @@ function dedupeAgainstUserMessage(
     if (normUser && normPrompt === normUser) continue;
     if (seen.has(normPrompt)) continue;
     seen.add(normPrompt);
-    filtered.push(chip);
+    filtered.push({ ...chip, label: chipCase(chip.label), prompt: chip.fill ? chip.prompt : chipCase(chip.prompt) });
     if (filtered.length >= maxCount) break;
   }
   return filtered;
+}
+
+/** Lifts people compare with each other, for "What about bench?" after a question about squat. */
+const COMPARABLE_LIFTS = ['squat', 'bench', 'deadlift', 'overhead press'];
+
+/**
+ * The next steps a reply's subject leads to, in the athlete's own words: after "Is my plan working?",
+ * why a lift is down, what this phase is for and how weight is moving; after a lift's trend, how
+ * heavy it is today and the same question for another lift. Empty for a general reply.
+ */
+function chipsForSubject(
+  subject: CoachTurnSubject,
+  ctx: {
+    todayExercises: ContextEnvelope['working_state']['today_workout']['exercises'];
+    logHookFor: (name?: string) => CoachSuggestedAction | null;
+    threadConstraints: string[];
+  }
+): CoachSuggestedAction[] {
+  const whatsToday: CoachSuggestedAction = { label: "What's today?", prompt: 'What am I lifting today?' };
+  const planWorking: CoachSuggestedAction = { label: 'Is my plan working?', prompt: 'Is my plan working?' };
+  const shortOnTime = ctx.threadConstraints.some((c) => /minutes|short on time/i.test(c));
+  const shorter: CoachSuggestedAction[] = shortOnTime ? [] : [{ label: 'Make it shorter', prompt: 'I only have 30 minutes today' }];
+  const lighter: CoachSuggestedAction = { label: 'Lift lighter today', prompt: LOW_RECOVERY_COACH_PROMPT };
+  const inToday = (name: string) => ctx.todayExercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
+  switch (subject.kind) {
+    case 'plan_goal':
+      return [
+        subject.liftDown
+          ? { label: `Why is ${subject.liftDown} down?`, prompt: `Why is my ${subject.liftDown} going down?` }
+          : { label: 'Am I getting stronger?', prompt: 'Am I getting stronger?' },
+        { label: "What's this phase for?", prompt: 'What phase am I in?' },
+        { label: 'How is my weight moving?', prompt: 'How is my weight changing?' },
+      ];
+    case 'plan_position':
+      return [planWorking, whatsToday, { label: 'Weekly sets', prompt: 'Am I doing enough sets this week?' }];
+    case 'tired':
+      return [lighter, { label: 'Take a rest day', prompt: 'Take a rest day today' }, ...shorter];
+    case 'readiness':
+      return [lighter, ...shorter, whatsToday];
+    case 'weekly_sets':
+      return [{ label: 'Rebalance my program', prompt: 'Rebalance my program for any imbalances' }, planWorking, whatsToday];
+    case 'body':
+      return [planWorking, { label: 'Am I losing fat?', prompt: 'Am I losing fat?' }, { label: "Log today's weight", prompt: 'Log weight ', fill: true }];
+    case 'streak':
+      return [whatsToday, planWorking];
+    case 'strength_levels':
+      return [{ label: 'My weakest lift', prompt: "What's my weakest lift?" }, planWorking];
+    case 'workout_today': {
+      const first = ctx.todayExercises.find((e) => e.completed_sets < e.total_sets) ?? ctx.todayExercises[0];
+      const hook = ctx.logHookFor(first?.name);
+      return [...(hook ? [hook] : []), ...shorter, ...(first ? [{ label: `Swap ${liftName(first.name).toLowerCase()}`, prompt: `Swap ${first.name} for something else` }] : [])];
+    }
+    case 'swap_done': {
+      const hook = ctx.logHookFor(subject.to);
+      return [
+        { label: 'Keep it for the whole plan', prompt: `Swap ${subject.from} for ${subject.to} across my whole program` },
+        ...(hook ? [hook] : []),
+        { label: 'Why that one?', prompt: `Why ${subject.to} today?` },
+      ];
+    }
+    case 'lift': {
+      const spoken = liftName(subject.name).toLowerCase();
+      const other = COMPARABLE_LIFTS.find((l) => !spoken.includes(l) && !(l === 'overhead press' && /\bpress\b/.test(spoken)));
+      const today = inToday(subject.name);
+      if (subject.intent === 'trend') {
+        return [
+          today
+            ? { label: 'How heavy today?', prompt: `How heavy should ${subject.name} be today?` }
+            : { label: 'My estimated max', prompt: `What's my estimated max on ${subject.name}?` },
+          ...(other ? [{ label: `What about ${other}?`, prompt: `What about ${other}?` }] : []),
+          planWorking,
+        ];
+      }
+      if (subject.intent === 'history') {
+        return [{ label: 'How is it trending?', prompt: `How is my ${spoken} trending?` }, whatsToday];
+      }
+      if (subject.intent === 'today') {
+        const hook = today ? ctx.logHookFor(subject.name) : null;
+        return [
+          ...(hook ? [hook] : []),
+          { label: 'Swap it', prompt: `Swap ${subject.name} for something else` },
+          { label: 'How is it trending?', prompt: `How is my ${spoken} trending?` },
+        ];
+      }
+      return [];
+    }
+    default:
+      return [];
+  }
 }
 
 export function buildSuggestedActions(params: {
@@ -4958,6 +5084,10 @@ export function buildSuggestedActions(params: {
   lastUserMessage?: string;
   answerText?: string;
   isSafetyResponse?: boolean;
+  /** What the reply was about; its next steps come from it before any keyword guess. */
+  subject?: CoachTurnSubject;
+  /** Temporary limits said in this conversation ("only 30 minutes", "bench is taken"). */
+  threadConstraints?: string[];
 }): CoachSuggestedAction[] {
   if (params.custom && params.custom.length > 0) {
     return dedupeAgainstUserMessage(params.custom, params.lastUserMessage);
@@ -4974,19 +5104,16 @@ export function buildSuggestedActions(params: {
 
   const buildLogSetHookFor = (ex: (typeof todayExercises)[number] | undefined): CoachSuggestedAction | null => {
     if (!ex || ex.is_timed || ex.completed_sets >= ex.total_sets) return null;
-    const shortName = ex.name.split(' ').slice(0, 2).join(' ');
-    const wtDisplay =
-      ex.target_weight_kg > 0
-        ? formatWeight(ex.target_weight_kg, unit)
-        : 'bodyweight';
+    // Said the way the athlete would say it: "Log 26 kg × 8 with 2 in the tank on Incline dumbbell press".
+    const what = ex.target_weight_kg > 0 ? `${formatWeight(ex.target_weight_kg, unit)} × ${ex.target_reps}` : `${ex.target_reps} reps`;
+    const tank = typeof ex.target_rir === 'number' ? ` with ${ex.target_rir} in the tank` : '';
     return {
-      label: `Log Set ${ex.completed_sets + 1} (${shortName})`,
-      prompt:
-        ex.target_weight_kg > 0
-          ? `Log ${wtDisplay} x ${ex.target_reps} @ ${ex.target_rir} RIR on ${ex.name}`
-          : `Log ${ex.target_reps} reps @ ${ex.target_rir} RIR on ${ex.name}`,
+      label: `Log ${what}`,
+      prompt: `Log ${what}${tank} on ${ex.name}`,
     };
   };
+  const logHookFor = (name?: string) =>
+    buildLogSetHookFor(name ? todayExercises.find((e) => e.name.toLowerCase() === name.toLowerCase()) : undefined);
 
   if (isSafetyResponse) {
     return dedupeAgainstUserMessage(
@@ -5019,7 +5146,7 @@ export function buildSuggestedActions(params: {
   if (mutationStatus === 'error') {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
       ],
       lastUserMessage
@@ -5029,7 +5156,7 @@ export function buildSuggestedActions(params: {
   if ((toolName === 'modify_program' || toolName === 'rebalance_program') && mutationStatus === 'success') {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Review updated workout', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'List my program edits', prompt: 'What custom changes are on my program?' },
         { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
       ],
@@ -5040,7 +5167,7 @@ export function buildSuggestedActions(params: {
   if (toolName === 'reset_program' && mutationStatus === 'success') {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Preview today’s workout', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'Check starting effort', prompt: 'How hard should I push today?' },
         { label: 'How the schedule works', prompt: 'How does the weekly schedule work?' },
       ],
@@ -5049,24 +5176,9 @@ export function buildSuggestedActions(params: {
   }
 
   if (toolName === 'swap_exercise' && mutationStatus === 'success') {
-    const swappedInEx = lastSwap
-      ? todayExercises.find((e) => e.name.toLowerCase() === lastSwap.to.toLowerCase())
-      : nextActiveEx;
-    const logSwappedHook = buildLogSetHookFor(swappedInEx);
+    const subject: CoachTurnSubject = lastSwap ? { kind: 'swap_done', from: lastSwap.from, to: lastSwap.to } : { kind: 'workout_today' };
     return dedupeAgainstUserMessage(
-      [
-        ...(lastSwap
-          ? [
-              {
-                label: 'Apply to whole program',
-                prompt: `Swap ${lastSwap.from} for ${lastSwap.to} across my whole program`,
-              },
-            ]
-          : []),
-        ...(logSwappedHook ? [logSwappedHook] : []),
-        { label: 'Review updated workout', prompt: 'What am I lifting today?' },
-        { label: 'Check weekly volume', prompt: 'Am I doing enough sets this week?' },
-      ],
+      chipsForSubject(subject, { todayExercises, logHookFor, threadConstraints: params.threadConstraints ?? [] }),
       lastUserMessage
     );
   }
@@ -5083,9 +5195,9 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         ...(logNext ? [logNext] : []),
-        { label: 'Review updated workout', prompt: 'What am I lifting today?' },
-        { label: 'Check weekly volume', prompt: 'Am I doing enough sets this week?' },
-        { label: 'Trim today to 25m', prompt: "Shorten today's workout" },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
+        { label: 'Weekly sets', prompt: 'Am I doing enough sets this week?' },
+        { label: 'Make it shorter', prompt: "Shorten today's workout" },
       ],
       lastUserMessage
     );
@@ -5108,7 +5220,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         ...(logNext ? [logNext] : []),
-        { label: 'Updated workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'Rest between sets', prompt: 'How long should I rest between sets?' },
       ],
       lastUserMessage
@@ -5126,7 +5238,7 @@ export function buildSuggestedActions(params: {
                 prompt: `Swap ${todayFirstEx}`,
               },
             ]
-          : [{ label: 'Today workout brief', prompt: 'What am I lifting today?' }]),
+          : [{ label: "What's today?", prompt: 'What am I lifting today?' }]),
         { label: 'Rebalance my program', prompt: 'Rebalance my program for any imbalances' },
       ],
       lastUserMessage
@@ -5146,7 +5258,7 @@ export function buildSuggestedActions(params: {
       [
         { label: 'How am I doing?', prompt: 'How am I doing?' },
         { label: 'What are my goals?', prompt: 'What are my goals?' },
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
       ],
       lastUserMessage
     );
@@ -5155,9 +5267,9 @@ export function buildSuggestedActions(params: {
   if ((toolName === 'switch_program' || toolName === 'log_rest_day' || toolName === 'update_home_equipment') && mutationStatus === 'success') {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
-        { label: 'Check weekly volume', prompt: 'Am I doing enough sets this week?' },
+        { label: 'Weekly sets', prompt: 'Am I doing enough sets this week?' },
       ],
       lastUserMessage
     );
@@ -5167,6 +5279,12 @@ export function buildSuggestedActions(params: {
   // Topic-aware & state-aware contextual next-action hooks for conversational turns
   // -------------------------------------------------------------------------
   // 1. Short on time / workout duration
+  // A question answered: the next steps follow from what the answer was about.
+  if (params.subject && !toolName) {
+    const fromSubject = chipsForSubject(params.subject, { todayExercises, logHookFor, threadConstraints: params.threadConstraints ?? [] });
+    if (fromSubject.length > 0) return dedupeAgainstUserMessage(fromSubject, lastUserMessage);
+  }
+
   if (/\b(short\s+on\s+time|in\s+a\s+(?:rush|hurry)|quick|shorter|how\s+long.*(?:take|workout|session)|25\s*min|30\s*min)\b/.test(lowerUser)) {
     const logNext = buildLogSetHookFor(nextActiveEx);
     return dedupeAgainstUserMessage(
@@ -5174,7 +5292,7 @@ export function buildSuggestedActions(params: {
         { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
         { label: '25-min express workout', prompt: "Shorten today's workout" },
         ...(logNext ? [logNext] : []),
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
       ],
       lastUserMessage
     );
@@ -5229,7 +5347,7 @@ export function buildSuggestedActions(params: {
           { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
           { label: 'Take a rest day', prompt: 'Take a rest day today' },
           { label: 'Log 20m active day', prompt: 'Log 20 min walk' },
-          { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+          { label: "What's today?", prompt: 'What am I lifting today?' },
         ],
         lastUserMessage
       );
@@ -5238,7 +5356,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         ...(logNext ? [logNext] : []),
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         ...(todayFirstEx
           ? [{ label: 'Warm-up ramp', prompt: `How should I warm up for ${todayFirstEx}?` }]
           : []),
@@ -5253,7 +5371,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: 'Rebalance my program', prompt: 'Rebalance my program for any imbalances' },
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: "What's my weakest lift?", prompt: "What's my weakest lift?" },
       ],
       lastUserMessage
@@ -5320,7 +5438,7 @@ export function buildSuggestedActions(params: {
   if (/\b(missed|skip\w*|away|travel\w*|week\s+\d|phase|where\s+am\s+i|what'?s\s+next|schedule)\b/.test(lowerUser)) {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
         { label: "I'm away next week", prompt: "I'll be away travelling next week" },
         { label: 'Weekly schedule', prompt: 'How does the weekly schedule work?' },
@@ -5355,9 +5473,9 @@ export function buildSuggestedActions(params: {
 
   const logFirstHook = buildLogSetHookFor(nextActiveEx);
   const defaults: CoachSuggestedAction[] = [
-    { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+    { label: "What's today?", prompt: 'What am I lifting today?' },
     ...(logFirstHook ? [logFirstHook] : []),
-    { label: 'Should I push or hold?', prompt: 'Should I train today?' },
+    { label: 'Am I ready to train?', prompt: 'Should I train today?' },
   ];
   if (todayFirstEx) {
     defaults.push({

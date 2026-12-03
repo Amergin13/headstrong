@@ -253,7 +253,32 @@ export interface CoachThreadMemory {
   focusedExerciseName?: string;
   /** An offer the coach's last reply ended with, so "yes" carries it out (see COACH_OFFERS). */
   openOffer?: CoachOffer;
+  /** What the last reply was about, so its next steps and a follow-up ("what about bench?") fit it. */
+  lastSubject?: CoachTurnSubject;
+  /** The athlete's last question, as it was answered (after references were resolved). */
+  lastQuestion?: string;
 }
+
+/**
+ * What one coach reply was about: the object and, for a lift, which one and what was asked. The next
+ * steps offered under the reply come from this (`buildSuggestedActions`), never from keywords alone.
+ */
+export type CoachTurnSubject =
+  | {
+      kind:
+        | 'plan_position'
+        | 'readiness'
+        | 'tired'
+        | 'weekly_sets'
+        | 'body'
+        | 'workout_today'
+        | 'strength_levels'
+        | 'streak'
+        | 'general';
+    }
+  | { kind: 'plan_goal'; liftDown?: string }
+  | { kind: 'lift'; exerciseId: string; name: string; intent: 'today' | 'trend' | 'swap_options' | 'history' }
+  | { kind: 'swap_done'; from: string; to: string };
 
 /**
  * Offers the coach makes in its own replies, and the exact question it asks. When the athlete answers
@@ -545,7 +570,7 @@ export function extractEphemeralConstraints(userMessage: string): string[] {
   }
 
   // Temporary equipment/gym constraint today (e.g. "rack is taken", "dumbbells only today", "gym is packed")
-  const tempKitMatch = /\b((?:bench|rack|squat\s+rack|cable(?:s)?|smith\s+machine|machine)\s+(?:is|are)\s+(?:taken|busy|occupied|broken)|(?:dumbbells?|bodyweight)\s+only\s+today|gym\s+is\s+(?:packed|busy|crowded))\b/i.exec(
+  const tempKitMatch = /\b((?:(?:incline|flat|decline)\s+)?(?:bench(?:es)?|rack|squat\s+rack|cable(?:s)?|smith\s+machine|machine|barbells?|dumbbells?)\s+(?:is|are)\s+(?:all\s+)?(?:taken|busy|occupied|broken|in\s+use)|no\s+(?:free\s+)?(?:(?:incline|flat)\s+)?(?:bench(?:es)?|racks?|cables?|barbells?|dumbbells?|machines?)(?:\s+today)?|(?:dumbbells?|bodyweight)\s+only\s+today|gym\s+is\s+(?:packed|busy|crowded))\b/i.exec(
     trimmed
   );
   if (tempKitMatch) {
@@ -669,8 +694,46 @@ export function updateThreadMemoryFromTurn(
     focusedExerciseName: base.focusedExerciseName,
     // Only the reply just given can be answered with "yes"; an older offer has lapsed.
     openOffer: assistantReply !== undefined ? offerIn(assistantReply) : base.openOffer,
+    lastSubject: base.lastSubject,
+    lastQuestion: assistantReply !== undefined ? userMessage : base.lastQuestion,
   };
 }
+
+/** "What about bench?", "and deadlift?", "same for squat": the last question, asked about something else. */
+const FOLLOW_UP_RE = /^\s*(?:and|what about|how about|same (?:for|with)|and for|and what about|what of)\s+(?:my\s+|the\s+|for\s+)?([a-z][a-z\s'-]{1,40}?)\s*[?.!]*\s*$/i;
+
+/**
+ * Turns an elliptical follow-up into the full question: after "why is my squat going down?",
+ * "what about bench?" becomes "why is my bench going down?". `exerciseIn` names the exercise a piece
+ * of text refers to (findExerciseNamed). Unchanged unless the last question was about a lift and the
+ * follow-up names a different one.
+ */
+export function resolveFollowUpQuestion(
+  message: string,
+  memory: CoachThreadMemory | undefined,
+  exerciseIn: (text: string) => string | undefined
+): string {
+  const m = FOLLOW_UP_RE.exec(message);
+  const last = memory?.lastQuestion;
+  if (!m || !last || memory?.lastSubject?.kind !== 'lift') return message;
+  const entity = m[1].trim();
+  const newId = exerciseIn(entity);
+  if (!newId) return message;
+  const lastId = exerciseIn(last);
+  if (!lastId || lastId === newId) return message;
+  // The words of the last question that named its lift: the shortest run that still names it.
+  const words = last.split(/\s+/);
+  for (let len = 1; len <= Math.min(4, words.length); len += 1) {
+    for (let i = 0; i + len <= words.length; i += 1) {
+      const run = words.slice(i, i + len).join(' ').replace(/[?.!,]+$/, '');
+      if (exerciseIn(run) === lastId) {
+        return last.replace(run, entity);
+      }
+    }
+  }
+  return message;
+}
+
 
 /** Words that point back to the exercise already being discussed. */
 const EXERCISE_REFERENCE = /\b(it|that one|this one|that exercise|this exercise|that lift|this lift|that move|the same one)\b/i;
@@ -840,6 +903,29 @@ export function checkSummaryVoiceGuidelines(text: string): string | null {
   return null;
 }
 
+
+/**
+ * What a chat reply must never do (the conversational standard, beside checkSummaryVoiceGuidelines):
+ * narrate the app's buttons, set homework or end on "ask me…", leak internal labels or jargon, or
+ * print exercise names in Title Case mid-sentence. Returns each problem found; empty when clean.
+ */
+export function coachReplyVoiceIssues(text: string, exerciseNames: string[] = []): string[] {
+  const issues: string[] = [];
+  if (/\b(?:tap|click)\b|\b(?:swap|log|the) button\b|\bsuggested options?\b/i.test(text)) issues.push('narrates the app\'s buttons');
+  if (/\b(?:ask me (?:about|for|anything)|let me know|tell me (?:to|which)|as it really went)\b/i.test(text)) issues.push('sets homework or ends with "ask me"');
+  if (/\(athlete request\)|\bPlanned Movements:|\*\*Why this works:\*\*|Component Specification/.test(text)) issues.push('leaks an internal label');
+  if (/\bRIR\b|\bE1RM\b|Amber Shield/i.test(text)) issues.push('uses jargon (say "reps in the tank", "estimated max", "low recovery")');
+  if (/, (?:One|The|It|You|Your|This|That|These|Those|There|Then|But|And|So)\b/.test(text)) issues.push('runs two sentences together with a comma');
+  for (const name of exerciseNames) {
+    if (!/\s[A-Z]/.test(name)) continue;
+    const i = text.indexOf(name);
+    if (i > 0 && !/(?:[.!?:]\s*|\n\s*(?:\d+\.\s*|[-•]\s*)?|\*\*)$/.test(text.slice(0, i))) {
+      issues.push(`writes "${name}" in Title Case mid-sentence`);
+      break;
+    }
+  }
+  return issues;
+}
 
 /**
  * How a reply to a confirmation card reads: yes, no, or unclear (then the message is treated as a new

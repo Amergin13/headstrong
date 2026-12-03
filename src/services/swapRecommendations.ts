@@ -395,6 +395,30 @@ function buildRecommendationReasons(params: {
  * Evaluates and ranks every valid replacement exercise for `currentExercise` in `location`,
  * returning a clear top `recommended` swap with concrete coaching logic plus `otherOptions`.
  */
+/** Kit that can be taken or missing for a session: an equipment type, a bench, the incline bench or a rack. */
+export type SessionKit = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bench' | 'incline_bench' | 'rack';
+
+/**
+ * Whether an exercise needs a piece of kit, so "the incline bench is taken" rules out every swap that
+ * needs it, not only exercises of one equipment type.
+ */
+export function exerciseUsesKit(
+  ex: { name: string; equipment: string; requiredHomeEquipment?: readonly string[] },
+  kit: SessionKit
+): boolean {
+  const name = ex.name.toLowerCase();
+  switch (kit) {
+    case 'incline_bench':
+      return /\bincline\b/.test(name);
+    case 'bench':
+      return /\b(bench|incline|decline|guillotine|skull ?crusher|lying)\b/.test(name) || Boolean(ex.requiredHomeEquipment?.includes('bench'));
+    case 'rack':
+      return ex.equipment === 'barbell' && /\b(squat|bench press|overhead press|ohp|military press|rack)\b/.test(name);
+    default:
+      return ex.equipment === kit;
+  }
+}
+
 export function rankSwapRecommendations(
   params: RankSwapRecommendationsParams
 ): SwapRecommendationResult {

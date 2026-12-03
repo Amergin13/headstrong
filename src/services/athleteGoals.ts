@@ -956,6 +956,42 @@ export interface PlanGoalStory {
   facts: string[];
 }
 
+/**
+ * How much each of the plan's main lifts (or `exerciseIds`) has moved since this run of the plan began:
+ * the estimated max of its last session before the plan (or its first in the plan) to its latest.
+ * One source for the Program verdict and the coach's "why is my squat going down?".
+ */
+export function planLiftChanges(input: {
+  plan: TrainingPlan;
+  overview: PlanOverview;
+  workouts: WorkoutSession[];
+  bodyweightKg?: number;
+  exerciseIds?: string[];
+}): { exerciseId: string; name: string; change: number; fromKg: number; toKg: number; startDate: string }[] {
+  const planSessions = input.overview.workouts.filter((w) => w.session && !w.isActive).map((w) => w.session as WorkoutSession);
+  const startDate = planSessions.map((w) => w.date).sort()[0];
+  if (!startDate) return [];
+  const bw = input.bodyweightKg || 80;
+  const done = input.workouts.filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
+  const out: { exerciseId: string; name: string; change: number; fromKg: number; toKg: number; startDate: string }[] = [];
+  for (const id of input.exerciseIds ?? planMainLiftIds(input.plan)) {
+    const pts = done
+      .map((w) => {
+        const ex = w.exercises.find((e) => e.exerciseId === id);
+        return ex ? { date: w.date, name: ex.name, e1rm: bestSessionE1rmKg(ex, bw) } : undefined;
+      })
+      .filter((p): p is { date: string; name: string; e1rm: number } => Boolean(p && p.e1rm > 0));
+    const inPlan = pts.filter((p) => p.date >= startDate);
+    const before = pts.filter((p) => p.date < startDate).pop();
+    const from = before ?? (inPlan.length >= 2 ? inPlan[0] : undefined);
+    const to = inPlan[inPlan.length - 1];
+    if (from && to && to !== from) {
+      out.push({ exerciseId: id, name: to.name, change: round1(to.e1rm - from.e1rm), fromKg: from.e1rm, toKg: to.e1rm, startDate });
+    }
+  }
+  return out;
+}
+
 /** A main lift whose estimated max moves less than this since the plan began is holding steady. */
 export const PLAN_LIFT_STEADY_KG = 1;
 
@@ -966,7 +1002,7 @@ const GOAL_DOING: Record<GoalPhase, string> = {
 };
 
 /** "Barbell Back Squat" → "Back squat": the lift as people say it. */
-const liftName = (name: string): string => {
+export const liftName = (name: string): string => {
   const plain = name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/^Barbell\s+/i, '').trim();
   return `${plain.charAt(0).toUpperCase()}${plain.slice(1).toLowerCase()}`;
 };
@@ -1025,23 +1061,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       );
     }
 
-    const bw = input.bodyweightKg || 80;
-    const mainIds = planMainLiftIds(plan);
-    const done = workouts.filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
-    const lifts: { name: string; change: number }[] = [];
-    for (const id of mainIds) {
-      const pts = done
-        .map((w) => {
-          const ex = w.exercises.find((e) => e.exerciseId === id);
-          return ex ? { date: w.date, name: ex.name, e1rm: bestSessionE1rmKg(ex, bw) } : undefined;
-        })
-        .filter((p): p is { date: string; name: string; e1rm: number } => Boolean(p && p.e1rm > 0));
-      const inPlan = pts.filter((p) => p.date >= startDate);
-      const before = pts.filter((p) => p.date < startDate).pop();
-      const from = before ?? (inPlan.length >= 2 ? inPlan[0] : undefined);
-      const to = inPlan[inPlan.length - 1];
-      if (from && to && to !== from) lifts.push({ name: liftName(to.name), change: round1(to.e1rm - from.e1rm) });
-    }
+    const lifts = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg }).map((l) => ({ name: liftName(l.name), change: l.change }));
     const allUp = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => b.change - a.change);
     const allDown = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => a.change - b.change);
     liftsMove = allUp.length && allDown.length ? 'mixed' : allUp.length ? 'up' : allDown.length ? 'down' : lifts.length ? 'steady' : undefined;

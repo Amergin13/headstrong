@@ -15,7 +15,10 @@ import {
   stripReflexiveSignOffs,
   updateThreadMemoryFromTurn,
   resolveExerciseReference,
+  resolveFollowUpQuestion,
+  classifyConversationTopic,
   readConfirmationReply,
+  CoachTurnSubject,
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
 import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
@@ -74,6 +77,7 @@ import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } fro
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import {
   runReadAloudQaGate,
+  plainLanguageRewrite,
   VOICE_TONE_MATRIX,
   trainingLocationLabel,
   MEDICAL_BOUNDARY,
@@ -99,7 +103,10 @@ import {
   answerExerciseBiomechanics,
   answerExerciseHistory,
   answerGoalsStatus,
+  answerLiftTrend,
+  loggedLiftNamed,
   answerPlanGoal,
+  answerTired,
   answerLastSessionTonnage,
   answerPlanPosition,
   answerProgramOverrides,
@@ -115,8 +122,13 @@ import {
   coachVisualsFor,
   exerciseNamedIn,
   findExerciseNamed,
+  LIFT_TREND_RE,
+  kitUnavailableIn,
   planPosition,
+  TIRED_RE,
 } from './coachAnswers';
+import { liftName, planLiftChanges, PLAN_LIFT_STEADY_KG } from './athleteGoals';
+import { sentenceCaseNamesInProse } from '../utils/typography';
 import { buildCompositionCharts } from './progressSeries';
 
 import { buildContextEnvelope, ContextEnvelope, serializeContextEnvelopeForPrompt } from './coachContextEnvelope';
@@ -319,17 +331,50 @@ function isProtectiveInjuryActionCommand(message: string): {
   return { isProtective, isForgetResolved: false };
 }
 
+/** A reply's subject from its conversation topic, when nothing more specific is known. */
+function subjectForTopic(topic: ReturnType<typeof classifyConversationTopic>): CoachTurnSubject {
+  switch (topic) {
+    case 'recovery_readiness':
+      return { kind: 'readiness' };
+    case 'program_planning':
+      return { kind: 'plan_position' };
+    case 'body_composition':
+      return { kind: 'body' };
+    case 'progress_standards':
+      return { kind: 'strength_levels' };
+    case 'workout_logging':
+      return { kind: 'workout_today' };
+    default:
+      return { kind: 'general' };
+  }
+}
+
 /**
  * Core On-Device AI Assistant Service:
  * Synthesizes athlete intent, queries the Athlete Knowledge Graph, executes state mutations,
  * and formulates direct tactical coaching responses via on-device Prompt API, stateless Flash-Lite, or offline rules.
  */
+/**
+ * Whether a model can answer an open question: the on-device model, or the cloud proxy. Loose
+ * matches (a keyword in a technique question) take the deterministic answer only when neither can.
+ */
+async function anyModelReady(): Promise<boolean> {
+  return (await isOnDeviceModelReady()) || (await isFlashLiteReady());
+}
+
 export async function processAssistantMessage(
   rawInput: AssistantProcessInput
 ): Promise<AssistantProcessResult> {
   // "Swap it" means the exercise this conversation is about (thread memory), resolved before anything reads the message.
-  const resolvedMessage = resolveExerciseReference(rawInput.userMessage, rawInput.threadMemory, (text) =>
-    Boolean(findExerciseNamed(text.toLowerCase(), rawInput.activeWorkout, rawInput.exerciseCatalog))
+  const exerciseIdIn = (text: string) => {
+    const named = findExerciseNamed(text.toLowerCase(), rawInput.activeWorkout, rawInput.exerciseCatalog);
+    return named?.def?.id ?? named?.session?.exerciseId;
+  };
+  // "What about bench?" after "why is my squat going down?" is the same question about bench.
+  const resolvedMessage = resolveFollowUpQuestion(
+    resolveExerciseReference(rawInput.userMessage, rawInput.threadMemory, (text) => Boolean(exerciseIdIn(text))),
+    rawInput.threadMemory,
+    exerciseIdIn
   );
   const input = resolvedMessage === rawInput.userMessage ? rawInput : { ...rawInput, userMessage: resolvedMessage };
   // Safety first: urgent symptoms and pain/injury messages NEVER go to the model.
@@ -916,7 +961,9 @@ export function changesPlanWeight(answer: string): boolean {
   // Allow explaining how automatic double progression works (e.g. "the plan raises weight once all sets reach the top").
   const scrubbedRule = answer
     .replace(/\b(?:the\s+plan|treise|double\s+progression|it)\s+(?:automatically\s+)?(?:raises?|increases?|lowers?|reduces?|adjusts?|bumps?|drops?)\s+(?:the\s+|your\s+)?(?:weight|load)\b/gi, '')
-    .replace(/\bweight\s+(?:goes\s+up|increases?|rises?|drops?|lowers?)\s+(?:automatically|by\s+itself|once|when|if)\b/gi, '');
+    .replace(/\bweight\s+(?:goes\s+up|increases?|rises?|drops?|lowers?)\s+(?:automatically|by\s+itself|once|when|if)\b/gi, '')
+    // "Lowering the weight slowly" is the lowering part of the rep, not a lighter load.
+    .replace(/\b(?:lower|drop)(?:ping|ing|s|ed)?\s+(?:the\s+|your\s+)?(?:weight|bar|barbell|dumbbells?|load)\s+(?:slowly|quickly|fast|under\s+control|with\s+control|in\s+control|down|steadily|smoothly|over\s+(?:\d|two|three|four))/gi, '');
   if (/\b(adjust\w*|chang\w*|pick|choose|select|use|start with|begin with|go with|find) (a |the |your )?(\w+ )?(weight|load)\b/i.test(scrubbedRule)) return true;
   return /\b(increas\w*|rais\w*|add\w*|bump\w*|lower\w*|reduc\w*|decreas\w*|drop\w*|go up in|go heavier|go lighter)\b[^.!?]{0,20}\b(the |your )?(weight|load|kg)\b|\b(heavier|lighter) weight\b/i.test(scrubbedRule);
 }
@@ -1371,7 +1418,10 @@ async function processAssistantMessageCore(
     routeName: input.routeName,
     knowledgeGraph: kg,
   });
+  // Kit taken or missing in this conversation ("the incline bench is taken"): no swap may use it.
+  const unavailableKit = [...new Set([...(input.threadMemory?.ephemeralConstraints ?? []), userMessage].flatMap(kitUnavailableIn))];
   const toolCtx: CoachToolExecutionContext = {
+    unavailableKit,
     profile,
     activeWorkout,
     workouts,
@@ -1400,6 +1450,8 @@ async function processAssistantMessageCore(
   let navigateDetail: { detail?: string; goalId?: string; exerciseId?: string } | undefined;
   let toolNameUsed: CoachToolName | undefined;
   let modelSuggestedActions: CoachSuggestedAction[] | undefined;
+  /** What this reply is about; its next steps come from it (buildSuggestedActions). */
+  let turnSubject: CoachTurnSubject | undefined;
   let answerSource: CoachAnswerSource = 'fixed';
   const rejectedReasons: CoachRejectionReason[] = [];
   const noteRejection = (problem: string | null | undefined) => {
@@ -1522,6 +1574,14 @@ async function processAssistantMessageCore(
       lowerMsg
     );
   const isExplicitActionIntent = hasActionRequestVerb && !isAdvisoryQuestion;
+  // The lift a "how is my squat moving?" question is about (logged or not).
+  const trendNamed = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog);
+  const trendExercise: ExerciseDefinition | undefined = loggedLiftNamed(
+    lowerMsg,
+    trendNamed?.def ?? (trendNamed?.session ? exerciseCatalog.find((d) => d.id === trendNamed.session!.exerciseId) : undefined),
+    workouts,
+    exerciseCatalog
+  );
 
   // ============================================================================
   // 0. INTENT: CUSTOMISE PROGRESS WIDGETS / CHANGE GOALS / OOUX ACTIONS
@@ -1696,7 +1756,7 @@ async function processAssistantMessageCore(
       return null;
     }
     const setNumM = /\bset\s*#?\s*(\d+)\b/i.exec(cleanPromptForCmd);
-    const rirM = /@?\s*(\d+)\s*rir\b/i.exec(cleanPromptForCmd);
+    const rirM = /@?\s*(\d+)\s*rir\b/i.exec(cleanPromptForCmd) ?? /\b(\d+)\s*(?:reps?\s+)?(?:left\s+)?in\s+(?:the\s+tank|reserve)\b/i.exec(cleanPromptForCmd);
     const lrM = /\b(\d+)\s*(?:reps?\s*)?left\s*(?:,|and|\/)?\s*(\d+)\s*(?:reps?\s*)?right\b/i.exec(cleanPromptForCmd) ||
       /\bl\s*(\d+)\s*\/\s*r\s*(\d+)\b/i.exec(cleanPromptForCmd);
     const durM = /\b(\d+)\s*(?:s|sec|secs|seconds?)\b/i.exec(cleanPromptForCmd);
@@ -2688,11 +2748,37 @@ async function processAssistantMessageCore(
     )
   ) {
     answerText = answerAthleteMemories(profile);
+  } else if (!isExplicitActionIntent && TIRED_RE.test(lowerMsg) && !/\b(why|after|during|between)\b/.test(lowerMsg)) {
+    // "I'm pretty tired today": taken seriously, answered from recovery and last night, with the choice.
+    answerText = answerTired(activeWorkout, workouts, exerciseCatalog, readinessState, biometrics);
+    turnSubject = { kind: 'tired' };
+  } else if (
+    !isExplicitActionIntent &&
+    LIFT_TREND_RE.test(lowerMsg) &&
+    !/\b(should|today|how (?:much|heavy)|next (?:time|session)|weekly|this week|sets)\b/.test(lowerMsg) &&
+    trendExercise
+  ) {
+    // "Why is my squat going down?": the answer and the reasons in the chart's own figures.
+    answerText = answerLiftTrend(trendExercise, {
+      profile,
+      workouts,
+      biometrics,
+      exerciseCatalog,
+      activities: input.activities,
+      bodyweightKg: hasMeasuredBw ? bodyweightEmaKg : undefined,
+    });
+    turnSubject = { kind: 'lift', exerciseId: trendExercise.id, name: trendExercise.name, intent: 'trend' };
   } else if (
     !isExplicitActionIntent &&
     /\b(is (?:my|the|this) (?:plan|program|programme|training) working|is it working|am i on track|on track (?:for|with) my goal|(?:my|the) roadmap|is (?:my|the) (?:plan|program) getting me)\b/i.test(lowerMsg)
   ) {
     answerText = answerPlanGoal(profile, workouts, biometrics, input.activities ?? [], hasMeasuredBw ? bodyweightEmaKg : undefined);
+    // The main lift that has dropped most since the plan began, so "why is it down?" is one tap away.
+    const pos = planPosition(profile, workouts, input.activities ?? []);
+    const dropped = planLiftChanges({ plan: pos.plan, overview: pos.overview, workouts, bodyweightKg: hasMeasuredBw ? bodyweightEmaKg : undefined })
+      .filter((l) => l.change <= -PLAN_LIFT_STEADY_KG)
+      .sort((a, b) => a.change - b.change)[0];
+    turnSubject = { kind: 'plan_goal', liftDown: dropped ? liftName(dropped.name).toLowerCase() : undefined };
   } else if (
     !isExplicitActionIntent &&
     /\b(what (?:are|is) my goals?|show (?:me )?my goals?|my active goals?|how are my goals)\b/i.test(lowerMsg)
@@ -2704,6 +2790,7 @@ async function processAssistantMessageCore(
       input.activities ?? [],
       hasMeasuredBw ? bodyweightEmaKg : undefined
     );
+    turnSubject = { kind: 'plan_goal' };
   } else if (
     !isExplicitActionIntent &&
     /\b(custom (?:changes?|edits?|adaptations?|overrides?)|program (?:changes?|edits?|adaptations?|overrides?)|what have i changed|what edits)\b/i.test(
@@ -2754,46 +2841,32 @@ async function processAssistantMessageCore(
   ) {
     const compAns = answerBodyCompositionAndMeasurements(lowerMsg, biometrics, profile, bodyweightEmaKg);
     answerText = compAns || answerPlanPosition(profile, workouts, input.activities ?? []);
+    turnSubject = { kind: compAns ? 'body' : 'plan_position' };
   } else if (!isExplicitActionIntent && /\bstreak\b/.test(lowerMsg)) {
     answerText = answerStreak(workouts, input.activities ?? []);
+    turnSubject = { kind: 'streak' };
   } else if (
     kitMissingToday ||
-    /\b(no|without|(?:don['’]?t|do not) have) (a |an |the |any )?(free )?(barbells?|dumbbells?|cables?|machines?)\b|\b(barbells?|dumbbells?|cables?|machines?) (is|are|were|was) (all )?(taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
+    /\b(no|without|(?:don['’]?t|do not) have) (a |an |the |any )?(free )?(barbells?|dumbbells?|cables?|machines?|(?:incline |flat )?bench(?:es)?|(?:squat |power )?racks?)\b(?!\s+press)|\b(barbells?|dumbbells?|cables?|machines?|bench(?:es)?|racks?) (is|are|were|was) (all )?(taken|busy|in use|broken|full|occupied|not free)\b/.test(lowerMsg)
   ) {
-    const swapOpts = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState });
+    // "The incline bench is taken": what to swap today, and the kit stays ruled out for this conversation.
+    const swapOpts = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState, unavailableKit });
     answerText = `${swapOpts.text}${
       kitMissingToday && detectedEquipmentChange
         ? `\n\nIf you meant your home equipment permanently, say "remove the ${detectedEquipmentChange.equipment.name.toLowerCase()} from my home equipment".`
         : ''
     }`;
-    const namedForSwap = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)?.session;
-    if (namedForSwap && swapOpts.options.length > 0) {
+    const first = swapOpts.pairs[0];
+    if (first) turnSubject = { kind: 'lift', exerciseId: first.from.exerciseId, name: first.from.name, intent: 'swap_options' };
+    if (swapOpts.pairs.length > 0) {
       modelSuggestedActions = [
-        ...swapOpts.options.slice(0, 3).map((opt) => ({
-          label: `Swap → ${opt.name.split(' ').slice(0, 3).join(' ')}`,
-          prompt: `Swap ${namedForSwap.name} for ${opt.name}`,
+        ...swapOpts.pairs.slice(0, 2).map(({ from, to }) => ({
+          label: swapOpts.pairs.length === 1 ? `Use ${to.name}` : `${liftName(from.name)} → ${liftName(to.name)}`,
+          prompt: `Swap ${from.name} for ${to.name}`,
         })),
-        { label: 'Switch today to Bodyweight', prompt: 'Switch today to bodyweight' },
-        { label: 'Today workout brief', prompt: 'What am I lifting today?' },
+        ...(swapOpts.pairs.length === 1 ? [{ label: 'Something else', prompt: `What else can I swap ${first.from.name} for?` }] : []),
+        { label: "What's today?", prompt: 'What am I lifting today?' },
       ];
-    } else if (swapOpts.options.length > 0) {
-      const pairChips: CoachSuggestedAction[] = [];
-      for (const opt of swapOpts.options.slice(0, 3)) {
-        const matchEx = activeWorkout.exercises.find((e) => e.pillar === opt.pillar && e.exerciseId !== opt.id);
-        if (matchEx) {
-          pairChips.push({
-            label: `Swap ${matchEx.name.split(' ').slice(0, 2).join(' ')} → ${opt.name.split(' ').slice(0, 2).join(' ')}`,
-            prompt: `Swap ${matchEx.name} for ${opt.name}`,
-          });
-        }
-      }
-      if (pairChips.length > 0) {
-        modelSuggestedActions = [
-          ...pairChips,
-          { label: 'Switch today to Bodyweight', prompt: 'Switch today to bodyweight' },
-          { label: 'Today workout brief', prompt: 'What am I lifting today?' },
-        ];
-      }
     }
   } else if (everydayAnswer && !isExplicitActionIntent) {
     answerText = everydayAnswer;
@@ -2802,6 +2875,7 @@ async function processAssistantMessageCore(
     /\b(what|which) week\b|\bweek am i\b|\b(sessions?|workouts?) (are )?left\b|\bhow far (am i|through)\b|\bwhere am i in\b|\bwhat'?s next\b|\bwhat is next\b|\bnext workout\b|\bafter this (workout|session)\b|\bwhich phase\b|\bwhat phase\b/.test(lowerMsg)
   ) {
     answerText = answerPlanPosition(profile, workouts, input.activities ?? []);
+    turnSubject = { kind: 'plan_position' };
   } else if (
     !isExplicitActionIntent &&
     ((/\bshould i (train|work ?out|lift|go to the gym|skip)\b(?! (to|till|until) failure)/.test(lowerMsg) &&
@@ -2810,6 +2884,7 @@ async function processAssistantMessageCore(
       /\b(am i|are my muscles) (ready|recovered)\b|\b(ok|okay|fine) to train\b|\bcan i train\b/.test(lowerMsg))
   ) {
     answerText = answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState);
+    turnSubject = { kind: 'readiness' };
   } else if (
     !isExplicitActionIntent &&
     /\bwhy\b.*\b(weights?|heavier|lighter|reps?|load)\b/.test(lowerMsg) &&
@@ -2836,6 +2911,7 @@ async function processAssistantMessageCore(
     answerText = answerRestTimes(activeWorkout);
   } else if (!isExplicitActionIntent && asksAboutVolume(lowerMsg)) {
     answerText = answerWeeklySets(lowerMsg, kg);
+    turnSubject = { kind: 'weekly_sets' };
   }
 
   // ============================================================================
@@ -2915,24 +2991,12 @@ async function processAssistantMessageCore(
         );
 
       // Prioritize active exercise targets over theoretical science when athlete asks about today's weights/reps
+      // About today's prescription (weights, reps, sets, swaps). Whole words, so "reset" or "prepare" don't
+      // count, and technique questions ("how should I breathe during heavy sets?") go to the model.
       const isTacticalWorkoutQuery =
         !asksConceptOrRuleDefinition &&
-        (lowerMsg.includes('weight') ||
-          lowerMsg.includes('rep') ||
-          lowerMsg.includes('set') ||
-          lowerMsg.includes('target') ||
-          lowerMsg.includes('today') ||
-          lowerMsg.includes('prescribed') ||
-          lowerMsg.includes('how much') ||
-          lowerMsg.includes('how many') ||
-          lowerMsg.includes('swap') ||
-          lowerMsg.includes('substitute') ||
-          lowerMsg.includes('replace') ||
-          lowerMsg.includes('alternative') ||
-          lowerMsg.includes('instead of') ||
-          lowerMsg.includes('briefing') ||
-          lowerMsg.includes('warm') ||
-          lowerMsg.includes('tempo')) &&
+        /(?:weight|\breps?\b|\bsets?\b|\btargets?\b|\btoday\b|\bprescribed\b|\bhow much\b|\bhow many\b|\bswap|\bsubstitut|\breplac|\balternative|\binstead of\b|\bbriefing\b|\bwarm|\btempo\b)/.test(lowerMsg) &&
+        !/\b(breath\w*|brac(?:e|ing)|form|technique|cues?|neutral|posture\w*|grip\w*|stance\w*|motivat\w*|mindset)\b/.test(lowerMsg) &&
         !lowerMsg.includes('why') &&
         !lowerMsg.includes('formula') &&
         !lowerMsg.includes('calculat') &&
@@ -2982,7 +3046,7 @@ async function processAssistantMessageCore(
       const isExplicitScienceQuestion =
         !asksPersonalMetricWithWhatIs &&
         (asksConceptOrRuleDefinition ||
-          /\b(why|how does|how do|formula|what is|what's|explain|science|research|studies|study|calculat\w*|worked out|measured|citation|framework\w*|behind the|kilgore|poliquin|exrx|grindem|acwr|gabbett|junk volume|cross-implement|movement vector)\b/.test(
+          /\b(why|how does|how do(?! i\b)|formula|what is|what's|explain|science|research|studies|study|calculat\w*|worked out|measured|citation|framework\w*|behind the|kilgore|poliquin|exrx|grindem|acwr|gabbett|junk volume|cross-implement|movement vector)\b/.test(
             lowerMsg
           ));
       // "How is my progress?" is about the athlete's own data, not a science card.
@@ -3025,7 +3089,7 @@ async function processAssistantMessageCore(
           : null;
       const scientificPrinciple =
         candidatePrinciple &&
-        (isExplicitScienceQuestion || (!isOwnProgressQuestion && !(await isOnDeviceModelReady())))
+        (isExplicitScienceQuestion || (!isOwnProgressQuestion && !(await anyModelReady())))
           ? candidatePrinciple
           : null;
       if (!isExplicitActionIntent && asksOwnAttributes) {
@@ -3075,16 +3139,12 @@ async function processAssistantMessageCore(
             if (tonnageKg > 0) liveNotes.push(`Your last finished workout (${lastDone.name}) totaled **${formatWeight(tonnageKg, unit)}**.`);
           }
         }
-        // What it means for you first, in plain words; the science (rationale, formula, citation) follows.
-        answerText = `${scientificPrinciple.title}\n\n${scientificPrinciple.practicalApplication}`;
-        if (liveNotes.length > 0) {
-          answerText += `\n\nWith your data:\n${liveNotes.join(' ')}`;
-        }
-        answerText += `\n\nThe science:\n${scientificPrinciple.scientificRationale}`;
-        if (scientificPrinciple.formula) {
-          answerText += `\n\nFormula:\n${scientificPrinciple.formula}`;
-        }
-        answerText += `\n\nSource:\n${scientificPrinciple.academicCitation}`;
+        // What it means for you first, then your own figures, the sum, and why. The principle's card under
+        // the reply carries its title and source, so the words never repeat them under headers.
+        answerText = scientificPrinciple.practicalApplication;
+        if (liveNotes.length > 0) answerText += `\n\n${liveNotes.join(' ')}`;
+        if (scientificPrinciple.formula) answerText += `\n\n${scientificPrinciple.formula}`;
+        answerText += `\n\n${scientificPrinciple.scientificRationale}`;
 
         citations.push({
           label: scientificPrinciple.title,
@@ -3123,7 +3183,7 @@ async function processAssistantMessageCore(
             lowerMsg
           )
         ) ||
-          !(await isOnDeviceModelReady()))
+          !(await anyModelReady()))
       ) {
         const latest = biometrics[biometrics.length - 1];
         const readings = recoveryReadingsClause(latest);
@@ -3196,14 +3256,20 @@ async function processAssistantMessageCore(
       }
 
       // D. Hypertrophy Muscle Volume Query
-      else if (!isExplicitActionIntent && /\b(volume|sets|mav)\b/.test(lowerMsg)) {
+      // A question about how many sets ("enough sets for chest?"), never any message that says "sets"
+      // ("how should I breathe during heavy sets?" is technique, for the model).
+      else if (
+        !isExplicitActionIntent &&
+        (/\b(volume|mav)\b/.test(lowerMsg) ||
+          (/\bsets\b/.test(lowerMsg) && /\b(how many|enough|too (?:many|few)|weekly|this week|per week|a week|more sets|fewer sets)\b/.test(lowerMsg)))
+      ) {
         const matchedMuscle = kg.muscleProfiles.find((m) =>
           lowerMsg.includes(m.displayName.toLowerCase()) || lowerMsg.includes(m.muscleKey.toLowerCase())
         ) || kg.muscleProfiles[0];
+        turnSubject = { kind: 'weekly_sets' };
         if (!matchedMuscle) {
           answerText = answerWeeklySets(lowerMsg, kg);
         } else {
-
         answerText = answerWeeklySets(lowerMsg, kg);
 
         citations.push({
@@ -3223,7 +3289,7 @@ async function processAssistantMessageCore(
         (!/\b(recipes?|meal prep|ideas?|breakfast|lunch|dinner|vegan|vegetarian|high[- ]?protein (?:meals?|foods?|snacks?))\b/.test(
           lowerMsg
         ) ||
-          !(await isOnDeviceModelReady()))
+          !(await anyModelReady()))
       ) {
         const isPreWorkout = /\b(before|pre[\s-]?workout|pre[\s-]?training|prior to)\b/.test(lowerMsg);
         const isPostWorkout = /\b(after|post[\s-]?workout|post[\s-]?training)\b/.test(lowerMsg);
@@ -3336,7 +3402,7 @@ async function processAssistantMessageCore(
         const isLooseProgressQuery = /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(lowerMsg);
         const isProgressQuery =
           !isExplicitActionIntent &&
-          (isExplicitOwnProgressQuery || (isLooseProgressQuery && !(await isOnDeviceModelReady())));
+          (isExplicitOwnProgressQuery || (isLooseProgressQuery && !(await anyModelReady())));
         if (isProgressQuery) {
           answerText = buildProgressSummary(workouts, profile.weightUnit || 'kg');
           nanoHandled = true;
@@ -3426,8 +3492,9 @@ async function processAssistantMessageCore(
           // moment it stops passing, the stream is withdrawn (an empty partial) and "Thinking…" shows
           // until the checked answer, or the data-based one, is ready.
           let streamWithdrawn = false;
-          const showWhileSound = (textSoFar: string) => {
+          const showWhileSound = (rawSoFar: string) => {
             if (streamWithdrawn) return;
+            const textSoFar = plainLanguageRewrite(rawSoFar);
             if (problemWith(textSoFar)) {
               streamWithdrawn = true;
               input.onPartial?.('');
@@ -3469,10 +3536,12 @@ async function processAssistantMessageCore(
             // Tools only go with requests: a question never runs one (messageAllowsActions), and the 22
             // declarations are most of the prompt, so sending them with questions only costs.
             const cloudTools = messageAllowsActions(userMessage) ? COACH_TOOL_DECLARATIONS : undefined;
-            let structured = await promptFlashLiteStructured(questionWithFacts, {
+            // Jargon with a plain word is swapped before the checks (plainLanguageRewrite); the rest is rejected.
+            const plain = <T extends { text?: string } | null | undefined>(r: T): T => (r?.text ? { ...r, text: plainLanguageRewrite(r.text) } : r);
+            let structured = plain(await promptFlashLiteStructured(questionWithFacts, {
               systemPrompt: cloudSystemPrompt,
               tools: cloudTools,
-            });
+            }));
             if (structured && (await executeStructuredTools(structured))) {
               return;
             }
@@ -3483,13 +3552,13 @@ async function processAssistantMessageCore(
             if (problem) {
               forgetLastFlashLiteExchange();
               if (Date.now() - startedAt < RETRY_IF_FASTER_THAN_MS) {
-                structured = await promptFlashLiteStructured(
+                structured = plain(await promptFlashLiteStructured(
                   `${questionWithFacts}\n(Your last answer could not be used because ${problem}. Answer again in 2-4 short sentences, using only the facts given.)`,
                   {
                     systemPrompt: cloudSystemPrompt,
                     tools: cloudTools,
                   }
-                );
+                ));
                 if (structured && (await executeStructuredTools(structured))) {
                   return;
                 }
@@ -3531,10 +3600,11 @@ async function processAssistantMessageCore(
 
           if (!handledByStructuredFlash && !isTacticalWorkoutQuery && !isExplicitActionIntent) {
             const startedAt = Date.now();
-            let nanoAnswer = await promptOnDeviceModel(systemPrompt, questionWithFacts, {
+            const plainOrNull = (t: string | null) => (t ? plainLanguageRewrite(t) : t);
+            let nanoAnswer = plainOrNull(await promptOnDeviceModel(systemPrompt, questionWithFacts, {
               onPartial: showWhileSound,
               onDownloadProgress: input.onDownloadProgress,
-            });
+            }));
             let problem = nanoAnswer ? problemWith(nanoAnswer) : null;
             noteRejection(problem);
             if (nanoAnswer && problem) {
@@ -3542,11 +3612,11 @@ async function processAssistantMessageCore(
               input.onPartial?.('');
               streamWithdrawn = false;
               if (Date.now() - startedAt < RETRY_IF_FASTER_THAN_MS) {
-                nanoAnswer = await promptOnDeviceModel(
+                nanoAnswer = plainOrNull(await promptOnDeviceModel(
                   systemPrompt,
                   `${questionWithFacts}\n(Your last answer could not be used because ${problem}. Answer again in 2-4 short sentences, using only the facts given.)`,
                   { onPartial: showWhileSound }
-                );
+                ));
                 problem = nanoAnswer ? problemWith(nanoAnswer) : null;
                 noteRejection(problem);
                 if (nanoAnswer && problem) {
@@ -3600,16 +3670,19 @@ async function processAssistantMessageCore(
               unit: profile.weightUnit || 'kg',
             });
             const whyExtra = swapWhy
-              ? ` Why this works: ${swapWhy.tier1} ${swapWhy.whyBullets[0] ?? ''}`.trimEnd()
+              ? ` ${swapWhy.tier1} ${swapWhy.whyBullets[0] ?? ''}`.trimEnd()
               : def?.whyItWorks
               ? ` ${def.whyItWorks}`
               : '';
             answerText = first
               ? `For ${named.name} today: ${working.length} sets of ${first.targetReps} reps at ${first.targetWeightKg > 0 ? `${formatWeight(first.targetWeightKg, profile.weightUnit || 'kg')}${pairSuffix}` : 'bodyweight'}, stopping with ${rir} reps in the tank. ${namedBrief[1]}${whyExtra} The weight goes up by itself once every set reaches ${named.maxReps} reps.`.replace(/\s+/g, ' ').trim()
               : `${named.name} is in today's workout.${whyExtra}`.trim();
+            turnSubject = { kind: 'lift', exerciseId: named.exerciseId, name: named.name, intent: 'today' };
             nanoHandled = true;
-          } else if (/\b(flat|tired|exhausted|drained|no energy|low energy|push (hard|it)|go hard|sluggish)\b/.test(lowerMsg)) {
-            answerText = `${answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState)} If you feel off once you start, keep the planned weight and stop with an extra rep or two in the tank; the plan adjusts from what you log.`;
+          } else if ((TIRED_RE.test(lowerMsg) && !/\b(why|after|during|between|when)\b/.test(lowerMsg)) || /\b(push (hard|it)|go hard)\b/.test(lowerMsg)) {
+            // The athlete says they're tired now; "when I get tired" is a technique question, not a state.
+            answerText = answerTired(activeWorkout, workouts, exerciseCatalog, readinessState, biometrics);
+            turnSubject = { kind: 'tired' };
             nanoHandled = true;
           } else if (/\b(motivat\w*|consisten\w*|habit|keep going|stick with)\b/.test(lowerMsg)) {
             answerText = `${answerStreak(workouts, input.activities ?? [])} ${answerPlanPosition(profile, workouts, input.activities ?? [])}`;
@@ -3681,7 +3754,7 @@ async function processAssistantMessageCore(
             lowerMsg.includes('technique');
 
           if (isSwapQuery) {
-            const swap = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState });
+            const swap = answerSwapWithOptions(lowerMsg, activeWorkout, exerciseCatalog, { bodyweightEmaKg, profile, workouts, readinessState, unavailableKit });
             answerText = swap.text;
             const targetExForChips = matchedWorkoutEx ?? findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)?.session;
             if (targetExForChips && swap.options.length > 0) {
@@ -3777,20 +3850,8 @@ async function processAssistantMessageCore(
                   ? `Last time you did ${formatWeight(setWeightKg(bestSet), unit)}${pairSuffix} × ${bestSet.actualReps ?? bestSet.targetReps}.`
                   : "You haven't logged it yet, so the first session will set your starting point."
               } Your plan sets the weight when it comes up.`;
-              return {
-                message: {
-                  id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-                  sender: 'assistant',
-                  text: answerText,
-                  timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                  suggestedActions: buildSuggestedActions({
-                    envelope,
-                    place: input.place,
-                    lastUserMessage: userMessage,
-                  }),
-                },
-              };
-            }
+              turnSubject = { kind: 'lift', exerciseId: targetEx.id, name: targetEx.name, intent: 'history' };
+            } else {
             const workingSets = isWorkoutEx
               ? (targetEx as ExerciseSession).sets.filter((st) => isWorkingSet(st))
               : [];
@@ -3838,6 +3899,8 @@ async function processAssistantMessageCore(
               metric: 'Target Load & Reps',
               value: `${targetWeightLabel} × ${setCount} sets (${minReps}–${maxReps} reps)`,
             });
+            turnSubject = { kind: 'lift', exerciseId: (targetEx as ExerciseSession).exerciseId, name: targetEx.name, intent: 'today' };
+            }
           } else {
             const asksAboutToday = /\b(today|tonight|workout|session|briefing|plan|training|train|exercises?|doing|lifting|gym|swaps?)\b/.test(lowerMsg);
             if (!asksAboutToday) {
@@ -3865,10 +3928,10 @@ async function processAssistantMessageCore(
                       e.anchorExerciseId && e.anchorExerciseId !== e.exerciseId && e.anchorExerciseName
                         ? ` (replaces ${e.anchorExerciseName})`
                         : '';
-                    return `${idx + 1}. **${e.name}**${replacementTag} — ${working.length} sets × ${targetText} @ ${load}`;
+                    return `${idx + 1}. ${e.name}${replacementTag}: ${working.length} × ${targetText.replace(/ reps$/, '')}${/hold$/.test(targetText) ? '' : ` at ${load}`}`;
                   })
                   .join('\n')
-              : '  No movements scheduled.';
+              : 'No exercises are planned yet.';
 
             const swapWhyEntries = workoutExercises
               .map((e) =>
@@ -3879,12 +3942,10 @@ async function processAssistantMessageCore(
                 })
               )
               .filter((x): x is NonNullable<typeof x> => Boolean(x));
+            // A swapped-in exercise's starting weight is estimated; say so once, plainly.
             const swapWhySection =
               swapWhyEntries.length > 0
-                ? `\n\n**Why today's swaps work:**\n${swapWhyEntries
-                    .slice(0, 4)
-                    .map((w) => `- **${w.headline}:** ${w.tier1} ${w.whyBullets[0] ?? ''}`.trimEnd())
-                    .join('\n')}`
+                ? `\n\n${swapWhyEntries.length === 1 ? swapWhyEntries[0].tier1 : 'Swapped-in weights are estimated from the lifts they replace, and the next sets adjust to how your first one goes.'}`
                 : '';
 
             const latestBio = biometrics[biometrics.length - 1];
@@ -3892,14 +3953,16 @@ async function processAssistantMessageCore(
             const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps in the tank' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} in the tank` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps in the tank`;
 
             const briefPos = planPosition(profile, workouts, input.activities ?? []);
-            answerText = `Today's session is **${activeWorkout?.name || 'Workout'}**${activeWorkout?.programWorkoutNumber ? '' : ` (**${activeWorkout?.splitDay || 'Scheduled'} Day**)`} in **Week ${briefPos.week} of ${briefPos.totalWeeks}** (${trainingLocationLabel(activeWorkout?.location)} mode).\n\nPlanned Movements:\n${plannedList}${swapWhySection}\n\n${
+            const where = activeWorkout?.location && activeWorkout.location !== 'gym' ? ` (${trainingLocationLabel(activeWorkout.location).toLowerCase()})` : '';
+            answerText = `Today is **${activeWorkout?.name || 'your workout'}**${where}, week ${briefPos.week} of ${briefPos.totalWeeks}:\n${plannedList}${swapWhySection}\n\n${
               readinessState === 'Primed'
                 ? `Your recovery is high today${recoveryReadingsClause(latestBio)}, so it's a good day to push your first working sets.`
                 : readinessState === 'Amber Shield'
                 ? `Your recovery is low today${recoveryReadingsClause(latestBio)}. Nothing goes up today. ${LOW_RECOVERY_ADVICE_SHORT}`
-                : `${kg.recoveryEfficiencyScore > 0 ? `Recovery looks normal (${kg.recoveryEfficiencyScore}/100). ` : ''}Lower each rep under control and stop each set with ${effortForBriefing}.`
-            }\n\nAsk me about any exercise's targets, warm-up sets, rest times or swaps.`;
+                : `Stop each set with ${effortForBriefing}, lowering each rep under control.`
+            }`;
 
+            turnSubject = { kind: 'workout_today' };
             citations.push({
               label: activeWorkout?.name || 'Session Briefing',
               metric: 'Today\'s Session',
@@ -3919,14 +3982,23 @@ async function processAssistantMessageCore(
   const effectiveStatus: CoachMutationStatus | undefined =
     mutationStatus ?? (actionTaken ? 'success' : undefined);
   const athleteFirstName = profile.name?.trim().split(/\s+/)[0];
-  const finalAnswerText = stripReflexiveSignOffs(
-    stripFillerOpeners(
-      enforceNameUsePolicy(
-        enforceMutationTruthfulness(answerText, effectiveStatus),
-        athleteFirstName,
-        input.threadMemory
+  // Exercise names inside sentences as people write them ("swap incline dumbbell press for…").
+  const proseNames = [
+    ...exerciseCatalog.map((d) => d.name),
+    ...activeWorkout.exercises.map((e) => e.name),
+    ...(updatedWorkout?.exercises.map((e) => e.name) ?? []),
+  ];
+  const finalAnswerText = sentenceCaseNamesInProse(
+    stripReflexiveSignOffs(
+      stripFillerOpeners(
+        enforceNameUsePolicy(
+          enforceMutationTruthfulness(answerText, effectiveStatus),
+          athleteFirstName,
+          input.threadMemory
+        )
       )
-    )
+    ),
+    proseNames
   );
   const updatedThreadMemory = updateThreadMemoryFromTurn(
     input.threadMemory,
@@ -3967,15 +4039,44 @@ async function processAssistantMessageCore(
     updatedThreadMemory.focusedExerciseId = focus.id;
     updatedThreadMemory.focusedExerciseName = focus.name;
   }
+  // What this reply was about, when no branch said: a swap made, a lift named, else the topic.
+  const subject: CoachTurnSubject =
+    (lastSwap && { kind: 'swap_done', from: lastSwap.from, to: lastSwap.to }) ||
+    turnSubject ||
+    (namedNow?.session && !toolNameUsed
+      ? { kind: 'lift', exerciseId: namedNow.session.exerciseId, name: namedNow.session.name, intent: 'today' }
+      : undefined) ||
+    subjectForTopic(classifyConversationTopic(userMessage));
+  updatedThreadMemory.lastSubject = subject;
+  // Next steps read the workout as it is now (after a swap, the exercise just swapped in).
+  const chipEnvelope =
+    updatedWorkout && effectiveStatus === 'success'
+      ? buildContextEnvelope({
+          profile,
+          activeWorkout: updatedWorkout,
+          workouts,
+          biometrics,
+          exerciseCatalog,
+          bodyweightEmaKg,
+          readinessState,
+          weeklyVolume,
+          activities: input.activities,
+          place: input.place,
+          routeName: input.routeName,
+          knowledgeGraph: kg,
+        })
+      : envelope;
   const suggestedActions = buildSuggestedActions({
     toolName: toolNameUsed,
     mutationStatus: effectiveStatus,
-    envelope,
+    envelope: chipEnvelope,
     place: input.place,
     custom: modelSuggestedActions,
     lastSwap,
     lastUserMessage: userMessage,
     answerText: finalAnswerText,
+    subject,
+    threadConstraints: updatedThreadMemory.ephemeralConstraints,
   });
 
   const message: AssistantChatMessage = {

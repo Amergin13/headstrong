@@ -426,6 +426,8 @@ export interface LoadDecision {
   /** The science register rule behind it (`SCIENCE_RULES` id). */
   scienceRule: string;
   reason: string;
+  /** Today's weight against last time's (undefined when there is no last time). */
+  change?: 'up' | 'down' | 'same';
 }
 
 const LOAD_RULE_SCIENCE: Record<LoadRuleId, string> = {
@@ -455,7 +457,8 @@ export function explainExerciseLoad(
   const todayKg = today[0].targetWeightKg;
   const todayReps = today.map((s) => s.targetReps);
   const load = (kg: number) => (kg <= 0 ? 'bodyweight' : `${formatWeight(kg, unit)}${usesTwoDumbbells(ex) ? ' each' : ''}`);
-  const decide = (rule: LoadRuleId, reason: string): LoadDecision => ({ rule, scienceRule: LOAD_RULE_SCIENCE[rule], reason });
+  let change: LoadDecision['change'];
+  const decide = (rule: LoadRuleId, reason: string): LoadDecision => ({ rule, scienceRule: LOAD_RULE_SCIENCE[rule], reason, ...(change ? { change } : {}) });
   const last = findLastCompletedExerciseSession(ex.exerciseId, history);
   if (!last && todayKg <= 0) {
     return decide('first_time', `${ex.name}: first time, at bodyweight. Your first sets set your rep targets.`);
@@ -467,6 +470,7 @@ export function explainExerciseLoad(
   if (!done.length) return null;
   const lastKg = Math.max(...done.map((s) => setWeightKg(s)));
   const lastReps = done.map((s) => s.actualReps ?? s.targetReps);
+  change = todayKg > lastKg + 0.01 ? 'up' : todayKg < lastKg - 0.01 ? 'down' : 'same';
   const top = last.session.maxReps;
   const allAtTop =
     done.length === last.session.sets.filter(isWorking).length &&
@@ -498,9 +502,12 @@ export function explainExerciseLoad(
     }
     const lowestLast = Math.min(...lastReps);
     const bestLast = Math.max(...lastReps);
+    // "Fell below the range" only when a set really did; otherwise the weight was matched to the reps.
     return bestLast < last.session.minReps
       ? decide('below_range', `${ex.name}: ${load(lastKg)} → ${load(todayKg)} because your best set last time (${bestLast} reps) was under the ${last.session.minReps}–${top} range, so the weight was matched to what you could lift.`)
-      : decide('below_range', `${ex.name}: ${load(lastKg)} → ${load(todayKg)} because you couldn't hit at least ${last.session.minReps} reps across every set last time (${repsText(lastReps)}, low: ${lowestLast}), so the weight was lowered to keep all sets in the ${last.session.minReps}–${top} range.`);
+      : lowestLast < last.session.minReps
+        ? decide('below_range', `${ex.name}: ${load(lastKg)} → ${load(todayKg)} because a set fell to ${lowestLast} reps last time (${repsText(lastReps)}), under the ${last.session.minReps}–${top} range, so the weight came down to keep every set in range.`)
+        : decide('matched_reps', `${ex.name}: ${load(lastKg)} → ${load(todayKg)}, matched to how many reps you managed last time (${repsText(lastReps)}).`);
   }
   const repsUp = todayReps.some((r, i) => r > (lastReps[i] ?? 0));
   return repsUp

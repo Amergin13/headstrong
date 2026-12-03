@@ -8,15 +8,16 @@
  * - weekly sets and targets: the knowledge graph's muscle profiles (exercise cards, Progress)
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
-import { listAnd } from '../utils/typography';
+import { formatSentenceCase, listAnd } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
-import { buildPlanOverview, buildPlanRoadmap, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { findLastCompletedExerciseSession } from '../engine/progression';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
-import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
+import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import {
   BiometricLog,
@@ -30,15 +31,15 @@ import {
   isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
-import { localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
 import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
-import { activeGoals, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding, STEPS_GOAL_EXERCISE_ID, stepsOnDate } from './athleteGoals';
+import { activeGoals, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding, planLiftChanges, STEPS_GOAL_EXERCISE_ID, stepsOnDate } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
-import { buildWhoopSnapshot } from './progressSeries';
+import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
-import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
+import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
 import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
@@ -137,6 +138,144 @@ export function answerShouldTrain(
   }
   return `Yes. Your muscles have recovered for ${activeWorkout.name}. Follow today's targets as planned.`;
 }
+
+/** "I'm tired", "feeling flat", "slept badly". */
+export const TIRED_RE =
+  /\b(?:i(?:'m| am)|feel(?:ing)?|felt)\s+(?:(?:so|really|pretty|quite|a bit|a little|super|very|kind of|kinda)\s+)?(?:tired|exhausted|drained|knackered|wiped(?: out)?|shattered|flat|sluggish|run down|burnt out|burned out|low on energy)\b|\b(?:slept (?:badly|poorly|terribly|like crap)|bad sleep|no energy|low energy|didn'?t sleep(?: well| much)?|barely slept)\b/i;
+
+/**
+ * The athlete says they're tired. Taken seriously and answered from what the app knows: whether the
+ * muscles in today's workout have recovered (evaluateSessionRecovery), last night's readings, and
+ * readiness. Ends with the choice, never a lecture: train as planned, lift lighter, or rest.
+ */
+export function answerTired(
+  activeWorkout: WorkoutSession,
+  workouts: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[],
+  readinessState: ReadinessState,
+  biometrics: BiometricLog[] = [],
+  now = Date.now()
+): string {
+  const session = formatSentenceCase(activeWorkout.name);
+  const gate = evaluateSessionRecovery(activeWorkout, workouts, exerciseCatalog, now, readinessState);
+  const today = localDateString(new Date(now));
+  const night = [...biometrics].reverse().find((b) => b.date === today && ((b.sleepHours ?? 0) > 0 || (b.hrvRmssd ?? 0) > 0));
+  const sleep = night?.sleepHours && night.sleepHours > 0 ? Math.round(night.sleepHours * 10) / 10 : undefined;
+  const shortSleep = sleep !== undefined && sleep < 6.5;
+  const sleepLine = sleep !== undefined ? (shortSleep ? ` You slept ${sleep} hours last night, which is often why.` : ` You slept ${sleep} hours last night.`) : '';
+  if (gate.trainedToday && !activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) {
+    return `You've already trained today, so the rest of today is for recovery.${sleepLine}`;
+  }
+  if (!gate.isReady) {
+    const slowest = gate.limitingMuscles
+      .slice(0, 2)
+      .map((m) => `${(MUSCLE_FRIENDLY_NAMES[m.muscle] ?? m.muscle).toLowerCase()} (${Math.round(m.recoveryPct)}%)`);
+    const when = gate.readyAt ? formatReadyTime(gate.readyAt, now) : 'soon';
+    return `Then rest is the better call today. Your ${listAnd(slowest)} ${slowest.length > 1 ? 'are' : 'is'} still recovering from your last session, with full recovery ${when}.${sleepLine} Taking today off moves ${session} to tomorrow and doesn't set your plan back.`;
+  }
+  const lighter = `lift about ${LOW_RECOVERY_LOAD_PERCENT}% lighter and keep your sets and reps`;
+  if (readinessState === 'Amber Shield') {
+    return `Your recovery readings agree: recovery is low today, so nothing goes up.${sleepLine} You can ${lighter}, or take a rest day and do ${session} tomorrow.`;
+  }
+  const muscles = `Your muscles have recovered for ${session}`;
+  return shortSleep
+    ? `${muscles}, so the tiredness is more likely sleep than training.${sleepLine.replace(', which is often why.', '. One short night rarely costs strength, but it makes heavy sets feel harder.')} You can train as planned, or ${lighter} today; either way the plan adjusts from what you log.`
+    : `${muscles}${sleep !== undefined ? ` and you slept ${sleep} hours` : ''}, so this is tiredness the numbers don't show. You can train as planned and see how the first set feels, or ${lighter} today. Either way the plan adjusts from what you log, and resting today moves ${session} to tomorrow.`;
+}
+
+/** "Why is my squat going down?", "has my bench stalled?", "how is my deadlift doing?" */
+export const LIFT_TREND_RE =
+  /\b(?:going|gone|went|trending|moving)\s+(?:down|backwards?|up)\b|\b(?:dropp(?:ed|ing)|declin\w*|stall(?:ed|ing)?|plateau\w*|stuck|regress\w*|getting (?:weaker|stronger)|weaker|stronger|improv\w*|progress\w*)\b|\bhow(?:'s| is| are)\s+(?:my\s+)?[a-z\s-]{2,30}\s+(?:doing|going|trending|coming along)\b/i;
+
+/**
+ * How one lift is moving, and why. Leads with the answer in the same figures as the chart shown
+ * under it (buildExerciseProgressChart, its default window) and the Program verdict
+ * (planLiftChanges), then gives only the reasons the athlete's own data supports: the block phase,
+ * a weight-loss phase, fewer sessions of the lift. Says so when nothing in the log explains it.
+ */
+export function answerLiftTrend(
+  exercise: Pick<ExerciseDefinition, 'id' | 'name' | 'equipment' | 'isRdl' | 'isWeightedCalisthenic'>,
+  data: {
+    profile: UserProfile;
+    workouts: WorkoutSession[];
+    biometrics: BiometricLog[];
+    exerciseCatalog: ExerciseDefinition[];
+    activities?: ActivityLog[];
+    bodyweightKg?: number;
+    today?: string;
+  }
+): string {
+  const unit = data.profile.weightUnit || 'kg';
+  const fmt = (kg: number) => formatPreciseWeight(kg, unit);
+  const chart = buildExerciseProgressChart({
+    exercise,
+    workouts: data.workouts,
+    bodyweightKg: data.bodyweightKg || 80,
+    biometrics: data.biometrics,
+    exerciseCatalog: data.exerciseCatalog,
+    fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => `${cm} cm` },
+  });
+  const name = exercise.name.toLowerCase();
+  const pts = chart.points;
+  if (pts.length === 0) return `You haven't logged ${name} yet, so there's no trend to read. Your first session sets its starting point.`;
+  if (pts.length === 1) return `You've logged ${name} once (${chart.format(pts[0].value)}), so there's no trend yet. Your next session shows which way it's moving.`;
+  const metric = chart.exercise?.metricTitle?.toLowerCase() ?? 'estimated max';
+  const latest = pts[pts.length - 1];
+  const best = pts.reduce((b, p) => (p.value > b.value ? p : b), pts[0]);
+  const shown = filterChartByTimeline(chart, DEFAULT_CHART_TIMELINE, data.today);
+  const p = planPosition(data.profile, data.workouts, data.activities ?? []);
+  const sincePlan = planLiftChanges({ plan: p.plan, overview: p.overview, workouts: data.workouts, bodyweightKg: data.bodyweightKg, exerciseIds: [exercise.id] })[0];
+  const isEstimatedMax = /estimated max/.test(metric);
+
+  // The answer: where it is against its best and since the plan began.
+  const offBest = best.value - latest.value;
+  const atBest = best === latest || offBest <= 0.05;
+  const planPart =
+    sincePlan && isEstimatedMax
+      ? Math.abs(sincePlan.change) < 1
+        ? 'about where it was when this plan began'
+        : `${fmt(Math.abs(sincePlan.change))} ${sincePlan.change > 0 ? 'higher' : 'lower'} than when this plan began`
+      : undefined;
+  const down = !atBest && (sincePlan ? sincePlan.change <= -1 : latest.value < pts[pts.length - 2].value);
+  const lead = atBest
+    ? `It isn't going down: your ${metric} on ${name} is ${chart.format(latest.value)}, your best yet${planPart ? `, and ${planPart}` : ''}.`
+    : `Your ${metric} on ${name} is ${chart.format(latest.value)}, ${chart.format(offBest)} under its best of ${chart.format(best.value)} (${formatShortDay(best.date)})${planPart ? ` and ${planPart}` : ''}.`;
+  const windowNote =
+    shown.delta && shown.delta.direction !== 'flat' && down && shown.delta.direction === 'up'
+      ? ` The chart below starts on ${formatShortDay(shown.points[0].date)}, when it was ${chart.format(shown.points[0].value)}, so it still shows a rise overall.`
+      : '';
+
+  // Why: only what the log supports.
+  const reasons: string[] = [];
+  const week = describePlanWeek(p.plan, p.week, p.overview.calibrating);
+  const strengthWeek = p.plan.followsBlock ? p.plan.phases.find((ph) => ph.blockPhase === STRENGTH_SHOWS_IN)?.weeks[0] : undefined;
+  if (strengthWeek !== undefined && p.week < strengthWeek && (week.blockPhase === 'accumulation' || week.blockPhase === 'calibration')) {
+    reasons.push(
+      `You're in week ${p.week}, where sets climb and each one stops further from failure, so the ${isEstimatedMax ? 'estimated max' : 'weight'} reads lower while fatigue builds. Your plan judges strength from week ${strengthWeek}, when the weights go up.`
+    );
+  }
+  const pace = weightPace(data.biometrics, data.profile.goalPhase);
+  if (pace && pace.direction === 'losing' && Math.abs(pace.perWeekKg) >= 0.2) {
+    reasons.push(`You're losing about ${fmt(Math.abs(Math.round(pace.perWeekKg * 10) / 10))} a week, and strength usually holds or dips a little while you lose weight.`);
+  }
+  const todayStr = data.today ?? localDateString();
+  const daysAgo = (date: string) => Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(date).getTime()) / 86_400_000);
+  const recent = pts.filter((pt) => daysAgo(pt.date) <= 28).length;
+  const before = pts.filter((pt) => daysAgo(pt.date) > 28 && daysAgo(pt.date) <= 56).length;
+  if (before >= 2 && recent < before) {
+    reasons.push(`You've done it ${plural(recent, 'time')} in the last 4 weeks against ${before} in the 4 before, and fewer sessions means less practice at heavy sets.`);
+  }
+
+  if (!down) {
+    return `${lead}${windowNote}${reasons.length && !atBest ? ` ${reasons[0]}` : ''}`.trim();
+  }
+  if (!reasons.length) {
+    return `${lead}${windowNote} Nothing in your log explains it yet: your sessions, recovery and weight are steady. One or two lower sessions are normal; if the next two stay at this level, it's a plateau worth changing.`;
+  }
+  return `${lead}${windowNote}\n\n${reasons.length === 1 ? `Why: ${reasons[0].charAt(0).toLowerCase()}${reasons[0].slice(1)}` : `Why:\n${reasons.map((r) => `• ${r}`).join('\n')}`}`;
+}
+
+const formatShortDay = (date: string) => formatShortDate(date, 'auto');
 
 /** Rest times for today's exercises, exactly what the rest timer will count. */
 export function answerRestTimes(activeWorkout: WorkoutSession): string {
@@ -254,16 +393,34 @@ export function answerWeightChange(
       ? scored.filter((s) => s.hits === best).map((s) => s.ex)
       : [];
   // One reason trace: the load engine says which rule set each weight, and why.
-  const explain = (ex: ExerciseSession): string | null =>
-    explainExerciseLoad(ex, workouts, readinessState, unit, {
+  const explain = (ex: ExerciseSession) => {
+    const d = explainExerciseLoad(ex, workouts, readinessState, unit, {
       blockPhase: activeWorkout.blockPhase,
       lighterToday: activeWorkout.recoveryModulation?.mode === 'lighter_load',
-    })?.reason ?? null;
+    });
+    return d ? { ex, d } : null;
+  };
   const targets = named.length ? named : activeWorkout.exercises;
-  const lines = targets.map(explain).filter((l): l is string => Boolean(l));
-  if (!lines.length) return "I couldn't find a logged session to compare with yet. Once you've done an exercise, I can tell you why its weight changes.";
+  const decisions = targets.map(explain).filter((x): x is NonNullable<ReturnType<typeof explain>> => Boolean(x));
+  if (!decisions.length) return "I couldn't find a logged session to compare with yet. Once you've done an exercise, I can tell you why its weight changes.";
   const rule = 'Weights rise once every set hits the top of the rep range with reps in the tank, hold while you build reps inside the range, and drop if any set falls below the bottom of the range.';
-  return `${named.length ? '' : `Here's how today's ${activeWorkout.name} compares with last time:\n`}${lines.map((l) => `• ${l}`).join('\n')}\n\n${rule}`;
+  if (named.length) return `${decisions.map(({ d }) => `• ${d.reason}`).join('\n')}\n\n${rule}`;
+  // The whole session: what changed leads, its reasons first, then the lifts that hold.
+  const namesWith = (c: 'up' | 'down') => decisions.filter(({ d }) => d.change === c).map(({ ex }) => ex.name);
+  const lighter = namesWith('down');
+  const heavier = namesWith('up');
+  const verb = (n: string[]) => (n.length > 1 ? 'are' : 'is');
+  const changed = [
+    ...(lighter.length ? [`${listAnd(lighter)} ${verb(lighter)} lighter`] : []),
+    ...(heavier.length ? [`${listAnd(heavier)} ${verb(heavier)} heavier`] : []),
+  ];
+  const held = decisions.filter(({ d }) => d.change === 'same').length;
+  const lead = changed.length
+    ? `${formatSentenceCase(listAnd(changed))} than last time${held ? `; the ${held === 1 ? 'other lift matches' : `other ${held} match`} it` : ''}.`
+    : `Today's weights match last time, so the work is adding reps.`;
+  const order = (c?: string) => (c === 'down' ? 0 : c === 'up' ? 1 : 2);
+  const lines = [...decisions].sort((a, b) => order(a.d.change) - order(b.d.change)).map(({ d }) => `• ${d.reason}`);
+  return `${lead}\n${lines.join('\n')}`;
 }
 
 const KIT_NAME_WORDS = /\b(dumbbells?|dbs?|barbells?|cables?|machines?|seated|standing|heels-elevated)\b/g;
@@ -357,6 +514,29 @@ export function findExerciseNamed(
   return null;
 }
 
+/**
+ * The lift a trend question means. "Why is bench down?" names a movement, not an exercise: when the loose
+ * match (often today's variation) has no history, the logged lift with the same movement word is meant.
+ */
+export function loggedLiftNamed(
+  lowerMsg: string,
+  def: ExerciseDefinition | undefined,
+  workouts: WorkoutSession[],
+  exerciseCatalog: ExerciseDefinition[]
+): ExerciseDefinition | undefined {
+  if (!def) return def;
+  const sessionsOf = (id: string) => workouts.filter((w) => w.exercises.some((e) => e.exerciseId === id && e.sets.some(isWorking))).length;
+  if (sessionsOf(def.id) > 0 || lowerMsg.includes(exerciseCore(def.name))) return def;
+  const spoken = MOVEMENT_WORDS.filter(({ word, matches }) => new RegExp(`\\b(${word})\\b`).test(lowerMsg) && matches({ ...def, exerciseId: def.id } as unknown as ExerciseSession));
+  if (spoken.length === 0) return def;
+  const logged = exerciseCatalog
+    .filter((d) => d.id !== def.id && spoken.every(({ matches }) => matches({ ...d, exerciseId: d.id } as unknown as ExerciseSession)))
+    .map((d) => ({ d, n: sessionsOf(d.id) }))
+    .filter(({ n }) => n > 0)
+    .sort((a, b) => b.n - a.n)[0];
+  return logged?.d ?? def;
+}
+
 /** Movement words athletes use for an exercise, matched with word boundaries ("row" never matches "tomorrow"). */
 const MOVEMENT_WORDS: Array<{ word: string; matches: (e: ExerciseSession) => boolean }> = [
   { word: 'bench', matches: (e) => /bench/i.test(e.name) },
@@ -379,12 +559,25 @@ const MOVEMENT_WORDS: Array<{ word: string; matches: (e: ExerciseSession) => boo
   { word: 'calf|calves', matches: (e) => /calf/i.test(e.name) },
 ];
 
-const KIT_WORDS: { re: RegExp; kit: string; label: string }[] = [
+const KIT_WORDS: { re: RegExp; kit: SessionKit; label: string }[] = [
+  { re: /\bincline\s+bench(?:es)?\b(?!\s+press)/, kit: 'incline_bench', label: 'the incline bench' },
+  { re: /\b(?:flat\s+)?bench(?:es)?\b(?!\s+press)/, kit: 'bench', label: 'a bench' },
+  { re: /\b(?:squat\s+|power\s+)?racks?\b/, kit: 'rack', label: 'a rack' },
   { re: /\bbarbells?\b|\bbar\b/, kit: 'barbell', label: 'a barbell' },
   { re: /\bdumbbells?\b|\bdbs?\b/, kit: 'dumbbell', label: 'dumbbells' },
   { re: /\bcables?\b/, kit: 'cable', label: 'a cable machine' },
   { re: /\bmachines?\b/, kit: 'machine', label: 'a machine' },
 ];
+
+const KIT_UNAVAILABLE_RE = /\b(don['’]?t have|do not have|no|without|isn'?t free|not free|taken|busy|in use|broken|full|occupied)\b/;
+
+/** Kit a message says is taken or missing today ("the incline bench is taken", "no cables"). */
+export function kitUnavailableIn(text: string): SessionKit[] {
+  const lower = text.toLowerCase();
+  if (!KIT_UNAVAILABLE_RE.test(lower)) return [];
+  const hit = KIT_WORDS.find((k) => k.re.test(lower));
+  return hit ? [hit.kit] : [];
+}
 
 /**
  * Swap questions, answered from today's workout. Never suggests swapping an exercise that isn't in
@@ -401,6 +594,8 @@ export interface SwapAnswerContext {
   profile?: UserProfile;
   workouts?: WorkoutSession[];
   readinessState?: ReadinessState;
+  /** Kit taken or missing earlier in this conversation ("the incline bench is taken"). */
+  unavailableKit?: SessionKit[];
 }
 
 export function answerSwapWithOptions(
@@ -408,28 +603,30 @@ export function answerSwapWithOptions(
   activeWorkout: WorkoutSession,
   exerciseCatalog: ExerciseDefinition[],
   ctx: SwapAnswerContext = {}
-): { text: string; options: ExerciseDefinition[] } {
-  const options: ExerciseDefinition[] = [];
-  const text = buildSwapAnswer(lowerMsg, activeWorkout, exerciseCatalog, options, ctx);
-  return { text, options };
+): { text: string; options: ExerciseDefinition[]; pairs: { from: ExerciseSession; to: ExerciseDefinition }[] } {
+  const pairs: { from: ExerciseSession; to: ExerciseDefinition }[] = [];
+  const text = buildSwapAnswer(lowerMsg, activeWorkout, exerciseCatalog, pairs, ctx);
+  return { text, options: pairs.map((p) => p.to), pairs };
 }
 
 function buildSwapAnswer(
   lowerMsg: string,
   activeWorkout: WorkoutSession,
   exerciseCatalog: ExerciseDefinition[],
-  suggested: ExerciseDefinition[],
+  suggested: { from: ExerciseSession; to: ExerciseDefinition }[],
   ctx: SwapAnswerContext
 ): string {
   const today = activeWorkout.exercises;
-  const list = today.map((e) => e.name).join(', ');
+  const list = listAnd(today.map((e) => e.name));
   const where = activeWorkout.location ?? 'gym';
-  const lacking = /\b(don['’]?t have|do not have|no|without|isn'?t free|taken|busy|in use|broken|full|occupied)\b/.test(lowerMsg)
-    ? KIT_WORDS.find((k) => k.re.test(lowerMsg))
-    : undefined;
+  const lacking = KIT_UNAVAILABLE_RE.test(lowerMsg) ? KIT_WORDS.find((k) => k.re.test(lowerMsg)) : undefined;
+  const takenKit = [...new Set([...(ctx.unavailableKit ?? []), ...(lacking ? [lacking.kit] : [])])];
+  const defOf = (ex: { exerciseId?: string; id?: string }) => exerciseCatalog.find((d) => d.id === (ex.exerciseId ?? ex.id));
+  const needsTaken = (ex: { name: string; equipment: string; requiredHomeEquipment?: readonly string[] }) =>
+    takenKit.some((k) => exerciseUsesKit(ex, k));
   // One ranking for every swap (rankSwapRecommendations, as in ExerciseSwapModal); the message only
-  // decides which of the ranked options to offer first.
-  const optionFor = (ex: ExerciseSession, avoidKit?: string): ExerciseDefinition | undefined => {
+  // decides which of the ranked options to offer first, and taken kit rules options out.
+  const optionFor = (ex: ExerciseSession): ExerciseDefinition | undefined => {
     const ranked = rankSwapRecommendations({
       currentExercise: ex,
       exerciseCatalog,
@@ -442,13 +639,13 @@ function buildSwapAnswer(
       goalPhase: ctx.profile?.goalPhase,
       excludeExerciseIds: today.map((t) => t.exerciseId),
     })
-      .allRanked.filter((r) => !r.isContraindicated && r.exercise.equipment !== avoidKit)
+      .allRanked.filter((r) => !r.isContraindicated && !needsTaken(r.exercise))
       .map((r) => r.exercise);
     const named = ranked.find((d) => lowerMsg.includes(d.name.toLowerCase()));
-    const wantedKit = KIT_WORDS.find((k) => k.kit !== ex.equipment && k.re.test(lowerMsg.replace(ex.name.toLowerCase(), '')))?.kit;
+    const wantedKit = KIT_WORDS.find((k) => k.kit !== ex.equipment && !takenKit.includes(k.kit) && k.re.test(lowerMsg.replace(ex.name.toLowerCase(), '')))?.kit;
     const picked =
       named ??
-      (wantedKit ? ranked.find((d) => d.equipment === wantedKit) : undefined) ??
+      (wantedKit ? ranked.find((d) => exerciseUsesKit(d, wantedKit)) : undefined) ??
       ranked[0] ??
       pickSafeReplacement({
         current: ex,
@@ -457,42 +654,48 @@ function buildSwapAnswer(
         location: where,
         homeEquipment: ctx.profile?.homeEquipment ?? [],
         athleteMemories: ctx.profile?.athleteMemories,
-        avoidExerciseIds: today.map((t) => t.exerciseId),
-        avoidEquipment: avoidKit as ExerciseDefinition['equipment'] | undefined,
+        avoidExerciseIds: [...today.map((t) => t.exerciseId), ...exerciseCatalog.filter((d) => needsTaken(d)).map((d) => d.id)],
       });
-    if (picked) suggested.push(picked);
+    if (picked) suggested.push({ from: ex, to: picked });
     return picked;
   };
-  const how =
-    'Tell me to make the swap right here (or tap a suggested option below, or use the swap button on the exercise card); sets you have logged stay as they are.';
+  const muscleOf = (d: ExerciseDefinition) => (MUSCLE_FRIENDLY_NAMES[d.primaryMuscle] ?? d.primaryMuscle).toLowerCase();
+  const sameMuscles = (from: ExerciseSession, to: ExerciseDefinition) =>
+    defOf(from)?.primaryMuscle === to.primaryMuscle ? `it trains the same muscles (${muscleOf(to)})` : `it trains your ${muscleOf(to)}`;
   const named = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog);
+  const because = lacking ? `With ${lacking.label} ${/\b(don['’]?t have|do not have|no|without)\b/.test(lowerMsg) ? 'unavailable' : 'taken'}, ` : '';
 
-  if (named?.session) {
+  // "The incline bench is taken" names a kit, not the bench press: only an exercise that needs it is the one to swap.
+  if (named?.session && !(lacking && !needsTaken({ ...named.session, requiredHomeEquipment: defOf(named.session)?.requiredHomeEquipment }))) {
     const ex = named.session;
-    const option = optionFor(ex, lacking?.kit);
+    const option = optionFor(ex);
     const wanted = !lacking ? KIT_WORDS.find((k) => k.kit !== ex.equipment && k.re.test(lowerMsg.replace(ex.name.toLowerCase(), ''))) : undefined;
-    if (option && wanted && option.equipment !== wanted.kit) {
-      return `I don't have a like-for-like option for **${ex.name}** on ${wanted.label}. The closest swap is **${option.name}**: it trains the same muscles (${MUSCLE_FRIENDLY_NAMES[option.primaryMuscle] ?? option.primaryMuscle}). ${how}`;
+    if (option && wanted && !exerciseUsesKit(option, wanted.kit)) {
+      return `There's no like-for-like option for ${ex.name} on ${wanted.label}. The closest is **${option.name}**: ${sameMuscles(ex, option)}.`;
     }
     return option
-      ? `You can swap **${ex.name}** for **${option.name}**: it trains the same muscles (${MUSCLE_FRIENDLY_NAMES[option.primaryMuscle] ?? option.primaryMuscle}). ${how}`
-      : `${how} I couldn't find a like-for-like option for ${ex.name} where you're training today.`;
+      ? `${because ? `${because}swap` : 'Swap'} ${ex.name} for **${option.name}**: ${sameMuscles(ex, option)}.`
+      : `There's no like-for-like option for ${ex.name} with the kit you have today. Skipping it today costs you little; the rest of the session still counts.`;
   }
   if (named?.def && !lacking) {
-    return `${named.def.name} isn't in today's workout (${activeWorkout.name}), so there's nothing to swap today. Today's exercises are: ${list}. Tell me which of those you want to change.`;
+    return `${named.def.name} isn't in today's workout (${activeWorkout.name}), so there's nothing to swap today. Today's exercises are ${list}.`;
   }
   if (lacking) {
-    const affected = today.filter((e) => e.equipment === lacking.kit);
+    const affected = today.filter((e) => needsTaken({ ...e, requiredHomeEquipment: defOf(e)?.requiredHomeEquipment }));
     if (!affected.length) {
-      return `None of today's exercises need ${lacking.label}, so you can do ${activeWorkout.name} as planned: ${list}.`;
+      return `None of today's exercises need ${lacking.label}, so ${activeWorkout.name} goes ahead as planned.`;
     }
-    const lines = affected.map((ex) => {
-      const option = optionFor(ex, lacking.kit);
-      return option ? `• ${ex.name} → ${option.name}` : `• ${ex.name}: tap its swap button to see what's available`;
-    });
-    return `Without ${lacking.label}, these exercises in today's workout need a swap:\n${lines.join('\n')}\n\n${how}`;
+    const pairs = affected.map((ex) => ({ ex, option: optionFor(ex) }));
+    if (pairs.length === 1) {
+      const { ex, option } = pairs[0];
+      return option
+        ? `${because}swap ${ex.name} for **${option.name}**: ${sameMuscles(ex, option)}. Nothing else today needs it.`
+        : `${because}${ex.name} is the only exercise affected, and there's no like-for-like option for it today; skipping it costs you little.`;
+    }
+    const lines = pairs.map(({ ex, option }) => (option ? `• ${ex.name} → ${option.name}` : `• ${ex.name}: no like-for-like option today`));
+    return `${because}these need a swap today:\n${lines.join('\n')}`;
   }
-  return `Which exercise do you want to change? Today's are: ${list}. ${how}`;
+  return `Which exercise do you want to change? Today's are ${list}.`;
 }
 
 export interface EverydayContext {

@@ -117,6 +117,9 @@ import {
   MUSCLE_BUILDING_PROGRAM_META,
 } from '../muscleBuildingProgram';
 
+/** Text names something, whatever its case (coach prose writes names in sentence case). */
+const has = (text: string | undefined, part: string) => (text ?? '').toLowerCase().includes(part.toLowerCase());
+
 function assert(condition: boolean, msg: string) {
   if (!condition) {
     throw new Error(`Assertion Failed: ${msg}`);
@@ -1290,7 +1293,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     `On-device model answer is streamed and used (got "${nanoReply.message.text}")`
   );
   assert(
-    capturedSystemPrompt.includes(pushW3.name) && !/Tensor|TPU|Knowledge Graph/.test(capturedSystemPrompt),
+    has(capturedSystemPrompt, pushW3.name) && !/Tensor|TPU|Knowledge Graph/.test(capturedSystemPrompt),
     'On-device model prompt is grounded in today\'s workout without technical jargon'
   );
   // Cardio is a plan fact (active days), so it is answered from the plan even with a model available.
@@ -1380,7 +1383,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     readinessState: 'Normal',
   });
   assert(
-    !briefingWithModel.message.text.startsWith('Do a few minutes') && briefingWithModel.message.text.includes(pushW3.exercises[0].name),
+    !briefingWithModel.message.text.startsWith('Do a few minutes') && briefingWithModel.message.text.toLowerCase().includes(pushW3.exercises[0].name.toLowerCase()),
     "Today's briefing is built from the plan even when a model is available (no invented details)"
   );
   const progressWithModel = await processAssistantMessage({
@@ -1798,7 +1801,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   });
 
   assert(
-    exerciseTargetResult.message.text.includes('Bench Press') &&
+    /bench press/i.test(exerciseTargetResult.message.text) &&
       exerciseTargetResult.message.text.includes('working sets') &&
       Boolean(exerciseTargetResult.message.knowledgeGraphCitations?.some((c) => c.metric === 'Target Load & Reps')),
     'AI Assistant returns exact exercise-specific targets and citations instead of canned stock response'
@@ -1817,10 +1820,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   });
 
   assert(
-    /You can swap \*\*.+\*\* for \*\*.+\*\*/.test(swapResult.message.text) &&
+    /\bswap .+ for \*\*.+\*\*/i.test(swapResult.message.text) &&
       !/\d+%|Biomechanical Match|joint shear/i.test(swapResult.message.text) &&
       Boolean(swapResult.message.knowledgeGraphCitations?.some((c) => c.metric === 'Swap Option')),
-    'Coach names a real swap and points to the swap button, with no invented match percentage or joint rating'
+    'Coach names a real swap, with no invented match percentage or joint rating'
   );
 
   // I. Dynamic Tactical Session Briefing
@@ -1836,7 +1839,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   });
 
   assert(
-    briefingResult.message.text.includes('Planned Movements') &&
+    /^Today is \*\*/.test(briefingResult.message.text) &&
       briefingResult.message.text.includes('Push Day') &&
       briefingResult.message.text.includes('recovery') &&
       Boolean(briefingResult.message.knowledgeGraphCitations?.some((c) => c.metric === "Today's Session")),
@@ -1917,14 +1920,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   });
 
   assert(
-    aiScienceAnswer.message.text.includes('1.18x') &&
+    /× 1\.18\b/.test(aiScienceAnswer.message.text) &&
       aiScienceAnswer.message.text.includes('stabilizer') &&
       Boolean(aiScienceAnswer.message.scientificPrinciplesCited && aiScienceAnswer.message.scientificPrinciplesCited.length > 0),
     `AI Assistant answers dumbbell multiplier query using exact formula and cites scientific principles`
   );
   assert(
-    aiScienceAnswer.message.text.includes('Source:') &&
-      aiScienceAnswer.message.text.includes('Saeterbakken'),
+    // The source is shown on the principle's card under the reply.
+    Boolean(aiScienceAnswer.message.scientificPrinciplesCited?.some((sp) => /Saeterbakken/.test(sp.academicCitation))),
     `AI Assistant provides peer-reviewed academic citation without hallucination`
   );
 
@@ -1941,8 +1944,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
   assert(
     aiCutAnswer.message.text.includes('85%') &&
-      /muscle while cutting/i.test(aiCutAnswer.message.text) &&
-      aiCutAnswer.message.text.includes('Helms'),
+      Boolean(aiCutAnswer.message.scientificPrinciplesCited?.some((sp) => /muscle while cutting/i.test(sp.title))) &&
+      Boolean(aiCutAnswer.message.scientificPrinciplesCited?.some((sp) => /Helms/.test(sp.academicCitation))),
     `AI Assistant delivers Retention Shield deficit rationale citing Helms et al.`
   );
 
@@ -4323,14 +4326,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const coachArgs = { profile: NEW_USER_PROFILE, activeWorkout: generate6WeekMuscleBuildingWorkout(10, 80), workouts: cHist, biometrics: [], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const };
     const progressReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is my progress?' });
     assert(
-      progressReply.message.text === buildProgressSummary(cHist, 'kg') && !/The science:/.test(progressReply.message.text),
+      progressReply.message.text === buildProgressSummary(cHist, 'kg') && !progressReply.message.scientificPrinciplesCited,
       'Coach: "How is my progress?" answers from the athlete\'s own workouts, not a science card'
     );
     const scienceReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is muscle progress calculated?' });
-    assert(/Measuring progress per muscle/i.test(scienceReply.message.text), 'Coach: asking how muscle progress is calculated still gets the knowledge-graph explanation');
+    assert(Boolean(scienceReply.message.scientificPrinciplesCited?.some((sp) => /Measuring progress per muscle/i.test(sp.title))), 'Coach: asking how muscle progress is calculated still gets the knowledge-graph explanation');
 
     const dotsReply = await processAssistantMessage({ ...coachArgs, userMessage: 'How is my strength score (DOTS) worked out?' });
-    assert(/DOTS/.test(dotsReply.message.text) && /The science:/.test(dotsReply.message.text), 'Coach: the "strength score" chip reaches the DOTS explanation');
+    assert(/DOTS/.test(dotsReply.message.text) && Boolean(dotsReply.message.scientificPrinciplesCited?.length), 'Coach: the "strength score" chip reaches the DOTS explanation');
     const timed = generate6WeekMuscleBuildingWorkout(10, 80);
     const startT = cNow - 47 * 60 * 1000;
     timed.exercises.forEach((ex) => ex.sets.forEach((st, i) => { st.completed = true; st.actualReps = st.targetReps; st.actualRir = 2; st.completedAt = new Date(startT + i * 60000).toISOString(); }));
@@ -5372,7 +5375,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     {
       const atGym = await ask("I don't have dumbbells");
       assert(
-        !atGym.updatedProfile?.homeEquipment && atGym.actionTaken?.type !== 'UPDATE_EQUIPMENT' && /today's (workout|exercises)/.test(atGym.message.text),
+        !atGym.updatedProfile?.homeEquipment && atGym.actionTaken?.type !== 'UPDATE_EQUIPMENT' && /\btoday\b/.test(atGym.message.text),
         `Coach: "I don't have dumbbells" at the gym is about today's workout and never deletes home equipment (got "${atGym.message.text.slice(0, 80)}")`
       );
       const atHome = await processAssistantMessage({ ...baseArgs, activeWorkout: { ...baseArgs.activeWorkout, location: 'home' }, userMessage: "I don't have dumbbells" });
@@ -5544,7 +5547,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const logged: WorkoutSession = { ...active, completed: true, completedAt: '2026-10-01T18:00:00.000Z', date: '2026-10-01', exercises: [{ ...bench, sets: [{ ...bench.sets[0], completed: true, actualWeightKg: 47.5, actualReps: 7, actualRir: 3 }] }] };
     const args = { profile: { ...NEW_USER_PROFILE, programType: 'starter_6wk' as const }, activeWorkout: active, workouts: [logged], biometrics: [] as BiometricLog[], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const };
     const maxReply = await processAssistantMessage({ ...args, userMessage: 'whats my bench 1rm' });
-    assert(/63\.3 kg on Barbell Bench Press/.test(maxReply.message.text) && !/The science:/.test(maxReply.message.text), `Coach: "my bench 1rm" gives the athlete's own estimated max (${maxReply.message.text.slice(0, 80)})`);
+    assert(/63\.3 kg on barbell bench press/i.test(maxReply.message.text) && !maxReply.message.scientificPrinciplesCited, `Coach: "my bench 1rm" gives the athlete's own estimated max (${maxReply.message.text.slice(0, 80)})`);
     const noLift = await processAssistantMessage({ ...args, workouts: [], userMessage: 'whats my squat 1rm' });
     assert(/haven't logged a squat/.test(noLift.message.text), 'Coach: with no history there is no estimated max, and it says so');
     const scoreReply = await processAssistantMessage({ ...args, userMessage: 'what is my dots score' });
@@ -5613,6 +5616,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const kg = buildAthleteKnowledgeGraph(workouts, biometrics, exercises, profile, volume);
     const args = { profile, activeWorkout: active, workouts, biometrics, exerciseCatalog: exercises, bodyweightEmaKg: bw, readinessState: readiness.state, weeklyVolume: volume };
     const ask = async (userMessage: string) => (await processAssistantMessage({ ...args, userMessage })).message.text;
+    const citesScience = async (userMessage: string) => Boolean((await processAssistantMessage({ ...args, userMessage })).message.scientificPrinciplesCited?.length);
     const week = plan.templates.find((t) => t.workoutNumber === nextNumber)!.week;
 
     const position = await ask('what week am i in');
@@ -5620,7 +5624,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       position.includes(`week ${week} of 6`) && position.includes(`${overview.completedCount} of ${plan.templates.length} sessions`) && planPosition(profile, workouts).week === week,
       `Coach: plan position is the Program page's (${position.slice(0, 90)})`
     );
-    assert(/Week \d of 6/.test(await ask("give me today's briefing")) && (await ask("give me today's briefing")).includes(`Week ${week} of 6`), "Coach: the briefing's week follows the plan, not a stored counter");
+    assert(/week \d of 6/i.test(await ask("give me today's briefing")) && (await ask("give me today's briefing")).toLowerCase().includes(`week ${week} of 6`), "Coach: the briefing's week follows the plan, not a stored counter");
     assert(buildCoachSystemPrompt(args as any).includes(`week ${week}/6`), "The model is told the plan's week");
 
     const streak = computeTrainingStreak(workouts);
@@ -5647,7 +5651,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const rest = await ask('how long should i rest between sets');
     const restSeconds = active.exercises.map((ex) => planRestAfterSet(active, ex, ex.sets[0].id).seconds);
     assert(
-      rest.includes(active.name) && (Math.max(...restSeconds) % 60 === 0 ? rest.includes(`${Math.max(...restSeconds) / 60} minute`) : true) && !/2\.5 to 3\.5/.test(rest),
+      has(rest, active.name) && (Math.max(...restSeconds) % 60 === 0 ? rest.includes(`${Math.max(...restSeconds) / 60} minute`) : true) && !/2\.5 to 3\.5/.test(rest),
       `Coach: rest times are the rest timer's (${restSeconds.join(', ')} s)`
     );
 
@@ -5660,7 +5664,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
     const incline = active.exercises.find((e) => /Incline Dumbbell Press/.test(e.name))!;
     const why = await ask('why is incline press heavier today');
-    assert(why.includes(incline.name) && !why.includes('Cable Chest Press') && /every set reached the top|same|matched/.test(why), `Coach: "why is it heavier" explains that exercise from its logged sets (${why.slice(0, 100)})`);
+    assert(has(why, incline.name) && !why.includes('Cable Chest Press') && /every set reached the top|same|matched/.test(why), `Coach: "why is it heavier" explains that exercise from its logged sets (${why.slice(0, 100)})`);
 
     // Checks written from the real on-device model's own answers (Gemini Nano, Chrome 153).
     const coach = await import('../../services/aiAssistantService');
@@ -5694,6 +5698,15 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(coach.contradictsRecovery("If you feel flat, it means your muscles need more rest.", 'Primed') && coach.contradictsRecovery('Focus on form rather than pushing yourself too hard.', 'Normal') && !coach.contradictsRecovery('Your recovery is high, so follow the plan.', 'Primed'), 'Model check: advice that contradicts today\'s recovery is rejected');
     assert(coach.contradictsRecovery('Push hard on your first set today.', 'Amber Shield'), 'Model check: "push hard" on a low-recovery day is rejected');
     assert(coach.changesPlanWeight('Start with a weight that allows you to do 18 reps comfortably.') && coach.changesPlanWeight('Adjusting your weight or reps can help.') && coach.changesPlanWeight('Use a moderate weight you can control.'), 'Model check: every way of telling the athlete to pick a weight is rejected');
+    assert(
+      !coach.changesPlanWeight('Lowering the weight slowly builds more muscle by forcing the fibers to work while lengthening.') &&
+        !coach.changesPlanWeight('Lower the bar under control to your chest.') &&
+        !coach.changesPlanWeight('It drives more growth than dropping the weight quickly.') &&
+        coach.changesPlanWeight('Try dropping the weight by 5 kg.') &&
+        coach.changesPlanWeight('Lowering the weight to 50 kg will help.') &&
+        coach.changesPlanWeight('Lower the weight if it feels heavy.'),
+      'Model check: "lowering the weight slowly" (the movement) is allowed; lowering the load is not'
+    );
     const today = [{ name: 'Incline Dumbbell Press', minReps: 8, maxReps: 12 }, { name: 'Cable Lateral Raise', minReps: 12, maxReps: 20 }];
     assert(coach.genericRepTarget('Aim for 8-12 reps per set, depending on your weight.', today) && !coach.genericRepTarget('For lateral raises, aim for 18 reps.', today), "Model check: a rep target that isn't tied to an exercise and doesn't fit them all is rejected");
     assert(coach.contradictsPlanSchedule('Set aside time each day for training and stick to it.') && !coach.contradictsPlanSchedule('Rest days between sessions help you recover.'), 'Model check: "train every day" contradicts the 4-sessions-a-week plan');
@@ -5753,7 +5766,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const great = await ask('i feel great today');
       assert(!/protein/i.test(great), '"I feel great" is not a food question ("eat" inside "great")');
       const short = await ask('i only have 30 minutes');
-      assert(short.includes(firstEx.name) && !/Planned Movements/.test(short), 'Short on time: keep the first exercises, in order');
+      assert(has(short, firstEx.name) && !/^Today is \*\*/.test(short), 'Short on time: keep the first exercises, in order');
       const timed = workouts.filter((w) => w.completed && (w.durationMinutes ?? 0) > 0 && w.name === active.name);
       const howLong = await ask('how long will today take');
       assert(
@@ -5765,26 +5778,26 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const missed = await ask('i missed a week, what now');
       assert(/nothing to make up/.test(missed) && missed.includes(`${nextNumber} of ${plan.templates.length}`), 'Missed sessions: the plan waits at the same session, nothing to make up');
       const sore = await ask("i'm sore from yesterday");
-      assert(/soreness/i.test(sore) && /common/.test(sore) && /doctor or physiotherapist/.test(sore) && !/isn't damage/.test(sore) && !/Planned Movements/.test(sore), 'Soreness gets a soreness answer with the recovery check, and joint or sharp pain is referred to a doctor or physiotherapist');
+      assert(/soreness/i.test(sore) && /common/.test(sore) && /doctor or physiotherapist/.test(sore) && !/isn't damage/.test(sore) && !/^Today is \*\*/.test(sore), 'Soreness gets a soreness answer with the recovery check, and joint or sharp pain is referred to a doctor or physiotherapist');
       const cardio = await ask('should i do cardio');
-      assert(/active day/.test(cardio) && !/Kaushal|The science:/.test(cardio), 'Cardio is answered from the plan, not a science card');
+      assert(/active day/.test(cardio) && !/Kaushal/.test(cardio) && !(await citesScience('should i do cardio')), 'Cardio is answered from the plan, not a science card');
       const how = await ask(`how do i do the ${firstEx.name.toLowerCase()}`);
-      assert(how.includes(firstEx.name) && how.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/The science:/.test(how), `"How do I do X" uses the exercise's own library entry (got "${how.slice(0, 80)}")`);
+      assert(has(how, firstEx.name) && how.includes(friendlyMuscle(firstDef.primaryMuscle)) && !(await citesScience(`how do i do the ${firstEx.name.toLowerCase()}`)), `"How do I do X" uses the exercise's own library entry (got "${how.slice(0, 80)}")`);
       const rdl = await ask('how do i do a romanian deadlift');
-      assert(/Romanian Deadlift/.test(rdl) && /hamstrings/.test(rdl) && !/1\.2|multiplier/i.test(rdl), 'An exercise outside today\'s workout is still explained from the library, not the RDL multiplier card');
+      assert(/Romanian deadlift/i.test(rdl) && /hamstrings/.test(rdl) && !/1\.2|multiplier/i.test(rdl), 'An exercise outside today\'s workout is still explained from the library, not the RDL multiplier card');
       const muscles = await ask(`what muscles does the ${firstEx.name.toLowerCase()} work`);
-      assert(muscles.includes(friendlyMuscle(firstDef.primaryMuscle)) && !/The science:/.test(muscles), 'Muscles trained come from the exercise library');
+      assert(muscles.includes(friendlyMuscle(firstDef.primaryMuscle)) && !(await citesScience(`what muscles does the ${firstEx.name.toLowerCase()} work`)), 'Muscles trained come from the exercise library');
       const rir = await ask('what is rir');
       assert(/good reps you could still do/.test(rir) && !/Epley|Formula/.test(rir), '"What is RIR" gets a plain definition');
       const deload = await ask('should i deload');
       assert(!/\b(MEV|MAV|MRV|mesocycle)\b/i.test(deload) && /realisation, a deload/.test(deload), 'Deload is answered from the athlete\'s plan (week 6, realisation) without volume-landmark jargon');
       const last = [...workouts].filter((w) => w.completed).sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date)).pop()!;
       const lastAnswer = await ask('what did i do last workout');
-      assert(lastAnswer.includes(last.name) && lastAnswer.includes(last.exercises[0].name), 'Last workout is read from the log');
+      assert(has(lastAnswer, last.name) && has(lastAnswer, last.exercises[0].name), 'Last workout is read from the log');
       const count = await ask('how many workouts have i done');
       assert(count.includes(`${workouts.filter((w) => w.completed).length} workouts`) && count.includes(`${overview.completedCount} of ${plan.templates.length}`), 'Workout count matches the log and the Program page');
       const doing = await ask('how am i doing');
-      assert(doing.includes(`${overview.completedCount} of ${plan.templates.length}`) && !/Planned Movements/.test(doing), '"How am I doing" is plan position, streak and progress');
+      assert(doing.includes(`${overview.completedCount} of ${plan.templates.length}`) && !/^Today is \*\*/.test(doing), '"How am I doing" is plan position, streak and progress');
       const weight = await ask("what's my bodyweight");
       const latestWeighIn = [...biometrics].filter((b) => b.bodyweightKg > 0).pop()!;
       assert(weight.includes(`${latestWeighIn.bodyweightKg} kg`), 'Bodyweight is the logged weigh-in');
@@ -5795,11 +5808,11 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const calories = await ask('how many calories should i eat');
       assert(/can't give you a calorie number/.test(calories) && !/\d{3,4}/.test(calories), 'No calorie figure is invented');
       const thanks = await ask('thanks');
-      assert(thanks.length < 80 && !/Planned Movements/.test(thanks), '"Thanks" gets a short reply, not a briefing');
+      assert(thanks.length < 80 && !/^Today is \*\*/.test(thanks), '"Thanks" gets a short reply, not a briefing');
       const offTopic = await ask("what's the capital of france");
-      assert(/don't have a good answer/.test(offTopic) && !/Planned Movements/.test(offTopic), 'An unrelated question gets an honest reply, not the workout list');
+      assert(/don't have a good answer/.test(offTopic) && !/^Today is \*\*/.test(offTopic), 'An unrelated question gets an honest reply, not the workout list');
       const briefing = await ask('what am i doing today');
-      assert(/Planned Movements/.test(briefing), 'Questions about today still get the briefing');
+      assert(/^Today is \*\*/.test(briefing), 'Questions about today still get the briefing');
       const hello = await ask('hi');
       assert(!/auto-regulate|tactical|optimi[sz]e/i.test(hello), 'The greeting has no jargon');
       const travel = (await processAssistantMessage({ ...args, userMessage: "i'll be away in week 5" })).message.text;
@@ -6065,7 +6078,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const sameDay = finishMod.buildWorkoutFinish({ profile, workouts: [...workouts, { ...logged, id: 'earlier-today', completed: true, completedAt: new Date().toISOString(), date: localDateString(new Date()) }], finished: { ...logged, id: 'second-today' }, biometrics, exerciseCatalog: exercises, bodyweightKg: bw, formatWeight: precise1 })!;
         assert(!sameDay.goalProgress.some((g) => g.kind === 'process'), 'A second workout on the same day does not count as another session toward the week');
         assert(
-          gate(finish.fallback).passed && !/%|percent/i.test(finish.fallback) && !/\bvolume\b|\b\d+ sets\b/i.test(finish.fallback) && finish.fallback.includes(logged.exercises[1].name),
+          gate(finish.fallback).passed && !/%|percent/i.test(finish.fallback) && !/\bvolume\b|\b\d+ sets\b/i.test(finish.fallback) && has(finish.fallback, logged.exercises[1].name),
           `Finish summary names the lift that moved, passes the read-aloud gate and doesn't repeat volume or sets ("${finish.fallback}")`
         );
         assert(finishMod.checkWorkoutSummary(finish.fallback, finish).problem === undefined, 'The fact-based summary passes its own check');
@@ -6749,11 +6762,11 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const current = inSession.exercises.find((ex) => ex.sets.some((st) => !st.isWarmup && !st.completed))!;
         const openActive = ctx.buildCoachOpening({ ...base, activeWorkout: inSession, place: { tab: 'train' } });
         assert(
-          openActive.id === 'workout-active' && openActive.line.includes(current.name) && /4 of \d+ sets/.test(openActive.line) && openActive.hooks.some((h) => h.text === `I want to swap ${current.name}`),
+          openActive.id === 'workout-active' && has(openActive.line, current.name) && /4 of \d+ sets/.test(openActive.line) && openActive.hooks.some((h) => h.text.toLowerCase() === `i want to swap ${current.name.toLowerCase()}`),
           `In a workout the coach opens on the exercise in hand and offers to swap it (${openActive.line})`
         );
         const swapHook = await processAssistantMessage({ ...args, activeWorkout: inSession, userMessage: `I want to swap ${current.name}` });
-        assert(swapHook.message.text.includes(current.name) && /swap/i.test(swapHook.message.text), 'The swap suggestion gets a swap for that exercise');
+        assert(has(swapHook.message.text, current.name) && /swap/i.test(swapHook.message.text), 'The swap suggestion gets a swap for that exercise');
         const kitHook = openActive.hooks.find((h) => / taken$/.test(h.text));
         if (kitHook) {
           const kitAnswer = await processAssistantMessage({ ...args, activeWorkout: inSession, userMessage: kitHook.text });
@@ -6909,7 +6922,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const rdlGoal = await say('set a goal of 180 kg on romanian deadlift');
         const bssGoal = await say('set a goal of 60 kg on bulgarian split squat');
         assert(
-          /Leg Press/.test(legPressHow.message.text) &&
+          /leg press/i.test(legPressHow.message.text) &&
             cableChestGoal.updatedProfile?.goalSettings?.customGoals?.[0]?.exerciseId === 'ex-cable-chest-press' &&
             rdlGoal.updatedProfile?.goalSettings?.customGoals?.[0]?.exerciseId === 'ex-rdl' &&
             bssGoal.updatedProfile?.goalSettings?.customGoals?.[0]?.exerciseId === 'ex-bulgarian-split-squat',
@@ -7164,10 +7177,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const second = twoPresses[1];
         const core = second.name.toLowerCase().replace(/\b(dumbbell|cable|barbell|machine)\b/g, '').replace(/\s+/g, ' ').trim();
         const target = await ask(`what are my targets for the ${core} today`);
-        assert(target.includes(second.name) && !target.includes(`**${twoPresses[0].name}**`), `A named exercise is matched exactly: "${core}" is ${second.name}, not the first press in the list`);
+        assert(has(target, second.name) && !has(target, `**${twoPresses[0].name}**`), `A named exercise is matched exactly: "${core}" is ${second.name}, not the first press in the list`);
       }
       const walked = await ask('i walked 40 minutes today');
-      assert(/active day/.test(walked) && !/Planned Movements/.test(walked), 'Reporting a walk explains how it counts as an active day');
+      assert(/active day/.test(walked) && !/^Today is \*\*/.test(walked), 'Reporting a walk explains how it counts as an active day');
       const arms = await ask('how do i get bigger arms');
       const bi = kg.muscleProfiles.find((m) => m.muscleKey === 'Biceps')!;
       assert(
@@ -7355,7 +7368,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       readinessState: 'Normal',
     });
     const t = coach.message.text;
-    assert(t.includes('Your levels') && t.includes('Bulgarian Split Squat') && t.includes('75%') && t.includes('Kilgore'), `Coach answers level and balance questions from the athlete's data (got "${t.slice(0, 120)}")`);
+    assert(t.includes('Your levels') && has(t, 'Bulgarian Split Squat') && t.includes('75%') && t.includes('Kilgore'), `Coach answers level and balance questions from the athlete's data (got "${t.slice(0, 120)}")`);
   }
 
   // ==========================================
@@ -9805,7 +9818,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     const rWarmup = await ask50({ ...baseCoachInput, userMessage: 'What is my warm-up for squats?' });
     assert(
-      rWarmup.message.text.includes('Barbell Back Squat') && rWarmup.message.text.includes('kg'),
+      has(rWarmup.message.text, 'Barbell Back Squat') && rWarmup.message.text.includes('kg'),
       'Coach warmup uses calculateWarmupPrescription for the requested lift'
     );
 
@@ -12353,7 +12366,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       quickSwap.actionTaken?.type === 'SWAP_EXERCISE' &&
         quickSwap.updatedWorkout?.exercises[0]?.name !== firstEx.name &&
-        quickSwap.message.text.includes(firstEx.name),
+        has(quickSwap.message.text, firstEx.name),
       'One-sided swap chip ("I want to swap <exercise>.") executes calibrated SWAP_EXERCISE'
     );
 
@@ -12899,10 +12912,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       singleSwapRes.actionTaken?.type === 'SWAP_EXERCISE' &&
         Boolean(
           singleSwapRes.message.suggestedActions?.some((s) =>
-            /apply to whole program/i.test(s.label)
+            /whole (?:program|plan)/i.test(s.label)
           )
         ),
-      'Single-session swap suggests "Apply to whole program" HITL follow-up chip'
+      'Single-session swap offers keeping it for the whole plan as a follow-up chip'
     );
 
     // C. detectCoachInterventions & rebalance_program (zero noise on empty athlete; self-clearing once adapted)
@@ -13400,7 +13413,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'kg'
     );
     assert(
-      coachDropExplain.includes('at least 6 reps across every set') && coachDropExplain.includes('100 kg → 97.5 kg'),
+      coachDropExplain.includes('a set fell to 5 reps last time (7, 6, 5), under the 6–8 range') && coachDropExplain.includes('100 kg → 97.5 kg'),
       `Coach answerWeightChange explains partial below-range set reduction accurately (got: ${coachDropExplain})`
     );
 
@@ -14333,7 +14346,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         /warm[- ]?up/i.test(qWarmup.message.text) &&
         /per dumbbell|each dumbbell|single dumbbell/i.test(qDbLog.message.text) &&
         /squat/i.test(qSquatLvl.message.text) &&
-        !/The science:/i.test(qSquatLvl.message.text) &&
+        !qSquatLvl.message.scientificPrinciplesCited &&
         /82\.5\s*cm/i.test(qWaist.message.text) &&
         /ATP|phosphocreatine|rest/i.test(qRestWhy.message.text) &&
         /knee|lumbar|spine|hip/i.test(qJoints.message.text) &&
