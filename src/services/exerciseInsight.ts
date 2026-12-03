@@ -489,7 +489,7 @@ export interface ExerciseInsight {
   /** True for isolation/small exercises that show a Best Set / reps-at-weight progression view instead of an E1RM sparkline. */
   isIsolation?: boolean;
   /** Best set per past session, oldest first (`value` is kg for load metrics or reps for `reps`). */
-  history: { at: number; e1rmKg: number; value?: number }[];
+  history: { at: number; date: string; e1rmKg: number; value?: number }[];
   /** Best working set (highest weight, breaking ties by most reps) per past session, oldest first. */
   bestSetHistory?: BestSetSessionPoint[];
   /** Empirical E1RM progress of the replaced anchor lift when this exercise is a one-off swap. */
@@ -643,7 +643,7 @@ export function buildExerciseInsight(
         const bestSec = ex.sets
           .filter((s) => s.completed && isWorking(s))
           .reduce((m, s) => Math.max(m, durationOf(ex, s)), 0);
-        return { at: getWorkoutCompletedAt(w), e1rmKg: bestSec, value: bestSec };
+        return { at: getWorkoutCompletedAt(w), date: w.date, e1rmKg: bestSec, value: bestSec };
       })
       .filter((h) => h.value > 0);
 
@@ -704,7 +704,7 @@ export function buildExerciseInsight(
     const history = past
       .map(({ w, ex }) => {
         const bestReps = ex.sets.filter(done).reduce((m, s) => Math.max(m, s.actualReps ?? 0), 0);
-        return { at: getWorkoutCompletedAt(w), e1rmKg: bestReps, value: bestReps };
+        return { at: getWorkoutCompletedAt(w), date: w.date, e1rmKg: bestReps, value: bestReps };
       })
       .filter((h) => h.value > 0);
 
@@ -804,7 +804,7 @@ export function buildExerciseInsight(
     const history = past
       .map(({ w, ex }) => {
         const bestAdded = ex.sets.filter(done).reduce((m, s) => Math.max(m, weightOf(s)), 0);
-        return { at: getWorkoutCompletedAt(w), e1rmKg: round1(bestAdded), value: round1(bestAdded) };
+        return { at: getWorkoutCompletedAt(w), date: w.date, e1rmKg: round1(bestAdded), value: round1(bestAdded) };
       })
       .filter((h) => h.value > 0);
     const hasHistory = past.length > 0 && history.length > 0;
@@ -902,7 +902,7 @@ export function buildExerciseInsight(
   const history = past
     .map(({ w, ex }) => {
       const e1rm = round1(bestSessionE1rmKg(ex, bwForDate(w.date)));
-      return { at: getWorkoutCompletedAt(w), e1rmKg: e1rm, value: e1rm };
+      return { at: getWorkoutCompletedAt(w), date: w.date, e1rmKg: e1rm, value: e1rm };
     })
     .filter((h) => h.e1rmKg > 0);
 

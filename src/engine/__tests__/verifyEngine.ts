@@ -52,6 +52,7 @@ import { completeWorkout } from '../../services/workoutCompletion';
 import { prepareSessionForAthlete, startingWeightForNewExercise } from '../../services/sessionPreparation';
 import {
   buildCompositionCharts,
+  buildExerciseProgressChart,
   buildStrengthCharts,
   CHART_TIMELINES,
   DEFAULT_CHART_TIMELINE,
@@ -6365,7 +6366,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const charts = series.buildCompositionCharts({ biometrics, profile, fmt: fmtP });
         const weightSummary = charts.find((c) => c.id === 'bodyweight')!.summary;
         assert(
-          pace && weightSummary.includes(fmtKg(pace.averageKg)) && (pace.pace === 'on') === /on pace for/.test(weightSummary) && !/lean bulk|a cut\b/i.test(weightSummary),
+          pace && (pace.direction === 'steady' || weightSummary.includes(fmtP.weightPrecise(Math.abs(pace.perWeekKg)))) && !weightSummary.includes(fmtKg(pace.averageKg)) && (pace.pace === 'on') === /on pace for/.test(weightSummary) && !/lean bulk|a cut\b/i.test(weightSummary),
           'The weight card, its chip and the weight chart read the same pace, in the goal names the athlete sees'
         );
         assert(series.weightPace(biometrics.slice(-3), profile.goalPhase) === null, 'Weight pace needs a week of weigh-ins');
@@ -7778,7 +7779,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         unloadedFacts.lines[0] === unloadedInsight.lines[0] &&
         noteMod44.checkExerciseNote(unloadedFacts.fallback, unloadedFacts).problem === undefined &&
         unloadedRot.passed &&
-        /estimated one-rep max/i.test(unloadedChart.summary) &&
+        unloadedChart.exercise?.metricTitle === 'Estimated max' &&
+        seriesMod44.filterChartByTimeline(unloadedChart, 'ALL').stats?.[0]?.note === 'with bodyweight' &&
         unloadedChart.points[1].value === 113 &&
         /estimated max \(bodyweight \+ added weight\)/.test(unloadedSummaries[0].lines[1]) &&
         unloadedReport?.trends[0]?.includesBodyweight === true,
@@ -7907,7 +7909,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       pullChart?.points[0]?.value === expectedSept1E1rm &&
         Boolean(pullChart?.summary.includes('bodyweight + added weight')) &&
         weightedChart.points[0]?.value === expectedSept1E1rm &&
-        weightedChart.summary.includes('bodyweight + added weight'),
+        seriesMod44.filterChartByTimeline(weightedChart, 'ALL').stats?.[0]?.note === 'with bodyweight',
       `Strength & exercise progress charts match Sept 1 e1RM (${pullChart?.points[0]?.value}, ${weightedChart.points[0]?.value}) and clarify bodyweight + added weight`
     );
     assert(
@@ -8365,10 +8367,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         m3.points[0].date === '2026-09-01' &&
         m1.points.length === 2 &&
         (m1.secondary?.length ?? 0) === 2 &&
-        m1.summary.includes('81.2 kg') &&
-        m1.summary.includes('80.6 kg') &&
+        // The badge says the change; the summary says what the card doesn't show (how often).
+        m1.summary === '2 entries since Oct 20, about every 3 weeks.' &&
         w1.points.length === 1 &&
-        w1.summary.includes('80.6 kg'),
+        w1.summary === 'One entry in this period, on Nov 10.',
       'filterChartByTimeline filters primary/secondary series cleanly and updates window summaries'
     );
 
@@ -8380,7 +8382,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const w1Empty = filterChartByTimeline(emptyWindowChart, '1W', today);
     assert(
       w1Empty.points.length === 0 &&
-        w1Empty.summary.includes('No body weight entries in the last week'),
+        w1Empty.summary === 'No entries in the last week. The last was on Jan 15, 2026.',
       'filterChartByTimeline never fabricates points for an empty short timeline window'
     );
 
@@ -8584,7 +8586,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         rhrShort1W.windowRange?.label === 'Nov 7 – Nov 13, 2026' &&
         rhrShort1W.windowRange?.canStepForward === false &&
         rhrShort1W.windowRange?.canStepBack === false &&
-        rhrShort1W.headline?.eyebrow === 'AVERAGE' &&
+        rhrShort1W.headline?.eyebrow === 'Average' &&
         rhrShort1W.headline?.valueText === '73' &&
         rhrShort1W.headline?.unitText === 'bpm',
       'Whoop RHR 1W formats KPI headline, calendar window label, cyan tone, and never fabricates typicalRange under 7 points'
@@ -8647,12 +8649,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(
       squat1W.chartTone === 'strength' &&
         squat1W.typicalRange === undefined &&
-        squat1W.headline?.eyebrow === 'EST. 1RM' &&
+        squat1W.headline?.eyebrow === 'Estimated max' &&
         squat1W.headline?.valueText === '125.0' &&
         squat1W.headline?.unitText === 'kg' &&
         squat1W.delta?.direction === 'up' &&
         squat1W.delta?.polarity === 'positive',
-      'Strength charts use EST. 1RM headline, positive upward delta, strength tone, and omit typicalRange'
+      'Strength charts use the Estimated max headline, positive upward delta, strength tone, and omit typicalRange'
     );
   }
 
@@ -11750,11 +11752,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailModalSrc58.includes("{ id: 'history', label: 'History' }") &&
         detailModalSrc58.includes('useUnits()') &&
         detailModalSrc58.includes('<TempoPacer') &&
-        detailModalSrc58.includes('<TrendChart') &&
+        detailModalSrc58.includes('<ProgressChartCard embedded') &&
         detailModalSrc58.includes('Form &amp; execution') &&
         !detailModalSrc58.includes('History &amp; performance') &&
         detailModalSrc58.includes('<StatRow') &&
-        detailModalSrc58.includes('scrub') &&
         !detailModalSrc58.includes('wk-pill tabular-nums') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
         pastWorkoutSrc58.includes('onSelectExercise'),
@@ -11801,7 +11802,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         trendSpec58.points.length >= 1 &&
         emptyModel.sessionCount === 0 &&
         emptyModel.loggedSessions.length === 0 &&
-        emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Last —|Best set —|Est. max —',
+        emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Estimated max —|Best set —|Last —',
       'buildExerciseDetailModel accurately builds muscles, form steps, real workout history, Amber Shield cue, and empty states without fabricated metrics'
     );
 
@@ -11827,11 +11828,60 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       }).headlineStats.map((s) => `${s.value} ${s.note ?? ''}`.trim());
     const workingEx = { ...sampleEx, sets: sampleEx.sets.filter((s) => !s.isWarmup).slice(0, 1) };
     const lifted = headline(workingEx);
+    const headlineMaxOf100x5 = () =>
+      buildExerciseDetailModel({
+        exercise: workingEx,
+        workouts: [session('hl-old', '2026-10-01', workingEx, 100, 5)],
+        bodyweightKg: 80,
+        formatWeight: (kg) => `${kg} kg`,
+        formatPreciseWeight: (kg) => `${kg} kg`,
+      }).headlineStats[0].value;
     const assisted = headline({ ...workingEx, isAssisted: true });
     assert(
-      lifted[0] === '90 kg 8 reps' && lifted[1] === '100 kg 5 reps' && assisted[1] === '90 kg 8 reps',
-      `Last and Best set read the logged sets (${lifted.join(' / ')}; assisted best ${assisted[1]})`
+      lifted[2] === '90 kg 8 reps' &&
+        lifted[1] === '100 kg 5 reps' &&
+        assisted[1] === '90 kg 8 reps' &&
+        // The estimated max is the latest session's (90 × 8), not the best ever (100 × 5), as on the trend card.
+        Number.parseFloat(lifted[0]) < Number.parseFloat(headlineMaxOf100x5()),
+      `Estimated max (latest), Best set and Last read the logged sets (${lifted.join(' / ')}; assisted best ${assisted[1]})`
     );
+
+    // One exercise, one set of numbers: the Progress card, the drill-in History tab (the same card) and
+    // the workout card's insight all read the latest estimated max from the same calculation.
+    {
+      const sharedWorkouts = [session('hl-old', '2026-10-01', workingEx, 100, 5), session('hl-new', '2026-10-08', workingEx, 90, 8)];
+      const fmtShared = (kg: number) => `${kg} kg`;
+      const workoutCardInsight = buildExerciseInsight(workingEx, sharedWorkouts, 'Normal', 80, 12, fmtShared);
+      const progressCard = filterChartByTimeline(
+        buildExerciseProgressChart({
+          exercise: { id: workingEx.exerciseId, name: workingEx.name, equipment: workingEx.equipment },
+          workouts: sharedWorkouts,
+          bodyweightKg: 80,
+          fmt: { weight: fmtShared, length: (cm) => `${cm} cm` },
+        }),
+        'ALL'
+      );
+      const historyHeadline = buildExerciseDetailModel({
+        exercise: workingEx,
+        workouts: sharedWorkouts,
+        bodyweightKg: 80,
+        formatWeight: fmtShared,
+        formatPreciseWeight: fmtShared,
+      }).headlineStats[0];
+      const latestFromInsight = workoutCardInsight.history[workoutCardInsight.history.length - 1].e1rmKg;
+      const progressLatest = progressCard.points[progressCard.points.length - 1].value;
+      assert(
+        progressLatest === latestFromInsight &&
+          progressCard.stats?.[0]?.label === 'Estimated max' &&
+          progressCard.stats?.[0]?.value === String(latestFromInsight) &&
+          historyHeadline.label === 'Estimated max' &&
+          historyHeadline.value === fmtShared(latestFromInsight) &&
+          progressCard.delta?.direction === 'down' &&
+          progressCard.summary.startsWith('2 sessions since Oct 1, about once a week.') &&
+          /Your best estimated max is/.test(progressCard.summary),
+        `The Progress card, History tab and workout card share one estimated max (${progressLatest} / ${historyHeadline.value} / ${latestFromInsight}); a falling line gets a falling badge and the best ever goes in the summary ("${progressCard.summary}")`
+      );
+    }
   }
 
   // Suite 59: Optional Composition Progress Widget (Overlaid Weight, Body Fat %, Lean Mass & AI Insight)

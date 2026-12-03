@@ -302,9 +302,9 @@ export async function runSwapRecommendationAndBestSetTrendSuite(
       !exCardSrc.includes('grid-cols-2 sm:grid-cols-3') &&
       exCardSrc.includes('isIsolation: isIsolationView') &&
       exCardSrc.includes('<TrendChart') &&
-      exDetailSrc.includes('isIsolation: isIsolationView') &&
+      exDetailSrc.includes('<ProgressChartCard embedded') &&
       trendChartSrc.includes('pointLabel') &&
       trendChartSrc.includes('detailLabel'),
-    'ExerciseCard removes the cluttered 6-tile Best Set grid & progress bar in favor of a unified TrendChart shared with ExerciseDetailModal'
+    'ExerciseCard removes the cluttered 6-tile Best Set grid & progress bar in favor of a TrendChart; the drill-in History shows the Progress exercise card'
   );
 }

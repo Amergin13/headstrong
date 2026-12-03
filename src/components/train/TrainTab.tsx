@@ -51,7 +51,7 @@ import {
   READY_THRESHOLD, getWorkoutCompletedAt } from '../../engine/recovery';
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { ActivityLog, qualifiesAsActiveDay } from '../../engine/activeDays';
-import { localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
+import { formatShortDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { stepsOnDate } from '../../services/athleteGoals';
 import { ActiveDayCard } from './ActiveDayCard';
@@ -1217,10 +1217,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0],
     [activities, sevenDaysAgoStr]
   );
-  const formatDayShort = (date: string) => {
-    const d = parseLocalDate(date);
-    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-  };
+  const formatDayShort = (date: string) => formatShortDate(date);
 
   return (
     <div className="wk -mx-4 px-4 pb-28">

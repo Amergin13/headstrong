@@ -9,7 +9,7 @@ import {
   rebaseIndexSeries,
   timelineCutoffDate,
 } from '../../services/progressSeries';
-import { parseLocalDate } from '../../utils/date';
+import { formatShortDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
@@ -18,10 +18,7 @@ import { ProgressChartCard } from './ProgressChartCard';
 import { TimelineToggle } from './TimelineToggle';
 import { Check, Minus, Sparkles } from 'lucide-react';
 
-const dayMonth = (date: string) => {
-  const d = parseLocalDate(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+const dayMonth = (date: string) => formatShortDate(date, 'auto');
 
 const Big: React.FC<{ value: string; unit: string }> = ({ value, unit }) => (
   <p className="wk-display mt-3">
@@ -445,6 +442,7 @@ const BodyDetail: React.FC<{
         />
         <div className="mt-4">
           <TrendChart
+            variant="minimal"
             points={visibleStrength}
             secondary={visibleWeight.length >= 2 ? visibleWeight : undefined}
             format={(v) => `${Math.round(v)}`}

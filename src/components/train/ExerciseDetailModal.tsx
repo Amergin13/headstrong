@@ -13,20 +13,20 @@ import {
   ReadinessState,
   WorkoutSession,
 } from '../../engine/types';
-import { isTimedExercise, usesOneDumbbell } from '../../engine/e1rm';
-import { buildExerciseInsight, ExerciseInsight, isIsolationOrSmallExercise } from '../../services/exerciseInsight';
+import { isTimedExercise } from '../../engine/e1rm';
+import { buildExerciseInsight, ExerciseInsight } from '../../services/exerciseInsight';
 import {
   buildExerciseDetailModel,
-  buildExerciseTrendSpec,
   ExerciseLoggedSessionEntry,
   ExerciseWeeklyMuscleVolume,
 } from '../../services/exerciseDetails';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
-import { localDateString, parseLocalDate } from '../../utils/date';
-import { TrendChart } from '../common/TrendChart';
+import { formatShortDate, localDateString, parseLocalDate } from '../../utils/date';
 import { StatRow } from '../analytics/ProgressOverviewCards';
+import { ProgressChartCard } from '../analytics/ProgressChartCard';
+import { buildExerciseProgressChart } from '../../services/progressSeries';
 import { HeaderActionButton } from '../common/Header';
 import { TempoPacer } from './TempoPacer';
 import { getExerciseFormClip } from '../../services/exerciseFormClips';
@@ -75,7 +75,8 @@ export interface ExerciseDetailModalProps {
 function formatSessionDate(dateStr: string): string {
   const parsed = parseLocalDate(dateStr);
   if (Number.isNaN(parsed.getTime())) return dateStr;
-  return parsed.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const sameYear = dateStr.slice(0, 4) === localDateString().slice(0, 4);
+  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parsed.getDay()]}, ${formatShortDate(dateStr, !sameYear)}`;
 }
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
@@ -226,22 +227,24 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     ]
   );
 
-  const isIsolationView = !isTimed && isIsolationOrSmallExercise(exercise, exerciseDef);
-  const isTwoDb = exercise.equipment === 'dumbbell' && !usesOneDumbbell(exercise);
-  const trendSpec = useMemo(
+
+  const historyChart = useMemo(
     () =>
-      buildExerciseTrendSpec(
-        resolvedInsight,
-        isTimed,
-        (kg) => units.formatPrecise(kg),
-        localDateString,
-        {
-          isIsolation: isIsolationView,
-          isTwoDumbbell: isTwoDb,
-          formatWeight: (kg) => units.format(kg),
-        }
-      ),
-    [resolvedInsight, isTimed, units, isIsolationView, isTwoDb]
+      buildExerciseProgressChart({
+        exercise: exerciseDef ?? {
+          id: exercise.exerciseId,
+          name: exercise.name,
+          equipment: exercise.equipment,
+          isRdl: exercise.isRdl,
+          isWeightedCalisthenic: exercise.isWeightedCalisthenic,
+        },
+        workouts,
+        bodyweightKg,
+        biometrics,
+        exerciseCatalog,
+        fmt: { weight: (kg) => units.format(kg), weightPrecise: (kg) => units.formatPrecise(kg), length: (cm) => `${cm} cm` },
+      }),
+    [exerciseDef, exercise, workouts, bodyweightKg, biometrics, exerciseCatalog, units]
   );
 
   const formClip = useMemo(
@@ -759,7 +762,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: HISTORY — KPIs, TrendChart & logged sessions */}
+          {/* TAB 3: HISTORY — the exercise trend card & logged sessions */}
           {activeTab === 'history' && (
             <div
               id={`${uid}-panel-history`}
@@ -767,20 +770,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               aria-labelledby={`${uid}-tab-history`}
               className="flex flex-col gap-4"
             >
-              {headlineFigures()}
-
-              {/* A clean sparkline of the estimated max: run a finger along it to read any session. */}
-              <TrendChart
-                variant="minimal"
-                scrub
-                points={trendSpec.points}
-                format={trendSpec.format}
-                positiveProgress={trendSpec.positiveProgress}
-                height={300}
-                label={trendSpec.label}
-                emptyTitle={trendSpec.emptyTitle}
-                emptyMessage={trendSpec.emptyMessage}
-              />
+              {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
+              <ProgressChartCard embedded defaultTimeline="ALL" chart={historyChart} />
 
 
               {detail.loggedSessions.length === 0 ? (
@@ -802,7 +793,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                           <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
                             {isTimed
                               ? `${Math.round(entry.bestE1rmKg)}s top`
-                              : `${units.formatPrecise(entry.bestE1rmKg)} est. max`}
+                              : `${units.formatPrecise(entry.bestE1rmKg)} estimated max`}
                           </span>
                         )}
                       </div>

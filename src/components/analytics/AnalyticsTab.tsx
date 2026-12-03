@@ -45,7 +45,7 @@ import {
   trophyCase,
 } from '../../services/progressOverview';
 import { weightPace } from '../../services/progressSeries';
-import { parseLocalDate } from '../../utils/date';
+import { formatShortDate, parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
@@ -146,10 +146,8 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
 
 /** A lift's name without its kit, for the three-across card: "Barbell Bench Press" → "Bench Press". */
 
-const shortDate = (date: string) => {
-  const d = parseLocalDate(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
-};
+/** "Jun 7", with the year when it isn't this one: the app's one short date. */
+const shortDate = (date: string) => formatShortDate(date, 'auto');
 
 export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   workouts,
@@ -483,7 +481,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             <p className="wk-caption mt-1">
               {shortDate(b.date)}
               {hasTested1Rm ? ` • best 1RM ${units.formatPrecise(b.bestOneRepMaxKg!)}` : ''}
-              {showSeparateEst ? ` • estimated max ${units.formatPrecise(b.e1rmKg)}${b.includesBodyweight ? ' (bodyweight + added weight)' : ''}` : ''}
+              {showSeparateEst ? ` • estimated max ${units.formatPrecise(b.e1rmKg)}${b.includesBodyweight ? ' with bodyweight' : ''}` : ''}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">

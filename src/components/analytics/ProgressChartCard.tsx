@@ -9,14 +9,12 @@ import {
   ProgressChart,
   filterChartByTimeline,
 } from '../../services/progressSeries';
-import { parseLocalDate } from '../../utils/date';
+import { formatShortDate } from '../../utils/date';
+import { CoachSummaryText } from '../common/CoachSummaryText';
+import { StatRow } from './ProgressOverviewCards';
 import { triggerHaptic } from '../../utils/haptics';
 import { TimelineToggle } from './TimelineToggle';
 
-const fullDate = (date: string) => {
-  const d = parseLocalDate(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
-};
 
 function deltaBadgeStyle(polarity: DeltaPolarity): React.CSSProperties {
   switch (polarity) {
@@ -43,8 +41,10 @@ function deltaBadgeStyle(polarity: DeltaPolarity): React.CSSProperties {
   }
 }
 
-/** Progress chart in the Treise Slate telemetry card layout: structured KPI header, compact
- * timeline toggle, period stepper, delta badge, and surface-integrated TrendChart. */
+/** The one diagnostic card for a trend: title, time scope, the figure (or KPI strip for an
+ * exercise), change badge and period stepper, a plain line, a hairline and a two-line summary.
+ * The Progress tab, the exercise drill-in's History tab and the coach chat all show this card;
+ * `embedded` drops the card chrome and title where the host already names the object. */
 export const ProgressChartCard: React.FC<{
   chart: ProgressChart;
   onOpen?: () => void;
@@ -52,8 +52,10 @@ export const ProgressChartCard: React.FC<{
   timeline?: ChartTimeline;
   onTimelineChange?: (timeline: ChartTimeline) => void;
   hideTimelineToggle?: boolean;
-}> = ({ chart, onOpen, openLabel, timeline, onTimelineChange, hideTimelineToggle = false }) => {
-  const [localTimeline, setLocalTimeline] = useState<ChartTimeline>(DEFAULT_CHART_TIMELINE);
+  embedded?: boolean;
+  defaultTimeline?: ChartTimeline;
+}> = ({ chart, onOpen, openLabel, timeline, onTimelineChange, hideTimelineToggle = false, embedded = false, defaultTimeline }) => {
+  const [localTimeline, setLocalTimeline] = useState<ChartTimeline>(defaultTimeline ?? DEFAULT_CHART_TIMELINE);
   const [periodOffset, setPeriodOffset] = useState(0);
   const activeTimeline = timeline ?? localTimeline;
   const handleTimelineChange = onTimelineChange ?? setLocalTimeline;
@@ -69,7 +71,8 @@ export const ProgressChartCard: React.FC<{
   const deltaGlyph = delta?.direction === 'up' ? '▲' : delta?.direction === 'down' ? '▼' : '•';
 
   return (
-    <section aria-label={chart.title} className="wk-card">
+    <section aria-label={chart.title} className={embedded ? undefined : 'wk-card'}>
+      {!embedded && (
       <div className="wk-card-header">
         <h2 className="wk-h1 min-w-0">
           {chart.title}
@@ -81,6 +84,7 @@ export const ProgressChartCard: React.FC<{
           />
         )}
       </div>
+      )}
 
       {!hideTimelineToggle && (
         <TimelineToggle
@@ -91,9 +95,11 @@ export const ProgressChartCard: React.FC<{
         />
       )}
 
-      {visibleChart.headline ? (
+      {visibleChart.stats ? (
+        <StatRow stats={visibleChart.stats} sentenceLabels />
+      ) : visibleChart.headline ? (
         <div className="mt-4">
-          <div className="wk-label">
+          <div className="wk-meta-title">
             {visibleChart.headline.eyebrow}
           </div>
           <div className="flex items-baseline gap-2 mt-1">
@@ -109,7 +115,7 @@ export const ProgressChartCard: React.FC<{
         </div>
       ) : (
         <p className="wk-caption mt-3">
-          {chart.lastUpdated ? `Last updated ${fullDate(chart.lastUpdated)}` : 'No data yet'}
+          {chart.lastUpdated ? `Last updated ${formatShortDate(chart.lastUpdated, true)}` : 'No data yet'}
         </p>
       )}
 
@@ -188,6 +194,8 @@ export const ProgressChartCard: React.FC<{
           typicalRange={visibleChart.typicalRange}
           windowRange={visibleChart.windowRange}
           bridgeBands={visibleChart.bridgeBands}
+          variant="minimal"
+          scrub
           emptyTitle="No data yet"
           emptyMessage={`Log ${chart.title.toLowerCase()} to start building this trend.`}
           label={
@@ -200,9 +208,11 @@ export const ProgressChartCard: React.FC<{
         />
       </div>
 
-      <p className="wk-body mt-4 max-w-prose">
-        {visibleChart.summary}
-      </p>
+      {visibleChart.summary && (
+        <div className="mt-5 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+          <CoachSummaryText text={visibleChart.summary} splitBy="lines" />
+        </div>
+      )}
     </section>
   );
 };
