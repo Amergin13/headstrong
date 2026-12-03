@@ -8367,8 +8367,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         m3.points[0].date === '2026-09-01' &&
         m1.points.length === 2 &&
         (m1.secondary?.length ?? 0) === 2 &&
-        // The badge says the change; the summary says what the card doesn't show (how often).
-        m1.summary === '2 entries since Oct 20, about every 3 weeks.' &&
+        // The badge says the change and since when; the summary says what the card doesn't show (how often).
+        m1.summary === '2 entries, about every 3 weeks.' &&
         w1.points.length === 1 &&
         w1.summary === 'One entry in this period, on Nov 10.',
       'filterChartByTimeline filters primary/secondary series cleanly and updates window summaries'
@@ -11877,7 +11877,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           historyHeadline.label === 'Estimated max' &&
           historyHeadline.value === fmtShared(latestFromInsight) &&
           progressCard.delta?.direction === 'down' &&
-          progressCard.summary.startsWith('2 sessions since Oct 1, about once a week.') &&
+          progressCard.summary.startsWith('2 sessions, about once a week.') &&
           /Your best estimated max is/.test(progressCard.summary),
         `The Progress card, History tab and workout card share one estimated max (${progressLatest} / ${historyHeadline.value} / ${latestFromInsight}); a falling line gets a falling badge and the best ever goes in the summary ("${progressCard.summary}")`
       );

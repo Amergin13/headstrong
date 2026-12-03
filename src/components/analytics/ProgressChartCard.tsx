@@ -68,6 +68,8 @@ export const ProgressChartCard: React.FC<{
   const hasHistory = chart.points.length > 0;
   const delta = visibleChart.delta;
   const windowRange = visibleChart.windowRange;
+  // The stepper shows only when there is somewhere to go: an earlier period with data, or back to now.
+  const showStepper = Boolean(windowRange && hasHistory && (windowRange.canStepBack || windowRange.canStepForward));
   const deltaGlyph = delta?.direction === 'up' ? '▲' : delta?.direction === 'down' ? '▼' : '•';
 
   return (
@@ -119,7 +121,7 @@ export const ProgressChartCard: React.FC<{
         </p>
       )}
 
-      {(delta || (windowRange && hasHistory)) && (
+      {(delta || showStepper) && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-2">
           {delta ? (
             <span
@@ -133,7 +135,7 @@ export const ProgressChartCard: React.FC<{
             <span />
           )}
 
-          {windowRange && hasHistory && (
+          {showStepper && windowRange && (
             <div className="flex items-center ml-auto">
               <button
                 type="button"
