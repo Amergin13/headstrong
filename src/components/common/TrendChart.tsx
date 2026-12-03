@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { localDateOffset, parseLocalDate } from '../../utils/date';
+import { formatShortDate, localDateOffset, parseLocalDate } from '../../utils/date';
 import { useBeforePaint } from '../../utils/motion';
 import type { ChartTone, ChartTypicalRange } from '../../services/progressSeries';
 
@@ -49,12 +49,10 @@ const PAD_TOP = 64;
 const PAD_BOTTOM = 28;
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** dd/mm, with the year when the chart runs across more than one year. */
+/** "Jun 7", with the year when the chart runs across more than one year: the app's one short date. */
 const dayMonth = (date: string, points: { date: string }[]) => {
-  const d = parseLocalDate(date);
-  const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
   const spansYears = points[0]?.date.slice(0, 4) !== points[points.length - 1]?.date.slice(0, 4);
-  return spansYears ? `${label}/${String(d.getFullYear()).slice(-2)}` : label;
+  return formatShortDate(date, spansYears);
 };
 
 const stripTrailingUnit = (formatted: string): string =>

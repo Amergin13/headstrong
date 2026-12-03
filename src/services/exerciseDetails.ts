@@ -35,7 +35,8 @@ import {
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';
 import { calculateWeeklyMuscleVolumeBreakdown, PlanWeekVolume } from './storage';
-import { isWorkingSet, setWeightKg } from '../engine/sets';
+import { isLoggedWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { formatSentenceCase } from '../utils/typography';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 
 const EQUIPMENT_DISPLAY: Record<EquipmentType, string> = {
@@ -296,15 +297,15 @@ export interface ExerciseDetailModel {
   warmupSteps: ReturnType<typeof calculate5StepWarmupRamp>;
   loggedSessions: ExerciseLoggedSessionEntry[];
   sessionCount: number;
-  /** The figures at the top of the exercise screen: last time, best set and estimated max (holds and
-   * unweighted work have no estimated max). A figure with nothing logged reads "—". */
+  /** The figures at the top of the exercise screen, in the order the trend card shows them: the
+   * latest estimated max, best set and last time (holds and unweighted work have no estimated max). A figure with nothing logged reads "—". */
   headlineStats: ExerciseHeadlineStat[];
   metricTitle: string;
 }
 
 export interface ExerciseHeadlineStat {
   id: 'last' | 'best_set' | 'estimated_max';
-  label: 'Last' | 'Best set' | 'Est. max';
+  label: 'Last' | 'Best set' | 'Estimated max';
   value: string;
   /** Reps in that set, or what the figure counts. */
   note?: string;
@@ -704,7 +705,6 @@ export function buildExerciseDetailModel(params: {
         )
       : insight;
   const activeInsight = fullInsight ?? insight;
-  const metricValues = (activeInsight?.history ?? []).map((h) => h.value ?? h.e1rmKg);
   const metricTitle =
     activeInsight?.metric === 'time'
       ? 'Hold duration'
@@ -714,7 +714,12 @@ export function buildExerciseDetailModel(params: {
       ? 'Added weight'
       : 'Estimated max';
 
-  const bestVal = metricValues.length > 0 ? Math.max(...metricValues) : 0;
+  // The latest session's figure (the best of that day), as the trend card's KPI strip shows it.
+  const historyByDate = activeInsight?.history ?? [];
+  const latestDate = historyByDate.length > 0 ? historyByDate[historyByDate.length - 1].date : undefined;
+  const latestVal = latestDate
+    ? Math.max(...historyByDate.filter((h) => h.date === latestDate).map((h) => h.value ?? h.e1rmKg))
+    : 0;
 
   // A best set is the heaviest (the least help, on assisted machines), then the most reps; a hold's
   // is the longest.
@@ -740,18 +745,18 @@ export function buildExerciseDetailModel(params: {
   const lastSession = loggedSessions.find((session) => session.sets.some(counts));
   const hasEstimatedMax = !timed && (activeInsight?.metric ?? 'e1rm') === 'e1rm';
   const headlineStats: ExerciseHeadlineStat[] = [
-    setStat('last', bestOf(lastSession?.sets ?? [])),
-    setStat('best_set', bestOf(loggedSessions.flatMap((session) => session.sets))),
     ...(hasEstimatedMax
       ? [
           {
             id: 'estimated_max' as const,
-            label: 'Est. max' as const,
-            value: bestVal > 0 ? formatPreciseWeight(bestVal) : '—',
-            ...(bestVal > 0 && activeInsight?.includesBodyweight ? { note: 'with bodyweight' } : {}),
+            label: 'Estimated max' as const,
+            value: latestVal > 0 ? formatPreciseWeight(latestVal) : '—',
+            ...(latestVal > 0 && activeInsight?.includesBodyweight ? { note: 'with bodyweight' } : {}),
           },
         ]
       : []),
+    setStat('best_set', bestOf(loggedSessions.flatMap((session) => session.sets))),
+    setStat('last', bestOf(lastSession?.sets ?? [])),
   ];
 
   return {
@@ -787,6 +792,112 @@ export function buildExerciseDetailModel(params: {
  * from non-workout entry points (Progress, Past Workouts, Split Editor) using the exact
  * same canonical ExerciseDetailModal view.
  */
+/** What an exercise's trend is measured in, in the plain words every surface uses. */
+export const EXERCISE_METRIC_TITLE: Record<ExerciseInsight['metric'], string> = {
+  e1rm: 'Estimated max',
+  reps: 'Best set reps',
+  added_kg: 'Added weight',
+  time: 'Hold duration',
+};
+
+/** One session's best working set: the heaviest (the least help on assisted machines), then the most reps. */
+export interface ExerciseSessionBestSet {
+  date: string;
+  weightKg: number;
+  reps: number;
+  durationSeconds?: number;
+}
+
+/**
+ * The one model behind every exercise trend: the Progress card, the drill-in History tab, the coach's
+ * chart and the workout card's line all read this, so the estimated max, best set and last session
+ * are the same numbers everywhere. Points come from `buildExerciseInsight` over the whole history
+ * (`bestSessionE1rmKg` per session, the body weight of the day), one per day.
+ */
+export interface ExerciseTrendModel {
+  exerciseId: string;
+  /** Sentence case, as on the workout card ("Barbell bench press"). */
+  title: string;
+  metric: ExerciseInsight['metric'];
+  metricTitle: string;
+  includesBodyweight?: boolean;
+  isAssisted?: boolean;
+  points: { date: string; value: number }[];
+  bestSets: ExerciseSessionBestSet[];
+  format: (value: number) => string;
+}
+
+export function buildExerciseTrendModel(params: {
+  exercise: ExerciseSession;
+  workouts: WorkoutSession[];
+  bodyweightKg: number;
+  biometrics?: BiometricLog[];
+  readinessState?: ReadinessState;
+  formatWeight: (kg: number) => string;
+}): ExerciseTrendModel {
+  const { exercise, workouts, bodyweightKg, biometrics, formatWeight } = params;
+  const insight = buildExerciseInsight(
+    exercise,
+    workouts,
+    params.readinessState ?? 'Normal',
+    bodyweightKg,
+    Number.MAX_SAFE_INTEGER,
+    formatWeight,
+    biometrics
+  );
+  const byDate = new Map<string, number>();
+  for (const h of insight.history) {
+    const v = h.value ?? h.e1rmKg;
+    if (v > 0 && v > (byDate.get(h.date) ?? 0)) byDate.set(h.date, v);
+  }
+  const points = [...byDate.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
+
+  const isAssisted = Boolean(exercise.isAssisted);
+  const beats = (a: ExerciseSessionBestSet, b: ExerciseSessionBestSet) => {
+    if ((a.durationSeconds ?? 0) > 0 || (b.durationSeconds ?? 0) > 0) return (a.durationSeconds ?? 0) > (b.durationSeconds ?? 0);
+    const heavier = isAssisted ? b.weightKg - a.weightKg : a.weightKg - b.weightKg;
+    return heavier > 0.05 || (Math.abs(heavier) <= 0.05 && a.reps > b.reps);
+  };
+  const bestByDate = new Map<string, ExerciseSessionBestSet>();
+  for (const w of workouts) {
+    if (!w.completed) continue;
+    for (const ex of w.exercises) {
+      if (ex.exerciseId !== exercise.exerciseId) continue;
+      for (const st of ex.sets) {
+        if (!isLoggedWorkingSet(st) && !(st.completed && (st.actualDurationSeconds ?? 0) > 0)) continue;
+        const cand: ExerciseSessionBestSet = {
+          date: w.date,
+          weightKg: Math.round(setWeightKg(st) * 10) / 10,
+          reps: st.actualReps ?? 0,
+          ...(st.actualDurationSeconds ? { durationSeconds: st.actualDurationSeconds } : {}),
+        };
+        const cur = bestByDate.get(w.date);
+        if (!cur || beats(cand, cur)) bestByDate.set(w.date, cand);
+      }
+    }
+  }
+  const bestSets = [...bestByDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+
+  const format =
+    insight.metric === 'time'
+      ? (v: number) => `${Math.round(v)}s`
+      : insight.metric === 'reps'
+      ? (v: number) => `${Math.round(v)} reps`
+      : formatWeight;
+
+  return {
+    exerciseId: exercise.exerciseId,
+    title: formatSentenceCase(exercise.name),
+    metric: insight.metric,
+    metricTitle: EXERCISE_METRIC_TITLE[insight.metric],
+    ...(insight.includesBodyweight ? { includesBodyweight: true } : {}),
+    ...(isAssisted ? { isAssisted } : {}),
+    points,
+    bestSets,
+    format,
+  };
+}
+
 export function buildInspectExerciseSession(params: {
   exerciseId: string;
   exerciseCatalog: ExerciseDefinition[];

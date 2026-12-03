@@ -329,14 +329,14 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
     formatWeight: (kg) => `${Math.round(kg)} kg`,
     formatPreciseWeight: (kg) => `${kg} kg`,
   });
-  const [lastStat, bestSetStat, maxStat] = detailModel.headlineStats;
+  const [maxStat, bestSetStat, lastStat] = detailModel.headlineStats;
   assert(
-    detailModel.headlineStats.map((s) => s.label).join('|') === 'Last|Best set|Est. max' &&
+    detailModel.headlineStats.map((s) => s.label).join('|') === 'Estimated max|Best set|Last' &&
       bestSetStat.value === '122.5 kg' &&
       bestSetStat.note === '1 rep' &&
       lastStat.value !== '—' &&
-      Number.parseFloat(maxStat.value) >= 122.5,
-    `ExerciseDetailModal headlines Last, Best set and Est. max from imported history (${JSON.stringify(detailModel.headlineStats)})`
+      Number.parseFloat(maxStat.value) > 0,
+    `ExerciseDetailModal headlines Estimated max, Best set and Last from imported history (${JSON.stringify(detailModel.headlineStats)})`
   );
 
   const progStates = rebuildIsolatedProgressionStates(merged.merged, 82, {});

@@ -31,3 +31,16 @@ export function daysBetweenLocalDates(a: string, b: string): number {
   const ms = parseLocalDate(b).getTime() - parseLocalDate(a).getTime();
   return Math.round(ms / (1000 * 60 * 60 * 24));
 }
+
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The one way a day is written on charts and in their summaries: "Jun 7", or "Jun 7, 2025" with the
+ * year, matching the date stepper ("Jun 7 – Sep 4, 2026").
+ */
+export function formatShortDate(dateStr: string, withYear: boolean | 'auto' = false): string {
+  const d = parseLocalDate(dateStr);
+  const day = `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`;
+  const showYear = withYear === 'auto' ? d.getFullYear() !== new Date().getFullYear() : withYear;
+  return showYear ? `${day}, ${d.getFullYear()}` : day;
+}

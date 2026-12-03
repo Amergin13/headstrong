@@ -3,15 +3,16 @@
  * workouts or measurements the athlete entered; one point shows that real starting value, and
  * charts with no points show an honest empty state instead of fabricated curves.
  */
-import { calculateE1RM, getBodyweightLoadRatio, HARD_SET_MAX_RIR, isTimedExercise } from '../engine/e1rm';
+import { bestSessionE1rmKg, HARD_SET_MAX_RIR } from '../engine/e1rm';
+import { buildExerciseTrendModel, buildInspectExerciseSession, ExerciseSessionBestSet } from './exerciseDetails';
 import { buildExerciseBridgeBands } from '../engine/continuityEngine';
 import { buildBodyweightEmaLookup, calculateEmaSeries } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
 import { calculateWci } from '../engine/wci';
-import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
-import { isLoggedWorkingSet, isDoneWorkingSet, setWeightKg } from '../engine/sets';
+import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { isLoggedWorkingSet } from '../engine/sets';
 
 export interface ProgressPoint {
   date: string; // YYYY-MM-DD
@@ -77,6 +78,26 @@ export interface ProgressChart {
   windowRange?: ChartWindowMeta;
   /** Lightly shaded "Travel Bridge" date bands marking weeks where substitute tools kept volume moving. */
   bridgeBands?: { startDate: string; endDate: string; label?: string }[];
+  /** An exercise's trend (from `buildExerciseTrendModel`): the window shows its metric, best set and last session. */
+  exercise?: {
+    metricTitle: string;
+    /** The estimated max counts bodyweight (chin-ups, dips), noted under the figure. */
+    includesBodyweight?: boolean;
+    bestSets: ExerciseSessionBestSet[];
+    formatLoad: (kg: number) => string;
+    isAssisted?: boolean;
+  };
+  /** The KPI strip for the window (exercise charts): metric, best set, last session. */
+  stats?: ChartStat[];
+}
+
+export interface ChartStat {
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string;
+  /** The figure that keys the plotted line. */
+  accent?: boolean;
 }
 
 export type ChartTimeline = '1W' | '1M' | '3M' | '1Y' | 'ALL';
@@ -227,12 +248,77 @@ function buildDeltaBadge(
     amountText = unitText ? `${valueText} ${unitText}` : valueText;
   }
 
-  const suffix = comparisonLabel ?? `vs. prior ${meta.periodNoun}`;
+  const suffix = comparisonLabel ?? `vs the previous ${meta.periodNoun}`;
   return {
     direction,
     text: flat ? `0% ${suffix}` : `${amountText} ${suffix}`,
     polarity,
   };
+}
+
+/** How often entries came, which the line doesn't show: "about once a week", "about every 3 days". */
+function cadenceText(points: ProgressPoint[]): string {
+  if (points.length < 2) return '';
+  const span = (parseLocalDate(points[points.length - 1].date).getTime() - parseLocalDate(points[0].date).getTime()) / 86_400_000;
+  const gap = span / (points.length - 1);
+  if (gap < 1.5) return 'about daily';
+  if (gap < 6) return `about every ${Math.round(gap)} days`;
+  if (gap < 9) return 'about once a week';
+  if (gap < 28) return `about every ${Math.round(gap / 7)} weeks`;
+  return `about every ${Math.round(gap / 30)} ${Math.round(gap / 30) === 1 ? 'month' : 'months'}`;
+}
+
+/** "7 sessions since Oct 23, about once a week." then the best so far: the voice every exercise
+ * trend speaks in. The change itself is the badge's, so it is not said again here. */
+function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): string {
+  const metricTitle = chart.exercise?.metricTitle ?? 'Estimated max';
+  const last = points[points.length - 1];
+  const first = points[0];
+  const sessions = `${points.length} ${points.length === 1 ? 'session' : 'sessions'}`;
+  const line1 =
+    points.length === 1
+      ? `One session in this period, on ${shortDate(last.date)}.`
+      : `${sessions} since ${shortDate(first.date)}, ${cadenceText(points)}.`;
+  const best = chart.points.reduce((b, p) => (p.value > b.value ? p : b), chart.points[0] ?? last);
+  const sameYear = best.date.slice(0, 4) === localDateString().slice(0, 4);
+  const bestWhat = metricTitle === 'Best set reps' ? 'Your best set is' : `Your best ${metricTitle.toLowerCase()} is`;
+  const line2 =
+    best.value > last.value + 0.05
+      ? `${bestWhat} ${chart.format(best.value)}, from ${formatShortDate(best.date, !sameYear)}.`
+      : points.length >= 2 || chart.points.length >= 2
+      ? 'That is the highest it has been.'
+      : '';
+  return line2 ? `${line1}\n${line2}` : line1;
+}
+
+/** The KPI strip for an exercise in a window: its metric (keys the line), best set and last session. */
+function exerciseWindowStats(chart: ProgressChart, points: ProgressPoint[], start: string, end: string): ChartStat[] {
+  const ex = chart.exercise!;
+  const split = (formatted: string) => {
+    const { valueText, unitText } = splitFormattedValueUnit(formatted);
+    return unitText ? { value: valueText, unit: unitText } : { value: valueText };
+  };
+  const setFigure = (label: string, st: ExerciseSessionBestSet | undefined): ChartStat => {
+    if (!st) return { label, value: '—', note: '\u00a0' };
+    if ((st.durationSeconds ?? 0) > 0) return { label, value: `${st.durationSeconds}`, unit: 's', note: st.weightKg > 0 ? ex.formatLoad(st.weightKg) : '\u00a0' };
+    if (st.weightKg <= 0) return { label, value: `${st.reps}`, unit: st.reps === 1 ? 'rep' : 'reps', note: '\u00a0' };
+    return { label, ...split(ex.formatLoad(st.weightKg)), note: `${st.reps} ${st.reps === 1 ? 'rep' : 'reps'}` };
+  };
+  const inWindow = ex.bestSets.filter((b) => b.date >= start && b.date <= end);
+  const beats = (a: ExerciseSessionBestSet, b: ExerciseSessionBestSet) => {
+    if ((a.durationSeconds ?? 0) > 0 || (b.durationSeconds ?? 0) > 0) return (a.durationSeconds ?? 0) > (b.durationSeconds ?? 0);
+    const heavier = ex.isAssisted ? b.weightKg - a.weightKg : a.weightKg - b.weightKg;
+    return heavier > 0.05 || (Math.abs(heavier) <= 0.05 && a.reps > b.reps);
+  };
+  const bestSet = inWindow.reduce<ExerciseSessionBestSet | undefined>((b, st) => (!b || beats(st, b) ? st : b), undefined);
+  const latest = points[points.length - 1];
+  return [
+    latest
+      ? { label: ex.metricTitle, ...split(chart.format(latest.value)), note: ex.includesBodyweight ? 'with bodyweight' : '\u00a0', accent: true }
+      : { label: ex.metricTitle, value: '—', note: '\u00a0' },
+    setFigure('Best set', bestSet),
+    setFigure('Last', inWindow[inWindow.length - 1]),
+  ];
 }
 
 /** Filters a ProgressChart to the chosen timeline + periodOffset, enriching KPI headline, delta pill, typical range, and window summary. */
@@ -298,30 +384,27 @@ export function filterChartByTimeline(
     const formatted = chart.format(useInteger ? Math.round(headlineVal) : Math.round(headlineVal * 10) / 10);
     const { valueText, unitText } = splitFormattedValueUnit(formatted);
     const eyebrow = useWindowAverage
-      ? 'AVERAGE'
+      ? 'Average'
       : chart.id === 'bodyweight'
-      ? '7-DAY AVG'
+      ? '7-day average'
+      : chart.exercise
+      ? chart.exercise.metricTitle
       : chartTone === 'strength' && chart.id !== 'weekly-sets' && chart.id !== 'work-capacity'
-      ? 'EST. 1RM'
-      : 'LATEST';
+      ? 'Estimated max'
+      : 'Latest';
     headline = { eyebrow, formatted, valueText, unitText };
 
-    if (priorPoints.length > 0) {
-      const priorVal = useWindowAverage
-        ? priorPoints.reduce((sum, p) => sum + p.value, 0) / priorPoints.length
-        : priorPoints[priorPoints.length - 1].value;
-      const usePercent = useWindowAverage;
-      delta = buildDeltaBadge(headlineVal, priorVal, chart, meta, usePercent, higherIsBetter);
-    } else if (points.length >= 2 && !useWindowAverage) {
-      delta = buildDeltaBadge(
-        latestPoint.value,
-        points[0].value,
-        chart,
-        meta,
-        false,
-        higherIsBetter,
-        allTime ? `since ${shortDate(points[0].date)}` : `in ${timeline}`
-      );
+    // An average is compared with the period before; a reading with the start of what the chart
+    // shows, so the badge always moves the way the line does.
+    const earlier = chart.points.filter((p) => p.date < start);
+    if (useWindowAverage && priorPoints.length > 0) {
+      const priorVal = priorPoints.reduce((sum, p) => sum + p.value, 0) / priorPoints.length;
+      delta = buildDeltaBadge(headlineVal, priorVal, chart, meta, true, higherIsBetter);
+    } else if (!useWindowAverage && points.length >= 2) {
+      delta = buildDeltaBadge(latestPoint.value, points[0].value, chart, meta, false, higherIsBetter, `since ${shortDate(points[0].date)}`);
+    } else if (!useWindowAverage && earlier.length > 0) {
+      const prev = earlier[earlier.length - 1];
+      delta = buildDeltaBadge(latestPoint.value, prev.value, chart, meta, false, higherIsBetter, `since ${shortDate(prev.date)}`);
     }
   }
 
@@ -343,10 +426,14 @@ export function filterChartByTimeline(
   if (unchangedAtPresent && !(supportsTypicalRange && typicalRange && timeline === '1W')) {
     summary = chart.summary;
   } else if (points.length === 0) {
+    const before = chart.points.filter((p) => p.date < start);
+    const lastBefore = before[before.length - 1];
+    const noun = chart.exercise ? 'sessions' : 'entries';
     summary =
-      safeOffset === 0
-        ? `No ${chart.title.toLowerCase()} entries in ${meta.windowText}. Select a wider range to see earlier history.`
-        : `No ${chart.title.toLowerCase()} entries between ${shortDate(start)} and ${shortDate(end)}.`;
+      (safeOffset === 0 ? `No ${noun} in ${meta.windowText}.` : `No ${noun} between ${shortDate(start)} and ${shortDate(end)}.`) +
+      (lastBefore ? ` The last was on ${formatShortDate(lastBefore.date, true)}.` : '');
+  } else if (chart.exercise) {
+    summary = exerciseWindowSummary(chart, points);
   } else if (supportsTypicalRange && typicalRange && useWindowAverage) {
     const windowAvg = points.reduce((sum, p) => sum + p.value, 0) / points.length;
     const roundedAvg = useInteger ? Math.round(windowAvg) : Math.round(windowAvg * 10) / 10;
@@ -361,16 +448,14 @@ export function filterChartByTimeline(
     const period = allTime ? 'across your whole history' : `during this ${meta.days}-day period`;
     summary = `Your average ${chart.title.toLowerCase()} ${period} (${chart.format(roundedAvg)}) was ${position} its typical range (${rangeLowTxt}–${rangeHighTxt}).`;
   } else if (points.length === 1) {
-    summary = `${chart.title} in ${safeOffset === 0 ? meta.windowText : windowRange.label}: ${chart.format(points[0].value)} on ${shortDate(points[0].date)}.`;
+    summary = `One entry in this period, on ${shortDate(points[0].date)}.`;
   } else {
     const first = points[0];
     const last = points[points.length - 1];
-    const scope = safeOffset === 0 ? meta.windowText : windowRange.label;
-    if (Math.abs(last.value - first.value) < 1e-9) {
-      summary = `${chart.title} stayed at ${chart.format(last.value)} across ${points.length} entries in ${scope}.`;
-    } else {
-      summary = `${chart.title}: ${chart.format(first.value)} on ${shortDate(first.date)} to ${chart.format(last.value)} on ${shortDate(last.date)} across ${points.length} entries in ${scope}.`;
-    }
+    summary =
+      Math.abs(last.value - first.value) < 1e-9
+        ? `Unchanged across ${points.length} entries since ${shortDate(first.date)}.`
+        : `${points.length} entries since ${shortDate(first.date)}, ${cadenceText(points)}.`;
   }
 
   return {
@@ -384,6 +469,7 @@ export function filterChartByTimeline(
     delta,
     typicalRange,
     windowRange,
+    ...(chart.exercise ? { stats: exerciseWindowStats(chart, points, start, end) } : {}),
   };
 }
 
@@ -405,10 +491,7 @@ export interface ProgressFormatters {
   length: (cm: number) => string;
 }
 
-const shortDate = (date: string) => {
-  const d = parseLocalDate(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+const shortDate = (date: string) => formatShortDate(date);
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** "now X, up Y since 13/10 (4 measurements)" for any measured series. */
@@ -499,10 +582,11 @@ export function buildCompositionCharts(input: {
     weightSummary = `Your 7-day average is ${fmt.weight(last.value)}, from ${emaPoints.length} weigh-ins over less than a week.`;
   } else if (emaPoints.length >= 2) {
     const pace = weightPace(biometrics, profile.goalPhase)!;
+    // The figure is the card's headline; the summary says the pace and what it means for the goal.
     const direction =
-      pace.direction === 'steady' ? 'holding steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(pace.perWeekKg))} a week`;
+      pace.direction === 'steady' ? 'Holding steady' : `${pace.perWeekKg > 0 ? 'Up' : 'Down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(pace.perWeekKg))} a week`;
     weightSummary =
-      `Your 7-day average is ${fmt.weight(pace.averageKg)}, ${direction} (${round1(Math.abs(pace.perWeekPct))}% of your weight). ` +
+      `${direction}, ${round1(Math.abs(pace.perWeekPct))}% of your weight.\n` +
       (pace.pace === 'on' ? `That's on pace for ${pace.goalLabel}.` : pace.pace === 'faster' ? `That's faster than ${pace.goalLabel}.` : `That's slower than ${pace.goalLabel}.`);
   }
   charts.push({
@@ -771,22 +855,11 @@ export function buildStrengthCharts(input: {
         const usesBw =
           ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
         if (usesBw && sessionBw <= 0) continue;
-        for (const s of ex.sets.filter(isLoggedWorkingSet)) {
-          const e1rm = calculateE1RM(
-            setWeightKg(s),
-            s.actualReps ?? 0,
-            s.actualRir ?? s.targetRir ?? 2,
-            ex.equipment,
-            ex.isRdl,
-            ex.isWeightedCalisthenic,
-            sessionBw,
-            ex.exerciseId,
-            ex.pillar
-          );
-          if (e1rm > (byDate.get(w.date) ?? 0)) {
-            byDate.set(w.date, Math.round(e1rm * 10) / 10);
-            if (usesBw) usedBodyweight = true;
-          }
+        // The same per-session estimated max every exercise trend uses.
+        const e1rm = Math.round(bestSessionE1rmKg(ex, sessionBw) * 10) / 10;
+        if (e1rm > (byDate.get(w.date) ?? 0)) {
+          byDate.set(w.date, e1rm);
+          if (usesBw) usedBodyweight = true;
         }
       }
     }
@@ -850,10 +923,14 @@ export function buildStrengthCharts(input: {
   return charts;
 }
 
-/** Per-exercise progression chart for custom Progress widgets: E1RM for loaded/bodyweight lifts, seconds for timed holds, best reps when bodyweight is unlogged. */
+/**
+ * An exercise's Progress chart, from the same model the drill-in History tab, the coach and the
+ * workout card read (`buildExerciseTrendModel`): estimated max for loaded and bodyweight lifts,
+ * seconds for holds, best reps or added weight when body weight is unknown.
+ */
 export function buildExerciseProgressChart(input: {
   exercise: Pick<ExerciseDefinition, 'id' | 'name' | 'equipment' | 'isRdl' | 'isWeightedCalisthenic'> &
-    Partial<Pick<ExerciseDefinition, 'pillar' | 'isTimed' | 'defaultDurationSeconds'>>;
+    Partial<Pick<ExerciseDefinition, 'pillar' | 'isTimed' | 'defaultDurationSeconds' | 'isAssisted' | 'isIsolation'>>;
   workouts: WorkoutSession[];
   bodyweightKg: number;
   biometrics?: BiometricLog[];
@@ -861,170 +938,55 @@ export function buildExerciseProgressChart(input: {
   fmt: ProgressFormatters;
 }): ProgressChart {
   const { exercise, workouts, bodyweightKg, biometrics, exerciseCatalog = [], fmt } = input;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
   const done = workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
-  const timedEntry = done
-    .flatMap((w) => w.exercises)
-    .find((e) => e.exerciseId === exercise.id && isTimedExercise(e));
-
-  if (timedEntry || isTimedExercise(exercise)) {
-    const byDate = new Map<string, number>();
-    for (const w of done) {
-      const ex = w.exercises.find((e) => e.exerciseId === exercise.id && e.sets.some((s) => s.completed));
-      if (!ex) continue;
-      const secs = ex.sets
-        .filter((s) => isDoneWorkingSet(s))
-        .reduce(
-          (m, s) =>
-            Math.max(
-              m,
-              s.actualDurationSeconds ??
-                s.targetDurationSeconds ??
-                (s.actualReps && (s.actualReps > 5 || ex.repTargetType === 'duration')
-                  ? s.actualReps
-                  : ex.durationSeconds ?? exercise.defaultDurationSeconds ?? 0)
-            ),
-          0
-        );
-      if (secs > 0) byDate.set(w.date, Math.max(byDate.get(w.date) ?? 0, secs));
-    }
-    const points = [...byDate.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
-    const formatSec = (v: number) => `${Math.round(v)}s`;
-    const last = points[points.length - 1];
-    return {
-      id: exercise.id,
-      title: exercise.name,
-      points,
-      lastUpdated: last?.date,
-      summary:
-        points.length === 0
-          ? `Log ${exercise.name} in a workout to track your hold or duration over time.`
-          : changeSummary(exercise.name, points, formatSec, formatSec),
-      format: formatSec,
-    };
-  }
-
-  const isCalisthenic =
-    exercise.equipment === 'bodyweight' ||
-    exercise.equipment === 'weighted_bodyweight' ||
-    Boolean(exercise.isWeightedCalisthenic);
-  let hasExternalLoad = false;
-  const matchingEntries: { date: string; ex: WorkoutSession['exercises'][number] }[] = [];
-  for (const w of done) {
-    for (const ex of w.exercises) {
-      if (ex.exerciseId !== exercise.id) continue;
-      const sets = ex.sets.filter(isLoggedWorkingSet);
-      if (sets.length === 0) continue;
-      if (sets.some((s) => (setWeightKg(s)) > 0)) {
-        hasExternalLoad = true;
-      }
-      matchingEntries.push({ date: w.date, ex });
-    }
-  }
-
-  const bwRatio = isCalisthenic ? getBodyweightLoadRatio(exercise.id, exercise.pillar) : 0;
-  const hasRealBw =
-    bwRatio > 0 &&
-    (matchingEntries.length > 0
-      ? matchingEntries.every(({ date }) => (emaLookup ? emaLookup(date, 0) : bodyweightKg) > 0)
-      : bodyweightKg > 0);
-
-  if (isCalisthenic && !hasExternalLoad && !hasRealBw) {
-    const byDate = new Map<string, number>();
-    for (const { date, ex } of matchingEntries) {
-      for (const s of ex.sets.filter(isLoggedWorkingSet)) {
-        const reps = s.actualReps ?? 0;
-        if (reps > (byDate.get(date) ?? 0)) byDate.set(date, reps);
-      }
-    }
-    const points = [...byDate.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
-    const last = points[points.length - 1];
-    const first = points[0];
-    const formatReps = (v: number) => `${Math.round(v)} reps`;
-    return {
-      id: exercise.id,
-      title: exercise.name,
-      points,
-      lastUpdated: last?.date,
-      summary:
-        points.length === 0
-          ? `Log ${exercise.name} in a workout to track your best set reps over time.`
-          : points.length === 1
-          ? `Best set is ${formatReps(last.value)}. This is your starting point.`
-          : Math.round(last.value - first.value) === 0
-          ? `Best set is ${formatReps(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
-          : `Best set is ${formatReps(last.value)}, ${last.value > first.value ? 'up' : 'down'} ${Math.abs(Math.round(last.value - first.value))} reps since ${shortDate(first.date)} across ${points.length} sessions.`,
-      format: formatReps,
-    };
-  }
-
-  if (isCalisthenic && !hasRealBw) {
-    const byDate = new Map<string, number>();
-    for (const { date, ex } of matchingEntries) {
-      for (const s of ex.sets.filter(isLoggedWorkingSet)) {
-        const added = setWeightKg(s);
-        if (added > (byDate.get(date) ?? 0)) byDate.set(date, Math.round(added * 10) / 10);
-      }
-    }
-    const points = [...byDate.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
-    const last = points[points.length - 1];
-    const first = points[0];
-    const delta = last && first ? Math.round((last.value - first.value) * 10) / 10 : 0;
-    return {
-      id: exercise.id,
-      title: exercise.name,
-      points,
-      lastUpdated: last?.date,
-      summary:
-        points.length === 0
-          ? `Log ${exercise.name} in a workout to track your progress over time.`
-          : points.length === 1
-          ? `Best added weight is ${fmt.weight(last.value)}. Log your bodyweight to see your total estimated max.`
-          : `Best added weight is ${fmt.weight(last.value)}, ${delta >= 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)}. Log your bodyweight to see your total estimated max.`,
-      format: fmt.weight,
-    };
-  }
-
-  const byDate = new Map<string, number>();
-  for (const { date, ex } of matchingEntries) {
-    const sessionBw = emaLookup ? emaLookup(date, 0) : bodyweightKg;
-    for (const s of ex.sets.filter(isLoggedWorkingSet)) {
-      const e1rm = calculateE1RM(
-        setWeightKg(s),
-        s.actualReps ?? 0,
-        s.actualRir ?? s.targetRir ?? 2,
-        ex.equipment,
-        ex.isRdl,
-        ex.isWeightedCalisthenic,
-        sessionBw,
-        ex.exerciseId,
-        ex.pillar
-      );
-      if (e1rm > (byDate.get(date) ?? 0)) byDate.set(date, Math.round(e1rm * 10) / 10);
-    }
-  }
-  const points = [...byDate.entries()].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
-  const last = points[points.length - 1];
-  const first = points[0];
-  const delta = last && first ? Math.round((last.value - first.value) * 10) / 10 : 0;
-  const maxLabel = isCalisthenic ? 'Estimated one-rep max (bodyweight + added weight)' : 'Estimated one-rep max';
-  const bridgeBands = buildExerciseBridgeBands(exercise.id, done, exerciseCatalog);
-  return {
-    id: exercise.id,
-    title: exercise.name,
-    points,
-    ...(bridgeBands.length > 0 ? { bridgeBands } : {}),
-    lastUpdated: last?.date,
-    summary:
-      points.length === 0
-        ? `Log ${exercise.name} in a workout to track your estimated max over time.`
-        : points.length === 1
-        ? `${maxLabel} is ${fmt.weight(last.value)}. This is your starting point.`
-        : Math.abs(delta) < 0.05
-        ? `${maxLabel} is ${fmt.weight(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
-        : `${maxLabel} is ${fmt.weight(last.value)}, ${delta > 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)} across ${points.length} sessions.`,
-    format: fmt.weight,
+  const inspected = buildInspectExerciseSession({
+    exerciseId: exercise.id,
+    exerciseCatalog: exerciseCatalog.some((e) => e.id === exercise.id) ? exerciseCatalog : [...exerciseCatalog, exercise as ExerciseDefinition],
+    workouts: done,
+    fallbackName: exercise.name,
+  });
+  const session = inspected?.exercise ?? {
+    id: `inspect-${exercise.id}`,
+    exerciseId: exercise.id,
+    name: exercise.name,
+    pillar: exercise.pillar ?? 'Horizontal Push',
+    equipment: exercise.equipment,
+    minReps: 8,
+    maxReps: 12,
+    isRdl: exercise.isRdl,
+    isWeightedCalisthenic: exercise.isWeightedCalisthenic,
+    sets: [],
   };
+  const model = buildExerciseTrendModel({
+    exercise: session,
+    workouts: done,
+    bodyweightKg,
+    biometrics,
+    formatWeight: fmt.weightPrecise ?? fmt.weight,
+  });
+  const bridgeBands = buildExerciseBridgeBands(exercise.id, done, exerciseCatalog);
+  const chart: ProgressChart = {
+    id: exercise.id,
+    title: model.title,
+    points: model.points,
+    ...(bridgeBands.length > 0 ? { bridgeBands } : {}),
+    lastUpdated: model.points[model.points.length - 1]?.date,
+    summary: '',
+    format: model.format,
+    higherIsBetter: true,
+    exercise: {
+      metricTitle: model.metricTitle,
+      bestSets: model.bestSets,
+      formatLoad: fmt.weightPrecise ?? fmt.weight,
+      ...(model.isAssisted ? { isAssisted: true } : {}),
+      ...(model.includesBodyweight ? { includesBodyweight: true } : {}),
+    },
+  };
+  chart.summary =
+    model.points.length === 0
+      ? `No sessions of ${model.title.toLowerCase()} logged yet. Your ${model.metricTitle.toLowerCase()} appears here after your first one.`
+      : exerciseWindowSummary(chart, model.points);
+  return chart;
 }
 
 /** Average daily step count across logged days in the last `days` calendar days (or all logged if within window). */

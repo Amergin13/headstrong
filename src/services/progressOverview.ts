@@ -5,7 +5,7 @@
  * and the drill-ins agree.
  */
 import { runReadAloudQaGate } from '../engine/contentStrategy';
-import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise } from '../engine/e1rm';
+import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
@@ -99,25 +99,12 @@ export function buildPersonalBests(
           entry.bestOneRepMaxKg = kg;
           entry.bestOneRepMaxDate = setDate;
         }
-        const bwRatio = isCalisthenic ? getBodyweightLoadRatio(ex.exerciseId, ex.pillar) : 0;
-        // Count bodyweight for calisthenics whenever real bodyweight is logged and the movement loads bodyweight.
-        if (
-          (kg > 0 || (isCalisthenic && sessionBw > 0 && bwRatio > 0)) &&
-          (!isCalisthenic || (sessionBw > 0 && (kg > 0 || bwRatio > 0)))
-        ) {
-          const e = calculateE1RM(
-            kg,
-            reps,
-            s.actualRir ?? s.targetRir ?? 2,
-            ex.equipment,
-            ex.isRdl,
-            ex.isWeightedCalisthenic,
-            sessionBw,
-            ex.exerciseId,
-            ex.pillar
-          );
-          if (e > entry.e1rmKg) entry.e1rmKg = e;
-        }
+      }
+      // The session's best estimated max, from the one calculation every exercise card uses. Bodyweight
+      // movements count only once real bodyweight is known.
+      if (!isCalisthenic || sessionBw > 0) {
+        const e = bestSessionE1rmKg(ex, sessionBw);
+        if (e > entry.e1rmKg) entry.e1rmKg = e;
       }
       entry.isBodyweight = entry.weightKg <= 0;
       bests.set(ex.exerciseId, entry);

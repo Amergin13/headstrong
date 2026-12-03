@@ -2,11 +2,10 @@
  * How many of the athlete's repeated lifts have a higher estimated max now than when first logged.
  * One function for the Program message, the goals and the Progress page, so they agree.
  */
-import { calculateE1RM } from '../engine/e1rm';
+import { bestSessionE1rmKg } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
-import { isLoggedWorkingSet as done, setWeightKg as weightOf } from '../engine/sets';
 
 
 export interface StrengthTrend {
@@ -29,20 +28,7 @@ export function strengthTrend(sessions: WorkoutSession[], bodyweightKg: number, 
       const usesBw =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
       if (usesBw && sessionBw <= 0) continue;
-      const top = ex.sets.filter(done).reduce((m, s) => {
-        const e = calculateE1RM(
-          weightOf(s),
-          s.actualReps ?? 0,
-          s.actualRir ?? s.targetRir ?? 2,
-          ex.equipment,
-          ex.isRdl,
-          ex.isWeightedCalisthenic,
-          sessionBw,
-          ex.exerciseId,
-          ex.pillar
-        );
-        return Math.max(m, e);
-      }, 0);
+      const top = bestSessionE1rmKg(ex, sessionBw);
       if (top > 0) byExercise.set(ex.exerciseId, [...(byExercise.get(ex.exerciseId) ?? []), top]);
     }
   }
@@ -81,12 +67,7 @@ export function strengthIndexSeries(sessions: WorkoutSession[], bodyweightKg: nu
       const usesBw =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
       if (usesBw && sessionBw <= 0) continue;
-      const top = ex.sets
-        .filter((s) => done(s) && (s.actualReps ?? 0) <= MAX_INDEX_REPS)
-        .reduce(
-          (m, s) => Math.max(m, calculateE1RM(weightOf(s), s.actualReps ?? 0, s.actualRir ?? s.targetRir ?? 2, ex.equipment, ex.isRdl, ex.isWeightedCalisthenic, sessionBw, ex.exerciseId, ex.pillar)),
-          0
-        );
+      const top = bestSessionE1rmKg(ex, sessionBw, { maxReps: MAX_INDEX_REPS });
       if (top <= 0) continue;
       const lifts = weeks.get(week) ?? new Map<string, number>();
       lifts.set(ex.exerciseId, Math.max(lifts.get(ex.exerciseId) ?? 0, top));

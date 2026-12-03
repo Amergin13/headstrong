@@ -215,6 +215,8 @@ export const MuscleProgressCard: React.FC<{
         Strength{mainLift ? `: ${mainLift.name}` : ''}
       </h3>
       <TrendChart
+        variant="minimal"
+        scrub
         points={mainLift?.points ?? []}
         bridgeBands={view.bridgeBands}
         format={(v) => formatWeight(v)}
@@ -235,6 +237,8 @@ export const MuscleProgressCard: React.FC<{
             {view.measurement.label} measurement
           </h3>
           <TrendChart
+            variant="minimal"
+            scrub
             points={view.measurement.points}
             format={formatLength}
             tone="body"
