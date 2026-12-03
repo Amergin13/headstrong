@@ -515,6 +515,16 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),
     'The Exercises list on Strength is sorted A to Z'
   );
+  // Body screen: a Composition | Muscle groups segment; the muscle cards live only under Muscle groups.
+  const bodyBlock85 = analyticsSrc85.slice(analyticsSrc85.indexOf("{(detail === 'weight' || detail === 'measurements')"));
+  assert(
+    bodyBlock85.includes('aria-label="Body view"') &&
+      bodyBlock85.indexOf('aria-label="Body view"') < bodyBlock85.indexOf('<MuscleProgressCard') &&
+      bodyBlock85.includes("isWeight && bodyView === 'muscles' ?") &&
+      (bodyBlock85.match(/<MuscleProgressCard/g) ?? []).length === 1 &&
+      !analyticsSrc85.includes('>By muscle<'),
+    'Body opens on a Composition | Muscle groups segment, with the muscle cards under Muscle groups only'
+  );
   // Every back button is the round HeaderActionButton, like every other navigation button.
   const backButtonFiles = ['src/components/analytics/ProgressOverviewCards.tsx', 'src/components/onboarding/OnboardingModal.tsx'];
   const squareBacks = backButtonFiles.filter((f) => {
