@@ -303,7 +303,13 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   };
 
   const handleResetWorkoutDisplay = () => {
-    onUpdateProfile?.({ workoutDisplay: undefined });
+    // Resets the Workout page only; a hidden smart scale or tape card stays hidden.
+    const { showScaleCard, showTapeCard } = profile.workoutDisplay ?? {};
+    const kept = {
+      ...(showScaleCard === false ? { showScaleCard } : {}),
+      ...(showTapeCard === false ? { showTapeCard } : {}),
+    };
+    onUpdateProfile?.({ workoutDisplay: Object.keys(kept).length ? kept : undefined });
   };
 
   const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));

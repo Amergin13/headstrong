@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, Ruler, Check, Bluetooth, Scale, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Check, Bluetooth, Scale, Ruler, ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react';
 import { BiometricLog, BodyMeasurementSite, Gender } from '../../engine/types';
 import {
   BODY_MEASUREMENT_SITES,
@@ -93,6 +93,12 @@ interface WeightLogModalProps {
   athleteAge?: number;
   /** Only a sex the athlete chose (never the default). */
   athleteGender?: Gender;
+  /** The smart scale card on Log weight; the athlete can hide it (Settings or the coach bring it back). Default shown. */
+  showScaleCard?: boolean;
+  /** The smart tape card on Log measurements; hidden and restored the same way. Default shown. */
+  showTapeCard?: boolean;
+  /** Hides the scale or tape card for good (saved on the profile). */
+  onHideDeviceCard?: (kind: 'scale' | 'tape') => void;
   onSave: (entry: MeasurementEntry) => void;
   /** Called automatically when a RENPHO Bluetooth scale or smart tape locks a reading so data is persisted immediately. */
   onAutoCapture?: (entry: MeasurementEntry) => void;
@@ -116,10 +122,15 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
   heightCm,
   athleteAge,
   athleteGender,
+  showScaleCard = true,
+  showTapeCard = true,
+  onHideDeviceCard,
   onSave,
   onAutoCapture,
   onClose,
 }) => {
+  // A card hidden while this sheet is open: say where to bring it back instead of leaving a gap.
+  const [hiddenNow, setHiddenNow] = useState<'scale' | 'tape' | null>(null);
   const units = useUnits();
   const imperial = units.unit === 'lb';
   const lengthUnit = imperial ? 'in' : 'cm';
@@ -162,8 +173,8 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
   }, [biometrics]);
 
   const hasPrevious = currentWeight > 0;
-  const initialWeightKg =
-    todayLog?.bodyweightKg && todayLog.bodyweightKg > 0 ? todayLog.bodyweightKg : currentWeight;
+  // Only today's own weigh-in fills the box; the last one is a placeholder, so Save never logs an old number as today's.
+  const initialWeightKg = todayLog?.bodyweightKg && todayLog.bodyweightKg > 0 ? todayLog.bodyweightKg : 0;
 
   const initialWeightInput = initialWeightKg > 0 ? `${units.toDisplayPrecise(initialWeightKg)}` : '';
   const [weightInput, setWeightInput] = useState(initialWeightInput);
@@ -232,7 +243,6 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
         )
     )
   );
-  const [showTapeHelp, setShowTapeHelp] = useState(false);
   const singleSiteMode = mode === 'measurements' && Boolean(initialSite) && !showAllSites;
   const [bleDeviceKind, setBleDeviceKind] = useState<'scale' | 'tape' | null>(null);
   const [bleDeviceName, setBleDeviceName] = useState<string | null>(null);
@@ -862,6 +872,37 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
     onClose();
   };
 
+  // One number box for every reading, the same .wk-input the workout's set rows log with.
+  const numberBox = (
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    unit: string,
+    ok = true,
+    onFocus?: () => void,
+    placeholder?: string,
+    inputMode: 'decimal' | 'numeric' = 'decimal'
+  ) => (
+    <span
+      className="wk-input flex items-center justify-center gap-1 px-3 min-w-0"
+      style={ok ? undefined : { outline: '2px solid var(--color-status-danger)', outlineOffset: 2 }}
+    >
+      <input
+        type="number"
+        inputMode={inputMode}
+        step={inputMode === 'decimal' ? '0.1' : '1'}
+        value={value}
+        placeholder={placeholder ?? '—'}
+        onFocus={onFocus}
+        onChange={(e) => set(e.target.value)}
+        aria-label={`${label}${UNIT_WORDS[unit] ? ` in ${UNIT_WORDS[unit]}` : ''}`}
+        aria-invalid={!ok}
+        className="min-w-0 flex-1 bg-transparent text-right tabular-nums outline-none placeholder:text-[color:var(--color-text-muted)]"
+      />
+      <span className="wk-caption flex-1 text-left">{unit}</span>
+    </span>
+  );
+
   const field = (
     label: string,
     value: string,
@@ -869,28 +910,13 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
     unit: string,
     hint?: string,
     ok = true,
-    onFocus?: () => void
+    onFocus?: () => void,
+    placeholder?: string
   ) => (
-    <label className="block">
+    <label className="flex flex-col gap-2 min-w-0">
       <span className="wk-meta-title">{label}</span>
-      {hint && <span className="block wk-caption mt-1">{hint}</span>}
-      <div className="relative mt-2">
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          value={value}
-          onFocus={onFocus}
-          onChange={(e) => set(e.target.value)}
-          aria-label={`${label}${UNIT_WORDS[unit] ? ` in ${UNIT_WORDS[unit]}` : ''}`}
-          aria-invalid={!ok}
-          className="wk-field w-full min-h-[48px] py-3 px-3 pr-10 tabular-nums focus:outline-none"
-          style={ok ? undefined : { borderColor: 'var(--color-status-danger)' }}
-        />
-        <span className="wk-caption absolute right-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--wk-muted)' }}>
-          {unit}
-        </span>
-      </div>
+      {numberBox(label, value, set, unit, ok, onFocus, placeholder)}
+      {!ok ? <span className="wk-caption" style={{ color: 'var(--color-status-danger)' }}>Check this number</span> : hint && <span className="wk-caption">{hint}</span>}
     </label>
   );
 
@@ -907,6 +933,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
   let alertTitle: string | null = null;
   let alertBody: string;
   let alertTone: 'info' | 'live' | 'success' = 'info';
+  let scaleIsPromo = false;
   if (nativeIssue === 'permission') {
     alertTitle = 'Allow Bluetooth access';
     alertBody = 'Treise needs Nearby devices access to connect to your scale. Nothing else uses it.';
@@ -958,7 +985,11 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
     alertBody = 'Step on it and your weight and other metrics save automatically. Or type your weight above.';
     alertTone = 'live';
   } else {
-    alertBody = 'Treise can connect to a Renpho scale to capture your weight and body metrics automatically over time.';
+    // Nothing paired yet: lead with what tracking more than weight is worth.
+    scaleIsPromo = true;
+    alertTitle = 'See what your weight is made of';
+    alertBody =
+      'A Renpho smart scale saves your weight, body fat and lean mass each time you step on. Over weeks the trend shows whether you are adding muscle or losing fat, which weight alone can\'t tell you.';
   }
   const alertAction =
     nativeIssue === 'permission'
@@ -983,84 +1014,192 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
     }
   };
 
-  const scaleAlert = (
+  // One row for every device and saved notice: what's happening now, and at most one action.
+  const statusRow = ({
+    tone,
+    title,
+    body,
+    action,
+    children,
+    icon: Icon = Bluetooth,
+    onDismiss,
+  }: {
+    tone: 'info' | 'live' | 'success';
+    title?: string | null;
+    body?: string | null;
+    action?: { label: string; onClick: () => void; ariaLabel?: string } | null;
+    children?: React.ReactNode;
+    icon?: LucideIcon;
+    onDismiss?: { label: string; onClick: () => void } | null;
+  }) => (
     <div
       role="status"
       aria-live="polite"
-      className="rounded-xl p-3 space-y-2"
-      style={{
-        background: alertTone === 'success' ? 'var(--color-status-positive-soft)' : 'var(--wk-raised)',
-        border: alertTone === 'success' ? '1px solid var(--color-border-accent)' : '1px solid var(--color-border-subtle)',
-      }}
+      className="wk-raised flex flex-col gap-2"
+      style={tone === 'success' ? { background: 'var(--color-status-positive-soft)' } : undefined}
     >
-      <div className="flex items-center gap-3">
-        {alertTone === 'success' ? (
+      <div className={`flex gap-3 ${onDismiss ? 'items-start' : 'items-center'}`}>
+        {tone === 'success' ? (
           <Check className="w-5 h-5 text-[color:var(--wk-accent)] shrink-0 stroke-[2]" aria-hidden="true" />
-        ) : alertTone === 'live' ? (
+        ) : tone === 'live' ? (
           <span className="w-2.5 h-2.5 mx-1 rounded-full shrink-0 animate-pulse motion-reduce:animate-none" style={{ background: 'var(--color-data-telemetry)' }} aria-hidden="true" />
         ) : (
-          <Bluetooth className="w-5 h-5 shrink-0 stroke-[2]" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
+          <Icon className="w-5 h-5 shrink-0 stroke-[2]" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
         )}
         <div className="flex-1 min-w-0">
-          {alertTitle && <span className="block wk-subhead">{alertTitle}</span>}
-          <span className="block wk-caption max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>{alertBody}</span>
+          {title && <span className="block wk-subhead">{title}</span>}
+          {body && <span className="block wk-caption max-w-prose" style={{ color: bleError && body === bleError ? 'var(--color-status-danger)' : 'var(--color-text-secondary)' }}>{body}</span>}
         </div>
-        {alertAction && (
-          <button
-            type="button"
-            onClick={handleAlertAction}
-            className="wk-button w-auto shrink-0 px-4 active:scale-[0.98] transition-transform"
-            style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-          >
-            {alertAction}
+        {action && !onDismiss && (
+          <button type="button" onClick={action.onClick} aria-label={action.ariaLabel} className="wk-btn-secondary shrink-0">
+            {action.label}
           </button>
         )}
+        {onDismiss && <HeaderActionButton icon={X} label={onDismiss.label} onClick={onDismiss.onClick} />}
       </div>
-      {nativeFound.length > 0 && (
-        <ul className="space-y-2" aria-label="Scales nearby">
-          {nativeFound.map((scale) => (
-            <li key={scale.id}>
-              <button
-                type="button"
-                onClick={() => handleChooseNativeScale(scale)}
-                className="wk-button px-3 justify-start text-left"
-                style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-              >
-                Pair {scale.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {capturePhase === 'complete' && !canCaptureMetrics && (
-        <p className="wk-caption max-w-prose" style={{ color: 'var(--wk-body)' }}>Add your height, age and sex here and your next weigh-in includes body metrics.</p>
-      )}
-      <p className="wk-caption max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
-        Your scale measures body composition with a small electrical current. Don't use a scale like this if you're pregnant or have a pacemaker or other implant.
-      </p>
-      {bleError && <p className="wk-meta-title" style={{ color: 'var(--color-status-danger)' }}>{bleError}</p>}
-      {offerAllDevices && !scaleBusy && !nativeScanning && !scaleConnected && (
-        <button
-          type="button"
-          onClick={() => (nativeScale ? startNativePairing(true) : handleConnectScale(true, false, true))}
-          className="wk-caption underline min-h-[44px]"
-          style={{ color: 'var(--color-text-secondary)' }}
-        >
-          Can't find your scale? Show all devices
+      {action && onDismiss && (
+        <button type="button" onClick={action.onClick} aria-label={action.ariaLabel} className="wk-btn-secondary self-start">
+          {action.label}
         </button>
       )}
-      {rememberedScale && !scaleBusy && !nativeScanning && (
-        <button
-          type="button"
-          onClick={() => handleForgetDevice('scale')}
-          className="wk-caption underline min-h-[44px]"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          Forget this scale
-        </button>
-      )}
+      {children}
     </div>
   );
+
+  // Quiet text actions (forget a device, show more devices, other body parts): one style everywhere.
+  const textAction = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="wk-caption underline min-h-[44px] self-start"
+      style={{ color: 'var(--color-text-secondary)' }}
+    >
+      {label}
+    </button>
+  );
+
+  const hideDeviceCard = (kind: 'scale' | 'tape') => {
+    triggerHaptic('light');
+    setHiddenNow(kind);
+    onHideDeviceCard?.(kind);
+  };
+  // A hidden card says once where it went, then stays out of the way.
+  const hiddenNote = (kind: 'scale' | 'tape') => (
+    <p className="wk-caption max-w-prose" role="status">
+      Smart {kind} card hidden. Turn it back on in Settings, under Wearable &amp; recovery, or ask the coach to add your smart {kind}.
+    </p>
+  );
+
+  const scaleAlert = statusRow({
+    tone: alertTone,
+    title: alertTitle,
+    body: alertBody,
+    icon: scaleIsPromo ? Scale : Bluetooth,
+    action: alertAction ? { label: alertAction === 'Pair' ? 'Pair scale' : alertAction, onClick: handleAlertAction } : null,
+    onDismiss: scaleIsPromo && onHideDeviceCard ? { label: 'Hide smart scale card', onClick: () => hideDeviceCard('scale') } : null,
+    children: (
+      <>
+        {nativeFound.length > 0 && (
+          <ul className="flex flex-col gap-2" aria-label="Scales nearby">
+            {nativeFound.map((scale) => (
+              <li key={scale.id}>
+                <button type="button" onClick={() => handleChooseNativeScale(scale)} className="wk-btn-secondary w-full justify-start">
+                  Pair {scale.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {capturePhase === 'complete' && !canCaptureMetrics && (
+          <p className="wk-caption max-w-prose" style={{ color: 'var(--wk-body)' }}>Add your height, age and sex here and your next weigh-in includes body metrics.</p>
+        )}
+        <p className="wk-caption max-w-prose">
+          Your scale measures body composition with a small electrical current. Don't use a scale like this if you're pregnant or have a pacemaker or other implant.
+        </p>
+        {bleError && <p className="wk-caption" style={{ color: 'var(--color-status-danger)' }}>{bleError}</p>}
+        {offerAllDevices && !scaleBusy && !nativeScanning && !scaleConnected &&
+          textAction("Can't find your scale? Show all devices", () => (nativeScale ? startNativePairing(true) : handleConnectScale(true, false, true)))}
+        {rememberedScale && !scaleBusy && !nativeScanning && textAction('Forget this scale', () => handleForgetDevice('scale'))}
+      </>
+    ),
+  });
+
+  // The tape: the same row as the scale. Tap a site, wrap the tape, press its button.
+  const tapeConnected = bleDeviceKind === 'tape';
+  const tapeIsPromo = !rememberedTape && !tapeConnected && !liveTapeReading && !bleError && !bleStatus;
+  const tapeRow = hiddenNow === 'tape'
+    ? hiddenNote('tape')
+    : (bluetoothAvailable || Boolean(rememberedTape)) &&
+    !(tapeIsPromo && !showTapeCard) &&
+    statusRow({
+      tone: liveTapeReading ? 'success' : tapeConnected ? 'live' : 'info',
+      icon: tapeIsPromo ? Ruler : Bluetooth,
+      onDismiss: tapeIsPromo && onHideDeviceCard ? { label: 'Hide smart tape card', onClick: () => hideDeviceCard('tape') } : null,
+      title: tapeIsPromo
+        ? 'See where your body is changing'
+        : liveTapeReading
+        ? `${fromCmToDisplay(liveTapeReading.lengthCm)} ${lengthUnit} for ${activeSiteDef.label.toLowerCase()}`
+        : tapeConnected
+        ? `${bleDeviceName ?? 'Smart tape'} connected`
+        : rememberedTape
+        ? rememberedTape.name
+        : 'Renpho smart tape',
+      body:
+        bleError ??
+        bleStatus ??
+        (tapeIsPromo
+          ? 'Tape measurements show where you are adding muscle or losing fat, at your arms, chest, waist or thighs, which the scale can\'t. A Renpho smart tape fills in each one as you measure.'
+          : singleSiteMode
+          ? `Wrap the tape round your ${activeSiteDef.label.toLowerCase()} and press its button.`
+          : 'Tap a body part, wrap the tape round it and press its button. It fills in and moves to the next one.'),
+      action: liveTapeReading
+        ? {
+            label: singleSiteMode ? 'Use' : 'Use & next',
+            ariaLabel: `Use ${fromCmToDisplay(liveTapeReading.lengthCm)} ${lengthUnit} for ${activeSiteDef.label.toLowerCase()}`,
+            onClick: () => applyTapeReadingToSite(liveTapeReading.lengthCm, activeSiteDef.id, true, true),
+          }
+        : tapeConnected
+        ? null
+        : {
+            label: rememberedTape ? 'Connect' : 'Pair tape',
+            ariaLabel: 'Connect RENPHO Smart Tape',
+            onClick: () => handleConnectTape(false, false),
+          },
+      children: rememberedTape && !tapeConnected ? textAction('Forget this tape', () => handleForgetDevice('tape')) : null,
+    });
+
+  const siteRow = (site: (typeof BODY_MEASUREMENT_SITES)[number], index: number) => {
+    const prevCm = latestSiteCmByField[site.id];
+    return (
+      <label
+        key={site.id}
+        className="flex items-center justify-between gap-3 py-2"
+        style={index > 0 ? { borderTop: '1px solid var(--color-border-subtle)' } : undefined}
+      >
+        <span className="min-w-0">
+          <span className="block wk-subhead">{site.label}</span>
+          {!lengthValid(siteValues[site.id], site.minCm, site.maxCm) ? (
+            <span className="block wk-caption" style={{ color: 'var(--color-status-danger)' }}>Check this number</span>
+          ) : prevCm && prevCm > 0 ? (
+            <span className="block wk-caption tabular-nums">Last {fromCmToDisplay(prevCm)} {lengthUnit}</span>
+          ) : null}
+        </span>
+        <span className="shrink-0" style={{ width: 128 }}>
+          {numberBox(
+            site.label,
+            siteValues[site.id],
+            (v) => setSiteValue(site.id, v),
+            lengthUnit,
+            lengthValid(siteValues[site.id], site.minCm, site.maxCm),
+            () => setActiveSite(site.id)
+          )}
+        </span>
+      </label>
+    );
+  };
+
+  const saveDisabled = (!valid && !autoSavedBanner) || capturePhase === 'analysing';
+  const lastWeighIn = !todayLog?.bodyweightKg && currentWeight > 0 ? units.formatPrecise(currentWeight) : null;
 
   return (
     <div
@@ -1077,7 +1216,6 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
       style={{ background: 'var(--color-bg-scrim)' }}
     >
       <div className="wk-card wk-sheet w-full max-w-lg shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
-        {/* Header */}
         <div className="wk-sheet-header">
           <div className="wk-card-header">
             <h3 className="wk-h1 min-w-0">
@@ -1089,7 +1227,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
             </h3>
             <HeaderActionButton
               icon={X}
-              label="Close modal"
+              label="Close"
               onClick={() => {
                 disconnectBle();
                 onClose();
@@ -1097,384 +1235,145 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
             />
           </div>
         </div>
-        <div className="wk-sheet-body">
+        <form onSubmit={handleSubmit} className="wk-sheet-body">
+          {autoSavedBanner && mode === 'measurements' && statusRow({ tone: 'success', title: autoSavedBanner })}
 
-        {/* Auto-Saved Confirmation Banner */}
-        {autoSavedBanner && mode === 'measurements' && (
-          <div
-            role="status"
-            className="rounded-xl p-3 flex items-center gap-3"
-            style={{
-              background: 'var(--color-status-positive-soft)',
-              border: '1px solid var(--color-border-accent)',
-            }}
-          >
-            <Check className="w-5 h-5 text-[color:var(--wk-accent)] shrink-0 stroke-[2]" />
-            <span className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>{autoSavedBanner}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'weight' ? (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {field("Today's weight", weightInput, setWeightInput, units.unit, 'Morning, before eating', weightValid)}
-                {field('Body fat', bodyFat, setBodyFat, '%', 'Optional', bfValid)}
-              </div>
-              {weightKg > 0 && weightValid && (
+              <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-2 gap-3">
+                  {field('Weight', weightInput, setWeightInput, units.unit, undefined, weightValid, undefined, lastWeighIn ? units.toDisplayPrecise(currentWeight).toString() : undefined)}
+                  {field('Body fat (optional)', bodyFat, setBodyFat, '%', undefined, bfValid)}
+                </div>
                 <p className="wk-caption tabular-nums">
-                  New 7-day average: <strong style={{ color: 'var(--color-text-primary)' }}>{units.formatPrecise(previewEmaKg)}</strong>
+                  {weightKg > 0 && weightValid ? (
+                    <>
+                      New 7-day average: <strong style={{ color: 'var(--color-text-primary)' }}>{units.formatPrecise(previewEmaKg)}</strong>
+                    </>
+                  ) : (
+                    <>Morning, before eating.{lastWeighIn ? ` Last weigh-in ${lastWeighIn}.` : ''}</>
+                  )}
                 </p>
-              )}
-              {!heightCm &&
-                (useFeetInches ? (
-                  <div className="block">
-                    <span className="wk-meta-title">Height (ft / in)</span>
-                    <span className="block wk-caption mt-1">Asked once, for waist-to-height and body metrics</span>
-                    <div className="grid grid-cols-2 gap-3 mt-2">
-                      <div className="relative">
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={3}
-                          max={8}
-                          placeholder="5"
-                          aria-label="Height in feet"
-                          value={heightFeet}
-                          onChange={(e) => setHeightFeet(e.target.value)}
-                          className="wk-field w-full pr-9"
-                        />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 wk-caption" style={{ color: 'var(--wk-muted)' }}>
-                          ft
-                        </span>
-                      </div>
-                      <div className="relative">
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={11}
-                          placeholder="10"
-                          aria-label="Height in inches"
-                          value={heightInches}
-                          onChange={(e) => setHeightInches(e.target.value)}
-                          className="wk-field w-full pr-9"
-                        />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 wk-caption" style={{ color: 'var(--wk-muted)' }}>
-                          in
-                        </span>
+              </div>
+
+              {(!heightCm || !athleteAge || !athleteGender) && (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="mb-3">
+                    <span className="block wk-subhead">About you (optional)</span>
+                    <span className="block wk-caption">Asked once, for body metrics</span>
+                  </legend>
+                  {(!heightCm || !athleteAge) && (
+                    <div className="grid grid-cols-2 gap-3">
+                      {!heightCm &&
+                        (useFeetInches ? (
+                          <div role="group" aria-label="Height" className="flex flex-col gap-2 min-w-0">
+                            <span className="wk-meta-title">Height</span>
+                            <div className="grid grid-cols-2 gap-2">
+                              {numberBox('Height feet', heightFeet, setHeightFeet, 'ft', true, undefined, '5', 'numeric')}
+                              {numberBox('Height inches', heightInches, setHeightInches, 'in', true, undefined, '10', 'numeric')}
+                            </div>
+                          </div>
+                        ) : (
+                          field('Height', height, setHeight, 'cm', undefined, !height || typedHeightCm !== undefined)
+                        ))}
+                      {!athleteAge && field('Age', ageInput, setAgeInput, 'yrs', undefined, !ageInput || typedAge !== undefined)}
+                    </div>
+                  )}
+                  {!athleteGender && (
+                    <div role="group" aria-label="Sex" className="flex flex-col gap-2">
+                      <span className="wk-meta-title">Sex</span>
+                      <div className="wk-segments grid grid-cols-2">
+                        {(['male', 'female'] as const).map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            aria-pressed={sexInput === option}
+                            onClick={() => setSexInput(option)}
+                            className={`wk-segment text-center ${sexInput === option ? 'is-active' : ''}`}
+                          >
+                            {option === 'male' ? 'Male' : 'Female'}
+                          </button>
+                        ))}
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  field('Height', height, setHeight, 'cm', 'Asked once, for waist-to-height and body metrics', !height || typedHeightCm !== undefined)
-                ))}
-              {!athleteAge && field('Age', ageInput, setAgeInput, 'yrs', 'Asked once, for body metrics', !ageInput || typedAge !== undefined)}
-              {!athleteGender && (
-                <div role="group" aria-label="Sex, asked once for body metrics">
-                  <span className="wk-meta-title">Sex</span>
-                  <span className="block wk-caption mt-1">Asked once, for body metrics</span>
-                  <div className="wk-segments grid grid-cols-2 mt-2">
-                    {(['male', 'female'] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        aria-pressed={sexInput === option}
-                        onClick={() => setSexInput(option)}
-                        className={`wk-segment text-center ${sexInput === option ? 'is-active' : ''}`}
-                      >
-                        {option === 'male' ? 'Male' : 'Female'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                  )}
+                </fieldset>
               )}
 
-              {bluetoothAvailable && !(rememberedScale && scaleReachable === null) && scaleAlert}
-
+              {hiddenNow === 'scale'
+                ? hiddenNote('scale')
+                : bluetoothAvailable && !(rememberedScale && scaleReachable === null) && !(scaleIsPromo && !showScaleCard) && scaleAlert}
             </>
           ) : singleSiteMode ? (
             <>
-              {/* SINGLE-SITE MEASUREMENTS MODE (focused purely on the chosen body part) */}
               {(() => {
                 const prevCm = latestSiteCmByField[activeSiteDef.id];
-                const lastPart =
-                  prevCm && prevCm > 0 ? ` · Last: ${fromCmToDisplay(prevCm)} ${lengthUnit}` : '';
-                return field(
-                  activeSiteDef.label,
-                  siteValues[activeSiteDef.id],
-                  (v) => setSiteValue(activeSiteDef.id, v),
-                  lengthUnit,
-                  `${activeSiteDef.hint}${lastPart}`,
-                  lengthValid(siteValues[activeSiteDef.id], activeSiteDef.minCm, activeSiteDef.maxCm)
-                );
-              })()}
-
-              {(bluetoothAvailable || Boolean(rememberedTape)) && (
-                <div
-                  className="rounded-xl p-3 flex flex-wrap items-center justify-between gap-2"
-                  style={{ background: 'var(--wk-raised)', border: '1px solid var(--color-border-subtle)' }}
-                >
-                  <div className="min-w-0 flex items-center gap-2">
-                    <Bluetooth className="w-4 h-4 stroke-[2] shrink-0" style={{ color: 'var(--color-data-telemetry)' }} />
-                    <div className="min-w-0">
-                      <span className="block wk-subhead truncate">
-                        {liveTapeReading
-                          ? `${fromCmToDisplay(liveTapeReading.lengthCm)} ${lengthUnit} ready`
-                          : bleDeviceKind === 'tape'
-                          ? `${bleDeviceName ?? 'Smart tape'} connected`
-                          : rememberedTape
-                          ? `${rememberedTape.name} ready`
-                          : 'RENPHO Smart Tape'}
-                      </span>
-                      {(bleStatus || bleError) && (
-                        <span
-                          className="block wk-caption truncate"
-                          style={{ color: bleError ? 'var(--color-status-danger)' : 'var(--color-text-secondary)' }}
-                        >
-                          {bleError ?? bleStatus}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {liveTapeReading ? (
-                      <button
-                        type="button"
-                        onClick={() => applyTapeReadingToSite(liveTapeReading.lengthCm, activeSiteDef.id, true, true)}
-                        className="wk-btn-secondary min-h-[44px]"
-                        style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-                      >
-                        Apply {fromCmToDisplay(liveTapeReading.lengthCm)} {lengthUnit}
-                      </button>
+                const ok = lengthValid(siteValues[activeSiteDef.id], activeSiteDef.minCm, activeSiteDef.maxCm);
+                // The sheet's title already names the body part, so the box needs no label of its own.
+                return (
+                  <div className="flex flex-col gap-2">
+                    {numberBox(activeSiteDef.label, siteValues[activeSiteDef.id], (v) => setSiteValue(activeSiteDef.id, v), lengthUnit, ok)}
+                    {!ok ? (
+                      <span className="wk-caption" style={{ color: 'var(--color-status-danger)' }}>Check this number</span>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleConnectTape(false, false)}
-                        aria-label="Connect RENPHO Smart Tape"
-                        className="wk-btn-secondary min-h-[44px]"
-                      >
-                        {bleDeviceKind === 'tape' ? 'Listening' : rememberedTape ? 'Reconnect' : 'Pair tape'}
-                      </button>
+                      <span className="wk-caption tabular-nums">
+                        {activeSiteDef.hint}.{prevCm && prevCm > 0 ? ` Last ${fromCmToDisplay(prevCm)} ${lengthUnit}.` : ''}
+                      </span>
                     )}
                   </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowAllSites(true)}
-                className="wk-caption underline min-h-[44px] inline-flex items-center"
-                style={{ color: 'var(--color-text-secondary)' }}
-              >
-                Measure other body parts
-              </button>
+                );
+              })()}
+              {tapeRow}
+              {textAction('Measure other body parts', () => setShowAllSites(true))}
             </>
           ) : (
             <>
-              {/* GENERAL MEASUREMENTS MODE: manual-first with primary torso sites cleanly laid out */}
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  {BODY_MEASUREMENT_SITES.filter((s) => s.primary).map((site) => {
-                    const prevCm = latestSiteCmByField[site.id];
-                    const prevHint =
-                      prevCm && prevCm > 0 ? `Last: ${fromCmToDisplay(prevCm)} ${lengthUnit}` : undefined;
-                    return (
-                      <div key={site.id}>
-                        {field(
-                          site.label,
-                          siteValues[site.id],
-                          (v) => setSiteValue(site.id, v),
-                          lengthUnit,
-                          prevHint,
-                          lengthValid(siteValues[site.id], site.minCm, site.maxCm),
-                          () => setActiveSite(site.id)
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
+              <div className="flex flex-col">
+                {BODY_MEASUREMENT_SITES.filter((s) => s.primary).map(siteRow)}
                 <button
                   type="button"
                   onClick={() => setShowLimbSites((prev) => !prev)}
                   aria-expanded={showLimbSites}
-                  className="w-full flex items-center justify-between wk-meta-title min-h-[44px]"
+                  className="w-full flex items-center justify-between gap-3 wk-subhead min-h-[44px] py-2"
+                  style={{ borderTop: '1px solid var(--color-border-subtle)', color: 'var(--color-text-secondary)' }}
                 >
                   <span>{showLimbSites ? 'Hide arms & legs' : 'Add arms & legs (6 sites)'}</span>
-                  {showLimbSites ? <ChevronUp className="w-4 h-4 stroke-[2]" /> : <ChevronDown className="w-4 h-4 stroke-[2]" />}
+                  {showLimbSites ? <ChevronUp className="wk-chevron stroke-[2]" /> : <ChevronDown className="wk-chevron stroke-[2]" />}
                 </button>
-
                 {showLimbSites && (
-                  <div className="grid grid-cols-2 gap-3">
-                    {BODY_MEASUREMENT_SITES.filter((s) => !s.primary).map((site) => {
-                      const prevCm = latestSiteCmByField[site.id];
-                      const prevHint =
-                        prevCm && prevCm > 0 ? `Last: ${fromCmToDisplay(prevCm)} ${lengthUnit}` : undefined;
-                      return (
-                        <div key={site.id}>
-                          {field(
-                            site.label,
-                            siteValues[site.id],
-                            (v) => setSiteValue(site.id, v),
-                            lengthUnit,
-                            prevHint,
-                            lengthValid(siteValues[site.id], site.minCm, site.maxCm),
-                            () => setActiveSite(site.id)
-                          )}
-                        </div>
-                      );
-                    })}
+                  <div style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+                    {BODY_MEASUREMENT_SITES.filter((s) => !s.primary).map(siteRow)}
                   </div>
                 )}
               </div>
-
-              {(bluetoothAvailable || Boolean(rememberedTape)) && (
-                <div
-                  className="rounded-xl p-3 space-y-2"
-                  style={{ background: 'var(--wk-raised)', border: '1px solid var(--color-border-subtle)' }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Bluetooth className="w-4 h-4 stroke-[2] shrink-0" style={{ color: 'var(--color-data-telemetry)' }} />
-                      <div className="min-w-0">
-                        <span className="block wk-subhead truncate">
-                          {bleDeviceKind === 'tape'
-                            ? `${bleDeviceName ?? 'Smart tape'} · ${activeSiteDef.label}`
-                            : rememberedTape
-                            ? `${rememberedTape.name} · Target: ${activeSiteDef.label}`
-                            : 'RENPHO Smart Tape'}
-                        </span>
-                        <span className="block wk-caption" style={{ color: bleError ? 'var(--color-status-danger)' : 'var(--color-text-secondary)' }}>
-                          {bleError ?? bleStatus ?? 'Tap a field above, then pull the tape to fill it.'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleConnectTape(false, false)}
-                        aria-label="Connect RENPHO Smart Tape"
-                        className="wk-btn-secondary min-h-[44px]"
-                      >
-                        <Ruler className="w-4 h-4 stroke-[2]" />
-                        <span>{bleDeviceKind === 'tape' ? 'Listening' : rememberedTape ? 'Connect' : 'Pair tape'}</span>
-                      </button>
-                      {rememberedTape && (
-                        <button
-                          type="button"
-                          onClick={() => handleForgetDevice('tape')}
-                          className="wk-caption underline min-h-[44px] px-1"
-                        >
-                          Forget
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {liveTapeReading && (
-                    <div
-                      className="rounded-lg p-3 flex items-center justify-between gap-2 border"
-                      style={{ background: 'var(--color-bg-canvas)', borderColor: 'var(--color-border-subtle)' }}
-                    >
-                      <div>
-                        <span className="wk-caption block">
-                          {liveTapeReading.stabilized ? 'Locked & auto-saved' : `Live → ${activeSiteDef.label}`}
-                        </span>
-                        <span className="wk-subhead tabular-nums">
-                          {fromCmToDisplay(liveTapeReading.lengthCm)} {lengthUnit}
-                        </span>
-                      </div>
-                      <button
-                        key="save"
-                        type="button"
-                        onClick={() => applyTapeReadingToSite(liveTapeReading.lengthCm, activeSite, true, true)}
-                        className="wk-btn-secondary wk-meta-title px-3 min-h-[44px]"
-                        style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-                      >
-                        Save to {activeSiteDef.shortLabel} &amp; next &rarr;
-                      </button>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setShowTapeHelp((v) => !v)}
-                    className="wk-caption underline min-h-[44px] inline-flex items-center"
-                    style={{ color: 'var(--color-text-muted)' }}
-                  >
-                    {showTapeHelp ? 'Hide tape steps' : 'How smart tape works'}
-                  </button>
-
-                  {showTapeHelp && (
-                    <div
-                      className="wk-raised space-y-2 border"
-                      style={{ background: 'var(--color-bg-canvas)', borderColor: 'var(--color-border-subtle)' }}
-                    >
-                      <span className="wk-meta-title block" style={{ color: 'var(--color-text-primary)' }}>
-                        How tape measurements are pulled into the app:
-                      </span>
-                      <ol className="wk-caption space-y-2 list-decimal list-inside max-w-prose" style={{ color: 'var(--wk-body)' }}>
-                        <li>Focus the body site box you want to measure (currently {activeSiteDef.label}).</li>
-                        <li>Wrap the RENPHO tape around that site to stream the live measurement.</li>
-                        <li>Press confirm on the tape (or tap Save) to record it and advance to the next site.</li>
-                      </ol>
-                    </div>
-                  )}
-                </div>
-              )}
+              {tapeRow}
             </>
           )}
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                disconnectBle();
-                onClose();
-              }}
-              className="wk-btn-secondary w-full"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={(!valid && !autoSavedBanner) || capturePhase === 'analysing'}
-              aria-label={
-                mode === 'weight'
-                  ? 'Save weight'
-                  : singleSiteMode
-                  ? `Save ${activeSiteDef.label.toLowerCase()}`
-                  : 'Save measurements'
-              }
-              className="wk-button gap-2 whitespace-nowrap active:scale-[0.98] transition-transform"
-              style={{
-                background:
-                  (!valid && !autoSavedBanner) || capturePhase === 'analysing'
-                    ? 'var(--color-action-disabled-bg)'
-                    : 'var(--color-action-primary-bg)',
-                color:
-                  (!valid && !autoSavedBanner) || capturePhase === 'analysing'
-                    ? 'var(--color-action-disabled-fg)'
-                    : 'var(--color-action-primary-fg)',
-              }}
-            >
-              <Check className="w-4 h-4 stroke-[2]" />
-              <span>
-                {capturePhase === 'analysing'
-                  ? 'Measuring…'
-                  : autoSavedBanner && (mode === 'measurements' || capturedForm === formSnapshot)
-                  ? 'Done'
-                  : mode === 'weight'
-                  ? 'Save weight'
-                  : singleSiteMode
-                  ? `Save ${activeSiteDef.label.toLowerCase()}`
-                  : 'Save'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={saveDisabled}
+            aria-label={
+              mode === 'weight'
+                ? 'Save weight'
+                : singleSiteMode
+                ? `Save ${activeSiteDef.label.toLowerCase()}`
+                : 'Save measurements'
+            }
+            className="wk-button active:scale-[0.98] transition-transform"
+            style={saveDisabled ? undefined : { background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+          >
+            {capturePhase === 'analysing'
+              ? 'Measuring…'
+              : autoSavedBanner && (mode === 'measurements' || capturedForm === formSnapshot)
+              ? 'Done'
+              : mode === 'weight'
+              ? 'Save weight'
+              : singleSiteMode
+              ? `Save ${activeSiteDef.label.toLowerCase()}`
+              : 'Save measurements'}
+          </button>
         </form>
-        </div>
       </div>
     </div>
   );

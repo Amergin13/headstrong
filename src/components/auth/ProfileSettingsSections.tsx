@@ -814,6 +814,40 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                 Manage wearables &amp; sync recovery
               </button>
             )}
+
+            {([
+              { key: 'showScaleCard', title: 'Smart scale', where: 'Log weight', what: 'weight, body fat and lean mass' },
+              { key: 'showTapeCard', title: 'Smart tape', where: 'Log measurements', what: 'body measurements' },
+            ] as const).map((device) => {
+              const shown = profile.workoutDisplay?.[device.key] !== false;
+              return (
+                <div key={device.key} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="wk-meta-title block">{device.title}</span>
+                    <span className="wk-caption block">
+                      {shown
+                        ? `Pair a Renpho ${device.title.toLowerCase().replace('smart ', '')} from ${device.where} to save your ${device.what} automatically.`
+                        : `Hidden from ${device.where}. Turn on to pair a Renpho ${device.title.toLowerCase().replace('smart ', '')}.`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={shown}
+                    aria-label={`${device.title} card on ${device.where}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onUpdateProfile({
+                        workoutDisplay: { ...(profile.workoutDisplay ?? {}), [device.key]: !shown },
+                      });
+                    }}
+                    className="wk-btn-secondary min-h-[44px] shrink-0"
+                  >
+                    {shown ? 'On' : 'Off'}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

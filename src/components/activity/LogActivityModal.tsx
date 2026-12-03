@@ -48,8 +48,8 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
         <div className="wk-sheet-body">
           <p className="wk-body">{MIN_ACTIVE_MINUTES} minutes or more counts as an active day.</p>
 
-        <fieldset className="mt-5">
-          <legend className="wk-label mb-2">
+        <fieldset>
+          <legend className="wk-meta-title mb-2">
             What did you do?
           </legend>
           <div className="flex flex-wrap gap-2">
@@ -71,8 +71,8 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
           </div>
         </fieldset>
 
-        <fieldset className="mt-5">
-          <legend className="wk-label mb-2">
+        <fieldset>
+          <legend className="wk-meta-title mb-2">
             How long?
           </legend>
           <div className="flex flex-wrap items-center gap-2">
@@ -126,7 +126,7 @@ export const LogActivityModal: React.FC<LogActivityModalProps> = ({ onLog, onClo
             onLog(type, effectiveMinutes);
             onClose();
           }}
-          className="wk-button mt-5"
+          className="wk-button active:scale-[0.98] transition-transform"
           style={{
             background: valid ? 'var(--color-action-primary-bg)' : 'var(--color-action-disabled-bg)',
             color: valid ? 'var(--color-action-primary-fg)' : 'var(--color-action-disabled-fg)',
