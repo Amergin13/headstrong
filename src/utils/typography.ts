@@ -77,3 +77,27 @@ export function formatSentenceCase(text: string): string {
 export function listAnd(items: string[]): string {
   return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
+
+/**
+ * Exercise and workout names inside a sentence, as people write them: "Swapped incline dumbbell press
+ * for flat dumbbell press." A name that starts a sentence or line keeps its capital; acronyms
+ * ("RDL"), single letters ("Full body A") and proper nouns ("Romanian") are kept.
+ */
+export function sentenceCaseNamesInProse(text: string, names: string[]): string {
+  if (!text) return text;
+  const unique = [...new Set(names.filter((n) => n && /\s/.test(n.trim()) && /^[A-Z]/.test(n)))].sort((a, b) => b.length - a.length);
+  let out = text;
+  for (const name of unique) {
+    if (!out.includes(name)) continue;
+    const cased = formatSentenceCase(name);
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`(^|[\\s\\S])(\\*\\*)?${escaped}`, 'g'), (match, before: string, bold = '', offset: number) => {
+      const preceding = out.slice(0, offset + before.length).replace(/\*+$/, '');
+      const startsSentence = preceding.trim() === '' || /(?:[.!?:]\s*|\n\s*|•\s*|^\s*)$/.test(preceding) || /\n[-•]\s*$/.test(preceding);
+      const first = cased.charAt(0);
+      const keepCapital = startsSentence || PRESERVED_PROPER_WORDS.has(cased.split(/\s/)[0]) || /^[A-Z0-9]{2,}\b/.test(cased);
+      return `${before}${bold}${keepCapital ? first.toUpperCase() : first.toLowerCase()}${cased.slice(1)}`;
+    });
+  }
+  return out;
+}

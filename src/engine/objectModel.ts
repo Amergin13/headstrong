@@ -519,6 +519,9 @@ export function messageAllowsActions(message: string): boolean {
       lower
     );
   if (adviceOrExplanation) return false;
+  // A bare "yes", "ok" or "thanks" names no action. A yes to the coach's own offer is carried out by the
+  // app before this point; with nothing on offer, it must never let the model repeat the last change.
+  if (/^(?:yes|yeah|yep|yup|ya|sure|ok|okay|alright|fine|cool|great|nice|perfect|no|nope|nah|thanks|thank you|cheers|got it)(?:[\s,!.]+(?:please|thanks|thank you|mate))?[\s!.]*$/.test(lower)) return false;
   const politeRequest = /^(?:can|could|would|will)\s+you\b|\bplease\b/.test(lower);
   if (politeRequest) return true;
   return !/\?\s*$/.test(lower);

@@ -581,7 +581,7 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
       envText84.includes('All-time bests:') &&
       envText84.includes('Romanian Deadlift (RDL) 110 kg×5') &&
       sysPrompt84.includes('Documented personal bests:') &&
-      coachReply84.message.text.includes('Romanian Deadlift (RDL)') &&
+      /romanian deadlift \(rdl\)/i.test(coachReply84.message.text) &&
       coachReply84.message.text.includes('110 kg'),
     'Imported TrainHeroic history maps directly into AthleteKnowledgeGraph, ContextEnvelope, AI Coach system prompt, and personal-bests Q&A'
   );

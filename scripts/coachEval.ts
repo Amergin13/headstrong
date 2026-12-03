@@ -4,21 +4,24 @@
  * tracked across model versions and releases.
  *
  *   COACH_EVAL_BASE_URL=https://<your deployment> npm run eval:coach      # real Gemini via /api/coach/generate
- *   npm run eval:coach -- --stub                                          # same scenarios, stubbed model
+ *   COACH_EVAL_STUB=1 npm run eval:coach                                  # same scenarios, stubbed model
  *   COACH_EVAL_MODEL=gemini-3.1-flash-lite ...                            # ask for another Flash-Lite model
  *
  * Sends only the scripted demo conversations (no athlete data). Each run makes roughly one model
- * call per cloud scenario turn.
+ * call per cloud scenario turn. Besides pass/fail, every non-safety reply is graded on the helpfulness
+ * rubric (`helpfulnessOf`: answers, leads with the answer, clean voice, brief, fitting next steps),
+ * overall and for the model's own replies alone.
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { SCENARIOS, runScenario, scorecard, stubFetch, ScenarioTurn } from '../src/engine/__tests__/conversations.suite';
+import { HELPFULNESS_CHECKS, SCENARIOS, helpfulnessScore, runScenario, scorecard, stubFetch, ScenarioTurn } from '../src/engine/__tests__/conversations.suite';
 
 async function main() {
-  const stub = process.argv.includes('--stub');
+  // npm puts arguments after the script's last command, so the stub is also chosen by COACH_EVAL_STUB=1.
+  const stub = process.argv.includes('--stub') || process.env.COACH_EVAL_STUB === '1';
   const base = (process.env.COACH_EVAL_BASE_URL || '').replace(/\/$/, '');
   if (!stub && !base) {
-    console.error('Set COACH_EVAL_BASE_URL to a deployment (or pass --stub).');
+    console.error('Set COACH_EVAL_BASE_URL to a deployment (or COACH_EVAL_STUB=1).');
     process.exit(2);
   }
   let model = stub ? 'stub' : 'unknown';
@@ -74,6 +77,11 @@ async function main() {
   const results = [];
   for (const s of SCENARIOS) results.push(await runScenario(s, stub ? stubFetch(s.mode) : realFetch(s.mode)));
   const card = scorecard(results);
+  // Helpfulness: every non-safety reply graded on the same rubric, and the model's own replies alone.
+  const helpfulness = helpfulnessScore(results);
+  const modelHelpfulness = helpfulnessScore(
+    results.map((r) => ({ ...r, helpfulness: r.helpfulness.filter((t) => t.source === 'cloud' || t.source === 'on_device') }))
+  );
   const record = {
     at: new Date().toISOString(),
     model,
@@ -87,6 +95,8 @@ async function main() {
     ...(tokens.reported ? { tokens } : {}),
     answeredBy: results.flatMap((r) => r.sources).reduce<Record<string, number>>((acc, src) => ({ ...acc, [src]: (acc[src] ?? 0) + 1 }), {}),
     scorecard: card,
+    helpfulness,
+    modelHelpfulness,
     failures: results.filter((r) => !r.passed).map((r) => ({ id: r.id, failures: r.failures })),
   };
   const out = process.env.COACH_EVAL_OUT || path.join(process.cwd(), 'docs/quality/coach-eval-history.jsonl');
@@ -100,6 +110,9 @@ async function main() {
     console.log(`Tokens over ${tokens.reported} replies: input ${tokens.input} (cached ${tokens.cached}), output ${tokens.output}, thinking ${tokens.thinking}`);
   }
   console.log(`Coach eval (${model}): ${Object.entries(card).map(([k, v]) => `${k} ${v.passed}/${v.total}`).join(' | ')}`);
+  const byCheck = (h: typeof helpfulness) => HELPFULNESS_CHECKS.map((c) => `${c} ${h.byCheck[c]}%`).join(' | ');
+  console.log(`Helpfulness: ${helpfulness.score}% over ${helpfulness.turns} replies (${byCheck(helpfulness)})`);
+  console.log(`Model replies alone: ${modelHelpfulness.score}% over ${modelHelpfulness.turns} (${byCheck(modelHelpfulness)})`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.appendFileSync(out, `${JSON.stringify(record)}\n`);
   console.log(`Appended to ${out}`);

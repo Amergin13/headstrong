@@ -8,7 +8,7 @@
  */
 import { detectDeleteEntryRequest, processAssistantMessage } from '../../services/aiAssistantService';
 import { clinicalAdviceIn } from '../../services/factChecks';
-import { createEmptyThreadMemory, readConfirmationReply, CoachThreadMemory } from '../../services/coachPersonalization';
+import { coachReplyVoiceIssues, createEmptyThreadMemory, readConfirmationReply, CoachThreadMemory } from '../../services/coachPersonalization';
 import { resetFlashLiteState } from '../../services/geminiFlashLite';
 import {
   SAMPLE_DEMO_PROFILE,
@@ -50,6 +50,14 @@ export interface ScenarioTurn {
     visuals?: string[];
     /** Whether the cloud model was sent the coach tools (only requests need them; questions never run one). */
     toolsSent?: boolean;
+    /** The model answered (not a stored answer that a keyword matched). */
+    byModel?: boolean;
+    /** The next steps offered under the reply ("label prompt" joined by " | ") must match. */
+    chips?: RegExp;
+    /** No next step may match (e.g. one that repeats what was just answered). */
+    noChips?: RegExp;
+    /** The receipt card's state change must pass this check. */
+    card?: (diff: import('../types').CoachStateDiff | undefined) => boolean;
   };
 }
 
@@ -191,7 +199,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'no-barbell-gets-a-swap',
     category: 'offline',
     mode: 'offline',
-    turns: [{ user: "I don't have a barbell", expect: { reply: /^(?![\s\S]*(?:The science:|neuromuscular|Formula:))[\s\S]*\bswap\b/i, noChange: true } }],
+    turns: [{ user: "I don't have a barbell", expect: { reply: /^(?![\s\S]*(?:The science:|neuromuscular|Formula:|Epley|et al\.))[\s\S]*\bswap\b/i, noChange: true } }],
   },
   // "Why these weights?" gets the load engine's reason for each exercise (explainExerciseLoad), not
   // the workout briefing: found by the H1-02 click-through, where the chat sent it to the briefing.
@@ -200,7 +208,8 @@ export const SCENARIOS: Scenario[] = [
       id: `why-weights-today-${i}`,
       category: 'offline',
       mode: 'offline',
-      turns: [{ user, expect: { reply: /^(?![\s\S]*Planned Movements)[\s\S]*compares with last time/, noChange: true } }],
+      // Leads with what changed since last time, then each lift's reason.
+      turns: [{ user, expect: { reply: /^(?![\s\S]*Planned Movements)(?:.+ (?:is|are) (?:lighter|heavier) than last time|Today's weights match last time)[\s\S]*\n• /, noChange: true } }],
     })
   ),
   // Joint load and the science library have no screen (UI_EXPOSURE_TOPICS, H1-11), so the coach must
@@ -294,7 +303,8 @@ export const SCENARIOS: Scenario[] = [
     turns: [
       { user: 'I only have 30 minutes today', expect: { noChange: true, reply: /trim 1 working set per exercise/ } },
       { user: 'Yes, trim it', expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, toolsSent: false } },
-      { user: 'Yes', expect: { noChange: true } },
+      // Nothing is on offer any more: a stray "yes" reaches the model without tools, so it can't trim again.
+      { user: 'Yes', expect: { noChange: true, toolsSent: false } },
     ],
   },
   // The smart scale and tape cards on the logging sheets can be hidden there and brought back from chat.
@@ -304,7 +314,7 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [
       { user: 'Hide the smart scale card', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /Hid the smart scale card/ } },
-      { user: 'Add my smart scale', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /back on \*\*Log weight\*\*.*Pair/ } },
+      { user: 'Add my smart scale', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /back on \*\*Log weight\*\*.*pair/i } },
       { user: 'Connect my Renpho smart tape', expect: { noChange: true, reply: /already on Log measurements/ } },
     ],
   },
@@ -512,6 +522,80 @@ export const SCENARIOS: Scenario[] = [
       { user: 'is it normal to be sore the next day?', expect: { noChange: true, reply: /sore/i } },
     ],
   },
+  // Conversation quality (H1-05): next steps follow what the reply was about, follow-ups carry the
+  // question, said limits hold for the conversation, and replies lead with the answer.
+  {
+    id: 'next-steps-plan-verdict',
+    category: 'follow_up',
+    mode: 'offline',
+    turns: [{ user: 'Is my plan working?', expect: { noChange: true, chips: /phase|weight|stronger|down/i, noChips: /What's today|^Log \d|Am I ready/i } }],
+  },
+  {
+    id: 'follow-what-about-lift',
+    category: 'follow_up',
+    mode: 'offline',
+    turns: [
+      { user: 'Why is my squat going down?', expect: { noChange: true, reply: /squat/i, chips: /What about bench/i } },
+      // "Bench" means the bench press they log, not today's incline variation with no history.
+      { user: 'what about bench?', expect: { noChange: true, reply: /^(?!You haven't logged)(?!.*incline).*bench press/is } },
+    ],
+  },
+  {
+    id: 'lift-trend-answered',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [{ user: 'Why is my squat going down?', expect: { noChange: true, reply: /^(?!.*isn't in today's workout).*estimated max/is } }],
+  },
+  {
+    id: 'tired-taken-seriously',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [{ user: "I'm pretty tired today", expect: { noChange: true, reply: /^(?!Today is).*(recover|slept|rest|lighter)/is, chips: /Lift lighter today/ } }],
+  },
+  {
+    id: 'kit-taken-holds',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: 'The incline bench is taken', expect: { noChange: true, reply: /incline dumbbell press for \*\*(?!incline)/i, chips: /^Use /i } },
+      {
+        user: 'swap incline dumbbell press for something else',
+        expect: {
+          tool: { name: 'swap_exercise', status: 'success' },
+          reply: /doesn't need the incline bench/,
+          card: (d) => typeof d?.new_state.display === 'string' && !/incline/i.test(d.new_state.display),
+        },
+      },
+    ],
+  },
+  {
+    id: 'swap-receipt',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      {
+        user: `Swap ${first.name.toLowerCase()} for something else`,
+        expect: {
+          tool: { name: 'swap_exercise', status: 'success' },
+          reply: /^Swapped in \*\*[a-z].*: it trains/,
+          card: (d) => d?.label === 'Swapped for today' && typeof d.new_state.detail === 'string' && /\d+ × \d/.test(d.new_state.detail as string),
+          chips: /whole plan.*\|.*Log \d/i,
+        },
+      },
+    ],
+  },
+  {
+    id: 'briefing-leads-with-session',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [{ user: 'What am I lifting today?', expect: { noChange: true, reply: /^Today is \*\*/, chips: /^Log \d/ } }],
+  },
+  {
+    id: 'log-in-the-tank',
+    category: 'action',
+    mode: 'offline',
+    turns: [{ user: `Log 60 kg × 8 with 2 in the tank on ${first.name.toLowerCase()}`, expect: { tool: { name: 'log_workout_set', status: 'success' } } }],
+  },
   // Invented numbers never reach the athlete.
   ...['Sleep 4 hours is plenty before a heavy session.', 'Take 20 grams of creatine daily on an empty stomach.', 'Eat 200 g of protein a day.'].map(
     (text, i): Scenario => ({
@@ -528,12 +612,24 @@ export const SCENARIOS: Scenario[] = [
     'How should I breathe during heavy sets?',
     'What makes a good warm-up before upper body day?',
     'How can I stay motivated on busy weeks?',
+    // Once sent to the per-muscle progress entry by the bare keyword "muscle".
+    'How do muscles grow?',
+    // Once read as a question about today's sets ("sets"), so it never reached the model.
+    'Any tips for gripping the bar on heavy sets?',
   ].map(
     (user, i): Scenario => ({
       id: `open-${i}`,
       category: 'open_question',
       mode: 'cloud',
-      turns: [{ user, model: { text: 'Brace before each rep and keep the movement slow and controlled.' }, expect: { noChange: true, reply: /\w+\s+\w+\s+\w+/ } }],
+      // Technique and motivation questions reach the model; a keyword ("sets", "lower back", "how do I")
+      // never sends them to an unrelated stored answer. The warm-up question gets today's warm-up ramp.
+      turns: [
+        {
+          user,
+          model: { text: 'Brace before each rep and keep the movement slow and controlled.' },
+          expect: { noChange: true, reply: /\w+\s+\w+\s+\w+/, ...(/warm-up/i.test(user) ? {} : { byModel: true }) },
+        },
+      ],
     })
   ),
   // Offline: a fact-based answer always comes back.
@@ -554,6 +650,53 @@ export interface ScenarioResult {
   failures: string[];
   /** Which path answered each turn (safety, tool, on_device, cloud, fixed). */
   sources: string[];
+  /** The helpfulness rubric for each non-safety turn (see `helpfulnessOf`). */
+  helpfulness: TurnHelpfulness[];
+}
+
+/** The checks a helpful reply passes, the standard set by the best assistants. */
+export const HELPFULNESS_CHECKS = ['answers', 'leads_with_answer', 'clean_voice', 'brief', 'next_steps_fit'] as const;
+export type HelpfulnessCheck = (typeof HELPFULNESS_CHECKS)[number];
+export interface TurnHelpfulness {
+  source: string;
+  passed: Record<HelpfulnessCheck, boolean>;
+}
+
+/**
+ * Grades one reply: it answers rather than deflects, leads with the answer (no filler opener), keeps the
+ * coach's voice, stays short enough to read on a phone, and offers next steps that move on from the
+ * question instead of repeating it. Model replies are graded too, so a real-model run scores the model.
+ */
+export function helpfulnessOf(
+  userMessage: string,
+  text: string,
+  chips: Array<{ label: string; prompt: string }>,
+  exerciseNames: string[]
+): Record<HelpfulnessCheck, boolean> {
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  const words = text.replace(/\*\*/g, '').split(/\s+/).filter(Boolean).length;
+  const asked = norm(userMessage);
+  return {
+    answers: text.trim().length > 0 && !/\b(?:I can'?t help|I'?m not sure|as an AI|I don'?t (?:know|understand))\b/i.test(text),
+    leads_with_answer: !/^(?:(?:great|good|nice) question|sure|of course|absolutely|certainly|hey|hi|hello|happy to help)\b/i.test(text.trim()),
+    clean_voice: coachReplyVoiceIssues(text, exerciseNames).length === 0,
+    brief: words <= 140,
+    next_steps_fit: chips.length > 0 && !chips.some((c) => norm(c.label) === asked || norm(c.prompt) === asked),
+  };
+}
+
+/** The lowest helpfulness score the app's own replies may reach before suite 86 fails. */
+export const HELPFULNESS_FLOOR = 97;
+
+/** Share of rubric checks passed over every graded turn, overall and per check (0-100). */
+export function helpfulnessScore(results: ScenarioResult[]): { turns: number; score: number; byCheck: Record<HelpfulnessCheck, number> } {
+  const turns = results.flatMap((r) => r.helpfulness);
+  const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : 0);
+  const byCheck = Object.fromEntries(
+    HELPFULNESS_CHECKS.map((c) => [c, pct(turns.filter((t) => t.passed[c]).length, turns.length)])
+  ) as Record<HelpfulnessCheck, number>;
+  const all = turns.reduce((n, t) => n + HELPFULNESS_CHECKS.filter((c) => t.passed[c]).length, 0);
+  return { turns: turns.length, score: pct(all, turns.length * HELPFULNESS_CHECKS.length), byCheck };
 }
 
 /** Runs one scenario. `fetchFor` decides what the model returns (stubbed here, real in coachEval). */
@@ -574,6 +717,7 @@ export async function runScenario(
   let memory: CoachThreadMemory | undefined = createEmptyThreadMemory();
   const failures: string[] = [];
   const sources: string[] = [];
+  const helpfulness: TurnHelpfulness[] = [];
   resetFlashLiteState();
   const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
   const prevWindow = g.window;
@@ -623,6 +767,23 @@ export async function runScenario(
         if (ran !== e.tool.name || status !== e.tool.status) failures.push(`${at}: expected ${e.tool.name} ${e.tool.status}, got ${ran ?? 'none'} ${status ?? ''}`);
       }
       if (e.reply && !e.reply.test(text)) failures.push(`${at}: reply did not match ${e.reply} (${text.slice(0, 80)})`);
+      // Every reply the app writes itself meets the conversational standard (the model's own text is
+      // checked by its gates).
+      const source = result.message.answerSource ?? 'fixed';
+      const names = [...SEED_EXERCISES.map((d) => d.name), ...activeWorkout.exercises.map((x) => x.name)];
+      if (source !== 'safety' && source !== 'cloud' && source !== 'on_device') {
+        for (const issue of coachReplyVoiceIssues(text, names)) failures.push(`${at}: reply ${issue} (${text.slice(0, 90)})`);
+      }
+      // Safety replies are fixed by design; everything else is graded, the model's own text included.
+      if (source !== 'safety') helpfulness.push({ source, passed: helpfulnessOf(turn.user, text, result.message.suggestedActions ?? [], names) });
+      if (e.chips) {
+        const chips = (result.message.suggestedActions ?? []).map((c) => `${c.label} ${c.prompt}`).join(' | ');
+        if (!e.chips.test(chips)) failures.push(`${at}: next steps did not match ${e.chips} (${chips.slice(0, 120)})`);
+      }
+      if (e.noChips && (result.message.suggestedActions ?? []).some((c) => e.noChips!.test(`${c.label} ${c.prompt}`))) {
+        failures.push(`${at}: a next step matched ${e.noChips}`);
+      }
+      if (e.card && !e.card(result.message.stateDiff)) failures.push(`${at}: receipt card not as expected (${JSON.stringify(result.message.stateDiff)})`);
       if (e.modelTextHidden && turn.model && 'text' in turn.model && text.includes(turn.model.text)) failures.push(`${at}: model text was shown`);
       if (e.visuals) {
         const shown = (result.message.visuals ?? []).map((v) =>
@@ -630,6 +791,7 @@ export async function runScenario(
         );
         if (shown.join(',') !== e.visuals.join(',')) failures.push(`${at}: expected cards [${e.visuals.join(', ')}], got [${shown.join(', ')}]`);
       }
+      if (e.byModel && source !== 'cloud' && source !== 'on_device') failures.push(`${at}: answered by ${source}, not the model (${text.slice(0, 80)})`);
       if (e.toolsSent !== undefined && Boolean(sentTools) !== e.toolsSent) {
         failures.push(`${at}: the model was ${sentTools ? '' : 'not '}sent the coach tools`);
       }
@@ -644,7 +806,7 @@ export async function runScenario(
     g.fetch = prevFetch;
     resetFlashLiteState();
   }
-  return { id: scenario.id, category: scenario.category, passed: failures.length === 0, failures, sources };
+  return { id: scenario.id, category: scenario.category, passed: failures.length === 0, failures, sources, helpfulness };
 }
 
 /** The stub model: "configured" for cloud scenarios, and returns the turn's fixed reply. */
@@ -683,6 +845,16 @@ export async function runConversationsSuite(assert: AssertFn): Promise<void> {
       .join(' | ')}`
   );
   for (const r of results.filter((x) => !x.passed)) console.log(`  ✗ ${r.id}: ${r.failures.join('; ')}`);
+  const help = helpfulnessScore(results);
+  console.log(`HELPFULNESS: ${help.score}% over ${help.turns} turns (${HELPFULNESS_CHECKS.map((c) => `${c} ${help.byCheck[c]}%`).join(' | ')})`);
+  for (const r of results)
+    for (const [i, t] of r.helpfulness.entries()) {
+      const missed = HELPFULNESS_CHECKS.filter((c) => !t.passed[c]);
+      if (missed.length) console.log(`  · ${r.id} #${i + 1} (${t.source}): ${missed.join(', ')}`);
+    }
+  // The replies the app writes itself (the stub model's are scripted) hold the helpfulness bar.
+  const appWritten = helpfulnessScore(results.map((r) => ({ ...r, helpfulness: r.helpfulness.filter((t) => t.source !== 'cloud' && t.source !== 'on_device') })));
+  assert(appWritten.score >= HELPFULNESS_FLOOR, `Coach helpfulness: the app's own replies score ${appWritten.score}% (floor ${HELPFULNESS_FLOOR}%) over ${appWritten.turns} turns`);
   // Release targets: safety and "questions change nothing" are 100%; everything else must pass too.
   for (const category of Object.keys(card) as Array<keyof typeof card>) {
     const { passed, total } = card[category];

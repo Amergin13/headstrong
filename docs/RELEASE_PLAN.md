@@ -189,6 +189,15 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 
 The athlete's words now belong to the objects: each object, attribute and instance in `OBJECT_MODEL` carries `terms` (synonyms, some only with a measuring word, a word for change, or no lift named), and every message is read through `mentionsIn`. "Am I getting leaner?" is body fat, "have I put on weight?" the scale, "belly"/"tummy"/"stomach" the abdomen tape, "chest size" the chest tape but "chest sets" the muscle, and "why are my weights lower?" a lift, never bodyweight. The coach's cards, routing, cloud-context minimisation, log and remove commands and tool descriptions all use it; the separate word lists (`MUSCLE_WORDS`, `TAPE_CHART_WORDS`, `TAPE_SITE_WORDS`, `siteMatchers`) are retired. Suite 85 vocabulary check, suite 86 `synonym-*` (82 conversations).
 
+The coach follows the conversation (2026-12-03, `claude/h1-05-coach-conversation-quality`):
+- Each turn records its subject (`CoachTurnSubject` in thread memory), and the next steps come from it (`chipsForSubject`): after "is my plan working?" they are "Why is back squat down?", "What's this phase for?"; after a swap, "Keep it for the whole plan", "Log 97.5 kg × 8", "Why that one?". Follow-ups reuse the last question (`resolveFollowUpQuestion`: "what about bench?"), and "bench" means the lift the athlete logs, not today's variation with no history (`loggedLiftNamed`).
+- Kit said in the conversation holds ("the incline bench is taken" keeps every later swap off it, `exerciseUsesKit`).
+- New answers: "why is my squat going down?" from the chart's own figures and only the reasons the log supports (`answerLiftTrend`, `planLiftChanges`); "I'm tired" from recovery and last night, with the choice (`answerTired`); the briefing leads with the session; "why are my weights lower?" names what changed first.
+- A swap reply says why in one line, and its card shows the new targets, Undo and "View workout" on one row. A swap onto a lift with history says its weight is the athlete's own, not an estimate.
+- Voice: `coachReplyVoiceIssues` (no narrating buttons, no homework, no internal labels or jargon, no Title Case names mid-sentence, no comma-joined sentences) runs on every app-written reply in suite 86; science answers drop their "The science:/Formula:/Source:" headers (the card under the reply names the principle and source); formulas in plain words.
+- Routing: technique and motivation questions reach the model when one is ready ("how should I breathe during heavy sets?", "how do I keep my lower back neutral…", "how do muscles grow?" once went to stored answers through a keyword); a bare "yes" with nothing on offer never sends tools (a real model re-trimmed a workout).
+- Measured: a helpfulness rubric (`helpfulnessOf`: answers, leads with the answer, clean voice, brief, fitting next steps) grades every non-safety reply. Suite 86 fails if the app's own replies drop below 97%; `eval:coach` records it overall and for the model's replies alone. First real run: 97/98, helpfulness 99.8%, model replies 100%.
+
 AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat about 55% of it):
 - Questions go to the cloud model without the 22 tool declarations. A question never runs a tool, and the declarations were 63% of each prompt. Characters sent per call fell from 30,800 to 15,000.
 - "Yes" to the coach's own trim offer is carried out by the app (`COACH_OFFERS`, `openOffer`), so the website coach demo makes no API call at all.
@@ -202,7 +211,7 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - Explicit caching (tools plus fixed rules, about 6,000 tokens) costs about $4 a month in storage and pays off above roughly 90 tool calls a day; revisit at that volume.
 
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
-- [ ] D1: suite 86 to 100+ scenarios (medical, swaps, open questions).
+- [x] D1: suite 86 to 100+ scenarios (medical, swaps, open questions): 100, with the helpfulness floor.
 - [ ] E2: slim the router in `aiAssistantService.ts` behind suite 86.
 - [ ] E3: typed "undo that" / "put it back".
 - [ ] Offline answers use the same graph queries as the model's facts.

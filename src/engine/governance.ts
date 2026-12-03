@@ -433,7 +433,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/services/coachAnswers.ts'],
     additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there. Which of the app\'s cards and charts a coach answer shows (weight, composition, tape, strength standard, exercise trend, muscle group) is decided only by coachVisualsFor; the chat draws them with the Progress components, never copies of them, and model text never draws one (drawsVisualInText in runReadAloudQaGate rejects text tables, bars and diagrams).',
-    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn', 'coachVisualsFor'],
+    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn', 'coachVisualsFor', 'loggedLiftNamed', 'kitUnavailableIn', 'answerLiftTrend', 'answerTired'],
   },
   {
     id: 'canon-controlled-vocabulary',
@@ -552,7 +552,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/services/athleteGoals.ts', 'src/engine/muscleBuildingProgram.ts'],
     additiveRule: 'The Program verdict and its two lines come only from buildPlanGoalStory (the chosen goal\'s signs, weightPace, main-lift estimated max since the plan began); the phases as jobs for the goal only from buildPlanRoadmap with BLOCK_PHASE_GOAL_VALUE; main lifts only from planMainLiftIds. The Program page, the coach opening, answerPlanGoal and the coach context all read these; never word a verdict or a phase job anywhere else.',
-    ownedSymbols: ['buildPlanGoalStory', 'PLAN_GOAL_VERDICT_LABEL', 'buildPlanRoadmap', 'planMainLiftIds'],
+    ownedSymbols: ['buildPlanGoalStory', 'PLAN_GOAL_VERDICT_LABEL', 'buildPlanRoadmap', 'planMainLiftIds', 'planLiftChanges'],
   },
   {
     id: 'canon-science-register',
@@ -567,7 +567,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'AI Content Strategy, Voice Matrix, Exercise Brief Blueprint & QA Gates',
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/engine/contentStrategy.ts', 'src/services/coachPersonalization.ts'],
-    additiveRule: 'Extend EXERCISE_BRIEF_BLUEPRINT, runReadAloudQaGate, buildSummaryVoiceGuidelines, and checkSummaryVoiceGuidelines additively; never create parallel or replacement AI guideline modules.',
+    additiveRule: 'Extend EXERCISE_BRIEF_BLUEPRINT, runReadAloudQaGate, buildSummaryVoiceGuidelines, and checkSummaryVoiceGuidelines additively; never create parallel or replacement AI guideline modules. The coach conversation standard (each turn\'s subject decides its next steps, follow-ups reuse the last question, replies never narrate buttons or set homework) lives in coachPersonalization.ts.',
+    ownedSymbols: ['coachReplyVoiceIssues', 'resolveFollowUpQuestion', 'CoachTurnSubject'],
     // The Program page's Plan momentum message and its sphere graphic were removed (they repeated This week).
     retiredSymbols: ['buildIdentityFacts', 'generateIdentityMessage', 'checkIdentityMessage', 'acceptIdentityMessage', 'IDENTITY_SYSTEM_PROMPT', 'IdentityForm'],
   },
@@ -624,7 +625,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/services/swapRecommendations.ts'],
     additiveRule: 'Rank alternatives only with rankSwapRecommendations and pick a single replacement only with pickSafeReplacement; judge fit only with swapMovementFitIssues / swapPrescriptionFitIssues and cap starting loads with maxSwapStartWeightKg. getRelatedSwapAlternatives (progression.ts) only supplies candidates. Run npm run audit:swaps after any change.',
-    ownedSymbols: ['rankSwapRecommendations', 'pickSafeReplacement', 'swapMovementFitIssues', 'swapPrescriptionFitIssues', 'maxSwapStartWeightKg', 'SWAP_MAX_SPINAL_INCREASE', 'SWAP_MAX_START_LOAD_RATIO'],
+    ownedSymbols: ['rankSwapRecommendations', 'pickSafeReplacement', 'swapMovementFitIssues', 'swapPrescriptionFitIssues', 'maxSwapStartWeightKg', 'SWAP_MAX_SPINAL_INCREASE', 'SWAP_MAX_START_LOAD_RATIO', 'exerciseUsesKit'],
     retiredSymbols: ['findSafeReplacement', 'recommendExerciseSwaps'],
   },
   {

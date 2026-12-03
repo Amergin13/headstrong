@@ -574,6 +574,16 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       runReadAloudQaGate(`${swapWhyBench!.headline}. ${swapWhyBench!.tier1} ${swapWhyBench!.whyBullets.join(' ')}`).passed,
     'buildSwapWhyThisWorksForExercise uses clear "(replaces ...)" framing and passes QA gate'
   );
+  // A swap onto a lift the athlete has logged keeps their own weight; the copy must not call it an estimate.
+  const swapWhyOwn = buildSwapWhyThisWorksForExercise({
+    exercise: { ...swappedBenchExperienced, calibrationSource: 'OWN_HISTORY', continuityRationaleKind: undefined },
+    exerciseCatalog: SEED_EXERCISES,
+    unit: 'kg',
+  });
+  assert(
+    Boolean(swapWhyOwn) && !/estimated/i.test(swapWhyOwn!.tier1) && /your last session/.test(swapWhyOwn!.tier1) && runReadAloudQaGate(swapWhyOwn!.tier1).passed,
+    `A swap onto a lift with history says its weight is the athlete's own, not an estimate ("${swapWhyOwn?.tier1}")`
+  );
 
   // -------------------------------------------------------------------------
   // 4. All 5 Non-Chat Deterministic Summary Fallbacks Pass QA + Voice Gates
@@ -715,7 +725,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     runReadAloudQaGate(scheduleReply).passed &&
       !scheduleReply.includes('temporary overlay') &&
       runReadAloudQaGate(briefingReply.message.text).passed &&
-      briefingReply.message.text.includes('replaces Barbell Bench Press') &&
+      /replaces barbell bench press/i.test(briefingReply.message.text) &&
       !briefingReply.message.text.includes('covering Barbell Bench Press'),
     `AI Coach schedule answer and swapped session briefing pass Read-Aloud QA gate cleanly (${[...runReadAloudQaGate(scheduleReply).violations, ...runReadAloudQaGate(briefingReply.message.text).violations].join('; ')} | ${briefingReply.message.text.slice(0, 600).replace(/\n/g, ' / ')})`
   );
@@ -772,8 +782,10 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       now,
     });
     const qa = runReadAloudQaGate(opening.line);
-    const hasWarmGreeting = Boolean(opening.greeting && /^(Hey|Nice work|Great work)\b/.test(opening.greeting));
-    const hasNextActionQuestion = Boolean(opening.nextActionPrompt && /\?$/.test(opening.nextActionPrompt.trim()));
+    // Leads with what matters now; the hooks under it are the next steps, so no filler greeting and no
+    // question listing options the hooks don't match.
+    const hasWarmGreeting = !/^(?:hey|hi|hello)\b/i.test(opening.line);
+    const hasNextActionQuestion = !/\bwant (?:to|a)\b[^.]*\?$/i.test(opening.line.trim());
     const noThirdPersonOrSurveillance =
       !/\bTreise\s+(?:thinks|recommends|suggests|uses|tracks|compares|replaces|makes)\b/i.test(opening.line) &&
       !/\b(?:i\s+noticed|based\s+on\s+your\s+data|according\s+to\s+your\s+profile)\b/i.test(opening.line);
@@ -784,7 +796,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
         noThirdPersonOrSurveillance &&
         opening.hooks.length >= 2 &&
         opening.hooks.length <= 3,
-      `Coach opening (${item.label}) greets the athlete warmly, invites a next action, and surfaces ${opening.hooks.length} contextual hooks ("${opening.line}")`
+      `Coach opening (${item.label}) leads with what matters (no filler greeting or option question) and surfaces ${opening.hooks.length} contextual hooks ("${opening.line}")`
     );
   }
 
@@ -824,7 +836,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       place: { tab: 'train' },
       readiness: 'Amber Shield',
       expectReplyRegex: /recovery is low|2–3 reps in the tank/i,
-      expectHookRegex: /Drop 1 set|Take a rest day|Log 20m active day/i,
+      expectHookRegex: /Lift lighter today|Take a rest day|Make it shorter/i,
     },
     {
       label: 'Weekly muscle volume check',
@@ -845,7 +857,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       userMessage: 'Hey',
       place: { tab: 'train' },
       expectReplyRegex: /Hey — I'm Treise, your strength coach/i,
-      expectHookRegex: /Today workout brief|Log Set 1|Should I push or hold/i,
+      expectHookRegex: /What's today|Log \d|Am I ready to train/i,
     },
   ];
 

@@ -22,6 +22,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from './types';
+import { formatSentenceCase } from '../utils/typography';
 import {
   getBodyweightLoadRatio,
   HARD_SET_MAX_RIR,
@@ -2083,7 +2084,7 @@ export function buildContinuityCopy(
         : '';
     return {
       kind,
-      tier1: `Estimated from your ${anchorName}${weightPart}. Log your first set as it really went, and the next sets adjust.`,
+      tier1: `Its weight is estimated from your ${formatSentenceCase(anchorName).replace(/^./, (c) => c.toLowerCase())}${weightPart}, and the next sets adjust to how your first one goes.`,
       tier2Bullets: [
         'Muscles grow from hard sets with any equipment.',
         'Your first set accounts for the difference between dumbbells, machines and bars.',
@@ -2170,6 +2171,14 @@ export function buildSwapWhyThisWorksForExercise(params: {
 
   const def = exerciseCatalog.find((d) => d.id === exercise.exerciseId);
   if (!kind && !isSwapped) return null;
+  // The athlete has done this lift before: its weight is theirs, not an estimate from the lift it replaced.
+  if (!exercise.continuityRationaleKind && !exercise.isBridgeReentry && exercise.calibrationSource === 'OWN_HISTORY') {
+    return {
+      headline: exercise.anchorExerciseName ? `${exercise.name} (replaces ${exercise.anchorExerciseName})` : exercise.name,
+      tier1: 'Its weight picks up from your last session of it.',
+      whyBullets: def?.whyItWorks ? [def.whyItWorks] : [],
+    };
+  }
 
   const resolvedKind: ContinuityRationaleKind = kind ?? 'ANCHOR_PRIOR';
   const copy = buildContinuityCopy(resolvedKind, {

@@ -483,9 +483,9 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
     readinessState: 'Normal',
   });
   assert(
-    briefingWithSwap.message.text.includes("Why today's swaps work") &&
-      briefingWithSwap.message.text.includes('replaces Barbell Bench Press'),
-    'AI Coach session briefing explains active swaps ("Why today\'s swaps work") cleanly'
+    /estimated from/i.test(briefingWithSwap.message.text) &&
+      /replaces barbell bench press/i.test(briefingWithSwap.message.text),
+    'AI Coach session briefing explains active swaps (what each replaces, and where its weight comes from) cleanly'
   );
 
   const chatSwapRes = await processAssistantMessage({
@@ -500,8 +500,9 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
   });
   assert(
     chatSwapRes.actionTaken?.type === 'SWAP_EXERCISE' &&
-      chatSwapRes.message.text.includes('Why this works:'),
-    'AI Coach swap_exercise reply explains "Why this works" right in chat'
+      /\btrains (?:the same muscles|your)\b/.test(chatSwapRes.message.text) &&
+      !chatSwapRes.message.text.includes('Why this works:'),
+    'AI Coach swap_exercise reply says why the swap fits (same muscles, where its weight comes from) right in chat, without a label'
   );
 
   assert(

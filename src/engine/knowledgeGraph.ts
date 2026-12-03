@@ -274,13 +274,13 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   {
     id: 'sp-e1rm',
     topic: 'Estimated max',
-    title: 'How your estimated max (E1RM) is worked out',
-    formula: 'E1RM = Effective Weight × (1 + min(Reps + EffectiveRIR, 15) / 30), restricted to sets at <= 3 RIR (RIR halved above 12 reps)',
+    title: 'How your estimated max is worked out',
+    formula: 'Estimated max = effective weight × (1 + min(reps + reps in the tank, 15) / 30), from sets stopped with 3 or fewer reps in the tank (reps in the tank count half above 12 reps)',
     scientificRationale:
-      'Based on an augmented Epley/Lombardi progression model. Halperin et al. (2022) showed lifters mispredict reps to failure by ~0.95 reps (SD 1.45), with error rising sharply above 12 reps and far from failure. Restricting E1RM calculations to sets logged at <= 3 RIR and dampening RIR credit above 12 reps prevents inflated estimates while keeping heavy compound tracking safe without constant failure training.',
+      'Based on an augmented Epley/Lombardi progression model. Halperin et al. (2022) showed lifters mispredict reps to failure by ~0.95 reps (SD 1.45), with error rising sharply above 12 reps and far from failure. Using only sets logged with 3 or fewer reps in the tank, and counting reps in the tank at half above 12 reps, prevents inflated estimates while keeping heavy compound tracking safe without constant failure training.',
     academicCitation: 'Epley (1985); Lombardi (1989); Zourdos et al. (2016); Halperin et al. (2022)',
     practicalApplication:
-      'Turns any hard set (3 or fewer reps in the tank) on a main lift into an estimated max, so sets of 5 and sets of 10 compare fairly and can be checked against strength standards. Smaller lifts track your best set instead.',
+      'Treise turns any hard set (3 or fewer reps in the tank) on a main lift into an estimated max, so sets of 5 and sets of 10 compare fairly and can be checked against strength standards. Smaller lifts track your best set instead.',
     keywords: ['rir-adjusted estimated 1-rep max (e1rm)', 'e1rm', '1rm', 'epley', 'lombardi', 'e1rm formula', 'reps in reserve', 'rir', 'one rep max', 'one-rep max', 'rep max', 'estimate max', 'estimated max', 'estimated 1rm', 'estimated strength', 'calculate max', 'strength formula'],
   },
   {
@@ -349,7 +349,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-dots-polynomial',
     topic: 'Strength levels',
     title: 'DOTS score: comparing strength across bodyweights',
-    formula: 'DOTS = E1RM_kg × (500 / (A·w⁴ + B·w³ + C·w² + D·w + E))',
+    formula: 'DOTS = estimated max (kg) × (500 / (A·w⁴ + B·w³ + C·w² + D·w + E))',
     scientificRationale:
       'Eliminates allometric scaling bias. Pure strength-to-weight ratios (e.g. 2x bodyweight) unfairly penalize heavier lifters due to the square-cube law (muscle cross-sectional area scales with length squared, but mass scales with length cubed). DOTS mathematically normalizes strength across all bodyweights.',
     academicCitation: 'International Powerlifting Federation (IPF) Scientific Commission (2019)',
@@ -388,7 +388,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Nighttime Heart Rate Variability (log-transformed HRV RMSSD to normalize right-skewed autonomic distributions) and Resting Heart Rate (RHR) benchmarked against a 14-day rolling baseline reflect parasympathetic autonomic nervous system balance. Telemetry from Fitbit, Whoop 4.0, or Android Health Connect tracks systemic recovery. Suppressed HRV combined with elevated resting pulse signals central nervous system fatigue and incomplete microtrauma repair.',
     academicCitation: 'Plews et al. (2013); Buchheit (2014); Altini & Plews (2021); Whoop 4.0 Telemetry Validation (2022)',
     practicalApplication:
-      'Sets the day from your recovery: high (a good day to push for a new best), normal (train as planned) or low (weights and reps hold at last time\'s, with an opt-in to lift about 5% lighter; sets never drop). Works with Pixel Watch, Fitbit, Whoop or Health Connect.',
+      'Your recovery score sets the day: high (a good day to push for a new best), normal (train as planned) or low (weights and reps hold at last time\'s, with an opt-in to lift about 5% lighter; sets never drop). Works with Pixel Watch, Fitbit, Whoop or Health Connect.',
     keywords: ['daily readiness z-score & wearable telemetry (fitbit, whoop, android health connect)', 
       'readiness', 'z-score', 'hrv', 'heart rate variability', 'hrv baseline', '14-day baseline', 'rmssd',
       'resting hr', 'resting heart rate', 'rhr', 'sleep', 'amber shield', 'primed', 'recovery', 'recovery score',
@@ -400,12 +400,12 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-double-progression',
     topic: 'Progression',
     title: 'Double progression: add reps, then weight',
-    formula: `Every set at the top of the rep range with >= ${PROGRESSION_RULES.minRirForProgress} rep in reserve (or the planned 0 RIR) -> +${PROGRESSION_RULES.barbellIncrementKg} kg barbell / +${PROGRESSION_RULES.dumbbellIncrementKg} kg dumbbell per hand / +${PROGRESSION_RULES.otherIncrementKg} kg machine and cable (reps reset to bottom); inside the range across all sets -> same weight, +${PROGRESSION_RULES.repStep} rep until every set reaches the top; any working set below the bottom of the rep range -> reduce weight to match capacity (at least 1 step) and reset to bottom; ground-out 0 RIR sets or low recovery -> hold weight; never more than +${Math.round(PROGRESSION_RULES.maxSessionIncreaseFraction * 100)}% plus one step per session`,
+    formula: `Every set at the top of the rep range with >= ${PROGRESSION_RULES.minRirForProgress} rep in the tank (or the planned 0 in the tank) -> +${PROGRESSION_RULES.barbellIncrementKg} kg barbell / +${PROGRESSION_RULES.dumbbellIncrementKg} kg dumbbell per hand / +${PROGRESSION_RULES.otherIncrementKg} kg machine and cable (reps reset to bottom); inside the range across all sets -> same weight, +${PROGRESSION_RULES.repStep} rep until every set reaches the top; any working set below the bottom of the rep range -> reduce weight to match capacity (at least 1 step) and reset to bottom; ground-out sets with 0 in the tank or low recovery -> hold weight; never more than +${Math.round(PROGRESSION_RULES.maxSessionIncreaseFraction * 100)}% plus one step per session`,
     scientificRationale:
       'Prevents both premature load jumps and chronically heavy grinding below the target repetition zone. Lifters first earn the bottom of the rep range across all working sets (dropping weight slightly if any set falls short of the minimum), accumulate repetitions at that constant load until every set hits the top of the range with 1+ RIR, and only then add load and reset to the bottom.',
     academicCitation: 'Helms, Morgan & Valdez (2019); Israetel, Feather & Helms (2020)',
     practicalApplication:
-      `Tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight holds while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
+      `Double progression tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight holds while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
     keywords: ['double progression auto-regulation logic', 'double progression', 'progression', 'add weight', 'add rep', 'rep range', 'auto-regulation', 'overload', 'progressive overload'],
   },
   {
@@ -419,7 +419,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Baz-Valle et al. (2022); Pelland et al. (2024)',
     practicalApplication:
       "The Progress tab's Muscles view shows, for each muscle, this week's hard sets against your target, a strength index that starts at 100, and its tape measurement when you log one. Each exercise card shows this week's sets for its main muscle.",
-    keywords: ['measuring progress per muscle: sets, strength and size', 'muscle progress', 'progress per muscle', 'muscle', 'muscle group', 'weekly sets', 'strength index', 'progress', 'chest', 'back', 'arms', 'legs', 'hypertrophy tracking'],
+    keywords: ['measuring progress per muscle: sets, strength and size', 'muscle progress', 'progress per muscle', 'muscle group', 'weekly sets', 'strength index', 'hypertrophy tracking'],
   },
   {
     id: 'sp-starter-plan',
@@ -444,14 +444,14 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Different muscles possess radically divergent fiber type composition, eccentric stretch microtrauma, and axial CNS strain. Side delts (zero axial load, fatigue-resistant) thrive on 20+ weekly sets; hamstrings (fast-twitch dominant, severe stretch damage) exceed MRV past 16–18 sets. Primary muscles earn 1 hard set per working set at <= 3 RIR, while synergistic assisting muscles earn 0.5 sets.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Israetel et al. (2019); Pelland et al. (2024)',
     practicalApplication:
-      'Sets a weekly set target for each of the 12 muscle groups: enough to grow, without extra sets that only add tiredness.',
+      'Treise sets a weekly set target for each of the 12 muscle groups: enough to grow, without extra sets that only add tiredness.',
     keywords: ['israetel & schoenfeld muscle volume landmarks (mv/mev/mav/mrv)', 'volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
   },
   {
     id: 'sp-retention-shield',
     topic: 'Nutrition',
     title: 'Keeping muscle while cutting',
-    formula: 'Volume scaled to ~85% (~2-3 sets/exercise); Heavy Mechanical Tension (1-2 RIR) Prioritized',
+    formula: 'Volume scaled to ~85% (~2–3 sets an exercise), with heavy sets kept at 1–2 reps in the tank',
     scientificRationale:
       'In a caloric deficit, muscle protein synthesis (MPS) is reduced and systemic recovery drops by 15–20%. Performing excessive volume (MRV) elevates cortisol and accelerates muscle protein breakdown. Preserving muscle requires high mechanical tension signals, not high-volume exhaustion.',
     academicCitation: 'Helms, Aragon & Fitschen (2014); Murphy & Koehler (2022)',
@@ -463,7 +463,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-bodyweight-travel',
     topic: 'Switching equipment',
     title: 'Building muscle with bodyweight and light weights',
-    formula: 'External Load = 0 kg; Reps: 15–30 @ 1–2 RIR + 3s Eccentric & 2s Paused Stretch',
+    formula: 'External load = 0 kg; 15–30 reps with 1–2 in the tank, a 3 s lowering and a 2 s pause in the stretch',
     scientificRationale:
       'Lifting light loads or pure bodyweight stimulates equal hypertrophy to heavy weights provided sets are taken within 1–3 reps of failure. Terminal motor unit recruitment is achieved via the size principle as muscle fibers fatigue.',
     academicCitation: 'Schoenfeld, Grgic, et al. (2016); Pedrosa et al. (2022)',
@@ -492,7 +492,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Tension applied at long muscle lengths causes passive tension in titin filaments, triggering longitudinal sarcomere addition (sarcomerogenesis in series) and elevated muscle protein synthesis compared to contracted-position loading.',
     academicCitation: 'Pedrosa et al. (2022); Wolf et al. (2023)',
     practicalApplication:
-      'Tracks how many of your sets work the muscle in the stretch, and gives tempo cues for the stretch.',
+      'Treise tracks how many of your sets work the muscle in the stretch, and gives tempo cues for the stretch.',
     keywords: ['stretch-mediated hypertrophy & lengthened position tension', 'stretch', 'lengthened', 'eccentric', 'tempo', 'sarcomerogenesis', 'titin', 'long muscle length', 'stretch-mediated', 'stretch hypertrophy'],
   },
   {
@@ -528,7 +528,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Measures mechanical work density (effective tonnage per minute) normalized by bounded cardiovascular cost (Heart Rate Reserve percentage floored at 35%). Removing redundant set multipliers prevents quadratic inflation from junk volume, and bounding HRR% prevents longer rests or low-effort heart rates from artificially boosting the score.',
     academicCitation: 'Banister et al. (1975); Foster et al. (2001)',
     practicalApplication:
-      'Measures how much work you get through for your heart rate, so you can see your fitness improve even while your weights hold steady.',
+      'Work capacity measures how much work you get through for your heart rate, so you can see your fitness improve even while your weights hold steady.',
     keywords: ['work capacity index (wci)', 'wci', 'work capacity', 'stamina', 'tonnage', 'hrr', 'heart rate reserve', 'cardiovascular', 'work capacity index'],
   },
   {
@@ -624,7 +624,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Historically, serious lifters maintained physical training diaries to record loads, track reps in reserve, and manually plan weekly progressions. While vital for progressive overload, manual notebooks suffer from high friction, missed session logs, calculation errors, and arbitrary load jumps. Treise completely automates the training diary: tracking every set, rep, weight, tempo, and rest interval, and calculating optimal weekly progression (+1 rep or +2.5kg/+2.0kg) and mesocycle waves. The athlete simply shows up and executes.',
     academicCitation: 'Helms et al. (2014); Schoenfeld (2020); ACSM Guidelines for Exercise Testing and Prescription',
     practicalApplication:
-      'Does the job of a gym notebook: Treise plans every set and rep, so you never have to remember what you did last week. You just show up.',
+      'Treise does the job of a gym notebook: Treise plans every set and rep, so you never have to remember what you did last week. You just show up.',
     keywords: ['automated progressive overload vs. traditional paper training diary', 
       'training diary',
       'paper diary',
@@ -765,12 +765,12 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-joint-axial-load',
     topic: 'Joint load',
     title: 'Pacing joint and spine load week to week',
-    formula: 'Weekly Joint Strain = Σ(Working Sets × Axial Load Multiplier); Acute spikes moderated via RIR and low-stress swaps',
+    formula: 'Weekly joint strain = Σ(working sets × axial load multiplier); sudden spikes eased with more reps in the tank and low-stress swaps',
     scientificRationale:
       'Connective tissues (rotator cuff, patellar tendon, lumbar discs, elbow flexors) adapt slower than skeletal muscle. Monitoring weekly joint load accumulation alongside acute-to-chronic workload balance (Gabbett, 2016) flags sudden jumps in compressive or shear stress before overuse irritation develops.',
     academicCitation: 'Gabbett TJ, Br J Sports Med 2016;50:273–280; Schoenfeld et al. (2017); Magnusson et al. (2010)',
     practicalApplication:
-      'Shows how much load your shoulders, elbows, lower back, knees and ankles took over the last 7 days, and which exercises it came from. It is training information, not medical advice.',
+      'Treise shows how much load your shoulders, elbows, lower back, knees and ankles took over the last 7 days, and which exercises it came from. It is training information, not medical advice.',
     keywords: ['joint & axial load accumulation vs workload pacing (acwr)', 
       'joint load',
       'joint strain',
@@ -823,7 +823,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Per-session protein synthesis saturates after roughly 6–10 quality hard sets for a muscle group. Adding excessive sets beyond your Maximum Recoverable Volume (MRV) or when recovery is suppressed creates prolonged muscle damage and CNS fatigue with diminishing hypertrophy return.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024); Baz-Valle et al. (2022)',
     practicalApplication:
-      'Keeps your weekly sets inside this phase\'s target, so every set counts toward growth.',
+      'Treise keeps your weekly sets inside this phase\'s target, so every set counts toward growth.',
     keywords: ['effective stimulus vs excess (junk) volume', 
       'junk volume',
       'wasted sets',

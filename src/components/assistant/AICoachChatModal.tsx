@@ -1,4 +1,5 @@
 import { CoachPlace, buildCoachOpening, describeCoachPlace } from '../../services/coachContext';
+import { formatSentenceCase } from '../../utils/typography';
 import type { ActivityLog } from '../../engine/activeDays';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -1314,12 +1315,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                       className="wk-card wk-body flex flex-col gap-2"
                       style={{ padding: '12px 16px' }}
                     >
-                      <span
-                        className="wk-label"
-                        style={{ color: 'var(--color-coach-accent)' }}
-                      >
-                        Treise
-                      </span>
+                      {/* The sheet's header already says Treise; the greeting starts with what matters. */}
                       <p className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
                         {renderBold(displayText)}
                       </p>
@@ -1539,8 +1535,16 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                             );
                           })()}
 
-                          {/* Inline OOUX Mutation Receipt Card */}
-                          {msg.actionApplied && (
+                          {/* Inline OOUX Mutation Receipt Card: what changed (and the new targets), then View and Undo on one row.
+                              The reply above says why, so the card never repeats it. */}
+                          {msg.actionApplied && (() => {
+                            const diff = msg.stateDiff;
+                            const isExercise = typeof diff?.new_state?.exercise_id === 'string';
+                            const show = (v: unknown) => (typeof v === 'string' ? (isExercise ? formatSentenceCase(v) : v) : undefined);
+                            const before = show(diff?.previous_state?.display);
+                            const after = show(diff?.new_state?.display);
+                            const detail = typeof diff?.new_state?.detail === 'string' ? diff.new_state.detail : undefined;
+                            return (
                             <div className="wk-raised flex flex-col gap-2">
                               <div className="flex items-start gap-2">
                                 <CheckCircle2
@@ -1550,20 +1554,29 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div className="wk-label">
-                                    {msg.stateDiff?.label || actionCardLabel(msg.actionApplied.type)}
+                                    {diff?.label || actionCardLabel(msg.actionApplied.type)}
                                   </div>
-                                  <div
-                                    className="wk-subhead mt-1"
-                                    style={{ color: 'var(--color-text-primary)' }}
-                                  >
-                                    {msg.stateDiff
-                                      ? formatStateDiffText(msg.stateDiff)
-                                      : msg.actionApplied.summary}
-                                  </div>
+                                  {before && after ? (
+                                    <div className="wk-subhead mt-1" style={{ color: 'var(--color-text-primary)' }}>
+                                      <span className="line-through" style={{ color: 'var(--wk-muted)' }}>{before}</span>
+                                      <span aria-hidden="true">{' → '}</span>
+                                      <span className="sr-only"> replaced by </span>
+                                      <span>{after}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="wk-subhead mt-1" style={{ color: 'var(--color-text-primary)' }}>
+                                      {diff ? formatStateDiffText(diff) : msg.actionApplied.summary}
+                                    </div>
+                                  )}
+                                  {detail && (
+                                    <div className="wk-body tabular-numbers mt-1" style={{ color: 'var(--wk-muted)' }}>
+                                      {detail}
+                                    </div>
+                                  )}
                                 </div>
                               </div>
 
-                              {(msg.navigateTarget || msg.undoSnapshot || msg.actionApplied.type === 'UPDATE_EQUIPMENT') && (
+                              {((msg.navigateTarget && onNavigateTab) || msg.actionApplied.type === 'UPDATE_EQUIPMENT' || (msg.undoSnapshot && onUndoAction)) && (
                                 <div className="flex flex-wrap items-center gap-2">
                                   {msg.navigateTarget && onNavigateTab && (
                                     <button
@@ -1572,23 +1585,35 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                                         triggerHaptic('light');
                                         onNavigateTab(msg.navigateTarget!, msg.navigateDetail);
                                       }}
-                                      className="wk-button flex-1 gap-2 px-3 whitespace-nowrap"
-                                      style={{
-                                        background: 'var(--color-action-primary-bg)',
-                                        color: 'var(--color-action-primary-fg)',
-                                      }}
+                                      className="wk-meta-title min-h-[44px] inline-flex items-center gap-1"
+                                      style={{ color: 'var(--color-text-secondary)' }}
                                     >
-                                      <span>{msg.navigateLabel || 'View'}</span>
+                                      <span>{formatSentenceCase(msg.navigateLabel || 'View')}</span>
                                       <ChevronRight className="w-4 h-4 stroke-[2] shrink-0" />
                                     </button>
                                   )}
 
+                                  {msg.actionApplied.type === 'UPDATE_EQUIPMENT' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        triggerHaptic('light');
+                                        onViewAllEquipment?.();
+                                      }}
+                                      className="wk-meta-title min-h-[44px] inline-flex items-center gap-1"
+                                      style={{ color: 'var(--color-text-secondary)' }}
+                                    >
+                                      <Dumbbell className="w-4 h-4 stroke-[2]" />
+                                      <span>View all equipment</span>
+                                      <ChevronRight className="w-4 h-4 stroke-[2]" />
+                                    </button>
+                                  )}
                                   {msg.undoSnapshot && onUndoAction && (
                                     <button
                                       type="button"
                                       disabled={Boolean(revertedMessageIds[msg.id]) || msg.id !== latestUndoableMessageId}
                                       onClick={() => handleUndoMutation(msg.id, msg.undoSnapshot!)}
-                                      className="wk-btn-secondary px-3 gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+                                      className="wk-btn-secondary ml-auto px-3 gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
                                     >
                                       <RotateCcw className="w-3.5 h-3.5 stroke-[2]" />
                                       <span>
@@ -1600,37 +1625,11 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                                       </span>
                                     </button>
                                   )}
-
-                                  {msg.actionApplied.type === 'UPDATE_EQUIPMENT' && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        triggerHaptic('light');
-                                        onViewAllEquipment?.();
-                                      }}
-                                      className={
-                                        msg.navigateTarget
-                                          ? 'wk-btn-secondary min-h-[44px] px-3 gap-2'
-                                          : 'wk-button min-h-[44px] gap-2'
-                                      }
-                                      style={
-                                        msg.navigateTarget
-                                          ? undefined
-                                          : {
-                                              background: 'var(--color-action-primary-bg)',
-                                              color: 'var(--color-action-primary-fg)',
-                                            }
-                                      }
-                                    >
-                                      <Dumbbell className="w-4 h-4 stroke-[2]" />
-                                      <span>View all equipment</span>
-                                      <ChevronRight className="w-4 h-4 stroke-[2]" />
-                                    </button>
-                                  )}
                                 </div>
                               )}
                             </div>
-                          )}
+                            );
+                          })()}
 
                           {/* Scientific Principles & Academic Citations */}
                           {msg.scientificPrinciplesCited && msg.scientificPrinciplesCited.length > 0 && (
@@ -1652,14 +1651,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                                       <span className="wk-subhead">{sp.title}</span>
                                       <span className="wk-pill shrink-0">{sp.topic}</span>
                                     </div>
-                                    {sp.formula && (
-                                      <div
-                                        className="wk-caption tabular-numbers overflow-x-auto no-scrollbar"
-                                        style={{ color: 'var(--wk-accent)' }}
-                                      >
-                                        {sp.formula}
-                                      </div>
-                                    )}
+                                    {/* The formula is in the reply itself; the card names the principle and its source. */}
                                     <div className="wk-caption italic">{sp.academicCitation}</div>
                                   </div>
                                 ))}

@@ -576,7 +576,7 @@ export async function runContinuitySwappingSuite(assert: AssertFn): Promise<void
     exerciseCatalog: SEED_EXERCISES,
   });
   assert(
-    copyCheck.tier1.includes('Barbell Bench Press') &&
+    /barbell bench press/i.test(copyCheck.tier1) &&
       copyCheck.tier2Bullets.length === 3 &&
       reentryCheck.isBridgeReentry &&
       reentryCheck.bridgeWeekCount === 2 &&

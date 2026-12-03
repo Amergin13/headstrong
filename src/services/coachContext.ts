@@ -10,7 +10,7 @@ import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt, LOW_RE
 import { isTimedExercise, usesOneDumbbell } from '../engine/e1rm';
 import { BiometricLog, ExerciseDefinition, ExerciseSession, ReadinessState, UserProfile, WorkoutSession, WorkoutSet, isWhoopConfigured } from '../engine/types';
 import { calculateSessionTonnage } from '../engine/wci';
-import { localDateString } from '../utils/date';
+import { formatShortDate, localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight } from '../utils/units';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding } from './athleteGoals';
@@ -21,7 +21,7 @@ import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { detectCoachInterventions } from './coachInterventions';
 import { isWorkingSet as isWorking } from '../engine/sets';
 import { describePlanWeek } from '../engine/muscleBuildingProgram';
-import { formatSentenceCase } from '../utils/typography';
+import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 
 /** Where the coach was opened. */
 export interface CoachPlace {
@@ -112,10 +112,6 @@ export interface CoachHook {
 export interface CoachOpening {
   /** Which situation this is, e.g. 'workout-active', 'goal-weekly'. */
   id: string;
-  /** Warm, human coach greeting opening the conversation. */
-  greeting?: string;
-  /** Proactive coaching question inviting the highest-likelihood next action. */
-  nextActionPrompt?: string;
   /** Complete opening message shown by the coach when the chat opens. */
   line: string;
   /** High-likelihood contextual next-action hooks surfaced in the chat. */
@@ -138,20 +134,16 @@ export interface CoachOpeningInput {
 const KIT_WORD: Record<string, string> = { barbell: 'barbell is', dumbbell: 'dumbbells are', cable: 'cables are', machine: 'machine is' };
 const KIT_LABEL: Record<string, string> = { barbell: 'Barbell taken', dumbbell: 'Dumbbells taken', cable: 'Cables taken', machine: 'Machine taken' };
 
-function composeCoachOpening(params: {
-  id: string;
-  greeting: string;
-  context: string;
-  nextActionPrompt: string;
-  hooks: CoachHook[];
-}): CoachOpening {
-  const { id, greeting, context, nextActionPrompt, hooks } = params;
+function composeCoachOpening(params: { id: string; context: string; hooks: CoachHook[] }): CoachOpening {
+  const { id, context, hooks } = params;
+  // Leads with what matters now; the next steps are the hooks under it, never a question listing them.
+  const line = context.trim();
+  // Names inside a sentence as people write them ("Why is my barbell bench press weight…").
+  const caseNames = (text: string) => sentenceCaseNamesInProse(text, text.match(/\b(?:[A-Z][a-z]+(?:-[A-Z]?[a-z]+)?\s+){1,5}[A-Z][a-z()]+\)?(?!\s+—|\w)/g) ?? []);
   return {
     id,
-    greeting,
-    nextActionPrompt,
-    line: [greeting.trim(), context.trim(), nextActionPrompt.trim()].filter(Boolean).join(' '),
-    hooks: hooks.slice(0, 3),
+    line: caseNames(line.charAt(0).toUpperCase() + line.slice(1)),
+    hooks: hooks.slice(0, 3).map((h) => ({ ...h, text: caseNames(h.text) })),
   };
 }
 
@@ -183,7 +175,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
         : `${target.sets.length} sets`;
       const prefilledSetLog =
         nextUnfinished && !isTimedExercise(target) && nextUnfinished.targetWeightKg > 0
-          ? `Log ${formatWeight(nextUnfinished.targetWeightKg, unit)} x ${nextUnfinished.targetReps} @ ${nextUnfinished.targetRir ?? 2} RIR on ${target.name}`
+          ? `Log ${formatWeight(nextUnfinished.targetWeightKg, unit)} × ${nextUnfinished.targetReps} with ${nextUnfinished.targetRir ?? 2} in the tank on ${target.name}`
           : `Log `;
       const hooks: CoachHook[] = [
         { label: 'How do I do it?', text: `How do I do the ${target.name.toLowerCase()}?` },
@@ -208,9 +200,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
       }
       return composeCoachOpening({
         id: 'workout-exercise',
-        greeting: `Hey — let's dial in ${target.name}.`,
-        context: `Today's prescription is ${targetLine}.`,
-        nextActionPrompt: 'Want form cues, why the weight moved, to log a set, or to swap it today or across your program?',
+        context: `${target.name} today: ${targetLine}.`,
         hooks,
       });
     }
@@ -225,9 +215,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     if (!current) {
       return composeCoachOpening({
         id: 'workout-all-sets-done',
-        greeting: 'Nice work finishing every set —',
         context: `every set of ${activeWorkout.name} is ticked.`,
-        nextActionPrompt: "Finish the workout when you're ready, or want to check how your strength moved today and what's queued next?",
         hooks: [
           { label: 'Am I getting stronger?', text: 'Am I getting stronger?' },
           { label: "What's next?", text: "What's next?" },
@@ -239,7 +227,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     const nextSet = current.sets.find((s) => isWorking(s) && !s.completed)!;
     const prefilledActiveSet =
       !isTimedExercise(current) && nextSet.targetWeightKg > 0
-        ? `Log ${formatWeight(nextSet.targetWeightKg, unit)} x ${nextSet.targetReps} @ ${nextSet.targetRir ?? 2} RIR on ${current.name}`
+        ? `Log ${formatWeight(nextSet.targetWeightKg, unit)} × ${nextSet.targetReps} with ${nextSet.targetRir ?? 2} in the tank on ${current.name}`
         : `Log `;
     const hooks: CoachHook[] = [{ label: 'Swap this exercise', text: `I want to swap ${current.name}` }];
     if (KIT_WORD[current.equipment]) hooks.push({ label: KIT_LABEL[current.equipment], text: `The ${KIT_WORD[current.equipment]} taken` });
@@ -251,9 +239,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     );
     return composeCoachOpening({
       id: 'workout-active',
-      greeting: 'Hey — strong pace so far.',
       context: `You're ${done} of ${working.length} sets into ${activeWorkout.name}. Next is ${current.name}: ${formatSetTarget(current, nextSet)}.`,
-      nextActionPrompt: 'Want to log this set, swap if equipment is busy, check form cues, or trim the remaining sets if you are short on time?',
       hooks,
     });
   }
@@ -262,9 +248,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   if (activeWorkout.date && activeWorkout.date > todayStr && !activeWorkout.completed) {
     return composeCoachOpening({
       id: 'workout-rest-day',
-      greeting: 'Hey — enjoy the recovery day.',
       context: `Rest day logged for today. ${activeWorkout.name} is queued for ${activeWorkout.date} and your streak is protected.`,
-      nextActionPrompt: `Want to log an active day walk or cardio session, preview ${activeWorkout.name}, or check your progress?`,
       hooks: [
         { label: 'Can I do cardio?', text: 'Should I do cardio today?' },
         { label: 'Log an active day', text: 'Log 30 min ', fill: true },
@@ -280,9 +264,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     const last = workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b)).pop();
     return composeCoachOpening({
       id: 'workout-finished',
-      greeting: "Great work getting today's session done —",
       context: `${last?.name ?? "Today's workout"} is logged for today. ${activeWorkout.name} will be ready ${when}.`,
-      nextActionPrompt: "Want a recap of today's tonnage and top sets, or to check what's coming up next?",
       hooks: [
         { label: 'How did today go?', text: 'What did I do last workout?' },
         { label: 'Last session tonnage', text: 'What was my tonnage last workout?' },
@@ -295,9 +277,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   if (!gate.isReady && !activeWorkout.recoveryOverride) {
     return composeCoachOpening({
       id: 'workout-resting',
-      greeting: 'Hey — checking in on your muscle recovery.',
       context: `${activeWorkout.name} is still recovering and will be ready ${when}.`,
-      nextActionPrompt: 'Want to check if you should train lighter today, log an active day, or unlock the session anyway?',
       hooks: [
         { label: 'Should I train today?', text: 'Should I train today?' },
         { label: 'Can I do cardio?', text: 'Should I do cardio today?' },
@@ -343,13 +323,9 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   }
   return composeCoachOpening({
     id: 'workout-ready',
-    greeting: isAmber ? "Hey — I'm right here with you for today's session." : "Hey — ready to get after today's workout?",
     context: isAmber
       ? `${activeWorkout.name} is ready, but recovery is low today. ${LOW_RECOVERY_ADVICE_SHORT}`
       : `${activeWorkout.name} is ready: ${activeWorkout.exercises.length} exercises${first ? `, starting with ${first.name}` : ''}.`,
-    nextActionPrompt: isAmber
-      ? 'Want to check why recovery is low, trim a set per lift for a lighter session, or move today to a rest day?'
-      : `Want a quick briefing on today's targets, a warm-up ramp${first ? ` for ${first.name}` : ''}, or to swap any busy equipment before Set 1?`,
     hooks,
   });
 }
@@ -368,9 +344,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
     if (!goal.fromPlan) hooks.push({ label: "Use my plan's goals", text: "Use my plan's goals" });
     return composeCoachOpening({
       id: 'goal-weekly',
-      greeting: "Hey — here's where your weekly consistency stands.",
       context: `${goal.title}: ${standing}${m.streakWeeks > 0 ? `, and ${m.streakWeeks} ${m.streakWeeks === 1 ? 'week' : 'weeks'} in a row` : ''}.`,
-      nextActionPrompt: 'Want to adjust your weekly session target, check what counts toward a session, or plan around a busy week?',
       hooks,
     });
   }
@@ -383,9 +357,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
           : 'Am I gaining weight?';
     return composeCoachOpening({
       id: 'goal-chosen',
-      greeting: `Hey — let's check your pace toward ${goal.title}.`,
       context: `${goal.title}: ${m.signsMeasured > 0 ? `${m.signsMet} of ${m.signsMeasured} measured signs are showing` : 'nothing is measured yet'}. ${m.nextStep || m.evidenceLabel}`,
-      nextActionPrompt: "Want to check your weight trend, dial in your daily protein target, or log today's weight?",
       hooks: [
         { label: direction, text: direction },
         { label: 'How much protein?', text: 'How much protein do I need?' },
@@ -400,9 +372,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
       const stepsInfo = buildStepsCoachingSummary(input.biometrics, input.profile, input.now);
       return composeCoachOpening({
         id: 'goal-steps',
-        greeting: "Hey — let's check your daily step pace.",
         context: `${goal.title}: ${stepsInfo.progressText}`,
-        nextActionPrompt: "Want simple ways to raise your daily average without hurting leg recovery, or to log today's steps?",
         hooks: [
           { label: 'How can I improve my steps?', text: 'How can I increase my daily steps?' },
           { label: 'How are my steps trending?', text: 'How have my steps progressed over time?' },
@@ -415,9 +385,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
     const name = m.exerciseName.toLowerCase();
     return composeCoachOpening({
       id: 'goal-custom',
-      greeting: `Hey — checking in on your ${m.exerciseName} target.`,
       context: `Your goal on ${m.exerciseName}: ${standing}.`,
-      nextActionPrompt: 'Want to update this target, check form cues to keep progressing, or remove this goal?',
       hooks: [
         { label: 'Change the target', text: `My goal on ${name} is `, fill: true },
         { label: 'How do I do it?', text: `How do I do the ${name}?` },
@@ -434,9 +402,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
   if (!goal.featured && goal.pillar) hooks.push({ label: 'Follow this lift', text: `Follow my ${goal.title.split(': ')[0].toLowerCase().split(' & ')[0]} strength level` });
   return composeCoachOpening({
     id: 'goal-strength',
-    greeting: `Hey — let's look at your ${m.exerciseName} strength tier.`,
     context: `${goal.title}: ${standing} on ${m.exerciseName}.`,
-    nextActionPrompt: `Want form cues for ${name}, to set a custom target, or to check your weakest lift?`,
     hooks,
   });
 }
@@ -478,8 +444,6 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     ];
     return composeCoachOpening({
       id: 'program',
-      greeting: "Hey — let's look at your training plan.",
-      // Program → Phase → Week, worded as on the Program page.
       context: (() => {
         const wk = describePlanWeek(p.plan, p.week, p.overview.calibrating);
         const phase = wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
@@ -492,9 +456,6 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
           p.nextLabel ? `, next is ${formatSentenceCase(p.nextLabel)}` : ''
         }${activeEditCount > 0 ? ` (${activeEditCount} change${activeEditCount === 1 ? '' : 's'} to your plan)` : ''}.`;
       })(),
-      nextActionPrompt: topIntervention
-        ? `Want to look at the suggestion to ${topIntervention.title.charAt(0).toLowerCase()}${topIntervention.title.slice(1)}, check your sets per muscle this week, or schedule an away week?`
-        : "Want to check this phase's focus, swap an exercise across your program, or schedule an away week?",
       hooks: baseHooks,
     });
   }
@@ -526,9 +487,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     hooks.push({ label: 'Reset to default', text: 'Reset my progress widgets' });
     return composeCoachOpening({
       id: 'progress-widgets',
-      greeting: "Hey — let's tailor what you track here.",
       context: `You have ${activeCount} of ${totalAvailable} tracking cards turned on.`,
-      nextActionPrompt: 'Want me to add Body Composition, Strength Balance, or Measurements, or reset your layout to default?',
       hooks,
     });
   }
@@ -536,9 +495,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const stepsInfo = buildStepsCoachingSummary(biometrics, profile, input.now);
     return composeCoachOpening({
       id: 'progress-steps',
-      greeting: "Hey — here's your step activity check-in.",
       context: stepsInfo.progressText,
-      nextActionPrompt: "Want simple ways to add 1,000 steps a day without adding leg fatigue, or to log today's steps?",
       hooks: [
         { label: 'How can I improve my steps?', text: 'How can I increase my daily steps?' },
         { label: 'Log steps today', text: 'Log ', fill: true },
@@ -559,9 +516,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     }
     return composeCoachOpening({
       id: 'progress-whoop',
-      greeting: "Hey — here's how your recovery telemetry looks.",
       context: buildWhoopCoachingSummary(biometrics, workouts, profile),
-      nextActionPrompt: 'Want to check if you should push or hold today, or how readiness adjusts your working sets?',
       hooks,
     });
   }
@@ -582,9 +537,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     if (customised) hooks.push({ label: "Use my plan's goals", text: "Use my plan's goals" });
     return composeCoachOpening({
       id: 'goals-settings',
-      greeting: "Hey — let's set up targets that keep you moving.",
       context: `Tell me a goal and I'll set it right here, like "12 chin-ups" or "100 kg bench press". Your plan's goals are the defaults${customised ? ', and you can go back to them any time' : ''}.`,
-      nextActionPrompt: 'Which target would you like to set or adjust first?',
       hooks,
     });
   }
@@ -598,9 +551,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         : 'Log your weight and body fat % to track weight, body fat, and lean body mass together.';
     return composeCoachOpening({
       id: 'progress-composition',
-      greeting: "Hey — let's review your body composition.",
       context: compLine,
-      nextActionPrompt: 'Want to check your lean mass trend, log a new weight or body fat reading, or see why scale weight can hold flat during recomposition?',
       hooks: [
         { label: 'Composition trend', text: 'How is my body composition trending?' },
         { label: 'Log weight', text: `Log weight `, fill: true },
@@ -618,12 +569,10 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const fmtLen = (cm: number) => (unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${cm} cm`);
     return composeCoachOpening({
       id: 'progress-measurements',
-      greeting: "Hey — let's check your tape measurements.",
       context:
         loggedSites.length > 0
           ? `You've tracked ${loggedSites.length} of 12 body tape sites${latestWaist ? ` (latest waist ${fmtLen(latestWaist)})` : ''}.`
           : 'You can track any of the 11 tape measurement sites (waist, chest, neck, arms, thighs, calves) right here or in the form.',
-      nextActionPrompt: 'Want to log a new waist or arm measurement right here, or review your latest site trends?',
       hooks: [
         { label: 'Show my measurements', text: 'What are my latest body measurements?' },
         { label: 'Log waist', text: 'Log waist ', fill: true },
@@ -634,9 +583,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   if (place.detail === 'muscles') {
     return composeCoachOpening({
       id: 'progress-muscles',
-      greeting: "Hey — let's look at your muscle groups.",
       context: 'Each one shows its hard sets, the strength of the lift that trains it most, and its size when you have measured it.',
-      nextActionPrompt: 'Which muscle would you like to check?',
       hooks: [
         { label: 'Which muscle needs more sets?', text: 'Which muscle needs more sets this week?' },
         { label: 'How is my chest progressing?', text: 'How is my chest progressing?' },
@@ -653,11 +600,9 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
           : 'Am I gaining weight?';
     return composeCoachOpening({
       id: 'progress-weight',
-      greeting: "Hey — let's check your bodyweight trend.",
       context: hasWeighIn
         ? `Your 7-day average is ${precise(input.bodyweightEmaKg)}. For ${GOAL_DISPLAY_NAME[profile.goalPhase || 'Lean Bulk']}, I can tell you which way it's moving.`
         : "You haven't logged a weigh-in yet, so log your weight here and I can track how it moves against your goal.",
-      nextActionPrompt: "Want to check your weekly rate of change, log today's morning weight, or dial in your daily protein target?",
       hooks: [
         { label: direction, text: direction },
         { label: 'Log weight', text: 'Log weight ', fill: true },
@@ -680,15 +625,11 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const topBal = balInterventions[0];
     return composeCoachOpening({
       id: 'progress-standards',
-      greeting: "Hey — let's check your strength standards and balance.",
       context: topBal
         ? `${topBal.title}: ${topBal.rationale}`
         : strength
         ? `Your closest strength level is ${strength.title}: ${describeGoalStanding(strength, precise)}.`
         : 'Strength levels compare your lifts with your bodyweight — log your weight to see where each lift stands.',
-      nextActionPrompt: topBal
-        ? 'Want me to rebalance your program for this, or check your weakest lift?'
-        : 'Want to check your weakest lift, see how strength tiers are worked out, or set a personal lift goal?',
       hooks: [
         ...(topBal ? [{ label: topBal.ctaLabel, text: topBal.coachPrompt }] : []),
         { label: "What's my weakest lift?", text: "What's my weakest lift?" },
@@ -705,11 +646,9 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const lastTonnage = last ? calculateSessionTonnage(last, hasWeighIn ? input.bodyweightEmaKg : 0).tonnageKg : 0;
     return composeCoachOpening({
       id: 'progress-recent',
-      greeting: "Hey — let's review your recent sessions.",
       context: last
-        ? `Your last session was ${last.name} (${last.date}${lastTonnage > 0 ? `, ${formatWeight(lastTonnage, unit)} tonnage` : ''}).`
+        ? `Your last session was ${last.name} on ${formatShortDate(last.date, 'auto')}${lastTonnage > 0 ? `, ${formatWeight(lastTonnage, unit)} lifted in all` : ''}.`
         : 'Once you finish your first workout, your recent sessions and set history will appear here.',
-      nextActionPrompt: 'Want a full recap of your last workout, your tonnage trend, or how your lifts are progressing?',
       hooks: [
         { label: 'Last workout recap', text: 'What did I do last workout?' },
         { label: 'Last session tonnage', text: 'What was my tonnage last workout?' },
@@ -721,12 +660,10 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const completedCount = workouts.filter((w) => w.completed).length;
     return composeCoachOpening({
       id: 'progress-bests',
-      greeting: "Hey — let's look at your personal bests.",
       context:
         completedCount > 0
           ? `You have ${completedCount} finished workout${completedCount === 1 ? '' : 's'} with personal bests on the Strength card.`
           : 'Complete your first workout to start logging personal bests and estimated maxes.',
-      nextActionPrompt: 'Want to check your strength levels, see how your estimated max is worked out, or see which lifts have gone up most?',
       hooks: [
         { label: 'My strength levels', text: 'What are my strength standards?' },
         { label: 'How is my max estimated?', text: 'How is my estimated max worked out?' },
@@ -739,9 +676,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     const completedCount = workouts.filter((w) => w.completed).length;
     return composeCoachOpening({
       id: 'progress-lifetime',
-      greeting: "Hey — here's your big-picture training progress.",
       context: `You've logged ${completedCount} finished workout${completedCount === 1 ? '' : 's'} in total.`,
-      nextActionPrompt: 'Want to check your training streak, review your overall strength gains, or see where your weekly volume stands?',
       hooks: [
         { label: 'My training streak', text: 'What is my training streak?' },
         { label: 'How am I doing?', text: 'How am I doing?' },
@@ -754,9 +689,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     'Your goals fill in as you train.';
   return composeCoachOpening({
     id: 'progress',
-    greeting: "Hey — let's check how your training is progressing.",
     context: standingSummary,
-    nextActionPrompt: "Want a check-in on your strength gains, your weakest lift, or to log today's weight or a new goal?",
     hooks: [
       { label: 'How am I doing?', text: 'How am I doing?' },
       { label: 'Am I getting stronger?', text: 'Am I getting stronger?' },
