@@ -442,6 +442,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const [bestsSearchQuery, setBestsSearchQuery] = useState('');
   // Strength screen: strength standards with the exercises in each movement, or every exercise by its latest best.
   const [strengthView, setStrengthView] = useState<'standards' | 'exercises'>('standards');
+  // Body screen: composition (weight, scale metrics, tape) or each muscle group's sets, strength and size.
+  const [bodyView, setBodyView] = useState<'composition' | 'muscles'>('composition');
   // Older entry points: personal bests now live on the Strength screen, muscles on the Body screen.
   useEffect(() => {
     if (detail === 'bests') {
@@ -810,6 +812,45 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
           return (
             <>
+              {isWeight && (
+                <div className="wk-segments grid-cols-2" role="tablist" aria-label="Body view">
+                  {(['composition', 'muscles'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={bodyView === v}
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setBodyView(v);
+                      }}
+                      className={`wk-segment ${bodyView === v ? 'is-active' : ''}`}
+                    >
+                      {v === 'composition' ? 'Composition' : 'Muscle groups'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {isWeight && bodyView === 'muscles' ? (
+                /* Muscle groups: each muscle's sets (plan weeks), the lifts that mainly train it, and its size. */
+                muscleProgress.length > 0 ? (
+                  muscleProgress.map((m) => (
+                    <MuscleProgressCard
+                      key={m.key}
+                      id={`muscle-${m.key}`}
+                      progress={m}
+                      formatLength={fmt.length}
+                      formatWeight={(kg) => units.formatPrecise(kg)}
+                      onSelectExercise={(id) => setInspectedExerciseId(id)}
+                    />
+                  ))
+                ) : (
+                  <div className="wk-card">
+                    <p className="wk-body max-w-prose">No workout finished yet, so no muscle group has sets, strength or size to show.</p>
+                  </div>
+                )
+              ) : (
+              <>
               {/* Focused actions at the top matching the active screen */}
               <div className="flex flex-col gap-2">
                 <button
@@ -1012,27 +1053,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   )}
                 </section>
               )}
-              {/* Body lens, by muscle: each muscle's sets (plan weeks), the lifts that mainly train it, and its size. */}
-              {isWeight && (
-                <>
-                  <h2 className="wk-h1 mt-2">By muscle</h2>
-                  {muscleProgress.length > 0 ? (
-                    muscleProgress.map((m) => (
-                      <MuscleProgressCard
-                        key={m.key}
-                        id={`muscle-${m.key}`}
-                        progress={m}
-                        formatLength={fmt.length}
-                        formatWeight={(kg) => units.formatPrecise(kg)}
-                        onSelectExercise={(id) => setInspectedExerciseId(id)}
-                      />
-                    ))
-                  ) : (
-                    <div className="wk-card">
-                      <p className="wk-body max-w-prose">Finish a workout to see each muscle&apos;s sets, strength and size here.</p>
-                    </div>
-                  )}
-                </>
+              </>
               )}
             </>
           );
