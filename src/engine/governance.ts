@@ -432,7 +432,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Which Exercise a Message Names, and Which App Cards an Answer Shows',
     kind: 'engine',
     canonicalFiles: ['src/services/coachAnswers.ts'],
-    additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there. Which of the app\'s cards and charts a coach answer shows (weight, composition, tape, strength standard, exercise trend, muscle group) is decided only by coachVisualsFor; the chat draws them with the Progress components, never copies of them.',
+    additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there. Which of the app\'s cards and charts a coach answer shows (weight, composition, tape, strength standard, exercise trend, muscle group) is decided only by coachVisualsFor; the chat draws them with the Progress components, never copies of them, and model text never draws one (drawsVisualInText in runReadAloudQaGate rejects text tables, bars and diagrams).',
     ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn', 'coachVisualsFor'],
   },
   {

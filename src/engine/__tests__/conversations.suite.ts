@@ -339,6 +339,27 @@ export const SCENARIOS: Scenario[] = [
     todayReading: { waistCm: 84 },
     turns: [{ user: "How's my waist measurement?", expect: { noChange: true, visuals: ['body_chart:waist'] } }],
   },
+  // The model never draws a chart: a text table or bar chart is withheld and the app's own chart shows.
+  {
+    id: 'cards-model-table-withheld',
+    category: 'open_question',
+    mode: 'cloud',
+    turns: [{
+      user: 'How is my bench progressing? Show me a chart',
+      model: { text: "Here's a chart of your bench:\n| Week | Max |\n|---|---|\n| 1 | 80 kg |\n| 2 | 82 kg |" },
+      expect: { noChange: true, modelTextHidden: true, visuals: ['strength_standard:Horizontal Push', 'exercise_trend'] },
+    }],
+  },
+  {
+    id: 'cards-model-bars-withheld',
+    category: 'open_question',
+    mode: 'cloud',
+    turns: [{
+      user: 'Graph my weight change',
+      model: { text: 'Your weight is climbing slowly.\nWeek 1 ▇▇▇▇\nWeek 2 ▇▇▇▇▇' },
+      expect: { noChange: true, modelTextHidden: true, visuals: ['body_chart:bodyweight'] },
+    }],
+  },
   {
     id: 'cards-none-for-requests',
     category: 'action',

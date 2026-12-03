@@ -5671,6 +5671,25 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(coach.claimsPastResults("You've completed 18/17 reps per set.") && coach.claimsPastResults('You did not reach the target reps.') && !coach.claimsPastResults("You're aiming for 18 reps today."), 'Model check: invented past results are rejected, today\'s plan is fine');
     assert(coach.misnamesEquipment('Focus on slowly lifting the dumbbells. Your lateral raises should be smooth.', [{ name: 'Cable Lateral Raise', equipment: 'cable' }]), 'Model check: calling a cable exercise a dumbbell one is rejected');
     assert(coach.changesPlanWeight('Since you are below target, you may need to increase the weight.') && !coach.changesPlanWeight('The weight will go up once every set reaches the top of the range.'), "Model check: the plan decides weights, the coach doesn't");
+    {
+      const { drawsVisualInText, runReadAloudQaGate } = await import('../contentStrategy');
+      const drawn = [
+        '| Week | Max |\n|---|---|\n| 1 | 80 kg |',
+        '```\nweek1 ####\n```',
+        'Week 1 ▇▇▇▇ Week 2 ▇▇▇▇▇',
+        'Squat  ##########\nBench  ######',
+        'mermaid\ngraph LR; A-->B',
+        "Here's a quick chart of your progress.",
+        "I've plotted a graph for you below.",
+      ];
+      const plain = [
+        'Your bench estimated max is up, and the chart above shows the trend.',
+        '- **Weight:** steady\n- **Waist:** down',
+        'Your weight chart shows a slow climb.',
+      ];
+      assert(drawn.every(drawsVisualInText) && drawn.every((t) => !runReadAloudQaGate(t).passed), 'Model check: text tables, bars, code blocks, diagrams and "here\'s a chart" are rejected; the app draws its own charts');
+      assert(!plain.some(drawsVisualInText), 'Model check: prose that mentions the app\'s chart, and bold-lead bullets, are kept');
+    }
     // Checks written from the Qwen fallback's answers (WebGPU, used where Gemini Nano isn't exposed).
     assert(coach.contradictsRecovery("If you feel flat, it means your muscles need more rest.", 'Primed') && coach.contradictsRecovery('Focus on form rather than pushing yourself too hard.', 'Normal') && !coach.contradictsRecovery('Your recovery is high, so follow the plan.', 'Primed'), 'Model check: advice that contradicts today\'s recovery is rejected');
     assert(coach.contradictsRecovery('Push hard on your first set today.', 'Amber Shield'), 'Model check: "push hard" on a low-recovery day is rejected');
