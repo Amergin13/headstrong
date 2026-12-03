@@ -638,7 +638,7 @@ export const FLOW_NODES: FlowNodeSpec[] = [
     id: 'n-5-comp',
     laneId: 'progress',
     stepCode: '5.4',
-    title: 'Weight, BLE scale & 12-site tape',
+    title: 'Weight, BLE scale & 11-site tape',
     summary: 'Logs manual or RENPHO BLE (0x55AA) weigh-ins, 7-day EMA trend, Siedler-bounded FFM, and tape sites.',
     surfaceTag: 'CompositionCard',
     sourceModule: 'src/services/renphoBluetooth.ts · CompositionCard.tsx',

@@ -72,7 +72,6 @@ const CHART_ID_TO_TAPE_SITE: Partial<Record<string, BodyMeasurementSite>> = {
   chest: 'chest',
   waist: 'waist',
   'waist-to-height': 'waist',
-  abdomen: 'abdomen',
   hips: 'hip',
   'bicep-left': 'bicep_left',
   'bicep-right': 'bicep_right',
@@ -315,7 +314,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const avgSteps7d = useMemo(() => averageRecentSteps(biometrics, 7), [biometrics]);
   const latestStepsEntry = stepsChart.points[stepsChart.points.length - 1];
   const stepsGoal = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps');
-  const tapeHighlights = useMemo(() => measurementHighlights(compositionCharts), [compositionCharts]);
+  // Waist sits in the composition rows (it stands in for fat), so Measurements shows the other sites.
+  const waistLogged = useMemo(() => biometrics.some((b) => (b.waistCm ?? 0) > 0), [biometrics]);
+  const tapeHighlights = useMemo(
+    () => measurementHighlights(compositionCharts.filter((c) => c.id !== 'waist'), 3),
+    [compositionCharts]
+  );
   const bestValue = (b: (typeof personalBests)[number]) =>
     b.isBodyweight ? { value: `${b.reps}`, unit: 'reps' } : { value: units.format(b.weightKg, false), unit: `${units.unit} × ${b.reps}` };
   const whole = (kg: number) => Math.round(units.toDisplay(kg)).toLocaleString();
@@ -1156,7 +1160,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                     };
                   })}
                 />
-              ) : (
+              ) : waistLogged ? null : (
                 <p className="wk-caption mt-1 max-w-prose">
                   Add your waist to see size alongside weight: measure at the navel, first thing in the morning.
                 </p>

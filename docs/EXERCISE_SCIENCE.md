@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**40 rules.** 10 established, 21 coaching framework, 9 Treise estimates. **0 reviewed** by a qualified person so far.
+**41 rules.** 10 established, 21 coaching framework, 10 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -489,6 +489,22 @@ Body fat and lean mass from a consumer scale only count as a trend over 12+ week
 - **Sources:** Siedler et al. (2023), consumer BIA accuracy
 - **Poliquin:** Not covered by the book. Poliquin's later BioSignature method linked skinfold sites to hormones; that link is not supported by research and Treise does not use it.
 - **Code:** [`BIA_MIN_SPAN_DAYS`](../src/engine/knowledgeGraph.ts)
+- **Review:** unreviewed
+
+### composition-change
+
+The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss.
+
+| Value | Now |
+|---|---|
+| Weight steady band (kg) | 0.5 |
+| Waist steady band (cm) | 1 |
+| Smoothing (days) | 7 |
+
+- **Evidence:** Treise estimate (needs expert review)
+- **Sources:** Ross et al. (2020), waist circumference as a vital sign (IAS/ICCR consensus); Siedler et al. (2023), consumer BIA accuracy
+- **Poliquin:** Not covered by the book. Poliquin tracked body fat by skinfolds; Treise uses the waist because a tape is what most athletes have.
+- **Code:** [`WEIGHT_STEADY_KG`](../src/services/compositionOverview.ts)
 - **Review:** unreviewed
 
 ## Periodisation

@@ -4430,7 +4430,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         'chest',
         'waist',
         'waist-to-height',
-        'abdomen',
         'hips',
         'bicep-left',
         'bicep-right',
@@ -4438,8 +4437,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         'thigh-right',
         'calf-left',
         'calf-right',
-      ].every((id) => charts.some((c) => c.id === id)),
-      'Composition charts cover all 13 RENPHO scale metrics and all 12 RENPHO tape measure sites'
+      ].every((id) => charts.some((c) => c.id === id)) && !charts.some((c) => c.id === 'abdomen'),
+      'Composition charts cover all 13 RENPHO scale metrics and all 11 tape measure sites (abdomen is waist)'
     );
     assert(
       byId('bodyweight').points.length === 22 && byId('bodyweight').secondary!.length === 22 && /a week/.test(byId('bodyweight').summary) && /Build Muscle/.test(byId('bodyweight').summary) && !/lean bulk/i.test(byId('bodyweight').summary),
@@ -4478,16 +4477,15 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(buildStrengthCharts({ workouts: [], profile: bulker, bodyweightKg: 80, fmt: fmtP }).length === 1, 'With no workouts, only the weekly sets card (as an example) shows');
   }
 
-  console.log('\n[38. RENPHO Bluetooth Scale (13 Metrics) & Smart Tape Measure (12 Sites) + Knowledge Graph Trends]');
+  console.log('\n[38. RENPHO Bluetooth Scale (13 Metrics) & Smart Tape Measure (11 Sites) + Knowledge Graph Trends]');
   {
     assert(
-      BODY_MEASUREMENT_SITES.length === 12 &&
+      BODY_MEASUREMENT_SITES.length === 11 &&
         [
           'neck',
           'shoulder',
           'chest',
           'waist',
-          'abdomen',
           'hip',
           'bicep_left',
           'bicep_right',
@@ -4496,7 +4494,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           'calf_left',
           'calf_right',
         ].every((id, idx) => BODY_MEASUREMENT_SITES[idx]?.id === id),
-      'BODY_MEASUREMENT_SITES covers all 12 RENPHO Smart Tape Measure sites in exact canonical order'
+      'BODY_MEASUREMENT_SITES covers the 11 tape sites in RENPHO order, waist at the navel (no separate abdomen)'
     );
 
     assert(
@@ -4779,7 +4777,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         shouldersCm: 122.0,
         chestCm: 104.0,
         waistCm: 84.0,
-        abdomenCm: 86.0,
         hipsCm: 98.0,
         bicepLeftCm: 37.8,
         bicepRightCm: 38.0,
@@ -4796,7 +4793,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         shouldersCm: 123.5,
         chestCm: 105.5,
         waistCm: 82.5,
-        abdomenCm: 84.2,
         hipsCm: 97.5,
         bicepLeftCm: 38.4,
         bicepRightCm: 38.6,
@@ -4814,12 +4810,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const kgComp = buildBodyCompositionKnowledgeGraph(multiSiteLogs, bulker);
     assert(
       kgComp.populatedScaleCount === 13 &&
-        kgComp.populatedTapeCount === 12 &&
+        kgComp.populatedTapeCount === 11 &&
         kgComp.scaleTrends.every((t) => t.sampleCount === 2) &&
         kgComp.tapeTrends.every((t) => t.sampleCount === 2) &&
         kgComp.bilateralSymmetry.length === 3 &&
         kgComp.bilateralSymmetry.every((p) => p.status === 'balanced'),
-      `Knowledge Graph tracks all 13 scale trends (${kgComp.populatedScaleCount}/13), all 12 tape trends (${kgComp.populatedTapeCount}/12), and 3 bilateral symmetry pairs`
+      `Knowledge Graph tracks all 13 scale trends (${kgComp.populatedScaleCount}/13), all 11 tape trends (${kgComp.populatedTapeCount}/11), and 3 bilateral symmetry pairs`
     );
 
     const chartsCm = buildCompositionCharts({ biometrics: multiSiteLogs, profile: bulker, fmt: fmtCm });
@@ -4834,7 +4830,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       'chest',
       'waist',
       'waist-to-height',
-      'abdomen',
       'hips',
       'bicep-left',
       'bicep-right',
@@ -4848,7 +4843,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const c = chartsCm.find((ch) => ch.id === id);
         return c !== undefined && c.points.length === 2;
       }),
-      'All 13 scale metric charts and 12 tape circumference charts populate 2-point time series when logged'
+      'All 13 scale metric charts and 11 tape circumference charts populate 2-point time series when logged'
     );
     const shouldersCmChart = chartsCm.find((c) => c.id === 'shoulders')!;
     const shouldersInChart = chartsIn.find((c) => c.id === 'shoulders')!;
@@ -11992,13 +11987,17 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       today: today59,
     });
 
+    // Under 12 weeks, scale body fat and lean mass are within the scale's error (BIA_MIN_SPAN_DAYS):
+    // the rows show them, but neither counts as moving, and the summary leans on the weight.
     assert(
       recompOverview.points.length === 3 &&
-        recompOverview.weight.delta === 1 &&
+        recompOverview.dataCase === 'scale' &&
+        recompOverview.rows.map((r) => r.id).join() === 'weight,bodyFat,leanMass' &&
         recompOverview.bodyFat.delta === -2 &&
-        recompOverview.leanMass.delta === 2.4 &&
+        recompOverview.rows.find((r) => r.id === 'bodyFat')?.direction === 'steady' &&
+        recompOverview.rows.find((r) => r.id === 'leanMass')?.direction === 'steady' &&
         !recompOverview.summary.sparse &&
-        /recomposition|lean mass/i.test(recompOverview.summary.fallback) &&
+        /12 weeks/.test(recompOverview.summary.fallback) &&
         !/Lean Bulk|Cut \/ Recomp|Maingain/.test(recompOverview.summary.fallback) &&
         /Stay Lean/.test(lbOverview.summary.facts.join(' ')) &&
         emptyOverview.points.length === 0 &&
@@ -12007,9 +12006,51 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         emptyOverview.leanMass.latest === undefined &&
         weightOnlyOverview.bodyFat.count === 0 &&
         weightOnlyOverview.leanMass.count === 0 &&
-        weightOnlyOverview.summary.sparse,
+        weightOnlyOverview.dataCase === 'weight_only' &&
+        weightOnlyOverview.rows.map((r) => r.id).join() === 'weight' &&
+        /muscle or fat/.test(weightOnlyOverview.summary.fallback),
       'Composition overview overlays Weight, Body fat %, and Lean body mass accurately with honest empty/weight-only states'
     );
+
+    // 2b. The three data cases and which way each metric moved decide the rows and the summary.
+    {
+      const run = (days: number, f: (a: number) => Partial<BiometricLog>, goalPhase: UserProfile['goalPhase'] = 'Lean Bulk') =>
+        compMod.buildCompositionOverview({
+          biometrics: Array.from({ length: days / 3 + 1 }, (_, i) => ({ ...blank59, bodyweightKg: 0, date: d59(days - i * 3), ...f(i * 3) })) as BiometricLog[],
+          goalPhase,
+          timeline: '1Y',
+          formatWeight: (kg) => `${Math.round(kg * 10) / 10} kg`,
+          formatPreciseWeight: (kg) => `${Math.round(kg * 10) / 10} kg`,
+          formatLength: (cm) => `${cm} cm`,
+          today: today59,
+        });
+      const leanGain = run(120, (a) => ({ bodyweightKg: 80 + (a / 120) * 3, bodyFatPct: 18 - a / 120 }));
+      const fatGain = run(120, (a) => ({ bodyweightKg: 80 + (a / 120) * 3, bodyFatPct: 16 + (a / 120) * 3 }));
+      const cut = run(120, (a) => ({ bodyweightKg: 85 - (a / 120) * 5, bodyFatPct: 22 - (a / 120) * 5 }), 'Cut / Recomp');
+      const waistHolding = run(60, (a) => ({ bodyweightKg: 80 + (a / 60) * 1.5, ...(a % 12 === 0 ? { waistCm: 84 } : {}) }));
+      const waistGrowing = run(60, (a) => ({ bodyweightKg: 80 + (a / 60) * 2.5, ...(a % 12 === 0 ? { waistCm: 84 + (a / 60) * 2 } : {}) }));
+      const waistShrinking = run(60, (a) => ({ bodyweightKg: 80 + (a % 2 ? 0.2 : -0.2), ...(a % 12 === 0 ? { waistCm: 88 - (a / 60) * 2 } : {}) }), 'Maingain');
+      const weightOnly = run(60, (a) => ({ bodyweightKg: 80 + (a / 60) * 1.5 }));
+      const ids = (o: typeof leanGain) => o.rows.map((r) => r.id).join();
+      const lines = [leanGain, fatGain, cut, waistHolding, waistGrowing, waistShrinking, weightOnly].map((o) => o.summary.fallback);
+      assert(
+        leanGain.dataCase === 'scale' && ids(leanGain) === 'weight,bodyFat,leanMass' &&
+          /Most of the weight you've gained is lean mass/.test(leanGain.summary.fallback) &&
+          /Most of the weight you've gained is fat/.test(fatGain.summary.fallback) &&
+          /smaller surplus/.test(fatGain.summary.fallback) &&
+          /Most of the weight you've lost is fat/.test(cut.summary.fallback) &&
+          cut.rows.find((r) => r.id === 'bodyFat')?.onGoal === true &&
+          waistHolding.dataCase === 'weight_waist' && ids(waistHolding) === 'weight,waist' &&
+          /little of the gain is fat/.test(waistHolding.summary.fallback) &&
+          /some of the gain is fat/.test(waistGrowing.summary.fallback) &&
+          /losing fat and keeping muscle/.test(waistShrinking.summary.fallback) &&
+          weightOnly.dataCase === 'weight_only' && ids(weightOnly) === 'weight' &&
+          /gaining about .* a week/.test(weightOnly.summary.fallback) &&
+          /muscle or fat/.test(weightOnly.summary.fallback) &&
+          lines.every((l) => l.split('\n').length === 2 && !/\b(check|compare|monitor|log|weigh)\b/i.test(l)),
+        `Composition rows and summary follow the data case: scale (what the change is made of), weight and waist (waist stands in for fat), weight only (pace and what it can't show) (${lines.join(' | ')})`
+      );
+    }
 
     // 3. AI insight grounding & unit checks
     const validDraft = `Lean mass climbed +2.4 kg to 66.4 kg while body fat dropped 2 points (18%). Training continues driving clean recomposition toward Build Muscle.`;
@@ -12038,15 +12079,13 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       compCardSrc.includes('useUnits()') &&
         compCardSrc.includes('<TimelineToggle') &&
         compCardSrc.includes('<CoachSummaryText') &&
-        compCardSrc.includes('data-layer="lean-mass"') &&
-        compCardSrc.includes('data-layer="body-fat"') &&
-        !compCardSrc.includes('<circle') &&
-        compCardSrc.includes('Lean mass') &&
-        compCardSrc.includes('Body fat') &&
+        compCardSrc.includes('overview.rows.map') &&
+        compCardSrc.includes('<TrendChart') &&
+        !compCardSrc.includes('data-layer="lean-mass"') &&
         analyticsSrc59.includes("hasWidget('composition')") &&
         analyticsSrc59.includes('<CompositionCard') &&
         dsSrc59.includes('<CompositionCard'),
-      'CompositionCard, AnalyticsTab, and DesignSystemApp expose the optional Composition widget as one stacked area chart without point markers'
+      'CompositionCard, AnalyticsTab, and DesignSystemApp show the optional Composition widget as one row per metric, each with its own line (no stacked area)'
     );
   }
 
@@ -13466,7 +13505,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         legacyAfter.exercises[1].sets[0].actualWeightKg === 25 &&
         mb6After.exercises[0].sets[0].actualWeightKg === 12 &&
         activeAfter.exercises[0].sets[0].targetWeightKg === 24 &&
-        localStorage.getItem('treise_schema_version') === '10',
+        localStorage.getItem('treise_schema_version') === '11',
       'Storage migration v9+ halves legacy combined paired-DB logs (48->24), keeps single-DB (25) & native MB6 per-DB (12), and is idempotent'
     );
 
@@ -13485,6 +13524,42 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         restored64.workouts[0].exercises[1].sets[0].actualWeightKg === 25,
       'Pre-v9 JSON backup restore upgrades legacy combined DB loads to per-DB automatically'
     );
+
+    // F. Storage v11: abdomen is waist. A day's abdomen reading becomes its waist reading; where the
+    // day already has a waist reading the abdomen number stays stored, so nothing saved is lost.
+    {
+      const blankBio = { hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0, bodyweightKg: 80 };
+      const v10Logs = [
+        { date: '2026-10-01', ...blankBio, abdomenCm: 88 },
+        { date: '2026-10-08', ...blankBio, waistCm: 85, abdomenCm: 87 },
+        { date: '2026-10-15', ...blankBio, waistCm: 84 },
+      ];
+      localStorage.setItem('treise_biometrics_v3', JSON.stringify(v10Logs));
+      localStorage.setItem('treise_profile_v3', JSON.stringify({ ...NEW_USER_PROFILE, progressWidgets: ['composition', 'chart:abdomen', 'chart:waist'] }));
+      localStorage.setItem('treise_schema_version', '10');
+      runStorageMigrations();
+      runStorageMigrations(); // idempotent
+      const migrated = loadBiometrics();
+      const migratedProfile = loadProfile() as UserProfile & { progressWidgets?: string[] };
+      const backup = importUserDataJSON(
+        JSON.stringify({ appVersion: '1.0.0', exportedAt: '2026-11-10T00:00:00Z', schemaVersion: 10, profile: { ...NEW_USER_PROFILE, progressWidgets: ['chart:abdomen'] }, biometrics: v10Logs, workouts: [], activeWorkout: { ...legacySaved, completed: false }, exercises: SEED_EXERCISES })
+      );
+      const roundTrip = importUserDataJSON(exportAllUserDataJSON());
+      const waistOn = (logs: BiometricLog[], date: string) => logs.find((l) => l.date === date)?.waistCm;
+      assert(
+        waistOn(migrated, '2026-10-01') === 88 &&
+          migrated.find((l) => l.date === '2026-10-01')?.abdomenCm === undefined &&
+          waistOn(migrated, '2026-10-08') === 85 &&
+          migrated.find((l) => l.date === '2026-10-08')?.abdomenCm === 87 &&
+          waistOn(migrated, '2026-10-15') === 84 &&
+          migratedProfile.progressWidgets?.join() === 'composition,chart:waist' &&
+          waistOn(backup.biometrics, '2026-10-01') === 88 &&
+          (backup.profile as UserProfile & { progressWidgets?: string[] }).progressWidgets?.join() === 'chart:waist' &&
+          waistOn(roundTrip.biometrics, '2026-10-01') === 88 &&
+          roundTrip.biometrics.find((l) => l.date === '2026-10-08')?.abdomenCm === 87,
+        'Storage v11 folds abdomen readings into waist (keeping a same-day abdomen number), moves a pinned Abdomen chart to Waist, and old backups import the same way'
+      );
+    }
 
     // E. Spreadsheet import stores per-DB load and calculates volume against pair load
     const dbSheet = `WORKOUT 1: UPPER PUSH,,,,,,,,,,,,

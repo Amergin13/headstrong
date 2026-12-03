@@ -8,7 +8,6 @@ export type TapeMeasurementField = keyof Pick<
   | 'shouldersCm'
   | 'chestCm'
   | 'waistCm'
-  | 'abdomenCm'
   | 'hipsCm'
   | 'bicepLeftCm'
   | 'bicepRightCm'
@@ -30,8 +29,9 @@ export interface BodySiteDefinition {
 }
 
 /**
- * All 12 circumference sites captured by the RENPHO Smart Body Tape Measure,
- * also available for manual entry at any time.
+ * The circumference sites captured by the RENPHO Smart Body Tape Measure, also available for manual
+ * entry at any time. Waist is taken at the navel (the industry-standard site; the old "abdomen" site
+ * measured the same place and was folded into it, storage v11).
  */
 export const BODY_MEASUREMENT_SITES: readonly BodySiteDefinition[] = [
   {
@@ -69,19 +69,9 @@ export const BODY_MEASUREMENT_SITES: readonly BodySiteDefinition[] = [
     field: 'waistCm',
     label: 'Waist',
     shortLabel: 'Waist',
-    hint: 'Around the narrowest part of the natural waist, relaxed exhale',
+    hint: 'Around the navel, relaxed, after a normal breath out',
     minCm: 40,
     maxCm: 200,
-    primary: true,
-  },
-  {
-    id: 'abdomen',
-    field: 'abdomenCm',
-    label: 'Abdomen',
-    shortLabel: 'Abdomen',
-    hint: 'Around the navel at the fullest part of the abdomen, relaxed',
-    minCm: 40,
-    maxCm: 210,
     primary: true,
   },
   {

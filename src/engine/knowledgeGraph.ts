@@ -665,7 +665,6 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'tape measure',
       'circumference',
       'waist',
-      'abdomen',
       'bicep left',
       'bicep right',
       'thigh left',
@@ -1056,7 +1055,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         action:
           'Action card (prime, then execute): ExerciseCard, the week hub. Header -> summary (top, no divider under it) -> canvas (optional trend line, then the sets grid or workout rows) -> optional expandable footer. The summary leads so the cue flows straight into the sets.',
         diagnostic:
-          'Diagnostic card (inspect, then synthesise): Composition, a measurement, Strength, an exercise. Header (with the > HeaderActionButton) -> optional time scope (the existing TimelineToggle, directly under the header) -> canvas (borderless KPI strip and chart) -> hairline -> summary underneath -> optional secondary link. One object is one card in every context: an exercise is ProgressChartCard fed by buildExerciseTrendModel on the Progress tab, in the drill-in History tab and in the coach chat; the workout ExerciseCard keeps its own layout but reads the same calculation. Labels in sentence case ("Estimated max", "7-day average"); the exercise KPI strip is Estimated max (latest, accent) | Best set | Last; the change badge measures within what the chart shows ("since Jun 7"), so it moves the way the line does; charts are the plain minimal line (no axes); dates read "Jun 7" (formatShortDate), with the year only when needed. The summary never repeats the headline or badge: line 1 says what the chart cannot (how often), line 2 the best ever when it is not the latest.',
+          'Diagnostic card (inspect, then synthesise): Composition, a measurement, Strength, an exercise. Header (with the > HeaderActionButton) -> optional time scope (the existing TimelineToggle, directly under the header) -> canvas (borderless KPI strip and chart) -> hairline -> summary underneath -> optional secondary link. One object is one card in every context: an exercise is ProgressChartCard fed by buildExerciseTrendModel on the Progress tab, in the drill-in History tab and in the coach chat; the workout ExerciseCard keeps its own layout but reads the same calculation. Labels in sentence case ("Estimated max", "7-day average"); the exercise KPI strip is Estimated max (latest, accent) | Best set | Last; the change badge measures within what the chart shows ("since Jun 7"), so it moves the way the line does; charts are the plain minimal line (no axes); dates read "Jun 7" (formatShortDate), with the year only when needed. The summary never repeats the headline or badge: line 1 says what the chart cannot (how often), line 2 the best ever when it is not the latest. Composition is one row per metric (Weight, then Body fat % and Lean mass when a scale reports them, then Waist when measured), each with its figure, its change and its own plain line scaled to its own range (7-day averages), in the accent when moving the way the goal wants; never a stacked area from zero, which hides the change. Its summary follows the data the athlete has: a smart scale says what the change is made of (only after 12 weeks and beyond ±2, else the weight leads); weight and waist read the waist as the sign of fat; weight alone gives the pace against the goal and what the scale cannot show.',
         drillIn:
           'Drill-in sheet (navigate, then deep-dive): ExerciseDetailModal. Fixed top: title (no eyebrow) + close HeaderActionButton -> Overview | Form | History tabs -> hairline. Overview: standing and milestone -> summary (the only tab with one) -> anatomy and specs -> footer that depends on the entry point (today\'s prescription and Swap from a workout; In your program and Similar exercises from elsewhere). History: the exercise trend card (the diagnostic card the Progress tab and the coach chat show, without its card chrome, opening on All) -> flat hairline-separated session log (Set | Load x Reps | Reps in reserve).',
         sparse:
@@ -2178,7 +2177,7 @@ export function clearKnowledgeGraphCache(): void {
 
 /**
  * Builds the longitudinal Body Composition & Anthropometry Knowledge Profile across all
- * 13 RENPHO Health Scale metrics and 12 RENPHO Smart Tape Measure sites, including
+ * 13 RENPHO Health Scale metrics and 11 tape measure sites, including
  * bilateral left/right symmetry analysis for Biceps, Thighs, and Calves.
  */
 export function buildBodyCompositionKnowledgeGraph(

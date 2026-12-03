@@ -413,8 +413,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     ['What weight should I use on bench?', ''],
     ['Am I gaining muscle?', 'leanMassKg'],
     ['Is my recomp working?', 'composition'],
-    ['How is my belly measurement?', 'abdomenCm'],
-    ['Log tummy 90 cm', 'abdomenCm'],
+    ['How is my belly measurement?', 'waistCm'],
+    ['Log tummy 90 cm', 'waistCm'],
     ['Has my waistline gone down?', 'waistCm'],
     ['Chest size', 'chestCm'],
     ['Chest sets this week', 'Chest'],
@@ -528,7 +528,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     return e >= 0 && sIdx > e;
   };
   const diagnosticOrder: Array<[string, string, string]> = [
-    ['src/components/analytics/CompositionCard.tsx', '<dl className="grid grid-cols-3', '<CoachSummaryText'],
+    ['src/components/analytics/CompositionCard.tsx', 'overview.rows.map', '<CoachSummaryText'],
     ['src/components/analytics/MuscleProgressCard.tsx', '<TrendChart', '{view.summary}'],
     ['src/components/train/FinishedWorkoutCards.tsx', '<Stat label="Sets"', '<CoachSummaryText'],
     ['src/components/train/WorkoutFinishScreen.tsx', 'report.session.workingSets', '<CoachSummaryText'],

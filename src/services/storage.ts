@@ -70,7 +70,7 @@ const LEGACY_KEYS = {
  * Version of the saved-data format. Bump it and add a step to runStorageMigrations whenever
  * the shape of stored data changes, so existing athletes' history keeps loading.
  */
-export const STORAGE_SCHEMA_VERSION = 10;
+export const STORAGE_SCHEMA_VERSION = 11;
 const SCHEMA_VERSION_KEY = 'treise_schema_version';
 
 /**
@@ -90,6 +90,27 @@ const SIMULATED_SYNC_FINGERPRINTS = [
 ];
 
 /** Older "Delete All Data" left this placeholder day behind (80 kg, HRV 58, RHR 58, 7.5 h, VO2 max 44). */
+/**
+ * Storage v11: the abdomen tape site is waist, the industry-standard name for the same navel
+ * measurement. A day's abdomen reading becomes its waist reading; where the day already has a waist
+ * reading the abdomen number stays stored (unread), so no saved number is lost.
+ */
+export function foldAbdomenIntoWaist(logs: BiometricLog[]): BiometricLog[] {
+  return logs.map((l) => {
+    if (!l || !((l.abdomenCm ?? 0) > 0) || (l.waistCm ?? 0) > 0) return l;
+    const { abdomenCm, ...rest } = l;
+    return { ...rest, waistCm: abdomenCm };
+  });
+}
+
+/** Storage v11: a pinned Abdomen chart becomes the Waist chart (once). */
+export function foldAbdomenWidget<T extends { progressWidgets?: string[] }>(profile: T): T {
+  const widgets = profile.progressWidgets;
+  if (!Array.isArray(widgets) || !widgets.includes('chart:abdomen')) return profile;
+  const folded = widgets.map((w) => (w === 'chart:abdomen' ? 'chart:waist' : w)).filter((w, i, all) => all.indexOf(w) === i);
+  return { ...profile, progressWidgets: folded };
+}
+
 function isErasePlaceholder(l: BiometricLog): boolean {
   return (
     l.bodyweightKg === 80 &&
@@ -573,6 +594,19 @@ export function runStorageMigrations(): void {
     }
     if (current < 10) {
       migrateRepairCorruptedDumbbellAndRepRangeData();
+    }
+    if (current < 11) {
+      const raw = localStorage.getItem(KEYS.BIOMETRICS);
+      const logs: BiometricLog[] = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(logs) && logs.some((l) => (l?.abdomenCm ?? 0) > 0)) {
+        localStorage.setItem(KEYS.BIOMETRICS, JSON.stringify(foldAbdomenIntoWaist(logs)));
+      }
+      const rawProfile = localStorage.getItem(KEYS.PROFILE);
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile);
+        const folded = foldAbdomenWidget(parsed);
+        if (folded !== parsed) localStorage.setItem(KEYS.PROFILE, JSON.stringify(folded));
+      }
     }
     if (current < STORAGE_SCHEMA_VERSION) {
       localStorage.setItem(SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));
@@ -1661,7 +1695,8 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
   // XP, levels and the leaderboard were removed; old backups may still carry them.
   const { currentXp: _xp, level: _level, leaderboardOptIn: _opt, leaderboardDisplayName: _name, ...profile } =
     parsed.profile as UserProfile & Record<string, unknown>;
-  const biometrics = Array.isArray(parsed.biometrics) ? parsed.biometrics : loadBiometrics();
+  // Same v11 fold as loading from storage: an older backup's abdomen readings are waist readings.
+  const biometrics = foldAbdomenIntoWaist(Array.isArray(parsed.biometrics) ? parsed.biometrics : loadBiometrics());
   const needsDbPerHandMigration = (parsed.schemaVersion ?? 0) < 9;
   const needsV10Repair = (parsed.schemaVersion ?? 0) < 10;
   // Same clean-up as loading from storage, so imported data shows the same everywhere.
@@ -1686,7 +1721,7 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
       })
     : { profile, workouts: v9Workouts, activeWorkout: v9Active };
 
-  const finalProfile = repaired.profile;
+  const finalProfile = foldAbdomenWidget(repaired.profile as UserProfile & { progressWidgets?: string[] }) as UserProfile;
   const workouts = repaired.workouts;
   const activeWorkout = repaired.activeWorkout || v9Active;
 

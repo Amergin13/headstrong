@@ -109,9 +109,9 @@ export interface GeminiFunctionDeclaration {
   };
 }
 
-/** The 12 tape sites by id, as the model names them (BODY_MEASUREMENT_SITES). */
+/** The 11 tape sites by id, as the model names them (BODY_MEASUREMENT_SITES). */
 const TAPE_SITE_ENUM = BODY_MEASUREMENT_SITES.map((site) => site.id);
-/** What athletes call each tape site (OBJECT_MODEL terms), so the model maps "belly" to abdomen. */
+/** What athletes call each tape site (OBJECT_MODEL terms), so the model maps "belly" to waist. */
 const TAPE_SITE_TERMS_HINT = BODY_MEASUREMENT_SITES.map((site) => {
   const t = OBJECT_MODEL.BiometricReading.attributes[site.field]?.terms;
   const words = [...(t?.always ?? []), ...(t?.whenMeasured ?? [])].filter((w) => w.replace(/\s+/g, '_') !== site.id).slice(0, 4);
@@ -434,7 +434,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'log_entry',
     description:
-      'Log an athlete-supplied measurement (bodyweight, body fat %, any of the 12 tape circumference sites, daily steps, height) or deliberate active day cardio/sport session.',
+      'Log an athlete-supplied measurement (bodyweight, body fat %, any of the 11 tape circumference sites, daily steps, height) or deliberate active day cardio/sport session.',
     parameters: {
       type: 'object',
       properties: {
@@ -485,7 +485,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'delete_entry',
     description:
-      'Remove a measurement the athlete logged by mistake (a weigh-in, body fat %, daily steps or one of the 12 tape sites), by default the latest reading for that kind or site. With move_to_site, the tape reading is moved to the site it belonged to instead (e.g. logged as hip but it was the waist). Applies at once with 1-tap undo.',
+      'Remove a measurement the athlete logged by mistake (a weigh-in, body fat %, daily steps or one of the 11 tape sites), by default the latest reading for that kind or site. With move_to_site, the tape reading is moved to the site it belonged to instead (e.g. logged as hip but it was the waist). Applies at once with 1-tap undo.',
     parameters: {
       type: 'object',
       properties: {
@@ -2650,7 +2650,7 @@ function resolveLogDateString(rawDate?: string): { dateStr: string; label: strin
 
 /**
  * A tape site from a tool argument or the athlete's words: the site id ("bicep_left"), its label, or
- * any BiometricReading term in OBJECT_MODEL ("belly" → abdomen, "glutes" → hips). An unsided arm,
+ * any BiometricReading term in OBJECT_MODEL ("belly" → waist, "glutes" → hips). An unsided arm,
  * thigh or calf is the right side, as the tape is usually read.
  */
 function resolveTapeSite(rawSite?: string): BodySiteDefinition | undefined {
@@ -2931,7 +2931,7 @@ export async function executeLogEntry(
     navDetail = { detail: 'steps' };
     navLabel = 'View Steps';
   } else {
-    // waist or any of the 12 tape_measurement sites
+    // waist or any of the 11 tape_measurement sites
     const siteDef =
       rawArgs.kind === 'waist'
         ? BODY_MEASUREMENT_SITES.find((s) => s.id === 'waist')!

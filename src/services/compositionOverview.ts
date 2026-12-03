@@ -15,10 +15,12 @@
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../engine/types';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { localDateString } from '../utils/date';
+import { daysBetweenLocalDates, formatShortDate, localDateString } from '../utils/date';
+import { calculateEmaSeries } from '../engine/ema';
+import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
 import { markPromptRejected, mismatchedWeightUnit, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { promptOnDeviceModel } from './onDeviceModel';
-import { ChartTimeline, timelineCutoffDate } from './progressSeries';
+import { ChartTimeline, GOAL_RATE, timelineCutoffDate } from './progressSeries';
 import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
@@ -43,6 +45,30 @@ export interface CompositionMetricStat {
   count: number;
 }
 
+/**
+ * Which readings the athlete has in the window, which decides the rows and the summary:
+ * - scale: weight with body fat % and lean mass from a smart scale (the most complete picture);
+ * - weight_waist: weight and a tape waist, the waist standing in for fat (what most athletes have);
+ * - weight_only: the scale weight alone;
+ * - none: nothing to compare yet.
+ */
+export type CompositionCase = 'scale' | 'weight_waist' | 'weight_only' | 'none';
+
+export type CompositionRowId = 'weight' | 'bodyFat' | 'leanMass' | 'waist';
+
+/** One metric on the card: its smoothed line in the window, the latest figure and the change. */
+export interface CompositionRow {
+  id: CompositionRowId;
+  label: 'Weight' | 'Body fat' | 'Lean mass' | 'Waist';
+  unit: 'kg' | '%' | 'cm';
+  points: { date: string; value: number }[];
+  latest?: number;
+  change?: number;
+  direction: Direction;
+  /** Moving clearly the way the goal wants, so its line is drawn in the accent. */
+  onGoal: boolean;
+}
+
 export interface CompositionOverviewModel {
   timeline: ChartTimeline;
   allPoints: CompositionPoint[];
@@ -51,6 +77,11 @@ export interface CompositionOverviewModel {
   weight: CompositionMetricStat;
   bodyFat: CompositionMetricStat;
   leanMass: CompositionMetricStat;
+  /** Weight, then body fat and lean mass when a scale reports them, then waist when measured. */
+  rows: CompositionRow[];
+  dataCase: CompositionCase;
+  /** Where the rows' changes start ("since Oct 22"). */
+  since?: string;
   summary: CompositionInsightSummary;
 }
 
@@ -63,8 +94,10 @@ export interface CompositionInsightSummary {
 
 export const COMPOSITION_SYSTEM_PROMPT =
   'You write a concise 2-line body composition insight for a strength training app card showing Weight, Body fat %, and Lean body mass over time. ' +
-  'Use only the facts given. Line 1: state how weight, lean mass, and body fat shifted in concrete figures (kg/lb/% points). ' +
-  'Line 2: give the answer — what those figures, with the waist and lift trends when listed, mean for the athlete’s goal. ' +
+  'The card already shows each figure and its change, so never repeat them. Use only the facts given. ' +
+  'Line 1: what the change is made of — muscle or fat — using lean mass and body fat when the facts give a real change, else the weight pace with the waist standing in for fat. ' +
+  'Line 2: the answer — what that means for the athlete’s goal, using the waist and lift trends when listed. ' +
+  'When the facts say the scale readings are within their error, say they show no real change yet. ' +
   'Never ask the athlete to check, compare, watch, monitor or read anything; you have already looked. ' +
   'Plain, grounded, non-judgmental coach voice—no headings, bullets, clichés, AI self-references, or ungiven numbers. Under 240 characters total. ' +
   buildSummaryVoiceGuidelines('composition_insight');
@@ -113,12 +146,31 @@ function signedPctPoints(delta: number): string {
 }
 
 /** Smaller waist changes than this are within tape-measure error. */
-const WAIST_CHANGE_CM = 1;
+export const WAIST_CHANGE_CM = 1;
+/** Smaller changes in the 7-day average weight than this are day-to-day water and food, not a trend. */
+export const WEIGHT_STEADY_KG = 0.5;
+/** Body fat and lean mass are averaged over this many days, as weight is, so one odd scale reading doesn't steer the line. */
+export const COMPOSITION_SMOOTHING_DAYS = 7;
+
+/** Which way each row should move for the goal; the first is the target. */
+const GOAL_WANTS: Record<GoalPhase, Record<CompositionRowId, Direction[]>> = {
+  'Lean Bulk': { weight: ['up'], bodyFat: ['down', 'steady'], leanMass: ['up'], waist: ['down', 'steady'] },
+  'Cut / Recomp': { weight: ['down'], bodyFat: ['down'], leanMass: ['up', 'steady'], waist: ['down'] },
+  Maingain: { weight: ['steady'], bodyFat: ['down', 'steady'], leanMass: ['up', 'steady'], waist: ['down', 'steady'] },
+};
+
+/** Each reading averaged with the readings in the days before it (a trailing mean). */
+function trailingMean(points: { date: string; value: number }[], days = COMPOSITION_SMOOTHING_DAYS) {
+  return points.map((p, i) => {
+    const near = points.slice(0, i + 1).filter((q) => daysBetweenLocalDates(q.date, p.date) < days);
+    return { date: p.date, value: round1(near.reduce((t, q) => t + q.value, 0) / near.length) };
+  });
+}
 /** The strength index must move this far, across at least this many trained weeks, to count as a trend. */
 const LIFT_CHANGE_RATIO = 0.02;
 const LIFT_TREND_MIN_WEEKS = 3;
 
-type Direction = 'up' | 'down' | 'steady';
+export type Direction = 'up' | 'down' | 'steady';
 const direction = (change: number, threshold: number): Direction =>
   change >= threshold ? 'up' : change <= -threshold ? 'down' : 'steady';
 
@@ -191,9 +243,71 @@ export function buildCompositionOverview(input: {
   const cutoff = timelineCutoffDate(timeline, today);
   const points = allPoints.filter((p) => p.date >= cutoff);
 
-  const weight = summarizeMetric(points, (p) => p.weightKg);
-  const bodyFat = summarizeMetric(points, (p) => p.bodyFatPct);
-  const leanMass = summarizeMetric(points, (p) => p.leanMassKg);
+  // Every row is smoothed the same way before it is compared: weight is the 7-day average the Weight
+  // chart shows; body fat and lean mass a 7-day mean of the scale's readings; waist is the tape as read.
+  const seriesOf = (pick: (p: CompositionPoint) => number | undefined) =>
+    allPoints.flatMap((p) => {
+      const v = pick(p);
+      return v === undefined ? [] : [{ date: p.date, value: v }];
+    });
+  const inWindow = (pts: { date: string; value: number }[]) => pts.filter((p) => p.date >= cutoff);
+  const weightLine = inWindow(calculateEmaSeries(biometrics).map((e) => ({ date: e.date, value: round1(e.ema) })));
+  const bodyFatLine = inWindow(trailingMean(seriesOf((p) => p.bodyFatPct)));
+  const leanLine = inWindow(trailingMean(seriesOf((p) => p.leanMassKg)));
+  const waistByDate = new Map<string, number>();
+  for (const b of [...biometrics].sort((a, b) => a.date.localeCompare(b.date))) {
+    if ((b.waistCm ?? 0) > 0) waistByDate.set(b.date, round1(b.waistCm!));
+  }
+  const waistLine = inWindow([...waistByDate.entries()].map(([date, value]) => ({ date, value })));
+
+  const statOf = (pts: { date: string; value: number }[]): CompositionMetricStat =>
+    summarizeMetric(pts.map((p) => ({ date: p.date, weightKg: p.value })), (p) => p.weightKg);
+  const weight = statOf(weightLine);
+  const bodyFat = statOf(bodyFatLine);
+  const leanMass = statOf(leanLine);
+
+  // Scale body fat and lean mass only count as a change over 12+ weeks and beyond ±2 (BIA_MIN_*).
+  const scaleSpanDays =
+    leanLine.length >= 2 ? daysBetweenLocalDates(leanLine[0].date, leanLine[leanLine.length - 1].date) : 0;
+  const scaleEstablished = scaleSpanDays >= BIA_MIN_SPAN_DAYS;
+  const rowOf = (
+    id: CompositionRowId,
+    label: CompositionRow['label'],
+    unit: CompositionRow['unit'],
+    pts: { date: string; value: number }[],
+    threshold: number
+  ): CompositionRow => {
+    const stat = statOf(pts);
+    const scaleRow = id === 'bodyFat' || id === 'leanMass';
+    const dir: Direction =
+      stat.delta === undefined || (scaleRow && !scaleEstablished) ? 'steady' : direction(stat.delta, threshold);
+    const wants = GOAL_WANTS[goalPhase] ?? GOAL_WANTS.Maingain;
+    return {
+      id,
+      label,
+      unit,
+      points: pts,
+      latest: stat.latest,
+      change: stat.delta,
+      direction: dir,
+      onGoal: pts.length >= 2 && (dir === 'steady' ? wants[id][0] === 'steady' : wants[id].includes(dir)),
+    };
+  };
+  const rows: CompositionRow[] = [
+    rowOf('weight', 'Weight', 'kg', weightLine, WEIGHT_STEADY_KG),
+    ...(bodyFatLine.length > 0 ? [rowOf('bodyFat', 'Body fat', '%', bodyFatLine, BIA_MIN_CHANGE)] : []),
+    ...(leanLine.length > 0 ? [rowOf('leanMass', 'Lean mass', 'kg', leanLine, BIA_MIN_CHANGE)] : []),
+    ...(waistLine.length > 0 ? [rowOf('waist', 'Waist', 'cm', waistLine, WAIST_CHANGE_CM)] : []),
+  ].filter((r) => r.id !== 'weight' || weightLine.length > 0);
+  const dataCase: CompositionCase =
+    weightLine.length < 2 && leanLine.length < 2 && waistLine.length < 2
+      ? 'none'
+      : bodyFatLine.length >= 2 && leanLine.length >= 2
+      ? 'scale'
+      : waistLine.length >= 2
+      ? 'weight_waist'
+      : 'weight_only';
+  const since = rows.map((r) => r.points[0]?.date).filter(Boolean).sort()[0];
 
   const goalLabel = GOAL_DISPLAY_NAME[goalPhase] ?? 'Build Muscle';
   const windowLabel =
@@ -243,11 +357,6 @@ export function buildCompositionOverview(input: {
   const waist = waistTrend(biometrics, cutoff);
   const lifts = strengthDirection(workouts, cutoff, weight.latest ?? 0, biometrics);
   const waistChange = waist ? formatLength(Math.abs(waist.change)) : '';
-  const waistPhrase = !waist
-    ? ''
-    : waist.direction === 'steady'
-    ? 'your waist is holding'
-    : `your waist is ${waist.direction} ${waistChange}`;
   const liftPhrase = !lifts
     ? ''
     : lifts === 'up'
@@ -264,121 +373,177 @@ export function buildCompositionOverview(input: {
   }
   if (liftPhrase) facts.push(`Lifts over the same window: ${liftPhrase}.`);
 
-  const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  /** The phrases that are true, as one clause: "your waist is down 4 cm and your lifts are going up". */
-  const together = (...phrases: (string | false | undefined)[]) => phrases.filter(Boolean).join(' and ');
   const waistDown = waist?.direction === 'down';
   const waistUp = waist?.direction === 'up';
   const liftsUp = lifts === 'up';
-  const liftsHeld = lifts === 'up' || lifts === 'steady';
   const liftsDown = lifts === 'down';
 
   let fallback: string;
   let sparse = false;
 
+  // Weekly pace of the 7-day average across the window, against the goal's range.
+  const weeks = weightLine.length >= 2 ? daysBetweenLocalDates(weightLine[0].date, weightLine[weightLine.length - 1].date) / 7 : 0;
+  const perWeekKg = weeks >= 1 && weight.delta !== undefined ? weight.delta / weeks : undefined;
+  const rate = GOAL_RATE[goalPhase] ?? GOAL_RATE.Maingain;
+  const perWeekPct = perWeekKg !== undefined && weight.latest ? (perWeekKg / weight.latest) * 100 : undefined;
+  const pace: 'on' | 'faster' | 'slower' | undefined =
+    perWeekPct === undefined
+      ? undefined
+      : perWeekPct >= rate.min && perWeekPct <= rate.max
+      ? 'on'
+      : (rate.min >= 0 ? perWeekPct > rate.max : perWeekPct < rate.min)
+      ? 'faster'
+      : 'slower';
+  const weightDir = rows.find((r) => r.id === 'weight')?.direction ?? 'steady';
+  const weightMove =
+    weightDir === 'steady' || perWeekKg === undefined
+      ? weightDir === 'up'
+        ? 'Your weight is up'
+        : weightDir === 'down'
+        ? 'Your weight is down'
+        : 'Your weight is holding steady'
+      : `You're ${weightDir === 'up' ? 'gaining' : 'losing'} about ${formatPreciseWeight(Math.abs(perWeekKg))} a week`;
+  const paceText =
+    pace === 'on'
+      ? `, on pace for ${goalLabel}`
+      : pace === 'faster'
+      ? `, faster than ${goalLabel} aims for`
+      : pace === 'slower' && !(goalPhase === 'Maingain' && weightDir === 'steady')
+      ? `, slower than ${goalLabel} aims for`
+      : '';
+  if (perWeekKg !== undefined) facts.push(`Weight pace: ${weightMove.replace("You're", 'the athlete is')}${paceText}.`);
+  facts.push(
+    dataCase === 'scale'
+      ? scaleEstablished
+        ? 'Scale body fat and lean mass span 12 weeks or more, so changes beyond 2 kg or 2 points are real.'
+        : 'Scale body fat and lean mass span under 12 weeks, so they are within the scale’s error and show no real change yet.'
+      : dataCase === 'weight_waist'
+      ? 'No scale body fat: the waist stands in for fat.'
+      : 'Only weight is logged: it cannot tell muscle from fat.'
+  );
+  const lastBefore = allPoints.filter((p) => p.date < cutoff).pop();
+  const lead = `${weightMove}${paceText}`;
+
+  /** What a waist move means next to the weight, when there is no trustworthy scale fat reading. */
+  const waistMeaning = (): string => {
+    const w = waist?.direction ?? 'steady';
+    if (weightDir === 'up') {
+      if (w === 'down') return 'Your waist is shrinking as you gain, so this is muscle with fat coming off.';
+      if (w === 'steady') return liftsUp ? 'Your waist is holding and your lifts are going up, so the gain is mostly muscle.' : 'Your waist is holding, so little of the gain is fat.';
+      return goalPhase === 'Lean Bulk' && pace !== 'faster'
+        ? 'Your waist is growing too, so some of the gain is fat, which is normal when building muscle.'
+        : 'Your waist is growing too, so some of the gain is fat.';
+    }
+    if (weightDir === 'down') {
+      if (w === 'down') return liftsDown ? 'Your waist is shrinking, so it is mostly fat, though your lifts are slipping.' : "Your waist is shrinking with it, so the weight you're losing is mostly fat.";
+      if (w === 'steady') return liftsDown ? 'Your waist is holding and your lifts are slipping, so some of the loss is likely muscle.' : 'Your waist is holding, so much of the loss is likely water rather than fat.';
+      return 'Your waist is up as your weight falls, which is usually bloating or the tape sitting in a different place.';
+    }
+    if (w === 'down') return "Your waist is shrinking at the same weight, so you're losing fat and keeping muscle.";
+    if (w === 'up') return 'Your waist is growing at the same weight, so fat is creeping up.';
+    return liftsUp ? "Your waist is holding and your lifts are going up, so you're getting stronger at the same size." : 'Your waist is holding too, so nothing has really changed.';
+  };
+
   if (allPoints.length === 0) {
     sparse = true;
-    fallback =
-      'No weight or body fat logged yet.\nWeigh in each morning with body fat % to see muscle and fat change over time.';
-  } else if (points.length === 0) {
+    fallback = 'No weight logged yet.\nWeight, body fat and lean mass appear here from your weigh-ins.';
+  } else if (points.length === 0 && waistLine.length === 0) {
     sparse = true;
     fallback =
-      `Nothing logged in the ${windowLabel}.\nPick a longer range or log today’s weigh-in.`;
-  } else if (leanMass.count >= 2 && bodyFat.count >= 2 && leanMass.delta !== undefined && bodyFat.delta !== undefined) {
-    const lDelta = leanMass.delta;
-    const bfDelta = bodyFat.delta;
+      `Nothing logged in the ${windowLabel}.` + (lastBefore ? `\nYour last weigh-in was on ${formatShortDate(lastBefore.date, 'auto')}.` : '');
+  } else if (dataCase === 'none') {
+    sparse = true;
+    fallback = `Your starting point, from ${formatShortDate(rows[0]?.points[0]?.date ?? points[0].date, 'auto')}.\nThe change shows from your next weigh-in.`;
+  } else if (dataCase === 'scale' && scaleEstablished && leanMass.delta !== undefined && bodyFat.delta !== undefined) {
+    // A real scale reading: what the weight change is made of.
     const wDelta = weight.delta ?? 0;
-    const bfNow = `${round1(bodyFat.latest!)}%`;
-    const leanNow = formatPreciseWeight(leanMass.latest!);
-
-    if (lDelta >= 2.0 && bfDelta <= -2.0) {
-      const proof = together(waistDown && waistPhrase, liftsUp && liftPhrase);
-      const answer = waistUp
-        ? `${capFirst(waistPhrase)} though, so treat the body fat drop with caution.`
-        : proof
-        ? `${capFirst(proof)}: you're losing fat and building muscle.`
-        : `That's fat loss and muscle gain at the same time.`;
-      fallback =
-        `Lean mass rose ${formatPreciseWeight(lDelta)} to ${leanNow} and body fat fell ${round1(Math.abs(bfDelta))} points to ${bfNow}.\n` +
-        answer;
-    } else if (lDelta >= 2.0 && bfDelta <= 0.8) {
-      const bfPhrase =
-        Math.abs(bfDelta) < 0.1
-          ? `body fat held at ${bfNow}`
-          : `body fat shifted ${signedPctPoints(bfDelta)} to ${bfNow}`;
-      const proof = together(waist && !waistUp && waistPhrase, liftsUp && liftPhrase);
-      const answer = waistUp
-        ? `${capFirst(waistPhrase)}, so some of this gain is fat as well as muscle.`
-        : proof
-        ? `${capFirst(proof)}, so this is muscle gain with little added fat.`
-        : `That's muscle gain with little added fat.`;
-      fallback = `Lean mass rose ${formatPreciseWeight(lDelta)} to ${leanNow} while ${bfPhrase}.\n` + answer;
-    } else if (bfDelta <= -2.0 && lDelta >= -1.0) {
-      const proof = together(waistDown && waistPhrase, liftsHeld && liftPhrase);
-      const answer = liftsDown
-        ? `${capFirst(liftPhrase)} though, so this pace of fat loss may be costing strength.`
-        : waistUp
-        ? `${capFirst(waistPhrase)} though, so treat the body fat drop with caution.`
-        : proof
-        ? `${capFirst(proof)}, so you're losing fat and keeping your muscle.`
-        : `That's fat loss with your muscle kept.`;
-      fallback =
-        `Body fat dropped ${round1(Math.abs(bfDelta))} points to ${bfNow} while lean mass held near ${leanNow}.\n` + answer;
-    } else if (bfDelta > 2.0 && lDelta < Math.max(0.5, wDelta * 0.4)) {
-      const answer = waistUp
-        ? `${capFirst(waistPhrase)} too, so this is mostly fat; a smaller surplus keeps gains lean.`
-        : waistDown
-        ? `${capFirst(waistPhrase)} though, which points the other way from the scale's fat reading.`
-        : wDelta > 0
-        ? `Most of the new weight is fat, so slower gains would suit ${goalLabel}.`
-        : `Fat share is up without a weight gain, which smart scales often misjudge.`;
-      fallback =
-        `Body fat rose ${round1(bfDelta)} points to ${bfNow} with weight ${wDelta >= 0 ? 'up' : 'down'} ${formatPreciseWeight(Math.abs(wDelta))}.\n` +
-        answer;
-    } else if (lDelta <= -2.0 && wDelta <= -2.0) {
-      const answer = liftsDown
-        ? `${capFirst(liftPhrase)} too, so some muscle is likely going with the weight.`
-        : liftsHeld
-        ? `${capFirst(together(liftPhrase, waistDown && waistPhrase))}, so your strength is intact despite the drop.`
-        : waistDown
-        ? `${capFirst(waistPhrase)}, so much of the drop is coming off your middle.`
-        : `Scale readings swing with water, so this dip may not all be muscle.`;
-      fallback =
-        `Weight dropped ${formatPreciseWeight(Math.abs(wDelta))} and lean mass dipped ${formatPreciseWeight(Math.abs(lDelta))} to ${leanNow}.\n` +
-        answer;
+    const lDelta = leanMass.delta;
+    const fatDelta =
+      weightLine.length >= 2 && bodyFatLine.length >= 2
+        ? (weight.latest! * bodyFat.latest!) / 100 - (weight.first! * bodyFat.first!) / 100
+        : 0;
+    const leanDir = direction(lDelta, BIA_MIN_CHANGE);
+    const fatDir = direction(bodyFat.delta, BIA_MIN_CHANGE);
+    let line1: string;
+    let good: boolean;
+    if (weightDir === 'up') {
+      const leanShare = wDelta > 0 ? lDelta / wDelta : 0;
+      line1 =
+        leanShare >= 0.6
+          ? "Most of the weight you've gained is lean mass."
+          : leanShare >= 0.3
+          ? "The weight you've gained is part lean mass, part fat."
+          : "Most of the weight you've gained is fat.";
+      good = leanShare >= 0.5;
+    } else if (weightDir === 'down') {
+      const fatShare = wDelta < 0 ? fatDelta / wDelta : 0;
+      line1 =
+        fatShare >= 0.6
+          ? "Most of the weight you've lost is fat."
+          : fatShare >= 0.3
+          ? "The weight you've lost is part fat, part lean mass."
+          : "Most of the weight you've lost is lean mass, not fat.";
+      good = fatShare >= 0.6;
     } else {
-      const answer =
-        waistDown && liftsUp
-          ? `${capFirst(together(waistPhrase, liftPhrase))}, so you're still improving.`
-          : waistDown
-          ? `${capFirst(waistPhrase)}, so you're getting leaner while the scale holds.`
-          : waistUp
-          ? `${capFirst(waistPhrase)} even though the scale readings are flat.`
-          : liftsUp
-          ? `${capFirst(liftPhrase)}, so you're getting stronger at the same size.`
-          : `No real change in this window; shifts this small are normal daily swings.`;
-      fallback =
-        `Weight (${weight.latest !== undefined ? formatPreciseWeight(weight.latest) : '—'}), lean mass (${leanNow}) and body fat (${bfNow}) are holding steady.\n` +
-        answer;
+      line1 =
+        fatDir === 'down' && leanDir === 'up'
+          ? 'Body fat is falling and lean mass rising at the same weight.'
+          : fatDir === 'down'
+          ? 'Body fat is falling at the same weight.'
+          : fatDir === 'up'
+          ? 'Body fat is rising at the same weight.'
+          : leanDir === 'up'
+          ? 'Lean mass is rising at the same weight.'
+          : leanDir === 'down'
+          ? 'Lean mass is falling at the same weight.'
+          : 'Weight, body fat and lean mass are all holding.';
+      good = fatDir !== 'up' && leanDir !== 'down';
     }
-  } else if (weight.count >= 2 && weight.delta !== undefined) {
-    sparse = bodyFat.count === 0;
-    const bfExtra =
-      bodyFat.latest !== undefined ? ` Latest body fat: ${round1(bodyFat.latest)}%.` : '';
+    const waistDisagrees = (fatDir === 'down' && waistUp) || (fatDir === 'up' && waistDown);
+    // The waist and the lifts, when they agree with the scale, are the proof; they lead the answer.
+    const proof = [
+      waist && !waistDisagrees ? (waistDown ? 'your waist down' : waistUp ? 'your waist up' : 'your waist holding') : '',
+      liftsUp ? 'your lifts going up' : '',
+    ].filter(Boolean);
+    const withProof = (sentence: string) =>
+      proof.length ? `With ${proof.join(' and ')}, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}` : sentence;
+    const line2 = waistDisagrees
+      ? `Your waist points the other way, so take the scale's fat reading with caution.`
+      : liftsDown && weightDir === 'down'
+      ? 'Your lifts are slipping too, so some of it is likely muscle.'
+      : good
+      ? withProof(
+          goalPhase === 'Maingain'
+            ? `That keeps you on track for ${goalLabel}.`
+            : `That's the ${goalPhase === 'Lean Bulk' && weightDir === 'up' ? 'gain' : 'change'} ${goalLabel} is after.`
+        )
+      : goalPhase === 'Lean Bulk'
+      ? 'A smaller surplus would keep more of the gain lean.'
+      : goalPhase === 'Cut / Recomp'
+      ? 'Losing lean mass suggests the deficit is steep.'
+      : `Rising body fat works against ${goalLabel}.`;
+    fallback = `${line1}\n${line2}`;
+  } else if (dataCase === 'scale') {
+    // Scale readings not yet trustworthy: the weight and, when measured, the waist carry the story.
     fallback =
-      `${Math.abs(weight.delta) < 0.05 ? `Weight held at ${formatPreciseWeight(weight.latest!)}` : `Weight is ${weight.delta > 0 ? 'up' : 'down'} ${formatPreciseWeight(Math.abs(weight.delta))} to ${formatPreciseWeight(weight.latest!)}`}.${bfExtra}\n` +
-      (together(waistPhrase, liftPhrase)
-        ? `${capFirst(together(waistPhrase, liftPhrase))}.`
-        : 'Log body fat % with your weigh-ins on two or more days to tell muscle from fat.');
+      `${lead}.\n` +
+      (waist
+        ? waistMeaning()
+        : scaleEstablished
+        ? "The scale's body fat and lean mass are still within their 2% error, so they show no real change yet."
+        : "The scale's body fat and lean mass need 12 weeks to show a real change, so for now the weight is the guide.");
+  } else if (dataCase === 'weight_waist') {
+    fallback = `${lead}.\n${waistMeaning()}`;
   } else {
-    sparse = true;
-    const parts: string[] = [];
-    if (weight.latest !== undefined) parts.push(`weight ${formatPreciseWeight(weight.latest)}`);
-    if (leanMass.latest !== undefined) parts.push(`lean mass ${formatPreciseWeight(leanMass.latest)}`);
-    if (bodyFat.latest !== undefined) parts.push(`body fat ${round1(bodyFat.latest)}%`);
     fallback =
-      `Starting point logged (${parts.join(', ')}).\n` +
-      'Log one more morning weigh-in with body fat % to see a trend.';
+      `${lead}.\n` +
+      (liftsUp
+        ? 'Your lifts are going up too, though weight alone cannot show how much is muscle.'
+        : liftsDown
+        ? 'Your lifts are slipping, and weight alone cannot show whether that is muscle or fat.'
+        : weightDir === 'steady'
+        ? 'A steady weight can still hide fat lost and muscle gained; your waist is the usual guide.'
+        : 'Weight alone cannot show whether the change is muscle or fat; your waist is the usual guide.');
   }
 
   return {
@@ -389,6 +554,9 @@ export function buildCompositionOverview(input: {
     weight,
     bodyFat,
     leanMass,
+    rows,
+    dataCase,
+    since,
     summary: {
       facts,
       fallback,

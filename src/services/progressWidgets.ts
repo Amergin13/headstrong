@@ -169,7 +169,6 @@ export const SUNSET_CHART_WIDGETS: Record<string, CoreProgressWidgetId> = {
   'chart:chest': 'composition',
   'chart:shoulders': 'composition',
   'chart:neck': 'composition',
-  'chart:abdomen': 'composition',
   'chart:hips': 'composition',
   'chart:thigh-left': 'composition',
   'chart:thigh-right': 'composition',
