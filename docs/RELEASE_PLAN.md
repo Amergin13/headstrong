@@ -182,6 +182,13 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 
 The athlete's words now belong to the objects: each object, attribute and instance in `OBJECT_MODEL` carries `terms` (synonyms, some only with a measuring word, a word for change, or no lift named), and every message is read through `mentionsIn`. "Am I getting leaner?" is body fat, "have I put on weight?" the scale, "belly"/"tummy"/"stomach" the abdomen tape, "chest size" the chest tape but "chest sets" the muscle, and "why are my weights lower?" a lift, never bodyweight. The coach's cards, routing, cloud-context minimisation, log and remove commands and tool descriptions all use it; the separate word lists (`MUSCLE_WORDS`, `TAPE_CHART_WORDS`, `TAPE_SITE_WORDS`, `siteMatchers`) are retired. Suite 85 vocabulary check, suite 86 `synonym-*` (82 conversations).
 
+AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat about 55% of it):
+- Questions go to the cloud model without the 22 tool declarations. A question never runs a tool, and the declarations were 63% of each prompt. Characters sent per call fell from 30,800 to 15,000.
+- "Yes" to the coach's own trim offer is carried out by the app (`COACH_OFFERS`, `openOffer`), so the website coach demo makes no API call at all.
+- The proxy reports token use (`coach.api.tokens`, and `usage` in each reply), waits for a slow model instead of asking a second one, has no full-Flash fallback, and refuses callers without the app's Origin, with 30 requests a minute and 400 a day per address.
+- Real-model eval 85/85 before release (`docs/quality/coach-eval-history.jsonl`).
+- Next: measure Gemini's implicit cache with the token counts, then decide whether to move per-question facts out of the system instruction, and compare 3.1 Flash-Lite on quality.
+
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
 - [ ] D1: suite 86 to 100+ scenarios (medical, swaps, open questions).
 - [ ] E2: slim the router in `aiAssistantService.ts` behind suite 86.

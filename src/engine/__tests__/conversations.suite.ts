@@ -48,6 +48,8 @@ export interface ScenarioTurn {
     biometrics?: (logs: BiometricLog[]) => boolean;
     /** The app cards shown with the answer, as "kind" or "kind:id" ([] = none). */
     visuals?: string[];
+    /** Whether the cloud model was sent the coach tools (only requests need them; questions never run one). */
+    toolsSent?: boolean;
   };
 }
 
@@ -261,6 +263,44 @@ export const SCENARIOS: Scenario[] = [
     category: 'action',
     mode: 'cloud',
     turns: [{ user: 'Can you change my goal to lose fat?', model: goalToolCall, expect: { tool: { name: 'switch_goal_phase', status: 'success' } } }],
+  },
+  // A request the app has no command for goes to the model with the tools, so it can act.
+  {
+    id: 'request-cloud-with-tools',
+    category: 'action',
+    mode: 'cloud',
+    turns: [
+      {
+        user: 'Make my next session feel less boring',
+        model: { text: 'Tell me which exercise you would like to change and I will swap it.' },
+        expect: { noChange: true, toolsSent: true },
+      },
+    ],
+  },
+  // "Yes" to the coach's own offer is carried out by the app, as offered, with no model call.
+  {
+    id: 'follow-up-accept-trim-offer',
+    category: 'follow_up',
+    mode: 'cloud',
+    turns: [
+      { user: 'I only have 30 minutes today', expect: { noChange: true, reply: /trim 1 working set per exercise/ } },
+      { user: 'Yes, trim it', expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, toolsSent: false } },
+      { user: 'Yes', expect: { noChange: true } },
+    ],
+  },
+  // A question goes to the model without the tool declarations (it can never run one), which is most
+  // of the prompt; the model's answer is still shown.
+  {
+    id: 'question-cloud-no-tools',
+    category: 'question_no_change',
+    mode: 'cloud',
+    turns: [
+      {
+        user: 'What is a good way to wind down in the evenings?',
+        model: { text: 'A calm, screen-free half hour before bed helps most people settle and sleep better.' },
+        expect: { noChange: true, toolsSent: false },
+      },
+    ],
   },
   // Answers show the app's own card or chart for what they are about; requests show none.
   {
@@ -500,7 +540,19 @@ export async function runScenario(
   g.window = globalThis;
   try {
     for (const [i, turn] of scenario.turns.entries()) {
-      g.fetch = fetchFor(turn);
+      const turnFetch = fetchFor(turn);
+      let sentTools: boolean | undefined;
+      g.fetch = (async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          try {
+            const body = JSON.parse(String(init.body));
+            sentTools = Boolean(sentTools) || (Array.isArray(body.tools) && body.tools.length > 0);
+          } catch {
+            // not JSON: not a model call
+          }
+        }
+        return turnFetch(url, init);
+      }) as typeof fetch;
       const result = await processAssistantMessage({
         userMessage: turn.user,
         profile,
@@ -536,6 +588,9 @@ export async function runScenario(
           v.kind === 'body_chart' ? `body_chart:${v.chartId}` : v.kind === 'strength_standard' ? `strength_standard${v.pillar ? `:${v.pillar}` : ''}` : v.kind === 'muscle' ? `muscle:${v.muscleKey}` : v.kind
         );
         if (shown.join(',') !== e.visuals.join(',')) failures.push(`${at}: expected cards [${e.visuals.join(', ')}], got [${shown.join(', ')}]`);
+      }
+      if (e.toolsSent !== undefined && Boolean(sentTools) !== e.toolsSent) {
+        failures.push(`${at}: the model was ${sentTools ? '' : 'not '}sent the coach tools`);
       }
       if (result.updatedBiometrics) biometrics = result.updatedBiometrics;
       if (e.biometrics && !e.biometrics(biometrics)) failures.push(`${at}: readings not as expected after this turn`);

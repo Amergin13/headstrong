@@ -30,13 +30,12 @@ for (const name of ['LanguageModel', 'ai'] as const) {
   Object.defineProperty(window, name, { configurable: true, value: undefined });
 }
 
-// No API calls (token proxies, telemetry), except the coach card's own replies from the model.
-const coachCard = new URLSearchParams(window.location.search).get('card') === 'coach';
+// No API calls (token proxies, telemetry, the coach model). The coach card's demonstration is answered
+// by the app's own commands, so a website visitor never runs up a model bill.
 const realFetch = window.fetch.bind(window);
 window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-  const coachReply = coachCard && url.origin === window.location.origin && url.pathname === '/api/coach/generate';
-  if (url.pathname.startsWith('/api/') && !coachReply) {
+  if (url.pathname.startsWith('/api/')) {
     return Promise.reject(new TypeError('The embed does not call this API.'));
   }
   return realFetch(input, init);

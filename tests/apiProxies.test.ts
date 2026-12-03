@@ -6,7 +6,7 @@ import whoopToken from '../api/whoop/token';
 import whoopBiometrics from '../api/whoop/biometrics';
 import stravaToken from '../api/strava/token';
 import stravaActivities from '../api/strava/activities';
-import coachGenerate from '../api/coach/generate';
+import coachGenerate, { resetCoachRateLimitForTests } from '../api/coach/generate';
 import telemetryIngest from '../api/telemetry/ingest';
 import { EmittedMetricRecord, setMetricSinkForTests } from '../api/_lib/metrics';
 import * as fs from 'fs';
@@ -62,6 +62,8 @@ function installFetch(route: Route) {
   (globalThis as any).fetch = async (url: string, init?: any) => {
     calls.push({ url, init });
     const r = route(url, init) || { status: 404, body: {} };
+    // An optional delay stands in for a slow upstream model.
+    if ((r as any).delayMs) await new Promise((resolve) => setTimeout(resolve, (r as any).delayMs));
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
@@ -269,13 +271,16 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
 
   // ---------------------------------------------------------------- Coach (Gemini Flash-Lite)
   console.log('\n[Coach Gemini Flash-Lite]');
+  // The app calls from its own host; a browser POST always carries Origin.
+  const APP_HEADERS = { origin: 'https://treise.app', host: 'treise.app', 'x-forwarded-for': '203.0.113.7' };
+  resetCoachRateLimitForTests();
   delete process.env.GEMINI_API_KEY;
   installFetch(() => ({ status: 200, body: {} }));
   res = mockRes();
   await coachGenerate({ method: 'GET', headers: {} }, res);
   assert(res.body?.configured === false && res.body?.model === 'gemini-3.5-flash-lite', 'Coach proxy reports configured=false until GEMINI_API_KEY is set');
   res = mockRes();
-  await coachGenerate({ method: 'POST', headers: {}, body: { systemPrompt: 'sys', messages: [{ role: 'user', content: 'hi' }] } }, res);
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { systemPrompt: 'sys', messages: [{ role: 'user', content: 'hi' }] } }, res);
   assert(res.statusCode === 503 && calls.length === 0, 'Without GEMINI_API_KEY the coach proxy refuses with 503 and makes no upstream calls');
 
   process.env.GEMINI_API_KEY = 'server-only-gemini-key';
@@ -305,7 +310,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   await coachGenerate(
     {
       method: 'POST',
-      headers: {},
+      headers: APP_HEADERS,
       body: {
         systemPrompt: 'Coach instructions.',
         messages: [
@@ -328,8 +333,8 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
       geminiPayload.systemInstruction?.parts?.[0]?.text === 'Coach instructions.' &&
       geminiPayload.contents?.length === 3 &&
       geminiPayload.contents[1].role === 'model' &&
-      geminiPayload.generationConfig?.maxOutputTokens === 250,
-    'Coach POST sends x-goog-api-key header, maps assistant->model turns, clamps maxOutputTokens, and returns clean text'
+      geminiPayload.generationConfig?.maxOutputTokens === 600,
+    'Coach POST sends x-goog-api-key header, maps assistant->model turns, clamps maxOutputTokens (600 for chat), and returns clean text'
   );
   installFetch((url) =>
     url.includes('gemini-3.5-flash-lite:generateContent')
@@ -342,7 +347,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
       : undefined
   );
   res = mockRes();
-  await coachGenerate({ method: 'POST', headers: {}, body: { systemPrompt: 'sys', userPrompt: 'hi' } }, res);
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { systemPrompt: 'sys', userPrompt: 'hi' } }, res);
   assert(
     res.statusCode === 200 && res.body?.text === 'Fallback Flash-Lite answer.' && res.body?.model === 'gemini-3.1-flash-lite',
     'Coach POST falls back to gemini-3.1-flash-lite when the primary model returns 404'
@@ -361,7 +366,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
       : undefined
   );
   res = mockRes();
-  await coachGenerate({ method: 'POST', headers: {}, body: { systemPrompt: 'sys', userPrompt: 'hi' } }, res);
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { systemPrompt: 'sys', userPrompt: 'hi' } }, res);
   assert(
     res.statusCode === 200 && res.body?.text === 'Fallback after 429/503.' && res.body?.model === 'gemini-2.5-flash-lite',
     'Coach POST falls back across candidate models on 429 and 503 upstream statuses'
@@ -394,7 +399,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   await coachGenerate(
     {
       method: 'POST',
-      headers: {},
+      headers: APP_HEADERS,
       body: {
         systemPrompt: 'sys',
         userPrompt: 'reset to day 1',
@@ -437,7 +442,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   await coachGenerate(
     {
       method: 'POST',
-      headers: {},
+      headers: APP_HEADERS,
       body: {
         systemPrompt: 'sys',
         userPrompt: 'check tools',
@@ -452,6 +457,83 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
       multiToolPayload?.tools?.[0]?.functionDeclarations?.[20]?.name === 'coach_tool_21',
     'Coach POST forwards all 21 OOUX tool declarations (32 tool cap, no truncation at 16)'
   );
+
+
+  // Only the app may ask, and no address may run up the bill.
+  installFetch(() => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: 'ok' }] } }] } }));
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: {}, body: { userPrompt: 'hi' } }, res);
+  const noOrigin = res.statusCode;
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: { origin: 'https://evil.example', host: 'treise.app' }, body: { userPrompt: 'hi' } }, res);
+  const foreign = res.statusCode;
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: { origin: 'https://treise-git-x.vercel.app', host: 'treise-git-x.vercel.app' }, body: { userPrompt: 'hi' } }, res);
+  const ownPreview = res.statusCode;
+  assert(noOrigin === 403 && foreign === 403 && ownPreview === 200 && calls.length === 1, `Coach POST refuses calls without the app's own Origin and allows the app on any host it is served from (no origin ${noOrigin}, foreign ${foreign}, own host ${ownPreview})`);
+  resetCoachRateLimitForTests();
+  const limitHeaders = { ...APP_HEADERS, 'x-forwarded-for': '198.51.100.9' };
+  const statuses: number[] = [];
+  for (let i = 0; i < 31; i++) {
+    res = mockRes();
+    await coachGenerate({ method: 'POST', headers: limitHeaders, body: { userPrompt: 'hi' } }, res);
+    statuses.push(res.statusCode);
+  }
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { userPrompt: 'hi' } }, res);
+  assert(
+    statuses.slice(0, 30).every((st) => st === 200) && statuses[30] === 429 && res.statusCode === 200,
+    'Coach POST allows 30 requests a minute from one address, refuses the 31st with 429, and other addresses are unaffected'
+  );
+  resetCoachRateLimitForTests();
+
+  // Token use is reported, and per-question facts sit before the question, not in the instruction.
+  let contextPayload: any = null;
+  installFetch((_url, init) => {
+    contextPayload = JSON.parse(String(init?.body || '{}'));
+    return {
+      status: 200,
+      body: {
+        candidates: [{ content: { parts: [{ text: 'Answer.' }] } }],
+        usageMetadata: { promptTokenCount: 5200, cachedContentTokenCount: 4100, candidatesTokenCount: 60, thoughtsTokenCount: 12 },
+      },
+    };
+  });
+  res = mockRes();
+  await coachGenerate(
+    {
+      method: 'POST',
+      headers: APP_HEADERS,
+      body: { systemPrompt: 'Rules.', context: 'Facts: week 2.', messages: [{ role: 'user', content: 'How am I doing?' }], model: 'gemini-3.1-flash-lite' },
+    },
+    res
+  );
+  const lastTurn = contextPayload?.contents?.[contextPayload.contents.length - 1];
+  assert(
+    res.statusCode === 200 &&
+      res.body?.usage?.input === 5200 && res.body?.usage?.cached === 4100 && res.body?.usage?.output === 60 && res.body?.usage?.thinking === 12 &&
+      contextPayload?.systemInstruction?.parts?.[0]?.text === 'Rules.' &&
+      lastTurn?.parts?.[0]?.text === 'Facts: week 2.' && lastTurn?.parts?.[1]?.text === 'How am I doing?' &&
+      res.body?.model === 'gemini-3.1-flash-lite',
+    'Coach POST returns token usage, puts per-question context before the question, and honours an allowlisted model'
+  );
+  installFetch(() => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: 'x' }] } }] } }));
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { userPrompt: 'hi', model: 'gemini-3.1-pro-preview' } }, res);
+  assert(
+    res.statusCode === 200 && /flash-lite/.test(String(res.body?.model)) && !calls.some((c) => c.url.includes('pro-preview')),
+    `Coach POST ignores a requested model that is not a Flash-Lite fallback (used ${res.body?.model})`
+  );
+
+  // A slow model is waited for, never abandoned and asked again on another model (which bills twice).
+  let slowCalls = 0;
+  installFetch(() => {
+    slowCalls += 1;
+    return { status: 200, body: { candidates: [{ content: { parts: [{ text: 'Slow but fine.' }] } }] }, delayMs: 6500 } as any;
+  });
+  res = mockRes();
+  await coachGenerate({ method: 'POST', headers: APP_HEADERS, body: { userPrompt: 'hi' } }, res);
+  assert(res.statusCode === 200 && res.body?.text === 'Slow but fine.' && slowCalls === 1, `A reply that takes 6.5 s is waited for, with one upstream call (${slowCalls})`);
 
   delete process.env.GEMINI_API_KEY;
 
@@ -492,7 +574,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   await telemetryIngest(
     {
       method: 'POST',
-      headers: { origin: 'https://treise.vercel.app' },
+      headers: { ...APP_HEADERS, origin: 'https://treise.vercel.app' },
       body: JSON.stringify({
         events: [
           {
@@ -549,7 +631,7 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   await coachGenerate(
     {
       method: 'POST',
-      headers: { origin: 'https://treise.vercel.app' },
+      headers: { ...APP_HEADERS, origin: 'https://treise.vercel.app' },
       body: { userPrompt: 'How hard today?' },
     },
     res
