@@ -39,6 +39,7 @@ import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 import { trainingLocationLabel } from '../engine/contentStrategy';
+import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -686,7 +687,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (/\b(short on time|in a (rush|hurry)|not much time|pressed for time|running late|limited time|quick (workout|session)|shorter (workout|session))\b/.test(msg) || (/\b\d+ ?(min|mins|minutes)\b/.test(msg) && /\b(only|just|have|got)\b/.test(msg) && !/\brest\b/.test(msg))) {
     const first = today.slice(0, 3).map((e) => e.name);
     if (!first.length) return "There's nothing planned in today's workout to shorten.";
-    return `Short on time: do today's exercises in order and stop when your time is up. The ones to keep are the first in the list: ${listAnd(first)}. Keep the planned rest on those so the weight and reps hold. Every set you log counts, and your plan carries on from what you logged. Want me to trim 1 working set per exercise right now for a faster express session?`;
+    return `Short on time: do today's exercises in order and stop when your time is up. The ones to keep are the first in the list: ${listAnd(first)}. Keep the planned rest on those so the weight and reps hold. Every set you log counts, and your plan carries on from what you logged. ${COACH_OFFERS.trim_sets}`;
   }
 
   // How long the workout takes: only from measured times.

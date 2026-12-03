@@ -15,6 +15,7 @@ import {
   stripReflexiveSignOffs,
   updateThreadMemoryFromTurn,
   resolveExerciseReference,
+  readConfirmationReply,
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
 import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
@@ -2014,7 +2015,18 @@ async function processAssistantMessageCore(
     return null;
   })();
 
-  if (deleteEntryRequest) {
+  // "Yes" to an offer the coach's last reply made (COACH_OFFERS): carried out as offered, by the app.
+  const acceptedOffer = input.threadMemory?.openOffer && readConfirmationReply(userMessage) === 'yes' ? input.threadMemory.openOffer : undefined;
+
+  if (acceptedOffer === 'trim_sets') {
+    applyToolOutcome(
+      await executeCoachToolCall(
+        'adjust_workout_volume',
+        { workout_id: activeWorkout.id, modifier_type: 'reduce_sets', set_delta: 1, details: 'Trimmed 1 working set per exercise, as offered' },
+        toolCtx
+      )
+    );
+  } else if (deleteEntryRequest) {
     applyToolOutcome(await executeCoachToolCall('delete_entry', { ...deleteEntryRequest }, toolCtx));
   } else if (progressWidgetChange) {
     answerText = progressWidgetChange.reply;
@@ -3437,9 +3449,12 @@ async function processAssistantMessageCore(
               return true;
             };
 
+            // Tools only go with requests: a question never runs one (messageAllowsActions), and the 22
+            // declarations are most of the prompt, so sending them with questions only costs.
+            const cloudTools = messageAllowsActions(userMessage) ? COACH_TOOL_DECLARATIONS : undefined;
             let structured = await promptFlashLiteStructured(questionWithFacts, {
               systemPrompt: cloudSystemPrompt,
-              tools: COACH_TOOL_DECLARATIONS,
+              tools: cloudTools,
             });
             if (structured && (await executeStructuredTools(structured))) {
               return;
@@ -3455,7 +3470,7 @@ async function processAssistantMessageCore(
                   `${questionWithFacts}\n(Your last answer could not be used because ${problem}. Answer again in 2-4 short sentences, using only the facts given.)`,
                   {
                     systemPrompt: cloudSystemPrompt,
-                    tools: COACH_TOOL_DECLARATIONS,
+                    tools: cloudTools,
                   }
                 );
                 if (structured && (await executeStructuredTools(structured))) {

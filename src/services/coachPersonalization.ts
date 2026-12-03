@@ -251,6 +251,23 @@ export interface CoachThreadMemory {
   /** The exercise this conversation is about, so "swap it" or "how heavy should that be?" resolve. */
   focusedExerciseId?: string;
   focusedExerciseName?: string;
+  /** An offer the coach's last reply ended with, so "yes" carries it out (see COACH_OFFERS). */
+  openOffer?: CoachOffer;
+}
+
+/**
+ * Offers the coach makes in its own replies, and the exact question it asks. When the athlete answers
+ * yes, the app carries the offer out itself, as offered (no model call, so the same every time).
+ */
+export const COACH_OFFERS = {
+  trim_sets: 'Want me to trim 1 working set per exercise right now for a faster express session?',
+} as const;
+export type CoachOffer = keyof typeof COACH_OFFERS;
+
+/** The offer a reply ends with, if any. */
+export function offerIn(reply?: string): CoachOffer | undefined {
+  if (!reply) return undefined;
+  return (Object.keys(COACH_OFFERS) as CoachOffer[]).find((k) => reply.trim().endsWith(COACH_OFFERS[k]));
 }
 
 export function createEmptyThreadMemory(): CoachThreadMemory {
@@ -650,6 +667,8 @@ export function updateThreadMemoryFromTurn(
     turnCount: nextTurnCount,
     focusedExerciseId: base.focusedExerciseId,
     focusedExerciseName: base.focusedExerciseName,
+    // Only the reply just given can be answered with "yes"; an older offer has lapsed.
+    openOffer: assistantReply !== undefined ? offerIn(assistantReply) : base.openOffer,
   };
 }
 

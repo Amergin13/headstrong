@@ -12,6 +12,7 @@ import { MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { isWorkingSet } from '../engine/sets';
 import { ExerciseSession, ReadinessState } from '../engine/types';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../services/exerciseInsight';
+import { COACH_OFFERS } from '../services/coachPersonalization';
 import { buildStrengthSummary, trophyCase } from '../services/progressOverview';
 import { localDateOffset } from '../utils/date';
 import { UnitsProvider } from '../utils/unitsContext';
@@ -160,14 +161,14 @@ const History: React.FC = () => {
 /** A common request, played once the coach is on screen: short on time, then taking up the offer. */
 const COACH_REQUEST = 'I only have 30 minutes today';
 const COACH_FOLLOW_UP = 'Yes, trim it';
-/** The end of the coach's offer; it shows once the first reply has been written out. */
-const COACH_OFFER = 'faster express session';
+/** The coach's offer to trim; once the first reply shows it, the visitor's "yes" follows. */
+const COACH_OFFER = COACH_OFFERS.trim_sets;
 const GREETING_PAUSE_MS = 1200;
 const READING_PAUSE_MS = 3500;
 
 /**
  * A demonstration of the coach, not a chat: the visitor watches one real exchange about the sample
- * athlete, answered by the app's own tools and, where the app uses it, the cloud model.
+ * athlete, answered by the app's own answers and commands (no model call: isolate.ts blocks the API).
  */
 const Coach: React.FC = () => {
   const [profile, setProfile] = useState(fixtures.profile);

@@ -86,7 +86,7 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 
 ## 3. App structure
 
-- `embed.html?card=…` (`src/embed/main.tsx`) frames real app cards for the marketing website (repo `headstrong-ready`): example athlete only, cut off from storage and API by `src/embed/isolate.ts` (only the coach card, a set example that takes no input, reaches `/api/coach/generate`). Compose existing components only.
+- `embed.html?card=…` (`src/embed/main.tsx`) frames real app cards for the marketing website (repo `headstrong-ready`): example athlete only, cut off from storage and API by `src/embed/isolate.ts` (no API call at all; the coach card's demonstration is answered by the app's own commands). Compose existing components only.
 - Four tabs: Workout (`TrainTab.tsx`), Program (`ProgramTab.tsx` / `ProgramPlanView.tsx`), AI Coach (`AICoachChatModal.tsx`), Progress (`AnalyticsTab.tsx`). No XP, levels or leaderboards.
 - Android: native bridges `HealthConnectBridge.kt` and `ScaleBridge.kt`. Build releases only with `./gradlew bundleRelease`; never `bubblewrap build/update` (it deletes the bridges).
 
