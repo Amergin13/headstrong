@@ -3,11 +3,11 @@ import { Scale, Ruler, ChevronRight, Search, SlidersHorizontal, Sparkles, Target
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { CoachPlace } from '../../services/coachContext';
-import { BiometricLog, BodyMeasurementSite, ExerciseDefinition, GoalPhase, ProgressWidgetId, ReadinessState, StrengthPillar, UserProfile, WorkoutSession, isWhoopConfigured } from '../../engine/types';
+import { BiometricLog, BodyMeasurementSite, ExerciseDefinition, GoalPhase, ProgressWidgetId, ReadinessState, UserProfile, WorkoutSession, isWhoopConfigured } from '../../engine/types';
 import { StrengthLevelsCard } from './StrengthLevelsCard';
 import { BalanceCard } from './BalanceCard';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { LIFT_SHORT_NAME, buildMovementStandards } from '../../services/movementStandards';
+import { buildMovementStandards } from '../../services/movementStandards';
 import { planWeekHistory } from '../../services/storage';
 import { standardsAge } from '../../engine/strengthStandards';
 import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
@@ -122,8 +122,6 @@ interface AnalyticsTabProps {
 
 type CompositionView = 'weight' | 'measurements';
 
-/** The Strength screen's movement patterns, in the order the levels chart reads them (rows have no standard). */
-const STRENGTH_PATTERN_ORDER: StrengthPillar[] = ['Squat', 'Hinge', 'Horizontal Push', 'Vertical Push', 'Vertical Pull', 'Horizontal Pull'];
 
 const DETAIL_TITLE: Record<ProgressDetail, string> = {
   bests: 'Personal bests',
@@ -421,10 +419,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const logWeightPrompt = (
     <div className="wk-card">
       <div className="wk-card-header">
-      <h2 className="wk-h1">Strength levels</h2>
+      <h2 className="wk-h1">Strength standards</h2>
       </div>
       <p className="wk-body mt-3 max-w-prose">
-        Strength levels compare what you lift with your bodyweight. Log your weight to see them.
+        Strength standards compare what you lift with your bodyweight, and no weigh-in is logged yet.
       </p>
       <button
         type="button"
@@ -442,12 +440,12 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
   const [inspectedExerciseId, setInspectedExerciseId] = useState<string | null>(null);
   const [bestsSearchQuery, setBestsSearchQuery] = useState('');
-  // Strength screen: lifts grouped by movement pattern, or every exercise by its latest best.
-  const [strengthView, setStrengthView] = useState<'pattern' | 'bests'>('pattern');
+  // Strength screen: strength standards with the exercises in each movement, or every exercise by its latest best.
+  const [strengthView, setStrengthView] = useState<'standards' | 'exercises'>('standards');
   // Older entry points: personal bests now live on the Strength screen, muscles on the Body screen.
   useEffect(() => {
     if (detail === 'bests') {
-      setStrengthView('bests');
+      setStrengthView('exercises');
       setDetail('standards');
     } else if (detail === 'lifetime' || detail === 'recent') {
       setDetail('weight');
@@ -691,38 +689,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
         {detail === 'standards' && (
           <>
-            {hasBodyweight ? (
-              <>
-                {/* Level rows are not tappable here: each lift is listed under its movement below. */}
-                <StrengthLevelsCard
-                  report={movementStandards}
-                  onAskCoach={
-                    onOpenCoach
-                      ? () => onOpenCoach({ detail: 'standards' })
-                      : undefined
-                  }
-                />
-                <BalanceCard
-                  report={movementStandards}
-                  intervention={balanceIntervention}
-                  adaptationApplied={balanceAdaptationApplied}
-                  adaptationDismissed={balanceAdaptationDismissed}
-                  onAcceptIntervention={onAcceptIntervention}
-                  onDismissIntervention={onDismissIntervention}
-                  onSelectExercise={(id) => setInspectedExerciseId(id)}
-                  onFixImbalanceWithCoach={
-                    onOpenCoachIntervention
-                      ? (prompt) => onOpenCoachIntervention({ prompt, detail: 'standards' })
-                      : undefined
-                  }
-                />
-              </>
-            ) : (
-              logWeightPrompt
-            )}
-            {/* Strength lens: each movement pattern, its level, then the exercises in it (or every exercise by latest best). */}
+            {/* Strength: standards (each movement against its strength standard, with the exercises in it) or every exercise by its latest best. */}
             <div className="wk-segments grid-cols-2" role="tablist" aria-label="Strength view">
-              {(['pattern', 'bests'] as const).map((v) => (
+              {(['standards', 'exercises'] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -734,75 +703,89 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   }}
                   className={`wk-segment ${strengthView === v ? 'is-active' : ''}`}
                 >
-                  {v === 'pattern' ? 'By lift' : 'Latest bests'}
+                  {v === 'standards' ? 'Standards' : 'Exercises'}
                 </button>
               ))}
             </div>
-            {strengthView === 'pattern' ? (
-              <>
-                {STRENGTH_PATTERN_ORDER.map((pillar) => {
-                  const level = movementStandards.levels.find((l) => l.pillar === pillar);
-                  const lifts = personalBests
-                    .filter((b) => {
-                      const def = catalogById.get(b.exerciseId);
-                      return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
-                    })
-                    .sort((a, b) => b.e1rmKg - a.e1rmKg);
-                  if (lifts.length === 0) return null;
-                  return (
-                    <section key={pillar} className="wk-card" aria-label={`${LIFT_SHORT_NAME[pillar] ?? 'Row'} exercises`}>
-                      <div className="wk-card-header">
-                        <h2 className="wk-h1">{LIFT_SHORT_NAME[pillar] ?? 'Row'}</h2>
-                        <span className="wk-pill shrink-0">
-                          {!level || level.source === 'none' ? 'No published standard' : level.logged && level.tier ? `${level.tier} ${level.subDivision}` : 'Not logged yet'}
-                        </span>
-                      </div>
-                      <ul className="flex flex-col mt-2">{lifts.map(renderBestRow)}</ul>
-                    </section>
-                  );
-                })}
-                <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises show under each muscle in Body.</p>
-              </>
-            ) : personalBests.length > 0 ? (
-              <section className="wk-card" aria-label="Personal bests by date">
-                <p className="wk-body max-w-prose">Your heaviest logged set, best 1-rep max and estimated max on each exercise, newest first.</p>
-                {personalBests.length > 6 && (
-                  <div className="relative mt-3">
-                    <Search
-                      className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'var(--color-text-muted)' }}
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="strength-bests-search"
-                      type="search"
-                      value={bestsSearchQuery}
-                      onChange={(e) => setBestsSearchQuery(e.target.value)}
-                      placeholder="Search exercises…"
-                      aria-label="Search personal bests by exercise"
-                      className="wk-field w-full pl-10"
-                    />
-                  </div>
-                )}
-                <ul className="flex flex-col mt-3">
-                  {[...personalBests]
-                    .filter((b) => {
-                      const q = bestsSearchQuery.trim().toLowerCase();
-                      return !q || b.exerciseName.toLowerCase().includes(q);
-                    })
-                    .sort((a, b) => b.date.localeCompare(a.date))
-                    .map(renderBestRow)}
-                </ul>
-              </section>
+            {strengthView === 'standards' ? (
+              hasBodyweight ? (
+                <>
+                  <StrengthLevelsCard
+                    report={movementStandards}
+                    exercisesFor={(pillar) => {
+                      const lifts = personalBests
+                        .filter((b) => {
+                          const def = catalogById.get(b.exerciseId);
+                          return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
+                        })
+                        .sort((a, b) => b.e1rmKg - a.e1rmKg);
+                      return lifts.length > 0 ? lifts.map(renderBestRow) : null;
+                    }}
+                    insight={calibrating ? undefined : strengthInsight}
+                  />
+                  <BalanceCard
+                    report={movementStandards}
+                    intervention={balanceIntervention}
+                    adaptationApplied={balanceAdaptationApplied}
+                    adaptationDismissed={balanceAdaptationDismissed}
+                    onAcceptIntervention={onAcceptIntervention}
+                    onDismissIntervention={onDismissIntervention}
+                    onSelectExercise={(id) => setInspectedExerciseId(id)}
+                    onFixImbalanceWithCoach={
+                      onOpenCoachIntervention
+                        ? (prompt) => onOpenCoachIntervention({ prompt, detail: 'standards' })
+                        : undefined
+                    }
+                  />
+                  <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises show under each muscle in Body.</p>
+                </>
+              ) : (
+                logWeightPrompt
+              )
             ) : (
-              <div className="wk-card">
-                <p className="wk-body">Finish a workout and your best set on each lift appears here.</p>
-              </div>
+              <>
+                {personalBests.length > 0 ? (
+                <section className="wk-card" aria-label="Personal bests">
+                  <p className="wk-body max-w-prose">Your heaviest logged set, best 1-rep max and estimated max on each exercise, A to Z.</p>
+                  {personalBests.length > 6 && (
+                    <div className="relative mt-3">
+                      <Search
+                        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        style={{ color: 'var(--color-text-muted)' }}
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="strength-bests-search"
+                        type="search"
+                        value={bestsSearchQuery}
+                        onChange={(e) => setBestsSearchQuery(e.target.value)}
+                        placeholder="Search exercises…"
+                        aria-label="Search personal bests by exercise"
+                        className="wk-field w-full pl-10"
+                      />
+                    </div>
+                  )}
+                  <ul className="flex flex-col mt-3">
+                    {[...personalBests]
+                      .filter((b) => {
+                        const q = bestsSearchQuery.trim().toLowerCase();
+                        return !q || b.exerciseName.toLowerCase().includes(q);
+                      })
+                      .sort((a, b) => a.exerciseName.localeCompare(b.exerciseName, undefined, { sensitivity: 'base' }))
+                      .map(renderBestRow)}
+                  </ul>
+                </section>
+              ) : (
+                <div className="wk-card">
+                  <p className="wk-body">Finish a workout and your best set on each lift appears here.</p>
+                </div>
+              )}
+                <p className="wk-caption max-w-prose">
+                Last {RECENT_DAYS} days: {recent.workouts.toLocaleString()} workouts, {recent.reps.toLocaleString()} reps, {whole(recent.volumeKg)} {units.unit} lifted. All time:{' '}
+                {lifetime.workouts.toLocaleString()} workouts.
+              </p>
+              </>
             )}
-            <p className="wk-caption max-w-prose">
-              Last {RECENT_DAYS} days: {recent.workouts.toLocaleString()} workouts, {recent.reps.toLocaleString()} reps, {whole(recent.volumeKg)} {units.unit} lifted. All time:{' '}
-              {lifetime.workouts.toLocaleString()} workouts.
-            </p>
           </>
         )}
 

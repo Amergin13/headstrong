@@ -46,12 +46,12 @@ Header archetype today: 8 surfaces use `.wk-card-header` (ExerciseCard, ProgramP
 | Composition | `analytics/CompositionCard.tsx:191` | Diagnostic | Sparse state is a dashed raised sub-card. |
 | Measurement and lift charts | `analytics/ProgressChartCard.tsx:72` | Diagnostic | No two-line summary. Single point says "Log it again in a week or two" (`services/progressSeries.ts:418`): homework. |
 | Muscle | `analytics/MuscleProgressCard.tsx:203` | Diagnostic | No header row; summary under the title instead of under the charts; `.wk-subhead` section titles. |
-| Strength levels | `analytics/StrengthLevelsCard.tsx:31`, `:48` | Diagnostic (profile) | No header row; pill beside the title; KPIs in raised sub-cards instead of a borderless strip. |
+| Strength standards | `analytics/StrengthLevelsCard.tsx:41` | Diagnostic (profile) | None: the Strength card opened up (same radar and summary), flat movement sections. |
 | Balance | `analytics/BalanceCard.tsx:82` | Diagnostic | Findings in raised sub-cards. |
-| Strength levels (empty) | `analytics/AnalyticsTab.tsx:422` | Diagnostic | No header row. |
+| Strength standards (empty) | `analytics/AnalyticsTab.tsx:422` | Diagnostic | No header row. |
 | Daily steps, recent days, Whoop | `analytics/AnalyticsTab.tsx:508`, `:546`, `:569` | Diagnostic | No header row; no summary. |
 | Lift group lists | `analytics/AnalyticsTab.tsx:747` | Diagnostic | No header row; pill beside the title. |
-| Personal bests by date | `analytics/AnalyticsTab.tsx:761` | Diagnostic | No title; description instead of a summary. |
+| Personal bests (A to Z) | `analytics/AnalyticsTab.tsx:761` | Diagnostic | No title; description instead of a summary. |
 | Empty states | `analytics/AnalyticsTab.tsx:792`, `:1038`, `:1281` | Component | None. |
 | Composition, symmetry, measurement sites | `analytics/AnalyticsTab.tsx:855`, `:879`, `:948` | Diagnostic | No header row. |
 | Goal detail (13 cards) | `analytics/GoalDetailScreen.tsx:36`–`:403` | Diagnostic | No header row; `.wk-title`. |

@@ -597,7 +597,7 @@ export const IA_PROGRESS_TAXONOMY: ProgressTaxonomyGroup[] = [
     id: 'performance',
     label: 'Strength',
     widgetIds: ['strength-standards', 'trophy-case', 'strength-levels', 'balance'],
-    description: 'By lift: each movement pattern, its level, and the exercises in it with their estimated max and personal bests.',
+    description: 'Standards: each movement pattern, its level against its strength standard, and the exercises in it with their estimated max and personal bests. Exercises: every exercise by its latest best.',
   },
   {
     id: 'body_recovery',

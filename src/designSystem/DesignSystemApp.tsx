@@ -2066,7 +2066,7 @@ export const DesignSystemContent: React.FC<{
               <StageHeader
                 title="StrengthLevelsCard &amp; BalanceCard (Imbalance findings + Balanced)"
                 source="src/components/analytics/StrengthLevelsCard.tsx &amp; BalanceCard.tsx"
-                description="Shift Nudge hierarchy: Mint overall standing pill, elevated inset radar telemetry stage, structured .wk-raised movement tiles, bounded Engine tile, and collapsed methodology drawer."
+                description="Diagnostic card: the Strength card opened up. Same profile shape and summary as Progress, then each movement against its strength standard (level, progress to the next level) with its exercises, hairline-separated."
               />
               <StrengthLevelsCard report={fixtures.movementReport} />
               <BalanceCard report={balancedWithFindingsReport} />

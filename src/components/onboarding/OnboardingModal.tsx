@@ -805,15 +805,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div className="flex items-center justify-between" style={{ height: 52 }}>
         <div style={{ width: 88 }}>
           {step > 1 && !editing && (
-            <button
-              type="button"
-              onClick={goBackStep}
-              aria-label="Back"
-              className={`w-11 h-11 min-h-[44px] min-w-[44px] -ml-2 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--wk-raised)] ${focusRingClass}`}
-              style={{ color: 'var(--color-text-secondary)' }}
-            >
-              <ChevronLeft className="w-6 h-6 stroke-[2]" />
-            </button>
+            <HeaderActionButton icon={ChevronLeft} label="Back" onClick={goBackStep} className="-ml-2" />
           )}
         </div>
         <div

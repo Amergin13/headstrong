@@ -15,7 +15,7 @@ import {
 import { AthleteGoal } from '../../services/athleteGoals';
 import { ProgressPoint } from '../../services/progressSeries';
 import { CoachSummaryText } from '../common/CoachSummaryText';
-import { CardDrillInButton } from '../common/Header';
+import { CardDrillInButton, HeaderActionButton } from '../common/Header';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
@@ -543,7 +543,7 @@ export const StandardsRadar: React.FC<{
     <svg
       viewBox={`0 16 ${size} ${size - 40}`}
       role="img"
-      aria-label={`Strength levels. ${described}`}
+      aria-label={`Strength standards. ${described}`}
       style={{ width: variant === 'detail' ? 280 : 248, height: variant === 'detail' ? 240 : 220, maxWidth: '100%' }}
       className="shrink-0 mx-auto"
     >
@@ -606,10 +606,10 @@ export const StrengthOverviewCard: React.FC<{
 }> = ({ onOpen, calibrating, hasBodyweight, report, trophies, insight }) => {
   const units = useUnits();
   return (
-    <OverviewCard title="Strength" opens="your level on each lift, balance and personal bests" onOpen={onOpen}>
+    <OverviewCard title="Strength" opens="your strength standards, balance and personal bests" onOpen={onOpen}>
       {calibrating && (
         <p className="wk-body mt-2 max-w-prose">
-          Calibration week: you are finding your starting weights. Your level on each lift starts from what you log this week.
+          Calibration week: you are finding your starting weights. Your strength standards start from what you log this week.
         </p>
       )}
       {/* Your level on each main lift as one shape; each lift's level is on the Strength screen. */}
@@ -620,8 +620,8 @@ export const StrengthOverviewCard: React.FC<{
       ) : (
         <p className="wk-body mt-3 max-w-prose">
           {hasBodyweight
-            ? 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.'
-            : 'Levels compare what you lift with your bodyweight. Log your weight to see them.'}
+            ? 'No squat, deadlift, bench press, overhead press or chin-up logged yet, so no lift has a standard to compare with.'
+            : 'Strength standards compare what you lift with your bodyweight, and no weigh-in is logged yet.'}
         </p>
       )}
       {trophies.length > 0 && (
@@ -662,24 +662,10 @@ export const StrengthOverviewCard: React.FC<{
   );
 };
 
+/** A drill-in page's header: the round back button (HeaderActionButton, like every nav button) and a centred title. */
 export const DetailHeader: React.FC<{ title: string; onBack: () => void }> = ({ title, onBack }) => (
   <header className="relative flex items-center justify-center pt-2 min-h-[44px]">
-    <button
-      type="button"
-      onClick={() => {
-        triggerHaptic('light');
-        onBack();
-      }}
-      aria-label="Back to Progress"
-      className="absolute left-0 w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border border-[var(--color-border-strong)] inline-flex items-center justify-center transition-colors active:scale-95"
-      style={{
-        background: 'var(--color-action-secondary-bg)',
-        color: 'var(--color-action-secondary-fg)',
-        boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
-      }}
-    >
-      <ChevronLeft className="wk-chevron" style={{ color: 'var(--color-action-secondary-fg)' }} strokeWidth={2} aria-hidden="true" />
-    </button>
+    <HeaderActionButton icon={ChevronLeft} label="Back to Progress" onClick={onBack} className="absolute left-0" />
     <h1 className="wk-nav-title">{title}</h1>
   </header>
 );
