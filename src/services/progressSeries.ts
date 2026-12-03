@@ -31,7 +31,10 @@ export interface ChartHeadline {
 
 export interface ChartDeltaBadge {
   direction: 'up' | 'down' | 'flat';
+  /** Said in full ("2.7 kg since Mar 3"), for screen readers. */
   text: string;
+  /** What the flag shows: the amount alone ("2.7 kg") when the chart's own start is the comparison. */
+  short?: string;
   polarity: DeltaPolarity;
 }
 
@@ -239,7 +242,9 @@ function buildDeltaBadge(
   meta: ChartTimelineOption,
   usePercent: boolean,
   higherIsBetter: boolean | 'neutral',
-  comparisonLabel?: string
+  comparisonLabel?: string,
+  /** The comparison is the start of the plotted line, so the flag can show the amount alone. */
+  fromChartStart = false
 ): ChartDeltaBadge {
   const diff = currentVal - priorVal;
   const pctChange = Math.abs(priorVal) > 1e-9 ? Math.round((Math.abs(diff) / Math.abs(priorVal)) * 100) : 0;
@@ -265,6 +270,7 @@ function buildDeltaBadge(
   return {
     direction,
     text: flat ? `0% ${suffix}` : `${amountText} ${suffix}`,
+    ...(fromChartStart ? { short: flat ? 'No change' : amountText } : {}),
     polarity,
   };
 }
@@ -327,7 +333,7 @@ function exerciseWindowStats(chart: ProgressChart, points: ProgressPoint[], star
   const latest = points[points.length - 1];
   return [
     latest
-      ? { label: ex.metricTitle, ...split(chart.format(latest.value)), note: ex.includesBodyweight ? 'with bodyweight' : '\u00a0', accent: true }
+      ? { label: ex.metricTitle, ...split(chart.format(latest.value)), note: ex.includesBodyweight ? 'with bodyweight' : '\u00a0' }
       : { label: ex.metricTitle, value: '—', note: '\u00a0' },
     setFigure('Best set', bestSet),
     setFigure('Last', inWindow[inWindow.length - 1]),
@@ -414,7 +420,7 @@ export function filterChartByTimeline(
       const priorVal = priorPoints.reduce((sum, p) => sum + p.value, 0) / priorPoints.length;
       delta = buildDeltaBadge(headlineVal, priorVal, chart, meta, true, higherIsBetter);
     } else if (!useWindowAverage && points.length >= 2) {
-      delta = buildDeltaBadge(latestPoint.value, points[0].value, chart, meta, false, higherIsBetter, `since ${shortDate(points[0].date)}`);
+      delta = buildDeltaBadge(latestPoint.value, points[0].value, chart, meta, false, higherIsBetter, `since ${shortDate(points[0].date)}`, true);
     } else if (!useWindowAverage && earlier.length > 0) {
       const prev = earlier[earlier.length - 1];
       delta = buildDeltaBadge(latestPoint.value, prev.value, chart, meta, false, higherIsBetter, `since ${shortDate(prev.date)}`);

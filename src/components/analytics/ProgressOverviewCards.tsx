@@ -409,6 +409,8 @@ interface Stat extends StatFigure {
   label: string;
   /** The figure that keys a chart beside it: drawn in the accent colour. */
   accent?: boolean;
+  /** A change flag that belongs to this figure, shown right under it. */
+  flag?: React.ReactNode;
   /** A second figure a tap turns the first over to, with what each side says aloud. */
   flip?: StatFigure & { frontSpoken: string; backSpoken: string };
 }
@@ -429,6 +431,8 @@ export const StatRow: React.FC<{
   flush?: boolean;
 }> = ({ stats, sentenceLabels = false, flush = false }) => {
   const [turned, setTurned] = useState<Record<string, boolean>>({});
+  // A flag under one figure makes its column taller; the figures then line up from the top, not the bottom.
+  const valueTop = stats.some((s) => s.flag) ? 'pt-1' : 'mt-auto pt-1';
   return (
     <dl
       className={`grid gap-3 ${flush ? '' : 'mt-4'}`}
@@ -467,12 +471,19 @@ export const StatRow: React.FC<{
           ) : (
             <>
               <dd
-                className={`${statValueClass(s.value)} mt-auto pt-1`}
+                className={`${statValueClass(s.value)} ${valueTop}`}
                 style={s.accent ? { color: 'var(--color-accent-primary)' } : undefined}
               >
                 {statValue(s)}
               </dd>
-              {s.note && <dd className="wk-caption mt-1">{s.note}</dd>}
+              {s.flag ? (
+                <>
+                  {s.note && s.note.trim() && <dd className="wk-caption mt-1">{s.note}</dd>}
+                  <dd className="mt-1">{s.flag}</dd>
+                </>
+              ) : (
+                s.note && <dd className="wk-caption mt-1">{s.note}</dd>
+              )}
             </>
           )}
         </div>

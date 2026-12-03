@@ -8667,8 +8667,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         squat1W.headline?.valueText === '125.0' &&
         squat1W.headline?.unitText === 'kg' &&
         squat1W.delta?.direction === 'up' &&
-        squat1W.delta?.polarity === 'positive',
-      'Strength charts use the Estimated max headline, positive upward delta, strength tone, and omit typicalRange'
+        squat1W.delta?.polarity === 'positive' &&
+        /^\d[\d.]* kg$/.test(squat1W.delta?.short ?? '') &&
+        /since /.test(squat1W.delta?.text ?? ''),
+      'Strength charts use the Estimated max headline, positive upward delta, strength tone, and omit typicalRange; the flag shows the amount alone and says "since" aloud'
     );
   }
 
