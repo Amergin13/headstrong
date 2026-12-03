@@ -261,7 +261,9 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     analyticsTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       analyticsTabSrc.includes('onSelectExercise={(id) => setInspectedExerciseId(id)}') &&
-      strengthLevelsSrc.includes('onSelectExercise?: (exerciseId: string) => void') &&
+      // Strength standards list each movement's exercises with the same rows (renderBestRow) that open the sheet.
+      strengthLevelsSrc.includes('exercisesFor?: (pillar: StrengthPillar) => React.ReactNode') &&
+      analyticsTabSrc.includes('setInspectedExerciseId(b.exerciseId)') &&
       balanceCardSrc.includes('onSelectExercise?: (exerciseId: string) => void'),
     'Progress tab routes Trophy Case, pinned exercise charts, StrengthLevelsCard and BalanceCard to canonical ExerciseDetailModal'
   );

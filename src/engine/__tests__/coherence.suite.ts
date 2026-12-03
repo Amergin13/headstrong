@@ -497,6 +497,31 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   ];
   const misplaced = diagnosticOrder.filter(([f, e, sm]) => !summaryAfter(f, e, sm)).map(([f]) => f);
   assert(misplaced.length === 0, `Diagnostic cards put the summary under their numbers (misplaced: ${misplaced.join(', ') || 'none'})`);
+  // Strength screen: a Standards | Exercises segment under the title; each standard lists its exercises,
+  // so there is no separate "By lift" list, and the card carries no method detail (index, tested/estimated).
+  const analyticsSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
+  const levelsCardSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/StrengthLevelsCard.tsx'), 'utf8');
+  const standardsBlock = analyticsSrc85.slice(analyticsSrc85.indexOf("{detail === 'standards' && ("));
+  assert(
+    standardsBlock.indexOf('aria-label="Strength view"') < standardsBlock.indexOf('<StrengthLevelsCard') &&
+      standardsBlock.includes('exercisesFor=') &&
+      levelsCardSrc85.includes('exercisesFor?.(l.pillar)') &&
+      !analyticsSrc85.includes("'By lift'") &&
+      analyticsSrc85.includes("'Standards' : 'Exercises'") &&
+      !/allometricScore|l\.tested|l\.firstLevel|l\.caveat/.test(levelsCardSrc85),
+    'Strength opens on a Standards | Exercises segment; each standard lists the exercises in its movement, with no method detail'
+  );
+  assert(
+    analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),
+    'The Exercises list on Strength is sorted A to Z'
+  );
+  // Every back button is the round HeaderActionButton, like every other navigation button.
+  const backButtonFiles = ['src/components/analytics/ProgressOverviewCards.tsx', 'src/components/onboarding/OnboardingModal.tsx'];
+  const squareBacks = backButtonFiles.filter((f) => {
+    const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
+    return !/<HeaderActionButton icon=\{ChevronLeft\}/.test(src) || /<button[^>]*>\s*<ChevronLeft className="(?:wk-chevron|w-6)/.test(src);
+  });
+  assert(squareBacks.length === 0, `Back buttons use the round HeaderActionButton (${squareBacks.join(', ') || 'all do'})`);
   // One data point states what is known and never sets the athlete homework.
   const onePoint = buildCompositionCharts({
     biometrics: [{ date: localDateString(), bodyweightKg: 80.4, waistCm: 84.2, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0 }],

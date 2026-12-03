@@ -14099,13 +14099,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'src/components/train/ExerciseDetailModal.tsx',
       'src/components/train/WorkoutFinishScreen.tsx',
       'src/components/program/ProgramPlanView.tsx',
-      'src/components/analytics/StrengthLevelsCard.tsx',
       'src/components/analytics/GoalDetailScreen.tsx',
       'src/components/analytics/GoalSettingsScreen.tsx',
       'src/components/analytics/ProgressWidgetsScreen.tsx',
     ];
     // The Progress overview insights answer on the card itself, with no header and no coach button.
-    const overviewInsightFiles = ['src/components/analytics/CompositionCard.tsx', 'src/components/analytics/ProgressOverviewCards.tsx'];
+    const overviewInsightFiles = ['src/components/analytics/CompositionCard.tsx', 'src/components/analytics/ProgressOverviewCards.tsx', 'src/components/analytics/StrengthLevelsCard.tsx'];
     const insightChrome = overviewInsightFiles.filter((f) =>
       /Ask Treise|(Composition|Strength|\{title\}) insight</.test(fs65.readFileSync(path65.join(process.cwd(), f), 'utf8'))
     );
@@ -15483,7 +15482,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         weeklyVolSrc68.includes('direct +') &&
         weeklyVolSrc68.includes('count half') &&
         recCardSrc68.includes('One low day') &&
-        strCardSrc68.includes('allometric scaling'),
+        // The allometric index and method are coach-only; the Strength standards card shows levels only.
+        !strCardSrc68.includes('allometricScore'),
       'Biomechanical metadata (stability, stretch bias, fractional weights) grounds AI Coach prompt, swap rationales, and UI components cleanly'
     );
   }
