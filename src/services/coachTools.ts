@@ -37,6 +37,7 @@ import {
   prescribeExerciseSwap,
 } from '../engine/progression';
 import { reduceWeightKg } from '../engine/progressionRules';
+import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { canUseMusclePlan, getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import {
@@ -70,7 +71,8 @@ import {
   resolveWorkoutDisplaySettings,
 } from '../engine/types';
 import { ensureWarmupSetsOnExercise, isFirstCompoundForPillar } from '../engine/warmup';
-import { localDateString } from '../utils/date';
+import { localDateOffset, localDateString } from '../utils/date';
+import { formatSentenceCase } from '../utils/typography';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatPreciseWeight, formatWeight, snapLoadKg, unitToKg } from '../utils/units';
 import { parseEnvironmentConstraintText } from './environmentOverlayParser';
@@ -106,6 +108,15 @@ export interface GeminiFunctionDeclaration {
     required: string[];
   };
 }
+
+/** The 12 tape sites by id, as the model names them (BODY_MEASUREMENT_SITES). */
+const TAPE_SITE_ENUM = BODY_MEASUREMENT_SITES.map((site) => site.id);
+/** What athletes call each tape site (OBJECT_MODEL terms), so the model maps "belly" to abdomen. */
+const TAPE_SITE_TERMS_HINT = BODY_MEASUREMENT_SITES.map((site) => {
+  const t = OBJECT_MODEL.BiometricReading.attributes[site.field]?.terms;
+  const words = [...(t?.always ?? []), ...(t?.whenMeasured ?? [])].filter((w) => w.replace(/\s+/g, '_') !== site.id).slice(0, 4);
+  return words.length ? `${site.id} (${words.join(', ')})` : site.id;
+}).join('; ');
 
 export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
@@ -451,21 +462,8 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
         measurement_site: {
           type: 'string',
-          enum: [
-            'neck',
-            'shoulder',
-            'chest',
-            'waist',
-            'abdomen',
-            'hip',
-            'bicep_left',
-            'bicep_right',
-            'thigh_left',
-            'thigh_right',
-            'calf_left',
-            'calf_right',
-          ],
-          description: 'Tape measurement site when kind is tape_measurement (or waist).',
+          enum: TAPE_SITE_ENUM,
+          description: `Tape measurement site when kind is tape_measurement (or waist). Athlete words: ${TAPE_SITE_TERMS_HINT}.`,
         },
         activity_type: {
           type: 'string',
@@ -482,6 +480,36 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
       },
       required: ['kind', 'value'],
+    },
+  },
+  {
+    name: 'delete_entry',
+    description:
+      'Remove a measurement the athlete logged by mistake (a weigh-in, body fat %, daily steps or one of the 12 tape sites), by default the latest reading for that kind or site. With move_to_site, the tape reading is moved to the site it belonged to instead (e.g. logged as hip but it was the waist). Applies at once with 1-tap undo.',
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['bodyweight', 'body_fat', 'waist', 'tape_measurement', 'steps'],
+          description: 'Which kind of reading to remove.',
+        },
+        measurement_site: {
+          type: 'string',
+          enum: TAPE_SITE_ENUM,
+          description: `Tape site of the reading to remove when kind is tape_measurement (or waist). Athlete words: ${TAPE_SITE_TERMS_HINT}.`,
+        },
+        move_to_site: {
+          type: 'string',
+          enum: TAPE_SITE_ENUM,
+          description: 'Optional: the tape site the reading really was; it is moved there instead of removed.',
+        },
+        date: {
+          type: 'string',
+          description: 'Optional local date YYYY-MM-DD (or "today"/"yesterday") of the reading; defaults to the latest one.',
+        },
+      },
+      required: ['kind'],
     },
   },
   {
@@ -2618,31 +2646,120 @@ function resolveLogDateString(rawDate?: string): { dateStr: string; label: strin
   return { dateStr: todayStr, label: 'today' };
 }
 
+/**
+ * A tape site from a tool argument or the athlete's words: the site id ("bicep_left"), its label, or
+ * any BiometricReading term in OBJECT_MODEL ("belly" → abdomen, "glutes" → hips). An unsided arm,
+ * thigh or calf is the right side, as the tape is usually read.
+ */
 function resolveTapeSite(rawSite?: string): BodySiteDefinition | undefined {
   if (!rawSite) return undefined;
   const s = rawSite.toLowerCase().trim().replace(/[\s-]+/g, '_');
   const direct = BODY_MEASUREMENT_SITES.find((site) => site.id === s || site.label.toLowerCase().replace(/\s+/g, '_') === s);
   if (direct) return direct;
-  if (s === 'shoulders' || s === 'delts') return BODY_MEASUREMENT_SITES.find((site) => site.id === 'shoulder');
-  if (s === 'hips' || s === 'glutes') return BODY_MEASUREMENT_SITES.find((site) => site.id === 'hip');
-  if (s === 'stomach' || s === 'belly' || s === 'navel') return BODY_MEASUREMENT_SITES.find((site) => site.id === 'abdomen');
-  if (s === 'left_bicep' || s === 'left_arm' || s === 'arm_left' || s === 'biceps_left') {
-    return BODY_MEASUREMENT_SITES.find((site) => site.id === 'bicep_left');
+  const tape = mentionsIn(rawSite, { measuring: true }).readings.filter(isTapeReading);
+  const field = tape[tape.length - 1];
+  return field ? BODY_MEASUREMENT_SITES.find((site) => site.field === field) : undefined;
+}
+
+/** "today", "yesterday", or day/month ("16/11"), as dates read elsewhere in the app. */
+function shortDayMonth(date: string): string {
+  if (date === localDateString()) return 'today';
+  if (date === localDateOffset(-1)) return 'yesterday';
+  const [, m, d] = date.split('-');
+  return `${d}/${m}`;
+}
+
+interface DeleteEntryArgs {
+  kind: 'bodyweight' | 'body_fat' | 'waist' | 'tape_measurement' | 'steps';
+  measurement_site?: string;
+  move_to_site?: string;
+  date?: string;
+}
+
+/**
+ * Removes one logged reading (or moves a tape reading to the site it really was). Missing data is
+ * stored as undefined (a weigh-in as 0), so charts and summaries simply lose that point.
+ */
+export async function executeDeleteEntry(
+  rawArgs: DeleteEntryArgs,
+  context: CoachToolExecutionContext
+): Promise<CoachToolOutcome> {
+  const unit = context.profile.weightUnit || 'kg';
+  const existingBio = context.biometrics ?? [];
+  const lengthText = (cm: number) => (unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${cm} cm`);
+  const site =
+    rawArgs.kind === 'waist'
+      ? BODY_MEASUREMENT_SITES.find((s) => s.id === 'waist')
+      : rawArgs.kind === 'tape_measurement'
+        ? resolveTapeSite(rawArgs.measurement_site)
+        : undefined;
+  if ((rawArgs.kind === 'tape_measurement' || rawArgs.kind === 'waist') && !site) {
+    return {
+      toolName: 'delete_entry',
+      actionType: 'DELETE_BIOMETRIC',
+      mutationStatus: 'error',
+      summaryText: 'Tell me which measurement to remove, like "remove my hip measurement".',
+      errorMessage: 'Unknown tape site.',
+    };
   }
-  if (s === 'right_bicep' || s === 'right_arm' || s === 'arm_right' || s === 'biceps_right' || s === 'bicep' || s === 'biceps' || s === 'arm') {
-    return BODY_MEASUREMENT_SITES.find((site) => site.id === 'bicep_right');
+  const field: keyof BiometricLog =
+    site?.field ?? (rawArgs.kind === 'bodyweight' ? 'bodyweightKg' : rawArgs.kind === 'body_fat' ? 'bodyFatPct' : 'steps');
+  const name = site ? `${site.label.toLowerCase()} measurement` : rawArgs.kind === 'bodyweight' ? 'weigh-in' : rawArgs.kind === 'body_fat' ? 'body fat reading' : 'step count';
+  const valueOf = (b: BiometricLog) => {
+    const v = b[field];
+    return typeof v === 'number' && v > 0 ? v : undefined;
+  };
+  const display = (v: number) =>
+    site ? lengthText(v) : rawArgs.kind === 'bodyweight' ? formatPreciseWeight(v, unit) : rawArgs.kind === 'body_fat' ? `${v}%` : `${v.toLocaleString()} steps`;
+
+  const wanted = rawArgs.date ? resolveLogDateString(rawArgs.date).dateStr : undefined;
+  const target = [...existingBio]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .find((b) => valueOf(b) !== undefined && (!wanted || b.date === wanted));
+  if (!target) {
+    return {
+      toolName: 'delete_entry',
+      actionType: 'DELETE_BIOMETRIC',
+      mutationStatus: 'noop',
+      summaryText: `There is no ${name} logged${wanted ? ` ${['today', 'yesterday'].includes(shortDayMonth(wanted)) ? shortDayMonth(wanted) : `on ${shortDayMonth(wanted)}`}` : ''}, so nothing was removed.`,
+    };
   }
-  if (s === 'left_thigh' || s === 'left_quad' || s === 'quad_left' || s === 'thighs_left') {
-    return BODY_MEASUREMENT_SITES.find((site) => site.id === 'thigh_left');
+  const value = valueOf(target)!;
+  const moveTo = site && rawArgs.move_to_site ? resolveTapeSite(rawArgs.move_to_site) : undefined;
+  if (moveTo && (value < moveTo.minCm || value > moveTo.maxCm)) {
+    return {
+      toolName: 'delete_entry',
+      actionType: 'DELETE_BIOMETRIC',
+      mutationStatus: 'error',
+      summaryText: `${lengthText(value)} is outside the range for a ${moveTo.label.toLowerCase()} measurement, so it was left as it is.`,
+      errorMessage: 'Moved value out of range.',
+    };
   }
-  if (s === 'right_thigh' || s === 'right_quad' || s === 'quad_right' || s === 'thighs_right' || s === 'thigh' || s === 'thighs') {
-    return BODY_MEASUREMENT_SITES.find((site) => site.id === 'thigh_right');
-  }
-  if (s === 'left_calf' || s === 'calves_left') return BODY_MEASUREMENT_SITES.find((site) => site.id === 'calf_left');
-  if (s === 'right_calf' || s === 'calves_right' || s === 'calf' || s === 'calves') {
-    return BODY_MEASUREMENT_SITES.find((site) => site.id === 'calf_right');
-  }
-  return undefined;
+  const cleared: BiometricLog = { ...target, [field]: rawArgs.kind === 'bodyweight' ? 0 : undefined };
+  const updated: BiometricLog = moveTo && moveTo.id !== site!.id ? { ...cleared, [moveTo.field]: value } : cleared;
+  const updatedBiometrics = existingBio.map((b) => (b === target ? updated : b));
+  const day = shortDayMonth(target.date);
+  const when = day === 'today' || day === 'yesterday' ? day : `on ${day}`;
+  const moved = Boolean(moveTo && moveTo.id !== site!.id);
+  return commitMutationTransaction({
+    context,
+    toolName: 'delete_entry',
+    actionType: 'DELETE_BIOMETRIC',
+    updatedBiometrics,
+    stateDiff: {
+      object_type: 'Biometric',
+      object_id: target.date,
+      label: moved ? 'Measurement Moved' : 'Measurement Removed',
+      previous_state: { display: `${site ? site.label : formatSentenceCase(name)}: ${display(value)} (${day})` },
+      new_state: { display: moved ? `${moveTo!.label}: ${lengthText(value)} (${day})` : 'Removed' },
+    },
+    summaryText: moved
+      ? `Moved **${lengthText(value)}** ${when} from ${site!.label.toLowerCase()} to ${moveTo!.label.toLowerCase()}.`
+      : `Removed your **${name}** of ${display(value)} ${when}.`,
+    navigateTarget: 'analytics',
+    navigateLabel: site ? 'View measurements' : 'View body',
+    navigateDetail: { detail: site ? 'measurements' : rawArgs.kind === 'steps' ? 'steps' : 'weight' },
+  });
 }
 
 export async function executeLogEntry(
@@ -4603,6 +4720,8 @@ export async function executeCoachToolCall(
       return executeUpdateProgressWidgets(rawArgs as unknown as UpdateProgressWidgetsToolArgs, context);
     case 'log_entry':
       return executeLogEntry(rawArgs as unknown as LogEntryArgs, context);
+    case 'delete_entry':
+      return executeDeleteEntry(rawArgs as unknown as DeleteEntryArgs, context);
     case 'log_workout_set':
       return executeLogWorkoutSet(rawArgs as unknown as LogWorkoutSetArgs, context);
     case 'reorder_workout_exercises':
@@ -4972,6 +5091,7 @@ export function buildSuggestedActions(params: {
     (toolName === 'update_goals' ||
       toolName === 'switch_goal_phase' ||
       toolName === 'log_entry' ||
+      toolName === 'delete_entry' ||
       toolName === 'update_progress_widgets' ||
       toolName === 'update_athlete_profile') &&
     mutationStatus === 'success'

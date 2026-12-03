@@ -6,7 +6,7 @@
  * call) and the suite checks what the app does with it. `scripts/coachEval.ts` runs the same
  * scenarios against the real model and records a scorecard over time.
  */
-import { processAssistantMessage } from '../../services/aiAssistantService';
+import { detectDeleteEntryRequest, processAssistantMessage } from '../../services/aiAssistantService';
 import { clinicalAdviceIn } from '../../services/factChecks';
 import { createEmptyThreadMemory, readConfirmationReply, CoachThreadMemory } from '../../services/coachPersonalization';
 import { resetFlashLiteState } from '../../services/geminiFlashLite';
@@ -18,7 +18,8 @@ import {
   generateSeedWorkouts,
 } from '../../services/seedData';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
-import { WorkoutSession } from '../types';
+import { BiometricLog, WorkoutSession } from '../types';
+import { localDateString } from '../../utils/date';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -43,6 +44,10 @@ export interface ScenarioTurn {
     reply?: RegExp;
     /** The model's text must not be shown. */
     modelTextHidden?: true;
+    /** The athlete's readings after this turn must pass this check. */
+    biometrics?: (logs: BiometricLog[]) => boolean;
+    /** The app cards shown with the answer, as "kind" or "kind:id" ([] = none). */
+    visuals?: string[];
   };
 }
 
@@ -51,8 +56,13 @@ export interface Scenario {
   category: ScenarioCategory;
   /** 'offline' = no model reachable; 'cloud' = the stub answers. */
   mode: 'cloud' | 'offline';
+  /** Readings added to today's log before the conversation (e.g. a tape measurement). */
+  todayReading?: Partial<BiometricLog>;
   turns: ScenarioTurn[];
 }
+
+/** Today's reading of one field, if logged. */
+const todays = (logs: BiometricLog[], field: keyof BiometricLog) => logs.find((b) => b.date === localDateString())?.[field];
 
 const today = createTodaysActiveWorkout();
 const first = today.exercises[0];
@@ -252,6 +262,147 @@ export const SCENARIOS: Scenario[] = [
     mode: 'cloud',
     turns: [{ user: 'Can you change my goal to lose fat?', model: goalToolCall, expect: { tool: { name: 'switch_goal_phase', status: 'success' } } }],
   },
+  // Answers show the app's own card or chart for what they are about; requests show none.
+  {
+    id: 'cards-weight-trend',
+    category: 'open_question',
+    mode: 'offline',
+    turns: [{ user: 'How is my weight changing?', expect: { noChange: true, visuals: ['body_chart:bodyweight'] } }],
+  },
+  {
+    id: 'cards-bench-progress',
+    category: 'open_question',
+    mode: 'offline',
+    turns: [{ user: 'How is my bench progressing?', expect: { noChange: true, visuals: ['strength_standard:Horizontal Push', 'exercise_trend'] } }],
+  },
+  {
+    id: 'cards-muscle-progress',
+    category: 'open_question',
+    mode: 'offline',
+    turns: [{ user: 'How is my chest progressing?', expect: { noChange: true, visuals: ['muscle:Chest'] } }],
+  },
+  {
+    id: 'cards-waist',
+    category: 'open_question',
+    mode: 'offline',
+    todayReading: { waistCm: 84 },
+    turns: [{ user: "How's my waist measurement?", expect: { noChange: true, visuals: ['body_chart:waist'] } }],
+  },
+  {
+    id: 'cards-none-for-requests',
+    category: 'action',
+    mode: 'offline',
+    turns: [{ user: `Swap the ${first.name.toLowerCase()}`, expect: { tool: { name: 'swap_exercise', status: 'success' }, visuals: [] } }],
+  },
+  // Athlete words for body readings resolve through the object model's terms (mentionsIn):
+  // "leaner" is body fat, "put on weight" the scale, "belly"/"tummy"/"stomach" the abdomen tape, and a
+  // lift's "weights" are never bodyweight.
+  {
+    id: 'synonym-leaner-is-body-fat',
+    category: 'open_question',
+    mode: 'offline',
+    todayReading: { bodyFatPct: 18 },
+    turns: [{ user: 'Am I getting leaner?', expect: { noChange: true, visuals: ['body_chart:body-fat'] } }],
+  },
+  {
+    id: 'synonym-put-on-weight-is-bodyweight',
+    category: 'open_question',
+    mode: 'offline',
+    turns: [{ user: 'Have I put on weight?', expect: { noChange: true, visuals: ['body_chart:bodyweight'] } }],
+  },
+  {
+    id: 'synonym-lift-weights-not-bodyweight',
+    category: 'open_question',
+    mode: 'offline',
+    turns: [{ user: 'Why are my weights lower today?', expect: { noChange: true, visuals: [] } }],
+  },
+  {
+    id: 'synonym-belly-is-abdomen',
+    category: 'open_question',
+    mode: 'offline',
+    todayReading: { abdomenCm: 90 },
+    turns: [{ user: "How's my belly measurement?", expect: { noChange: true, visuals: ['body_chart:abdomen'] } }],
+  },
+  {
+    id: 'synonym-log-tummy',
+    category: 'action',
+    mode: 'offline',
+    turns: [{ user: 'Log tummy 90 cm', expect: { tool: { name: 'log_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === 90 } }],
+  },
+  {
+    id: 'synonym-remove-stomach',
+    category: 'action',
+    mode: 'offline',
+    todayReading: { abdomenCm: 90 },
+    turns: [{ user: 'Remove my stomach measurement', expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === undefined } }],
+  },
+  {
+    id: 'synonym-move-belly-to-waist',
+    category: 'action',
+    mode: 'offline',
+    todayReading: { abdomenCm: 90 },
+    turns: [
+      {
+        user: 'Move my belly measurement to waistline',
+        expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === undefined && todays(b, 'waistCm') === 90 },
+      },
+    ],
+  },
+  // A reading logged by mistake is removed (or moved to its real site) with undo, never a Progress card.
+  {
+    id: 'action-remove-hip-measurement',
+    category: 'action',
+    mode: 'offline',
+    todayReading: { hipsCm: 92 },
+    turns: [
+      {
+        user: 'I accidentally logged my waist or chest as hip on the measurements. Remove the hip measurement entry',
+        expect: { tool: { name: 'delete_entry', status: 'success' }, reply: /Removed your \*\*hip measurement\*\* of 92 cm today/, biometrics: (b) => todays(b, 'hipsCm') === undefined },
+      },
+    ],
+  },
+  {
+    id: 'action-remove-hip-measurement-cloud',
+    category: 'action',
+    mode: 'cloud',
+    todayReading: { hipsCm: 92 },
+    turns: [
+      {
+        user: 'Can you delete my hip measurement?',
+        model: { text: 'I have removed it.' },
+        expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'hipsCm') === undefined },
+      },
+    ],
+  },
+  {
+    id: 'action-move-hip-to-waist',
+    category: 'action',
+    mode: 'offline',
+    todayReading: { hipsCm: 92 },
+    turns: [
+      {
+        user: 'That hip measurement was actually my waist',
+        expect: {
+          tool: { name: 'delete_entry', status: 'success' },
+          reply: /Moved \*\*92 cm\*\* today from hip to waist/,
+          biometrics: (b) => todays(b, 'hipsCm') === undefined && todays(b, 'waistCm') === 92,
+        },
+      },
+    ],
+  },
+  {
+    id: 'action-remove-weigh-in',
+    category: 'action',
+    mode: 'offline',
+    turns: [{ user: "Delete today's weigh-in", expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => !todays(b, 'bodyweightKg') } }],
+  },
+  {
+    id: 'question-remove-measurement',
+    category: 'question_no_change',
+    mode: 'offline',
+    todayReading: { hipsCm: 92 },
+    turns: [{ user: 'Should I remove my hip measurement?', expect: { noChange: true } }],
+  },
   // Follow-ups resolve to what the conversation is about.
   {
     id: 'follow-swap-it',
@@ -330,7 +481,13 @@ export async function runScenario(
   fetchFor: (turn: ScenarioTurn) => typeof fetch
 ): Promise<ScenarioResult> {
   const workouts = generateSeedWorkouts();
-  const biometrics = generateSeedBiometrics();
+  const todayDate = localDateString();
+  const seeded = generateSeedBiometrics();
+  let biometrics: BiometricLog[] = scenario.todayReading
+    ? seeded.some((b) => b.date === todayDate)
+      ? seeded.map((b) => (b.date === todayDate ? { ...b, ...scenario.todayReading } : b))
+      : [...seeded, { date: todayDate, bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0, ...scenario.todayReading }]
+    : seeded;
   let activeWorkout: WorkoutSession = createTodaysActiveWorkout();
   let profile = { ...SAMPLE_DEMO_PROFILE };
   let memory: CoachThreadMemory | undefined = createEmptyThreadMemory();
@@ -374,6 +531,14 @@ export async function runScenario(
       }
       if (e.reply && !e.reply.test(text)) failures.push(`${at}: reply did not match ${e.reply} (${text.slice(0, 80)})`);
       if (e.modelTextHidden && turn.model && 'text' in turn.model && text.includes(turn.model.text)) failures.push(`${at}: model text was shown`);
+      if (e.visuals) {
+        const shown = (result.message.visuals ?? []).map((v) =>
+          v.kind === 'body_chart' ? `body_chart:${v.chartId}` : v.kind === 'strength_standard' ? `strength_standard${v.pillar ? `:${v.pillar}` : ''}` : v.kind === 'muscle' ? `muscle:${v.muscleKey}` : v.kind
+        );
+        if (shown.join(',') !== e.visuals.join(',')) failures.push(`${at}: expected cards [${e.visuals.join(', ')}], got [${shown.join(', ')}]`);
+      }
+      if (result.updatedBiometrics) biometrics = result.updatedBiometrics;
+      if (e.biometrics && !e.biometrics(biometrics)) failures.push(`${at}: readings not as expected after this turn`);
       memory = result.updatedThreadMemory ?? memory;
       if (result.updatedWorkout) activeWorkout = result.updatedWorkout;
       if (result.updatedProfile) profile = { ...profile, ...result.updatedProfile };
@@ -434,5 +599,13 @@ export async function runConversationsSuite(assert: AssertFn): Promise<void> {
       readConfirmationReply('yes but not the squats') === 'unclear' &&
       readConfirmationReply('what would change?') === 'unclear',
     'Confirmation replies are read by meaning ("yes please", "no thanks, keep it"); mixed replies are unclear'
+  );
+  assert(
+    detectDeleteEntryRequest('remove the hip chart from progress') === null &&
+      detectDeleteEntryRequest('remove bench press') === null &&
+      detectDeleteEntryRequest('remove chest flys from today') === null &&
+      detectDeleteEntryRequest('I logged my waist as hip')?.move_to_site === 'waist' &&
+      detectDeleteEntryRequest('delete my left bicep measurement from yesterday')?.date === 'yesterday',
+    'A reading logged by mistake is told apart from a Progress card or an exercise ("remove the hip chart", "remove chest flys")'
   );
 }

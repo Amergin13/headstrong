@@ -1023,6 +1023,7 @@ export type AssistantActionType =
   | 'UPDATE_GOALS'
   | 'UPDATE_PROGRESS_WIDGETS'
   | 'LOG_BIOMETRIC'
+  | 'DELETE_BIOMETRIC'
   | 'LOG_ACTIVE_DAY';
 
 export type CoachToolName =
@@ -1046,7 +1047,8 @@ export type CoachToolName =
   | 'log_rest_day'
   | 'update_goals'
   | 'update_progress_widgets'
-  | 'log_entry';
+  | 'log_entry'
+  | 'delete_entry';
 
 export type CoachMutationStatus =
   | 'success'
@@ -1138,6 +1140,20 @@ export type CoachRejectionReason =
   | 'empty'
   | 'other';
 
+/**
+ * A card or chart from elsewhere in the app, shown under a coach answer. Only the reference is
+ * saved; the chat draws it from the athlete's live data with the same component the screen uses.
+ */
+export type CoachVisual =
+  /** A Body chart (ProgressChartCard): 'bodyweight', 'body-fat', 'lean-mass', or a tape site such as 'waist'. */
+  | { kind: 'body_chart'; chartId: string }
+  /** Strength standards (StrengthLevelsCard), for one movement or, without a pillar, all of them. */
+  | { kind: 'strength_standard'; pillar?: StrengthPillar }
+  /** One exercise's estimated max (or best set) over time (ProgressChartCard). */
+  | { kind: 'exercise_trend'; exerciseId: string }
+  /** A muscle group's card (MuscleProgressCard): hard sets, strength, size and its insight. */
+  | { kind: 'muscle'; muscleKey: string };
+
 export interface AssistantChatMessage {
   id: string;
   sender: 'user' | 'assistant';
@@ -1154,6 +1170,8 @@ export interface AssistantChatMessage {
   memorySaved?: AthleteMemoryFact;
   undoSnapshot?: CoachUndoSnapshot;
   suggestedActions?: CoachSuggestedAction[];
+  /** Cards and charts from the app that show what the answer is about (at most two). */
+  visuals?: CoachVisual[];
   navigateTarget?: 'train' | 'program' | 'analytics';
   navigateDetail?: {
     detail?: string;

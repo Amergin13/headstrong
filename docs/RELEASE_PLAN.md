@@ -138,6 +138,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Rewrite single-point summaries that set homework ("check in again…") to state what is known (chart single point, first weigh-in, short weigh-in run, no-weigh-in composition line). The goal card's `nextStep` ("Keep weighing in each morning…", `athleteGoals.ts`) and the composition empty state (`compositionOverview.ts`) still set homework; they move to H1-04.
 - [x] Suite checks: every titled `wk-card` uses the header archetype; every dialog uses the sheet layout; diagnostic summaries sit under their numbers (Composition, Muscle, both finish cards); one weigh-in or tape reading sets no homework (suite 85).
 - [x] `npm run design-system:sync`; the catalog shows each archetype once (`ReadinessBanner` retired).
+- [x] Body has three segments, Composition | Measurements | Muscle groups (each its own Progress detail, so the coach opens on the right one); muscle group cards show hard sets, strength, size and the insight, without listing every exercise (2026-12-03, suite 85).
 
 **Done when:** the checks pass and the full `qa:screens` sweep shows each card's slots in its archetype's order, with the same title position, spacing and action placement on every card.
 
@@ -175,7 +176,11 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 
 **Outcome:** every action in `ACTIONS` has one function that the screen and the coach both call; the coach is measured, not trusted.
 
-**Evidence now:** 21 actions; logging a set, adding an exercise and reordering still have separate screen and coach code (E1). The deterministic router hasn't been slimmed (E2). No typed "undo that" (E3). Suite 86 has 58 conversations against a 100–200 target (D1). One real-model run so far, 2026-11-29 (D2).
+**Evidence now:** 22 actions; logging a set, adding an exercise and reordering still have separate screen and coach code (E1). The deterministic router hasn't been slimmed (E2). No typed "undo that" (E3). Suite 86 has 82 conversations against a 100–200 target (D1). One real-model run so far, 2026-11-29 (D2).
+
+**Done so far (2026-12-03):** the coach can remove a reading logged by mistake, or move a tape reading to the site it belonged to (`delete_entry`, action "Remove a measurement", 1-tap undo); before, "remove the hip measurement entry" did nothing. Coach answers show the app's own cards and charts for what they are about (`coachVisualsFor` in `coachAnswers.ts`, drawn by the Progress components): weight → the weight chart, composition → body fat and lean mass, a tape site → its chart, a lift → its strength standard and estimated max trend, a muscle → its muscle group card; requests show none. Suite 86 `action-remove-*`, `action-move-hip-to-waist`, `cards-*`.
+
+The athlete's words now belong to the objects: each object, attribute and instance in `OBJECT_MODEL` carries `terms` (synonyms, some only with a measuring word, a word for change, or no lift named), and every message is read through `mentionsIn`. "Am I getting leaner?" is body fat, "have I put on weight?" the scale, "belly"/"tummy"/"stomach" the abdomen tape, "chest size" the chest tape but "chest sets" the muscle, and "why are my weights lower?" a lift, never bodyweight. The coach's cards, routing, cloud-context minimisation, log and remove commands and tool descriptions all use it; the separate word lists (`MUSCLE_WORDS`, `TAPE_CHART_WORDS`, `TAPE_SITE_WORDS`, `siteMatchers`) are retired. Suite 85 vocabulary check, suite 86 `synonym-*` (82 conversations).
 
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
 - [ ] D1: suite 86 to 100+ scenarios (medical, swaps, open questions).

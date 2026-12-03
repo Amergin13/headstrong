@@ -11,6 +11,8 @@ interface StrengthLevelsCardProps {
   insight?: string;
   /** The exercises logged for a movement (list items), shown under its standard; null when there are none. */
   exercisesFor?: (pillar: StrengthPillar) => React.ReactNode;
+  /** Only these movements, without the profile shape (the coach showing one lift's standard). */
+  pillars?: StrengthPillar[];
 }
 
 /**
@@ -21,8 +23,9 @@ interface StrengthLevelsCardProps {
  * The method (allometric index, tested or estimated, population caveats) is coach-only. Built by
  * buildMovementStandards (services/movementStandards.ts).
  */
-export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, insight, exercisesFor }) => {
+export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, insight, exercisesFor, pillars }) => {
   const hairline = { borderColor: 'var(--color-border-subtle)' };
+  const levels = pillars ? report.levels.filter((l) => pillars.includes(l.pillar)) : report.levels;
 
   if (!report.levels.some((l) => l.logged)) {
     return (
@@ -44,18 +47,20 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
       </div>
       <p className="wk-caption">Compared with {report.tableLabel} at your bodyweight.</p>
 
-      <div className="flex justify-center mt-3">
-        <StandardsRadar report={report} />
-      </div>
+      {!pillars && (
+        <div className="flex justify-center mt-3">
+          <StandardsRadar report={report} />
+        </div>
+      )}
 
-      {insight && (
+      {insight && !pillars && (
         <div className="mt-4 pt-4 border-t" style={hairline}>
           <CoachSummaryText text={insight} swapKey={insight} />
         </div>
       )}
 
       <ul className="flex flex-col mt-4" aria-label="Standard for each movement">
-        {report.levels.map((l) => {
+        {levels.map((l) => {
           const exercises = exercisesFor?.(l.pillar) ?? null;
           const rated = l.source !== 'none';
           // Rows have no published standard: they show only when there are rows to list.

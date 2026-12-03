@@ -9911,8 +9911,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     );
     assert(
       COACH_TOOL_DECLARATIONS.map((t) => t.name).join(',') ===
-        'reset_program,swap_exercise,adjust_workout_volume,save_athlete_memory,modify_workout_exercises,switch_location,update_home_equipment,switch_program,switch_goal_phase,log_rest_day,update_goals,update_progress_widgets,log_entry,modify_program,rebalance_program,log_workout_set,reorder_workout_exercises,update_exercise_note,override_recovery_gate,delete_athlete_memory,update_athlete_profile',
-      'All 21 AI-native coach tool declarations are registered'
+        'reset_program,swap_exercise,adjust_workout_volume,save_athlete_memory,modify_workout_exercises,switch_location,update_home_equipment,switch_program,switch_goal_phase,log_rest_day,update_goals,update_progress_widgets,log_entry,delete_entry,modify_program,rebalance_program,log_workout_set,reorder_workout_exercises,update_exercise_note,override_recovery_gate,delete_athlete_memory,update_athlete_profile',
+      'All 22 AI-native coach tool declarations are registered'
     );
 
     const s51Profile: UserProfile = {
@@ -12031,7 +12031,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       Boolean(sysCapMatch && parseInt(sysCapMatch[1], 10) >= 8000) &&
         generateHandlerSrc.includes('.slice(0, 32)') &&
-        tools61.length === 21 &&
+        tools61.length === 22 &&
         tools61.length <= 32,
       `api/coach/generate allows full coach context (MAX_SYSTEM_CHARS >= 8000) and up to 32 tools (registered ${tools61.length})`
     );
@@ -13436,11 +13436,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
   }
 
   // ============================================================================
-  // SUITE 65: AI-NATIVE CONVERSATIONAL DESIGN — ALL 21 OOUX TOOLS, EXPLANATIONS,
+  // SUITE 65: AI-NATIVE CONVERSATIONAL DESIGN — ALL 22 OOUX TOOLS, EXPLANATIONS,
   // SAFETY HARMONY, STATE INTEGRITY & CONTEXTUAL TRIGGERS
   // ============================================================================
   {
-    console.log('\n[Suite 65: AI-Native Conversational Design, 21 OOUX Tools, Concept Explanations & Contextual Triggers]');
+    console.log('\n[Suite 65: AI-Native Conversational Design, 22 OOUX Tools, Concept Explanations & Contextual Triggers]');
     const fs65 = await import('fs');
     const path65 = await import('path');
     const {

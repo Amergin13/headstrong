@@ -603,7 +603,7 @@ export const IA_PROGRESS_TAXONOMY: ProgressTaxonomyGroup[] = [
     id: 'body_recovery',
     label: 'Body',
     widgetIds: ['composition', 'recent-stats', 'lifetime-stats', 'body-weight', 'measurements', 'steps', 'whoop-summary'],
-    description: 'Composition: weight, scale metrics and tape. Muscle groups: each muscle\'s sets this plan week, the lifts that mainly train it, and its size.',
+    description: 'Composition: weight and scale metrics. Measurements: tape sites and symmetry. Muscle groups: each muscle\'s hard sets, strength, size and what they mean together.',
   },
 ];
 
