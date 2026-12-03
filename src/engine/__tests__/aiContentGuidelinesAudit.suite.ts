@@ -1044,7 +1044,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     const waisted = [scaleDay('2026-08-20', 80, 22, 88), scaleDay('2026-11-20', 80, 18, 84)];
     assert(
       homework.length === 0 &&
-        secondLine(waisted, risingLifts) === "Your waist is down 4 cm and your lifts are going up: you're losing fat and building muscle." &&
+        secondLine(waisted, risingLifts) === "With your waist down and your lifts going up, that's the change Build Muscle is after." &&
         !/waist|lifts/i.test(secondLine(waisted.map((l) => ({ ...l, waistCm: undefined })))) &&
         checkCompositionInsight('Lean mass is up and body fat is down.\nCheck it against your lifts and waist.', { facts: [] }).problem !== undefined,
       `Composition insight leads with the answer from waist and lifts, claims neither when unlogged, and never asks the athlete to check (found: ${homework.join(' | ') || 'none'})`

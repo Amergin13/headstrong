@@ -54,12 +54,11 @@ export interface MeasurementEntry {
   bmrKcal?: number;
   metabolicAge?: number;
   impedanceOhms?: number;
-  // 12 RENPHO Smart Tape Measure sites
+  // Tape measure sites (waist at the navel)
   neckCm?: number;
   shouldersCm?: number;
   chestCm?: number;
   waistCm?: number;
-  abdomenCm?: number;
   hipsCm?: number;
   bicepLeftCm?: number;
   bicepRightCm?: number;
@@ -111,7 +110,7 @@ const CM_PER_IN = 2.54;
  * Separated modal for logging either:
  * 1. Weight (`mode === 'weight'`): the manual fields, plus one inline alert for the Renpho scale
  *    (offer to pair → confirmed → listening each time; reconnect when the browser needs a tap).
- * 2. Body Measurements (`mode === 'measurements'`): Enter any of the 12 tape sites manually OR use the RENPHO smart tape.
+ * 2. Body Measurements (`mode === 'measurements'`): Enter any tape site manually OR use the RENPHO smart tape.
  */
 export const WeightLogModal: React.FC<WeightLogModalProps> = ({
   currentWeight,
@@ -204,7 +203,6 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
       shoulder: '',
       chest: '',
       waist: '',
-      abdomen: '',
       hip: '',
       bicep_left: '',
       bicep_right: '',

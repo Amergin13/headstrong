@@ -1035,16 +1035,16 @@ function parseMeasurementFooterRow(row: string[]): { weekNum: number; log: Biome
 
   const inToCm = (inches: number) => Math.round(inches * 2.54 * 10) / 10;
   let bicepLeftCm: number | undefined;
-  let abdomenCm: number | undefined;
+  let waistCm: number | undefined;
   for (const c of row.slice(2)) {
     const num = /^(\d+(?:\.\d+)?)/.exec(c.trim());
     if (!num) continue;
     const val = parseFloat(num[1]);
     if (/bicep/i.test(c) || val < 24) bicepLeftCm = inToCm(val);
-    else if (/belly|waist/i.test(c) || val >= 24) abdomenCm = inToCm(val);
+    else if (/belly|waist/i.test(c) || val >= 24) waistCm = inToCm(val);
   }
   if (bicepLeftCm === undefined && numCells[1] && numCells[1] < 24) bicepLeftCm = inToCm(numCells[1]);
-  if (abdomenCm === undefined && numCells[2] && numCells[2] >= 24) abdomenCm = inToCm(numCells[2]);
+  if (waistCm === undefined && numCells[2] && numCells[2] >= 24) waistCm = inToCm(numCells[2]);
 
   return {
     weekNum,
@@ -1057,7 +1057,7 @@ function parseMeasurementFooterRow(row: string[]): { weekNum: number; log: Biome
       steps: 0,
       activeZoneMinutes: 0,
       bicepLeftCm,
-      abdomenCm,
+      waistCm,
       isManualEntry: true,
     },
   };

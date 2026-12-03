@@ -77,7 +77,6 @@ export type BodyMeasurementSite =
   | 'shoulder'
   | 'chest'
   | 'waist'
-  | 'abdomen'
   | 'hip'
   | 'bicep_left'
   | 'bicep_right'
@@ -114,7 +113,7 @@ export interface BiometricLog {
   /** Weight typed in by the athlete (onboarding or Log weight). */
   isManualEntry?: boolean;
   /**
-   * RENPHO Bluetooth Health Scale (13 metrics) & Smart Body Tape Measure (12 sites),
+   * RENPHO Bluetooth Health Scale (13 metrics) & Smart Body Tape Measure (11 sites),
    * or manual entry. Undefined = not measured.
    */
   bmi?: number;
@@ -131,11 +130,14 @@ export interface BiometricLog {
   metabolicAge?: number;
   impedanceOhms?: number;
 
-  // 12 RENPHO Smart Tape Measure circumference sites (stored in cm):
+  // Tape measure circumference sites (stored in cm). Waist is measured at the navel.
   neckCm?: number;
   shouldersCm?: number;
   chestCm?: number;
   waistCm?: number;
+  /** @deprecated Retired site: storage v11 folds it into `waistCm` (the industry-standard name for the
+   * same navel measurement). Kept only on logs that also had a waist reading, so no saved number is lost;
+   * nothing reads or shows it. */
   abdomenCm?: number;
   hipsCm?: number;
   bicepLeftCm?: number;

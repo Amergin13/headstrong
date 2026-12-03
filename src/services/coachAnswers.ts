@@ -1036,7 +1036,7 @@ export function answerProgramOverrides(profile: UserProfile): string {
   return `Active customizations on **${plan.name}** (${overrides.length}):\n${lines.join('\n')}\n\nSay "remove my <exercise> edit" to undo one, or "clear my program customizations" to restore the default plan.`;
 }
 
-/** Reads body fat %, fat-free / lean mass, composition trend, and all 12 tape measurement sites. */
+/** Reads body fat %, fat-free / lean mass, composition trend, and all 11 tape measurement sites. */
 export function answerBodyCompositionAndMeasurements(
   lowerMsg: string,
   biometrics: BiometricLog[],
@@ -1290,7 +1290,7 @@ export function coachVisualsFor(message: string, data: CoachVisualData): CoachVi
   if (/\b(swap|replace|substitute|form|cue|cues|technique|how (?:do|should) i|how to|warm[\s-]?ups?|rest (?:time|between)|plates?)\b/.test(lower)) return [];
 
   // What the message names, read through the object model's athlete terms: "leaner" is body fat,
-  // "belly size" the abdomen tape, "put on weight" the scale, "my bench weight" a lift.
+  // "belly size" the waist tape, "put on weight" the scale, "my bench weight" a lift.
   const exerciseNamed = findExerciseNamed(lower, data.activeWorkout, data.exerciseCatalog);
   const m = mentionsIn(lower, { liftNamed: Boolean(exerciseNamed) });
   const tape = m.readings.filter(isTapeReading);

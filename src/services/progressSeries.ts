@@ -517,7 +517,8 @@ const measured = (logs: BiometricLog[], pick: (l: BiometricLog) => number | unde
 };
 
 /** Healthy weekly rate of weight change for each goal, as % of bodyweight (Helms et al.; Iraki et al., 2019). */
-const GOAL_RATE: Record<GoalPhase, { min: number; max: number; label: string }> = {
+/** Weekly weight change each goal aims for, as % of bodyweight (the Weight chart and the composition card). */
+export const GOAL_RATE: Record<GoalPhase, { min: number; max: number; label: string }> = {
   'Lean Bulk': { min: 0.25, max: 0.5, label: 'Build Muscle (gaining 0.25–0.5% a week)' },
   'Cut / Recomp': { min: -1, max: -0.5, label: 'Lose Fat (losing 0.5–1% a week)' },
   Maingain: { min: -0.25, max: 0.25, label: 'Stay Lean (within 0.25% a week)' },
@@ -642,7 +643,7 @@ export function buildCompositionCharts(input: {
   // smart scale reports (muscle mass, water, bone, protein, BMR, metabolic age, FFMI, subcutaneous
   // fat) repeat these or are weak consumer-scale estimates, so they are stored but not charted.
 
-  // 12 Tape Measure Sites (in canonical RENPHO order: neck, shoulder, chest, waist, abdomen, hip, bicep left/right, thigh left/right, calf left/right)
+  // Tape measure sites (in RENPHO order: neck, shoulder, chest, waist at the navel, hip, bicep left/right, thigh left/right, calf left/right)
   const neck = measured(biometrics, (l) => l.neckCm);
   charts.push({
     id: 'neck',
@@ -707,19 +708,6 @@ export function buildCompositionCharts(input: {
       ? 'Log your waist to see your waist-to-height ratio. Under 0.5 is the healthy range.'
       : `Your waist is ${lastWhtr} of your height. ${lastWhtr !== undefined && lastWhtr < 0.5 ? "That's in the healthy range (under 0.5)." : 'The healthy range is under 0.5.'}`,
     format: (v) => v.toFixed(2),
-  });
-
-  const abdomen = measured(biometrics, (l) => l.abdomenCm);
-  charts.push({
-    id: 'abdomen',
-    title: 'Abdomen',
-    category: 'tape',
-    points: abdomen,
-    lastUpdated: abdomen[abdomen.length - 1]?.date,
-    summary:
-      changeSummary('Your abdomen', abdomen, fmt.length, fmt.length) ||
-      'Measure horizontally across the navel (belly button), relaxed after exhaling, to track midsection reduction.',
-    format: fmt.length,
   });
 
   const hips = measured(biometrics, (l) => l.hipsCm);

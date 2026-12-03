@@ -33,6 +33,7 @@ import {
 } from './readiness';
 import { POLIQUIN_CHIN_UP_TO_BENCH, POLIQUIN_CHIN_UP_TO_BENCH_FEMALE } from './strengthStandards';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS, JOINT_LOAD_POINTS, JOINT_LOAD_THRESHOLDS } from './knowledgeGraph';
+import { COMPOSITION_SMOOTHING_DAYS, WAIST_CHANGE_CM, WEIGHT_STEADY_KG } from '../services/compositionOverview';
 import { DEFAULT_ANCHOR_TRANSFER_RATIO, OWN_HISTORY_WINDOW_MS, UNILATERAL_ANCHOR_TRANSFER_RATIO } from './continuityEngine';
 import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
 import {
@@ -487,6 +488,17 @@ export const SCIENCE_RULES: ScienceRule[] = [
     evidence: 'established',
     sources: ['Siedler et al. (2023), consumer BIA accuracy'],
     poliquin: { relation: 'not_in_book', note: 'Poliquin\'s later BioSignature method linked skinfold sites to hormones; that link is not supported by research and Treise does not use it.' },
+    review: unreviewed,
+  },
+  {
+    id: 'composition-change',
+    area: 'Body composition',
+    rule: 'The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is mostly muscle, both up is some fat, weight steady with the waist down is fat loss.',
+    values: { 'Weight steady band (kg)': WEIGHT_STEADY_KG, 'Waist steady band (cm)': WAIST_CHANGE_CM, 'Smoothing (days)': COMPOSITION_SMOOTHING_DAYS },
+    code: ['src/services/compositionOverview.ts#WEIGHT_STEADY_KG'],
+    evidence: 'product_estimate',
+    sources: ['Ross et al. (2020), waist circumference as a vital sign (IAS/ICCR consensus)', 'Siedler et al. (2023), consumer BIA accuracy'],
+    poliquin: { relation: 'not_in_book', note: 'Poliquin tracked body fat by skinfolds; Treise uses the waist because a tape is what most athletes have.' },
     review: unreviewed,
   },
   // ---------------------------------------------------------------------------

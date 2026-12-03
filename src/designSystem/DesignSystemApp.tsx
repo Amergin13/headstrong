@@ -2053,7 +2053,7 @@ export const DesignSystemContent: React.FC<{
               </div>
 
               <StageHeader
-                title="CompositionCard (Stacked Lean Mass &amp; Body Fat up to Weight + AI Insight)"
+                title="CompositionCard (one row per metric: weight, body fat %, lean mass, waist + AI insight)"
                 source="src/components/analytics/CompositionCard.tsx"
               />
               <CompositionCard

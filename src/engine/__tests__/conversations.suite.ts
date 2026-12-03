@@ -346,7 +346,7 @@ export const SCENARIOS: Scenario[] = [
     turns: [{ user: `Swap the ${first.name.toLowerCase()}`, expect: { tool: { name: 'swap_exercise', status: 'success' }, visuals: [] } }],
   },
   // Athlete words for body readings resolve through the object model's terms (mentionsIn):
-  // "leaner" is body fat, "put on weight" the scale, "belly"/"tummy"/"stomach" the abdomen tape, and a
+  // "leaner" is body fat, "put on weight" the scale, "belly"/"tummy"/"stomach" the waist tape (measured at the navel), and a
   // lift's "weights" are never bodyweight.
   {
     id: 'synonym-leaner-is-body-fat',
@@ -368,34 +368,34 @@ export const SCENARIOS: Scenario[] = [
     turns: [{ user: 'Why are my weights lower today?', expect: { noChange: true, visuals: [] } }],
   },
   {
-    id: 'synonym-belly-is-abdomen',
+    id: 'synonym-belly-is-waist',
     category: 'open_question',
     mode: 'offline',
-    todayReading: { abdomenCm: 90 },
-    turns: [{ user: "How's my belly measurement?", expect: { noChange: true, visuals: ['body_chart:abdomen'] } }],
+    todayReading: { waistCm: 90 },
+    turns: [{ user: "How's my belly measurement?", expect: { noChange: true, visuals: ['body_chart:waist'] } }],
   },
   {
     id: 'synonym-log-tummy',
     category: 'action',
     mode: 'offline',
-    turns: [{ user: 'Log tummy 90 cm', expect: { tool: { name: 'log_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === 90 } }],
+    turns: [{ user: 'Log tummy 90 cm', expect: { tool: { name: 'log_entry', status: 'success' }, biometrics: (b) => todays(b, 'waistCm') === 90 } }],
   },
   {
     id: 'synonym-remove-stomach',
     category: 'action',
     mode: 'offline',
-    todayReading: { abdomenCm: 90 },
-    turns: [{ user: 'Remove my stomach measurement', expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === undefined } }],
+    todayReading: { waistCm: 90 },
+    turns: [{ user: 'Remove my stomach measurement', expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'waistCm') === undefined } }],
   },
   {
-    id: 'synonym-move-belly-to-waist',
+    id: 'synonym-move-belly-to-hips',
     category: 'action',
     mode: 'offline',
-    todayReading: { abdomenCm: 90 },
+    todayReading: { waistCm: 98 },
     turns: [
       {
-        user: 'Move my belly measurement to waistline',
-        expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'abdomenCm') === undefined && todays(b, 'waistCm') === 90 },
+        user: 'Move my belly measurement to hips',
+        expect: { tool: { name: 'delete_entry', status: 'success' }, biometrics: (b) => todays(b, 'waistCm') === undefined && todays(b, 'hipsCm') === 98 },
       },
     ],
   },

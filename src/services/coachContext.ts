@@ -617,7 +617,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       context:
         loggedSites.length > 0
           ? `You've tracked ${loggedSites.length} of 12 body tape sites${latestWaist ? ` (latest waist ${fmtLen(latestWaist)})` : ''}.`
-          : 'You can track any of the 12 tape measurement sites (waist, chest, neck, arms, thighs, calves) right here or in the form.',
+          : 'You can track any of the 11 tape measurement sites (waist, chest, neck, arms, thighs, calves) right here or in the form.',
       nextActionPrompt: 'Want to log a new waist or arm measurement right here, or review your latest site trends?',
       hooks: [
         { label: 'Show my measurements', text: 'What are my latest body measurements?' },

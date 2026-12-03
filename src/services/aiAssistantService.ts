@@ -3301,7 +3301,7 @@ async function processAssistantMessageCore(
         answerText =
           `You can track body metrics friction-free with direct smart-device capture or quick manual logging:\n\n` +
           `• **RENPHO Smart Scale (Bluetooth):** Connect your RENPHO scale in **Progress → Body weight → Log weight** via Web Bluetooth (or Android native BLE) to capture weight, body fat %, and lean mass directly, or say "Log weight 80 kg" right here.\n` +
-          `• **RENPHO Smart Body Tape Measure:** Capture all 12 circumference sites (Neck, Shoulder, Chest, Waist, Abdomen, Hip, Biceps, Thighs, Calves) in **Progress → Measurements**, or log any site in chat (e.g. "Log waist 82 cm").\n` +
+          `• **RENPHO Smart Body Tape Measure:** Capture circumference sites (Neck, Shoulder, Chest, Waist at the navel, Hip, Biceps, Thighs, Calves) in **Progress → Measurements**, or log any site in chat (e.g. "Log waist 82 cm").\n` +
           `• **Wearable Telemetry:** Syncs with Fitbit, Whoop, Strava, and Android Health Connect to feed daily recovery readiness, sleep, steps, and active days into your plan.`;
       } else if (
         /^(hi|hello|hey|heya|howdy|greetings|good\s*(morning|afternoon|evening)|help|who\s*are\s*you|what\s*can\s*you\s*do)\b/i.test(

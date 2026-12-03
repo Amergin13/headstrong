@@ -340,8 +340,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       neckCm: { source: 'logged', chart: 'neck', terms: { always: ['neck'] } },
       shouldersCm: { source: 'logged', chart: 'shoulders', terms: { always: [], whenMeasured: ['shoulders', 'shoulder', 'shoulder width'] } },
       chestCm: { source: 'logged', chart: 'chest', terms: { always: [], whenMeasured: ['chest'] } },
-      waistCm: { source: 'logged', chart: 'waist', terms: { always: ['waistline', 'waist size', 'waist', 'belt size', 'trouser size', 'pants size', 'love handles'] } },
-      abdomenCm: { source: 'logged', chart: 'abdomen', terms: { always: ['abdomen', 'stomach', 'belly button', 'belly', 'tummy', 'navel', 'gut', 'midsection', 'mid-section'] } },
+      // Waist is measured at the navel, so the belly words mean it too (the old abdomen site, storage v11).
+      waistCm: { source: 'logged', chart: 'waist', terms: { always: ['waistline', 'waist size', 'waist', 'belt size', 'trouser size', 'pants size', 'love handles', 'abdomen', 'stomach', 'belly button', 'belly', 'tummy', 'navel', 'gut', 'midsection', 'mid-section'] } },
       hipsCm: { source: 'logged', chart: 'hips', terms: { always: ['hips', 'hip'], whenMeasured: ['glutes', 'butt', 'bum'] } },
       bicepLeftCm: { source: 'logged', chart: 'bicep-left', terms: { always: ['left bicep', 'left biceps', 'left arm', 'bicep left', 'arm left'], whenMeasured: ['biceps', 'bicep', 'arms', 'arm'] } },
       bicepRightCm: { source: 'logged', chart: 'bicep-right', terms: { always: ['right bicep', 'right biceps', 'right arm', 'bicep right', 'arm right'], whenMeasured: ['biceps', 'bicep', 'arms', 'arm'] } },
@@ -595,7 +595,7 @@ function athleteTermIndex(): Map<string, TermTarget[]> {
 
 /**
  * What a message is about, read through the object model's athlete terms: "am I getting leaner?" →
- * body fat; "how much weight have I lost?" → bodyweight; "my belly measurement" → abdomen; "chest
+ * body fat; "how much weight have I lost?" → bodyweight; "my belly measurement" → waist; "chest
  * size" → the chest tape, but "chest sets" → the Chest muscle; "why are my weights lower?" → a lift,
  * not bodyweight. Longer phrases win ("rear delts" is only the rear delts; "left arm" only the left).
  * Where a term names a reading by context (measured, changing, no lift), that reading wins over the
@@ -638,7 +638,7 @@ export function mentionsIn(message: string, opts: { liftNamed?: boolean; measuri
 }
 
 /** The tape sites (BiometricLog fields, the same as BODY_MEASUREMENT_SITES), head to calf. */
-export const TAPE_READINGS = ['neckCm', 'shouldersCm', 'chestCm', 'waistCm', 'abdomenCm', 'hipsCm', 'bicepLeftCm', 'bicepRightCm', 'thighLeftCm', 'thighRightCm', 'calfLeftCm', 'calfRightCm'] as const;
+export const TAPE_READINGS = ['neckCm', 'shouldersCm', 'chestCm', 'waistCm', 'hipsCm', 'bicepLeftCm', 'bicepRightCm', 'thighLeftCm', 'thighRightCm', 'calfLeftCm', 'calfRightCm'] as const;
 /** Readings that describe what the body is made of (body fat, lean mass, both). */
 export const COMPOSITION_READINGS = ['bodyFatPct', 'leanMassKg', 'composition'] as const;
 /** Readings about the body itself (weight, composition, tape), not activity or recovery. */
