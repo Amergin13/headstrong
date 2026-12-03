@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import {
   AssistantChatMessage,
   BiometricLog,
+  CoachVisual,
   CoachPendingConfirmation,
   CoachSuggestedAction,
   CoachUndoSnapshot,
@@ -53,6 +54,18 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { HeaderActionButton } from '../common/Header';
+import { MuscleProgressCard } from '../analytics/MuscleProgressCard';
+import { ProgressChartCard } from '../analytics/ProgressChartCard';
+import { StrengthLevelsCard } from '../analytics/StrengthLevelsCard';
+import { hasMeasuredBodyweight } from '../../engine/ema';
+import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { standardsAge } from '../../engine/strengthStandards';
+import { buildMovementStandards } from '../../services/movementStandards';
+import { buildMuscleProgress } from '../../services/muscleProgress';
+import { buildCompositionCharts, buildExerciseProgressChart, ProgressFormatters } from '../../services/progressSeries';
+import { planWeekHistory } from '../../services/storage';
+import { formatLength, kgToUnit } from '../../utils/units';
+import { useUnits } from '../../utils/unitsContext';
 
 interface AICoachChatModalProps {
   profile: UserProfile;
@@ -100,6 +113,101 @@ interface AICoachChatModalProps {
   /** Optional contextual prompt to submit once automatically on launch (HITL intervention flow). */
   initialPrompt?: string;
 }
+
+/**
+ * The cards and charts a coach answer points at, drawn from live data by the same components and
+ * builders the Progress screens use (never a copy of their numbers).
+ */
+const CoachVisualCards: React.FC<{
+  visuals: CoachVisual[];
+  profile: UserProfile;
+  workouts: WorkoutSession[];
+  biometrics: BiometricLog[];
+  exerciseCatalog: ExerciseDefinition[];
+  bodyweightEmaKg: number;
+  weeklyVolume?: Record<string, number>;
+  activities?: ActivityLog[];
+}> = ({ visuals, profile, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, weeklyVolume = {}, activities = [] }) => {
+  const units = useUnits();
+  const bodyweightKg = hasMeasuredBodyweight(biometrics) ? bodyweightEmaKg : 0;
+  const fmt: ProgressFormatters = useMemo(
+    () => ({
+      weight: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 10) / 10} ${units.unit}`,
+      weightPrecise: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 100) / 100} ${units.unit}`,
+      length: (cm) => formatLength(cm, units.unit),
+    }),
+    [units]
+  );
+  const needs = (kind: CoachVisual['kind']) => visuals.some((v) => v.kind === kind);
+  const bodyCharts = useMemo(
+    () => (needs('body_chart') ? buildCompositionCharts({ biometrics, profile, fmt }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visuals, biometrics, profile, fmt]
+  );
+  const standards = useMemo(
+    () =>
+      needs('strength_standard') && bodyweightKg > 0
+        ? buildMovementStandards({ workouts, biometrics, bodyweightKg, gender: profile.gender, age: standardsAge(profile) })
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visuals, workouts, biometrics, bodyweightKg, profile]
+  );
+  const muscles = useMemo(
+    () =>
+      needs('muscle')
+        ? buildMuscleProgress({
+            workouts,
+            exerciseCatalog,
+            biometrics,
+            knowledgeGraph: buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+            bodyweightKg,
+            formatLength: fmt.length,
+            planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
+          })
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visuals, workouts, exerciseCatalog, biometrics, profile, weeklyVolume, activities, bodyweightKg, fmt]
+  );
+
+  const cards = visuals.map((v, i) => {
+    const key = `${v.kind}-${i}`;
+    if (v.kind === 'body_chart') {
+      const chart = bodyCharts.find((c) => c.id === v.chartId);
+      return chart && chart.points.length > 0 ? <ProgressChartCard key={key} chart={chart} hideTimelineToggle /> : null;
+    }
+    if (v.kind === 'strength_standard') {
+      if (!standards) return null;
+      const shown = v.pillar ? standards.levels.find((l) => l.pillar === v.pillar) : undefined;
+      if (v.pillar && !(shown?.logged && shown.source !== 'none')) return null;
+      return <StrengthLevelsCard key={key} report={standards} pillars={v.pillar ? [v.pillar] : undefined} />;
+    }
+    if (v.kind === 'exercise_trend') {
+      const def =
+        exerciseCatalog.find((d) => d.id === v.exerciseId) ??
+        workouts.flatMap((w) => w.exercises).find((e) => e.exerciseId === v.exerciseId);
+      if (!def) return null;
+      const chart = buildExerciseProgressChart({
+        exercise: { id: v.exerciseId, name: def.name, equipment: def.equipment, isRdl: def.isRdl, isWeightedCalisthenic: def.isWeightedCalisthenic },
+        workouts,
+        bodyweightKg,
+        biometrics,
+        exerciseCatalog,
+        fmt,
+      });
+      return chart.points.length > 0 ? <ProgressChartCard key={key} chart={chart} hideTimelineToggle /> : null;
+    }
+    const progress = muscles.find((m) => m.key === v.muscleKey);
+    return progress ? (
+      <MuscleProgressCard key={key} progress={progress} formatLength={fmt.length} formatWeight={(kg) => units.formatPrecise(kg)} />
+    ) : null;
+  });
+  if (!cards.some(Boolean)) return null;
+  return (
+    <div data-coach-visuals="true" className="w-full flex flex-col gap-3 mt-3">
+      {cards}
+    </div>
+  );
+};
 
 const WORD_REVEAL_INTERVAL_MS = 24;
 /** Matches `.wk-chat-word`: the last words finish fading in before the reply's buttons unfold. */
@@ -1025,6 +1133,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         return 'Goal updated';
       case 'LOG_BIOMETRIC':
         return 'Measurement logged';
+      case 'DELETE_BIOMETRIC':
+        return 'Measurement removed';
       case 'LOG_ACTIVE_DAY':
         return 'Activity logged';
       case 'LOG_WORKOUT_SET':
@@ -1564,6 +1674,22 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* The app's own card or chart for what the answer is about, once its words are written. */}
+                  {!isUser && !isBeingRevealed && msg.visuals && msg.visuals.length > 0 && (
+                    <div className={`w-full ${isNew ? 'wk-chat-unfold' : ''}`}>
+                      <CoachVisualCards
+                        visuals={msg.visuals}
+                        profile={profile}
+                        workouts={workouts}
+                        biometrics={biometrics}
+                        exerciseCatalog={exerciseCatalog}
+                        bodyweightEmaKg={bodyweightEmaKg}
+                        weeklyVolume={weeklyVolume}
+                        activities={activities}
+                      />
+                    </div>
+                  )}
 
                   {hooks && (
                     <div

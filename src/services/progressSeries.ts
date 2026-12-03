@@ -804,7 +804,9 @@ export function buildStrengthCharts(input: {
       summary:
         points.length === 1
           ? `Your ${maxLabel} is ${fmt.weight(last.value)}. This is your starting point.`
-          : `Your ${maxLabel} is ${fmt.weight(last.value)}, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${shortDate(first.date)} across ${points.length} sessions.`,
+          : change === 0
+          ? `Your ${maxLabel} is ${fmt.weight(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
+          : `Your ${maxLabel} is ${fmt.weight(last.value)}, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${shortDate(first.date)} across ${points.length} sessions.`,
       format: fmt.weight,
     });
   }
@@ -949,7 +951,9 @@ export function buildExerciseProgressChart(input: {
           ? `Log ${exercise.name} in a workout to track your best set reps over time.`
           : points.length === 1
           ? `Best set is ${formatReps(last.value)}. This is your starting point.`
-          : `Best set is ${formatReps(last.value)}, ${last.value >= first.value ? 'up' : 'down'} ${Math.abs(Math.round(last.value - first.value))} reps since ${shortDate(first.date)} across ${points.length} sessions.`,
+          : Math.round(last.value - first.value) === 0
+          ? `Best set is ${formatReps(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
+          : `Best set is ${formatReps(last.value)}, ${last.value > first.value ? 'up' : 'down'} ${Math.abs(Math.round(last.value - first.value))} reps since ${shortDate(first.date)} across ${points.length} sessions.`,
       format: formatReps,
     };
   }
@@ -1016,7 +1020,9 @@ export function buildExerciseProgressChart(input: {
         ? `Log ${exercise.name} in a workout to track your estimated max over time.`
         : points.length === 1
         ? `${maxLabel} is ${fmt.weight(last.value)}. This is your starting point.`
-        : `${maxLabel} is ${fmt.weight(last.value)}, ${delta >= 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)} across ${points.length} sessions.`,
+        : Math.abs(delta) < 0.05
+        ? `${maxLabel} is ${fmt.weight(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
+        : `${maxLabel} is ${fmt.weight(last.value)}, ${delta > 0 ? 'up' : 'down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(delta))} since ${shortDate(first.date)} across ${points.length} sessions.`,
     format: fmt.weight,
   };
 }

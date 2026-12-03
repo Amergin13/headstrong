@@ -36,6 +36,7 @@ export interface CoachPlace {
     | 'whoop'
     | 'weight'
     | 'measurements'
+    | 'muscles'
     | 'composition'
     | 'standards'
     | 'goals'
@@ -81,6 +82,7 @@ export function describeCoachPlace(
   const detailLabels: Record<NonNullable<CoachPlace['detail']>, { label: string; placeholder: string }> = {
     composition: { label: 'Progress · Composition', placeholder: 'Ask about fat vs lean mass, or log weight/BF%…' },
     measurements: { label: 'Progress · Measurements', placeholder: 'Log a tape site (e.g. "Log waist 82 cm") or check trends…' },
+    muscles: { label: 'Progress · Muscle groups', placeholder: 'Ask how a muscle is progressing, or which needs more sets…' },
     weight: { label: 'Progress · Body Weight', placeholder: 'Log today’s weight or check your weekly trend…' },
     standards: { label: 'Progress · Strength', placeholder: 'Ask about strength tiers, balance, or rebalance plan…' },
     goals: { label: 'Progress · Goals', placeholder: 'Set a lift, steps, or weekly sessions goal…' },
@@ -620,8 +622,20 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       hooks: [
         { label: 'Show my measurements', text: 'What are my latest body measurements?' },
         { label: 'Log waist', text: 'Log waist ', fill: true },
-        { label: 'Log a tape site', text: 'Log left bicep ', fill: true },
-        { label: 'Why measure waist?', text: 'Why is scale weight flat during body recomposition?' },
+        { label: 'Remove a reading', text: 'Remove my latest ', fill: true },
+      ],
+    });
+  }
+  if (place.detail === 'muscles') {
+    return composeCoachOpening({
+      id: 'progress-muscles',
+      greeting: "Hey — let's look at your muscle groups.",
+      context: 'Each one shows its hard sets, the strength of the lift that trains it most, and its size when you have measured it.',
+      nextActionPrompt: 'Which muscle would you like to check?',
+      hooks: [
+        { label: 'Which muscle needs more sets?', text: 'Which muscle needs more sets this week?' },
+        { label: 'How is my chest progressing?', text: 'How is my chest progressing?' },
+        { label: 'Am I getting stronger?', text: 'Am I getting stronger?' },
       ],
     });
   }

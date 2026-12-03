@@ -83,7 +83,7 @@ const CHART_ID_TO_TAPE_SITE: Partial<Record<string, BodyMeasurementSite>> = {
 };
 
 /** The overview, or one of the screens its cards open. */
-type ProgressDetail = 'bests' | 'lifetime' | 'recent' | 'steps' | 'whoop' | 'weight' | 'measurements' | 'standards' | 'goals' | 'widgets';
+type ProgressDetail = 'bests' | 'lifetime' | 'recent' | 'steps' | 'whoop' | 'weight' | 'measurements' | 'muscles' | 'standards' | 'goals' | 'widgets';
 
 interface AnalyticsTabProps {
   workouts: WorkoutSession[];
@@ -122,6 +122,13 @@ interface AnalyticsTabProps {
 
 type CompositionView = 'weight' | 'measurements';
 
+/** The Body screen's three segments, each its own detail so the coach knows which one is open. */
+const BODY_SEGMENTS: { detail: ProgressDetail; label: string }[] = [
+  { detail: 'weight', label: 'Composition' },
+  { detail: 'measurements', label: 'Measurements' },
+  { detail: 'muscles', label: 'Muscle groups' },
+];
+
 
 const DETAIL_TITLE: Record<ProgressDetail, string> = {
   bests: 'Personal bests',
@@ -131,6 +138,7 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
   whoop: 'Whoop metrics',
   weight: 'Body',
   measurements: 'Body',
+  muscles: 'Body',
   standards: 'Strength',
   goals: 'Change goals',
   widgets: 'Customize widgets',
@@ -364,6 +372,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       'whoop',
       'weight',
       'measurements',
+      'muscles',
       'standards',
       'goals',
       'widgets',
@@ -442,8 +451,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const [bestsSearchQuery, setBestsSearchQuery] = useState('');
   // Strength screen: strength standards with the exercises in each movement, or every exercise by its latest best.
   const [strengthView, setStrengthView] = useState<'standards' | 'exercises'>('standards');
-  // Body screen: composition (weight, scale metrics, tape) or each muscle group's sets, strength and size.
-  const [bodyView, setBodyView] = useState<'composition' | 'muscles'>('composition');
   // Older entry points: personal bests now live on the Strength screen, muscles on the Body screen.
   useEffect(() => {
     if (detail === 'bests') {
@@ -739,7 +746,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                         : undefined
                     }
                   />
-                  <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises show under each muscle in Body.</p>
+                  <p className="wk-caption max-w-prose">Single-muscle exercises such as curls and raises are under Exercises.</p>
                 </>
               ) : (
                 logWeightPrompt
@@ -791,7 +798,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           </>
         )}
 
-        {(detail === 'weight' || detail === 'measurements') && (() => {
+        {(detail === 'weight' || detail === 'measurements' || detail === 'muscles') && (() => {
           const isWeight = compositionView === 'weight';
           const primaryCharts = isWeight
             ? visibleCompositionCharts.filter((c) => c.id === 'bodyweight' || c.points.length > 0)
@@ -812,27 +819,26 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
           return (
             <>
-              {isWeight && (
-                <div className="wk-segments grid-cols-2" role="tablist" aria-label="Body view">
-                  {(['composition', 'muscles'] as const).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="tab"
-                      aria-selected={bodyView === v}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        setBodyView(v);
-                      }}
-                      className={`wk-segment ${bodyView === v ? 'is-active' : ''}`}
-                    >
-                      {v === 'composition' ? 'Composition' : 'Muscle groups'}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {isWeight && bodyView === 'muscles' ? (
-                /* Muscle groups: each muscle's sets (plan weeks), the lifts that mainly train it, and its size. */
+              {/* Body: Composition (weight and scale metrics), Measurements (tape) or Muscle groups. */}
+              <div className="wk-segments grid-cols-3" role="tablist" aria-label="Body view">
+                {BODY_SEGMENTS.map((v) => (
+                  <button
+                    key={v.detail}
+                    type="button"
+                    role="tab"
+                    aria-selected={detail === v.detail}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setDetail(v.detail);
+                    }}
+                    className={`wk-segment whitespace-nowrap ${detail === v.detail ? 'is-active' : ''}`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              {detail === 'muscles' ? (
+                /* Muscle groups: each muscle's hard sets (plan weeks), strength, size and what it means. */
                 muscleProgress.length > 0 ? (
                   muscleProgress.map((m) => (
                     <MuscleProgressCard
@@ -841,7 +847,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       progress={m}
                       formatLength={fmt.length}
                       formatWeight={(kg) => units.formatPrecise(kg)}
-                      onSelectExercise={(id) => setInspectedExerciseId(id)}
                     />
                   ))
                 ) : (
@@ -866,19 +871,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   {isWeight ? <Scale className="w-4 h-4 stroke-[2]" /> : <Ruler className="w-4 h-4 stroke-[2]" />}
                   <span>{isWeight ? 'Log weight' : 'Log measurements'}</span>
                 </button>
-                {isWeight && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setDetail('measurements');
-                    }}
-                    className="wk-btn-secondary w-full min-h-[44px] inline-flex items-center justify-center gap-2"
-                  >
-                    <Ruler className="w-4 h-4 stroke-[2]" aria-hidden="true" />
-                    <span>Body measurements &amp; tape</span>
-                  </button>
-                )}
               </div>
 
               {isWeight && bodyComposition.populatedScaleCount > 0 && (

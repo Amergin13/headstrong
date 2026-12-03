@@ -19,6 +19,7 @@ import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RE
 import { resolveActivePlan } from '../engine/trainingPlans';
 import {
   BiometricLog,
+  CoachVisual,
   ExerciseDefinition,
   ExerciseSession,
   ReadinessState,
@@ -38,6 +39,7 @@ import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { pickSafeReplacement, rankSwapRecommendations } from './swapRecommendations';
 import { trainingLocationLabel } from '../engine/contentStrategy';
+import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -130,30 +132,12 @@ export function answerRestTimes(activeWorkout: WorkoutSession): string {
   return `Rest times for ${activeWorkout.name}, the same ones your rest timer counts:\n${lines.join('\n')}\n\nLonger rests on the big lifts let you keep the weight and reps up; smaller muscles recover faster between sets.`;
 }
 
-/** Plain muscle words athletes use, mapped to the knowledge graph's muscles. */
-const MUSCLE_WORDS: { re: RegExp; keys: string[]; specific?: boolean }[] = [
-  { re: /\bchest|pecs?\b/, keys: ['Chest'] },
-  { re: /\bback|lats?|traps?\b/, keys: ['Back'] },
-  { re: /\bshoulders?|delts?\b/, keys: ['SideDelts', 'RearDelts', 'FrontDelts'] },
-  { re: /\b(side|lateral) (shoulders?|delts?)\b/, keys: ['SideDelts'], specific: true },
-  { re: /\b(front|anterior) (shoulders?|delts?)\b/, keys: ['FrontDelts'], specific: true },
-  { re: /\b(rear|posterior) (shoulders?|delts?)\b/, keys: ['RearDelts'], specific: true },
-  { re: /\bquads?|front thighs?\b/, keys: ['Quads'] },
-  { re: /\bhams?(trings?)?\b/, keys: ['Hamstrings'] },
-  { re: /\bglutes?\b/, keys: ['Glutes'] },
-  { re: /\bcalf|calves\b/, keys: ['Calves'] },
-  { re: /\bbiceps?\b/, keys: ['Biceps'] },
-  { re: /\btriceps?\b/, keys: ['Triceps'] },
-  { re: /\barms?\b/, keys: ['Biceps', 'Triceps'] },
-  { re: /\blegs?\b/, keys: ['Quads', 'Hamstrings', 'Glutes', 'Calves'] },
-  { re: /\b(abs|core)\b/, keys: ['Core'] },
-];
-
-/** The muscles a message names, most specific first (so "rear delts" doesn't mean every shoulder). */
+/**
+ * The muscles a message names, read through the Muscle object's athlete terms (OBJECT_MODEL), most
+ * specific phrase first, so "rear delts" doesn't mean every shoulder and "chest measurement" is the tape.
+ */
 export function musclesNamed(lowerMsg: string): string[] {
-  const specific = MUSCLE_WORDS.filter((m) => m.specific && m.re.test(lowerMsg)).flatMap((m) => m.keys);
-  if (specific.length) return specific;
-  return [...new Set(MUSCLE_WORDS.filter((m) => m.re.test(lowerMsg)).flatMap((m) => m.keys))];
+  return mentionsIn(lowerMsg).muscles;
 }
 
 /**
@@ -1068,29 +1052,16 @@ export function answerBodyCompositionAndMeasurements(
     return d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
   };
 
-  // Specific tape site lookup
-  const siteMatchers: Array<{ re: RegExp; ids: string[] }> = [
-    { re: /\bneck\b/, ids: ['neck'] },
-    { re: /\bshoulders?\b/, ids: ['shoulder'] },
-    { re: /\bchest\b/, ids: ['chest'] },
-    { re: /\bwaist\b/, ids: ['waist'] },
-    { re: /\b(abdomen|stomach|belly)\b/, ids: ['abdomen'] },
-    { re: /\bhips?\b/, ids: ['hip'] },
-    { re: /\b(left\s+(?:biceps?|arms?)|(?:biceps?|arms?)\s+left)\b/, ids: ['bicep_left'] },
-    { re: /\b(right\s+(?:biceps?|arms?)|(?:biceps?|arms?)\s+right)\b/, ids: ['bicep_right'] },
-    { re: /\b(biceps?|arms?)\b/, ids: ['bicep_left', 'bicep_right'] },
-    { re: /\b(left\s+(?:thighs?|quads?)|(?:thighs?|quads?)\s+left)\b/, ids: ['thigh_left'] },
-    { re: /\b(right\s+(?:thighs?|quads?)|(?:thighs?|quads?)\s+right)\b/, ids: ['thigh_right'] },
-    { re: /\b(thighs?|quads?)\b/, ids: ['thigh_left', 'thigh_right'] },
-    { re: /\b(left\s+cal(?:f|ves)|cal(?:f|ves)\s+left)\b/, ids: ['calf_left'] },
-    { re: /\b(right\s+cal(?:f|ves)|cal(?:f|ves)\s+right)\b/, ids: ['calf_right'] },
-    { re: /\bcal(?:f|ves)\b/, ids: ['calf_left', 'calf_right'] },
-  ];
+  // Tape sites and composition, read through BiometricReading's athlete terms (OBJECT_MODEL).
+  const mentions = mentionsIn(lowerMsg);
+  const namedTape = mentions.readings.filter(isTapeReading);
 
   const wantsMeasurementsOverview =
     /\b(measurements?|tape|circumference)\b/.test(lowerMsg) &&
     !/\b(add|remove|hide|show|widget|card|log|record|save)\b/.test(lowerMsg);
-  const matchedSiteIds = siteMatchers.find((m) => m.re.test(lowerMsg))?.ids;
+  const matchedSiteIds = namedTape.length
+    ? BODY_MEASUREMENT_SITES.filter((site) => namedTape.includes(site.field as (typeof TAPE_READINGS)[number])).map((site) => site.id)
+    : undefined;
 
   if (matchedSiteIds || wantsMeasurementsOverview) {
     const sitesToReport = matchedSiteIds
@@ -1120,9 +1091,7 @@ export function answerBodyCompositionAndMeasurements(
   }
 
   // Body composition / body fat % / lean body mass / fat-free mass
-  const asksComp = /\b(body\s*comp(?:osition)?|body\s*fat|bf\s*%|lean\s*(?:body\s*)?mass|fat[- ]?free\s*mass|lbm|ffm|muscle\s*mass)\b/.test(
-    lowerMsg
-  );
+  const asksComp = mentions.readings.some((k) => (COMPOSITION_READINGS as readonly string[]).includes(k));
   if (!asksComp) return null;
 
   const weighIns = sorted.filter((b) => (b.bodyweightKg || 0) > 0);
@@ -1292,4 +1261,76 @@ export function answerAthleteMemories(profile: UserProfile): string {
   }
   const lines = memories.map((m, idx) => `${idx + 1}. **[${m.category}]** ${m.value}`);
   return `Here's what I currently remember about you (${memories.length}):\n${lines.join('\n')}\n\nSay "Forget <topic>" (for example, "Forget my shoulder injury") to remove any note, or "Clear all my memories" to wipe them.`;
+}
+
+/** What the athlete has logged, for choosing which of the app's cards and charts an answer can show. */
+export interface CoachVisualData {
+  activeWorkout: WorkoutSession;
+  workouts: WorkoutSession[];
+  exerciseCatalog: ExerciseDefinition[];
+  /** Body charts (buildCompositionCharts ids) that have at least one reading. */
+  loggedBodyCharts: string[];
+}
+
+/**
+ * The app's own cards and charts that show what a question is about, so the answer can sit next to
+ * the same picture the screens draw: "how is my weight changing?" → the weight chart; "how is my body
+ * composition?" → body fat and lean mass; "how is my bench progressing?" → its strength standard and
+ * its estimated max over time; "how are my legs doing?" → the muscle group cards; "how's my waist?" →
+ * the waist chart. Only what has data, at most two, and nothing for requests or other topics.
+ */
+export function coachVisualsFor(message: string, data: CoachVisualData): CoachVisual[] {
+  const lower = message.toLowerCase().replace(/[’']/g, "'");
+  const logged = new Set(data.loggedBodyCharts);
+  const bodyCharts = (ids: string[]): CoachVisual[] =>
+    ids.filter((id) => logged.has(id)).map((chartId) => ({ kind: 'body_chart', chartId }));
+  const take = (v: CoachVisual[]) => v.slice(0, 2);
+  // How-to, form, swaps, rest and warm-ups are about doing the lift, not how it is moving.
+  if (/\b(swap|replace|substitute|form|cue|cues|technique|how (?:do|should) i|how to|warm[\s-]?ups?|rest (?:time|between)|plates?)\b/.test(lower)) return [];
+
+  // What the message names, read through the object model's athlete terms: "leaner" is body fat,
+  // "belly size" the abdomen tape, "put on weight" the scale, "my bench weight" a lift.
+  const exerciseNamed = findExerciseNamed(lower, data.activeWorkout, data.exerciseCatalog);
+  const m = mentionsIn(lower, { liftNamed: Boolean(exerciseNamed) });
+  const tape = m.readings.filter(isTapeReading);
+  if (tape.length) return take(bodyCharts(tape.flatMap(readingCharts)));
+  if (m.measuring && /\bmeasurements?\b/.test(lower)) {
+    return take(bodyCharts(['waist', ...data.loggedBodyCharts.filter((id) => !['bodyweight', 'body-fat', 'lean-mass', 'waist', 'waist-to-height'].includes(id))]));
+  }
+  // Body composition before weight: "losing fat" is composition, not the scale.
+  const composition = m.readings.filter((k) => (COMPOSITION_READINGS as readonly string[]).includes(k));
+  if (composition.length) {
+    const comp = bodyCharts([...new Set(composition.flatMap(readingCharts))]);
+    return take(comp.length ? comp : bodyCharts(['bodyweight']));
+  }
+  // Bodyweight: the scale words always; plain "weight" only with a word for change ("how much weight
+  // have I lost?"), never a lift's weight ("why are my weights lower?").
+  const bodyweightHit = m.hits.find((h) => h.key === 'bodyweightKg');
+  if (bodyweightHit && (bodyweightHit.context === 'always' || m.change)) return take(bodyCharts(['bodyweight']));
+
+  const asksProgress =
+    m.change !== null || /\b(strength|max|pr|prs|personal\s+bests?|best|gains?|stall\w*|plateau\w*|stuck)\b/.test(lower);
+  if (!asksProgress) return [];
+
+  // A muscle group on its own ("how are my calves doing?"): its card (hard sets, strength, size, insight).
+  if (m.muscles.length && !m.lift) return take(m.muscles.map((muscleKey) => ({ kind: 'muscle', muscleKey })));
+
+  // One exercise: its movement's strength standard, then its trend (only once it has been logged).
+  const named = exerciseNamed;
+  const exerciseId = named?.def?.id ?? named?.session?.exerciseId;
+  if (exerciseId) {
+    const hasHistory = data.workouts.some((w) => w.completed && w.exercises.some((e) => e.exerciseId === exerciseId && e.sets.some((s) => s.completed)));
+    if (!hasHistory) return [];
+    const def = named?.def ?? data.exerciseCatalog.find((d) => d.id === exerciseId);
+    const rated = def && !getExerciseBiomechanicalMeta(def).isIsolation && def.pillar !== 'Horizontal Pull';
+    return take([
+      ...(rated ? [{ kind: 'strength_standard', pillar: def!.pillar } as CoachVisual] : []),
+      { kind: 'exercise_trend', exerciseId },
+    ]);
+  }
+
+
+  // Strength overall.
+  if (/\b(stronger|strength|how strong|standards?)\b/.test(lower)) return [{ kind: 'strength_standard' }];
+  return [];
 }

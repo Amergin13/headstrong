@@ -34,7 +34,8 @@ import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdow
 import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
-import { ACTIONS, OBJECT_MODEL, UI_EXPOSURE_TOPICS, actionFor, messageAllowsActions, schemaProblems } from '../objectModel';
+import { ACTIONS, OBJECT_MODEL, TAPE_READINGS, UI_EXPOSURE_TOPICS, actionFor, mentionsIn, messageAllowsActions, readingCharts, schemaProblems } from '../objectModel';
+import { BODY_MEASUREMENT_SITES as TAPE_SITES_85 } from '../../services/renphoBluetooth';
 import { COACH_TOOL_DECLARATIONS, applyCoachInterventionToState, executeCoachToolCall } from '../../services/coachTools';
 import { assessBlockTiming, isCalibrationWeek, liftTrend } from '../periodization';
 import { mergeImportedWorkouts, parseCompetitorCsv } from '../../services/competitorCsvImport';
@@ -396,6 +397,43 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     'Questions (including polite advice/explanation questions) never run actions; action requests do'
   );
 
+  // Athlete vocabulary (OOUX): every object's synonyms live on the object model, and messages are read
+  // through mentionsIn, so the screens' objects and the coach's words agree.
+  const said = (msg: string) => {
+    const m = mentionsIn(msg);
+    return [...m.readings, ...m.muscles].join(',');
+  };
+  const vocabularyCases: Array<[string, string]> = [
+    ['Am I getting leaner?', 'bodyFatPct'],
+    ['Am I losing fat?', 'bodyFatPct'],
+    ['Have I put on weight?', 'bodyweightKg'],
+    ['How much weight have I lost?', 'bodyweightKg'],
+    ['What does the scale say?', 'bodyweightKg'],
+    ['Why are my weights lower?', ''],
+    ['What weight should I use on bench?', ''],
+    ['Am I gaining muscle?', 'leanMassKg'],
+    ['Is my recomp working?', 'composition'],
+    ['How is my belly measurement?', 'abdomenCm'],
+    ['Log tummy 90 cm', 'abdomenCm'],
+    ['Has my waistline gone down?', 'waistCm'],
+    ['Chest size', 'chestCm'],
+    ['Chest sets this week', 'Chest'],
+    ['Left arm 38cm', 'bicepLeftCm'],
+    ['How are my rear delts doing?', 'RearDelts'],
+    ['Are my arms getting bigger?', 'Biceps,Triceps'],
+  ];
+  const vocabularyMisses = vocabularyCases.filter(([msg, want]) => said(msg) !== want).map(([msg, want]) => `"${msg}" → ${said(msg) || 'nothing'} (want ${want || 'nothing'})`);
+  const tapeFields = TAPE_SITES_85.map((site) => site.field as string);
+  assert(
+    vocabularyMisses.length === 0 &&
+      tapeFields.length === TAPE_READINGS.length &&
+      tapeFields.every((f) => (TAPE_READINGS as readonly string[]).includes(f)) &&
+      TAPE_READINGS.every((f) => readingCharts(f).length === 1 && (OBJECT_MODEL.BiometricReading.attributes[f]?.terms?.always.length ?? 0) + (OBJECT_MODEL.BiometricReading.attributes[f]?.terms?.whenMeasured?.length ?? 0) > 0) &&
+      Object.keys(OBJECT_MODEL.Muscle.instances ?? {}).length === 12 &&
+      !/MUSCLE_WORDS|TAPE_CHART_WORDS|TAPE_SITE_WORDS|siteMatchers/.test(['coachAnswers', 'aiAssistantService', 'coachTools'].map((f) => fs.readFileSync(path.join(process.cwd(), `src/services/${f}.ts`), 'utf8')).join('\n')),
+    `Athlete words for weight, composition, tape sites and muscles resolve through OBJECT_MODEL terms (misses: ${vocabularyMisses.join('; ') || 'none'})`
+  );
+
   // Morning scale weigh-in (no wearable fields) must not erase yesterday's valid recovery reading.
   const todayStr85 = localDateString();
   const yestDate85 = new Date();
@@ -515,15 +553,21 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),
     'The Exercises list on Strength is sorted A to Z'
   );
-  // Body screen: a Composition | Muscle groups segment; the muscle cards live only under Muscle groups.
-  const bodyBlock85 = analyticsSrc85.slice(analyticsSrc85.indexOf("{(detail === 'weight' || detail === 'measurements')"));
+  // Body screen: Composition | Measurements | Muscle groups, each its own detail (so the coach knows
+  // which is open); the muscle cards live only under Muscle groups and list no exercises.
+  const bodyBlock85 = analyticsSrc85.slice(analyticsSrc85.indexOf("{(detail === 'weight' || detail === 'measurements' || detail === 'muscles')"));
+  const muscleCardSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/MuscleProgressCard.tsx'), 'utf8');
   assert(
-    bodyBlock85.includes('aria-label="Body view"') &&
+    /detail: 'weight', label: 'Composition'[\s\S]*detail: 'measurements', label: 'Measurements'[\s\S]*detail: 'muscles', label: 'Muscle groups'/.test(analyticsSrc85) &&
+      bodyBlock85.includes('aria-label="Body view"') &&
       bodyBlock85.indexOf('aria-label="Body view"') < bodyBlock85.indexOf('<MuscleProgressCard') &&
-      bodyBlock85.includes("isWeight && bodyView === 'muscles' ?") &&
+      bodyBlock85.includes("{detail === 'muscles' ? (") &&
       (bodyBlock85.match(/<MuscleProgressCard/g) ?? []).length === 1 &&
-      !analyticsSrc85.includes('>By muscle<'),
-    'Body opens on a Composition | Muscle groups segment, with the muscle cards under Muscle groups only'
+      !analyticsSrc85.includes('>By muscle<') &&
+      !analyticsSrc85.includes('Body measurements &amp; tape') &&
+      !muscleCardSrc85.includes('strengthLifts.map') &&
+      !muscleCardSrc85.includes('onSelectExercise'),
+    'Body has Composition | Measurements | Muscle groups segments; muscle cards show sets, strength, size and the insight, not every exercise'
   );
   // Every back button is the round HeaderActionButton, like every other navigation button.
   const backButtonFiles = ['src/components/analytics/ProgressOverviewCards.tsx', 'src/components/onboarding/OnboardingModal.tsx'];

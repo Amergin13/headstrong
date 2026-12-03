@@ -45,6 +45,27 @@ export interface AttributeDefinition {
   source: AttributeSource;
   /** The engine function or constant that owns a calculated attribute. */
   calculatedBy?: string;
+  /** What the athlete may call it (see AthleteTerms). The coach reads messages only through these. */
+  terms?: AthleteTerms;
+  /** The Body chart that draws it (a buildCompositionCharts id), so the coach can show it. */
+  chart?: string;
+}
+
+/**
+ * The words athletes use for an object, attribute or instance, so "losing weight", "my scale",
+ * "lean mass" and "belly" all reach the same thing on screens and in the coach. Whole words or
+ * phrases, lower case. A term in one of the `when…` lists also names something else, so it counts
+ * only with that context.
+ */
+export interface AthleteTerms {
+  /** Always mean this ("body fat", "weigh-in", "waist"). */
+  always: string[];
+  /** Mean this only next to a measuring word ("chest measurement"); otherwise the Muscle. */
+  whenMeasured?: string[];
+  /** Mean this only next to a word for change ("losing fat", "gaining muscle"). */
+  whenChanging?: string[];
+  /** Mean this unless an exercise or a lift's weight is named ("my weight", not "my bench weight"). */
+  whenNoLift?: string[];
 }
 
 export interface RelationshipDefinition {
@@ -65,6 +86,10 @@ export interface ObjectDefinition {
   exposure: UiExposure;
   /** For 'inContext' objects: the objects whose screens show it. */
   shownOn?: ObjectType[];
+  /** What the athlete may call the object itself ("sets", "reps"). */
+  terms?: AthleteTerms;
+  /** Named instances athletes refer to (each muscle group), with their words. */
+  instances?: Record<string, { label: string; terms: AthleteTerms; specific?: boolean }>;
 }
 
 /**
@@ -165,6 +190,10 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     type: 'Exercise',
     description: 'A movement from the library, and each time it is done in a workout.',
     storedIn: 'SEED_EXERCISES + custom exercises; ExerciseSession inside a Workout',
+    // Movement words, so "my bench weight" is a lift even before findExerciseNamed names the exercise.
+    terms: {
+      always: ['exercises', 'exercise', 'bench', 'squats', 'squat', 'deadlifts', 'deadlift', 'rdl', 'ohp', 'presses', 'press', 'rows', 'row', 'curls', 'curl', 'raises', 'raise', 'pulldowns', 'pulldown', 'pull-ups', 'pull-up', 'pullups', 'pullup', 'chin-ups', 'chin-up', 'chinups', 'chinup', 'dips', 'dip', 'lunges', 'lunge', 'extensions', 'extension', 'flyes', 'flye', 'flys', 'fly', 'pushdowns', 'pushdown', 'thrusts', 'thrust', 'push-ups', 'push-up', 'pushups', 'pushup'],
+    },
     attributes: {
       primaryMuscle: { source: 'inferred' },
       secondaryMuscles: { source: 'inferred' },
@@ -186,8 +215,10 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     type: 'Set',
     description: 'One set of an exercise: weight, reps or time, effort, and whether it is done.',
     storedIn: 'WorkoutSet inside an ExerciseSession',
+    terms: { always: ['sets', 'reps', 'rep', 'set of'] },
     attributes: {
-      weightKg: { source: 'logged', calculatedBy: 'setWeightKg' },
+      // A lift's weight: the reason plain "weight" is not always bodyweight.
+      weightKg: { source: 'logged', calculatedBy: 'setWeightKg', terms: { always: ['working weight', 'weights', 'load', 'loads', 'plates', 'on the bar', 'lifting', 'lift', 'lifts'] } },
       reps: { source: 'logged' },
       rir: { source: 'logged' },
       countsTowardsStrength: { source: 'calculated', calculatedBy: 'isStrengthSet' },
@@ -210,6 +241,21 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     },
     relationships: [],
     exposure: 'destination',
+    // Keys match MuscleProgress / the knowledge graph's muscle keys.
+    instances: {
+      Chest: { label: 'Chest', terms: { always: ['chest', 'pecs', 'pec'] } },
+      Back: { label: 'Back', terms: { always: ['back', 'lats', 'lat', 'traps', 'trap', 'upper back'] } },
+      SideDelts: { label: 'Side delts', terms: { always: ['side delts', 'side delt', 'side shoulders', 'lateral delts', 'shoulders', 'shoulder', 'delts', 'delt'] } },
+      RearDelts: { label: 'Rear delts', terms: { always: ['rear delts', 'rear delt', 'rear shoulders', 'posterior delts', 'shoulders', 'shoulder', 'delts', 'delt'] } },
+      FrontDelts: { label: 'Front delts', terms: { always: ['front delts', 'front delt', 'front shoulders', 'anterior delts', 'shoulders', 'shoulder', 'delts', 'delt'] } },
+      Biceps: { label: 'Biceps', terms: { always: ['biceps', 'bicep', 'bis', 'arms', 'arm', 'guns'] } },
+      Triceps: { label: 'Triceps', terms: { always: ['triceps', 'tricep', 'tris', 'arms', 'arm', 'guns'] } },
+      Core: { label: 'Core', terms: { always: ['core', 'abs', 'six pack', 'six-pack'] } },
+      Quads: { label: 'Quads', terms: { always: ['quads', 'quad', 'quadriceps', 'front thighs', 'front thigh', 'legs', 'leg'] } },
+      Hamstrings: { label: 'Hamstrings', terms: { always: ['hamstrings', 'hamstring', 'hams', 'back of my legs', 'legs', 'leg'] } },
+      Glutes: { label: 'Glutes', terms: { always: ['glutes', 'glute', 'butt', 'bum', 'legs', 'leg'] } },
+      Calves: { label: 'Calves', terms: { always: ['calves', 'calf', 'legs', 'leg'] } },
+    },
   },
   Joint: {
     type: 'Joint',
@@ -259,10 +305,53 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     type: 'BiometricReading',
     description: 'A weigh-in, tape measurement or wearable reading on a date.',
     storedIn: 'BiometricLog (treise_biometrics)',
+    // Keys are BiometricLog fields (and two calculated readings), so a term resolves straight to data.
     attributes: {
-      bodyweightKg: { source: 'logged' },
-      sleepHours: { source: 'logged' },
-      hrv: { source: 'logged' },
+      bodyweightKg: {
+        source: 'logged',
+        chart: 'bodyweight',
+        terms: {
+          always: ['weight loss', 'weight gain', 'my weight', 'body weight', 'bodyweight', 'body-weight', 'weigh-ins', 'weigh-in', 'weigh ins', 'weigh in', 'weighins', 'weighin', 'weighed', 'weighing', 'weigh', 'scale weight', 'the scale', 'my scale', 'scale'],
+          whenNoLift: ['weight', 'heavier', 'lighter', 'kilos', 'pounds', 'lbs', 'kg'],
+        },
+      },
+      bodyFatPct: {
+        source: 'logged',
+        chart: 'body-fat',
+        terms: {
+          always: ['body fat percentage', 'body fat percent', 'body fat %', 'body-fat', 'body fat', 'bodyfat', 'bf%', 'bf %', 'bf', 'fat percentage', 'fat percent', 'fat %', 'fat level', 'fat loss'],
+          whenChanging: ['fat', 'leaner', 'lean', 'fatter', 'shredded', 'chubby'],
+        },
+      },
+      leanMassKg: {
+        source: 'calculated',
+        calculatedBy: 'buildBodyCompositionKnowledgeGraph',
+        chart: 'lean-mass',
+        terms: {
+          always: ['lean body mass', 'lean mass', 'lbm', 'fat-free mass', 'fat free mass', 'ffm', 'muscle mass', 'skeletal muscle', 'muscle gain'],
+          whenChanging: ['muscle'],
+        },
+      },
+      composition: {
+        source: 'calculated',
+        calculatedBy: 'buildBodyCompositionKnowledgeGraph',
+        terms: { always: ['body composition', 'body comp', 'composition', 'recomposition', 'recomp', 'physique', 'body shape', 'toned', 'fat and muscle', 'muscle and fat'] },
+      },
+      neckCm: { source: 'logged', chart: 'neck', terms: { always: ['neck'] } },
+      shouldersCm: { source: 'logged', chart: 'shoulders', terms: { always: [], whenMeasured: ['shoulders', 'shoulder', 'shoulder width'] } },
+      chestCm: { source: 'logged', chart: 'chest', terms: { always: [], whenMeasured: ['chest'] } },
+      waistCm: { source: 'logged', chart: 'waist', terms: { always: ['waistline', 'waist size', 'waist', 'belt size', 'trouser size', 'pants size', 'love handles'] } },
+      abdomenCm: { source: 'logged', chart: 'abdomen', terms: { always: ['abdomen', 'stomach', 'belly button', 'belly', 'tummy', 'navel', 'gut', 'midsection', 'mid-section'] } },
+      hipsCm: { source: 'logged', chart: 'hips', terms: { always: ['hips', 'hip'], whenMeasured: ['glutes', 'butt', 'bum'] } },
+      bicepLeftCm: { source: 'logged', chart: 'bicep-left', terms: { always: ['left bicep', 'left biceps', 'left arm', 'bicep left', 'arm left'], whenMeasured: ['biceps', 'bicep', 'arms', 'arm'] } },
+      bicepRightCm: { source: 'logged', chart: 'bicep-right', terms: { always: ['right bicep', 'right biceps', 'right arm', 'bicep right', 'arm right'], whenMeasured: ['biceps', 'bicep', 'arms', 'arm'] } },
+      thighLeftCm: { source: 'logged', chart: 'thigh-left', terms: { always: ['left thigh', 'left quad', 'thigh left'], whenMeasured: ['thighs', 'thigh', 'quads', 'quad', 'legs', 'leg'] } },
+      thighRightCm: { source: 'logged', chart: 'thigh-right', terms: { always: ['right thigh', 'right quad', 'thigh right'], whenMeasured: ['thighs', 'thigh', 'quads', 'quad', 'legs', 'leg'] } },
+      calfLeftCm: { source: 'logged', chart: 'calf-left', terms: { always: ['left calf', 'calf left'], whenMeasured: ['calves', 'calf'] } },
+      calfRightCm: { source: 'logged', chart: 'calf-right', terms: { always: ['right calf', 'calf right'], whenMeasured: ['calves', 'calf'] } },
+      steps: { source: 'logged', terms: { always: ['step count', 'daily steps', 'steps', 'step'] } },
+      sleepHours: { source: 'logged', terms: { always: ['sleep', 'slept', 'sleeping'] } },
+      hrv: { source: 'logged', terms: { always: ['hrv', 'heart rate variability'] } },
     },
     relationships: [{ relation: 'SETS_READINESS_FOR', to: 'Workout', cardinality: '1:many' }],
     exposure: 'destination',
@@ -396,6 +485,7 @@ export const ACTIONS: ActionDefinition[] = [
   { id: 'update_exercise_note', object: 'ExerciseNote', label: 'Save a note', scope: 'log', confirmation: 'undo' },
   { id: 'log_rest_day', object: 'ActiveDay', label: 'Log a rest day', scope: 'log', confirmation: 'undo' },
   { id: 'log_entry', object: 'BiometricReading', label: 'Log a measurement', scope: 'log', confirmation: 'undo' },
+  { id: 'delete_entry', object: 'BiometricReading', label: 'Remove a measurement', scope: 'log', confirmation: 'undo' },
   { id: 'modify_program', object: 'Program', label: 'Change the program', scope: 'program', confirmation: 'confirm' },
   { id: 'rebalance_program', object: 'Program', label: 'Rebalance the program', scope: 'program', confirmation: 'confirm' },
   { id: 'switch_program', object: 'Program', label: 'Switch program', scope: 'program', confirmation: 'undo' },
@@ -432,6 +522,140 @@ export function messageAllowsActions(message: string): boolean {
   const politeRequest = /^(?:can|could|would|will)\s+you\b|\bplease\b/.test(lower);
   if (politeRequest) return true;
   return !/\?\s*$/.test(lower);
+}
+
+/**
+ * Words that put a body part on the tape ("chest measurement", "arm size", "40 cm") rather than
+ * meaning the muscle. A number with a length unit counts too (see mentionsIn).
+ */
+export const MEASURING_TERMS = ['how big', 'measurements', 'measurement', 'measured', 'measuring', 'measure', 'tape measure', 'tape', 'circumference', 'size', 'girth', 'cm', 'centimetres', 'centimeters', 'inches', 'inch'];
+
+/** Words for change, by direction. "Losing", "leaner" and "put on" make "fat", "muscle" and "weight" mean the body. */
+export const CHANGE_TERMS: Record<'up' | 'down' | 'any', string[]> = {
+  up: ['gained', 'gaining', 'gain', 'put on', 'putting on', 'heavier', 'bigger', 'growing', 'grown', 'grow', 'build', 'building', 'built', 'bulking', 'bulk', 'increasing', 'increase', 'stronger', 'going up', 'gone up', 'up'],
+  down: ['lost', 'losing', 'lose', 'loss', 'dropped', 'dropping', 'drop', 'lighter', 'smaller', 'leaner', 'slimmer', 'thinner', 'shrinking', 'cutting', 'cut', 'trimming', 'shredding', 'decreasing', 'decrease', 'weaker', 'going down', 'gone down', 'down'],
+  any: ['changed', 'changing', 'change', 'trending', 'trend', 'progressing', 'progress', 'moving', 'going', 'doing', 'improving', 'improved', 'over time', 'since', 'compared'],
+};
+
+/** How a term reached its target: plainly, or because of the words around it. */
+export type TermContext = 'always' | 'measured' | 'changing' | 'noLift';
+
+export interface TermHit {
+  object: ObjectType;
+  /** Attribute key (BiometricReading field, Set attribute) or instance key (muscle), or the object itself. */
+  key: string;
+  term: string;
+  context: TermContext;
+}
+
+export interface MessageMentions {
+  /** BiometricReading attributes named, in message order (keys are BiometricLog fields, plus 'composition'). */
+  readings: string[];
+  /** Muscle instances named (knowledge-graph muscle keys). */
+  muscles: string[];
+  /** An exercise, or a lift's weight, sets or reps, is named, so plain "weight" is the bar, not the body. */
+  lift: boolean;
+  measuring: boolean;
+  change: 'up' | 'down' | 'any' | null;
+  hits: TermHit[];
+}
+
+const escapeTerm = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s-]+');
+/** A term as a whole word or phrase; digits may touch it ("80kg", "40cm"). */
+export function termsPattern(terms: string[]): string {
+  return `(?<![a-z])(?:${[...terms].sort((a, b) => b.length - a.length).map(escapeTerm).join('|')})(?![a-z])`;
+}
+const containsTerm = (text: string, terms: string[]) => terms.length > 0 && new RegExp(termsPattern(terms)).test(text);
+
+interface TermTarget { object: ObjectType; key: string; context: TermContext }
+let termIndex: Map<string, TermTarget[]> | null = null;
+function athleteTermIndex(): Map<string, TermTarget[]> {
+  if (termIndex) return termIndex;
+  const index = new Map<string, TermTarget[]>();
+  const add = (object: ObjectType, key: string, terms?: AthleteTerms) => {
+    if (!terms) return;
+    const lists: Array<[TermContext, string[] | undefined]> = [
+      ['always', terms.always],
+      ['measured', terms.whenMeasured],
+      ['changing', terms.whenChanging],
+      ['noLift', terms.whenNoLift],
+    ];
+    for (const [context, list] of lists) {
+      for (const term of list ?? []) index.set(term, [...(index.get(term) ?? []), { object, key, context }]);
+    }
+  };
+  for (const def of Object.values(OBJECT_MODEL)) {
+    add(def.type, def.type, def.terms);
+    for (const [key, attr] of Object.entries(def.attributes)) add(def.type, key, attr.terms);
+    for (const [key, inst] of Object.entries(def.instances ?? {})) add(def.type, key, inst.terms);
+  }
+  termIndex = index;
+  return index;
+}
+
+/**
+ * What a message is about, read through the object model's athlete terms: "am I getting leaner?" →
+ * body fat; "how much weight have I lost?" → bodyweight; "my belly measurement" → abdomen; "chest
+ * size" → the chest tape, but "chest sets" → the Chest muscle; "why are my weights lower?" → a lift,
+ * not bodyweight. Longer phrases win ("rear delts" is only the rear delts; "left arm" only the left).
+ * Where a term names a reading by context (measured, changing, no lift), that reading wins over the
+ * muscle of the same name. Pass `liftNamed` when the caller already found an exercise in the message;
+ * `measuring` when the words are known to be a tape site (a tool argument).
+ */
+export function mentionsIn(message: string, opts: { liftNamed?: boolean; measuring?: boolean } = {}): MessageMentions {
+  let text = ` ${message.toLowerCase().replace(/[’']/g, "'").replace(/_/g, ' ')} `;
+  const measuring = Boolean(opts.measuring) || containsTerm(text, MEASURING_TERMS) || /\d\s*(?:cm|in|inch|inches|")(?![a-z])/.test(text);
+  const change = containsTerm(text, CHANGE_TERMS.down) ? 'down' : containsTerm(text, CHANGE_TERMS.up) ? 'up' : containsTerm(text, CHANGE_TERMS.any) ? 'any' : null;
+  const index = athleteTermIndex();
+  const terms = [...index.keys()].sort((a, b) => b.length - a.length);
+  const found: Array<{ at: number; hits: TermHit[] }> = [];
+  // Lift words first, so "weight" in "my bench weight" knows a lift is named.
+  let lift = Boolean(opts.liftNamed);
+  for (const term of terms) {
+    const re = new RegExp(termsPattern([term]), 'g');
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      const targets = index.get(term)!;
+      const applies = (t: TermTarget) =>
+        t.context === 'always' || (t.context === 'measured' && measuring) || (t.context === 'changing' && change !== null) || (t.context === 'noLift' && !lift);
+      const contextual = targets.filter((t) => t.context !== 'always' && applies(t));
+      const chosen = contextual.length ? contextual : targets.filter((t) => t.context === 'always');
+      if (!chosen.length) continue;
+      if (chosen.some((t) => t.object === 'Set' || t.object === 'Exercise')) lift = true;
+      found.push({ at: m.index, hits: chosen.map((t) => ({ object: t.object, key: t.key, term, context: t.context })) });
+      // Consume the words so a shorter term inside them ("arm" in "left arm") cannot match again.
+      text = text.slice(0, m.index) + '#'.repeat(m[0].length) + text.slice(m.index + m[0].length);
+      re.lastIndex = m.index + m[0].length;
+    }
+  }
+  // "weight" read before a later lift word: drop the bodyweight reading it gave.
+  const hits = found
+    .sort((a, b) => a.at - b.at)
+    .flatMap((f) => f.hits)
+    .filter((h) => !(lift && h.context === 'noLift'));
+  const keysOf = (object: ObjectType) => [...new Set(hits.filter((h) => h.object === object).map((h) => h.key))];
+  return { readings: keysOf('BiometricReading'), muscles: keysOf('Muscle'), lift, measuring, change, hits };
+}
+
+/** The tape sites (BiometricLog fields, the same as BODY_MEASUREMENT_SITES), head to calf. */
+export const TAPE_READINGS = ['neckCm', 'shouldersCm', 'chestCm', 'waistCm', 'abdomenCm', 'hipsCm', 'bicepLeftCm', 'bicepRightCm', 'thighLeftCm', 'thighRightCm', 'calfLeftCm', 'calfRightCm'] as const;
+/** Readings that describe what the body is made of (body fat, lean mass, both). */
+export const COMPOSITION_READINGS = ['bodyFatPct', 'leanMassKg', 'composition'] as const;
+/** Readings about the body itself (weight, composition, tape), not activity or recovery. */
+export const isBodyReading = (key: string) => key === 'bodyweightKg' || (COMPOSITION_READINGS as readonly string[]).includes(key) || (TAPE_READINGS as readonly string[]).includes(key);
+export const isTapeReading = (key: string) => (TAPE_READINGS as readonly string[]).includes(key);
+
+/** The Body chart for a reading (buildCompositionCharts id); composition draws body fat and lean mass. */
+export function readingCharts(key: string): string[] {
+  if (key === 'composition') return ['body-fat', 'lean-mass'];
+  const chart = OBJECT_MODEL.BiometricReading.attributes[key]?.chart;
+  return chart ? [chart] : [];
+}
+
+/** Every term for a BiometricReading attribute (any context), for tool descriptions and log patterns. */
+export function readingTerms(key: string): string[] {
+  const t = OBJECT_MODEL.BiometricReading.attributes[key]?.terms;
+  return t ? [...t.always, ...(t.whenMeasured ?? []), ...(t.whenChanging ?? []), ...(t.whenNoLift ?? [])] : [];
 }
 
 /** Relationships as from → to pairs (for the design-system showcase and the coach context). */

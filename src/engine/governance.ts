@@ -429,11 +429,11 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   },
   {
     id: 'canon-exercise-lookup',
-    domain: 'Which Exercise a Message Names',
+    domain: 'Which Exercise a Message Names, and Which App Cards an Answer Shows',
     kind: 'engine',
     canonicalFiles: ['src/services/coachAnswers.ts'],
-    additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there.',
-    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn'],
+    additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there. Which of the app\'s cards and charts a coach answer shows (weight, composition, tape, strength standard, exercise trend, muscle group) is decided only by coachVisualsFor; the chat draws them with the Progress components, never copies of them.',
+    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn', 'coachVisualsFor'],
   },
   {
     id: 'canon-controlled-vocabulary',
@@ -450,9 +450,9 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Objects, Attributes, Relationships & Actions (OOUX)',
     kind: 'engine',
     canonicalFiles: ['src/engine/objectModel.ts'],
-    additiveRule: 'Define objects, their relationships and every athlete-facing action once in OBJECT_MODEL / ACTIONS; every coach tool must be an ACTION, and questions never run actions (messageAllowsActions). What screens may show is each object\'s exposure plus UI_EXPOSURE_TOPICS: in-context insights sit on the object they change, coach-only topics (joint load, the science library) get no card or page, and the coach can read all of them.',
-    ownedSymbols: ['OBJECT_MODEL', 'UI_EXPOSURE_TOPICS', 'ACTIONS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems'],
-    retiredSymbols: ['KnowledgeGraphCard', 'RecoveryScoreCard', 'ReadinessBanner'],
+    additiveRule: 'Define objects, their relationships and every athlete-facing action once in OBJECT_MODEL / ACTIONS; every coach tool must be an ACTION, and questions never run actions (messageAllowsActions). What screens may show is each object\'s exposure plus UI_EXPOSURE_TOPICS: in-context insights sit on the object they change, coach-only topics (joint load, the science library) get no card or page, and the coach can read all of them. What athletes call each object, attribute and instance (synonyms such as "leaner" for body fat, "belly" for the abdomen tape, "put on weight" for bodyweight) is its `terms` in OBJECT_MODEL, and every message is read through mentionsIn; never write another word list for objects in a service.',
+    ownedSymbols: ['OBJECT_MODEL', 'UI_EXPOSURE_TOPICS', 'ACTIONS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems', 'MEASURING_TERMS', 'CHANGE_TERMS', 'mentionsIn', 'termsPattern', 'readingTerms', 'readingCharts', 'TAPE_READINGS', 'COMPOSITION_READINGS'],
+    retiredSymbols: ['KnowledgeGraphCard', 'RecoveryScoreCard', 'ReadinessBanner', 'MUSCLE_WORDS', 'TAPE_CHART_WORDS', 'TAPE_SITE_WORDS', 'siteMatchers'],
   },
   {
     id: 'canon-swap-action',

@@ -534,7 +534,7 @@ export const FLOW_NODES: FlowNodeSpec[] = [
     id: 'n-4-tools',
     laneId: 'coach',
     stepCode: '4.3',
-    title: 'Hybrid inference & 21 tools',
+    title: 'Hybrid inference & 22 tools',
     summary: 'Routes across on-device Gemini Nano, stateless /api/coach/generate Flash-Lite, and offline coachAnswers.',
     surfaceTag: 'OOUX Tool Layer',
     sourceModule: 'src/services/onDeviceModel.ts · geminiFlashLite.ts · coachTools.ts',

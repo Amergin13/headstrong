@@ -18,7 +18,7 @@ import {
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
 import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
-import { actionFor, messageAllowsActions } from '../engine/objectModel';
+import { actionFor, isBodyReading, isTapeReading, mentionsIn, messageAllowsActions, readingTerms, TAPE_READINGS, termsPattern } from '../engine/objectModel';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   AssistantActionPayload,
@@ -110,10 +110,12 @@ import {
   answerWeeklySets,
   answerWeightChange,
   asksAboutVolume,
+  coachVisualsFor,
   exerciseNamedIn,
   findExerciseNamed,
   planPosition,
 } from './coachAnswers';
+import { buildCompositionCharts } from './progressSeries';
 
 import { buildContextEnvelope, ContextEnvelope, serializeContextEnvelopeForPrompt } from './coachContextEnvelope';
 import { detectCoachInterventions } from './coachInterventions';
@@ -213,6 +215,8 @@ function actionTypeForOutcome(outcome: CoachToolOutcome): AssistantActionType {
       return 'UPDATE_PROGRESS_WIDGETS';
     case 'log_entry':
       return 'LOG_BIOMETRIC';
+    case 'delete_entry':
+      return 'DELETE_BIOMETRIC';
     case 'log_workout_set':
       return 'LOG_WORKOUT_SET';
     case 'reorder_workout_exercises':
@@ -240,6 +244,53 @@ const EQUIPMENT_NAMES: Record<HomeEquipmentTag, string> = {
   trx: 'TRX Suspension Trainer',
   bands: 'Resistance Bands',
 };
+
+/** Any tape site in the athlete's words (BiometricReading terms in OBJECT_MODEL), as one capture group. */
+const TAPE_SITE_PATTERN = `(${termsPattern([...new Set(TAPE_READINGS.flatMap(readingTerms))])})`;
+
+export interface DeleteEntryRequest {
+  kind: 'bodyweight' | 'body_fat' | 'tape_measurement' | 'steps';
+  measurement_site?: string;
+  move_to_site?: string;
+  date?: string;
+}
+
+/**
+ * "Remove my hip measurement", "delete today's weigh-in", "I logged my waist as hip",
+ * "move the hip measurement to waist": a reading logged by mistake (delete_entry). Never a
+ * Progress card ("remove the hip chart") or a goal.
+ */
+export function detectDeleteEntryRequest(message: string): DeleteEntryRequest | null {
+  const msg = message.toLowerCase().replace(/[’']/g, "'").trim();
+  if (/\b(widgets?|cards?|charts?|goals?|dashboard|memory|memories)\b/.test(msg)) return null;
+  const date = /\byesterday\b/.test(msg) ? 'yesterday' : /\btoday\b/.test(msg) ? 'today' : undefined;
+  const withDate = (r: DeleteEntryRequest): DeleteEntryRequest => (date ? { ...r, date } : r);
+  const site = TAPE_SITE_PATTERN;
+  // A correction to another site: "move my hip measurement to waist", "that hip was my waist",
+  // "I logged my waist as hip".
+  const moveM =
+    new RegExp(`\\bmove\\s+(?:my\\s+|the\\s+|that\\s+)?${site}(?:\\s+(?:measurement|entry|reading))?\\s+to\\s+(?:my\\s+|the\\s+)?${site}\\b`).exec(msg) ??
+    new RegExp(`\\b${site}\\s+(?:measurement|entry|reading)?\\s*(?:was|is)\\s+(?:actually\\s+|really\\s+)?(?:my\\s+|the\\s+)?${site}\\b`).exec(msg);
+  if (moveM && moveM[1] !== moveM[2]) return withDate({ kind: 'tape_measurement', measurement_site: moveM[1], move_to_site: moveM[2] });
+  const loggedAsM = new RegExp(`\\blogged\\s+(?:my\\s+|the\\s+)?${site}\\s+as\\s+(?:my\\s+|the\\s+|a\\s+)?${site}\\b`).exec(msg);
+  const wantsRemoval = /\b(remove|delete|undo|erase|clear|scrap|wipe|get\s+rid\s+of|take\s+(?:out|off)|drop)\b/.test(msg);
+  if (loggedAsM && !wantsRemoval) return withDate({ kind: 'tape_measurement', measurement_site: loggedAsM[2], move_to_site: loggedAsM[1] });
+  if (!wantsRemoval) return null;
+  const tapeM =
+    new RegExp(`\\b${site}\\s+(?:measurement|entry|reading|tape|circumference|log|number|value)s?\\b`).exec(msg) ??
+    new RegExp(`\\b(?:remove|delete|undo|erase|clear|scrap|wipe|get\\s+rid\\s+of|drop)\\s+(?:my\\s+|the\\s+|that\\s+|this\\s+|today's\\s+|yesterday's\\s+|last\\s+|latest\\s+)*${site}(?:\\s+(?:from\\s+)?(?:today|yesterday))?\\s*[.!]?$`).exec(msg);
+  if (tapeM) return withDate({ kind: 'tape_measurement', measurement_site: tapeM[1] });
+  if (loggedAsM) return withDate({ kind: 'tape_measurement', measurement_site: loggedAsM[2] });
+  // Other readings, in the athlete's words. A plain word ("weight", "steps") needs a word for a record
+  // ("entry", "logged", "today"), so "drop the weight" or "remove steps from my warm-up" stay requests.
+  const mentions = mentionsIn(msg);
+  const recordWord = /\b(entry|entries|reading|readings|log|logged|measurement|number|value|today|yesterday|today's|yesterday's)\b/.test(msg);
+  const named = (key: string) => mentions.hits.some((h) => h.key === key && (recordWord || (h.context === 'always' && !/^(?:steps?|weigh)$/.test(h.term))));
+  if (named('bodyweightKg')) return withDate({ kind: 'bodyweight' });
+  if (named('bodyFatPct')) return withDate({ kind: 'body_fat' });
+  if (named('steps')) return withDate({ kind: 'steps' });
+  return null;
+}
 
 function isProtectiveInjuryActionCommand(message: string): {
   isProtective: boolean;
@@ -330,7 +381,31 @@ export async function processAssistantMessage(
       },
     };
   }
-  return processAssistantMessageCore(input);
+  return withCoachVisuals(await processAssistantMessageCore(input), input);
+}
+
+/**
+ * Shows the app's own card or chart for what a question is about ("how is my weight changing?" →
+ * the weight chart). Answers only: a reply that changed something, or asks to, shows none.
+ */
+function withCoachVisuals(result: AssistantProcessResult, input: AssistantProcessInput): AssistantProcessResult {
+  const status = result.message.mutationStatus;
+  if (result.actionTaken || result.message.pendingConfirmation || status === 'success' || status === 'awaiting_confirmation') return result;
+  const text = (cm: number) => `${cm}`;
+  const loggedBodyCharts = buildCompositionCharts({
+    biometrics: input.biometrics,
+    profile: input.profile,
+    fmt: { weight: text, length: text },
+  })
+    .filter((c) => c.points.length > 0)
+    .map((c) => c.id);
+  const visuals = coachVisualsFor(input.userMessage, {
+    activeWorkout: input.activeWorkout,
+    workouts: input.workouts,
+    exerciseCatalog: input.exerciseCatalog,
+    loggedBodyCharts,
+  });
+  return visuals.length ? { ...result, message: { ...result.message, visuals } } : result;
 }
 
 /**
@@ -536,7 +611,9 @@ export function buildCoachSystemPrompt(
   // Scope Knowledge Graph facts to the active screen/mode unless the athlete explicitly asks about another domain.
   const isFloorSlice = Boolean(input.place) && (contextScope === 'exercise_focus' || contextScope === 'mid_workout');
   const asksSteps = /\b(steps?|walk\w*|cardio|active\s+day)\b/i.test(queryLower);
-  const asksComposition = /\b(body\s*fat|composition|waist|tape|measure\w*|lean\s+mass|weight)\b/i.test(queryLower);
+  // Body readings in the athlete's words (OBJECT_MODEL terms): "leaner", "belly", "put on weight", the scale.
+  const queryMentions = mentionsIn(queryLower);
+  const asksComposition = queryMentions.measuring || queryMentions.readings.some(isBodyReading);
   const asksStandards = /\b(standard|level|tier|kilgore|poliquin|imbalance|symmetr|strong|e1rm|1rm|max|pr|prs|personal\s*(?:best|record)|history|best|heaviest|imported)\b/i.test(queryLower);
   const asksWidgets = /\b(widget|progress\s+card|pin|hide\s+card)\b/i.test(queryLower);
   const asksRecovery = /\b(recover\w*|hrv|heart|sleep\w*|slept|strain|whoop|readiness|rest(ed)?|tired|fatigue\w*|energy)\b/i.test(queryLower);
@@ -1458,7 +1535,9 @@ async function processAssistantMessageCore(
       lowerMsg
     );
 
-  const progressWidgetChange = detectProgressWidgetChange(lowerMsg, profile, exerciseCatalog, activeWorkout);
+  // A reading logged by mistake ("remove my hip measurement") is the log's, never a Progress card's.
+  const deleteEntryRequest = isAdvisoryQuestion ? null : detectDeleteEntryRequest(userMessage);
+  const progressWidgetChange = deleteEntryRequest ? null : detectProgressWidgetChange(lowerMsg, profile, exerciseCatalog, activeWorkout);
   const goalChange = progressWidgetChange
     ? null
     : detectGoalChange(lowerMsg, profile, activeWorkout, workouts, exerciseCatalog);
@@ -1798,7 +1877,7 @@ async function processAssistantMessageCore(
       : null;
   const logTapeMatch =
     !isAdvisoryQuestion && !logWeightMatch && !logBodyFatMatch && !logStepsMatch && !logHeightMatch
-      ? /^(?:log|record|save|update|enter|set)\s+(?:my\s+)?(neck|shoulders?|chest|waist|abdomen|stomach|hips?|(?:left|right)\s+(?:biceps?|arms?|thighs?|quads?|cal(?:f|ves))|(?:biceps?|arms?|thighs?|quads?|cal(?:f|ves))(?:\s+(?:left|right))?)(?:\s*(?:measurement|circumference|size))?\s*(?:to|as|at|is|:)?\s*(\d+(?:\.\d+)?)\s*(cm|in|inch|inches)?$/i.exec(
+      ? new RegExp(`^(?:log|record|save|update|enter|set)\\s+(?:my\\s+)?${TAPE_SITE_PATTERN}(?:\\s*(?:measurement|circumference|size))?\\s*(?:to|as|at|is|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(cm|in|inch|inches)?$`, 'i').exec(
           strippedDateCmd
         )
       : null;
@@ -1935,7 +2014,9 @@ async function processAssistantMessageCore(
     return null;
   })();
 
-  if (progressWidgetChange) {
+  if (deleteEntryRequest) {
+    applyToolOutcome(await executeCoachToolCall('delete_entry', { ...deleteEntryRequest }, toolCtx));
+  } else if (progressWidgetChange) {
     answerText = progressWidgetChange.reply;
     if (progressWidgetChange.changed) {
       const prevCount = profile.progressWidgets?.length;
@@ -2310,7 +2391,7 @@ async function processAssistantMessageCore(
       const outcome = await executeCoachToolCall(
         'log_entry',
         {
-          kind: rawSite === 'waist' ? 'waist' : 'tape_measurement',
+          kind: mentionsIn(rawSite, { measuring: true }).readings[0] === 'waistCm' ? 'waist' : 'tape_measurement',
           measurement_site: rawSite,
           value: val,
           ...(unitArg ? { unit: unitArg } : {}),
@@ -2637,15 +2718,10 @@ async function processAssistantMessageCore(
     !/\b(sets?|volume|enough|train(?:ing)?|workout|recovery|strain|sore|pain|hurt|injur\w*|imbalanc\w*|standard|level)\b/i.test(
       lowerMsg
     ) &&
-    (/\b(my|what(?:'s| is| are)|latest|current|how(?:'s| is) my)\b.*\b(waist|neck|abdomen|hips?|measurements?|body\s*comp(?:osition)?|body\s*fat|bf\s*%|lean\s*(?:body\s*)?mass|fat[- ]?free\s*mass|lbm|ffm)\b/i.test(
-      lowerMsg
-    ) ||
-      (/\b(my|what(?:'s| is| are)|latest|current|how big)\b.*\b(chest|biceps?|arms?|thighs?|cal(?:f|ves)|shoulders?)\b/i.test(
-        lowerMsg
-      ) &&
-        /\b(size|measurement|measurements|circumference|tape|cm|inch(?:es)?|in\.|how big|girth|symmetry)\b/i.test(
-          lowerMsg
-        )))
+    /\b(my|what(?:'s| is| are)|latest|current|how(?:'s| is) my|how big)\b/i.test(lowerMsg) &&
+    // A tape site or composition in the athlete's words (OBJECT_MODEL): "belly", "body comp", "arm size".
+    (/\bmeasurements?\b/.test(lowerMsg) ||
+      mentionsIn(lowerMsg).readings.some((k) => isTapeReading(k) || k === 'bodyFatPct' || k === 'leanMassKg' || k === 'composition'))
   ) {
     const compAns = answerBodyCompositionAndMeasurements(lowerMsg, biometrics, profile, bodyweightEmaKg);
     answerText = compAns || answerPlanPosition(profile, workouts, input.activities ?? []);

@@ -177,23 +177,21 @@ const WeeklySetsBars: React.FC<{ progress: MuscleProgress }> = ({ progress }) =>
 };
 
 /**
- * Progress for one muscle (the Body lens's muscle home): the sets that drive growth (plan weeks),
- * the lifts that primarily train it (strength), and its tape measurement (size).
+ * Progress for one muscle (Body → Muscle groups): its weekly hard sets (plan weeks), the strength of
+ * the lift that trains it most, its tape measurement (size), and the insight under them. Every lift
+ * on its own lives on Strength → Exercises, not here.
  */
 export const MuscleProgressCard: React.FC<{
   progress: MuscleProgress;
   formatLength: (cm: number) => string;
   /** Formats kilograms in the athlete's unit (estimated max of each lift). */
   formatWeight?: (kg: number) => string;
-  /** Opens a lift's detail (the lift's home). */
-  onSelectExercise?: (exerciseId: string) => void;
   timeline?: ChartTimeline;
   id?: string;
 }> = ({
   progress,
   formatLength,
   formatWeight = (kg) => `${kg} kg`,
-  onSelectExercise,
   timeline,
   id,
 }) => {
@@ -231,49 +229,6 @@ export const MuscleProgressCard: React.FC<{
             : `No strength data yet for your ${view.label.toLowerCase()}.`
         }
       />
-      {view.strengthLifts.length > 0 && (
-        <p className="wk-caption mt-3">Estimated max at the latest session, and the change since the first.</p>
-      )}
-      {view.strengthLifts.length > 0 && (
-        <ul className="flex flex-col mt-1" aria-label={`Lifts that mainly train your ${view.label.toLowerCase()}`}>
-          {view.strengthLifts.map((l, i) => {
-            const first = l.points[0]?.value ?? 0;
-            const last = l.points[l.points.length - 1]?.value ?? 0;
-            const change = l.points.length >= 2 && first > 0 ? Math.round((last / first - 1) * 100) : null;
-            const row = (
-              <>
-                <span className="wk-body min-w-0 truncate" style={{ color: 'var(--color-text-primary)' }}>{l.name}</span>
-                <span className="text-right shrink-0">
-                  <span className="wk-meta-title block tabular-nums" style={{ color: 'var(--color-text-primary)' }}>{formatWeight(last)}</span>
-                  <span
-                    className="wk-caption block tabular-nums"
-                    style={{ color: change !== null && change > 0 ? 'var(--color-status-positive)' : undefined }}
-                  >
-                    {change === null ? 'first session' : change === 0 ? 'no change' : `${change > 0 ? 'up' : 'down'} ${Math.abs(change)}%`}
-                  </span>
-                </span>
-              </>
-            );
-            return (
-              <li key={l.exerciseId} className={i > 0 ? 'border-t' : ''} style={i > 0 ? { borderColor: 'var(--color-border-subtle)' } : undefined}>
-                {onSelectExercise ? (
-                  <button
-                    type="button"
-                    onClick={() => onSelectExercise(l.exerciseId)}
-                    aria-label={`Open ${l.name}`}
-                    className="w-full min-h-[44px] py-2 flex items-center justify-between gap-3 text-left"
-                  >
-                    {row}
-                  </button>
-                ) : (
-                  <div className="min-h-[44px] py-2 flex items-center justify-between gap-3">{row}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
       {view.measurement && (
         <>
           <h3 className="wk-subhead mt-5 mb-2">
