@@ -384,6 +384,35 @@ export function recoveryLevelLabel(state: ReadinessState | undefined): 'low' | '
   return state === 'Amber Shield' ? 'low' : state === 'Primed' ? 'high' : 'normal';
 }
 
+/**
+ * Direct swaps from the plain-terms glossary for terms a model reply can drop in place of the jargon
+ * and still read as a sentence. Terms without a clean swap ("stimulus", "metabolic stress") are left for
+ * the voice gate to reject. Every swap's result still goes through all the checks.
+ */
+const PLAIN_TERM_REWRITES: Array<[RegExp, string]> = [
+  [/\bmechanical tension\b/gi, 'tension'],
+  [/\bhypertrophy\b/gi, 'muscle growth'],
+  [/\beccentric(?:s)?\b/gi, 'lowering'],
+  [/\bconcentric\b/gi, 'lifting'],
+  [/\bprogressive overload\b/gi, 'adding weight or reps'],
+  [/\b(?:meso|micro)cycles?\b/gi, 'training block'],
+  [/\b(\d+(?:\s*[-–]\s*\d+)?)\s*RIR\b/g, '$1 reps in the tank'],
+  [/\breps? in reserve\b/gi, 'reps in the tank'],
+  [/\b(?:[Ee]1RM|estimated (?:1RM|one-rep max))\b/g, 'estimated max'],
+];
+
+/** A reply with the glossary's jargon swapped for its plain word where the swap reads cleanly. */
+export function plainLanguageRewrite(text: string): string {
+  let out = text;
+  for (const [pattern, plain] of PLAIN_TERM_REWRITES) {
+    out = out.replace(pattern, (match, ...groups) => {
+      const replaced = plain.replace(/\$1/g, typeof groups[0] === 'string' ? groups[0] : '');
+      return /^[A-Z]/.test(match) && !/^[A-Z0-9]+$/.test(match) ? replaced.charAt(0).toUpperCase() + replaced.slice(1) : replaced;
+    });
+  }
+  return out;
+}
+
 /** One short prompt rule built from the plain-terms glossary, so the model and the fallbacks use the same words. */
 export function plainLanguagePromptRule(): string {
   const pairs = CONTROLLED_VOCABULARY.plainTerms.map((t) => `"${t.say}" not ${t.avoid.slice(0, 2).map((a) => `"${a}"`).join('/')}`);

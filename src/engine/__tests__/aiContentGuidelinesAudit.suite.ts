@@ -22,6 +22,7 @@ import {
   EXERCISE_BRIEF_BLUEPRINT,
   runReadAloudQaGate,
   runRotContentAudit,
+  plainLanguageRewrite,
 } from '../contentStrategy';
 import {
   buildContinuityCopy,
@@ -563,6 +564,14 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       );
     }
   }
+  // Model replies: jargon with a clean plain word is swapped, then the reply is checked as usual.
+  const plainRewrite = plainLanguageRewrite('Hypertrophy is driven by mechanical tension. A slow eccentric at 2 RIR helps your E1RM.');
+  assert(
+    plainRewrite === 'Muscle growth is driven by tension. A slow lowering at 2 reps in the tank helps your estimated max.' &&
+      runReadAloudQaGate(plainRewrite).passed &&
+      !runReadAloudQaGate(plainLanguageRewrite('The stimulus matters.')).passed,
+    `plainLanguageRewrite swaps glossary jargon for its plain word and leaves terms with no clean swap to the gate ("${plainRewrite}")`
+  );
   const swapWhyBench = buildSwapWhyThisWorksForExercise({
     exercise: swappedBenchExperienced,
     exerciseCatalog: SEED_EXERCISES,

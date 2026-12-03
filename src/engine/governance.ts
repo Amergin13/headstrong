@@ -442,7 +442,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     canonicalFiles: ['src/engine/contentStrategy.ts'],
     additiveRule:
       'Take location, day-type and action labels from CONTROLLED_VOCABULARY (trainingLocationLabel, TRAINING_LOCATION_OPTIONS); never type them in a screen or prompt. Prose says the plain word in CONTROLLED_VOCABULARY.plainTerms ("estimated max", "reps in the tank", "low recovery", "muscle growth"); readiness states reach prose only through recoveryLevelLabel, and the model prompt gets the same words from plainLanguagePromptRule. runReadAloudQaGate rejects the jargon, so model text that uses it falls back.',
-    ownedSymbols: ['CONTROLLED_VOCABULARY', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'anatomyJargonIn'],
+    ownedSymbols: ['CONTROLLED_VOCABULARY', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn'],
     forbiddenPatterns: ["'Bodyweight / No equipment'"],
   },
   {

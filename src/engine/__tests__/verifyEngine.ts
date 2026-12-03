@@ -5698,6 +5698,15 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(coach.contradictsRecovery("If you feel flat, it means your muscles need more rest.", 'Primed') && coach.contradictsRecovery('Focus on form rather than pushing yourself too hard.', 'Normal') && !coach.contradictsRecovery('Your recovery is high, so follow the plan.', 'Primed'), 'Model check: advice that contradicts today\'s recovery is rejected');
     assert(coach.contradictsRecovery('Push hard on your first set today.', 'Amber Shield'), 'Model check: "push hard" on a low-recovery day is rejected');
     assert(coach.changesPlanWeight('Start with a weight that allows you to do 18 reps comfortably.') && coach.changesPlanWeight('Adjusting your weight or reps can help.') && coach.changesPlanWeight('Use a moderate weight you can control.'), 'Model check: every way of telling the athlete to pick a weight is rejected');
+    assert(
+      !coach.changesPlanWeight('Lowering the weight slowly builds more muscle by forcing the fibers to work while lengthening.') &&
+        !coach.changesPlanWeight('Lower the bar under control to your chest.') &&
+        !coach.changesPlanWeight('It drives more growth than dropping the weight quickly.') &&
+        coach.changesPlanWeight('Try dropping the weight by 5 kg.') &&
+        coach.changesPlanWeight('Lowering the weight to 50 kg will help.') &&
+        coach.changesPlanWeight('Lower the weight if it feels heavy.'),
+      'Model check: "lowering the weight slowly" (the movement) is allowed; lowering the load is not'
+    );
     const today = [{ name: 'Incline Dumbbell Press', minReps: 8, maxReps: 12 }, { name: 'Cable Lateral Raise', minReps: 12, maxReps: 20 }];
     assert(coach.genericRepTarget('Aim for 8-12 reps per set, depending on your weight.', today) && !coach.genericRepTarget('For lateral raises, aim for 18 reps.', today), "Model check: a rep target that isn't tied to an exercise and doesn't fit them all is rejected");
     assert(coach.contradictsPlanSchedule('Set aside time each day for training and stick to it.') && !coach.contradictsPlanSchedule('Rest days between sessions help you recover.'), 'Model check: "train every day" contradicts the 4-sessions-a-week plan');

@@ -77,6 +77,7 @@ import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } fro
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import {
   runReadAloudQaGate,
+  plainLanguageRewrite,
   VOICE_TONE_MATRIX,
   trainingLocationLabel,
   MEDICAL_BOUNDARY,
@@ -960,7 +961,9 @@ export function changesPlanWeight(answer: string): boolean {
   // Allow explaining how automatic double progression works (e.g. "the plan raises weight once all sets reach the top").
   const scrubbedRule = answer
     .replace(/\b(?:the\s+plan|treise|double\s+progression|it)\s+(?:automatically\s+)?(?:raises?|increases?|lowers?|reduces?|adjusts?|bumps?|drops?)\s+(?:the\s+|your\s+)?(?:weight|load)\b/gi, '')
-    .replace(/\bweight\s+(?:goes\s+up|increases?|rises?|drops?|lowers?)\s+(?:automatically|by\s+itself|once|when|if)\b/gi, '');
+    .replace(/\bweight\s+(?:goes\s+up|increases?|rises?|drops?|lowers?)\s+(?:automatically|by\s+itself|once|when|if)\b/gi, '')
+    // "Lowering the weight slowly" is the lowering part of the rep, not a lighter load.
+    .replace(/\b(?:lower|drop)(?:ping|ing|s|ed)?\s+(?:the\s+|your\s+)?(?:weight|bar|barbell|dumbbells?|load)\s+(?:slowly|quickly|fast|under\s+control|with\s+control|in\s+control|down|steadily|smoothly|over\s+(?:\d|two|three|four))/gi, '');
   if (/\b(adjust\w*|chang\w*|pick|choose|select|use|start with|begin with|go with|find) (a |the |your )?(\w+ )?(weight|load)\b/i.test(scrubbedRule)) return true;
   return /\b(increas\w*|rais\w*|add\w*|bump\w*|lower\w*|reduc\w*|decreas\w*|drop\w*|go up in|go heavier|go lighter)\b[^.!?]{0,20}\b(the |your )?(weight|load|kg)\b|\b(heavier|lighter) weight\b/i.test(scrubbedRule);
 }
@@ -3489,8 +3492,9 @@ async function processAssistantMessageCore(
           // moment it stops passing, the stream is withdrawn (an empty partial) and "Thinking…" shows
           // until the checked answer, or the data-based one, is ready.
           let streamWithdrawn = false;
-          const showWhileSound = (textSoFar: string) => {
+          const showWhileSound = (rawSoFar: string) => {
             if (streamWithdrawn) return;
+            const textSoFar = plainLanguageRewrite(rawSoFar);
             if (problemWith(textSoFar)) {
               streamWithdrawn = true;
               input.onPartial?.('');
@@ -3532,10 +3536,12 @@ async function processAssistantMessageCore(
             // Tools only go with requests: a question never runs one (messageAllowsActions), and the 22
             // declarations are most of the prompt, so sending them with questions only costs.
             const cloudTools = messageAllowsActions(userMessage) ? COACH_TOOL_DECLARATIONS : undefined;
-            let structured = await promptFlashLiteStructured(questionWithFacts, {
+            // Jargon with a plain word is swapped before the checks (plainLanguageRewrite); the rest is rejected.
+            const plain = <T extends { text?: string } | null | undefined>(r: T): T => (r?.text ? { ...r, text: plainLanguageRewrite(r.text) } : r);
+            let structured = plain(await promptFlashLiteStructured(questionWithFacts, {
               systemPrompt: cloudSystemPrompt,
               tools: cloudTools,
-            });
+            }));
             if (structured && (await executeStructuredTools(structured))) {
               return;
             }
@@ -3546,13 +3552,13 @@ async function processAssistantMessageCore(
             if (problem) {
               forgetLastFlashLiteExchange();
               if (Date.now() - startedAt < RETRY_IF_FASTER_THAN_MS) {
-                structured = await promptFlashLiteStructured(
+                structured = plain(await promptFlashLiteStructured(
                   `${questionWithFacts}\n(Your last answer could not be used because ${problem}. Answer again in 2-4 short sentences, using only the facts given.)`,
                   {
                     systemPrompt: cloudSystemPrompt,
                     tools: cloudTools,
                   }
-                );
+                ));
                 if (structured && (await executeStructuredTools(structured))) {
                   return;
                 }
@@ -3594,10 +3600,11 @@ async function processAssistantMessageCore(
 
           if (!handledByStructuredFlash && !isTacticalWorkoutQuery && !isExplicitActionIntent) {
             const startedAt = Date.now();
-            let nanoAnswer = await promptOnDeviceModel(systemPrompt, questionWithFacts, {
+            const plainOrNull = (t: string | null) => (t ? plainLanguageRewrite(t) : t);
+            let nanoAnswer = plainOrNull(await promptOnDeviceModel(systemPrompt, questionWithFacts, {
               onPartial: showWhileSound,
               onDownloadProgress: input.onDownloadProgress,
-            });
+            }));
             let problem = nanoAnswer ? problemWith(nanoAnswer) : null;
             noteRejection(problem);
             if (nanoAnswer && problem) {
@@ -3605,11 +3612,11 @@ async function processAssistantMessageCore(
               input.onPartial?.('');
               streamWithdrawn = false;
               if (Date.now() - startedAt < RETRY_IF_FASTER_THAN_MS) {
-                nanoAnswer = await promptOnDeviceModel(
+                nanoAnswer = plainOrNull(await promptOnDeviceModel(
                   systemPrompt,
                   `${questionWithFacts}\n(Your last answer could not be used because ${problem}. Answer again in 2-4 short sentences, using only the facts given.)`,
                   { onPartial: showWhileSound }
-                );
+                ));
                 problem = nanoAnswer ? problemWith(nanoAnswer) : null;
                 noteRejection(problem);
                 if (nanoAnswer && problem) {
