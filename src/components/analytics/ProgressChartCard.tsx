@@ -71,6 +71,13 @@ export const ProgressChartCard: React.FC<{
   // The stepper shows only when there is somewhere to go: an earlier period with data, or back to now.
   const showStepper = Boolean(windowRange && hasHistory && (windowRange.canStepBack || windowRange.canStepForward));
   const deltaGlyph = delta?.direction === 'up' ? '▲' : delta?.direction === 'down' ? '▼' : '•';
+  // The change flag sits right under the figure it measures: the headline, or the exercise's estimated max.
+  const deltaFlag = delta ? (
+    <span className="wk-pill gap-1 tabular-numbers" style={deltaBadgeStyle(delta.polarity)} aria-label={delta.text} title={delta.text}>
+      <span aria-hidden="true">{deltaGlyph}</span>
+      <span aria-hidden="true">{delta.short ?? delta.text}</span>
+    </span>
+  ) : null;
 
   return (
     <section aria-label={chart.title} className={embedded ? undefined : 'wk-card'}>
@@ -98,7 +105,7 @@ export const ProgressChartCard: React.FC<{
       )}
 
       {visibleChart.stats ? (
-        <StatRow stats={visibleChart.stats} sentenceLabels />
+        <StatRow stats={visibleChart.stats.map((st, i) => (i === 0 && deltaFlag ? { ...st, flag: deltaFlag } : st))} sentenceLabels />
       ) : visibleChart.headline ? (
         <div className="mt-4">
           <div className="wk-meta-title">
@@ -114,6 +121,7 @@ export const ProgressChartCard: React.FC<{
               </span>
             )}
           </div>
+          {deltaFlag && <div className="mt-2">{deltaFlag}</div>}
         </div>
       ) : (
         <p className="wk-caption mt-3">
@@ -121,19 +129,8 @@ export const ProgressChartCard: React.FC<{
         </p>
       )}
 
-      {(delta || showStepper) && (
+      {showStepper && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-2">
-          {delta ? (
-            <span
-              className="wk-pill gap-1 tabular-numbers"
-              style={deltaBadgeStyle(delta.polarity)}
-            >
-              <span aria-hidden="true">{deltaGlyph}</span>
-              <span>{delta.text}</span>
-            </span>
-          ) : (
-            <span />
-          )}
 
           {showStepper && windowRange && (
             <div className="flex items-center ml-auto">
