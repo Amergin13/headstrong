@@ -1,19 +1,19 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronRight, CircleDashed, Clock, Minus, X } from 'lucide-react';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
-import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import {
   PlanWorkoutOverview,
   TrainingPlan,
   buildPlanOverview,
+  buildPlanRoadmap,
   buildPlanWeeks,
-  describePlanShape,
-  describePlanWeek,
 } from '../../engine/muscleBuildingProgram';
+import { buildPlanGoalStory } from '../../services/athleteGoals';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
@@ -87,6 +87,10 @@ interface ProgramPlanViewProps {
   /** The last accepted phase-timing change, with one-tap undo. */
   phaseChangeUndo?: { label: string; onUndo: () => void };
   headerAction?: React.ReactNode;
+  /** Opens weight logging (a goal sign not measured yet). */
+  onLogWeight?: () => void;
+  /** Opens waist logging (the size sign, when not measured yet). */
+  onLogWaist?: () => void;
 }
 
 /**
@@ -116,6 +120,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   onDeletePastWorkout,
   phaseChangeUndo,
   headerAction,
+  onLogWeight,
+  onLogWaist,
 }) => {
   const plan = useMemo(
     () => buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts),
@@ -186,19 +192,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const currentWeek =
     planWeeks.find((w) => w.week === plan.activeWeek) ?? planWeeks.find((w) => w.status === 'current') ?? planWeeks[0];
   const totalWeeks = planWeeks.length;
-  // Program layer: the goal and how the phases add up to it.
-  // Program layer: the goal (the phases are listed in The whole plan, so the shape is not repeated here).
-  const planShape = describePlanShape(trainingPlan);
-  const planLine = trainingPlan.followsBlock && profile.goalPhase
-    ? GOAL_DISPLAY_NAME[profile.goalPhase]
-    : `${planShape.charAt(0).toUpperCase()}${planShape.slice(1)}.`;
-  // Phase layer, in plain words: "Building volume", "Going heavier", "Deload" (the purpose, not the industry term).
-  const plainPhase = (d: { blockPhase?: string; purpose?: string }, label: string): string => {
-    const purpose = d.blockPhase ? d.purpose : undefined;
-    if (!purpose) return label;
-    const p = purpose.replace(/^a /, '');
-    return `${p.charAt(0).toUpperCase()}${p.slice(1)}`;
-  };
+  // Program layer: is the plan getting the athlete to their goal, and the road there.
+  const story = useMemo(
+    () => buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan }),
+    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan]
+  );
+  const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.
   const planWeekVolume = useMemo(
     () => activePlanWeekVolume(profile, workouts, exerciseCatalog, activities),
@@ -212,12 +211,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
   };
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
-  const [openWeeks, setOpenWeeks] = useState<number[]>([]);
-
-  const toggleWeek = (week: number) => {
-    triggerHaptic('light');
-    setOpenWeeks((open) => (open.includes(week) ? open.filter((w) => w !== week) : [...open, week]));
-  };
+  const [openPhases, setOpenPhases] = useState<number[]>([]);
 
   const openWorkout = (w: PlanWorkoutOverview) => {
     triggerHaptic('light');
@@ -302,42 +296,81 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     );
   };
 
+  const nextWorkout = currentWeek.workouts.find((w) => w.status === 'next' && !w.isActive);
+  const SIGN_ICON = { met: Check, not_met: Minus, later: Clock, not_measured: CircleDashed } as const;
+
   return (
     <>
       <PageTopGradient markerRef={progressRef} fallbackRef={progressRef} deps={[isFirstRun]} />
       <header className="relative pt-2">
-        <div className="relative flex items-center justify-start pr-12">
-          <h1 className="wk-page-title">{formatSentenceCase(trainingPlan.name)}</h1>
+        <p className="wk-caption">
+          {formatSentenceCase(trainingPlan.name)} · Week {currentWeek.week} of {totalWeeks}
+          {isFirstRun ? '' : ` · Run ${plan.cycleNumber}`}
+        </p>
+        <div className="relative flex items-center justify-start pr-12 mt-1">
+          {/* Program layer: the goal the plan is for. */}
+          <h1 className="wk-page-title">{story.goalName}</h1>
           {headerAction}
         </div>
-        {/* Program layer: the goal and how the phases serve it. */}
-        <p className="wk-body mt-2 max-w-prose">{planLine}</p>
       </header>
 
-      {/* 1. This week (focal): its phase and what the phase is for, what the week asks, its workouts
-          (Up next is the focal row), and the sets per muscle the week adds up to. */}
-      <section ref={progressRef} aria-labelledby="plan-now-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
-        <div>
-          <div className="wk-card-header">
-            <h2 id="plan-now-title" className="wk-h1">
-              Week {currentWeek.week} of {totalWeeks}
-            </h2>
-            <span className="wk-pill shrink-0">{plainPhase(currentWeek, currentWeek.phaseLabel)}</span>
-          </div>
-          {currentWeek.rule && <p className="wk-body mt-1">{currentWeek.rule}</p>}
+      {/* 1. Is it working? (action card: header, two-line summary, the signs it is judged on, one action
+          for a sign not yet measured). Lines and verdict from buildPlanGoalStory. */}
+      <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+        <div className="wk-card-header">
+          <h2 id="plan-goal-title" className="wk-title">
+            Is it working?
+          </h2>
+          <span className="wk-pill shrink-0">{story.verdictLabel}</span>
         </div>
-        <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
-        <WeeklyVolumeCard
-          embedded
-          workouts={workouts}
-          exerciseCatalog={exerciseCatalog}
-          goalPhase={profile.goalPhase}
-          experienceLevel={profile.experienceLevel}
-          planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
-        />
+        <CoachSummaryText text={story.lines.join('\n')} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">
+          {story.signs.map((sign) => {
+            const Icon = SIGN_ICON[sign.state];
+            const logAction =
+              sign.state === 'not_measured' ? (sign.id === 'weight' ? onLogWeight : sign.id === 'size' ? onLogWaist : undefined) : undefined;
+            const status =
+              sign.state === 'met'
+                ? 'Showing'
+                : sign.state === 'not_met'
+                ? 'Not yet'
+                : sign.state === 'later'
+                ? `Due week ${sign.dueWeek}`
+                : 'Not measured';
+            return (
+              <li key={sign.id} className="flex items-center justify-between gap-3" style={{ minHeight: 44 }} title={sign.text}>
+                <span className="wk-subhead inline-flex items-center gap-2">
+                  <Icon
+                    className="w-4 h-4 shrink-0"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                    style={{ color: sign.state === 'met' ? 'var(--color-status-positive)' : 'var(--color-text-secondary)' }}
+                  />
+                  {sign.label}
+                </span>
+                {logAction ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      logAction();
+                    }}
+                    className="wk-meta-title min-h-[44px] px-2 -mr-2 inline-flex items-center shrink-0 underline underline-offset-4"
+                    style={{ color: 'var(--color-text-primary)' }}
+                  >
+                    {sign.id === 'weight' ? 'Log weight' : 'Log waist'}
+                  </button>
+                ) : (
+                  <span className="wk-caption shrink-0" aria-label={`${sign.label}: ${status}. ${sign.text}`}>
+                    {status}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
-      {/* 2. Suggested and applied changes to the plan (a phase-timing change can be undone in one tap). */}
       {phaseChangeUndo && (
         <section aria-label="Phase change applied" className="wk-card mt-4 flex items-center justify-between gap-3 text-left">
           <p className="wk-body min-w-0" style={{ color: 'var(--color-text-primary)' }}>
@@ -356,9 +389,152 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </section>
       )}
 
-      {onAcceptIntervention && onDismissIntervention && (
+      {/* 2. The roadmap: each phase as the job it does for the goal (buildPlanRoadmap), the current one
+          open with its weeks, this week's workouts and the one action. Tap another phase for its weeks. */}
+      <section aria-labelledby="plan-roadmap-title" className="wk-card mt-4 flex flex-col gap-4 text-left">
+        <div>
+          <div className="wk-card-header">
+            <h2 id="plan-roadmap-title" className="wk-title">
+              Your roadmap
+            </h2>
+          </div>
+          <p className="wk-caption mt-1">
+            {plan.completedCount} of {TOTAL} workouts done
+          </p>
+        </div>
+        <ol className="flex flex-col">
+          {roadmap.map((step) => {
+            const current = step.status === 'current';
+            const open = current || openPhases.includes(step.phaseNumber);
+            const weeks = planWeeks.filter((w) => w.phaseNumber === step.phaseNumber);
+            const dotFilled = step.status !== 'upcoming';
+            const when = current ? 'now' : step.status === 'done' ? 'done' : step.startsIn;
+            const heading = (
+              <>
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="wk-subhead">{step.job}</span>
+                  <span className="wk-caption shrink-0">{step.span}</span>
+                </span>
+                <span className="wk-caption block mt-1">
+                  {step.name}
+                  {when ? ` · ${when}` : ''}
+                </span>
+              </>
+            );
+            return (
+              <li key={step.phaseNumber} className="flex gap-3">
+                <span className="flex flex-col items-center shrink-0" style={{ width: 14 }} aria-hidden="true">
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      marginTop: 5,
+                      borderRadius: 999,
+                      background: dotFilled ? 'var(--color-text-primary)' : 'transparent',
+                      border: `1.5px solid ${dotFilled ? 'var(--color-text-primary)' : 'var(--color-text-secondary)'}`,
+                    }}
+                  />
+                  <span className="flex-1" style={{ width: 1.5, marginTop: 4, background: 'var(--color-border-strong)' }} />
+                </span>
+                <div className="min-w-0 flex-1 pb-5">
+                  {current ? (
+                    <div>{heading}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setOpenPhases((o) => (o.includes(step.phaseNumber) ? o.filter((n) => n !== step.phaseNumber) : [...o, step.phaseNumber]));
+                      }}
+                      aria-expanded={open}
+                      aria-label={`${step.job}, ${step.name}, ${step.span}${when ? `, ${when}` : ''}. ${open ? 'Hide' : 'Show'} its workouts`}
+                      className="wk-hit w-full text-left"
+                    >
+                      {heading}
+                    </button>
+                  )}
+                  <p className="wk-body mt-2">{step.line}</p>
+
+                  {current && (
+                    <div className="flex flex-col gap-3 mt-3">
+                      {weeks.length > 1 && (
+                        <div className="flex gap-1" role="img" aria-label={`Week ${currentWeek.week}, ${weeks.indexOf(currentWeek) + 1} of ${weeks.length} in this phase`}>
+                          {weeks.map((w) => (
+                            <span
+                              key={w.week}
+                              className="flex-1"
+                              style={{
+                                height: 6,
+                                borderRadius: 3,
+                                background:
+                                  w.week < currentWeek.week || w.status === 'done'
+                                    ? 'var(--color-text-primary)'
+                                    : w.week === currentWeek.week
+                                    ? 'var(--color-text-secondary)'
+                                    : 'var(--color-border-strong)',
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <p className="wk-caption">
+                        Week {currentWeek.week}
+                        {currentWeek.rule ? ` · ${currentWeek.rule}` : ''}
+                      </p>
+                      <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
+                      {nextWorkout && (
+                        <button
+                          type="button"
+                          onClick={() => openWorkout(nextWorkout)}
+                          className="wk-button w-full active:scale-[0.98] transition-transform"
+                          style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+                        >
+                          Start {(() => { const n = formatSentenceCase(nextWorkout.label); return `${n.charAt(0).toLowerCase()}${n.slice(1)}`; })()}
+                        </button>
+                      )}
+                      <WeeklyVolumeCard
+                        embedded
+                        workouts={workouts}
+                        exerciseCatalog={exerciseCatalog}
+                        goalPhase={profile.goalPhase}
+                        experienceLevel={profile.experienceLevel}
+                        planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
+                      />
+                    </div>
+                  )}
+
+                  {!current && open && (
+                    <div className="flex flex-col gap-3 mt-3">
+                      {weeks.map((w) => (
+                        <div key={w.week} id={`plan-week-${w.week}`} className="flex flex-col gap-2 scroll-mt-20">
+                          <p className="wk-caption">
+                            Week {w.week}
+                            {w.rule ? ` · ${w.rule}` : ''}
+                          </p>
+                          <ol className="flex flex-col gap-2">{w.workouts.map(renderWorkoutRow)}</ol>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+          <li className="flex gap-3">
+            <span className="flex flex-col items-center shrink-0" style={{ width: 14 }} aria-hidden="true">
+              <span style={{ width: 12, height: 12, marginTop: 5, borderRadius: 3, border: '1.5px dashed var(--color-text-secondary)' }} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="wk-subhead block">Next run</span>
+              <p className="wk-body mt-1">Starts from the weights you end on.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      {/* 3. Adjustments: the most important suggestion, the rest on request, then the changes accepted. */}
+      {onAcceptIntervention && onDismissIntervention && coachInterventions.length > 0 && (
         <>
-          {/* One suggestion at a time (the most important); the rest on request. */}
           <ProgramAdaptationCarousel
             interventions={showAllSuggestions ? coachInterventions : coachInterventions.slice(0, 1)}
             onAccept={onAcceptIntervention}
@@ -373,9 +549,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                 triggerHaptic('light');
                 setShowAllSuggestions((v) => !v);
               }}
-              className="wk-btn-secondary w-full mt-3 min-h-[44px]"
+              className="wk-meta-title min-h-[44px] w-full mt-1 inline-flex items-center justify-center"
+              style={{ color: 'var(--color-text-secondary)' }}
             >
-              {showAllSuggestions ? 'Show one suggestion' : `See all ${coachInterventions.length} suggestions`}
+              {showAllSuggestions
+                ? 'Show one suggestion'
+                : `${coachInterventions.length - 1} more ${coachInterventions.length === 2 ? 'suggestion' : 'suggestions'}`}
             </button>
           )}
         </>
@@ -443,83 +622,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </ul>
         </section>
       )}
-
-      {/* 3. The whole plan, in one card: each phase as a label over its weeks (tap a week for its workouts). */}
-      <section aria-labelledby="plan-all-weeks-title" className="wk-card mt-4 flex flex-col gap-4 text-left">
-        <div>
-          <div className="wk-card-header">
-          <h2 id="plan-all-weeks-title" className="wk-h1">
-            The whole plan
-          </h2>
-          </div>
-          <p className="wk-caption mt-1">
-            {plan.completedCount} of {TOTAL} workouts done{isFirstRun ? '' : ` · Run ${plan.cycleNumber}`}
-          </p>
-        </div>
-        {trainingPlan.phases.map((phase) => {
-          const weeks = planWeeks.filter((w) => w.phaseNumber === phase.phaseNumber);
-          if (weeks.length === 0) return null;
-          // The phase's own name and purpose (its last week is never a calibration week).
-          const described = describePlanWeek(trainingPlan, phase.weeks[1]);
-          const multiWeek = phase.weeks[0] !== phase.weeks[1];
-          const span = multiWeek ? `Weeks ${phase.weeks[0]}–${phase.weeks[1]}` : `Week ${phase.weeks[0]}`;
-          return (
-            <div key={phase.phaseNumber} className="flex flex-col gap-2">
-              <div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="wk-label">{plainPhase(described, described.label)}</h3>
-                  <span className="wk-caption shrink-0">{span}</span>
-                </div>
-              </div>
-              <ol className="flex flex-col gap-2">
-                {weeks.map((w) => {
-                  const isOpen = openWeeks.includes(w.week);
-                  const isCurrent = w.week === currentWeek.week;
-                  return (
-                    <li key={w.week} id={`plan-week-${w.week}`} className="scroll-mt-20">
-                      <button
-                        type="button"
-                        onClick={() => toggleWeek(w.week)}
-                        aria-expanded={isOpen}
-                        aria-label={`Week ${w.week}, ${plainPhase(w, w.phaseLabel)}${isCurrent ? ', this week' : w.status === 'done' ? ', done' : ''}: ${w.doneCount} of ${w.total} done`}
-                        className="wk-raised wk-hit w-full flex items-center gap-3 text-left"
-                        style={{ minHeight: 48, border: isCurrent ? '1px solid var(--color-border-strong)' : undefined }}
-                      >
-                        <span className="min-w-0 flex-1 flex items-baseline gap-2">
-                          <span className="wk-subhead">
-                            Week {w.week}
-                            {w.phaseLabel !== described.label ? `: ${plainPhase(w, w.phaseLabel)}` : ''}
-                          </span>
-                          {isCurrent && <span className="wk-caption">This week</span>}
-                        </span>
-                        {/* The current week is marked by its border (and announced in its label). */}
-                        {!isCurrent && w.status === 'done' ? (
-                          <Check className="w-4 h-4 shrink-0" strokeWidth={2.4} style={{ color: 'var(--color-status-positive)' }} aria-label="Done" />
-                        ) : null}
-                        <span className="wk-caption shrink-0 tabular-nums">
-                          {w.doneCount}/{w.total}
-                        </span>
-                        <ChevronDown
-                          className="w-4 h-4 shrink-0 transition-transform"
-                          style={{ color: 'var(--color-text-secondary)', transform: isOpen ? 'rotate(180deg)' : undefined }}
-                          aria-hidden="true"
-                        />
-                      </button>
-                      {isOpen && (
-                        <div className="flex flex-col gap-2 mt-2 pl-2">
-                          {w.rule && <p className="wk-caption">{w.rule}</p>}
-                          <ol className="flex flex-col gap-2">{w.workouts.map(renderWorkoutRow)}</ol>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          );
-        })}
-      </section>
-
 
       {viewing?.session && (
         <PastWorkoutModal

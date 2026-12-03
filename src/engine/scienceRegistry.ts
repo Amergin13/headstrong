@@ -34,6 +34,8 @@ import {
 import { POLIQUIN_CHIN_UP_TO_BENCH, POLIQUIN_CHIN_UP_TO_BENCH_FEMALE } from './strengthStandards';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS, JOINT_LOAD_POINTS, JOINT_LOAD_THRESHOLDS } from './knowledgeGraph';
 import { COMPOSITION_SMOOTHING_DAYS, WAIST_CHANGE_CM, WEIGHT_STEADY_KG } from '../services/compositionOverview';
+import { PLATEAU_JUDGED_IN } from '../services/coachInterventions';
+import { PLAN_LIFT_STEADY_KG } from '../services/athleteGoals';
 import { DEFAULT_ANCHOR_TRANSFER_RATIO, OWN_HISTORY_WINDOW_MS, UNILATERAL_ANCHOR_TRANSFER_RATIO } from './continuityEngine';
 import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
 import {
@@ -45,6 +47,7 @@ import {
   GOAL_BLOCK_RULES,
   MIN_SHIFTED_BOTTOM_REPS,
   MIN_TRACKED_MAIN_LIFTS,
+  STRENGTH_SHOWS_IN,
   blockRir,
   blockSetCount,
 } from './periodization';
@@ -534,6 +537,24 @@ export const SCIENCE_RULES: ScienceRule[] = [
       'Zourdos et al. (2016): reps-in-reserve ratings are less accurate in novices and close to failure, so calibration aims for about 3 in reserve',
       'Helms et al. (2018): load set from reps in reserve matches or beats percentage-based loading',
       'Treise choice: last logged set as the calibrated anchor',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: unreviewed,
+  },
+  {
+    id: 'plan-goal-verdict',
+    area: 'Periodisation',
+    rule: 'The Program page judges the plan on the chosen goal\'s own signs (strength, weight pace, size). A strength sign that is not showing yet is not held against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to hold flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began are holding steady. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.',
+    values: {
+      'Strength expected from': STRENGTH_SHOWS_IN,
+      'Plateaus judged in': PLATEAU_JUDGED_IN.join(', '),
+      'Main lift steady band (kg)': PLAN_LIFT_STEADY_KG,
+    },
+    code: ['src/services/athleteGoals.ts#buildPlanGoalStory', 'src/engine/muscleBuildingProgram.ts#buildPlanRoadmap', 'src/services/coachInterventions.ts#detectCoachInterventions'],
+    evidence: 'framework',
+    sources: [
+      'Bell et al. (2023), deloading Delphi consensus: fatigue masks performance during high-volume phases',
+      'Thresholds are Treise estimates',
     ],
     poliquin: { relation: 'not_in_book', note: '' },
     review: unreviewed,

@@ -13,7 +13,7 @@ import { calculateSessionTonnage } from '../engine/wci';
 import { localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight } from '../utils/units';
-import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, describeGoalStanding } from './athleteGoals';
+import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding } from './athleteGoals';
 import { buildStepsCoachingSummary, buildWhoopCoachingSummary, planPosition } from './coachAnswers';
 import { closestStrengthGoal } from './progressOverview';
 import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progressWidgets';
@@ -483,7 +483,12 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       context: (() => {
         const wk = describePlanWeek(p.plan, p.week, p.overview.calibrating);
         const phase = wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
-        return `You're in week ${p.week} of ${p.totalWeeks}${phase} of your ${p.plan.name.toLowerCase()}: ${p.overview.completedCount} of ${p.total} sessions done${
+        // Lead with the answer the Program page leads with: is the plan getting you to your goal.
+        const story = p.plan.followsBlock
+          ? buildPlanGoalStory({ profile, workouts, biometrics, activities: input.activities, bodyweightKg: input.bodyweightEmaKg, plan: p.plan, overview: p.overview })
+          : undefined;
+        const verdict = story && story.verdict !== 'too_early' ? `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ` : '';
+        return `${verdict}You're in week ${p.week} of ${p.totalWeeks}${phase} of your ${p.plan.name.toLowerCase()}: ${p.overview.completedCount} of ${p.total} sessions done${
           p.nextLabel ? `, next is ${formatSentenceCase(p.nextLabel)}` : ''
         }${activeEditCount > 0 ? ` (${activeEditCount} change${activeEditCount === 1 ? '' : 's'} to your plan)` : ''}.`;
       })(),

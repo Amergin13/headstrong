@@ -221,6 +221,7 @@ export const App: React.FC = () => {
   const [onboardingOpen, setOnboardingOpen] = useState(!profile.onboardingCompleted);
   // Bumped by the "Log Weight" home-screen shortcut; the Progress tab opens its weigh-in form.
   const [logWeightRequest, setLogWeightRequest] = useState(0);
+  const [logWaistRequest, setLogWaistRequest] = useState(0);
   const [logActivityOpen, setLogActivityOpen] = useState(false);
   const [activityAppsOpen, setActivityAppsOpen] = useState(false);
   const [competitorImportOpen, setCompetitorImportOpen] = useState(false);
@@ -2016,6 +2017,8 @@ export const App: React.FC = () => {
             onSaveMeasurements={handleSaveMeasurements}
             openLogWeightRequest={logWeightRequest}
             onLogWeightRequestHandled={() => setLogWeightRequest(0)}
+            openLogWaistRequest={logWaistRequest}
+            onLogWaistRequestHandled={() => setLogWaistRequest(0)}
             openDetailRequest={progressDetailRequest}
             onDetailRequestHandled={() => setProgressDetailRequest(null)}
             readinessState={readiness.state}
@@ -2084,6 +2087,14 @@ export const App: React.FC = () => {
               openCoachWithIntervention(prompt, { tab: 'program' })
             }
             onAcceptIntervention={handleAcceptIntervention}
+            onLogWeight={() => {
+              setActiveTab('analytics');
+              setLogWeightRequest((n) => n + 1);
+            }}
+            onLogWaist={() => {
+              setActiveTab('analytics');
+              setLogWaistRequest((n) => n + 1);
+            }}
             onDismissIntervention={handleDismissIntervention}
             onRemoveProgramOverride={handleRemoveProgramOverride}
             onClearProgramOverrides={handleClearProgramOverrides}

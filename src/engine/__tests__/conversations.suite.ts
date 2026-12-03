@@ -167,6 +167,15 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: 'How many chest sets have I done this week?', expect: { reply: /Chest: [\d.]+ of [\d.]+ planned sets in week \d+/, noChange: true } }],
   },
+  // The Program page's question, asked of the coach: the same verdict and the road from here, never a fresh judgement.
+  ...['Is my plan working?', 'Am I on track?'].map(
+    (user, i): Scenario => ({
+      id: `plan-goal-verdict-${i}`,
+      category: 'offline',
+      mode: 'offline',
+      turns: [{ user, expect: { reply: /^(Build Muscle|Lose Fat|Stay Lean): (on track|partly on track|not on track yet|too early to tell)\.[\s\S]*The road from here:/, noChange: true } }],
+    })
+  ),
   // The plan's deload: the coach describes the shared training block in its industry terms, never "no easy week".
   ...['Do I get a deload week?', 'When is my deload?'].map(
     (user, i): Scenario => ({

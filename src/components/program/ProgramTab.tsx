@@ -61,6 +61,10 @@ interface ProgramTabProps {
   onClearProgramOverrides?: (planId: string) => void;
   /** The last accepted phase-timing change, with one-tap undo. */
   phaseChangeUndo?: { label: string; onUndo: () => void };
+  /** Opens weight logging on Progress (a goal sign not measured yet). */
+  onLogWeight?: () => void;
+  /** Opens waist logging on Progress. */
+  onLogWaist?: () => void;
 }
 
 export const ProgramTab: React.FC<ProgramTabProps> = ({
@@ -91,6 +95,8 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onRemoveProgramOverride,
   onClearProgramOverrides,
   phaseChangeUndo,
+  onLogWeight,
+  onLogWaist,
 }) => {
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [showProgramPicker, setShowProgramPicker] = useState(false);
@@ -137,6 +143,8 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onUpdatePastWorkout={onUpdatePastWorkout}
           onDeletePastWorkout={onDeletePastWorkout}
           headerAction={headerMenu}
+          onLogWeight={onLogWeight}
+          onLogWaist={onLogWaist}
         />
       {/* Add a custom exercise (from the header menu). */}
       {showCreateExercise && (

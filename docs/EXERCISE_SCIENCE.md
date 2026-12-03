@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**41 rules.** 10 established, 21 coaching framework, 10 Treise estimates. **0 reviewed** by a qualified person so far.
+**42 rules.** 10 established, 22 coaching framework, 10 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -542,6 +542,22 @@ An athlete with no lifting data spends week 1 of a block-based plan calibrating:
 - **Sources:** Zourdos et al. (2016): reps-in-reserve ratings are less accurate in novices and close to failure, so calibration aims for about 3 in reserve; Helms et al. (2018): load set from reps in reserve matches or beats percentage-based loading; Treise choice: last logged set as the calibrated anchor
 - **Poliquin:** Not covered by the book
 - **Code:** [`isCalibrationWeek`](../src/engine/periodization.ts), [`markCalibration`](../src/services/sessionPreparation.ts), [`calibratedWeightKg`](../src/engine/loadPersonalization.ts), [`mergeImportedWorkouts`](../src/services/competitorCsvImport.ts)
+- **Review:** unreviewed
+
+### plan-goal-verdict
+
+The Program page judges the plan on the chosen goal's own signs (strength, weight pace, size). A strength sign that is not showing yet is not held against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to hold flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began are holding steady. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.
+
+| Value | Now |
+|---|---|
+| Strength expected from | intensification |
+| Plateaus judged in | intensification |
+| Main lift steady band (kg) | 1 |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Bell et al. (2023), deloading Delphi consensus: fatigue masks performance during high-volume phases; Thresholds are Treise estimates
+- **Poliquin:** Not covered by the book
+- **Code:** [`buildPlanGoalStory`](../src/services/athleteGoals.ts), [`buildPlanRoadmap`](../src/engine/muscleBuildingProgram.ts), [`detectCoachInterventions`](../src/services/coachInterventions.ts)
 - **Review:** unreviewed
 
 ### periodisation-responsive

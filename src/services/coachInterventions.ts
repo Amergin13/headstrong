@@ -1,9 +1,9 @@
 import { ActivityLog } from '../engine/activeDays';
-import { BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
+import { BlockPhase, BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
 import { calculateDailyReadiness, currentRecoveryLog } from '../engine/readiness';
 import { bestSessionE1rmKg } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
-import { buildPlanOverview, isActiveSlot, TrainingPlan } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, describePlanWeek, isActiveSlot, planMainLiftIds, TrainingPlan } from '../engine/muscleBuildingProgram';
 import { previewProgramOverrides } from '../engine/programOverrides';
 import { standardsAge } from '../engine/strengthStandards';
 import { isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
@@ -23,6 +23,13 @@ import { MOVEMENT_NAME, buildMovementStandards } from './movementStandards';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 import { pickSafeReplacement } from './swapRecommendations';
 import { canPerformExerciseInLocation } from '../engine/progression';
+
+
+/**
+ * Block weeks where a flat lift counts as a plateau. In calibration and accumulation fatigue builds
+ * as sets climb, so strength is expected to hold flat; the deload is light on purpose.
+ */
+export const PLATEAU_JUDGED_IN: BlockPhase[] = ['intensification'];
 
 export type CoachInterventionKind =
   | 'contraindication_conflict'
@@ -530,12 +537,24 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     });
   }
 
-  // 5. Plateaued exercises scheduled in the active program (3+ flat sessions)
-  const stalledIds = detectStalledExerciseIds(workouts, biometrics, bodyweightEmaKg);
+  // 5. Plateaued exercises scheduled in the active program (3+ flat sessions). On the shared block,
+  // only where a plateau means something (PLATEAU_JUDGED_IN): flat lifts are expected while volume
+  // climbs, during calibration and in the deload. Only accessories rotate (compound lifts are how the
+  // plan measures progress), and no swap lands on, or replaces, another swap's exercise.
+  const plateauOverview = plan.followsBlock
+    ? buildPlanOverview(workouts, plan, activities, profile.planCycleStarts, profile.planStartWorkouts)
+    : undefined;
+  const plateauWeekPhase = plateauOverview
+    ? describePlanWeek(plan, plateauOverview.activeWeek, plateauOverview.calibrating).blockPhase
+    : undefined;
+  const judgePlateaus = !plateauWeekPhase || PLATEAU_JUDGED_IN.includes(plateauWeekPhase);
+  const stalledIds = judgePlateaus ? detectStalledExerciseIds(workouts, biometrics, bodyweightEmaKg) : new Set<string>();
+  const swappedIds = new Set<string>();
   for (const stalledId of stalledIds) {
-    if (!planExerciseIds.has(stalledId)) continue;
+    if (!planExerciseIds.has(stalledId) || swappedIds.has(stalledId)) continue;
     const def = exerciseCatalog.find((d) => d.id === stalledId);
-    if (!def) continue;
+    // Only accessories rotate: compound lifts progress through the block and are never swapped mid-plan.
+    if (!def || !def.isIsolation) continue;
     const freshVariation = pickSafeReplacement({
       current: def,
       exerciseCatalog,
@@ -547,7 +566,9 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       goalPhase: profile.goalPhase,
       avoidExerciseIds: [...avoidIds],
     });
-    if (!freshVariation) continue;
+    if (!freshVariation || swappedIds.has(freshVariation.id) || stalledIds.has(freshVariation.id)) continue;
+    swappedIds.add(def.id);
+    swappedIds.add(freshVariation.id);
     registerIfEffective({
       id: `plateau-${def.id}`,
       kind: 'exercise_plateau',
@@ -678,8 +699,7 @@ export function blockTimingSuggestion(input: {
   const firstLiftOfWeek = (week: number) =>
     plan.templates.find((t) => t.week === week && !isActiveSlot(t))?.workoutNumber ?? 1;
 
-  // Main lifts: the first exercise of each lifting workout in an ordinary week.
-  const mainLiftIds = [...new Set(plan.templates.filter((t) => t.week === 2 && !isActiveSlot(t)).map((t) => t.exercises[0]?.exerciseId).filter(Boolean))] as string[];
+  const mainLiftIds = planMainLiftIds(plan);
   const counted = workouts
     .filter((w) => w.completed && w.planId === plan.id && w.blockPhase !== 'calibration' && w.blockPhase !== 'realisation')
     .sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date));

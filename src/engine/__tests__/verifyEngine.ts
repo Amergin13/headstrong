@@ -12116,6 +12116,106 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       );
     }
 
+    // 2c. The Program page: is the plan getting the athlete to their goal, and the road there.
+    {
+      const { getPlanById, resolveActivePlan } = await import('../trainingPlans');
+      const { buildPlanOverview, buildPlanRoadmap, generatePlanWorkout } = await import('../muscleBuildingProgram');
+      const { buildPlanGoalStory } = await import('../../services/athleteGoals');
+      const { weightPace } = await import('../../services/progressSeries');
+      const { detectCoachInterventions, PLATEAU_JUDGED_IN } = await import('../../services/coachInterventions');
+      const { SEED_EXERCISES } = await import('../../services/seedData');
+      const { runReadAloudQaGate } = await import('../contentStrategy');
+      const { checkSummaryVoiceGuidelines } = await import('../../services/coachPersonalization');
+      const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+      const profileFor = (goalPhase: UserProfile['goalPhase']) =>
+        ({ name: 'T', goalPhase, programType: 'starter_6wk', weightUnit: 'kg', experienceLevel: 'intermediate' } as unknown as UserProfile);
+      // Plan sessions 1..n, every 2 days up to yesterday; each lift at `kg(n, exerciseIndex)` for its top reps.
+      const sessions = (plan: ReturnType<typeof getPlanById>, n: number, kg: (i: number, ex: number) => number): WorkoutSession[] =>
+        Array.from({ length: n }, (_, k) => {
+          const w = generatePlanWorkout(plan, k + 1);
+          const date = day((n - k) * 2);
+          return {
+            ...w,
+            id: `plan-${k + 1}`,
+            date,
+            completed: true,
+            completedAt: `${date}T18:00:00`,
+            exercises: w.exercises.map((ex, e) => ({
+              ...ex,
+              sets: ex.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps || 10, actualWeightKg: kg(k, e), targetWeightKg: kg(k, e) })),
+            })),
+          } as WorkoutSession;
+        });
+      const weighIns = (perWeek: number, days = 35) =>
+        Array.from({ length: days }, (_, i) => ({ ...blank59, bodyweightKg: 80 + (perWeek * (i - days)) / 7, date: day(days - i) })) as BiometricLog[];
+
+      const bulkPlan = resolveActivePlan(profileFor('Lean Bulk'));
+      const bulkWorkouts = sessions(bulkPlan, 9, (i, e) => (e === 0 ? 100 + i * 0.5 : 50)); // week 3, main lift creeping up
+      const bulkOverview = buildPlanOverview(bulkWorkouts, bulkPlan);
+      const bulk = buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: bulkWorkouts, biometrics: weighIns(0.3), bodyweightKg: 80, plan: bulkPlan, overview: bulkOverview });
+      const cutPlan = resolveActivePlan(profileFor('Cut / Recomp'));
+      const cut = buildPlanGoalStory({ profile: profileFor('Cut / Recomp'), workouts: bulkWorkouts, biometrics: weighIns(0.4), bodyweightKg: 80, plan: cutPlan, overview: buildPlanOverview(bulkWorkouts, cutPlan) });
+      const fresh = buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: [], biometrics: [], plan: bulkPlan, overview: buildPlanOverview([], bulkPlan) });
+      const roadBulk = buildPlanRoadmap(bulkPlan, bulkOverview, 'Lean Bulk');
+      const roadCut = buildPlanRoadmap(cutPlan, buildPlanOverview(bulkWorkouts, cutPlan), 'Cut / Recomp');
+      const allLines = [...bulk.lines, ...cut.lines, ...fresh.lines];
+      const verdictChecks: Record<string, boolean> = {
+        week3: bulkOverview.activeWeek === 3,
+        strengthNotHeldAgainst: bulk.signs.find((x) => x.id === 'strength')?.state !== 'not_met',
+        weightMet: bulk.signs.find((x) => x.id === 'weight')?.state === 'met',
+        onTrack: bulk.verdict === 'on_track',
+        paceWords: /the pace that suits building muscle/.test(bulk.lines[0]),
+        week5: /week 5/i.test(bulk.lines[1]),
+        cutWrongWay: /the wrong way for losing fat/.test(cut.lines[0]),
+        cutWeightNotMet: cut.signs.find((x) => x.id === 'weight')?.state === 'not_met',
+        fresh: fresh.verdict === 'too_early' && /first workout sets the starting point/.test(fresh.lines[0]),
+        jobs: roadBulk.map((r) => r.job).join('|') === 'Grow muscle|Turn muscle into strength|Let your strength show',
+        startsIn: roadBulk[0].status === 'current' && roadBulk[1].startsIn === 'Starts in 2 weeks' && roadBulk[2].startsIn === 'Starts in 3 weeks',
+        cutJob: roadCut[0].job === 'Keep your muscle',
+        voice: allLines.every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null && !/\b(RIR|E1RM|Amber Shield)\b/.test(l)),
+      };
+      const verdictFailed = Object.keys(verdictChecks).filter((k) => !verdictChecks[k]);
+      assert(
+        verdictFailed.length === 0,
+        `Program verdict: judged on the goal's own signs, strength not held against the plan before the heavier weeks; wrong-way weight said plainly; each phase leads with its job for the goal (failed: ${verdictFailed.join(', ') || 'none'}; ${allLines.join(' | ')} | ${roadBulk.map((r) => r.job).join(', ')})`
+      );
+
+      // One weight pace: losing fat, faster means losing faster; gaining is the wrong way.
+      const cutFast = weightPace(weighIns(-1), 'Cut / Recomp');
+      const cutSlow = weightPace(weighIns(-0.1), 'Cut / Recomp');
+      const cutUp = weightPace(weighIns(0.4), 'Cut / Recomp');
+      const bulkDown = weightPace(weighIns(-0.4), 'Lean Bulk');
+      const comp = compMod.buildCompositionOverview({ biometrics: weighIns(0.3), goalPhase: 'Lean Bulk', timeline: '3M', formatWeight: (kg) => `${Math.round(kg * 10) / 10} kg` });
+      const pace03 = weightPace(weighIns(0.3), 'Lean Bulk');
+      assert(
+        cutFast?.pace === 'faster' && !cutFast.wrongWay && cutSlow?.pace === 'slower' && cutUp?.wrongWay === true && bulkDown?.wrongWay === true &&
+          comp.summary.fallback.includes(`about ${Math.round(Math.abs(pace03!.perWeekKg) * 10) / 10} kg a week`),
+        `Weight pace has one owner (weightPace): Body's summary says the same figure, and losing fat reads faster/slower the right way round (${comp.summary.fallback.split('\n')[0]})`
+      );
+
+      // Plateau swaps only where a plateau means something, never on a main lift, never crossing each other.
+      const flat = (i: number, e: number) => 60 + e; // every lift flat
+      const accum = sessions(bulkPlan, 9, flat);
+      const intens = sessions(bulkPlan, 16, flat);
+      const detect = (workouts: WorkoutSession[]) =>
+        detectCoachInterventions({ profile: profileFor('Lean Bulk'), workouts, biometrics: [], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'green' as never, trainingPlan: bulkPlan });
+      const accumPlateaus = detect(accum).filter((i) => i.kind === 'exercise_plateau');
+      const intensPlateaus = detect(intens).filter((i) => i.kind === 'exercise_plateau');
+      const compound = (id?: string) => {
+        const def = SEED_EXERCISES.find((d) => d.id === id);
+        return !def || !def.isIsolation;
+      };
+      const targets = intensPlateaus.map((i) => i.proposedChanges[0].targetExerciseId);
+      const replacements = intensPlateaus.map((i) => i.proposedChanges[0].replacementExerciseId);
+      assert(
+        PLATEAU_JUDGED_IN.join() === 'intensification' && buildPlanOverview(intens, bulkPlan).activeWeek === 5 &&
+          accumPlateaus.length === 0 &&
+          targets.every((id) => !compound(id)) &&
+          !replacements.some((id) => targets.includes(id)) && new Set(replacements).size === replacements.length,
+        `Plateau swaps: none while volume climbs (week 3: ${accumPlateaus.length}); from the heavier week, only accessories rotate and no swap lands on another's exercise (${intensPlateaus.map((i) => i.title).join('; ') || 'none'})`
+      );
+    }
+
     // 3. AI insight grounding & unit checks
     const validDraft = `Lean mass climbed +2.4 kg to 66.4 kg while body fat dropped 2 points (18%). Training continues driving clean recomposition toward Build Muscle.`;
     const hallucinatedNumber = `Lean mass climbed +9.9 kg while body fat fell 2 points (18%). Keeping intensity high sustains progress.`;

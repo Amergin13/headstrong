@@ -21,7 +21,7 @@ import { calculateEmaSeries } from '../engine/ema';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
 import { markPromptRejected, mismatchedWeightUnit, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { promptOnDeviceModel } from './onDeviceModel';
-import { ChartTimeline, GOAL_RATE, timelineCutoffDate, timelineWindowLabel } from './progressSeries';
+import { ChartTimeline, timelineCutoffDate, timelineWindowLabel, weightPace } from './progressSeries';
 import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
@@ -373,33 +373,27 @@ export function buildCompositionOverview(input: {
   let fallback: string;
   let sparse = false;
 
-  // Weekly pace of the 7-day average across the window, against the goal's range.
-  const weeks = weightLine.length >= 2 ? daysBetweenLocalDates(weightLine[0].date, weightLine[weightLine.length - 1].date) / 7 : 0;
-  const perWeekKg = weeks >= 1 && weight.delta !== undefined ? weight.delta / weeks : undefined;
-  const rate = GOAL_RATE[goalPhase] ?? GOAL_RATE.Maingain;
-  const perWeekPct = perWeekKg !== undefined && weight.latest ? (perWeekKg / weight.latest) * 100 : undefined;
-  const pace: 'on' | 'faster' | 'slower' | undefined =
-    perWeekPct === undefined
-      ? undefined
-      : perWeekPct >= rate.min && perWeekPct <= rate.max
-      ? 'on'
-      : (rate.min >= 0 ? perWeekPct > rate.max : perWeekPct < rate.min)
-      ? 'faster'
-      : 'slower';
+  // Weekly pace: the one current pace (weightPace, last 2–4 weeks of the 7-day average), the same
+  // figure the goal check and the Program page use.
+  const currentPace = weightPace(biometrics, goalPhase);
+  const perWeekKg = currentPace?.perWeekKg;
+  const pace = currentPace?.pace;
   const weightDir = rows.find((r) => r.id === 'weight')?.direction ?? 'steady';
   const weightMove =
-    weightDir === 'steady' || perWeekKg === undefined
+    weightDir === 'steady' || perWeekKg === undefined || currentPace?.direction === 'steady' || (currentPace?.direction === 'gaining') !== (weightDir === 'up')
       ? weightDir === 'up'
         ? 'Your weight is up'
         : weightDir === 'down'
         ? 'Your weight is down'
         : 'Your weight is holding steady'
-      : `You're ${weightDir === 'up' ? 'gaining' : 'losing'} about ${formatPreciseWeight(Math.abs(perWeekKg))} a week`;
+      : `You're ${currentPace?.direction === 'losing' ? 'losing' : 'gaining'} about ${formatPreciseWeight(Math.abs(perWeekKg))} a week`;
   const paceText =
     pace === 'on'
       ? `, on pace for ${goalLabel}`
       : pace === 'faster'
       ? `, faster than ${goalLabel} aims for`
+      : currentPace?.wrongWay
+      ? `, the wrong way for ${goalLabel}`
       : pace === 'slower' && !(goalPhase === 'Maingain' && weightDir === 'steady')
       ? `, slower than ${goalLabel} aims for`
       : '';

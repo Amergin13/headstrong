@@ -13,7 +13,7 @@ import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
-import { buildPlanOverview, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanRoadmap, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { findLastCompletedExerciseSession } from '../engine/progression';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
@@ -32,7 +32,7 @@ import {
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { localDateString, parseLocalDate } from '../utils/date';
 import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
-import { activeGoals, buildAthleteGoals, describeGoalStanding, STEPS_GOAL_EXERCISE_ID, stepsOnDate } from './athleteGoals';
+import { activeGoals, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding, STEPS_GOAL_EXERCISE_ID, stepsOnDate } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import { buildWhoopSnapshot } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
@@ -77,6 +77,27 @@ export function answerPlanPosition(profile: UserProfile, workouts: WorkoutSessio
   if (p.nextLabel) parts.push(`Next up is session ${p.nextNumber}: ${p.nextLabel}.`);
   parts.push(p.phase.planSummary);
   return parts.join(' ');
+}
+
+/**
+ * Is the plan getting the athlete to their goal? The Program page's verdict card in words
+ * (buildPlanGoalStory), then the road from here (buildPlanRoadmap).
+ */
+export function answerPlanGoal(
+  profile: UserProfile,
+  workouts: WorkoutSession[],
+  biometrics: BiometricLog[],
+  activities: ActivityLog[] = [],
+  bodyweightKg?: number
+): string {
+  const p = planPosition(profile, workouts, activities);
+  const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: p.plan, overview: p.overview });
+  const ahead = buildPlanRoadmap(p.plan, p.overview, profile.goalPhase)
+    .filter((s) => s.status !== 'done')
+    .map((s) => `${s.span}: ${s.job.toLowerCase()} (${s.name.toLowerCase()})${s.status === 'current' ? ', where you are now' : ''}.`);
+  return `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ${story.lines[0]} ${story.lines[1]}${
+    ahead.length ? `\n\nThe road from here:\n${ahead.map((a) => `• ${a}`).join('\n')}` : ''
+  }`;
 }
 
 export function answerStreak(workouts: WorkoutSession[], activities: ActivityLog[] = [], now = Date.now()): string {
