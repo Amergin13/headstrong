@@ -268,8 +268,8 @@ function cadenceText(points: ProgressPoint[]): string {
   return `about every ${Math.round(gap / 30)} ${Math.round(gap / 30) === 1 ? 'month' : 'months'}`;
 }
 
-/** "7 sessions since Oct 23, about once a week." then the best so far: the voice every exercise
- * trend speaks in. The change itself is the badge's, so it is not said again here. */
+/** "7 sessions, about once a week." then the best so far: the voice every exercise
+ * trend speaks in. The change and its start date are the badge's, so they are not said again here. */
 function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): string {
   const metricTitle = chart.exercise?.metricTitle ?? 'Estimated max';
   const last = points[points.length - 1];
@@ -278,7 +278,7 @@ function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): s
   const line1 =
     points.length === 1
       ? `One session in this period, on ${shortDate(last.date)}.`
-      : `${sessions} since ${shortDate(first.date)}, ${cadenceText(points)}.`;
+      : `${sessions}, ${cadenceText(points)}.`;
   const best = chart.points.reduce((b, p) => (p.value > b.value ? p : b), chart.points[0] ?? last);
   const sameYear = best.date.slice(0, 4) === localDateString().slice(0, 4);
   const bestWhat = metricTitle === 'Best set reps' ? 'Your best set is' : `Your best ${metricTitle.toLowerCase()} is`;
@@ -454,8 +454,8 @@ export function filterChartByTimeline(
     const last = points[points.length - 1];
     summary =
       Math.abs(last.value - first.value) < 1e-9
-        ? `Unchanged across ${points.length} entries since ${shortDate(first.date)}.`
-        : `${points.length} entries since ${shortDate(first.date)}, ${cadenceText(points)}.`;
+        ? `Unchanged across ${points.length} entries.`
+        : `${points.length} entries, ${cadenceText(points)}.`;
   }
 
   return {
