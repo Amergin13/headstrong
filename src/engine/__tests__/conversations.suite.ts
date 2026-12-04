@@ -42,6 +42,8 @@ export interface ScenarioTurn {
     tool?: { name: string; status: 'success' | 'awaiting_confirmation' };
     /** The reply must match. */
     reply?: RegExp;
+    /** The reply must not match (e.g. counts the athlete has no use for). */
+    replyNot?: RegExp;
     /** The model's text must not be shown. */
     modelTextHidden?: true;
     /** The athlete's readings after this turn must pass this check. */
@@ -301,8 +303,18 @@ export const SCENARIOS: Scenario[] = [
     category: 'follow_up',
     mode: 'cloud',
     turns: [
-      { user: 'I only have 30 minutes today', expect: { noChange: true, reply: /trim 1 working set per exercise/ } },
-      { user: 'Yes, trim it', expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, toolsSent: false } },
+      { user: 'I only have 30 minutes today', expect: { noChange: true, reply: /shorten today’s session so your main lifts keep most of their work/ } },
+      // The trim reply explains the choice through the goal and never counts the sets it cut.
+      {
+        user: 'Yes, trim it',
+        expect: {
+          tool: { name: 'adjust_workout_volume', status: 'success' },
+          toolsSent: false,
+          reply: /is shorter now\. Your main lifts? keeps? most of their work.*still goes to (build|keep|get)/,
+          replyNot: /\d+ (working )?sets|from \d+ to \d+/,
+          card: (d) => d?.label === 'Workout shortened' && !/\d/.test(`${d.previous_state?.display} ${d.new_state?.display}`),
+        },
+      },
       // Nothing is on offer any more: a stray "yes" reaches the model without tools, so it can't trim again.
       { user: 'Yes', expect: { noChange: true, toolsSent: false } },
     ],
@@ -767,6 +779,7 @@ export async function runScenario(
         if (ran !== e.tool.name || status !== e.tool.status) failures.push(`${at}: expected ${e.tool.name} ${e.tool.status}, got ${ran ?? 'none'} ${status ?? ''}`);
       }
       if (e.reply && !e.reply.test(text)) failures.push(`${at}: reply did not match ${e.reply} (${text.slice(0, 80)})`);
+      if (e.replyNot && e.replyNot.test(text)) failures.push(`${at}: reply should not match ${e.replyNot} (${text.slice(0, 80)})`);
       // Every reply the app writes itself meets the conversational standard (the model's own text is
       // checked by its gates).
       const source = result.message.answerSource ?? 'fixed';

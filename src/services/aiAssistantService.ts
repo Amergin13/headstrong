@@ -2094,7 +2094,7 @@ async function processAssistantMessageCore(
     applyToolOutcome(
       await executeCoachToolCall(
         'adjust_workout_volume',
-        { workout_id: activeWorkout.id, modifier_type: 'reduce_sets', set_delta: 1, details: 'Trimmed 1 working set per exercise, as offered' },
+        { workout_id: activeWorkout.id, modifier_type: 'short_on_time', details: 'Shortened with the main lifts first, as offered' },
         toolCtx
       )
     );

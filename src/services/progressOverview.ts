@@ -22,7 +22,7 @@ import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNum
 import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
 import { LIFT_SHORT_NAME, type MovementLevel } from './movementStandards';
-import { localDateString } from '../utils/date';
+import { formatShortDate, localDateString } from '../utils/date';
 import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet, isStrengthSet } from '../engine/sets';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -372,15 +372,17 @@ export function buildSingleGoalSummary(
     } else if (m.thisWeek >= m.perWeek) {
       fallback = `All ${m.perWeek} sessions finished this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra session is a bonus; leave time to recover.`;
     } else {
-      const weeksNote =
+      // What is left this week, then the run it extends, in plain sentences (no "(0 of 5 weeks hit)").
+      const next = m.streakWeeks + 1;
+      const run =
         m.streakWeeks > 0
-          ? `${m.streakWeeks} ${m.streakWeeks === 1 ? 'week' : 'weeks'} in a row`
-          : `${m.weeksHit} of ${m.weeksTracked} weeks hit`;
-      fallback = `${left} ${left === 1 ? 'session' : 'sessions'} left before Sunday for your ${m.perWeek}-session target (${weeksNote}). ${
-        m.streakWeeks >= HABIT_WEEKS
-          ? 'Keep spreading them through the week.'
-          : `Hitting ${HABIT_WEEKS} weeks in a row builds the training habit.`
-      }`;
+          ? next >= HABIT_WEEKS
+            ? `Doing that makes ${next} weeks in a row, the run that builds the habit.`
+            : `Doing that makes ${next} weeks in a row; ${HABIT_WEEKS} in a row builds the habit.`
+          : m.weeksHit > 0
+          ? `You reached it in ${m.weeksHit} of the last ${m.weeksTracked} weeks; ${HABIT_WEEKS} in a row builds the habit.`
+          : `Reaching it ${HABIT_WEEKS} weeks in a row builds the training habit.`;
+      fallback = `You need ${left} more ${left === 1 ? 'session' : 'sessions'} by Sunday to reach ${m.perWeek} this week. ${run}`;
     }
     return {
       goalId: goal.id,
@@ -506,20 +508,15 @@ export function buildSingleGoalSummary(
   if (sparse) {
     fallback = `${goal.title} looks at three signs: stronger lifts, weight pace and body size. Repeat a lift and weigh in to start.`;
   } else {
-    const metList = m.signs.filter((s) => s.met === true).map((s) => s.label.toLowerCase());
-    const missedSign = m.signs.find((s) => s.met === false);
+    // Whole sentences for what each measured sign shows (shown first, then not yet), at most two.
     const unmeasured = m.signs.find((s) => s.met === null);
-    const ratio = `(${m.signsMet} of ${m.signsMeasured} measured)`;
-    let lead: string;
-    if (metList.length > 0 && missedSign) {
-      lead = `${capFirst(metList.join(' and '))} ${metList.length === 1 ? 'matches' : 'match'} ${goal.title} ${ratio}; ${missedSign.label.toLowerCase()} is not showing yet.`;
-    } else if (metList.length > 0) {
-      lead = `${capFirst(metList.join(' and '))} ${metList.length === 1 ? 'supports' : 'support'} ${goal.title} across ${m.signsMet} of ${m.signsMeasured} measured signs.`;
-    } else if (missedSign) {
-      lead = `${missedSign.label} is not showing yet for ${goal.title} ${ratio}.`;
-    } else {
-      lead = `${goal.title} tracks ${m.signsMeasured} measured sign so far.`;
-    }
+    const said = [...m.signs.filter((s) => s.met === true), ...m.signs.filter((s) => s.met === false)]
+      .map((s) => s.statement)
+      .filter((t): t is string => Boolean(t))
+      .slice(0, 2);
+    const lead = said.length
+      ? said.map((t) => `${t}.`).join(' ')
+      : `${goal.title} tracks ${m.signsMeasured} measured sign so far.`;
     const step = m.nextStep
       ? m.nextStep
       : unmeasured
@@ -692,7 +689,7 @@ export function buildStrengthSummary(input: {
   const logged = levels.filter((l) => l.logged && l.tier);
   for (const l of logged) {
     facts.push(
-      `${LIFT_SHORT_NAME[l.pillar] ?? l.name}: ${l.tier} ${l.subDivision}${l.firstLevel ? `, up from ${l.firstLevel} when you started` : ''}${l.next ? `; next level ${l.next}` : ''}.`
+      `${LIFT_SHORT_NAME[l.pillar] ?? l.name}: ${l.tier} ${l.subDivision}${l.firstLevel ? `, up from ${l.firstLevel} when first logged${l.firstLoggedOn ? ` on ${formatShortDate(l.firstLoggedOn, 'auto')}` : ''}` : ''}${l.next ? `; next level ${l.next}` : ''}.`
     );
   }
   const movedUp = logged.filter((l) => l.firstLevel);
@@ -717,9 +714,13 @@ export function buildStrengthSummary(input: {
     recentPbs.length > 0 ? `${recentPbs.length} new personal best${recentPbs.length === 1 ? '' : 's'} in the last ${STRENGTH_RECENT_PB_DAYS} days` : '';
   const liftWord = (n: number) =>
     n === logged.length ? (n === 1 ? 'Your main lift' : `All ${n} of your main lifts`) : `${n} of your ${logged.length} main lifts`;
+  // A concrete start point, not "since you started": the earliest day those lifts were first logged.
+  const firstDay = movedUp.map((l) => l.firstLoggedOn).filter((d): d is string => Boolean(d)).sort()[0];
+  const them = movedUp.length === 1 ? 'it' : 'them';
+  const sinceFirstLogged = firstDay ? `since you first logged ${them} on ${formatShortDate(firstDay, 'auto')}` : `since you first logged ${them}`;
   const trend =
     movedUp.length > 0
-      ? `${liftWord(movedUp.length)} moved up a level since you started${pbClause ? `, with ${pbClause}` : ''}.`
+      ? `${liftWord(movedUp.length)} moved up a level ${sinceFirstLogged}${pbClause ? `, with ${pbClause}` : ''}.`
       : pbClause
       ? `${pbClause.charAt(0).toUpperCase()}${pbClause.slice(1)}, the latest on ${recentPbs[0].exerciseName}.`
       : logged.length > 0

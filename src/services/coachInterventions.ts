@@ -527,7 +527,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       priority: 'medium',
       surface: 'balance',
       badgeLabel: 'Level gap',
-      title: `Bring up ${MOVEMENT_NAME[gap.weaker].toLowerCase()} in ${plan.name}`,
+      title: `Bring up your ${MOVEMENT_NAME[gap.weaker].toLowerCase()}`,
       rationale: `${gap.message} ${gap.advice}`,
       ctaLabel: `Prioritize ${MOVEMENT_NAME[gap.weaker].split(' ')[0]} in program`,
       coachPrompt: `Adjust my program to bring up my ${MOVEMENT_NAME[gap.weaker].toLowerCase()} strength gap`,

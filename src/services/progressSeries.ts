@@ -286,27 +286,158 @@ function cadenceText(points: ProgressPoint[]): string {
   return `about every ${Math.round(gap / 30)} ${Math.round(gap / 30) === 1 ? 'month' : 'months'}`;
 }
 
-/** "7 sessions, about once a week." then the best so far: the voice every exercise
- * trend speaks in. The change and its start date are the badge's, so they are not said again here. */
-function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): string {
+/** Learned patterns compare blocks of this many days (about a month of training). */
+export const LIFT_PATTERN_BLOCK_DAYS = 28;
+/** A pattern is only stated when each side of the comparison has at least this many blocks. */
+export const LIFT_PATTERN_MIN_BLOCKS = 2;
+
+interface LiftBlock {
+  perWeek: number;
+  reps?: number;
+  gain: number;
+}
+
+/** How the lift was trained in each complete block, and how far its best moved from the block before. */
+function liftBlocks(chart: ProgressChart, today: string): LiftBlock[] {
+  const pts = chart.points;
+  if (pts.length < 6) return [];
+  const day = 86_400_000;
+  const t0 = parseLocalDate(pts[0].date).getTime();
+  const todayMs = parseLocalDate(today).getTime();
+  const indexOf = (date: string) => Math.floor((parseLocalDate(date).getTime() - t0) / day / LIFT_PATTERN_BLOCK_DAYS);
+  const groups = new Map<number, ProgressPoint[]>();
+  for (const p of pts) {
+    const i = indexOf(p.date);
+    groups.set(i, [...(groups.get(i) ?? []), p]);
+  }
+  const loadBased = (chart.exercise?.metricTitle ?? 'Estimated max') === 'Estimated max';
+  const blocks: LiftBlock[] = [];
+  let prevBest: number | undefined;
+  const last = Math.max(...groups.keys());
+  for (let i = 0; i <= last; i++) {
+    const g = groups.get(i);
+    // A block still under way would undercount its sessions.
+    if (t0 + (i + 1) * LIFT_PATTERN_BLOCK_DAYS * day > todayMs + day) break;
+    if (!g?.length) continue;
+    const best = Math.max(...g.map((p) => p.value));
+    const dates = new Set(g.map((p) => p.date));
+    const reps = (chart.exercise?.bestSets ?? [])
+      .filter((b) => dates.has(b.date) && b.weightKg > 0 && !(b.durationSeconds ?? 0))
+      .map((b) => b.reps)
+      .sort((a, b) => a - b);
+    if (prevBest !== undefined) {
+      blocks.push({
+        perWeek: g.length / (LIFT_PATTERN_BLOCK_DAYS / 7),
+        ...(loadBased && reps.length ? { reps: reps[Math.floor(reps.length / 2)] } : {}),
+        gain: best - prevBest,
+      });
+    }
+    prevBest = best;
+  }
+  return blocks;
+}
+
+const frequencyGroup = (perWeek: number) => (perWeek < 1.5 ? 'once a week' : perWeek < 2.5 ? 'twice a week' : 'three or more times a week');
+const repGroup = (reps: number) => (reps <= 6 ? '6 or fewer reps' : reps <= 12 ? '7 to 12 reps' : 'more than 12 reps');
+
+export interface LiftPattern {
+  kind: 'frequency' | 'reps';
+  best: { label: string; gain: number };
+  other: { label: string; gain: number };
+  /** How the lift has been trained in the latest complete block. */
+  current?: string;
+}
+
+/**
+ * What the athlete's own history says moved this lift most: how often it was trained, or the reps of
+ * its best sets, in the blocks where its best rose fastest. Stated only when both sides of the
+ * comparison have enough blocks and the gap is real; otherwise undefined (never a guess).
+ */
+export function learnedLiftPattern(chart: ProgressChart, today: string = localDateString()): LiftPattern | undefined {
+  const blocks = liftBlocks(chart, today);
+  if (blocks.length < LIFT_PATTERN_MIN_BLOCKS * 2) return undefined;
+  const latest = chart.points[chart.points.length - 1]?.value ?? 0;
+  const minGap = Math.max(latest * 0.005, 0.25);
+  const compare = (kind: LiftPattern['kind'], groupOf: (b: LiftBlock) => string | undefined): (LiftPattern & { gap: number }) | undefined => {
+    const byGroup = new Map<string, number[]>();
+    for (const b of blocks) {
+      const g = groupOf(b);
+      if (g) byGroup.set(g, [...(byGroup.get(g) ?? []), b.gain]);
+    }
+    const groups = [...byGroup.entries()]
+      .filter(([, gains]) => gains.length >= LIFT_PATTERN_MIN_BLOCKS)
+      .map(([label, gains]) => ({ label, gain: gains.reduce((a, b) => a + b, 0) / gains.length }))
+      .sort((a, b) => b.gain - a.gain);
+    if (groups.length < 2) return undefined;
+    const best = groups[0];
+    const other = groups[groups.length - 1];
+    const gap = best.gain - other.gain;
+    if (best.gain < minGap || gap < minGap) return undefined;
+    const lastBlock = blocks[blocks.length - 1];
+    return { kind, best, other, current: groupOf(lastBlock), gap };
+  };
+  const options = [compare('frequency', (b) => frequencyGroup(b.perWeek)), compare('reps', (b) => (b.reps ? repGroup(b.reps) : undefined))]
+    .filter((o): o is LiftPattern & { gap: number } => Boolean(o))
+    .sort((a, b) => b.gap - a.gap);
+  if (!options.length) return undefined;
+  const { gap: _gap, ...pattern } = options[0];
+  void _gap;
+  return pattern;
+}
+
+/**
+ * The exercise trend in the athlete's terms: first what their own history says moves this lift most
+ * (learnedLiftPattern), then how they are training it now against that, or the best so far. Without
+ * enough history for a pattern, the pace of change and the best so far. The change and its start
+ * date are the badge's, so they are not said again here.
+ */
+export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): string {
   const metricTitle = chart.exercise?.metricTitle ?? 'Estimated max';
+  const what = metricTitle === 'Best set reps' ? 'Your best set' : `Your ${metricTitle.toLowerCase()}`;
   const last = points[points.length - 1];
-  const first = points[0];
-  const sessions = `${points.length} ${points.length === 1 ? 'session' : 'sessions'}`;
-  const line1 =
-    points.length === 1
-      ? `One session in this period, on ${shortDate(last.date)}.`
-      : `${sessions}, ${cadenceText(points)}.`;
   const best = chart.points.reduce((b, p) => (p.value > b.value ? p : b), chart.points[0] ?? last);
   const sameYear = best.date.slice(0, 4) === localDateString().slice(0, 4);
-  const bestWhat = metricTitle === 'Best set reps' ? 'Your best set is' : `Your best ${metricTitle.toLowerCase()} is`;
-  const line2 =
+  const bestLine =
     best.value > last.value + 0.05
-      ? `${bestWhat} ${chart.format(best.value)}, from ${formatShortDate(best.date, !sameYear)}.`
+      ? `${metricTitle === 'Best set reps' ? 'Your best set is' : `Your best ${metricTitle.toLowerCase()} is`} ${chart.format(best.value)}, from ${formatShortDate(best.date, !sameYear)}.`
       : points.length >= 2 || chart.points.length >= 2
-      ? 'That is the highest it has been.'
+      ? 'This is your best yet.'
       : '';
-  return line2 ? `${line1}\n${line2}` : line1;
+
+  const pattern = learnedLiftPattern(chart);
+  if (pattern && points.length >= 2) {
+    const how = pattern.kind === 'frequency' ? `you trained it ${pattern.best.label}` : `your best sets were ${pattern.best.label}`;
+    const otherHow = pattern.kind === 'frequency' ? `at ${pattern.other.label}` : `at ${pattern.other.label}`;
+    const against =
+      pattern.other.gain > 0.05
+        ? `against ${chart.format(pattern.other.gain)} ${otherHow}`
+        : `while it held or slipped ${otherHow}`;
+    const line1 = `${what} rose fastest when ${how}: about ${chart.format(pattern.best.gain)} every 4 weeks, ${against}.`;
+    const line2 =
+      pattern.current === pattern.best.label
+        ? `That is how you have trained it lately. ${bestLine}`.trim()
+        : pattern.current
+        ? `${pattern.kind === 'frequency' ? `Lately you have trained it ${pattern.current}.` : `Lately your best sets have been ${pattern.current}.`} ${bestLine}`.trim()
+        : bestLine;
+    return line2 ? `${line1}\n${line2}` : line1;
+  }
+
+  const first = points[0];
+  const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / 86_400_000 : 0;
+  let line1: string;
+  if (points.length === 1) {
+    line1 = `One session in this period, on ${shortDate(last.date)}.`;
+  } else if (spanDays >= LIFT_PATTERN_BLOCK_DAYS) {
+    const per4Weeks = ((last.value - first.value) / spanDays) * LIFT_PATTERN_BLOCK_DAYS;
+    const minMove = Math.max(last.value * 0.005, 0.25);
+    line1 =
+      Math.abs(per4Weeks) < minMove
+        ? `${what} has held near ${chart.format(last.value)} across ${points.length} sessions, ${cadenceText(points)}.`
+        : `${what} has ${per4Weeks > 0 ? 'risen' : 'fallen'} about ${chart.format(Math.abs(per4Weeks))} every 4 weeks across ${points.length} sessions, ${cadenceText(points)}.`;
+  } else {
+    line1 = `${points.length} sessions, ${cadenceText(points)}.`;
+  }
+  return bestLine ? `${line1}\n${bestLine}` : line1;
 }
 
 /** The KPI strip for an exercise in a window: its metric (keys the line), best set and last session. */

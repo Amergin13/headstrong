@@ -651,8 +651,11 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       emptyStrength.sparse &&
       /Log a squat, deadlift/.test(emptyStrength.fallback) &&
       firstLogged >= 0 &&
-      /^(1 of your \d+ main lifts|Your main lift) moved up a level since you started\./.test(movedStrength.fallback) &&
-      movedStrength.facts.some((f) => /up from Novice I when you started/.test(f)) &&
+      // A concrete start point, never the ambiguous "since you started".
+      /^(1 of your \d+ main lifts|Your main lift) moved up a level since you first logged it on Sep 1(, 2026)?\./.test(movedStrength.fallback) &&
+      !/since you started|when you started/.test(movedStrength.fallback + movedStrength.facts.join(' ')) &&
+      checkGoalsSummary(movedStrength.fallback.replace('\n', ' '), movedStrength).problem === undefined &&
+      movedStrength.facts.some((f) => /up from Novice I when first logged on Sep 1/.test(f)) &&
       !/%/.test(strengthSummary.fallback + movedStrength.fallback) &&
       balancedStrength.fallback.endsWith('Your pulling is behind your pressing.') &&
       strengthPromptUsed === STRENGTH_SUMMARY_SYSTEM_PROMPT &&
@@ -822,7 +825,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       label: 'Short on time in workout',
       userMessage: "I'm short on time today",
       place: { tab: 'train' },
-      expectReplyRegex: /trim 1 working set/i,
+      expectReplyRegex: /shorten today’s session so your main lifts keep most of their work/i,
       expectHookRegex: /drop 1 set|25-min express/i,
     },
     {
@@ -1065,7 +1068,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     const waisted = [scaleDay('2026-08-20', 80, 22, 88), scaleDay('2026-11-20', 80, 18, 84)];
     assert(
       homework.length === 0 &&
-        secondLine(waisted, risingLifts) === "With your waist down and your lifts going up, that's the change Build Muscle is after." &&
+        secondLine(waisted, risingLifts) === "With your waist down and your lifts going up, that's the change you want when building muscle." &&
         !/waist|lifts/i.test(secondLine(waisted.map((l) => ({ ...l, waistCm: undefined })))) &&
         checkCompositionInsight('Lean mass is up and body fat is down.\nCheck it against your lifts and waist.', { facts: [] }).problem !== undefined,
       `Composition insight leads with the answer from waist and lifts, claims neither when unlogged, and never asks the athlete to check (found: ${homework.join(' | ') || 'none'})`

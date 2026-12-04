@@ -57,6 +57,8 @@ import {
   CHART_TIMELINES,
   DEFAULT_CHART_TIMELINE,
   filterChartByTimeline,
+  exerciseWindowSummary,
+  learnedLiftPattern,
   ProgressChart,
   rebaseIndexSeries,
   timelineCutoffDate,
@@ -11571,10 +11573,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         Boolean(strengthCard56.visContext) &&
         !/steps|sessions left/i.test(strengthCard56.fallback) &&
         bodyCard56.signStatuses?.length === 3 &&
-        /Build Muscle/i.test(bodyCard56.fallback) &&
+        /building muscle/i.test(bodyCard56.fallback) &&
+        !/\(\d+ of \d+ measured\)|matches Build Muscle/.test(bodyCard56.fallback) &&
         /Barbell Bench Press/i.test(benchCard56.fallback) &&
         /1,500 steps left today/i.test(stepsCard56.fallback),
-      `Per-goal carousel summaries map 1:1 (${cards56.length} slides), stay focused on their own goal, and pass checkGoalsSummary`
+      `Per-goal carousel summaries map 1:1 (${cards56.length} slides), stay focused on their own goal, and pass checkGoalsSummary (${cards56.map((c) => `${c.fallback} [${checkGoalsSummary(c.fallback, c).problem ?? 'ok'}]`).join(' | ')})`
     );
 
     // 2. Unit conversion parity (lb)
@@ -11912,6 +11915,54 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         `The Progress card, History tab and workout card share one estimated max (${progressLatest} / ${historyHeadline.value} / ${latestFromInsight}); a falling line gets a falling badge and the best ever goes in the summary ("${progressCard.summary}")`
       );
     }
+
+    // The History summary states what the athlete's own history says moved the lift most (never a
+    // session count followed by "the highest it has been"), and states nothing it can't show.
+    {
+      const fmtKg = (kg: number) => `${Math.round(kg * 10) / 10} kg`;
+      const day0 = new Date('2026-03-02T12:00:00');
+      const points: { date: string; value: number }[] = [];
+      const bestSets: { date: string; weightKg: number; reps: number }[] = [];
+      let e1rm = 100;
+      // Six 4-week blocks, alternating twice a week (+4 kg a block) and once a week (+0.5 kg a block).
+      for (let block = 0; block < 6; block++) {
+        const twice = block % 2 === 0;
+        const days = twice ? [0, 3, 7, 10, 14, 17, 21, 24] : [0, 7, 14, 21];
+        const gain = twice ? 4 : 0.5;
+        days.forEach((d, i) => {
+          const date = new Date(day0.getTime() + (block * 28 + d) * 86_400_000);
+          const iso = localDateString(date);
+          const value = Math.round((e1rm + (gain * (i + 1)) / days.length) * 10) / 10;
+          points.push({ date: iso, value });
+          bestSets.push({ date: iso, weightKg: value * 0.8, reps: 8 });
+        });
+        e1rm += gain;
+      }
+      const patternChart = {
+        id: 'pattern-bench',
+        title: 'Bench press',
+        points,
+        summary: '',
+        format: fmtKg,
+        higherIsBetter: true as const,
+        exercise: { metricTitle: 'Estimated max', bestSets, formatLoad: fmtKg },
+      };
+      const pattern = learnedLiftPattern(patternChart, '2026-12-01');
+      const patternSummary = exerciseWindowSummary(patternChart, points);
+      // Too little history for a pattern: the pace of change, never a guess.
+      const shortChart = { ...patternChart, points: points.slice(0, 5), exercise: { ...patternChart.exercise, bestSets: bestSets.slice(0, 5) } };
+      const shortSummary = exerciseWindowSummary(shortChart, shortChart.points);
+      assert(
+        pattern?.kind === 'frequency' &&
+          pattern.best.label === 'twice a week' &&
+          pattern.other.label === 'once a week' &&
+          /^Your estimated max rose fastest when you trained it twice a week: about [\d.]+ kg every 4 weeks, against [\d.]+ kg at once a week\./.test(patternSummary) &&
+          !/highest it has been|\d+ sessions, about/.test(patternSummary) &&
+          learnedLiftPattern(shortChart, '2026-12-01') === undefined &&
+          !/rose fastest/.test(shortSummary),
+        `Exercise History summary: the pattern learned from the athlete's own blocks leads, and is only stated with enough history ("${patternSummary.replace(/\n/g, ' / ')}" | "${shortSummary.replace(/\n/g, ' / ')}")`
+      );
+    }
   }
 
   // Suite 59: Optional Composition Progress Widget (Overlaid Weight, Body Fat %, Lean Mass & AI Insight)
@@ -12118,9 +12169,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       ]);
       const lines = [bulkLean, bulkFat, cutGood, steady, first, none, muscles];
       assert(
-        /chest is up 3 cm/.test(bulkLean) && /lean gain Build Muscle/.test(bulkLean) &&
+        /chest is up 3 cm/.test(bulkLean) && /gain is lean muscle/.test(bulkLean) &&
           /part of the gain is fat/.test(bulkFat) &&
-          /waist is down 3 cm/.test(cutGood) && /fat loss Lose Fat/.test(cutGood) &&
+          /waist is down 3 cm/.test(cutGood) && /weight coming off is fat/.test(cutGood) &&
           /within 1 cm/.test(steady) && /right arm is 1\.5 cm bigger than your left/.test(steady) &&
           /starting point: 1 site/.test(first) && /^No measurements yet/.test(none) &&
           /1 of 3 muscles has had its planned sets for week 2; your (?:calves and chest|chest and calves) have the most to go/.test(muscles) &&

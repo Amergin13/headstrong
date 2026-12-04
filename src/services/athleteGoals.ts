@@ -37,7 +37,7 @@ import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStanda
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { BiometricLog, CustomGoal, ExerciseSession, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
-import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatPreciseWeight, formatWeight } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
 import { weightPace } from './progressSeries';
@@ -129,6 +129,8 @@ export interface BodySign {
   detail: string;
   /** The sign in a few words, for a one-line row ("11 of 24 lifts up", "+0.5 kg a week, on pace"). */
   short: string;
+  /** What the sign shows now, as a plain sentence without the full stop (set once it is measured). */
+  statement?: string;
 }
 
 /**
@@ -240,6 +242,21 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const clampPct = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/**
+ * How many of the lifts done twice or more moved the goal's way, as a sentence without the full stop:
+ * "All 5 lifts you have repeated are stronger…", "Only 9 of the 21…", "None of the 4…".
+ */
+function repeatedLiftsStatement(n: number, of: number, enough: boolean, what: 'stronger' | 'held'): string {
+  const verb = (plural: boolean) =>
+    what === 'stronger'
+      ? `${plural ? 'are' : 'is'} stronger than when you first logged ${of === 1 ? 'it' : 'them'}`
+      : `${plural ? 'have' : 'has'} held or got stronger`;
+  const not = what === 'stronger' ? `is not stronger yet than when you first logged it` : 'has slipped';
+  if (of === 1) return `The one lift you have repeated ${n === 1 ? verb(false) : not}`;
+  if (n === 0) return `None of the ${of} lifts you have repeated ${verb(true)} yet`;
+  if (n === of) return `All ${of} lifts you have repeated ${verb(true)}`;
+  return `${enough ? '' : 'Only '}${n} of the ${of} lifts you have repeated ${verb(n !== 1)}`;
+}
 
 /** The weight reps are counted at, in words: "at bodyweight", "with 15 kg added", "at 80 kg". */
 export function repsAt(m: Pick<RepsMeasure, 'atBodyweight' | 'addedToBodyweight' | 'weightKg'>, formatWeight: (kg: number) => string): string {
@@ -564,6 +581,14 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
         : building
         ? `${trend.improved} of ${trend.repeated} lifts up`
         : `${trend.heldOrImproved} of ${trend.repeated} lifts held`,
+    // Counted over every lift done twice or more (not only the main lifts on the Strength card), so it says so.
+    ...(trend.repeated > 0
+      ? {
+          statement: building
+            ? repeatedLiftsStatement(trend.improved, trend.repeated, strongEnough, 'stronger')
+            : repeatedLiftsStatement(trend.heldOrImproved, trend.repeated, strongEnough, 'held'),
+        }
+      : {}),
   };
 
   // 2. Bodyweight at the pace that suits the goal.
@@ -586,6 +611,15 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       : `${pace.direction === 'steady' ? 'Steady' : `${pace.perWeekKg > 0 ? '+' : '−'}${formatPreciseWeight(Math.abs(pace.perWeekKg), input.profile.weightUnit || 'kg')} a week`}, ${
           pace.pace === 'on' ? 'on pace' : pace.wrongWay ? 'the wrong way' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
         }`,
+    ...(pace
+      ? {
+          statement: `Your weight is ${
+            pace.direction === 'steady'
+              ? `holding steady, ${pace.pace === 'on' ? 'which suits' : 'slower than suits'}`
+              : `${pace.direction === 'gaining' ? 'rising' : 'falling'} ${pace.pace === 'on' ? 'at the pace that suits' : pace.wrongWay ? 'the wrong way for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'}`
+          } ${GOAL_AIM[phase]}`,
+        }
+      : {}),
   };
 
   // 3. Tier-1 Size sign: optional waist circumference (and muscle tape sites when logged).
@@ -623,6 +657,25 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       met,
       detail: `By tape since your first reading: ${parts}.`,
       short: `${parts.charAt(0).toUpperCase()}${parts.slice(1)}`,
+      ...(met !== null
+        ? {
+            statement: building
+              ? muscleTape !== null
+                ? met
+                  ? 'Your arm, chest or thigh measurements are up with a steady waist'
+                  : 'Your tape measurements do not show muscle gained yet'
+                : met
+                ? 'Your waist is staying controlled'
+                : 'Your waist is growing'
+              : losing
+              ? met
+                ? 'Your waist is coming down'
+                : 'Your waist is not coming down yet'
+              : met
+              ? 'Your waist is holding steady'
+              : 'Your waist is growing',
+          }
+        : {}),
     };
   } else {
     evidence = 'none';
@@ -644,11 +697,11 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   const signsMet = signs.filter((s) => s.met === true).length;
   const evidenceLabel =
     evidence === 'tape'
-      ? 'Based on your 7-day average weight, main-lift estimated max and tape measurements.'
+      ? 'Based on your 7-day average weight, the estimated max of the lifts you repeat and tape measurements.'
       : evidence === 'weight-and-strength'
-      ? 'Based on your 7-day average weight and main-lift estimated max.'
+      ? 'Based on your 7-day average weight and the estimated max of the lifts you repeat.'
       : evidence === 'strength-only'
-      ? 'Based on your main-lift estimated max so far.'
+      ? 'Based on the estimated max of the lifts you repeat so far.'
       : 'Nothing to go on yet.';
   const nextStep =
     evidence === 'tape'
@@ -995,11 +1048,6 @@ export function planLiftChanges(input: {
 /** A main lift whose estimated max moves less than this since the plan began is holding steady. */
 export const PLAN_LIFT_STEADY_KG = 1;
 
-const GOAL_DOING: Record<GoalPhase, string> = {
-  'Lean Bulk': 'building muscle',
-  'Cut / Recomp': 'losing fat',
-  Maingain: 'staying lean',
-};
 
 /** "Barbell Back Squat" → "Back squat": the lift as people say it. */
 export const liftName = (name: string): string => {
@@ -1056,8 +1104,8 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       const how = pace.pace === 'on' ? 'the pace that suits' : pace.wrongWay ? 'the wrong way for' : `${pace.pace} than suits`;
       parts.push(
         pace.direction === 'steady'
-          ? `Your weight is holding steady, ${how} ${GOAL_DOING[phase]}.`
-          : `Your weight is ${pace.direction === 'gaining' ? 'rising' : 'falling'} about ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week, ${how} ${GOAL_DOING[phase]}.`
+          ? `Your weight is holding steady, ${how} ${GOAL_AIM[phase]}.`
+          : `Your weight is ${pace.direction === 'gaining' ? 'rising' : 'falling'} about ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week, ${how} ${GOAL_AIM[phase]}.`
       );
     }
 
