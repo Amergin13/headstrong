@@ -21,6 +21,7 @@ import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RE
 import { resolveActivePlan } from '../engine/trainingPlans';
 import {
   BiometricLog,
+  GoalPhase,
   CoachVisual,
   ExerciseDefinition,
   ExerciseSession,
@@ -32,8 +33,19 @@ import {
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
-import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
-import { activeGoals, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding, planLiftChanges, STEPS_GOAL_EXERCISE_ID, stepsOnDate } from './athleteGoals';
+import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
+import {
+  activeGoals,
+  buildAthleteGoals,
+  buildPlanGoalStory,
+  describeGoalExpectation,
+  describeGoalStanding,
+  effectiveExperience,
+  goalExpectations,
+  planLiftChanges,
+  STEPS_GOAL_EXERCISE_ID,
+  stepsOnDate,
+} from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
@@ -96,9 +108,89 @@ export function answerPlanGoal(
   const ahead = buildPlanRoadmap(p.plan, p.overview, profile.goalPhase)
     .filter((s) => s.status !== 'done')
     .map((s) => `${s.span}: ${s.job.toLowerCase()} (${s.name.toLowerCase()})${s.status === 'current' ? ', where you are now' : ''}.`);
-  return `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ${story.lines[0]} ${story.lines[1]}${
+  return `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ${story.lines[0]} ${story.lines[1]} ${story.expectation}${
     ahead.length ? `\n\nThe road from here:\n${ahead.map((a) => `• ${a}`).join('\n')}` : ''
   }`;
+}
+
+/** "Can I lose 6 kg in 6 weeks?", "how much muscle can I build?", "is -6% body fat realistic?". */
+export const GOAL_EXPECTATION_RE =
+  /\b(realistic|achievable|doable|possible to (?:lose|gain|drop|build)|can i (?:lose|gain|drop|build|put on)|how (?:much|fast|quickly) (?:weight|fat|body ?fat|muscle|kg|kilos?|lbs?|pounds) (?:can|could|should|will) i|how much (?:stronger|muscle) (?:can|could|should|will) i|what (?:should|can) i expect)\b/i;
+
+/**
+ * What is realistic for the goal, from goalExpectations (the Program and Progress figure), and,
+ * when the athlete names a target ("6 kg in 6 weeks", "6% body fat"), whether that target fits it.
+ */
+export function answerGoalExpectation(
+  question: string,
+  profile: UserProfile,
+  workouts: WorkoutSession[],
+  biometrics: BiometricLog[],
+  bodyweightKg?: number,
+  activities: ActivityLog[] = []
+): string {
+  const unit: WeightUnit = profile.weightUnit || 'kg';
+  const q = question.toLowerCase();
+  const wantsLoss = /\b(lose|losing|drop|cut|shed)\b|-\s*\d/.test(q);
+  const wantsGain = /\b(gain|gaining|build|bulk|put on)\b/.test(q);
+  const phase: GoalPhase = wantsLoss && !wantsGain ? 'Cut / Recomp' : wantsGain && !wantsLoss ? 'Lean Bulk' : profile.goalPhase || 'Lean Bulk';
+  const weeksAsked = Number(q.match(/(\d+)\s*(?:weeks?|wks?)\b/)?.[1]);
+  const monthsAsked = Number(q.match(/(\d+)\s*months?\b/)?.[1]);
+  let weeks = weeksAsked || (monthsAsked ? Math.round((monthsAsked * 52) / 12) : 0);
+  if (!weeks) {
+    const p = planPosition(profile, workouts, activities);
+    weeks = Math.max(1, ...p.plan.templates.map((t) => t.week));
+  }
+  const bw = biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? bodyweightKg : undefined;
+  const latestFat = [...biometrics]
+    .filter((b) => (b.bodyFatPct || 0) > 0)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .pop()?.bodyFatPct;
+  const e = goalExpectations({ phase, weeks, level: effectiveExperience(profile, workouts), bodyweightKg: bw, bodyFatPct: latestFat });
+  const realistic = describeGoalExpectation(e, unit);
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const span = plural(weeks, 'week');
+
+  // A body-fat target: "-6% body fat".
+  const fatAsked = q.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|points?)\s*(?:of\s*)?(?:body ?fat|bf)\b/);
+  if (fatAsked && phase === 'Cut / Recomp') {
+    const points = Number(fatAsked[1]);
+    if (!e.bodyFatPoints || !latestFat) {
+      return `${realistic} How many body-fat points that takes off depends on where you start, so log a smart-scale reading and I can work it out.`;
+    }
+    const most = Math.abs(e.bodyFatPoints.min);
+    const least = Math.abs(e.bodyFatPoints.max);
+    const verdict =
+      points > most * 1.1
+        ? `${points} points of body fat in ${span} is more than is realistic`
+        : points >= least
+        ? `${points} points of body fat in ${span} is at the top of what is realistic`
+        : `${points} points of body fat in ${span} is realistic`;
+    return `${verdict}: from ${r1(latestFat)}%, a steady pace takes off about ${r1(least)}–${r1(most)} points. ${realistic} A smart scale needs 12 weeks to show the change reliably, so your waist is the better guide until then.`;
+  }
+
+  // A weight target: "6 kg", "10 lb".
+  const weightAsked = q.match(/(\d+(?:\.\d+)?)\s*(kg|kgs|kilos?|lbs?|pounds)\b/);
+  if (weightAsked && phase !== 'Maingain') {
+    const askedKg = /lb|pound/.test(weightAsked[2]) ? unitToKg(Number(weightAsked[1]), 'lb') : Number(weightAsked[1]);
+    const said = formatPreciseWeight(askedKg, unit);
+    if (!e.weightKg || !bw) {
+      return `Whether ${said} in ${span} fits depends on what you weigh, so log a weigh-in and I can tell you. ${realistic}`;
+    }
+    const [lo, hi] = [Math.abs(e.weightKg.min), Math.abs(e.weightKg.max)].sort((a, b) => a - b);
+    if (askedKg > hi * 1.1) {
+      const perWeekPct = (askedKg / weeks / bw) * 100;
+      const fastest = Math.max(Math.abs(e.weightPctPerWeek.min), Math.abs(e.weightPctPerWeek.max));
+      const why =
+        phase === 'Cut / Recomp'
+          ? `Losing faster than about ${fastest}% a week tends to cost muscle and strength.`
+          : `Gaining faster than about ${fastest}% a week adds mostly fat, not more muscle.`;
+      return `${said} in ${span} is more than is realistic: it means ${phase === 'Cut / Recomp' ? 'losing' : 'gaining'} about ${r1(perWeekPct)}% of your bodyweight a week. ${why} ${realistic}`;
+    }
+    if (askedKg >= lo * 0.9) return `Yes, ${said} in ${span} is realistic at a steady pace. ${realistic}`;
+    return `Yes, ${said} in ${span} is well within reach; up to ${formatPreciseWeight(hi, unit)} is realistic. ${realistic}`;
+  }
+  return realistic;
 }
 
 export function answerStreak(workouts: WorkoutSession[], activities: ActivityLog[] = [], now = Date.now()): string {

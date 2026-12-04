@@ -500,13 +500,14 @@ export function buildSingleGoalSummary(
     `${goal.title}: ${m.signsMet} of ${m.signsMeasured} measured signs are showing.`,
     ...m.signs.map((s) => `${s.label}: ${s.met === true ? 'showing' : s.met === false ? 'not showing yet' : 'not measured yet'} (${s.detail}).`),
     `How it is measured: ${m.evidenceLabel}`,
+    `What is realistic: ${m.expectation}`,
   ];
   if (m.nextStep) facts.push(`Next step: ${m.nextStep}`);
 
   const sparse = m.signsMeasured === 0;
   let fallback: string;
   if (sparse) {
-    fallback = `${goal.title} looks at three signs: stronger lifts, weight pace and body size. Repeat a lift and weigh in to start.`;
+    fallback = [`${goal.title} looks at three signs: stronger lifts, weight pace and body size.`, m.expectation, 'Repeat a lift and weigh in to start.'].filter(Boolean).join(' ');
   } else {
     // Whole sentences for what each measured sign shows (shown first, then not yet), at most two.
     const unmeasured = m.signs.find((s) => s.met === null);
@@ -517,14 +518,10 @@ export function buildSingleGoalSummary(
     const lead = said.length
       ? said.map((t) => `${t}.`).join(' ')
       : `${goal.title} tracks ${m.signsMeasured} measured sign so far.`;
-    const step = m.nextStep
-      ? m.nextStep
-      : unmeasured
-      ? `Log ${unmeasured.label.toLowerCase()} to track all three signs.`
-      : m.evidence === 'tape'
-      ? m.evidenceLabel
-      : 'Keep repeating your lifts and weighing in each morning.';
-    fallback = `${lead} ${step}`;
+    // What is realistic sets the measure for the signs above; a step only when there is one to take.
+    const step = m.nextStep ? m.nextStep : unmeasured ? `Log ${unmeasured.label.toLowerCase()} to track all three signs.` : '';
+    // The card holds three sentences: what the signs show, what is realistic, then a step if one fits.
+    fallback = [lead, m.expectation, said.length < 2 ? step : ''].filter(Boolean).join(' ');
   }
 
   return {

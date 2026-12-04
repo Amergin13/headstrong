@@ -330,6 +330,32 @@ export const SCENARIOS: Scenario[] = [
       { user: 'Connect my Renpho smart tape', expect: { noChange: true, reply: /already on Log measurements/ } },
     ],
   },
+  // What is realistic: answered from goalExpectations (the Program and Progress figures), never
+  // by the model, and a target beyond the pace is called that, with the realistic range.
+  {
+    id: 'expectations-six-kg-in-six-weeks',
+    category: 'question_no_change',
+    mode: 'cloud',
+    turns: [
+      {
+        user: 'Can I lose 6kg in 6 weeks?',
+        model: { text: 'Absolutely, just eat 1000 calories a day.' },
+        expect: { noChange: true, modelTextHidden: true, reply: /(more than is realistic|is realistic|well within reach)[\s\S]*realistic loss is [\d.]+–[\d.]+ kg/ },
+      },
+    ],
+  },
+  {
+    id: 'expectations-muscle-gain',
+    category: 'question_no_change',
+    mode: 'cloud',
+    turns: [
+      {
+        user: 'How much muscle can I build in 6 weeks?',
+        model: { text: 'About 5 kg of pure muscle.' },
+        expect: { noChange: true, modelTextHidden: true, reply: /realistic gain is [\d.]+–[\d.]+ kg, at most half of it muscle/ },
+      },
+    ],
+  },
   // A question goes to the model without the tool declarations (it can never run one), which is most
   // of the prompt; the model's answer is still shown.
   {

@@ -12254,6 +12254,42 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         `Program verdict: judged on the goal's own signs, strength not held against the plan before the heavier weeks; wrong-way weight said plainly; each phase leads with its job for the goal (failed: ${verdictFailed.join(', ') || 'none'}; ${allLines.join(' | ')} | ${roadBulk.map((r) => r.job).join(', ')})`
       );
 
+      // What is realistic for the goal over the plan's own length, and whether the athlete tracks on it.
+      {
+        const { goalExpectations, describeGoalExpectation, checkGoalExpectation, effectiveExperience } = await import('../../services/athleteGoals');
+        const longPlan = { ...bulkPlan, templates: [...bulkPlan.templates, { ...bulkPlan.templates[0], week: 8 }] };
+        const long = buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: bulkWorkouts, biometrics: weighIns(0.3), bodyweightKg: 80, plan: longPlan, overview: buildPlanOverview(bulkWorkouts, longPlan) });
+        const noScale = describeGoalExpectation(goalExpectations({ phase: 'Lean Bulk', weeks: 6, level: 'intermediate' }), 'kg');
+        const cutE = goalExpectations({ phase: 'Cut / Recomp', weeks: 6, level: 'intermediate', bodyweightKg: 80, bodyFatPct: 20 });
+        const behind = checkGoalExpectation(cutE, { weeksIn: 3, weightChangeKg: 0.1 }, 'kg')[0];
+        const fast = checkGoalExpectation(cutE, { weeksIn: 3, weightChangeKg: -4 }, 'kg')[0];
+        const tooSoon = checkGoalExpectation(cutE, { weeksIn: 1, weightChangeKg: 1 }, 'kg');
+        const liftsEarly = checkGoalExpectation(goalExpectations({ phase: 'Lean Bulk', weeks: 6, level: 'intermediate', bodyweightKg: 80 }), { weeksIn: 2, liftChangePct: -3, strengthJudgedFrom: 5 }, 'kg')[0];
+        const longAgo = [{ ...bulkWorkouts[0], date: day(30 * 7) }];
+        const expChecks: Record<string, boolean> = {
+          bulkRange: /^Over 6 weeks, a realistic gain is 1\.2–2\.4 kg, at most half of it muscle, with your main lifts up about 3–6%\./.test(bulk.expectation),
+          bulkTracked: /weight (?:and lifts are both )?on track|weight is on track/i.test(bulk.expectation),
+          cutWrongWay: /rising, the wrong way for losing fat/.test(cut.expectation) && /realistic loss is 2\.4–4\.8 kg and 1–5 cm off your waist/.test(cut.expectation),
+          importedLength: /^Over 8 weeks, a realistic gain is 1\.6–3\.2 kg/.test(long.expectation),
+          noWeighInNoKg: /0\.25–0\.5% of your bodyweight a week/.test(noScale) && !/kg/.test(noScale),
+          freshNoTracking: /^Over 6 weeks/.test(fresh.expectation) && fresh.expectationChecks.length === 0,
+          behind: behind?.state === 'behind' && /behind the 1\.2–2\.4 kg loss expected by now/.test(behind.clause),
+          fasterRisksMuscle: fast?.state === 'ahead' && /risks muscle/.test(fast.clause),
+          notJudgedInWeekOne: tooSoon.length === 0,
+          liftsNotBehindBeforeHeavierWeeks: liftsEarly?.state === 'too_early' && liftsEarly.clause === '',
+          bodyFatPoints: Boolean(cutE.bodyFatPoints && cutE.bodyFatPoints.min < -4 && cutE.bodyFatPoints.max > -2.5),
+          historyOutgrowsNew:
+            effectiveExperience({ experienceLevel: 'new' } as UserProfile, longAgo) === 'intermediate' && effectiveExperience({ experienceLevel: 'new' } as UserProfile, bulkWorkouts) === 'new',
+          inFacts: bulk.facts.includes(bulk.expectation),
+          voice: [bulk.expectation, cut.expectation, long.expectation, noScale].every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null),
+        };
+        const expFailed = Object.keys(expChecks).filter((k) => !expChecks[k]);
+        assert(
+          expFailed.length === 0,
+          `Goal expectations: realistic ranges over the plan's own length from the goal's pace and training age, then on track / ahead / behind against the change expected by now (failed: ${expFailed.join(', ') || 'none'}; ${bulk.expectation} | ${cut.expectation} | ${long.expectation})`
+        );
+      }
+
       // One weight pace: losing fat, faster means losing faster; gaining is the wrong way.
       const cutFast = weightPace(weighIns(-1), 'Cut / Recomp');
       const cutSlow = weightPace(weighIns(-0.1), 'Cut / Recomp');

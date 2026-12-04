@@ -323,7 +323,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </h2>
           <span className="wk-pill shrink-0">{story.verdictLabel}</span>
         </div>
-        <CoachSummaryText text={story.lines.join('\n')} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        <CoachSummaryText text={`${story.lines[0]}\n${story.lines[1]} ${story.expectation}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
         {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
         {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">

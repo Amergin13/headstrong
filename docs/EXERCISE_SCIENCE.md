@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**42 rules.** 10 established, 22 coaching framework, 10 Treise estimates. **0 reviewed** by a qualified person so far.
+**45 rules.** 11 established, 22 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -206,6 +206,24 @@ Starting weights come from the athlete's own history first, then from strength r
 - **Poliquin:** Not covered by the book
 - **Code:** [`personalizeSessionLoads`](../src/engine/loadPersonalization.ts)
 - **Review:** unreviewed
+
+### goal-expectations-strength
+
+Main lifts' estimated max can be expected to rise each week by training age: new lifters 1–2%, intermediate 0.5–1%, experienced 0.2–0.5%. Losing fat aims to hold the lifts (0 up to the lowest rate). A lifter who said they were new counts as intermediate once their logged or imported history spans 26 weeks. The average change in the plan's main lifts since the plan began is compared with the expected change pro-rated to the weeks done, within 1 percentage point either way; before the plan's heavier phase, lifts below the range are not called behind (fatigue is meant to hide strength while sets climb).
+
+| Value | Now |
+|---|---|
+| new (% a week) | 1 to 2 |
+| intermediate (% a week) | 0.5 to 1 |
+| experienced (% a week) | 0.2 to 0.5 |
+| New lifter until (weeks of history) | 26 |
+| On-track slack (percentage points) | 1 |
+
+- **Evidence:** Treise estimate (needs expert review)
+- **Sources:** Rhea et al. (2003), dose-response meta-analysis: untrained lifters gain strength fastest; Kraemer & Ratamess (2004): the rate of strength gain falls with training age; Weekly rates are Treise estimates
+- **Poliquin:** Not covered by the book
+- **Code:** [`STRENGTH_GAIN_PCT_PER_WEEK`](../src/services/athleteGoals.ts), [`effectiveExperience`](../src/services/athleteGoals.ts)
+- **Review:** unreviewed. Needs review (H1-07): weekly strength rates by training age.
 
 ## Training volume
 
@@ -506,6 +524,40 @@ The composition card compares 7-day averages, not single readings. Weight counts
 - **Poliquin:** Not covered by the book. Poliquin tracked body fat by skinfolds; Treise uses the waist because a tape is what most athletes have.
 - **Code:** [`WEIGHT_STEADY_KG`](../src/services/compositionOverview.ts)
 - **Review:** unreviewed
+
+### goal-weight-pace
+
+Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Lose Fat loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.
+
+| Value | Now |
+|---|---|
+| Lean Bulk (% a week) | 0.25 to 0.5 |
+| Cut / Recomp (% a week) | -1 to -0.5 |
+| Maingain (% a week) | -0.25 to 0.25 |
+
+- **Evidence:** Established research or standard formula
+- **Sources:** Garthe et al. (2011): losing 0.7% of bodyweight a week kept and built lean mass; 1.4% a week did not; Iraki et al. (2019): a lean gain of 0.25–0.5% of bodyweight a week; Helms et al. (2014): 0.5–1% a week when losing fat
+- **Poliquin:** Not covered by the book
+- **Code:** [`GOAL_RATE`](../src/services/progressSeries.ts), [`weightPace`](../src/services/progressSeries.ts)
+- **Review:** unreviewed
+
+### goal-expectations-body
+
+What is realistic for the goal over the plan's own length (any length, so imported plans fit; 6 weeks off a plan) follows from the weekly pace: bodyweight change = pace × weeks × the 7-day average. Losing fat: about 0.5–1 cm off the waist per kg lost, and 75–100% of the loss is fat, which gives body-fat points from a smart-scale reading. Building muscle: at most half of a lean gain is muscle. Progress is judged against the expected change pro-rated to the weeks done, from week 2, with the ±0.5 kg weight band either side for water and food: on track, ahead (faster than expected) or behind.
+
+| Value | Now |
+|---|---|
+| Waist per kg lost (cm) | 0.5 to 1 |
+| Share of loss that is fat | 0.75 to 1 |
+| Most of a lean gain that is muscle | 0.5 |
+| Span off a plan (weeks) | 6 |
+| Weight judged from (weeks in) | 2 |
+
+- **Evidence:** Treise estimate (needs expert review)
+- **Sources:** Garthe et al. (2011); Iraki et al. (2019): the paces the ranges come from; Ross et al. (2020): waist circumference tracks visceral and total fat; Waist per kg and fat share of loss are Treise estimates
+- **Poliquin:** Not covered by the book
+- **Code:** [`goalExpectations`](../src/services/athleteGoals.ts), [`checkGoalExpectation`](../src/services/athleteGoals.ts), [`answerGoalExpectation`](../src/services/coachAnswers.ts)
+- **Review:** unreviewed. Needs review (H1-07): waist per kg lost and fat share of loss.
 
 ## Periodisation
 

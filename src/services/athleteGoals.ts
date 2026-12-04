@@ -35,12 +35,12 @@ import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
-import { BiometricLog, CustomGoal, ExerciseSession, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { formatPreciseWeight, formatWeight } from '../utils/units';
+import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
-import { weightPace } from './progressSeries';
+import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
 import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
@@ -165,6 +165,8 @@ export interface BodyMeasure {
   fatFreeMassChangeKg?: number;
   /** Secondary 12+ week consumer BIA directional overlay with explicit uncertainty band. */
   biaOverlay?: BiaDirectionalOverlay;
+  /** What is realistic for the goal over 6 weeks, as one short sentence (goalExpectations). */
+  expectation: string;
 }
 
 /** Outcome: a target the athlete set themselves (on one exercise or daily steps). */
@@ -729,6 +731,16 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       nextStep,
       fatFreeMassChangeKg: biaOverlay?.isDirectionalReady ? biaOverlay.fatFreeMassChangeKg : undefined,
       biaOverlay,
+      expectation: describeGoalExpectation(
+        goalExpectations({
+          phase,
+          weeks: EXPECTATION_DEFAULT_WEEKS,
+          level: effectiveExperience(input.profile, input.workouts, input.now),
+          bodyweightKg: hasWeighIn ? input.bodyweightKg : undefined,
+        }),
+        input.profile.weightUnit || 'kg',
+        'short'
+      ),
     },
     current: signsMet,
     target: signs.length,
@@ -737,6 +749,242 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
     achieved: signsMeasured === signs.length && signsMet === signs.length,
     fromPlan: true,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// What is realistic for the goal, and whether the athlete is tracking on it
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Weekly gain in a main lift's estimated max an athlete can expect, as % of it, by training age.
+ * Treise estimate from the training literature (new lifters gain fastest); needs expert review.
+ */
+export const STRENGTH_GAIN_PCT_PER_WEEK: Record<ExperienceLevel, { min: number; max: number }> = {
+  new: { min: 1, max: 2 },
+  intermediate: { min: 0.5, max: 1 },
+  experienced: { min: 0.2, max: 0.5 },
+};
+/** Centimetres off the waist for each kilogram lost (a rough field figure; needs expert review). */
+export const WAIST_CM_PER_KG_LOST = { min: 0.5, max: 1 };
+/** Share of the weight lost on a steady fat-loss pace that is fat, when lifting holds muscle. */
+export const FAT_SHARE_OF_LOSS = { min: 0.75, max: 1 };
+/** The most of a lean gain that is muscle; the rest is fat, water and glycogen. */
+export const LEAN_GAIN_MUSCLE_SHARE_MAX = 0.5;
+/** Weeks of logged training after which a lifter who called themselves new is treated as intermediate. */
+export const NEW_LIFTER_WEEKS = 26;
+/** The span expectations are given over when there is no plan to take it from. */
+export const EXPECTATION_DEFAULT_WEEKS = 6;
+/** Weeks into a plan before weight is judged against what was expected (water and food swamp less). */
+export const EXPECTATION_MIN_WEEKS_IN = 2;
+/** Lifts within this many percent of what is expected count as on track: one session's form moves more. */
+export const STRENGTH_EXPECTATION_SLACK_PCT = 1;
+
+type Range = { min: number; max: number };
+
+export interface GoalExpectation {
+  phase: GoalPhase;
+  weeks: number;
+  level: ExperienceLevel;
+  /** Bodyweight change over the span, kg (signed). Needs a weigh-in. */
+  weightKg?: Range;
+  /** Waist change over the span, cm (signed); only when losing fat. */
+  waistCm?: Range;
+  /** Body-fat points over the span (signed); only when losing fat and a scale reading exists. */
+  bodyFatPoints?: Range;
+  /** Weekly bodyweight change, % (signed): the goal's pace. */
+  weightPctPerWeek: Range;
+  /** Change in the main lifts' estimated max over the span, %. */
+  strengthPct: Range;
+}
+
+/**
+ * The athlete's training age: what they told us, moved up from 'new' once their own logged (or
+ * imported) history spans NEW_LIFTER_WEEKS, because an imported year of training isn't a beginner's.
+ */
+export function effectiveExperience(profile: UserProfile, workouts: WorkoutSession[], now: number = Date.now()): ExperienceLevel {
+  const level = profile.experienceLevel ?? 'intermediate';
+  if (level !== 'new') return level;
+  const first = workouts.filter((w) => w.completed).map((w) => w.date).sort()[0];
+  return first && daysBetweenLocalDates(first, localDateString(new Date(now))) >= NEW_LIFTER_WEEKS * 7 ? 'intermediate' : 'new';
+}
+
+/**
+ * What is realistic for the chosen goal over `weeks` (the plan's own length, any length, or 6 off a
+ * plan): bodyweight from the goal's weekly pace (GOAL_RATE), the waist and body fat that follow
+ * from it when losing fat, and main-lift strength by training age (held, not gained, when losing).
+ */
+export function goalExpectations(input: {
+  phase: GoalPhase;
+  weeks: number;
+  level: ExperienceLevel;
+  bodyweightKg?: number;
+  bodyFatPct?: number;
+}): GoalExpectation {
+  const { phase, level } = input;
+  const weeks = Math.max(1, Math.round(input.weeks));
+  const rate = GOAL_RATE[phase] ?? GOAL_RATE.Maingain;
+  const bw = input.bodyweightKg && input.bodyweightKg > 0 ? input.bodyweightKg : undefined;
+  const weightKg = bw ? { min: (rate.min / 100) * bw * weeks, max: (rate.max / 100) * bw * weeks } : undefined;
+  const lift = STRENGTH_GAIN_PCT_PER_WEEK[level];
+  const strengthPct = phase === 'Cut / Recomp' ? { min: 0, max: lift.min * weeks } : { min: lift.min * weeks, max: lift.max * weeks };
+  const out: GoalExpectation = { phase, weeks, level, weightKg, weightPctPerWeek: { min: rate.min, max: rate.max }, strengthPct };
+  if (phase === 'Cut / Recomp' && bw && weightKg) {
+    const least = -weightKg.max;
+    const most = -weightKg.min;
+    out.waistCm = { min: -most * WAIST_CM_PER_KG_LOST.max, max: -least * WAIST_CM_PER_KG_LOST.min };
+    const fatPct = input.bodyFatPct;
+    if (fatPct && fatPct > 0) {
+      const fat = (bw * fatPct) / 100;
+      const pointsAfter = (lostKg: number, fatShare: number) => ((fat - lostKg * fatShare) / (bw - lostKg)) * 100 - fatPct;
+      out.bodyFatPoints = { min: pointsAfter(most, FAT_SHARE_OF_LOSS.max), max: pointsAfter(least, FAT_SHARE_OF_LOSS.min) };
+    }
+  }
+  return out;
+}
+
+/**
+ * Change in the 7-day average weight since `startDate`: from the average on (or just before) that
+ * day, else the first one within a week after, to the latest. Undefined without both ends.
+ */
+export function weightChangeSince(biometrics: BiometricLog[], startDate: string): number | undefined {
+  const ema = calculateEmaSeries(biometrics);
+  if (ema.length < 2) return undefined;
+  const from = [...ema].reverse().find((p) => p.date <= startDate) ?? ema.find((p) => daysBetweenLocalDates(startDate, p.date) <= 7);
+  const to = ema[ema.length - 1];
+  if (!from || from === to) return undefined;
+  return to.ema - from.ema;
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const pctRange = (r: Range) => `${Math.round(r.min)}–${Math.round(r.max)}%`;
+/** "1.2–2.4 kg", smaller figure first, in the athlete's unit. */
+const kgRange = (r: Range, unit: WeightUnit) => {
+  const [a, b] = [Math.abs(r.min), Math.abs(r.max)].sort((x, y) => x - y);
+  return `${r1(kgToUnit(a, unit))}–${formatPreciseWeight(b, unit)}`;
+};
+
+/**
+ * The expectation as one sentence: "Over 6 weeks, a realistic gain is 1.2–2.4 kg, …"; `short` for a
+ * goal card ("Realistic over 6 weeks: 1.2–2.4 kg gained, at most half of it muscle."), empty without a weigh-in.
+ */
+export function describeGoalExpectation(e: GoalExpectation, unit: WeightUnit, form: 'full' | 'short' = 'full'): string {
+  const over = `Over ${plural(e.weeks, 'week')}`;
+  if (form === 'short') {
+    // Goal cards count in kg, never percentages, so the short form needs a weigh-in.
+    if (!e.weightKg) return '';
+    const head = `Realistic over ${plural(e.weeks, 'week')}`;
+    if (e.phase === 'Lean Bulk') return `${head}: ${kgRange(e.weightKg, unit)} gained, at most half of it muscle.`;
+    if (e.phase === 'Cut / Recomp') return `${head}: ${kgRange(e.weightKg, unit)} lost, with your lifts held.`;
+    return `${head}: your weight within ${formatPreciseWeight(Math.abs(e.weightKg.max), unit)}.`;
+  }
+
+  const lifts = `your main lifts up about ${pctRange(e.strengthPct)}`;
+  const pace = (r: Range) => {
+    const [a, b] = [Math.abs(r.min), Math.abs(r.max)].sort((x, y) => x - y);
+    return `${r2(a)}–${r2(b)}% of your bodyweight a week`;
+  };
+  if (e.phase === 'Lean Bulk') {
+    const gain = e.weightKg ? kgRange(e.weightKg, unit) : pace(e.weightPctPerWeek);
+    return `${over}, a realistic gain is ${gain}, at most half of it muscle, with ${lifts}.`;
+  }
+  if (e.phase === 'Cut / Recomp') {
+    const loss = e.weightKg ? kgRange(e.weightKg, unit) : pace(e.weightPctPerWeek);
+    const waist = e.waistCm ? ` and ${Math.round(Math.abs(e.waistCm.max))}–${Math.round(Math.abs(e.waistCm.min))} cm off your waist` : '';
+    return `${over}, a realistic loss is ${loss}${waist}, with your lifts held.`;
+  }
+  const band = e.weightKg ? `within about ${formatPreciseWeight(Math.abs(e.weightKg.max), unit)}` : `within ${r2(e.weightPctPerWeek.max)}% of your bodyweight a week`;
+  return `${over}, expect your weight to stay ${band}, with ${lifts}.`;
+}
+
+export type ExpectationState = 'ahead' | 'on' | 'behind' | 'wrong_way' | 'too_early';
+
+export interface ExpectationCheck {
+  id: 'weight' | 'strength';
+  state: ExpectationState;
+  /** Change so far: kg for weight, % for strength. */
+  actual: number;
+  /** The change expected by now, pro-rated from the span. */
+  expected: Range;
+  /** A clause, lower case, no full stop: "your weight is on track". Empty when too early to say. */
+  clause: string;
+}
+
+/**
+ * Is the athlete tracking on what was expected? The expected change is pro-rated to `weeksIn`;
+ * weight gets the steady band either side for water and food; strength isn't judged behind before
+ * the plan's heavier phase (`strengthJudgedFrom`), when fatigue is meant to hide it.
+ */
+export function checkGoalExpectation(
+  e: GoalExpectation,
+  progress: { weeksIn: number; weightChangeKg?: number; liftChangePct?: number; strengthJudgedFrom?: number },
+  unit: WeightUnit
+): ExpectationCheck[] {
+  const out: ExpectationCheck[] = [];
+  const share = Math.min(1, Math.max(0, progress.weeksIn / e.weeks));
+  if (progress.weightChangeKg !== undefined && e.weightKg && progress.weeksIn >= EXPECTATION_MIN_WEEKS_IN) {
+    const exp = { min: e.weightKg.min * share, max: e.weightKg.max * share };
+    const a = progress.weightChangeKg;
+    const lo = exp.min - WEIGHT_STEADY_KG;
+    const hi = exp.max + WEIGHT_STEADY_KG;
+    const shown = kgRange(exp, unit);
+    let state: ExpectationState;
+    let clause: string;
+    if (a >= lo && a <= hi) {
+      state = 'on';
+      clause = 'your weight is on track';
+    } else if (e.phase === 'Maingain') {
+      state = 'wrong_way';
+      clause = `your weight is drifting ${a > 0 ? 'up' : 'down'}`;
+    } else if (e.phase === 'Lean Bulk') {
+      state = a > hi ? 'ahead' : a < -WEIGHT_STEADY_KG ? 'wrong_way' : 'behind';
+      clause =
+        state === 'ahead'
+          ? 'your weight is rising faster than expected, so some of it is likely fat'
+          : state === 'wrong_way'
+          ? 'your weight is falling, the wrong way for building muscle'
+          : `your weight is behind the ${shown} gain expected by now`;
+    } else {
+      state = a < lo ? 'ahead' : a > WEIGHT_STEADY_KG ? 'wrong_way' : 'behind';
+      clause =
+        state === 'ahead'
+          ? 'your weight is falling faster than expected, which risks muscle'
+          : state === 'wrong_way'
+          ? 'your weight is rising, the wrong way for losing fat'
+          : `your weight is behind the ${shown} loss expected by now`;
+    }
+    out.push({ id: 'weight', state, actual: a, expected: exp, clause });
+  }
+  if (progress.liftChangePct !== undefined && progress.weeksIn >= 1) {
+    const exp = { min: e.strengthPct.min * share, max: e.strengthPct.max * share };
+    const a = progress.liftChangePct;
+    const early = progress.strengthJudgedFrom !== undefined && progress.weeksIn < progress.strengthJudgedFrom - 1;
+    const slack = STRENGTH_EXPECTATION_SLACK_PCT;
+    const state: ExpectationState = a > exp.max + slack ? 'ahead' : a >= exp.min - slack ? 'on' : early ? 'too_early' : 'behind';
+    const clause =
+      state === 'ahead'
+        ? 'your lifts are ahead of what was expected'
+        : state === 'on'
+        ? e.phase === 'Cut / Recomp'
+          ? 'your lifts are holding, as they should'
+          : 'your lifts are on track'
+        : state === 'behind'
+        ? e.phase === 'Cut / Recomp'
+          ? 'your lifts are slipping, which a smaller deficit would ease'
+          : `your lifts are behind the ${pctRange(exp)} expected by now`
+        : '';
+    out.push({ id: 'strength', state, actual: a, expected: exp, clause });
+  }
+  return out;
+}
+
+/** The checks as one sentence: "Your weight is on track and your lifts are ahead of what was expected." */
+export function describeExpectationChecks(checks: ExpectationCheck[]): string {
+  const said = checks.filter((c) => c.clause);
+  if (!said.length) return '';
+  if (said.length > 1 && said.every((c) => c.state === 'on')) return 'Your weight and lifts are both on track.';
+  const text = said.map((c) => c.clause).join(said.some((c) => c.clause.includes(',')) ? '; ' : ' and ');
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1007,6 +1255,9 @@ export interface PlanGoalStory {
   /** Line 1: what has changed since the plan began. Line 2: how the plan gets the athlete there from here. */
   lines: [string, string];
   signs: PlanGoalSign[];
+  /** What is realistic over this plan's length, then whether the athlete is tracking on it. */
+  expectation: string;
+  expectationChecks: ExpectationCheck[];
   /** The same story as plain facts, for the coach. */
   facts: string[];
 }
@@ -1084,6 +1335,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   const parts: string[] = [];
   let liftsMove: 'up' | 'down' | 'mixed' | 'steady' | undefined;
   let pace: ReturnType<typeof weightPace> = null;
+  let liftChangePct: number | undefined;
   if (startDate) {
     // Weight: the one current pace (weightPace), the figure the goal check and Body use.
     pace = weightPace(biometrics, phase);
@@ -1096,7 +1348,9 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       );
     }
 
-    const lifts = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg }).map((l) => ({ name: liftName(l.name), change: l.change }));
+    const changes = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg });
+    if (changes.length) liftChangePct = changes.reduce((sum, l) => sum + (l.toKg / l.fromKg - 1) * 100, 0) / changes.length;
+    const lifts = changes.map((l) => ({ name: liftName(l.name), change: l.change }));
     const allUp = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => b.change - a.change);
     const allDown = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => a.change - b.change);
     liftsMove = allUp.length && allDown.length ? 'mixed' : allUp.length ? 'up' : allDown.length ? 'down' : lifts.length ? 'steady' : undefined;
@@ -1173,6 +1427,31 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     line2 = 'This is the last phase of the plan. The next run starts from the weights you end on.';
   }
 
+  // What is realistic over this plan (its own length, so imported plans of any length fit), and,
+  // once there is something to compare, whether the athlete is tracking on it.
+  const unit = profile.weightUnit || 'kg';
+  const today = localDateString(new Date(input.now ?? Date.now()));
+  const planWeeks = Math.max(1, ...plan.templates.map((t) => t.week));
+  const expected = goalExpectations({
+    phase,
+    weeks: planWeeks,
+    level: effectiveExperience(profile, workouts, input.now),
+    bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? input.bodyweightKg : undefined,
+  });
+  const expectationChecks = startDate
+    ? checkGoalExpectation(
+        expected,
+        {
+          weeksIn: daysBetweenLocalDates(startDate, today) / 7,
+          weightChangeKg: weightChangeSince(biometrics, startDate),
+          liftChangePct,
+          strengthJudgedFrom: strengthWeek,
+        },
+        unit
+      )
+    : [];
+  const expectation = [describeGoalExpectation(expected, unit), describeExpectationChecks(expectationChecks)].filter(Boolean).join(' ');
+
   const goalName = GOAL_DISPLAY_NAME[phase];
   return {
     goalName,
@@ -1180,10 +1459,13 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     verdictLabel: PLAN_GOAL_VERDICT_LABEL[verdict],
     lines: [line1, line2],
     signs,
+    expectation,
+    expectationChecks,
     facts: [
       `${goalName} on this plan: ${PLAN_GOAL_VERDICT_LABEL[verdict].toLowerCase()}.`,
       line1,
       line2,
+      expectation,
       ...signs.map((s) => `${s.label}: ${s.text}${s.state === 'later' ? ` (expected from week ${s.dueWeek})` : ''}.`),
     ],
   };
