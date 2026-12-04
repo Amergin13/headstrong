@@ -8854,7 +8854,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       ['--color-status-info', '--color-bg-surface'],
       ['--color-status-neutral', '--color-bg-surface'],
       ['--color-status-neutral', '--color-bg-surface-control'],
-      ['--color-set-failure-fg', '--color-set-failure-bg'],
     ];
 
     for (const [fg, bg] of textSurfacePairs) {

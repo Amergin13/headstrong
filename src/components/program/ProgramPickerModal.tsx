@@ -114,8 +114,9 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
                     style={
                       isCurrent
                         ? {
-                            background: 'var(--color-status-positive-soft)',
-                            color: 'var(--color-status-positive)',
+                            background: 'var(--color-state-selected-soft)',
+                            color: 'var(--color-text-primary)',
+                            borderColor: 'var(--color-state-selected)',
                           }
                         : undefined
                     }

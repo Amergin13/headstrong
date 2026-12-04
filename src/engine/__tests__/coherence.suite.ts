@@ -1193,6 +1193,12 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   );
   const toolSeries = srcOf('src/components/analytics/MuscleProgressCard.tsx').match(/TOOL_SEGMENTS[\s\S]*?\];/)?.[0] ?? '';
   assert(toolSeries.length > 0 && !/wk-accent|status-positive|accent-primary/.test(toolSeries), 'Breakdown series (barbell, dumbbell, bodyweight, machine) use the slate ramp, never a status hue');
+  const labelColour = colourFiles.filter((f) => /--color-set-(?:warmup|failure)/.test(srcOf(f)));
+  const setRowSrc85 = srcOf('src/components/train/SetRow.tsx');
+  assert(
+    labelColour.length === 0 && !/status-(?:warning|danger)/.test(setRowSrc85),
+    `Set-type badges (W, D, +, F*) are letters in neutral ink: the letter already says what the set is (coloured in: ${labelColour.join(', ') || 'none'})`
+  );
   assert(
     COLOUR_ROLES.length === 8 && new Set(COLOUR_ROLES.map((r) => r.hex)).size === COLOUR_ROLES.length && COLOUR_ROLES.every((r) => r.use && r.never),
     `The colour roles give each hue one job, with what it is for and what it is never for (${COLOUR_ROLES.map((r) => r.role).join(', ')})`

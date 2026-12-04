@@ -987,8 +987,8 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       states: {
         incomplete: 'bg-[var(--color-action-secondary-bg)] border border-[var(--color-border-strong)] text-[var(--color-text-secondary)]',
         completed: 'bg-[var(--color-status-positive)] text-[var(--color-text-on-accent)] shadow-sm',
-        warmup: 'text-[var(--color-set-warmup)] tabular-numbers font-medium',
-        failure: 'bg-[var(--color-set-failure-bg)] text-[var(--color-set-failure-fg)] tabular-numbers font-medium',
+        warmup: 'text-[var(--wk-muted)] tabular-numbers font-medium',
+        failure: 'bg-[var(--color-bg-surface-control)] text-[var(--color-text-primary)] tabular-numbers font-medium',
       },
       touchTarget: '>= 48px Android touch target height (minHeight: 48, minWidth: 48)',
       iconSpec: 'Check SVG always visible in Done button (--color-text-secondary 5.67:1 on pending --color-action-secondary-bg, --color-text-on-accent on completed)',
@@ -999,7 +999,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Once a set is marked complete, Weight, Reps/Duration, RIR, and per-side inputs drop their raised --wk-raised field chrome via .wk-input-readonly (transparent over the card surface, readOnly, non-focusable) so completed rows stay calm and uncompleted sets command active focus; unchecking restores editable raised boxes immediately.',
         'The Done button always renders a visible checkmark icon even before completion (--color-text-secondary on upcoming sets over bordered --color-action-secondary-bg) and enforces a >= 48px Android touch target height.',
         'Uncompleted set rows maintain uniform calm styling with no next-set row highlight borders or mint tints.',
-        'Warmup sets display amber W indicator (--color-set-warmup) and failure sets display crimson soft badge (--color-set-failure-bg / --color-set-failure-fg).',
+        'Set-type badges (W warm-up, D drop, + myo, F* as many reps as you can) are letters in neutral ink: the letter says what the set is, so colour adds nothing, and amber or red would read as a warning or an error.',
       ],
       variants: {
         workingSet: 'Checkmark toggle separating pending smart defaults from completed locks',

@@ -501,7 +501,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     className="wk-caption pt-2 border-t"
                     style={{
                       borderColor: 'var(--color-border-subtle)',
-                      color: 'var(--color-status-warning)',
                     }}
                   >
                     {detail.readinessNote}
