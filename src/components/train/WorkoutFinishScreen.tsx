@@ -233,7 +233,7 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
                 <span>
                   {continuity.primaryMuscle}: {continuity.weeklySetsCompleted} of {continuity.weeklyTargetMin}–{continuity.weeklyTargetMax} hard sets
                 </span>
-                <span style={{ color: 'var(--wk-accent)' }}>{continuity.weeklyTargetPct}%</span>
+                <span style={{ color: 'var(--color-text-primary)' }}>{continuity.weeklyTargetPct}%</span>
               </div>
               <div
                 className="wk-bar"

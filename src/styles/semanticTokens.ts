@@ -67,9 +67,6 @@ export const SEMANTIC_COLOR = {
   coachAccent: 'var(--color-coach-accent)',
   coachSurface: 'var(--color-coach-surface)',
 
-  setWarmup: 'var(--color-set-warmup)',
-  setFailureBg: 'var(--color-set-failure-bg)',
-  setFailureFg: 'var(--color-set-failure-fg)',
 } as const;
 
 /**
@@ -106,14 +103,14 @@ export const COLOUR_ROLES = [
     role: 'The wrong way, or take care',
     token: '--color-status-warning',
     hex: '#F5B94A',
-    use: 'Unfavourable change on a badge, behind target, imbalance, warm-up sets, cautions and confirmations.',
-    never: 'Never a whole line or card fill: the badge carries the verdict.',
+    use: 'Unfavourable change on a badge, behind target, imbalance, a flagged swap, confirmations.',
+    never: 'Never a label that already says what it is (a W warm-up badge, an optional lighter weight) or a whole line, card fill or paragraph.',
   },
   {
     role: 'Stop or error',
     token: '--color-status-danger / --color-action-destructive-bg',
     hex: '#FF8A94',
-    use: 'Invalid input, failed sync, failed sets, safety stops, delete (red text first, then the #B91C2E confirm fill).',
+    use: 'Invalid input, failed sync, safety stops, delete (red text first, then the #B91C2E confirm fill).',
     never: 'Never training data: a falling lift is amber, not red.',
   },
   {

@@ -181,7 +181,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Charts: the badge's polarity comes from the goal for weight and waist (`bodyHigherIsBetter`, from `BODY_GOAL_WANTS`, now owned by `progressSeries.ts`); body fat and lean mass stay neutral because a scale change only counts over 12+ weeks; badges are never red; scrubbing never recolours a line; Travel Bridge bands and breakdown series use the slate ramp.
 - [x] Completion is mint everywhere (habit rings, week segments); destructive actions use one recipe; copper only on the coach's wordmark dot, tab and sparkle.
 - [x] Guidance: `governance.ts` and `knowledgeGraph.ts` colour notes match the roles; suite 85 checks the roles.
-- [ ] `npm run design-system:sync`, `npm run qa` and `qa:screens` for Workout, Program, Progress and the coach.
+- [x] Labels that already say what they are carry no status colour (2026-12-04): the W warm-up and F* badges, the optional lighter-weight pill, the plate calculator's closest-load line and the drill-in's recovery note are neutral; the current program is marked as selected, not progress. The set-type tokens (`--color-set-warmup`, `--color-set-failure-*`) are retired.
+- [x] `npm run design-system:sync`, `npm run qa` and `qa:screens` for Workout, Program, Progress and the coach.
 
 **Done when:** the checks pass, no component uses mint for selection or decoration, and the sweep shows the same fact in the same colour on every screen.
 

@@ -157,7 +157,7 @@ export const SetRow: React.FC<SetRowProps> = ({
       )}
       <span
         className="wk-meta-title text-center tabular-numbers"
-        style={{ color: currentSetType === 'warmup' ? 'var(--color-set-warmup)' : 'var(--wk-muted)' }}
+        style={{ color: 'var(--wk-muted)' }}
         title={label}
       >
         {badge}
@@ -309,7 +309,7 @@ export const SetRow: React.FC<SetRowProps> = ({
           {(set.isFormFailure || set.repDisplay === 'F*') && (
             <span
               className="wk-meta-title absolute rounded pointer-events-none"
-              style={{ top: -4, right: -4, padding: '0 4px', background: 'var(--color-set-failure-bg)', color: 'var(--color-set-failure-fg)' }}
+              style={{ top: -4, right: -4, padding: '0 4px', background: 'var(--color-bg-surface-control)', color: 'var(--color-text-primary)' }}
               title="Do as many reps as you can with good form"
             >
               F*

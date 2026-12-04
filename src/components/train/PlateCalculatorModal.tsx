@@ -191,7 +191,7 @@ export const PlateCalculatorModal: React.FC<PlateCalculatorModalProps> = ({
           )}
 
           {remainderTotal > 0 && (
-            <span className="wk-caption mt-2 text-center tabular-nums" style={{ color: 'var(--color-status-warning)' }}>
+            <span className="wk-caption mt-2 text-center tabular-nums">
               Closest loadable with your plates: {achievedTotal} {unit} (Δ {remainderTotal} {unit}).
             </span>
           )}

@@ -129,9 +129,6 @@
 
   --color-status-neutral: var(--palette-slate-300);
 
-  --color-set-warmup: var(--color-status-warning);
-  --color-set-failure-bg: var(--palette-crimson-900);
-  --color-set-failure-fg: var(--palette-crimson-200);
 
   /* The coach's signature: wordmark dot, coach tab and the sparkle on coach-written notes. Never a border, fill or status (copper sits within ΔE 15 of amber and red). Contrast: 7.84:1 / 5.83:1 / 4.60:1 on canvas/card/raised; never copper text on cream (#F3EEE3, 1.97:1). */
   --color-coach-accent: var(--palette-copper-500);

@@ -1560,10 +1560,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="wk-label">Optional today</span>
                 {activeWorkout.recoveryModulation && (
-                  <span
-                    className="wk-pill"
-                    style={{ background: 'var(--color-status-warning-soft)', color: 'var(--color-status-warning)' }}
-                  >
+                  <span className="wk-pill">
                     About {LOW_RECOVERY_LOAD_PERCENT}% lighter
                   </span>
                 )}
