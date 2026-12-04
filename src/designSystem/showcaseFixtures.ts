@@ -52,56 +52,64 @@ import { buildWorkoutFinish, buildCompletedExerciseSummaries } from '../services
 import { buildAthleteKnowledgeGraph, EXERCISE_SCIENCE_KNOWLEDGE_BASE } from '../engine/knowledgeGraph';
 import { localDateOffset, localDateString } from '../utils/date';
 import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
-import { isWorkingSet } from '../engine/sets';
+import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 const BENCH_ID = 'ex-bench-press';
 
 /**
- * Two years of bench press for the website's history view: one session a week working up from 52.5 kg
- * by adding reps, then weight, joining the sample athlete's recent sessions.
+ * The sample athlete's two years before their current 6-week block (as if imported from another app):
+ * each of the four weekly workouts once a week, every lift working up by adding reps, then weight,
+ * from about 69% to 97% of where the block starts, so the History view, the Strength card's "first
+ * logged" and the lifetime totals all tell one story. Loads round to the lift's own plates.
  */
-function buildBenchHistory(recent: WorkoutSession[], now: Date): WorkoutSession[] {
-  const benched = recent.filter((w) => w.exercises.some((e) => e.exerciseId === BENCH_ID));
-  if (benched.length === 0) return [];
-  const template = benched[0];
-  const exercise = template.exercises.find((e) => e.exerciseId === BENCH_ID)!;
-  const earliest = benched.map((w) => w.date).sort()[0];
-  const dates: string[] = [];
-  for (let daysAgo = 728; localDateOffset(-daysAgo, now) < earliest; daysAgo -= 7) {
-    dates.push(localDateOffset(-daysAgo, now));
-  }
+function buildEarlierHistory(recent: WorkoutSession[], now: Date): WorkoutSession[] {
+  const earliest = recent.map((w) => w.date).sort()[0];
+  if (!earliest) return [];
+  // The first workout of each kind in the block is the template for its earlier weeks.
+  const templates = [...new Map(recent.map((w) => [w.name, w])).values()].slice(0, 4);
+  const firstOf = new Map(templates.map((t) => [t.name, recent.find((w) => w.name === t.name)!]));
   const repsWithinStep = [7, 8, 8, 9, 9, 10, 10, 11];
-  const weightSteps = 11; // 52.5 kg to 77.5 kg
-  const older = dates.map((date, i): WorkoutSession => {
-    const step = Math.min(weightSteps - 1, Math.floor((i / dates.length) * weightSteps));
-    const stepStart = Math.ceil((step * dates.length) / weightSteps);
-    const weightKg = 52.5 + step * 2.5;
-    const reps = repsWithinStep[Math.min(repsWithinStep.length - 1, i - stepStart)];
-    return {
-      ...template,
-      id: `ds-bench-${date}`,
-      date,
-      completedAt: `${date}T18:45:00`,
-      exercises: [
-        {
-          ...exercise,
-          id: `ds-bench-ex-${date}`,
-          sets: [0, 1, 2].map((n) => ({
-            id: `ds-bench-${date}-${n}`,
-            setNumber: n + 1,
-            targetWeightKg: weightKg,
-            actualWeightKg: weightKg,
-            targetReps: reps,
-            actualReps: n === 2 ? reps - 1 : reps,
-            targetRir: 2,
-            actualRir: 2,
-            completed: true,
-          })),
-        },
-      ],
-    };
+  const steps = 11;
+  const out: WorkoutSession[] = [];
+  templates.forEach((template, k) => {
+    const start = firstOf.get(template.name)!;
+    const dates: string[] = [];
+    for (let daysAgo = 734 - k * 2; localDateOffset(-daysAgo, now) < earliest; daysAgo -= 7) dates.push(localDateOffset(-daysAgo, now));
+    dates.forEach((date, i) => {
+      const step = Math.min(steps - 1, Math.floor((i / dates.length) * steps));
+      const stepStart = Math.ceil((step * dates.length) / steps);
+      const share = 0.686 + (step / (steps - 1)) * 0.285;
+      const reps = repsWithinStep[Math.min(repsWithinStep.length - 1, i - stepStart)];
+      out.push({
+        ...start,
+        id: `ds-earlier-${k}-${date}`,
+        date,
+        completedAt: `${date}T18:45:00`,
+        readinessState: 'Normal',
+        exercises: start.exercises.map((ex, e) => {
+          const plate = ex.equipment === 'dumbbell' ? 1 : ex.equipment === 'barbell' ? 2.5 : 1.25;
+          const top = Math.max(0, ...ex.sets.map((st) => setWeightKg(st)));
+          const weightKg = Math.round((top * share) / plate) * plate;
+          return {
+            ...ex,
+            id: `ds-earlier-ex-${k}-${e}-${date}`,
+            sets: ex.sets.map((st, n) => ({
+              ...st,
+              id: `ds-earlier-${k}-${e}-${date}-${n}`,
+              targetWeightKg: weightKg,
+              actualWeightKg: weightKg,
+              targetReps: reps,
+              actualReps: n === ex.sets.length - 1 ? reps - 1 : reps,
+              targetRir: 2,
+              actualRir: 2,
+              completed: true,
+            })),
+          };
+        }),
+      });
+    });
   });
-  return [...older, ...benched];
+  return out.sort((x, y) => x.date.localeCompare(y.date));
 }
 
 export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
@@ -136,12 +144,14 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     strain: Number((10.4 + ((i * 3) % 6) * 0.7).toFixed(1)),
   }));
 
-  const workouts: WorkoutSession[] = generateSeedWorkouts().map((w, idx) => ({
+  const block: WorkoutSession[] = generateSeedWorkouts().map((w, idx) => ({
     ...w,
     whoopStrain: idx % 2 === 0 ? 12.6 : 10.9,
     avgHeartRate: 134,
     maxHeartRate: 168,
   }));
+  // One athlete everywhere: two years of training before the current block, the block itself last.
+  const workouts: WorkoutSession[] = [...buildEarlierHistory(block, now), ...block];
 
   const activeWorkout = createTodaysActiveWorkout();
   const squatExercise: ExerciseSession = {
@@ -174,26 +184,36 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     ],
   };
 
-  /** Fourteen months of weigh-ins with body fat, so every time range on the composition card differs. */
+  /**
+   * Fourteen months of weigh-ins with body fat and a weekly waist, so every time range on the
+   * composition card differs: a slow lean gain for Build Muscle (about half of it lean mass, the
+   * waist holding within 1 cm) that runs into the athlete's own weigh-ins for the current block, so
+   * the Body card, the goal and the plan read the same weight.
+   */
   const compositionDays = 425;
+  const blockWeights = new Map(biometrics.filter((b) => (b.bodyweightKg || 0) > 0).map((b) => [b.date, b.bodyweightKg]));
+  const blockStartKg = biometrics.find((b) => (b.bodyweightKg || 0) > 0)?.bodyweightKg ?? 81.6;
+  const startKg = blockStartKg - 4;
   const compositionBiometrics: BiometricLog[] = Array.from({ length: Math.floor(compositionDays / 2) + 1 }, (_, i) => {
     const daysAgo = compositionDays - 1 - i * 2;
+    const date = localDateOffset(-daysAgo, now);
     const progress = 1 - daysAgo / compositionDays;
-    const wobble = Math.sin(i * 0.9) * 0.35 + Math.sin(i * 0.23) * 0.25;
+    const wobble = Math.sin(i * 0.9) * 0.3 + Math.sin(i * 0.23) * 0.2;
+    // Before the block: from 4 kg lighter, rising slowly to where the block starts.
+    const earlier = blockStartKg - 4 * (1 - Math.min(1, progress / 0.9)) + wobble;
+    const weightKg = blockWeights.get(date) ?? earlier;
+    // Body fat follows the weight: about a third of every kilo gained is fat, so little of the gain is fat and the waist holds.
+    const fatKg = startKg * 0.155 + (weightKg - startKg) * 0.35;
     return {
       ...biometrics[biometrics.length - 1],
-      date: localDateOffset(-daysAgo, now),
-      bodyweightKg: Number((84.8 - 3.4 * progress + 1.1 * Math.sin(progress * 8) + wobble).toFixed(1)),
-      bodyFatPct: Number((21.6 - 5.2 * progress + 0.5 * Math.sin(progress * 13) + wobble * 0.4).toFixed(1)),
-      // A tape measurement about once a week, the waist coming in as the fat comes off, a little faster lately.
-      waistCm:
-        daysAgo % 8 === 0
-          ? Number((91.5 - 8 * progress - 1.8 * Math.max(0, 1 - daysAgo / 60) + wobble * 0.15).toFixed(1))
-          : undefined,
+      date,
+      bodyweightKg: Number(weightKg.toFixed(1)),
+      bodyFatPct: Number(((fatKg / weightKg) * 100).toFixed(1)),
+      waistCm: daysAgo % 8 === 0 ? Number((83.6 + 0.6 * progress + wobble * 0.15).toFixed(1)) : undefined,
     };
   });
 
-  const benchHistory = buildBenchHistory(workouts, now);
+  const benchHistory = workouts.filter((w) => w.exercises.some((e) => e.exerciseId === BENCH_ID));
 
   const latestBio = biometrics[biometrics.length - 1];
   const bodyweightKg = getLatestBodyweightEma(biometrics) || 81.5;

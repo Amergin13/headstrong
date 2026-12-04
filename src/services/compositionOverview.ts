@@ -415,7 +415,7 @@ export function buildCompositionOverview(input: {
     const w = waist?.direction ?? 'steady';
     if (weightDir === 'up') {
       if (w === 'down') return 'Your waist is shrinking as you gain, so this is muscle with fat coming off.';
-      if (w === 'steady') return liftsUp ? 'Your waist is holding and your lifts are going up, so the gain is mostly muscle.' : 'Your waist is holding, so little of the gain is fat.';
+      if (w === 'steady') return liftsUp ? 'Your waist is holding and your lifts are going up, so little of the gain is fat.' : 'Your waist is holding, so little of the gain is fat.';
       return goalPhase === 'Lean Bulk' && pace !== 'faster'
         ? 'Your waist is growing too, so some of the gain is fat, which is normal when building muscle.'
         : 'Your waist is growing too, so some of the gain is fat.';

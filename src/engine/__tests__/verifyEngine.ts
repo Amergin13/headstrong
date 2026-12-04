@@ -12328,6 +12328,36 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         );
       }
 
+      // The website's sample athlete tells one story on every card (embed.html): the same weight, the
+      // same two years of training, a block that progresses as fast as the app calls realistic.
+      {
+        const { buildShowcaseFixtures } = await import('../../designSystem/showcaseFixtures');
+        const { calculateEmaSeries } = await import('../ema');
+        const { bestSessionE1rmKg } = await import('../e1rm');
+        const fx = buildShowcaseFixtures('kg');
+        const exp = fx.knowledgeGraph.goalExpectation.expectation;
+        const bodyNow = calculateEmaSeries(fx.compositionBiometrics).pop()!.ema;
+        const graphNow = calculateEmaSeries(fx.biometrics).pop()!.ema;
+        const body1y = compMod.buildCompositionOverview({ biometrics: fx.compositionBiometrics, goalPhase: fx.profile.goalPhase, timeline: '1Y', formatWeight: (kg) => `${kg} kg`, workouts: fx.workouts, expectation: fx.knowledgeGraph.goalExpectation });
+        const benchE1rm = (w: WorkoutSession) => bestSessionE1rmKg(w.exercises.find((e) => e.exerciseId === 'ex-bench-press')!, fx.bodyweightKg);
+        const blockStart = fx.workouts.length - 25;
+        const block = fx.benchHistory.filter((w) => w.date >= fx.workouts[Math.max(0, blockStart)].date);
+        const blockGainPct = (benchE1rm(block[block.length - 1]) / benchE1rm(block[0]) - 1) * 100;
+        const firstLogged = fx.movementReport.levels.map((l) => l.firstLoggedOn).filter(Boolean).sort()[0];
+        const storyChecks: Record<string, boolean> = {
+          sameWeight: Math.abs(bodyNow - graphNow) < 0.5,
+          weightTheGoalsWay: fx.profile.goalPhase === 'Lean Bulk' && body1y.rows.find((r) => r.id === 'weight')?.direction === 'up',
+          blockRealistic: blockGainPct >= exp.strengthPct.min - 1 && blockGainPct <= exp.strengthPct.max + 1,
+          twoYears: fx.benchHistory[0].date === fx.workouts[0].date && firstLogged === fx.workouts[0].date,
+          noContradiction: !/mostly muscle/.test(body1y.summary.fallback),
+        };
+        const storyFailed = Object.keys(storyChecks).filter((k) => !storyChecks[k]);
+        assert(
+          storyFailed.length === 0,
+          `Website sample athlete: one weight, two years of history on every lift, a realistic block (failed: ${storyFailed.join(', ') || 'none'}; bench block +${Math.round(blockGainPct * 10) / 10}%, body ${bodyNow.toFixed(1)} vs graph ${graphNow.toFixed(1)})`
+        );
+      }
+
       // One weight pace: losing fat, faster means losing faster; gaining is the wrong way.
       const cutFast = weightPace(weighIns(-1), 'Cut / Recomp');
       const cutSlow = weightPace(weighIns(-0.1), 'Cut / Recomp');

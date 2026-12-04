@@ -5057,12 +5057,14 @@ export function generateSeedWorkouts(): WorkoutSession[] {
   // 4 workouts per week over 6 weeks = ~24 completed workouts
   const splitCycle: ('Push' | 'Pull' | 'Legs' | 'Upper')[] = ['Push', 'Pull', 'Legs', 'Upper'];
 
-  let benchWeight = 80;
-  let squatWeight = 100;
-  let rdlWeight = 110;
-  let pullupWeight = 10; // +10kg external load
-  let ohpWeight = 50;
-  let dbInclineWeight = 30; // 30kg per dumbbell (60kg combined)
+  // An intermediate lifter's 6-week block: two load steps per lift, about 3–6% stronger, which is
+  // what the app calls realistic (STRENGTH_GAIN_PCT_PER_WEEK), ending where two years of training left them.
+  let benchWeight = 87.5;
+  let squatWeight = 112.5;
+  let rdlWeight = 122.5;
+  let pullupWeight = 15; // +15kg external load
+  let ohpWeight = 55;
+  let dbInclineWeight = 32; // 32kg per dumbbell (64kg combined)
 
   let workoutCount = 0;
 
@@ -5078,7 +5080,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
       workoutCount++;
 
       // Progressive overload progression over time
-      if (workoutCount % 3 === 0) {
+      if (workoutCount % 10 === 0) {
         benchWeight = Math.min(92.5, benchWeight + 2.5);
         squatWeight = Math.min(117.5, squatWeight + 2.5);
         rdlWeight = Math.min(127.5, rdlWeight + 2.5);
