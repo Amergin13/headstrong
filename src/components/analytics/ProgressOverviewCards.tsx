@@ -22,15 +22,11 @@ import { useUnits } from '../../utils/unitsContext';
 import { isOnDeviceModelReady } from '../../services/onDeviceModel';
 
 /**
- * Semantic ring colour rule:
- * - Achieved goal (every segment 'on'): Positive Mint (`--color-status-positive`)
- * - In-flight or baseline goal: Crisp White (`--color-text-primary`) — never different colours per goal type
+ * Ring colour rule: a segment that is done is progress, so it is mint whether or not the goal is met yet
+ * (the same mint as a done set or a done workout); a segment still to come is the track.
  */
-function goalRingColour(ring: GoalRing): string {
-  if (!ring.empty && ring.segments.length > 0 && ring.segments.every((s) => s === 'on')) {
-    return 'var(--color-status-positive)';
-  }
-  return 'var(--color-text-primary)';
+function goalRingColour(_ring: GoalRing): string {
+  return 'var(--color-status-positive)';
 }
 
 const TRACK = 'var(--color-border-track)';
@@ -82,7 +78,7 @@ const Ring: React.FC<{ ring: GoalRing; colour: string; size?: number }> = ({ rin
             segments={ring.inner}
             radius={threeRing ? 35.5 : 33.5}
             width={threeRing ? 3.8 : 4}
-            colour="var(--color-text-primary)"
+            colour={colour}
             delay={360}
           />
         )}
@@ -178,17 +174,8 @@ const GoalSlideCard: React.FC<{
 
           {cardSummary.loopLabels && cardSummary.loopLabels.length > 0 && (
             <div className="flex flex-wrap items-center justify-center gap-3 mt-2 wk-caption" aria-hidden="true">
-              {cardSummary.loopLabels.map((label, i) => (
-                <span key={label} className="inline-flex items-center gap-1">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{
-                      background:
-                        i === 0 ? colour : i === 1 ? 'var(--color-text-secondary)' : 'var(--color-border-strong)',
-                    }}
-                  />
-                  {label}
-                </span>
+              {cardSummary.loopLabels.map((label) => (
+                <span key={label}>{label}</span>
               ))}
             </div>
           )}
@@ -407,8 +394,6 @@ interface StatFigure {
 
 interface Stat extends StatFigure {
   label: string;
-  /** The figure that keys a chart beside it: drawn in the accent colour. */
-  accent?: boolean;
   /** A change flag that belongs to this figure, shown right under it. */
   flag?: React.ReactNode;
   /** A second figure a tap turns the first over to, with what each side says aloud. */
@@ -472,7 +457,6 @@ export const StatRow: React.FC<{
             <>
               <dd
                 className={`${statValueClass(s.value)} ${valueTop}`}
-                style={s.accent ? { color: 'var(--color-accent-primary)' } : undefined}
               >
                 {statValue(s)}
               </dd>
@@ -518,7 +502,7 @@ export const Sparkline: React.FC<{
   const strokeColor = positiveProgress
     ? 'var(--color-accent-primary)'
     : tone === 'telemetry'
-    ? 'var(--color-data-telemetry)'
+    ? 'var(--color-status-info)'
     : 'var(--color-text-primary)';
   return (
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} style={{ width: 136, height: 48 }} className="shrink-0">

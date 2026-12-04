@@ -267,7 +267,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           ...(parts ? { unit: parts[2] } : {}),
           // A line is kept under every figure, so the three sit level.
           note: stat.note ?? '\u00a0',
-          accent: stat.id === 'estimated_max' && stat.value !== '—',
         };
       })}
     />
@@ -389,7 +388,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   style={{
                     borderColor: isInterventionAccepted
                       ? 'rgb(var(--color-accent-primary-rgb) / 0.5)'
-                      : 'rgb(var(--color-coach-accent-rgb) / 0.35)',
+                      : 'var(--color-border-strong)',
                   }}
                 >
                   <div className="flex items-start gap-2">
@@ -404,9 +403,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     <div className="min-w-0">
                       <div
                         className="wk-subhead"
-                        style={{
-                          color: isInterventionAccepted ? 'var(--wk-accent)' : 'var(--color-coach-accent)',
-                        }}
+                        style={{ color: 'var(--color-text-primary)' }}
                       >
                         {formatSentenceCase(displayIntervention.title)}
                       </div>
@@ -430,7 +427,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       <button
                         type="button"
                         className={secondaryButton}
-                        style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
                         onClick={() => {
                           triggerHaptic('light');
                           onClose();
@@ -534,7 +530,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       <button
                         type="button"
                         className={secondaryButton}
-                        style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
                         onClick={() => {
                           triggerHaptic('light');
                           onClose();
@@ -568,7 +563,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       <button
                         type="button"
                         className={secondaryButton}
-                        style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
                         onClick={() => {
                           triggerHaptic('light');
                           onClose();

@@ -340,7 +340,7 @@ export const Header: React.FC<HeaderProps> = ({
               {profile.email && (
                 <span
                   className="absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-surface-canvas"
-                  style={{ background: 'var(--wk-accent)' }}
+                  style={{ background: 'var(--color-text-primary)' }}
                 />
               )}
             </button>

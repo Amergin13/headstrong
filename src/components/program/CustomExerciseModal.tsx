@@ -203,7 +203,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
                 checked={isRdl}
                 onChange={(e) => setIsRdl(e.target.checked)}
                 className="rounded border-0 w-4 h-4 shrink-0"
-                style={{ background: 'var(--wk-raised)', accentColor: 'var(--wk-accent)' }}
+                style={{ background: 'var(--wk-raised)', accentColor: 'var(--color-state-selected)' }}
               />
               <span className="wk-body">
                 Romanian Deadlift variation (adjusts target weight automatically)
@@ -216,7 +216,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
                 checked={isWeightedCalisthenic || equipment === 'weighted_bodyweight'}
                 onChange={(e) => setIsWeightedCalisthenic(e.target.checked)}
                 className="rounded border-0 w-4 h-4 shrink-0"
-                style={{ background: 'var(--wk-raised)', accentColor: 'var(--wk-accent)' }}
+                style={{ background: 'var(--wk-raised)', accentColor: 'var(--color-state-selected)' }}
               />
               <span className="wk-body">
                 Bodyweight + extra weight (like weighted pull-ups or dips)
@@ -265,11 +265,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
                         onClose();
                       }}
                       className="wk-button min-h-[44px] w-full flex items-center justify-center gap-1"
-                      style={{
-                        background: 'var(--color-status-danger-soft)',
-                        color: 'var(--color-status-danger)',
-                        border: '1px solid var(--color-status-danger)',
-                      }}
+                      style={{ background: 'var(--color-action-destructive-bg)', color: 'var(--color-action-destructive-fg)' }}
                     >
                       <Trash2 className="w-4 h-4 stroke-[2]" aria-hidden="true" />
                       <span>Confirm delete</span>

@@ -3,8 +3,6 @@
  * Mirrors `src/styles/tokens.css` Tier 2 semantic variables.
  */
 
-export type SemanticTone = 'positive' | 'info' | 'warning' | 'danger' | 'neutral';
-
 export const SEMANTIC_COLOR = {
   bgCanvas: 'var(--color-bg-canvas)',
   bgSurface: 'var(--color-bg-surface)',
@@ -34,6 +32,10 @@ export const SEMANTIC_COLOR = {
 
   accentPrimary: 'var(--color-accent-primary)',
 
+  stateSelected: 'var(--color-state-selected)',
+  stateSelectedFg: 'var(--color-state-selected-fg)',
+  stateSelectedSoft: 'var(--color-state-selected-soft)',
+
   actionPrimaryBg: 'var(--color-action-primary-bg)',
   actionPrimaryFg: 'var(--color-action-primary-fg)',
   actionSecondaryBg: 'var(--color-action-secondary-bg)',
@@ -56,8 +58,6 @@ export const SEMANTIC_COLOR = {
   statusDangerFg: 'var(--color-status-danger-fg)',
   statusNeutral: 'var(--color-status-neutral)',
 
-  dataTelemetry: 'var(--color-data-telemetry)',
-
   iconButtonBg: 'var(--color-icon-button-bg)',
   iconButtonBgHover: 'var(--color-icon-button-bg-hover)',
   iconButtonBorder: 'var(--color-icon-button-border)',
@@ -72,13 +72,72 @@ export const SEMANTIC_COLOR = {
   setFailureFg: 'var(--color-set-failure-fg)',
 } as const;
 
-export const SEMANTIC_TONE_COLOR: Record<SemanticTone, string> = {
-  positive: SEMANTIC_COLOR.statusPositive,
-  info: SEMANTIC_COLOR.statusInfo,
-  warning: SEMANTIC_COLOR.statusWarning,
-  danger: SEMANTIC_COLOR.statusDanger,
-  neutral: SEMANTIC_COLOR.statusNeutral,
-};
+/**
+ * The colour roles: each hue does one job, so an athlete reads a screen at a glance.
+ * Status hues always travel with an arrow, icon or word, never colour alone.
+ * Checked on the card surface (#2C3034) with the data-vis validator (OKLab ΔE ×100,
+ * Machado 2009 colour-blind simulation): mint vs amber 10.3 for colour-blind readers, so progress and
+ * the wrong way can sit side by side. Mint vs red is only 3.9 for deuteranopes, and no red that also
+ * passes 4.5:1 on raised surfaces does better, so red never shares a chart or badge with mint.
+ */
+export const COLOUR_ROLES = [
+  {
+    role: 'Act and select',
+    token: '--color-action-primary-bg / --color-state-selected',
+    hex: '#FFFFFF',
+    use: 'Primary action fill (one per view), selected option ring and check, toggles on, the chart scrub point.',
+    never: 'Never mint for selection: mint means progress.',
+  },
+  {
+    role: 'Secondary action',
+    token: '--color-action-secondary-bg',
+    hex: '#4B5156',
+    use: 'Secondary buttons, chips and segmented controls, with white text.',
+    never: 'Never coloured text on a secondary button, except the first tap of a delete (red text).',
+  },
+  {
+    role: 'Progress',
+    token: '--color-status-positive',
+    hex: '#1AE3A0',
+    use: 'Done sets and workouts, goal met, favourable change (▲/▼ with the amount), personal bests, a trend line that agrees with the goal, the completed share of a target.',
+    never: 'Never selection, decoration, a brand flourish or a chart series that carries no verdict.',
+  },
+  {
+    role: 'The wrong way, or take care',
+    token: '--color-status-warning',
+    hex: '#F5B94A',
+    use: 'Unfavourable change on a badge, behind target, imbalance, warm-up sets, cautions and confirmations.',
+    never: 'Never a whole line or card fill: the badge carries the verdict.',
+  },
+  {
+    role: 'Stop or error',
+    token: '--color-status-danger / --color-action-destructive-bg',
+    hex: '#FF8A94',
+    use: 'Invalid input, failed sync, failed sets, safety stops, delete (red text first, then the #B91C2E confirm fill).',
+    never: 'Never training data: a falling lift is amber, not red.',
+  },
+  {
+    role: 'Device reading',
+    token: '--color-status-info',
+    hex: '#5CB8FF',
+    use: 'Wearable and scale lines, steps, sleep, heart rate, a device connecting.',
+    never: 'Never progress or a verdict.',
+  },
+  {
+    role: "The coach's signature",
+    token: '--color-coach-accent',
+    hex: '#F29468',
+    use: "The wordmark dot, the coach tab and the sparkle on anything the coach wrote.",
+    never: 'Never a border, fill or status: copper sits within ΔE 15 of amber and red.',
+  },
+  {
+    role: 'Neutral data',
+    token: '--color-text-primary / --color-status-neutral / --color-border-strong',
+    hex: '#F5F8FB / #BCC3C8 / #4B5156',
+    use: 'Lines off goal or with no verdict, breakdown series (equipment), Example shapes, tracks.',
+    never: 'Never a status hue for a series that is only an identity.',
+  },
+] as const;
 
 /** Resolves a CSS custom property (e.g. '--color-status-positive') for imperative Canvas 2D APIs. */
 export function resolveCssToken(tokenName: string, fallback = 'currentColor'): string {

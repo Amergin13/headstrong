@@ -20,7 +20,8 @@ export interface ProgressPoint {
 }
 
 export type ChartTone = 'biometric' | 'strength' | 'body';
-export type DeltaPolarity = 'positive' | 'warning' | 'danger' | 'neutral';
+/** A change's verdict. Training data is never red: the wrong way is amber, with an arrow. */
+export type DeltaPolarity = 'positive' | 'warning' | 'neutral';
 
 export interface ChartHeadline {
   eyebrow: string;
@@ -99,8 +100,6 @@ export interface ChartStat {
   value: string;
   unit?: string;
   note?: string;
-  /** The figure that keys the plotted line. */
-  accent?: boolean;
 }
 
 export type ChartTimeline = '1W' | '1M' | '3M' | '1Y' | 'ALL';
@@ -543,6 +542,27 @@ export const GOAL_RATE: Record<GoalPhase, { min: number; max: number; label: str
   Maingain: { min: -0.25, max: 0.25, label: 'Stay Lean (within 0.25% a week)' },
 };
 
+export type BodyDirection = 'up' | 'down' | 'steady';
+
+/** Which way each body measure should move for the goal; the first is the target. */
+export const BODY_GOAL_WANTS: Record<GoalPhase, Record<'weight' | 'bodyFat' | 'leanMass' | 'waist', BodyDirection[]>> = {
+  'Lean Bulk': { weight: ['up'], bodyFat: ['down', 'steady'], leanMass: ['up'], waist: ['down', 'steady'] },
+  'Cut / Recomp': { weight: ['down'], bodyFat: ['down'], leanMass: ['up', 'steady'], waist: ['down'] },
+  Maingain: { weight: ['steady'], bodyFat: ['down', 'steady'], leanMass: ['up', 'steady'], waist: ['down', 'steady'] },
+};
+
+/**
+ * The badge's polarity for a body measure, from the goal: weight rising is progress on Build Muscle
+ * and the wrong way on Lose Fat. Steady-wanted measures stay neutral, as do body fat and lean mass,
+ * whose scale changes only count over 12+ weeks (`composition-change`).
+ */
+export function bodyHigherIsBetter(metric: 'weight' | 'waist', goalPhase: GoalPhase | undefined): boolean | 'neutral' {
+  const wants = (BODY_GOAL_WANTS[goalPhase ?? 'Maingain'] ?? BODY_GOAL_WANTS.Maingain)[metric];
+  if (wants.includes('up') && !wants.includes('down')) return true;
+  if (wants.includes('down') && !wants.includes('up')) return wants.includes('steady') && metric === 'weight' ? 'neutral' : false;
+  return 'neutral';
+}
+
 export interface WeightPace {
   /** The latest 7-day average. */
   averageKg: number;
@@ -627,6 +647,7 @@ export function buildCompositionCharts(input: {
     lastUpdated: emaPoints[emaPoints.length - 1]?.date,
     summary: weightSummary,
     format: fmt.weight,
+    higherIsBetter: bodyHigherIsBetter('weight', profile.goalPhase),
   });
 
   // 2. Body fat percentage (BMI, visceral fat and skeletal muscle mass were sunset: BMI adds nothing to
@@ -720,6 +741,7 @@ export function buildCompositionCharts(input: {
       changeSummary('Your waist', waist, fmt.length, fmt.length) ||
       "Measure your waist at the narrowest part of your torso, relaxed, after breathing out. A shrinking waist with steady weight means you're losing fat and building muscle.",
     format: fmt.length,
+  higherIsBetter: bodyHigherIsBetter('waist', profile.goalPhase),
   });
 
   const whtr = heightM > 0 ? waist.map((p) => ({ date: p.date, value: Math.round((p.value / (heightM * 100)) * 100) / 100 })) : [];

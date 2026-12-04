@@ -401,11 +401,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                       onClose();
                     }}
                     className="wk-button min-h-[44px] w-full flex items-center justify-center gap-1"
-                    style={{
-                      background: 'var(--color-status-danger-soft)',
-                      color: 'var(--color-status-danger)',
-                      border: '1px solid var(--color-status-danger)',
-                    }}
+                    style={{ background: 'var(--color-action-destructive-bg)', color: 'var(--color-action-destructive-fg)' }}
                   >
                     <Trash2 className="w-4 h-4 stroke-[2]" aria-hidden="true" />
                     <span>Confirm delete</span>

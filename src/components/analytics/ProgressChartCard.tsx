@@ -28,11 +28,6 @@ function deltaBadgeStyle(polarity: DeltaPolarity): React.CSSProperties {
         background: 'var(--color-status-warning-soft)',
         color: 'var(--color-status-warning)',
       };
-    case 'danger':
-      return {
-        background: 'var(--color-status-danger-soft)',
-        color: 'var(--color-status-danger)',
-      };
     default:
       return {
         background: 'var(--color-bg-surface-control)',

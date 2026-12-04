@@ -193,7 +193,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
             border: '1px solid var(--color-border-subtle)',
           }}
         >
-          <div className="wk-label" style={{ color: 'var(--color-accent-primary)' }}>
+          <div className="wk-label">
             Automatic processing
           </div>
           {isHistory ? (

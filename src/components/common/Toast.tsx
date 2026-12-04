@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Zap, X } from 'lucide-react';
+import { Info, Zap, X } from 'lucide-react';
 
 interface ToastProps {
   message: string;
@@ -8,6 +8,8 @@ interface ToastProps {
   duration?: number;
   /** Render inline inside a specimen frame instead of a viewport-fixed portal bar. */
   inline?: boolean;
+  /** Mint only when the toast reports progress (a personal best, a milestone). */
+  tone?: 'progress' | 'neutral';
 }
 
 export const Toast: React.FC<ToastProps> = ({
@@ -16,7 +18,9 @@ export const Toast: React.FC<ToastProps> = ({
   onDismiss,
   duration = 5000,
   inline = false,
+  tone = 'neutral',
 }) => {
+  const ink = tone === 'progress' ? 'var(--color-status-positive)' : 'var(--color-text-secondary)';
   useEffect(() => {
     if (inline) return;
     const timer = setTimeout(onDismiss, duration);
@@ -35,13 +39,13 @@ export const Toast: React.FC<ToastProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <div
             className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
-            style={{ background: 'var(--wk-raised)', color: 'var(--wk-accent)' }}
+            style={{ background: 'var(--wk-raised)', color: ink }}
           >
-            <Zap className="w-4 h-4 fill-[var(--wk-accent)]" />
+            {tone === 'progress' ? <Zap className="w-4 h-4" fill="currentColor" /> : <Info className="w-4 h-4" />}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="wk-label whitespace-nowrap" style={{ color: 'var(--wk-accent)' }}>
+              <span className="wk-label whitespace-nowrap" style={{ color: ink }}>
                 {subtitle}
               </span>
             </div>

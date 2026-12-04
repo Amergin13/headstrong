@@ -185,7 +185,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           style={{
             borderColor: isAccepted
               ? 'rgb(var(--color-accent-primary-rgb) / 0.5)'
-              : 'rgb(var(--color-coach-accent-rgb) / 0.35)',
+              : 'var(--color-border-strong)',
           }}
         >
           <div className="flex items-start gap-2">
@@ -237,10 +237,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
                 type="button"
                 onClick={() => onFixImbalanceWithCoach(prompt)}
                 className="wk-btn-secondary w-full min-h-[44px] inline-flex items-center justify-center gap-2"
-                style={{
-                  borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)',
-                  color: 'var(--color-text-primary)',
-                }}
+                style={{ color: 'var(--color-text-primary)' }}
               >
                 <Sparkles
                   className="w-4 h-4 shrink-0"

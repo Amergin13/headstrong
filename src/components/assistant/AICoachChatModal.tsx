@@ -1398,12 +1398,12 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                       <div
                         className="wk-meta-title inline-flex items-center self-start rounded-full gap-2 px-3 py-1"
                         style={{
-                          background: 'var(--color-status-positive-soft)',
-                          border: '1px solid var(--color-border-accent)',
-                          color: 'var(--wk-accent)',
+                          background: 'var(--color-bg-surface-control)',
+                          border: '1px solid var(--color-border-subtle)',
+                          color: 'var(--color-text-secondary)',
                         }}
                       >
-                        <Sparkles className="w-3 h-3 shrink-0" strokeWidth={2.2} />
+                        <Sparkles className="w-3 h-3 shrink-0" strokeWidth={2.2} style={{ color: 'var(--color-coach-accent)' }} />
                         <span>Saved to Athlete Memory</span>
                       </div>
                     )}
@@ -1451,7 +1451,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                               ? 'var(--color-coach-accent)'
                               : 'var(--color-status-warning)';
                             const borderColor = isProgramAdaptation
-                              ? 'rgb(var(--color-coach-accent-rgb) / 0.35)'
+                              ? 'var(--color-border-strong)'
                               : 'rgb(var(--color-status-warning-rgb) / 0.35)';
                             return (
                             <div
@@ -1473,7 +1473,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                                   />
                                 )}
                                 <div className="min-w-0">
-                                  <div className="wk-subhead" style={{ color: accentColor }}>
+                                  <div className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
                                     {msg.pendingConfirmation.title}
                                   </div>
                                   <p className="wk-body mt-1" style={{ color: 'var(--wk-muted)' }}>
@@ -1636,9 +1636,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                             <div className="flex flex-col pt-1 gap-2">
                               <span
                                 className="wk-label flex items-center gap-2"
-                                style={{ color: 'var(--wk-accent)' }}
                               >
-                                <FlaskConical className="w-3.5 h-3.5 stroke-[2]" style={{ color: 'var(--wk-accent)' }} />
+                                <FlaskConical className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
                                 <span>Scientific rationale</span>
                               </span>
                               <div className="flex flex-col gap-2">
@@ -1748,15 +1747,15 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                     <div className="flex items-center shrink-0 gap-2" aria-hidden="true">
                       <span
                         className="w-2 h-2 rounded-full wk-typing-dot"
-                        style={{ background: 'var(--wk-accent)', animationDelay: '0ms' }}
+                        style={{ background: 'var(--color-text-secondary)', animationDelay: '0ms' }}
                       />
                       <span
                         className="w-2 h-2 rounded-full wk-typing-dot"
-                        style={{ background: 'var(--wk-accent)', animationDelay: '160ms' }}
+                        style={{ background: 'var(--color-text-secondary)', animationDelay: '160ms' }}
                       />
                       <span
                         className="w-2 h-2 rounded-full wk-typing-dot"
-                        style={{ background: 'var(--wk-accent)', animationDelay: '320ms' }}
+                        style={{ background: 'var(--color-text-secondary)', animationDelay: '320ms' }}
                       />
                     </div>
                     <span className="wk-meta-title">{pendingStatus}</span>

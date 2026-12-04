@@ -1107,7 +1107,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     logic: {
       rules: [
         '.wk-pill (background: var(--wk-pill) / var(--color-bg-surface-control), 1px solid var(--color-border-subtle), border-radius: var(--radius-inset) / 8px, min-height: 24px, color: var(--color-text-secondary), 12px/500 normal-case +0.01em) is reserved strictly for non-interactive informational badges (e.g. Watch, Fitbit, Balanced, Up next, A1) and must never be used on <button> elements.',
-        'Color semantics are strictly codified: Positive = --color-status-positive (achieved progress/completion), Info = --color-status-info (strictly non-progress telemetry), Caution = --color-status-warning, Danger/Alert = --color-status-danger, Neutral = --color-status-neutral.',
+        'Colour roles are codified in COLOUR_ROLES: Progress = --color-status-positive (done, goal met, favourable change; never selection or decoration), Selected = --color-state-selected (white), Device reading = --color-status-info, The wrong way or take care = --color-status-warning, Stop or error = --color-status-danger (never training data), Neutral = --color-status-neutral.',
         'Goal types and third-party services never receive custom brand or goal-specific colors; danger text on dark slate uses --color-status-danger (>= 4.65:1 AA).',
       ],
       variants: {
@@ -1257,7 +1257,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'The Squint Test Rule: An interface is not a democracy; elements cannot compete with equal visual weight.',
         'Exactly ONE primary focal point per screen or modal dialog.',
         'Active exercise card holds highest visual weight in the training view; segmented mode controls and bordered secondary actions remain quiet neutrals.',
-        'Primary action uses high-contrast white-on-slate (--color-action-primary-bg / --color-action-primary-fg) while Info Blue (--color-status-info) and Mint (--color-status-positive) communicate non-progress telemetry vs achieved progress respectively.',
+        'Primary action uses high-contrast white-on-slate (--color-action-primary-bg / --color-action-primary-fg); selection is the same white (--color-state-selected); Blue (--color-status-info) is a device reading and Mint (--color-status-positive) is achieved progress.',
       ],
       variants: {
         trainingView: 'Focal 1: Current Exercise Card -> Focal 2: Solid Checkmark -> Focal 3: Finish Workout CTA',
@@ -1521,7 +1521,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     anatomy: {
       container: 'Bottom sheet (.wk-card rounded-t-3xl) triggered from CurrentSessionCard location button, paired with Tier-1/Tier-2 ExerciseCard rationale, silent RestTimerModal recalibration toast, Post-Session Continuity Card, and stacked Dual-Layer Progress View',
       typography: 'Sheet title wk-title, preset labels wk-subhead, privacy notice & scope chips wk-caption, Tier-1 rationale wk-body, Tier-2 collapsible science bullets wk-caption',
-      colors: 'Positive Mint (--wk-accent / --color-status-positive-soft) for active environment selection, recalibration toast, win-lever badges, and Travel Bridge chart bands; Primary CTA uses --color-action-primary-bg; zero raw hex or --color-status-info',
+      colors: 'Selected environment uses --color-state-selected (white); Positive Mint (--color-status-positive) only for win-lever badges and done states; Travel Bridge chart bands are neutral; Primary CTA uses --color-action-primary-bg; zero raw hex or --color-status-info',
       states: {
         homeGym: 'Master program active with zero overlay; restores anchor lifts cleanly on expiry',
         temporaryOverlay: 'Hotel Dumbbells (with optional max DB cap), Bodyweight Only, Short on time, At Home, or local on-device free-text constraint with TODAY_ONLY / WEEK_OVERRIDE / CUSTOM_UNTIL_DATE auto-expiry',

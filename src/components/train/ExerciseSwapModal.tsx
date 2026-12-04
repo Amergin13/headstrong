@@ -393,17 +393,12 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
                 <section
                   aria-label="Recommended swap"
                   className="wk-raised w-full text-left space-y-3"
-                  style={{
-                    borderColor: 'var(--color-border-accent)',
-                  }}
+                  style={{ borderColor: 'var(--color-border-strong)' }}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span
                       className="wk-pill inline-flex items-center gap-1"
-                      style={{
-                        background: 'var(--color-status-positive-soft)',
-                        color: 'var(--color-accent-primary)',
-                      }}
+                      style={{ color: 'var(--color-text-primary)' }}
                     >
                       <Sparkles className="w-3 h-3" aria-hidden="true" />
                       {recommended.badgeLabel}
@@ -458,7 +453,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
                             style={{
                               width: 4,
                               height: 4,
-                              background: 'var(--color-accent-primary)',
+                              background: 'var(--color-text-secondary)',
                             }}
                             aria-hidden="true"
                           />

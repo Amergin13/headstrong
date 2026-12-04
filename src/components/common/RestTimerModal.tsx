@@ -130,7 +130,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
         className="wk-card transition-all duration-300 shadow-2xl"
         style={{
           border: '1px solid var(--color-border-subtle)',
-          ...(isDone ? { outline: '2px solid var(--wk-accent)' } : {}),
+          ...(isDone ? { outline: '2px solid var(--color-state-selected)' } : {}),
         }}
       >
         {context && (
@@ -143,7 +143,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
               </span>
             </div>
             {notifStatus === 'granted' && (
-              <span className="wk-caption shrink-0" style={{ color: 'var(--wk-accent)' }}>
+              <span className="wk-caption shrink-0">
                 Lock-screen on
               </span>
             )}
@@ -174,7 +174,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
               </div>
               <div className="wk-caption mt-1 truncate" aria-live="polite">
                 {isDone ? (
-                  <span className="wk-meta-title" style={{ color: 'var(--wk-accent)' }}>
+                  <span className="wk-meta-title" style={{ color: 'var(--color-text-primary)' }}>
                     Ready{context ? ` for ${context.nextLabel}` : ''}
                   </span>
                 ) : (
@@ -202,7 +202,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
             {isDone ? (
               <span
                 className="wk-pill gap-2"
-                style={{ background: 'var(--wk-accent)', color: 'var(--color-text-on-accent)' }}
+                style={{ background: 'var(--color-state-selected)', color: 'var(--color-state-selected-fg)' }}
               >
                 <CheckCircle2 className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                 <span>Go</span>
@@ -246,11 +246,6 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
                     setLeverageApplied(true);
                   }}
                   className="wk-btn-secondary min-h-[44px] px-3 wk-meta-title"
-                  style={{
-                    background: 'var(--color-status-positive-soft)',
-                    borderColor: 'var(--wk-accent)',
-                    color: 'var(--color-text-primary)',
-                  }}
                 >
                   {context.leverageUpgradeNudge.chipLabel}
                 </button>
@@ -264,7 +259,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
             className="mt-3 pt-2 border-t wk-caption"
             style={{
               borderColor: 'var(--color-border-subtle)',
-              color: 'var(--wk-accent)',
+              color: 'var(--color-text-secondary)',
             }}
             aria-live="polite"
           >

@@ -138,7 +138,6 @@ a:focus-visible {
   --wk-action-primary-fg: var(--color-action-primary-fg);
   --wk-action-secondary: var(--color-action-secondary-bg);
   --wk-action-secondary-fg: var(--color-action-secondary-fg);
-  --wk-telemetry: var(--color-data-telemetry);
   --wk-muted: var(--color-text-muted);
   --wk-body: var(--color-text-secondary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

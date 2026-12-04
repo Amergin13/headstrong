@@ -8,11 +8,11 @@ const dayMonth = (date: string) => {
   return `${d}/${m}`;
 };
 
-/** Weekly hard sets as bars (stacked by tool when mixed across Barbell, Dumbbell, Bodyweight & Machine), with the personal target shaded behind them. */
+/** Weekly hard sets as bars (stacked by tool when mixed across Barbell, Dumbbell, Bodyweight & Machine, in the slate ramp: tools carry no verdict), with the personal target shaded behind them. Mint marks only a week that met its target. */
 const TOOL_SEGMENTS: { key: 'barbell' | 'dumbbell' | 'bodyweight' | 'machineCable'; label: string; color: string }[] = [
-  { key: 'barbell', label: 'Barbell', color: 'var(--wk-accent)' },
-  { key: 'dumbbell', label: 'Dumbbell', color: 'var(--color-text-primary)' },
-  { key: 'bodyweight', label: 'Bodyweight', color: 'var(--color-text-secondary)' },
+  { key: 'barbell', label: 'Barbell', color: 'var(--color-text-primary)' },
+  { key: 'dumbbell', label: 'Dumbbell', color: 'var(--color-status-neutral)' },
+  { key: 'bodyweight', label: 'Bodyweight', color: 'var(--color-action-secondary-bg)' },
   { key: 'machineCable', label: 'Machine / Cable', color: 'var(--color-border-strong)' },
 ];
 
@@ -51,9 +51,9 @@ const WeeklySetsBars: React.FC<{ progress: MuscleProgress }> = ({ progress }) =>
             style={{
               top: pct(target[1]),
               bottom: `${(target[0] / top) * 100}%`,
-              background: 'var(--color-status-positive-soft)',
-              borderTop: '1px dashed rgb(var(--color-accent-primary-rgb) / 0.35)',
-              borderBottom: '1px dashed rgb(var(--color-accent-primary-rgb) / 0.35)',
+              background: 'var(--color-border-subtle)',
+              borderTop: '1px dashed var(--color-border-strong)',
+              borderBottom: '1px dashed var(--color-border-strong)',
             }}
             aria-hidden="true"
           />
