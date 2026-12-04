@@ -598,6 +598,8 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   return {
     benchHistory,
     compositionBiometrics,
+    /** The sample athlete's knowledge graph: what related cards read by default (e.g. the Goal's expectation). */
+    knowledgeGraph: kgGraph,
     today,
     profile,
     onboardingNewProfile,

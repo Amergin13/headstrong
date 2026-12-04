@@ -93,6 +93,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-10 | Repository hygiene | Should | Next | none |
 | H1-11 | Insights live on their objects | Must | Review | UC2, UC5–UC7 |
 | H1-12 | Every colour has one meaning | Must | Review | UC2, UC5–UC7 |
+| H1-13 | Every goal says what is realistic | Must | Review | UC4, UC5, UC7 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -185,6 +186,20 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] `npm run design-system:sync`, `npm run qa` and `qa:screens` for Workout, Program, Progress and the coach.
 
 **Done when:** the checks pass, no component uses mint for selection or decoration, and the sweep shows the same fact in the same colour on every screen.
+
+### H1-13 Every goal says what is realistic
+
+**Outcome:** an athlete knows what their goal can realistically deliver over their plan, and is told as they go whether they are on track, ahead or behind. One owner: `goalExpectations` / `checkGoalExpectation` / `describeGoalExpectation` in `athleteGoals.ts`; the rules are `goal-weight-pace`, `goal-expectations-body` and `goal-expectations-strength` in `SCIENCE_RULES`.
+
+**Evidence now (2026-12-04):** the app judged weight pace each week but never said what six weeks adds up to. Asked "can I lose 6 kg in 6 weeks?", nothing in the app answered from the athlete's own weight.
+
+- [x] Ranges from the goal's weekly pace (`GOAL_RATE`) × the plan's own length (any length, so imported plans fit; 6 weeks off a plan) × the 7-day average weight; waist and body-fat points when losing fat; main-lift strength by training age (`STRENGTH_GAIN_PCT_PER_WEEK`), held when losing fat. Imported or logged history of 26+ weeks moves a "new" lifter to intermediate.
+- [x] Tracking: weight since the plan began (7-day average) and the main lifts' average change against the change expected by now, from week 2; lifts aren't called behind before the heavier weeks.
+- [x] Program "Is it working?" carries the range and the tracking line; the Main goal card carries the range in kg (no percentages on goal cards); the coach answers "can I lose 6 kg in 6 weeks?", "how much muscle can I build?" and "-6% body fat?" from the same function (suite 86 scenarios).
+- [x] Codified through OOUX and the graph (2026-12-04): the Goal object declares `expectation` (with the athlete's words: "realistic", "can I lose", "how much muscle can I"…) and `tracking`; `buildGoalExpectationProfile` is carried by the knowledge graph as `goalExpectation`, and the Program verdict, Main goal, Body card, Strength card (also the website's `body` and `strength` embeds), coach context and coach answers all read it. The coach routes on the Goal's terms through `mentionsIn`; the science library has `sp-goal-expectations`.
+- [ ] Expert review of the waist-per-kg, fat-share and strength-rate estimates (H1-07).
+
+**Done when:** the checks pass and the reviewer has signed off the three rules.
 
 ### H1-04 All copy follows the guidelines
 

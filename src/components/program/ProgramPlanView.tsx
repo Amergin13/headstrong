@@ -4,6 +4,7 @@ import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
   PlanWorkoutOverview,
@@ -194,8 +195,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const totalWeeks = planWeeks.length;
   // Program layer: is the plan getting the athlete to their goal, and the road there.
   const story = useMemo(
-    () => buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan }),
-    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan]
+    () =>
+      buildPlanGoalStory({
+        profile,
+        workouts,
+        biometrics,
+        activities,
+        bodyweightKg,
+        plan: trainingPlan,
+        overview: plan,
+        // The graph's Goal expectation, when this page shows the plan the graph measured.
+        expectation: trainingPlan.id === resolveActivePlan(profile).id ? knowledgeGraph.goalExpectation : undefined,
+      }),
+    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph]
   );
   const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.
@@ -323,7 +335,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </h2>
           <span className="wk-pill shrink-0">{story.verdictLabel}</span>
         </div>
-        <CoachSummaryText text={story.lines.join('\n')} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        <CoachSummaryText text={`${story.lines[0]}\n${story.lines[1]} ${story.expectation}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
         {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
         {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">

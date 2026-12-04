@@ -35,7 +35,18 @@ import { POLIQUIN_CHIN_UP_TO_BENCH, POLIQUIN_CHIN_UP_TO_BENCH_FEMALE } from './s
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS, JOINT_LOAD_POINTS, JOINT_LOAD_THRESHOLDS } from './knowledgeGraph';
 import { COMPOSITION_SMOOTHING_DAYS, WAIST_CHANGE_CM, WEIGHT_STEADY_KG } from '../services/compositionOverview';
 import { PLATEAU_JUDGED_IN } from '../services/coachInterventions';
-import { PLAN_LIFT_STEADY_KG } from '../services/athleteGoals';
+import {
+  EXPECTATION_DEFAULT_WEEKS,
+  EXPECTATION_MIN_WEEKS_IN,
+  FAT_SHARE_OF_LOSS,
+  LEAN_GAIN_MUSCLE_SHARE_MAX,
+  NEW_LIFTER_WEEKS,
+  PLAN_LIFT_STEADY_KG,
+  STRENGTH_EXPECTATION_SLACK_PCT,
+  STRENGTH_GAIN_PCT_PER_WEEK,
+  WAIST_CM_PER_KG_LOST,
+} from '../services/athleteGoals';
+import { GOAL_RATE } from '../services/progressSeries';
 import { DEFAULT_ANCHOR_TRANSFER_RATIO, OWN_HISTORY_WINDOW_MS, UNILATERAL_ANCHOR_TRANSFER_RATIO } from './continuityEngine';
 import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
 import {
@@ -503,6 +514,61 @@ export const SCIENCE_RULES: ScienceRule[] = [
     sources: ['Ross et al. (2020), waist circumference as a vital sign (IAS/ICCR consensus)', 'Siedler et al. (2023), consumer BIA accuracy'],
     poliquin: { relation: 'not_in_book', note: 'Poliquin tracked body fat by skinfolds; Treise uses the waist because a tape is what most athletes have.' },
     review: unreviewed,
+  },
+  {
+    id: 'goal-weight-pace',
+    area: 'Body composition',
+    rule: 'Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Lose Fat loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.',
+    values: Object.fromEntries(Object.entries(GOAL_RATE).map(([phase, r]) => [`${phase} (% a week)`, `${r.min} to ${r.max}`])),
+    code: ['src/services/progressSeries.ts#GOAL_RATE', 'src/services/progressSeries.ts#weightPace'],
+    evidence: 'established',
+    sources: [
+      'Garthe et al. (2011): losing 0.7% of bodyweight a week kept and built lean mass; 1.4% a week did not',
+      'Iraki et al. (2019): a lean gain of 0.25–0.5% of bodyweight a week',
+      'Helms et al. (2014): 0.5–1% a week when losing fat',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: unreviewed,
+  },
+  {
+    id: 'goal-expectations-body',
+    area: 'Body composition',
+    rule: 'What is realistic for the goal over the plan\'s own length (any length, so imported plans fit; 6 weeks off a plan) follows from the weekly pace: bodyweight change = pace × weeks × the 7-day average. Losing fat: about 0.5–1 cm off the waist per kg lost, and 75–100% of the loss is fat, which gives body-fat points from a smart-scale reading. Building muscle: at most half of a lean gain is muscle. Progress is judged against the expected change pro-rated to the weeks done, from week 2, with the ±0.5 kg weight band either side for water and food: on track, ahead (faster than expected) or behind.',
+    values: {
+      'Waist per kg lost (cm)': `${WAIST_CM_PER_KG_LOST.min} to ${WAIST_CM_PER_KG_LOST.max}`,
+      'Share of loss that is fat': `${FAT_SHARE_OF_LOSS.min} to ${FAT_SHARE_OF_LOSS.max}`,
+      'Most of a lean gain that is muscle': LEAN_GAIN_MUSCLE_SHARE_MAX,
+      'Span off a plan (weeks)': EXPECTATION_DEFAULT_WEEKS,
+      'Weight judged from (weeks in)': EXPECTATION_MIN_WEEKS_IN,
+    },
+    code: ['src/services/athleteGoals.ts#goalExpectations', 'src/services/athleteGoals.ts#checkGoalExpectation', 'src/services/coachAnswers.ts#answerGoalExpectation'],
+    evidence: 'product_estimate',
+    sources: [
+      'Garthe et al. (2011); Iraki et al. (2019): the paces the ranges come from',
+      'Ross et al. (2020): waist circumference tracks visceral and total fat',
+      'Waist per kg and fat share of loss are Treise estimates',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: { status: 'unreviewed', notes: 'Needs review (H1-07): waist per kg lost and fat share of loss.' },
+  },
+  {
+    id: 'goal-expectations-strength',
+    area: 'Weights and progression',
+    rule: 'Main lifts\' estimated max can be expected to rise each week by training age: new lifters 1–2%, intermediate 0.5–1%, experienced 0.2–0.5%. Losing fat aims to hold the lifts (0 up to the lowest rate). A lifter who said they were new counts as intermediate once their logged or imported history spans 26 weeks. The average change in the plan\'s main lifts since the plan began is compared with the expected change pro-rated to the weeks done, within 1 percentage point either way; before the plan\'s heavier phase, lifts below the range are not called behind (fatigue is meant to hide strength while sets climb).',
+    values: {
+      ...Object.fromEntries(Object.entries(STRENGTH_GAIN_PCT_PER_WEEK).map(([level, r]) => [`${level} (% a week)`, `${r.min} to ${r.max}`])),
+      'New lifter until (weeks of history)': NEW_LIFTER_WEEKS,
+      'On-track slack (percentage points)': STRENGTH_EXPECTATION_SLACK_PCT,
+    },
+    code: ['src/services/athleteGoals.ts#STRENGTH_GAIN_PCT_PER_WEEK', 'src/services/athleteGoals.ts#effectiveExperience'],
+    evidence: 'product_estimate',
+    sources: [
+      'Rhea et al. (2003), dose-response meta-analysis: untrained lifters gain strength fastest',
+      'Kraemer & Ratamess (2004): the rate of strength gain falls with training age',
+      'Weekly rates are Treise estimates',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: { status: 'unreviewed', notes: 'Needs review (H1-07): weekly strength rates by training age.' },
   },
   // ---------------------------------------------------------------------------
   {

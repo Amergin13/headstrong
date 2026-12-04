@@ -131,6 +131,8 @@ export interface OouxProgram {
   week_muscle_sets?: string[];
   /** Is the plan getting the athlete to their goal (buildPlanGoalStory): verdict and what comes next. No body figures. */
   goal_verdict?: string;
+  /** What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation). */
+  goal_expectation?: string;
   /** Each phase as the job it does for the goal ("Weeks 1–4 Accumulation: grow muscle (now)"). */
   roadmap?: string[];
 }
@@ -300,6 +302,7 @@ export const OOUX_OBJECT_SCHEMAS = {
       week_rule: { type: 'string' },
       week_muscle_sets: { type: 'array', items: { type: 'string' } },
       goal_verdict: { type: 'string' },
+      goal_expectation: { type: 'string' },
       roadmap: { type: 'array', items: { type: 'string' } },
     },
   },
@@ -614,6 +617,8 @@ export function buildContextEnvelope(input: {
             const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg: bodyweightEmaKg, plan, overview });
             return {
               goal_verdict: `${story.verdictLabel}. ${story.lines[1]}`,
+              // What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation).
+              goal_expectation: story.expectation,
               roadmap: buildPlanRoadmap(plan, overview, profile.goalPhase).map(
                 (s) => `${s.span} ${s.name}: ${s.job.toLowerCase()}${s.status === 'current' ? ' (now)' : s.status === 'done' ? ' (done)' : ''}`
               ),
@@ -1096,7 +1101,7 @@ export function serializeContextEnvelopeForPrompt(
       }`
     );
     if (!isFloorScoped && ws.program.roadmap?.length) {
-      lines.push(`Roadmap: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}`);
+      lines.push(`Roadmap: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
     }
   }
   if (overlayLine) {

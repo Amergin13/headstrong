@@ -106,6 +106,7 @@ import {
   answerLiftTrend,
   loggedLiftNamed,
   answerPlanGoal,
+  answerGoalExpectation,
   answerTired,
   answerLastSessionTonnage,
   answerPlanPosition,
@@ -2768,6 +2769,15 @@ async function processAssistantMessageCore(
       bodyweightKg: hasMeasuredBw ? bodyweightEmaKg : undefined,
     });
     turnSubject = { kind: 'lift', exerciseId: trendExercise.id, name: trendExercise.name, intent: 'trend' };
+  } else if (
+    !isExplicitActionIntent &&
+    // "Can I lose 6 kg in 6 weeks?", "is that realistic?": the Goal's expectation, in the athlete's words (OBJECT_MODEL terms).
+    mentionsIn(lowerMsg).hits.some((h) => h.object === 'Goal' && h.key === 'expectation') &&
+    !/\b(today|this set|next set|on the bar|warm ?up)\b/.test(lowerMsg)
+  ) {
+    // "Can I lose 6 kg in 6 weeks?": what is realistic for the goal, and whether the target fits it.
+    answerText = answerGoalExpectation(userMessage, profile, workouts, biometrics, hasMeasuredBw ? bodyweightEmaKg : undefined, input.activities ?? []);
+    turnSubject = { kind: 'body' };
   } else if (
     !isExplicitActionIntent &&
     /\b(is (?:my|the|this) (?:plan|program|programme|training) working|is it working|am i on track|on track (?:for|with) my goal|(?:my|the) roadmap|is (?:my|the) (?:plan|program) getting me)\b/i.test(lowerMsg)

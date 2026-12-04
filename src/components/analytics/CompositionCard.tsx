@@ -1,3 +1,4 @@
+import type { GoalExpectationProfile } from '../../services/athleteGoals';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../../engine/types';
 import { formatShortDate } from '../../utils/date';
@@ -65,6 +66,8 @@ interface CompositionCardProps {
   workouts?: WorkoutSession[];
   /** More of the composition story (e.g. waist and tape measurements), shown before the insight. */
   children?: React.ReactNode;
+  /** What is realistic for the goal (the knowledge graph's `goalExpectation`). */
+  expectation?: GoalExpectationProfile;
 }
 
 export const CompositionCard: React.FC<CompositionCardProps> = ({
@@ -75,6 +78,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
   onOpenLog,
   workouts,
   children,
+  expectation,
 }) => {
   const units = useUnits();
   const [timeline, setTimeline] = useState<ChartTimeline>(DEFAULT_CHART_TIMELINE);
@@ -88,8 +92,9 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
         formatPreciseWeight: (kg) => units.formatPrecise(kg),
         formatLength: (cm) => formatLength(cm, units.unit),
         workouts,
+        expectation,
       }),
-    [biometrics, goalPhase, timeline, units, workouts]
+    [biometrics, goalPhase, timeline, units, workouts, expectation]
   );
 
   const summaryText = useCompositionSummaryText(overview.summary);

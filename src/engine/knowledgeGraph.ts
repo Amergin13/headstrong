@@ -18,7 +18,7 @@ import { localDateString, parseLocalDate } from '../utils/date';
 import { formatWeight } from '../utils/units';
 import { buildBodyweightEmaLookup, calculateEmaSeries, getLatestBodyweightEma } from './ema';
 import { ActivityLog } from './activeDays';
-import { AthleteGoal, buildAthleteGoals } from '../services/athleteGoals';
+import { AthleteGoal, GoalExpectationProfile, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
 import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
@@ -251,6 +251,11 @@ export interface AthleteKnowledgeGraph {
    * (each movement's next strength level). See services/athleteGoals.ts.
    */
   goals: AthleteGoal[];
+  /**
+   * What is realistic for the chosen goal over the active plan, and whether the athlete is tracking
+   * on it (the Goal object's `expectation` and `tracking`). Every related card reads this one value.
+   */
+  goalExpectation: GoalExpectationProfile;
   bodyComposition: BodyCompositionKnowledgeProfile;
   stepsSummary: KgStepsSummary;
   whoopSummary: KgWhoopSummary;
@@ -282,6 +287,19 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     practicalApplication:
       'Treise turns any hard set (3 or fewer reps in the tank) on a main lift into an estimated max, so sets of 5 and sets of 10 compare fairly and can be checked against strength standards. Smaller lifts track your best set instead.',
     keywords: ['rir-adjusted estimated 1-rep max (e1rm)', 'e1rm', '1rm', 'epley', 'lombardi', 'e1rm formula', 'reps in reserve', 'rir', 'one rep max', 'one-rep max', 'rep max', 'estimate max', 'estimated max', 'estimated 1rm', 'estimated strength', 'calculate max', 'strength formula'],
+  },
+  {
+    id: 'sp-goal-expectations',
+    topic: 'What is realistic',
+    title: 'What your goal can realistically deliver, and how you are tracking',
+    formula:
+      'Weight change = weekly pace × weeks in your plan × your 7-day average weight (gain 0.25–0.5% a week to build muscle, lose 0.5–1% a week to lose fat). Losing fat: about 0.5–1 cm off the waist per kg lost. Main lifts: about 1–2% a week for new lifters, 0.5–1% intermediate, 0.2–0.5% experienced; held while losing fat. Progress since the plan began is compared with the change expected by now.',
+    scientificRationale:
+      'Losing about 0.7% of bodyweight a week kept and built lean mass where 1.4% did not (Garthe et al., 2011), and gaining 0.25–0.5% a week keeps a gain lean (Iraki et al., 2019), so the plan’s length sets what is realistic. Strength rises fastest in new lifters and slows with training age (Rhea et al., 2003; Kraemer & Ratamess, 2004). Water and food move weight by about half a kilo day to day, so weight is judged from week 2 and with that margin; strength is not called behind before the heavier weeks, when fatigue hides it.',
+    academicCitation: 'Garthe et al. (2011); Iraki et al. (2019); Helms et al. (2014); Rhea et al. (2003); Kraemer & Ratamess (2004)',
+    practicalApplication:
+      'Treise tells you what your goal can realistically deliver over your plan (any length, including one you imported), using your own weight, training history and lifts from before the plan, and then whether you are ahead, in line or behind. The Program page, the goal and Body cards and the coach all say the same thing.',
+    keywords: ['what is realistic for my goal', 'realistic progress', 'realistic rate of weight loss', 'realistic rate of weight gain', 'how fast should i lose weight', 'how fast should i gain weight', 'how much muscle in 6 weeks'],
   },
   {
     id: 'sp-swap-rules',
@@ -3385,19 +3403,22 @@ export function buildAthleteKnowledgeGraph(
     edges.push({ id: 'e-bio-ath', source: 'node-biometrics', target: 'node-athlete', relation: 'MODULATES_RECOVERY', weight: 1, label: "Today's recovery" });
   }
 
+  const goalsInput = {
+    profile,
+    workouts,
+    activities,
+    biometrics,
+    bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? getLatestBodyweightEma(biometrics) : undefined,
+  };
+  const goalExpectation = buildGoalExpectationProfile(goalsInput);
   const builtGraph: AthleteKnowledgeGraph = {
     nodes,
     edges,
     links,
     joints,
     muscleProfiles,
-    goals: buildAthleteGoals({
-      profile,
-      workouts,
-      activities,
-      biometrics,
-      bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? getLatestBodyweightEma(biometrics) : undefined,
-    }),
+    goals: buildAthleteGoals({ ...goalsInput, expectation: goalExpectation }),
+    goalExpectation,
     bodyComposition,
     stepsSummary,
     whoopSummary,
