@@ -171,7 +171,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
 
   return (
     <section
-      aria-label="Suggested program adaptations"
+      aria-label="Suggested changes to your plan"
       aria-roledescription="carousel"
       className={`flex flex-col gap-3 ${className}`.trim()}
       onKeyDown={handleKeyDown}
@@ -185,7 +185,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
             aria-hidden="true"
           />
           <h2 className="wk-label" style={{ color: 'var(--color-text-secondary)' }}>
-            Suggested adaptations
+            Suggested changes
           </h2>
         </div>
 
@@ -240,7 +240,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
                   {isAccepted ? 'Applied' : item.badgeLabel}
                 </span>
                 <span className="wk-caption shrink-0 tabular-nums">
-                  {affectedCount} {affectedCount === 1 ? 'session' : 'sessions'}
+                  Changes {affectedCount} {affectedCount === 1 ? 'workout' : 'workouts'}
                 </span>
               </div>
 
@@ -288,7 +288,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
         <div
           className="flex items-center justify-center gap-1"
           role="tablist"
-          aria-label="Choose a suggested adaptation"
+          aria-label="Choose a suggested change"
         >
           {slides.map(({ item }, idx) => {
             const isSelected = idx === activeIndex;

@@ -1324,11 +1324,11 @@ export function getSessionProgressNarrative(
     goalPhase === 'Cut / Recomp'
       ? ' While you lose fat, heavy weights and hard sets help you keep your strength and muscle.'
       : goalPhase === 'Maingain'
-      ? ' You stay about 2 reps short of failure throughout, to keep progressing without wearing you down.'
+      ? ' You leave about 2 reps in the tank throughout, to keep progressing without wearing you down.'
       : '';
   return {
     stageHeadline,
-    narrativeText: `${rule.description} Stop the last set of each exercise about ${finalRir} rep${finalRir === 1 ? '' : 's'} short of failure.${goalLine}`,
+    narrativeText: `${rule.description} Leave about ${finalRir} rep${finalRir === 1 ? '' : 's'} in the tank on the last set of each exercise.${goalLine}`,
   };
 }
 

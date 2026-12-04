@@ -324,18 +324,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           <span className="wk-pill shrink-0">{story.verdictLabel}</span>
         </div>
         <CoachSummaryText text={story.lines.join('\n')} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
+        {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">
-          {story.signs.map((sign) => {
+          {story.signs.filter((sign) => !sign.inSummary).map((sign) => {
             const Icon = SIGN_ICON[sign.state];
             const logAction =
               sign.state === 'not_measured' ? (sign.id === 'weight' ? onLogWeight : sign.id === 'size' ? onLogWaist : undefined) : undefined;
+            // What the sign actually shows ("13 of 15 lifts up", "Waist −2 cm"), not "Showing".
             const status =
-              sign.state === 'met'
-                ? 'Showing'
-                : sign.state === 'not_met'
-                ? 'Not yet'
+              sign.state === 'met' || sign.state === 'not_met'
+                ? sign.text
                 : sign.state === 'later'
-                ? `Due week ${sign.dueWeek}`
+                ? `Judged from week ${sign.dueWeek}`
                 : 'Not measured';
             return (
               <li key={sign.id} className="flex items-center justify-between gap-3" style={{ minHeight: 44 }} title={sign.text}>
@@ -369,6 +370,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             );
           })}
         </ul>
+        )}
       </section>
 
       {phaseChangeUndo && (
@@ -409,16 +411,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             const weeks = planWeeks.filter((w) => w.phaseNumber === step.phaseNumber);
             const dotFilled = step.status !== 'upcoming';
             const when = current ? 'now' : step.status === 'done' ? 'done' : step.startsIn;
+            const subline = step.blockPhase
+              ? when
+                ? `${when.charAt(0).toUpperCase()}${when.slice(1)}`
+                : ''
+              : `${step.name}${when ? ` · ${when}` : ''}`;
             const heading = (
               <>
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="wk-subhead">{step.job}</span>
                   <span className="wk-caption shrink-0">{step.span}</span>
                 </span>
-                <span className="wk-caption block mt-1">
-                  {step.name}
-                  {when ? ` · ${when}` : ''}
-                </span>
+                {/* Block plans: the job above is the plain name, so the block's science name stays off screen. */}
+                {subline && <span className="wk-caption block mt-1">{subline}</span>}
               </>
             );
             return (
@@ -447,7 +452,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                         setOpenPhases((o) => (o.includes(step.phaseNumber) ? o.filter((n) => n !== step.phaseNumber) : [...o, step.phaseNumber]));
                       }}
                       aria-expanded={open}
-                      aria-label={`${step.job}, ${step.name}, ${step.span}${when ? `, ${when}` : ''}. ${open ? 'Hide' : 'Show'} its workouts`}
+                      aria-label={`${step.job}, ${step.span}${when ? `, ${when}` : ''}. ${open ? 'Hide' : 'Show'} its workouts`}
                       className="wk-hit w-full text-left"
                     >
                       {heading}
@@ -539,7 +544,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             interventions={showAllSuggestions ? coachInterventions : coachInterventions.slice(0, 1)}
             onAccept={onAcceptIntervention}
             onDismiss={onDismissIntervention}
-            compact
             className="mt-4"
           />
           {coachInterventions.length > 1 && (

@@ -609,7 +609,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
         ? 'Needs a week of weigh-ins'
         : 'Not logged yet'
       : `${pace.direction === 'steady' ? 'Steady' : `${pace.perWeekKg > 0 ? '+' : '−'}${formatPreciseWeight(Math.abs(pace.perWeekKg), input.profile.weightUnit || 'kg')} a week`}, ${
-          pace.pace === 'on' ? 'on pace' : pace.wrongWay ? 'the wrong way' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
+          pace.pace === 'on' ? 'on pace' : pace.wrongWay ? 'the wrong way' : pace.pace === 'faster' ? 'faster than ideal' : 'slower than ideal'
         }`,
     ...(pace
       ? {
@@ -996,6 +996,8 @@ export interface PlanGoalSign {
   text: string;
   /** For 'later': the week the plan expects it to show. */
   dueWeek?: number;
+  /** The summary's first line already states this sign, so the screen doesn't repeat it as a row. */
+  inSummary?: boolean;
 }
 
 export interface PlanGoalStory {
@@ -1076,30 +1078,15 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   const beforeStrength =
     strengthWeek !== undefined && overview.activeWeek < strengthWeek && (nowPhase === 'accumulation' || nowPhase === 'calibration');
 
-  const LABEL: Record<BodySign['id'], PlanGoalSign['label']> = { strength: 'Strength', weight: 'Weight', size: 'Size' };
-  const signs: PlanGoalSign[] = body.signs.map((s) => {
-    const later = s.id === 'strength' && s.met === false && beforeStrength;
-    return {
-      id: s.id,
-      label: LABEL[s.id],
-      state: later ? 'later' : s.met === null ? 'not_measured' : s.met ? 'met' : 'not_met',
-      text: s.short,
-      dueWeek: later ? strengthWeek : undefined,
-    };
-  });
-  const judged = signs.filter((s) => s.state === 'met' || s.state === 'not_met');
-  const met = judged.filter((s) => s.state === 'met').length;
-  const verdict: PlanGoalVerdict =
-    judged.length === 0 ? 'too_early' : met === judged.length ? 'on_track' : met === 0 ? 'off_track' : 'partly';
-
   // Line 1: since this run of the plan began.
   const planSessions = overview.workouts.filter((w) => w.session && !w.isActive).map((w) => w.session as WorkoutSession);
   const startDate = planSessions.map((w) => w.date).sort()[0];
   const parts: string[] = [];
   let liftsMove: 'up' | 'down' | 'mixed' | 'steady' | undefined;
+  let pace: ReturnType<typeof weightPace> = null;
   if (startDate) {
     // Weight: the one current pace (weightPace), the figure the goal check and Body use.
-    const pace = weightPace(biometrics, phase);
+    pace = weightPace(biometrics, phase);
     if (pace) {
       const how = pace.pace === 'on' ? 'the pace that suits' : pace.wrongWay ? 'the wrong way for' : `${pace.pace} than suits`;
       parts.push(
@@ -1124,7 +1111,35 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     ? parts.join(' ')
     : startDate
     ? 'Nothing to compare yet: a week of weigh-ins and a second session of your main lifts fill this in.'
+    : overview.cycleNumber > 1
+    ? 'This run starts from the weights you ended the last one on.'
+    : overview.calibrating
+    ? 'Your first week finds your starting weights.'
     : 'Your first workout sets the starting point this plan builds from.';
+
+  // The signs, judged the way line 1 reads: strength on the plan's main lifts since this run began
+  // when there is anything to compare (so the row never disagrees with the sentence above it).
+  const LABEL: Record<BodySign['id'], PlanGoalSign['label']> = { strength: 'Strength', weight: 'Weight', size: 'Size' };
+  const signs: PlanGoalSign[] = body.signs.map((s) => {
+    if (s.id === 'strength' && liftsMove) {
+      const met = phase === 'Lean Bulk' ? liftsMove === 'up' : liftsMove === 'up' || liftsMove === 'steady';
+      const later = !met && beforeStrength;
+      return { id: s.id, label: LABEL[s.id], state: met ? 'met' : later ? 'later' : 'not_met', text: s.short, dueWeek: later ? strengthWeek : undefined, inSummary: true };
+    }
+    const later = s.id === 'strength' && s.met === false && beforeStrength;
+    return {
+      id: s.id,
+      label: LABEL[s.id],
+      state: later ? 'later' : s.met === null ? 'not_measured' : s.met ? 'met' : 'not_met',
+      text: s.short,
+      dueWeek: later ? strengthWeek : undefined,
+      ...(s.id === 'weight' && pace ? { inSummary: true } : {}),
+    };
+  });
+  const judged = signs.filter((s) => s.state === 'met' || s.state === 'not_met');
+  const met = judged.filter((s) => s.state === 'met').length;
+  const verdict: PlanGoalVerdict =
+    judged.length === 0 ? 'too_early' : met === judged.length ? 'on_track' : met === 0 ? 'off_track' : 'partly';
 
   // Line 2: how the plan gets there from here.
   const roadmap = buildPlanRoadmap(plan, overview, phase);
@@ -1132,7 +1147,9 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   const deloadWeek = plan.phases.find((p) => p.blockPhase === 'realisation')?.weeks[0];
   let line2: string;
   if (nowPhase === 'calibration') {
-    line2 = 'This week finds your starting weights; from week 2 the plan builds on them.';
+    line2 = startDate
+      ? 'This week finds your starting weights; from week 2 the plan builds on them.'
+      : 'From week 2, the plan builds on what you log this week.';
   } else if (nowPhase === 'accumulation' && strengthWeek !== undefined) {
     line2 =
       phase === 'Cut / Recomp'
@@ -1141,7 +1158,9 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
         ? `Your lifts are rising even as sets climb. Week ${strengthWeek} goes heavier to push them further.`
         : liftsMove === 'mixed'
         ? `A dip while sets climb is normal. Strength should show in week ${strengthWeek}, when the weights go up.`
-        : `Flat lifts are normal while sets climb. Strength should show in week ${strengthWeek}, when the weights go up.`;
+        : liftsMove
+        ? `Flat lifts are normal while sets climb. Strength should show in week ${strengthWeek}, when the weights go up.`
+        : `Sets climb each week until week ${strengthWeek}, when the weights go up.`;
   } else if (nowPhase === 'intensification') {
     line2 = `This is where strength should show: heavier weights for fewer reps.${
       deloadWeek ? ` Week ${deloadWeek} is lighter, so it comes through.` : ''

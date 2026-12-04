@@ -191,7 +191,7 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
               <span className="wk-meta-title tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                 {figure}
               </span>
-              <span className="wk-caption">{planWeek ? 'planned' : 'last 7 days'}</span>
+              <span className="wk-caption">{planWeek ? 'this week' : 'last 7 days'}</span>
               {cardOpen ? (
                 <ChevronUp className="w-4 h-4" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
               ) : (

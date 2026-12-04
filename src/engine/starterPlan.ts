@@ -101,7 +101,7 @@ function starterPhases(goal: GoalPhase): ProgramPhaseMeta[] {
       shortName: BLOCK_PHASE_LABEL.accumulation,
       planSummary: `Four weeks of steadily more work: ${blockSetCount(STARTER_BASE_SETS, 1)} sets per exercise in week 1, ${STARTER_BASE_SETS} from week 2${
         bonus > 0 ? ' and an extra set on smaller muscles in week 4' : ''
-      }, with the last set ending about ${lastRir} rep${lastRir === 1 ? '' : 's'} short of failure by week 3. When you hit the top of the rep range, the weight goes up.`,
+      }, with the last set leaving about ${lastRir} rep${lastRir === 1 ? '' : 's'} in the tank by week 3. When you hit the top of the rep range, the weight goes up.`,
       name: `Phase 1: ${BLOCK_PHASE_LABEL.accumulation}`,
       weeks: [1, 4],
       description: 'Learn each lift, then add sets and effort week by week.',
@@ -271,7 +271,7 @@ export function buildStarterPlan(goal: GoalPhase, layout: StarterLayout = 'lift3
   const planGoal: GoalPhase = STARTER_REP_RANGES[goal] ? goal : 'Lean Bulk';
   const plan: TrainingPlan = {
     id: layout === 'lift4' ? 'starter_4day' : 'starter_6wk',
-    name: '6 Week Starter Plan',
+    name: '6-Week Starter Plan',
     workoutsPerWeek: STARTER_SESSIONS_PER_WEEK,
     templates: buildStarterTemplates(planGoal, layout),
     phases: starterPhases(planGoal),
