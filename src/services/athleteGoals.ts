@@ -82,11 +82,11 @@ export interface FrequencyMeasure {
   streakWeeks: number;
   /** Every week at target since the athlete started. */
   weeksHit: number;
-  /** Weeks since the first session, including this one. */
+  /** Weeks with at least one session since the athlete started (weeks off don't count). */
   weeksTracked: number;
   /** Calendar months hitting `perWeek * 4` sessions since the athlete started. */
   monthsHit: number;
-  /** Calendar months since the first session, including this one. */
+  /** Calendar months with at least one session since the athlete started. */
   monthsTracked: number;
 }
 
@@ -351,9 +351,9 @@ function sessionsPerWeekGoal(input: AthleteGoalsInput): AthleteGoal {
     months: allMonths.slice(-MONTHS_SHOWN),
     streakWeeks,
     weeksHit,
-    weeksTracked: all.length,
+    weeksTracked: all.filter((w) => w.sessions > 0).length,
     monthsHit,
-    monthsTracked: allMonths.length,
+    monthsTracked: allMonths.filter((m) => m.sessions > 0).length,
   };
   return {
     id: WEEKLY_GOAL_ID,

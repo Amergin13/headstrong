@@ -207,7 +207,7 @@ const AI_SURFACE_QUALITY_GATES = [
     source: 'src/services/progressOverview.ts',
     validator: 'checkGoalsSummary',
     checks: [
-      'Per-goal carousel slide (<= 250 chars): canvas-native 192px hero ring + directly paired 2-sentence Goal takeaway',
+      'Per-goal carousel card (<= 250 chars): the goal\'s own data (week dots and 12-week bars, signs, reps toward a level, target) + one line of text; 3D turn on neighbours, flat under reduced motion',
       'Bans "insufficient data / cannot be assessed", hype words, percentages on rings, and feeling claims',
       'Exact number, unit, and counted-noun check + runReadAloudQaGate',
     ],

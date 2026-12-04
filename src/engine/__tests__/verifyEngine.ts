@@ -6239,6 +6239,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
               freq.weeks[0].start === '2026-10-05',
             `Weekly goal: this week's sessions (small loop) and the weeks (long loop); a missed week ends the run, the current week doesn't until it's over (${JSON.stringify(freq && { weeks: freq.weeks.map((w) => w.sessions), streak: freq.streakWeeks })})`
           );
+          // A year off: weeks training counts the weeks trained, not every calendar week since the first session.
+          const withGap = goalsMod2.buildAthleteGoals({ profile: NEW_USER_PROFILE, workouts: [at('2025-09-01', [chin(5)]), at('2025-09-03', [chin(5)]), ...history], biometrics: weighIns, bodyweightKg: 81.5, now });
+          const gapFreq = withGap[0].measure.type === 'frequency' ? withGap[0].measure : null;
+          assert(gapFreq !== null && gapFreq.weeksTracked === 6 && gapFreq.monthsTracked === 3, `Weeks training counts weeks with a session, not weeks off (${gapFreq?.weeksTracked} weeks, ${gapFreq?.monthsTracked} months)`);
           const withFourth = goalsMod2.buildAthleteGoals({ profile: NEW_USER_PROFILE, workouts: [...history, at('2026-11-06', [chin(9)])], biometrics: weighIns, bodyweightKg: 81.5, now });
           assert(withFourth[0].achieved && withFourth[0].measure.type === 'frequency' && withFourth[0].measure.streakWeeks === 2, 'Reaching 4 this week adds the week to the run');
           const withWalk = goalsMod2.buildAthleteGoals({ profile: NEW_USER_PROFILE, workouts: history, activities: [{ id: 'a1', date: '2026-11-06', startedAt: '2026-11-06T07:00:00', minutes: 30, type: 'walk', source: 'manual' } as any], biometrics: weighIns, bodyweightKg: 81.5, now });
@@ -9077,14 +9081,13 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         chartCardTypographySrc.includes('className="wk-caption"') &&
         chartCardTypographySrc.includes('className="wk-meta-title whitespace-nowrap tabular-nums"') &&
         !trendChartTypoSrc.includes('color: accentColor,') &&
-        overviewCardsSrc.includes('wk-meta-title text-center mt-3') &&
         overviewCardsSrc.includes('sentenceLabels') &&
         overviewCardsSrc.includes('<h1 className="wk-nav-title">') &&
         // The Trophy lifts moved into StrengthOverviewCard, which the Progress overview renders.
         /StrengthOverviewCard: React\.FC[\s\S]*?<StatRow\s+sentenceLabels/.test(overviewCardsSrc) &&
         analyticsTabSrc.includes('<StrengthOverviewCard') &&
         Boolean(cardArchComp && cardArchComp.logic.rules.length >= 4),
-      `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, goal rings & Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
+      `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
     );
 
     const dsFiles = walkFiles(pathMod.join(repoRoot, 'src/designSystem'), ['.ts', '.tsx']);
@@ -11477,7 +11480,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !finishCardsSrc.includes('Session takeaway') &&
         finishCardsSrc.includes('border-t') &&
         overviewCardsSrc55.includes('<CoachSummaryText') &&
-        overviewCardsSrc55.includes('Goal takeaway') &&
+        !overviewCardsSrc55.includes('Goal takeaway') &&
         dsSrc55.includes('<= 240 chars') &&
         dsSrc55.includes('<= 250 chars') &&
         dsHtml55.includes('checkGoalsSummary') &&
@@ -11618,20 +11621,21 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       overviewSrc56.includes('aria-roledescription="carousel"') &&
         overviewSrc56.includes('snap-x snap-mandatory') &&
-        overviewSrc56.includes('size={192}') &&
+        overviewSrc56.includes('prefers-reduced-motion: reduce') &&
+        overviewSrc56.includes('rotateY(') &&
         !overviewSrc56.includes('Previous goal') &&
         !overviewSrc56.includes('Next goal') &&
         !overviewSrc56.includes('wk-card shrink-0 w-full snap-center') &&
         overviewSrc56.includes('aria-label="Choose a goal"') &&
         overviewSrc56.includes('min-h-[44px]') &&
         overviewSrc56.includes('<CoachSummaryText') &&
-        overviewSrc56.includes('Goal takeaway') &&
+        !overviewSrc56.includes('Goal takeaway') &&
         !overviewSrc56.includes('>Change<') &&
         analyticsSrc56.includes('buildGoalCardSummaries') &&
         analyticsSrc56.includes('cardSummaries={goalCardSummaries}') &&
         dsSrc56.includes('Progress Goals Carousel Summary') &&
         dsHtml56.includes('Progress Goals Carousel Summary'),
-      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship clean canvas-native 192px Goal Carousel + per-goal summaries'
+      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship the 3D goal-card carousel (own data, one line of text, flat under reduced motion) + per-goal summaries'
     );
   }
 
@@ -11720,12 +11724,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     );
 
     assert(
-      !overviewSrc57.includes('opacity: sign.state') &&
-        overviewSrc57.includes("sign.state === 'unknown'") &&
+      !overviewSrc57.includes('opacity: sign.') &&
+        overviewSrc57.includes('sign.met === null') &&
         overviewSrc57.includes("'1px solid var(--color-border-strong)'") &&
-        overviewSrc57.includes("achieved") &&
-        overviewSrc57.includes(": 'var(--color-text-primary)'"),
-      'ProgressOverviewCards matches sign check color with Goal ring achievement and replaces translucent unknown dots with solid hollow borders'
+        overviewSrc57.includes("sign.met === true ? 'var(--color-status-positive)'"),
+      'ProgressOverviewCards: a met sign is a mint check, an unmeasured one a solid hollow border (no translucent dots)'
     );
 
     assert(
