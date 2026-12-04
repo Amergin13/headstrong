@@ -103,7 +103,7 @@ export interface BlockWeekRule {
   repShift: number;
   /** 'progress': normal double progression. 'hold': same weights as the last normal week. */
   load: 'progress' | 'hold';
-  /** One line for the week card, e.g. "Fewer sets • Leave about 3 reps in the tank". */
+  /** One line for the week card, e.g. "Fewer sets · Leave about 3 reps in the tank". */
   rule: string;
   description: string;
 }
@@ -118,7 +118,7 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 3,
     repShift: 0,
     load: 'progress',
-    rule: 'Fewer sets • Leave about 3 reps in the tank',
+    rule: 'Fewer sets · Leave about 3 reps in the tank',
     description: 'A comfortable start: one set fewer per exercise and easier sets while you settle into the lifts.',
   },
   {
@@ -130,8 +130,8 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 2,
     repShift: 0,
     load: 'progress',
-    rule: 'Full sets • Leave about 2 reps in the tank',
-    description: 'Every exercise at its full number of sets, stopping about 2 reps short of failure.',
+    rule: 'All planned sets · Leave about 2 reps in the tank',
+    description: 'Every exercise at its full number of sets, leaving about 2 reps in the tank.',
   },
   {
     week: 3,
@@ -142,8 +142,8 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 2,
     repShift: 0,
     load: 'progress',
-    rule: 'Full sets • Last set about 1 rep short',
-    description: 'Same sets, harder effort: the last set of each exercise stops about 1 rep short of failure.',
+    rule: 'All planned sets · Leave about 1 rep in the tank on the last set',
+    description: 'Same sets, harder effort: the last set of each exercise leaves about 1 rep in the tank.',
   },
   {
     week: 4,
@@ -154,7 +154,7 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 2,
     repShift: 0,
     load: 'progress',
-    rule: 'Most sets • Last set about 1 rep short',
+    rule: 'The most sets of the block · Leave about 1 rep in the tank on the last set',
     description: 'The most sets of the block, with an extra set on smaller muscles when your goal is building muscle.',
   },
   {
@@ -166,7 +166,7 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 2,
     repShift: 2,
     load: 'progress',
-    rule: 'Heavier weights • 2 fewer reps • Last set about 1 rep short',
+    rule: 'Heavier weights for 2 fewer reps · Leave about 1 rep in the tank on the last set',
     description: 'The same sets with heavier loads for about 2 fewer reps, so strength catches up with the volume you have built.',
   },
   {
@@ -178,7 +178,7 @@ export const BLOCK_WEEKS: BlockWeekRule[] = [
     maxRir: 4,
     repShift: 2,
     load: 'hold',
-    rule: 'Half the sets • Same weights • Leave 3–4 reps in the tank',
+    rule: 'Half the sets at the same weights · Leave 3–4 reps in the tank',
     description: 'A deload: about half the sets at last week\'s weights, with easy effort, so fatigue drops before the next block.',
   },
 ];
@@ -267,7 +267,7 @@ export function blockHoldsLoad(week: number): boolean {
 }
 
 /** What a calibration week asks for, in one line. */
-export const CALIBRATION_RULE = 'Start light • Add weight each set until about 3 reps are left in the tank';
+export const CALIBRATION_RULE = 'Start light · Add weight each set until about 3 reps are left in the tank';
 
 /**
  * Calibration (science register `periodisation-calibration`): an athlete with no lifting data spends

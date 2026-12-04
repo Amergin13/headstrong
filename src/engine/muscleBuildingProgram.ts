@@ -735,7 +735,7 @@ export function calculate5StepWarmupRamp(targetWorkingWeightKg: number) {
  */
 export interface TrainingPlan {
   id: PlanId;
-  /** Shown as the page title, e.g. "6 Week Muscle Plan". */
+  /** Shown as the page title, e.g. "6-Week Muscle Plan". */
   name: string;
   workoutsPerWeek: number;
   templates: ProgramWorkoutTemplate[];
@@ -905,7 +905,7 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
 /** The 24-workout muscle plan (shown only to the owner's account; see planAccess.ts). */
 export const MUSCLE_BUILDING_PLAN: TrainingPlan = {
   id: 'muscle_building_6wk',
-  name: '6 Week Muscle Plan',
+  name: '6-Week Muscle Plan',
   workoutsPerWeek: 4,
   get templates() {
     return WORKOUT_TEMPLATES_24;
@@ -1133,7 +1133,7 @@ export interface PlanWeekPhase {
   description: string;
   /** The phase's intention in a few words ("building volume"). */
   purpose?: string;
-  /** What the week asks for, in one line ("Full sets • Last set about 1 rep short"). */
+  /** What the week asks for, in one line ("All planned sets · Leave about 1 rep in the tank on the last set"). */
   rule?: string;
 }
 

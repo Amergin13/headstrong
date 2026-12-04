@@ -201,6 +201,12 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
   - *Exercise History: "105 sessions, about once a week. That is the highest it has been." became what the athlete's own history shows moved the lift most (`learnedLiftPattern`: training frequency or best-set reps in the 4-week blocks where the estimated max rose fastest, stated only with 2+ blocks each side), then how it is trained lately; otherwise its pace per 4 weeks and the best so far.*
   - *Main goal: "Weight rising at a steady pace matches Build Muscle (1 of 2 measured); lifts getting stronger is not showing yet" contradicted the Strength card (all 5 main lifts up). Each sign now says what it counted in a sentence ("Only 10 of the 21 lifts you have repeated are stronger than when you first logged them").*
   - *Weekly habit: "(0 of 5 weeks hit)" became "You need 3 more sessions by Sunday to reach 4 this week."*
+  - *Program screen (2026-12-04, `claude/h1-04-program-copy`):*
+    - *The Strength row agreed with nothing: "bench press is up 3.3 kg" above "Strength: Due week 5". The Program's strength sign now reads the plan's main lifts, as line 1 does (`buildPlanGoalStory`), and rows line 1 already states are not repeated (`inSummary`); the rest show what they measured ("15 of 15 lifts up") instead of "Showing".*
+    - *A second run no longer opens with "Your first workout sets the starting point"; day 1 says "Your first week finds your starting weights" once.*
+    - *Block science names (Accumulation, Intensification, Realisation) are off screen; the plain job titles carry them.*
+    - *One effort phrase ("reps in the tank", never "1 rep short" or "short of failure"), one separator, "6-week", and "47 of 95 this week".*
+    - *Suggestions speak as the coach: "Give your calves more work", "Bring your left side up", plain exercise names, the reason shown (it was hidden on Program), and "Changes 3 workouts" in place of "3 sessions".*
 
 **Done when:** the component-copy check passes and a full sweep review finds nothing.
 

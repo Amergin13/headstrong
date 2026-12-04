@@ -12233,7 +12233,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         week5: /week 5/i.test(bulk.lines[1]),
         cutWrongWay: /the wrong way for losing fat/.test(cut.lines[0]),
         cutWeightNotMet: cut.signs.find((x) => x.id === 'weight')?.state === 'not_met',
-        fresh: fresh.verdict === 'too_early' && /first workout sets the starting point/.test(fresh.lines[0]),
+        // Day 1 says it once (no "first workout sets the starting point" then "this week finds your starting weights").
+        fresh: fresh.verdict === 'too_early' && /^Your first week finds your starting weights\.$/.test(fresh.lines[0]) && !/starting weights/.test(fresh.lines[1]),
+        // The Strength row agrees with line 1: main lifts up since the plan began reads as met, and rows
+        // already said in the summary (weight pace, plan lifts) are not repeated.
+        strengthAgreesWithLine1: /back squat is up/.test(bulk.lines[0]) && bulk.signs.find((x) => x.id === 'strength')?.state === 'met' && bulk.verdict === 'on_track',
+        rowsNotRepeated: bulk.signs.filter((x) => x.inSummary).map((x) => x.id).sort().join() === 'strength,weight',
+        // A later run with nothing logged yet starts from the last run's weights, not a "first workout".
+        laterRun: /starts from the weights you ended the last one on/.test(
+          buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: [], biometrics: [], plan: bulkPlan, overview: { ...buildPlanOverview([], bulkPlan), cycleNumber: 2, calibrating: false } }).lines[0]
+        ),
         jobs: roadBulk.map((r) => r.job).join('|') === 'Grow muscle|Turn muscle into strength|Let your strength show',
         startsIn: roadBulk[0].status === 'current' && roadBulk[1].startsIn === 'Starts in 2 weeks' && roadBulk[2].startsIn === 'Starts in 3 weeks',
         cutJob: roadCut[0].job === 'Keep your muscle',
@@ -16141,9 +16150,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const pendingTopicMem69 = updateMem69(
       createMem69(),
       'Reset my program to Day 1',
-      'Confirm to reset 6 Week Starter Plan to Day 1.',
+      'Confirm to reset 6-Week Starter Plan to Day 1.',
       'Ben',
-      'Reset 6 Week Starter Plan to Day 1'
+      'Reset 6-Week Starter Plan to Day 1'
     );
     const topicShift69 = detectShift69(pendingTopicMem69, 'How much protein should I eat after training?');
     const shiftedPrompt69 = buildPrompt69({
@@ -16166,7 +16175,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         topicShift69.shifted === true &&
         topicShift69.from === 'program_planning' &&
         topicShift69.to === 'nutrition_sleep' &&
-        Boolean(topicShift69.promptNote?.includes('Reset 6 Week Starter Plan to Day 1')) &&
+        Boolean(topicShift69.promptNote?.includes('Reset 6-Week Starter Plan to Day 1')) &&
         shiftedPrompt69.includes('Conversational moments:') &&
         shiftedPrompt69.includes('Topic shift (program_planning -> nutrition_sleep)') &&
         strippedSignOff69 === 'Logged 80 kg × 8 on Bench Press.' &&

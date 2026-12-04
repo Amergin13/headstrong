@@ -23,6 +23,16 @@ import { MOVEMENT_NAME, buildMovementStandards } from './movementStandards';
 import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
 import { pickSafeReplacement } from './swapRecommendations';
 import { canPerformExerciseInLocation } from '../engine/progression';
+import { formatSentenceCase } from '../utils/typography';
+
+/** An exercise as people say it at the start of a line ("Back squat", "Romanian deadlift"). */
+const Lift = (name: string) => formatSentenceCase(name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/^Barbell\s+/i, '').trim());
+/** The same mid-sentence ("back squat"); proper nouns ("Romanian") and acronyms keep their capitals. */
+const lift = (name: string) => {
+  const plain = Lift(name);
+  return /^(?:[A-Z]{2,}|Romanian|Bulgarian|Russian)\b/.test(plain) ? plain : `${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
+};
+const oneMoreSet = (name: string) => `One more set of ${lift(name)} in each workout`;
 
 
 /**
@@ -311,7 +321,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       priority: 'high',
       surface: 'program',
       badgeLabel: 'You asked to avoid',
-      title: `Swap ${def.name} in your plan`,
+      title: `Swap ${lift(def.name)} in your plan`,
       rationale: `You asked to avoid ${def.name} (${edge.reason}). ${replacement.name} trains the same ${plainMuscleName(def.primaryMuscle)}; I can't say what is safe for an injury, so follow your doctor's or physiotherapist's guidance.`,
       ctaLabel: `Swap ${def.name} in program`,
       coachPrompt: `Swap ${def.name} for ${replacement.name} across my whole program because of ${edge.reason.toLowerCase()}`,
@@ -330,7 +340,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
           replacementIsTimed: replacement.isTimed,
           replacementDurationSeconds: replacement.defaultDurationSeconds,
           reason: edge.reason,
-          humanSummary: `${def.name} → ${replacement.name} (${edge.reason})`,
+          humanSummary: `${Lift(def.name)} becomes ${lift(replacement.name)}`,
         },
       ],
     });
@@ -366,7 +376,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseId: pullPriorityTarget.exerciseId,
         targetExerciseName: pullPriorityTarget.name,
         reason: 'Poliquin pulling balance',
-        humanSummary: `Move ${pullPriorityTarget.name} first when fresh`,
+        humanSummary: `${Lift(pullPriorityTarget.name)} first in the workout, while you're fresh`,
       });
       changes.push({
         kind: 'adjust_sets',
@@ -374,7 +384,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseName: pullPriorityTarget.name,
         setDelta: 1,
         reason: 'Poliquin pulling balance',
-        humanSummary: `+1 set on ${pullPriorityTarget.name} across sessions`,
+        humanSummary: oneMoreSet(pullPriorityTarget.name),
       });
     } else if (bestPullDef) {
       const existingPullInPlan = liftingTemplates
@@ -387,7 +397,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
           targetExerciseName: existingPullInPlan.name,
           setDelta: 1,
           reason: 'Poliquin pulling balance',
-          humanSummary: `+1 set on ${existingPullInPlan.name}`,
+          humanSummary: oneMoreSet(existingPullInPlan.name),
         });
       }
       changes.push({
@@ -400,7 +410,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         sets: 3,
         workoutFilter: 'upper_or_full',
         reason: 'Poliquin pulling balance',
-        humanSummary: `Add ${bestPullDef.name} (3 sets) to upper/full-body workouts`,
+        humanSummary: `${Lift(bestPullDef.name)}, 3 sets, added to your upper-body and full-body workouts`,
       });
     }
 
@@ -410,8 +420,8 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         kind: 'pull_push_imbalance',
         priority: 'high',
         surface: 'balance',
-        badgeLabel: 'Strength balance',
-        title: 'Build vertical pulling across your program',
+        badgeLabel: 'Balance',
+        title: 'Bring your pulling up to your pressing',
         rationale: `${pullImb.message} ${pullImb.advice}`,
         ctaLabel: 'Fix imbalance in program',
         coachPrompt: 'Rebalance my program for my pulling imbalance',
@@ -458,7 +468,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
           replacementEquipment: uniDef.equipment,
           replacementRepRange: uniDef.defaultRepRange,
           reason: `${diff.weakerSide}-side ${diff.symmetryPct}% symmetry`,
-          humanSummary: `${matchingPlanEx.name} → ${uniDef.name} so your ${diff.weakerSide} side sets the reps`,
+          humanSummary: `${Lift(matchingPlanEx.name)} becomes ${lift(uniDef.name)}, so your ${diff.weakerSide} side sets the reps`,
         });
       }
     } else if (matchingPlanEx) {
@@ -467,7 +477,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseId: matchingPlanEx.exerciseId,
         targetExerciseName: matchingPlanEx.name,
         reason: `${diff.weakerSide}-side symmetry (${diff.symmetryPct}%)`,
-        humanSummary: `Move ${matchingPlanEx.name} earlier to lead with your ${diff.weakerSide} side`,
+        humanSummary: `${Lift(matchingPlanEx.name)} moves earlier, so your ${diff.weakerSide} side works while you're fresh`,
       });
     }
 
@@ -477,9 +487,9 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         kind: 'unilateral_asymmetry',
         priority: 'medium',
         surface: 'balance',
-        badgeLabel: 'Symmetry',
-        title: `Address ${diff.weakerSide}-side ${diff.exerciseName} asymmetry`,
-        rationale: `Your ${diff.weakerSide} side is at ${diff.symmetryPct}% of the stronger side. One-side-at-a-time lifts, weaker side first, help both sides even up.`,
+        badgeLabel: 'Left and right',
+        title: `Bring your ${diff.weakerSide} side up`,
+        rationale: `On the ${lift(diff.exerciseName)}, your ${diff.weakerSide} side lifts ${diff.symmetryPct}% of what your ${diff.weakerSide === 'left' ? 'right' : 'left'} side does. Working one side at a time, weaker side first, lets it catch up.`,
         ctaLabel: 'Even out sides in program',
         coachPrompt: `Adapt my program to even out my ${diff.weakerSide}-side ${diff.exerciseName} asymmetry`,
         exerciseId: matchingPlanEx?.exerciseId ?? diff.exerciseId,
@@ -509,7 +519,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseId: laterInWorkout.exerciseId,
         targetExerciseName: laterInWorkout.name,
         reason: `${MOVEMENT_NAME[gap.weaker]} behind ${MOVEMENT_NAME[gap.stronger].toLowerCase()}`,
-        humanSummary: `Move ${laterInWorkout.name} to exercise #1 while fresh`,
+        humanSummary: `${Lift(laterInWorkout.name)} moves to the start of the workout, while you're fresh`,
       });
     } else {
       changes.push({
@@ -518,7 +528,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseName: anyInPillar.name,
         setDelta: 1,
         reason: `Close ${MOVEMENT_NAME[gap.weaker].toLowerCase()} strength gap`,
-        humanSummary: `+1 set on ${anyInPillar.name} across sessions`,
+        humanSummary: oneMoreSet(anyInPillar.name),
       });
     }
     registerIfEffective({
@@ -526,9 +536,12 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       kind: 'strength_level_gap',
       priority: 'medium',
       surface: 'balance',
-      badgeLabel: 'Level gap',
+      badgeLabel: 'Balance',
       title: `Bring up your ${MOVEMENT_NAME[gap.weaker].toLowerCase()}`,
-      rationale: `${gap.message} ${gap.advice}`,
+      // Plain words for the card (the level names and sources stay on the Progress Balance card).
+      rationale: `Your ${MOVEMENT_NAME[gap.weaker].toLowerCase()} is a full level behind your ${MOVEMENT_NAME[gap.stronger].toLowerCase()}${
+        /estimated from/i.test(gap.message) ? ', going by a lighter lift, so the real gap may be smaller' : ''
+      }. ${laterInWorkout ? "Training it first, while you're fresh, gives it your best sets." : 'One more set each workout helps it catch up.'}`,
       ctaLabel: `Prioritize ${MOVEMENT_NAME[gap.weaker].split(' ')[0]} in program`,
       coachPrompt: `Adjust my program to bring up my ${MOVEMENT_NAME[gap.weaker].toLowerCase()} strength gap`,
       exerciseId: anyInPillar.exerciseId,
@@ -574,9 +587,9 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       kind: 'exercise_plateau',
       priority: 'medium',
       surface: 'exercise',
-      badgeLabel: 'Plateau',
-      title: `Refresh stalled ${def.name}`,
-      rationale: `${def.name} has been flat across your last 3 sessions. Switching to ${freshVariation.name} for the rest of the plan gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
+      badgeLabel: 'Stalled lift',
+      title: `Freshen up your ${lift(def.name)}`,
+      rationale: `Your ${lift(def.name)} has been flat for your last 3 sessions. Switching to ${lift(freshVariation.name)} for the rest of the plan gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
       ctaLabel: `Rotate ${def.name} in program`,
       coachPrompt: `Swap stalled ${def.name} for ${freshVariation.name} across my whole program`,
       exerciseId: def.id,
@@ -592,7 +605,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
           replacementEquipment: freshVariation.equipment,
           replacementRepRange: freshVariation.defaultRepRange,
           reason: 'break 3-session plateau',
-          humanSummary: `${def.name} → ${freshVariation.name} across program`,
+          humanSummary: `${Lift(def.name)} becomes ${lift(freshVariation.name)} for the rest of the plan`,
         },
       ],
     });
@@ -632,12 +645,12 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
             kind: 'volume_gap',
             priority: 'medium',
             surface: 'program',
-            badgeLabel: 'Weekly volume',
-            title: `Add ${label.toLowerCase()} sets`,
+            badgeLabel: 'Weekly sets',
+            title: `Give your ${label.toLowerCase()} more work`,
             rationale:
               lowMuscle.plannedSets !== undefined
-                ? `Your plan gives ${lowMuscle.displayName.toLowerCase()} ${lowMuscle.plannedSets} hard sets this week; the usual range at your experience is ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]}. Adding a set per session raises it.`
-                : `${lowMuscle.displayName} is at ${lowMuscle.weeklySets} of ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} hard sets this week. Adding a set per session raises it.`,
+                ? `Your plan gives your ${lowMuscle.displayName.toLowerCase()} ${lowMuscle.plannedSets} hard sets this week, below the ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} that usually builds muscle at your level. One more set each workout brings them closer.`
+                : `Your ${lowMuscle.displayName.toLowerCase()} got ${lowMuscle.weeklySets} hard sets this week, below the ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} that usually builds muscle at your level. One more set each workout brings them closer.`,
             ctaLabel: `Add ${label.toLowerCase()} volume in program`,
             coachPrompt: `Adjust my program to add a working set on ${planMatch.name} across all sessions`,
             exerciseId: planMatch.exerciseId,
@@ -649,7 +662,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
                 targetExerciseName: planMatch.name,
                 setDelta: 1,
                 reason: `raise ${lowMuscle.displayName.toLowerCase()} weekly sets toward the minimum that builds muscle`,
-                humanSummary: `+1 working set on ${planMatch.name} across sessions`,
+                humanSummary: oneMoreSet(planMatch.name),
               },
             ],
           });
@@ -672,15 +685,15 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 }
 
 const BLOCK_TIMING_TITLE: Record<BlockTimingKind, string> = {
-  early_realisation: 'Start realisation (deload) now',
-  extend_accumulation: 'Repeat accumulation week 4',
-  skip_realisation: 'Skip realisation and start the next block',
+  early_realisation: 'Take the lighter week now',
+  extend_accumulation: 'Repeat week 4 before going heavier',
+  skip_realisation: 'Skip the lighter week and start the next run',
 };
 
 const BLOCK_TIMING_EFFECT: Record<BlockTimingKind, string> = {
   early_realisation: 'Your next workouts become week 6: about half the sets at the same weights, with easy effort.',
-  extend_accumulation: 'Your next workouts repeat week 4 before intensification starts.',
-  skip_realisation: 'Your next workouts start week 1 of a new block, set from your latest numbers.',
+  extend_accumulation: 'Your next workouts repeat week 4 before the heavier week starts.',
+  skip_realisation: 'Your next workouts start week 1 of the next run, set from your latest numbers.',
 };
 
 /** The block-timing suggestion for the athlete's plan right now, if any. */
@@ -733,7 +746,7 @@ export function blockTimingSuggestion(input: {
     kind: 'block_timing',
     priority: move.kind === 'early_realisation' ? 'high' : 'medium',
     surface: 'program',
-    badgeLabel: 'Phase timing',
+    badgeLabel: 'Timing',
     title: BLOCK_TIMING_TITLE[move.kind],
     rationale: `${move.reason} ${BLOCK_TIMING_EFFECT[move.kind]}`,
     ctaLabel: 'Accept',
