@@ -4,6 +4,7 @@ import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
   PlanWorkoutOverview,
@@ -194,8 +195,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const totalWeeks = planWeeks.length;
   // Program layer: is the plan getting the athlete to their goal, and the road there.
   const story = useMemo(
-    () => buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan }),
-    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan]
+    () =>
+      buildPlanGoalStory({
+        profile,
+        workouts,
+        biometrics,
+        activities,
+        bodyweightKg,
+        plan: trainingPlan,
+        overview: plan,
+        // The graph's Goal expectation, when this page shows the plan the graph measured.
+        expectation: trainingPlan.id === resolveActivePlan(profile).id ? knowledgeGraph.goalExpectation : undefined,
+      }),
+    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph]
   );
   const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.

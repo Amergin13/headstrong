@@ -12257,6 +12257,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       // What is realistic for the goal over the plan's own length, and whether the athlete tracks on it.
       {
         const { goalExpectations, describeGoalExpectation, checkGoalExpectation, effectiveExperience } = await import('../../services/athleteGoals');
+        const { buildAthleteKnowledgeGraph } = await import('../knowledgeGraph');
+        const { OBJECT_MODEL, mentionsIn } = await import('../objectModel');
+        const { buildStrengthSummary } = await import('../../services/progressOverview');
         const longPlan = { ...bulkPlan, templates: [...bulkPlan.templates, { ...bulkPlan.templates[0], week: 8 }] };
         const long = buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: bulkWorkouts, biometrics: weighIns(0.3), bodyweightKg: 80, plan: longPlan, overview: buildPlanOverview(bulkWorkouts, longPlan) });
         const noScale = describeGoalExpectation(goalExpectations({ phase: 'Lean Bulk', weeks: 6, level: 'intermediate' }), 'kg');
@@ -12268,7 +12271,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         const longAgo = [{ ...bulkWorkouts[0], date: day(30 * 7) }];
         const expChecks: Record<string, boolean> = {
           bulkRange: /^Over 6 weeks, a realistic gain is 1\.2–2\.4 kg, at most half of it muscle, with your main lifts up about 3–6%\./.test(bulk.expectation),
-          bulkTracked: /weight (?:and lifts are both )?on track|weight is on track/i.test(bulk.expectation),
+          bulkTracked: /in line with what's realistic/i.test(bulk.expectation),
           cutWrongWay: /rising, the wrong way for losing fat/.test(cut.expectation) && /realistic loss is 2\.4–4\.8 kg and 1–5 cm off your waist/.test(cut.expectation),
           importedLength: /^Over 8 weeks, a realistic gain is 1\.6–3\.2 kg/.test(long.expectation),
           noWeighInNoKg: /0\.25–0\.5% of your bodyweight a week/.test(noScale) && !/kg/.test(noScale),
@@ -12281,6 +12284,33 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           historyOutgrowsNew:
             effectiveExperience({ experienceLevel: 'new' } as UserProfile, longAgo) === 'intermediate' && effectiveExperience({ experienceLevel: 'new' } as UserProfile, bulkWorkouts) === 'new',
           inFacts: bulk.facts.includes(bulk.expectation),
+          // One value on every related card: the graph carries it, the Goal object declares it, cards read it.
+          graphCarries: (() => {
+            const g = buildAthleteKnowledgeGraph(bulkWorkouts, weighIns(0.3), SEED_EXERCISES, profileFor('Lean Bulk'), {} as never);
+            const story = buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: bulkWorkouts, biometrics: weighIns(0.3), plan: bulkPlan, overview: bulkOverview });
+            const chosen = g.goals.find((x) => x.measure.type === 'body');
+            return (
+              g.goalExpectation.sentence === story.expectation &&
+              chosen?.measure.type === 'body' &&
+              chosen.measure.expectation === g.goalExpectation.short &&
+              /^Realistic over 6 weeks: [\d.]+–[\d.]+ kg gained/.test(g.goalExpectation.short)
+            );
+          })(),
+          objectModel:
+            OBJECT_MODEL.Goal.attributes.expectation?.calculatedBy === 'buildGoalExpectationProfile' &&
+            ['Can I lose 6kg in 6 weeks?', 'is that realistic', 'how much muscle can I build?'].every((m) =>
+              mentionsIn(m).hits.some((h) => h.object === 'Goal' && h.key === 'expectation')
+            ) &&
+            !mentionsIn('how much weight should I lift today').hits.some((h) => h.object === 'Goal'),
+          bodyCard: (() => {
+            const g = buildAthleteKnowledgeGraph(bulkWorkouts, weighIns(0.3), SEED_EXERCISES, profileFor('Lean Bulk'), {} as never);
+            const c = compMod.buildCompositionOverview({ biometrics: weighIns(0.3), goalPhase: 'Lean Bulk', timeline: '3M', formatWeight: (kg) => `${Math.round(kg * 10) / 10} kg`, expectation: g.goalExpectation });
+            return c.summary.fallback.split('\n')[0].includes(g.goalExpectation.short) && g.goalExpectation.facts.every((f) => c.summary.facts.includes(f));
+          })(),
+          strengthCard: (() => {
+            const g = buildAthleteKnowledgeGraph(bulkWorkouts, weighIns(0.3), SEED_EXERCISES, profileFor('Lean Bulk'), {} as never);
+            return buildStrengthSummary({ levels: [], personalBests: [], formatWeight: (kg) => `${kg} kg`, expectation: g.goalExpectation }).facts.includes(g.goalExpectation.liftsShort);
+          })(),
           voice: [bulk.expectation, cut.expectation, long.expectation, noScale].every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null),
         };
         const expFailed = Object.keys(expChecks).filter((k) => !expChecks[k]);

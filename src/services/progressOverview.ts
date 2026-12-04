@@ -4,6 +4,7 @@
  * measurement views. Every figure comes from the function the detail screens use, so the overview
  * and the drill-ins agree.
  */
+import type { GoalExpectationProfile } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
@@ -677,6 +678,8 @@ export function buildStrengthSummary(input: {
   balanceNote?: string;
   formatWeight: (kg: number) => string;
   today?: string;
+  /** What is realistic for the main lifts over the plan, and the tracking (the knowledge graph's `goalExpectation`). */
+  expectation?: Pick<GoalExpectationProfile, 'liftsShort' | 'checks'>;
 }): GoalsSummary {
   const { levels, personalBests, balanceNote, formatWeight } = input;
   const today = input.today ?? localDateString();
@@ -723,13 +726,21 @@ export function buildStrengthSummary(input: {
       : logged.length > 0
       ? `Your level is set on ${logged.length} of your main lifts.`
       : 'Log a squat, deadlift, bench press, overhead press or chin-up to see your level on each lift.';
+  // The Goal's expectation for the main lifts: how they track against what is realistic for this plan.
+  const liftCheck = input.expectation?.checks.find((c) => c.id === 'strength' && c.clause);
+  if (input.expectation) {
+    facts.push(input.expectation.liftsShort);
+    if (liftCheck) facts.push(`Main lifts since the plan began: ${liftCheck.clause}.`);
+  }
   const next = balanceNote
     ? balanceNote
+    : liftCheck
+    ? `${liftCheck.clause.charAt(0).toUpperCase()}${liftCheck.clause.slice(1)} for this plan.`
     : closest
     ? `Next level up: ${closest.next} on your ${(LIFT_SHORT_NAME[closest.pillar] ?? closest.name).toLowerCase()}; keep adding reps or weight there.`
     : sparse
     ? 'Each finished workout adds to your level on each lift.'
-    : 'Keep adding reps or weight on your main lifts.';
+    : input.expectation?.liftsShort ?? 'Keep adding reps or weight on your main lifts.';
 
   return { facts, fallback: `${trend}\n${next}`, sparse, systemPrompt: STRENGTH_SUMMARY_SYSTEM_PROMPT };
 }

@@ -273,8 +273,48 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     storedIn: 'UserProfile.goalSettings (built by buildAthleteGoals)',
     attributes: {
       progress: { source: 'calculated', calculatedBy: 'buildAthleteGoals' },
+      // What the chosen goal can realistically deliver over the plan (weight, waist, body fat, main
+      // lifts), carried by the knowledge graph as `goalExpectation`.
+      expectation: {
+        source: 'calculated',
+        calculatedBy: 'buildGoalExpectationProfile',
+        terms: {
+          always: [
+            'realistic',
+            'realistically',
+            'unrealistic',
+            'achievable',
+            'doable',
+            'attainable',
+            'expectations',
+            'what can i expect',
+            'what should i expect',
+            'what to expect',
+            'possible to lose',
+            'possible to gain',
+            'possible to build',
+            'can i lose',
+            'can i gain',
+            'can i build',
+            'can i put on',
+            'can i drop',
+            'how much can i lose',
+            'how much can i gain',
+            'how much muscle can i',
+            'how much stronger can i',
+            'how fast can i',
+            'how quickly can i',
+          ],
+        },
+      },
+      // Whether the athlete is ahead, in line or behind that, since the plan began.
+      tracking: { source: 'calculated', calculatedBy: 'checkGoalExpectation' },
     },
-    relationships: [{ relation: 'MEASURED_BY', to: 'Exercise', cardinality: 'many:many' }],
+    relationships: [
+      { relation: 'MEASURED_BY', to: 'Exercise', cardinality: 'many:many' },
+      { relation: 'JUDGED_ON', to: 'BiometricReading', cardinality: 'many:many' },
+      { relation: 'PACED_BY', to: 'Program', cardinality: 'many:many' },
+    ],
     exposure: 'destination',
   },
   ExerciseNote: {
@@ -396,6 +436,15 @@ export interface ExposureTopic {
 }
 
 export const UI_EXPOSURE_TOPICS: ExposureTopic[] = [
+  {
+    id: 'goal-expectations',
+    topic: 'What the chosen goal can realistically deliver over the plan, and whether the athlete is tracking on it',
+    exposure: 'inContext',
+    shownOn: ['Program', 'Goal', 'BiometricReading', 'StrengthStandard'],
+    onScreen:
+      'One sentence where the goal is judged: the Program verdict (range and tracking), the Main goal card and the Body card (range in kg), the Strength card (main lifts). Never its own card.',
+    coachReads: 'knowledgeGraph.goalExpectation (buildGoalExpectationProfile); answerGoalExpectation for a named target',
+  },
   {
     id: 'recovery',
     topic: 'Recovery and readiness (sleep, HRV, watch recovery, muscles still recovering)',

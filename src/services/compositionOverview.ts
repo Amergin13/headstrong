@@ -22,6 +22,7 @@ import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
 import { markPromptRejected, mismatchedWeightUnit, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { promptOnDeviceModel } from './onDeviceModel';
 import type { BodyDirection } from './progressSeries';
+import type { GoalExpectationProfile } from './athleteGoals';
 import { BODY_GOAL_WANTS, ChartTimeline, timelineCutoffDate, timelineWindowLabel, weightPace } from './progressSeries';
 import { strengthIndexSeries } from './strengthTrend';
 import {
@@ -209,6 +210,8 @@ export function buildCompositionOverview(input: {
   /** Completed workouts; without them the insight says nothing about the lifts. */
   workouts?: WorkoutSession[];
   today?: string;
+  /** What is realistic for the goal (the knowledge graph's `goalExpectation`). */
+  expectation?: Pick<GoalExpectationProfile, 'short' | 'facts'>;
 }): CompositionOverviewModel {
   const {
     biometrics,
@@ -527,6 +530,15 @@ export function buildCompositionOverview(input: {
         : weightDir === 'steady'
         ? 'A steady weight can still hide fat lost and muscle gained; your waist is the usual guide.'
         : 'Weight alone cannot show whether the change is muscle or fat; your waist is the usual guide.');
+  }
+
+  // What is realistic for the goal, in kg, after the weight's pace (the Goal object's expectation).
+  if (input.expectation) {
+    facts.push(...input.expectation.facts);
+    if (!sparse && currentPace && input.expectation.short) {
+      const [first, ...rest] = fallback.split('\n');
+      fallback = [`${first} ${input.expectation.short}`, ...rest].join('\n');
+    }
   }
 
   return {

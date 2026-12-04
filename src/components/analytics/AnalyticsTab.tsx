@@ -290,8 +290,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         formatPreciseWeight: (kg) => units.formatPrecise(kg),
         formatLength: fmt.length,
         workouts,
+        expectation: knowledgeGraph.goalExpectation,
       }),
-    [biometrics, profile.goalPhase, detailTimeline, units, fmt, workouts]
+    [biometrics, profile.goalPhase, detailTimeline, units, fmt, workouts, knowledgeGraph]
   );
   const compositionDetailSummary = useCompositionSummaryText(compositionDetailOverview.summary);
   const measurementsSummary = useMemo(
@@ -379,8 +380,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         personalBests,
         balanceNote,
         formatWeight: (kg) => units.formatPrecise(kg),
+        expectation: knowledgeGraph.goalExpectation,
       }),
-    [hasBodyweight, movementStandards, personalBests, balanceNote, units]
+    [hasBodyweight, movementStandards, personalBests, balanceNote, units, knowledgeGraph]
   );
   const strengthInsight = useGoalSummaryText(strengthSummary, !calibrating && hasWidget('strength-standards'));
 
@@ -1157,6 +1159,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             goalPhase={profile.goalPhase}
             onOpenLog={() => setDetail('weight')}
             workouts={workouts}
+            expectation={knowledgeGraph.goalExpectation}
           >
             <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
               <div className="flex items-center justify-between gap-2">

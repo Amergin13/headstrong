@@ -30,7 +30,7 @@
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
 import { calculateEmaSeries } from '../engine/ema';
-import { PlanOverview, TrainingPlan, buildPlanRoadmap, describePlanWeek, planMainLiftIds } from '../engine/muscleBuildingProgram';
+import { PlanOverview, TrainingPlan, buildPlanOverview, buildPlanRoadmap, describePlanWeek, planMainLiftIds } from '../engine/muscleBuildingProgram';
 import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
@@ -165,7 +165,7 @@ export interface BodyMeasure {
   fatFreeMassChangeKg?: number;
   /** Secondary 12+ week consumer BIA directional overlay with explicit uncertainty band. */
   biaOverlay?: BiaDirectionalOverlay;
-  /** What is realistic for the goal over 6 weeks, as one short sentence (goalExpectations). */
+  /** What is realistic for the goal over the plan, as one short sentence in kg (GoalExpectationProfile.short). */
   expectation: string;
 }
 
@@ -220,6 +220,8 @@ export interface AthleteGoalsInput {
   /** 7-day average bodyweight. Only used when the athlete has logged a weigh-in. */
   bodyweightKg?: number;
   now?: number;
+  /** What is realistic for the goal, as the knowledge graph carries it (built here when absent). */
+  expectation?: GoalExpectationProfile;
 }
 
 export const WEEKLY_GOAL_ID = 'process-sessions-per-week';
@@ -731,16 +733,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       nextStep,
       fatFreeMassChangeKg: biaOverlay?.isDirectionalReady ? biaOverlay.fatFreeMassChangeKg : undefined,
       biaOverlay,
-      expectation: describeGoalExpectation(
-        goalExpectations({
-          phase,
-          weeks: EXPECTATION_DEFAULT_WEEKS,
-          level: effectiveExperience(input.profile, input.workouts, input.now),
-          bodyweightKg: hasWeighIn ? input.bodyweightKg : undefined,
-        }),
-        input.profile.weightUnit || 'kg',
-        'short'
-      ),
+      expectation: (input.expectation ?? buildGoalExpectationProfile(input)).short,
     },
     current: signsMet,
     target: signs.length,
@@ -906,7 +899,7 @@ export interface ExpectationCheck {
   actual: number;
   /** The change expected by now, pro-rated from the span. */
   expected: Range;
-  /** A clause, lower case, no full stop: "your weight is on track". Empty when too early to say. */
+  /** A clause, lower case, no full stop: "your weight is in line with what's realistic". Empty when too early to say. */
   clause: string;
 }
 
@@ -932,7 +925,7 @@ export function checkGoalExpectation(
     let clause: string;
     if (a >= lo && a <= hi) {
       state = 'on';
-      clause = 'your weight is on track';
+      clause = "your weight is in line with what's realistic";
     } else if (e.phase === 'Maingain') {
       state = 'wrong_way';
       clause = `your weight is drifting ${a > 0 ? 'up' : 'down'}`;
@@ -967,7 +960,7 @@ export function checkGoalExpectation(
         : state === 'on'
         ? e.phase === 'Cut / Recomp'
           ? 'your lifts are holding, as they should'
-          : 'your lifts are on track'
+          : "your lifts are in line with what's realistic"
         : state === 'behind'
         ? e.phase === 'Cut / Recomp'
           ? 'your lifts are slipping, which a smaller deficit would ease'
@@ -978,11 +971,11 @@ export function checkGoalExpectation(
   return out;
 }
 
-/** The checks as one sentence: "Your weight is on track and your lifts are ahead of what was expected." */
+/** The checks as one sentence: "Your weight is in line with what's realistic and your lifts are ahead of what was expected." */
 export function describeExpectationChecks(checks: ExpectationCheck[]): string {
   const said = checks.filter((c) => c.clause);
   if (!said.length) return '';
-  if (said.length > 1 && said.every((c) => c.state === 'on')) return 'Your weight and lifts are both on track.';
+  if (said.length > 1 && said.every((c) => c.state === 'on')) return "Your weight and lifts are both in line with what's realistic.";
   const text = said.map((c) => c.clause).join(said.some((c) => c.clause.includes(',')) ? '; ' : ' and ');
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
@@ -1335,7 +1328,6 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   const parts: string[] = [];
   let liftsMove: 'up' | 'down' | 'mixed' | 'steady' | undefined;
   let pace: ReturnType<typeof weightPace> = null;
-  let liftChangePct: number | undefined;
   if (startDate) {
     // Weight: the one current pace (weightPace), the figure the goal check and Body use.
     pace = weightPace(biometrics, phase);
@@ -1348,9 +1340,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       );
     }
 
-    const changes = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg });
-    if (changes.length) liftChangePct = changes.reduce((sum, l) => sum + (l.toKg / l.fromKg - 1) * 100, 0) / changes.length;
-    const lifts = changes.map((l) => ({ name: liftName(l.name), change: l.change }));
+    const lifts = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg }).map((l) => ({ name: liftName(l.name), change: l.change }));
     const allUp = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => b.change - a.change);
     const allDown = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => a.change - b.change);
     liftsMove = allUp.length && allDown.length ? 'mixed' : allUp.length ? 'up' : allDown.length ? 'down' : lifts.length ? 'steady' : undefined;
@@ -1427,30 +1417,10 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     line2 = 'This is the last phase of the plan. The next run starts from the weights you end on.';
   }
 
-  // What is realistic over this plan (its own length, so imported plans of any length fit), and,
-  // once there is something to compare, whether the athlete is tracking on it.
-  const unit = profile.weightUnit || 'kg';
-  const today = localDateString(new Date(input.now ?? Date.now()));
-  const planWeeks = Math.max(1, ...plan.templates.map((t) => t.week));
-  const expected = goalExpectations({
-    phase,
-    weeks: planWeeks,
-    level: effectiveExperience(profile, workouts, input.now),
-    bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? input.bodyweightKg : undefined,
-  });
-  const expectationChecks = startDate
-    ? checkGoalExpectation(
-        expected,
-        {
-          weeksIn: daysBetweenLocalDates(startDate, today) / 7,
-          weightChangeKg: weightChangeSince(biometrics, startDate),
-          liftChangePct,
-          strengthJudgedFrom: strengthWeek,
-        },
-        unit
-      )
-    : [];
-  const expectation = [describeGoalExpectation(expected, unit), describeExpectationChecks(expectationChecks)].filter(Boolean).join(' ');
+  // What is realistic over this plan, and whether the athlete is tracking on it: the graph's profile.
+  const profileOfGoal = input.expectation ?? buildGoalExpectationProfile({ ...input, plan, overview });
+  const expectation = profileOfGoal.sentence;
+  const expectationChecks = profileOfGoal.checks;
 
   const goalName = GOAL_DISPLAY_NAME[phase];
   return {
@@ -1467,6 +1437,76 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       line2,
       expectation,
       ...signs.map((s) => `${s.label}: ${s.text}${s.state === 'later' ? ` (expected from week ${s.dueWeek})` : ''}.`),
+    ],
+  };
+}
+
+/**
+ * What is realistic for the athlete's goal and whether they are tracking on it, in one place: the
+ * knowledge graph carries it (`goalExpectation`) and every related card reads it (Program verdict,
+ * Main goal, Body, Strength, the coach). The span is the active plan's own length, so imported or
+ * custom plans of any length fit; the baseline is the plan's start (7-day average weight then, each
+ * main lift's estimated max from its last session before the plan), so imported history counts.
+ */
+export interface GoalExpectationProfile {
+  expectation: GoalExpectation;
+  /** "Over 6 weeks, a realistic gain is 1.2–2.4 kg, at most half of it muscle, with your main lifts up about 3–6%." plus tracking. */
+  sentence: string;
+  /** Kg only, for goal cards and the Body card: "Realistic over 6 weeks: 1.2–2.4 kg gained, at most half of it muscle." Empty without a weigh-in. */
+  short: string;
+  /** For the Strength card: "Realistic over 6 weeks: main lifts up about 3–6%." */
+  liftsShort: string;
+  checks: ExpectationCheck[];
+  /** The checks as one sentence; empty until there is something to judge. */
+  tracking: string;
+  /** Weeks into the plan run (undefined before its first session). */
+  weeksIn?: number;
+  facts: string[];
+}
+
+export function buildGoalExpectationProfile(input: AthleteGoalsInput & { plan?: TrainingPlan; overview?: PlanOverview }): GoalExpectationProfile {
+  const { profile, workouts, biometrics } = input;
+  const phase: GoalPhase = profile.goalPhase || 'Lean Bulk';
+  const unit = profile.weightUnit || 'kg';
+  const plan = input.plan ?? resolveActivePlan(profile);
+  const overview =
+    input.overview ?? buildPlanOverview(workouts, plan, input.activities ?? [], profile.planCycleStarts, profile.planStartWorkouts);
+  const weeks = plan.templates.length ? Math.max(...plan.templates.map((t) => t.week)) : EXPECTATION_DEFAULT_WEEKS;
+  const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
+  const bodyweightKg = hasWeighIn ? input.bodyweightKg ?? calculateEmaSeries(biometrics).pop()?.ema : undefined;
+  const bodyFatPct = [...biometrics].filter((b) => (b.bodyFatPct || 0) > 0).sort((a, b) => a.date.localeCompare(b.date)).pop()?.bodyFatPct;
+  const expectation = goalExpectations({ phase, weeks, level: effectiveExperience(profile, workouts, input.now), bodyweightKg, bodyFatPct });
+
+  const startDate = overview.workouts
+    .filter((w) => w.session && !w.isActive)
+    .map((w) => (w.session as WorkoutSession).date)
+    .sort()[0];
+  let checks: ExpectationCheck[] = [];
+  let weeksIn: number | undefined;
+  if (startDate) {
+    weeksIn = daysBetweenLocalDates(startDate, localDateString(new Date(input.now ?? Date.now()))) / 7;
+    const changes = planLiftChanges({ plan, overview, workouts, bodyweightKg });
+    const liftChangePct = changes.length ? changes.reduce((sum, l) => sum + (l.toKg / l.fromKg - 1) * 100, 0) / changes.length : undefined;
+    const strengthJudgedFrom = plan.followsBlock ? plan.phases.find((p) => p.blockPhase === STRENGTH_SHOWS_IN)?.weeks[0] : undefined;
+    checks = checkGoalExpectation(expectation, { weeksIn, weightChangeKg: weightChangeSince(biometrics, startDate), liftChangePct, strengthJudgedFrom }, unit);
+  }
+  const range = describeGoalExpectation(expectation, unit);
+  const tracking = describeExpectationChecks(checks);
+  const liftsShort =
+    phase === 'Cut / Recomp'
+      ? `Realistic over ${plural(weeks, 'week')}: main lifts held while you lose fat.`
+      : `Realistic over ${plural(weeks, 'week')}: main lifts up about ${Math.round(expectation.strengthPct.min)}–${Math.round(expectation.strengthPct.max)}%.`;
+  return {
+    expectation,
+    sentence: [range, tracking].filter(Boolean).join(' '),
+    short: describeGoalExpectation(expectation, unit, 'short'),
+    liftsShort,
+    checks,
+    tracking,
+    weeksIn,
+    facts: [
+      `What is realistic for ${GOAL_DISPLAY_NAME[phase]}: ${range}`,
+      ...checks.filter((c) => c.clause).map((c) => `Tracking (${c.id}, ${Math.round((weeksIn ?? 0) * 10) / 10} weeks into the plan): ${c.clause}.`),
     ],
   };
 }

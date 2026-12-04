@@ -2083,6 +2083,7 @@ export const DesignSystemContent: React.FC<{
                 biometrics={fixtures.compositionBiometrics}
                 goalPhase={fixtures.profile.goalPhase}
                 workouts={fixtures.workouts}
+                expectation={fixtures.knowledgeGraph.goalExpectation}
                 onOpenLog={() => undefined}
               />
 

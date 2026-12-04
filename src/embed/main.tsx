@@ -117,6 +117,7 @@ const Strength: React.FC = () => {
     personalBests: fixtures.personalBests,
     balanceNote: report.imbalances[0]?.message,
     formatWeight,
+    expectation: fixtures.knowledgeGraph.goalExpectation,
   }).fallback;
   const ref = useRef<HTMLDivElement>(null);
   useOnlyResponds(ref, '[data-flip]');
@@ -243,6 +244,7 @@ const CARDS: Record<string, () => React.ReactNode> = {
       biometrics={fixtures.compositionBiometrics}
       goalPhase={fixtures.profile.goalPhase}
       workouts={fixtures.workouts}
+      expectation={fixtures.knowledgeGraph.goalExpectation}
     />
   ),
   history: () => <History />,

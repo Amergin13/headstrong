@@ -37,6 +37,7 @@ import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../util
 import {
   activeGoals,
   buildAthleteGoals,
+  buildGoalExpectationProfile,
   buildPlanGoalStory,
   describeGoalExpectation,
   describeGoalStanding,
@@ -113,10 +114,6 @@ export function answerPlanGoal(
   }`;
 }
 
-/** "Can I lose 6 kg in 6 weeks?", "how much muscle can I build?", "is -6% body fat realistic?". */
-export const GOAL_EXPECTATION_RE =
-  /\b(realistic|achievable|doable|possible to (?:lose|gain|drop|build)|can i (?:lose|gain|drop|build|put on)|how (?:much|fast|quickly) (?:weight|fat|body ?fat|muscle|kg|kilos?|lbs?|pounds) (?:can|could|should|will) i|how much (?:stronger|muscle) (?:can|could|should|will) i|what (?:should|can) i expect)\b/i;
-
 /**
  * What is realistic for the goal, from goalExpectations (the Program and Progress figure), and,
  * when the athlete names a target ("6 kg in 6 weeks", "6% body fat"), whether that target fits it.
@@ -189,6 +186,10 @@ export function answerGoalExpectation(
     }
     if (askedKg >= lo * 0.9) return `Yes, ${said} in ${span} is realistic at a steady pace. ${realistic}`;
     return `Yes, ${said} in ${span} is well within reach; up to ${formatPreciseWeight(hi, unit)} is realistic. ${realistic}`;
+  }
+  // No target named: the Goal's own expectation and tracking, as the Program page and the graph carry them.
+  if (!weeksAsked && !monthsAsked && phase === (profile.goalPhase || 'Lean Bulk')) {
+    return buildGoalExpectationProfile({ profile, workouts, biometrics, activities, bodyweightKg: bw }).sentence;
   }
   return realistic;
 }
