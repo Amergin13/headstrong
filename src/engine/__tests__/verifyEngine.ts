@@ -12302,10 +12302,18 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
               mentionsIn(m).hits.some((h) => h.object === 'Goal' && h.key === 'expectation')
             ) &&
             !mentionsIn('how much weight should I lift today').hits.some((h) => h.object === 'Goal'),
-          bodyCard: (() => {
+          bodyCard: await (async () => {
             const g = buildAthleteKnowledgeGraph(bulkWorkouts, weighIns(0.3), SEED_EXERCISES, profileFor('Lean Bulk'), {} as never);
             const c = compMod.buildCompositionOverview({ biometrics: weighIns(0.3), goalPhase: 'Lean Bulk', timeline: '3M', formatWeight: (kg) => `${Math.round(kg * 10) / 10} kg`, expectation: g.goalExpectation });
-            return c.summary.fallback.split('\n')[0].includes(g.goalExpectation.short) && g.goalExpectation.facts.every((f) => c.summary.facts.includes(f));
+            // The website's Body card: a scale reading of what the change is made of stands alone.
+            const { buildShowcaseFixtures } = await import('../../designSystem/showcaseFixtures');
+            const fx = buildShowcaseFixtures('kg');
+            const site = compMod.buildCompositionOverview({ biometrics: fx.compositionBiometrics, goalPhase: fx.profile.goalPhase, timeline: '1Y', formatWeight: (kg) => `${kg} kg`, workouts: fx.workouts, expectation: fx.knowledgeGraph.goalExpectation });
+            return (
+              c.summary.fallback.split('\n')[0].includes(g.goalExpectation.short) &&
+              g.goalExpectation.facts.every((f) => c.summary.facts.includes(f)) &&
+              !site.summary.fallback.includes('Realistic over')
+            );
           })(),
           strengthCard: (() => {
             const g = buildAthleteKnowledgeGraph(bulkWorkouts, weighIns(0.3), SEED_EXERCISES, profileFor('Lean Bulk'), {} as never);

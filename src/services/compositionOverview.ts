@@ -535,7 +535,8 @@ export function buildCompositionOverview(input: {
   // What is realistic for the goal, in kg, after the weight's pace (the Goal object's expectation).
   if (input.expectation) {
     facts.push(...input.expectation.facts);
-    if (!sparse && currentPace && input.expectation.short) {
+    // Only after a line about the weight's pace; a scale reading of what the change is made of stands alone.
+    if (!sparse && currentPace && input.expectation.short && fallback.startsWith(lead)) {
       const [first, ...rest] = fallback.split('\n');
       fallback = [`${first} ${input.expectation.short}`, ...rest].join('\n');
     }
