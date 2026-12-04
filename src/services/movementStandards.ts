@@ -11,7 +11,7 @@ import {
 } from '../engine/strengthStandards';
 import { kilgoreAgeGroup } from '../engine/kilgoreStandards';
 import { calculateBestPillarDetails, isTestedBest } from './storage';
-import { localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
 import { buildBodyweightEmaLookup } from '../engine/ema';
 import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
@@ -321,7 +321,7 @@ export function buildStandardsAnswer(report: MovementStandardsReport, hasBodywei
   } else {
     parts.push(`Your levels (compared with ${report.tableLabel} at your bodyweight):`);
     for (const l of logged) {
-      const since = l.firstLevel ? `, up from ${l.firstLevel} when you started` : '';
+      const since = l.firstLevel ? `, up from ${l.firstLevel} when first logged${l.firstLoggedOn ? ` on ${formatShortDate(l.firstLoggedOn, 'auto')}` : ''}` : '';
       const caveatNote = l.caveat ? ` (${l.caveat})` : '';
       parts.push(`• ${l.name}: ${l.tier} ${l.subDivision} (${l.tested ? 'tested' : `estimated${l.bestFrom ? ` from ${l.bestFrom}` : ''}`})${since}.${l.next ? ` Next: ${l.next}.` : ''}${caveatNote}`);
     }

@@ -70,7 +70,8 @@ import {
   WorkoutSet,
   resolveWorkoutDisplaySettings,
 } from '../engine/types';
-import { ensureWarmupSetsOnExercise, isFirstCompoundForPillar } from '../engine/warmup';
+import { ensureWarmupSetsOnExercise, isCompoundMovement, isFirstCompoundForPillar } from '../engine/warmup';
+import { setIntent, setIntentPhrase } from './exerciseInsight';
 import { localDateOffset, localDateString } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 import type { CoachTurnSubject } from './coachPersonalization';
@@ -1628,10 +1629,12 @@ export async function executeAdjustWorkoutVolume(
     if (pendingWorking.length === 0 && rawArgs.modifier_type !== 'increase_sets') return ex;
 
     if (rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time') {
+      // Short on time: the main (compound) lifts give up one set and keep at least two, because they
+      // train the most muscle per set; the smaller lifts drop to one.
       const targetRemaining =
         rawArgs.modifier_type === 'short_on_time'
-          ? exIdx < 3
-            ? 2
+          ? isCompoundMovement(ex)
+            ? Math.max(2, working.length - 1)
             : 1
           : explicitTargetSets !== undefined
             ? explicitTargetSets
@@ -1701,16 +1704,44 @@ export async function executeAdjustWorkoutVolume(
   );
   const updatedWorkout: WorkoutSession = { ...activeWorkout, exercises: updatedExercises };
 
-  const previousDisplay =
-    rawArgs.modifier_type === 'deload_load'
-      ? `Standard load (${workingCountBefore} working sets)`
-      : `${workingCountBefore} working sets`;
-  const nextDisplay =
-    rawArgs.modifier_type === 'deload_load'
-      ? `-${Math.round(loadDropPct)}% weight, same sets and reps (${workingCountAfter} sets)`
-      : `${workingCountAfter} working sets`;
+  // The receipt card says what changed; the reply says why, in terms of the goal. Neither leads with set counts.
+  const isTrim = rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time';
+  const goalPurpose = setIntentPhrase(setIntent(context.profile.goalPhase));
+  const exName = (ex: ExerciseSession) => formatSentenceCase(ex.name);
+  const workingOf = (ex: ExerciseSession) => ex.sets.filter((s) => isWorkingSet(s)).length;
+  const mainLifts = updatedExercises.filter((ex) => workingOf(ex) > 0 && isCompoundMovement(ex));
+  const mainLiftNames = mainLifts.slice(0, 3).map(exName);
+  const keptList =
+    mainLiftNames.length <= 1 ? mainLiftNames.join('') : `${mainLiftNames.slice(0, -1).join(', ')} and ${mainLiftNames[mainLiftNames.length - 1]}`;
+  const specificAfter = specificEx ? workingOf(updatedExercises.find((ex) => ex.id === specificEx!.id) ?? specificEx) : 0;
 
-  const scopeLabel = specificEx ? `**${specificEx.name}** in **${activeWorkout.name}**` : `**${activeWorkout.name}**`;
+  let previousDisplay: string;
+  let nextDisplay: string;
+  let detail: string | undefined;
+  let summaryText: string;
+  if (rawArgs.modifier_type === 'deload_load') {
+    previousDisplay = 'Planned weights';
+    nextDisplay = `About ${Math.round(loadDropPct)}% lighter`;
+    detail = 'Same sets and reps';
+    summaryText = `Lightened the sets still to do on ${specificEx ? `**${specificEx.name}** in ` : ''}**${activeWorkout.name}** by about ${Math.round(loadDropPct)}%. Sets and reps stay the same.`;
+  } else if (specificEx) {
+    previousDisplay = `${exName(specificEx)}: ${workingOf(specificEx)} sets`;
+    nextDisplay = `${specificAfter} sets`;
+    summaryText = `**${specificEx.name}** now has ${specificAfter} ${specificAfter === 1 ? 'set' : 'sets'}; the rest of **${activeWorkout.name}** is unchanged.`;
+  } else if (isTrim) {
+    previousDisplay = 'Full session';
+    nextDisplay = 'Shorter session';
+    const mainFirst = rawArgs.modifier_type === 'short_on_time' && Boolean(keptList);
+    detail = mainFirst ? `Most work stays on ${keptList}` : undefined;
+    summaryText = mainFirst
+      ? `**${activeWorkout.name}** is shorter now. ${mainLifts.length === 1 ? 'Your main lift keeps' : 'Your main lifts keep'} most of their work, because they train the most muscle in each set, and the smaller lifts are cut back, so the time you have still goes ${goalPurpose}.`
+      : `**${activeWorkout.name}** is shorter now, with each lift cut back evenly, so the time you have still goes ${goalPurpose}.`;
+  } else {
+    previousDisplay = 'Planned sets';
+    nextDisplay = 'More sets';
+    summaryText = `Added more sets across **${activeWorkout.name}** ${goalPurpose}.`;
+  }
+
   return commitMutationTransaction({
     context,
     toolName: 'adjust_workout_volume',
@@ -1721,17 +1752,14 @@ export async function executeAdjustWorkoutVolume(
       object_id: activeWorkout.id,
       label:
         rawArgs.modifier_type === 'deload_load'
-          ? 'Recovery Load Reduced'
+          ? 'Lighter weights today'
           : rawArgs.modifier_type === 'increase_sets'
-            ? 'Volume Added'
-            : 'Workout Trimmed',
+            ? 'Sets added'
+            : 'Workout shortened',
       previous_state: { display: previousDisplay, working_sets: workingCountBefore },
-      new_state: { display: nextDisplay, working_sets: workingCountAfter },
+      new_state: { display: nextDisplay, working_sets: workingCountAfter, ...(detail ? { detail } : {}) },
     },
-    summaryText:
-      rawArgs.modifier_type === 'deload_load'
-        ? `Lightened the sets still to do on ${scopeLabel} by about ${Math.round(loadDropPct)}%. Sets and reps stay the same.`
-        : `Adjusted ${scopeLabel} from ${workingCountBefore} to **${workingCountAfter} working sets**.`,
+    summaryText,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });

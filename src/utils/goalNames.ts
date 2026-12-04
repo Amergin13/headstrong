@@ -6,3 +6,11 @@ export const GOAL_DISPLAY_NAME: Record<GoalPhase, string> = {
   'Cut / Recomp': 'Lose Fat',
   Maingain: 'Stay Lean',
 };
+
+/** What working toward each goal is, as a verb phrase for prose ("on pace for building muscle").
+ *  Goal names are titles, so sentences use this rather than "Build Muscle is after". */
+export const GOAL_AIM: Record<GoalPhase, string> = {
+  'Lean Bulk': 'building muscle',
+  'Cut / Recomp': 'losing fat',
+  Maingain: 'staying lean',
+};

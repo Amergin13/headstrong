@@ -84,7 +84,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-01 | Tracking and QA foundation | Must | Review | all |
 | H1-02 | Load decisions are one coherent rule set | Must | Done | UC1–UC5, UC9 |
 | H1-03 | One card system | Must | Doing | UC2, UC5–UC7 |
-| H1-04 | All copy follows the guidelines | Must | Next | all |
+| H1-04 | All copy follows the guidelines | Must | Doing | all |
 | H1-05 | The object model and the AI act as one | Must | Next | UC2, UC4, UC6, UC8 |
 | H1-06 | The core logging loop is fast and calm | Should | Next | UC2, UC3 |
 | H1-07 | Science reviewed by a qualified coach | Should | Blocked: reviewer | UC3, UC4 |
@@ -192,9 +192,15 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 
 **Evidence now:** the jargon gate runs over 1,538 deterministic texts (F12), but not over strings written in components. The `home-gym` Program sweep shows a suggestion titled "Bring up deadlift & hinge in 6 week starter plan", repeating the plan name, which F15 said had been removed.
 
-- [ ] Fix the plan-name repeat in suggestion titles.
+- [x] Fix the plan-name repeat in suggestion titles. *"Bring up your deadlift & hinge" (`coachInterventions.ts`); the Program page already names the plan.*
 - [ ] Run component text through `runReadAloudQaGate` and the glossary check in a suite.
-- [ ] Voice pass over every screen in the full sweep: sentence case, each fact once, answers first, no filler.
+- [ ] Voice pass over every screen in the full sweep: sentence case, each fact once, answers first, no filler. *Summaries pass done (2026-12-04, `claude/h1-04-summaries`), read on 7 Local Test Lab scenarios × 3 tabs:*
+  - *Coach trim: "Adjusted Push Day from 13 to 8 working sets" became why, for the goal: the main (compound) lifts keep most of their work because they train the most muscle per set, the smaller lifts are cut back, "so the time you have still goes to build muscle" (`setIntentPhrase`). Short on time now trims by movement (compound lifts lose one set and keep at least two, isolation lifts drop to one) instead of by list position; the offer and "yes" use it. The receipt card reads "Workout shortened: Full session → Shorter session, most work stays on …", no counts. Suite 86 `follow-up-accept-trim-offer`.*
+  - *Strength: "since you started" names the day ("since you first logged them on Nov 8"), here and in the coach's level answer.*
+  - *Goal names stay titles: "the change Build Muscle is after" and "works against Lose Fat" read "the change you want when building muscle" and "works against losing fat" (`GOAL_AIM` in `goalNames.ts`, now shared with the Program verdict).*
+  - *Exercise History: "105 sessions, about once a week. That is the highest it has been." became what the athlete's own history shows moved the lift most (`learnedLiftPattern`: training frequency or best-set reps in the 4-week blocks where the estimated max rose fastest, stated only with 2+ blocks each side), then how it is trained lately; otherwise its pace per 4 weeks and the best so far.*
+  - *Main goal: "Weight rising at a steady pace matches Build Muscle (1 of 2 measured); lifts getting stronger is not showing yet" contradicted the Strength card (all 5 main lifts up). Each sign now says what it counted in a sentence ("Only 10 of the 21 lifts you have repeated are stronger than when you first logged them").*
+  - *Weekly habit: "(0 of 5 weeks hit)" became "You need 3 more sessions by Sunday to reach 4 this week."*
 
 **Done when:** the component-copy check passes and a full sweep review finds nothing.
 

@@ -285,7 +285,7 @@ export type CoachTurnSubject =
  * yes, the app carries the offer out itself, as offered (no model call, so the same every time).
  */
 export const COACH_OFFERS = {
-  trim_sets: 'Want me to trim 1 working set per exercise right now for a faster express session?',
+  trim_sets: 'Want me to shorten today’s session so your main lifts keep most of their work?',
 } as const;
 export type CoachOffer = keyof typeof COACH_OFFERS;
 

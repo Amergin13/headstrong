@@ -14,7 +14,7 @@
  */
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../engine/types';
-import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { listAnd } from '../utils/typography';
 import { daysBetweenLocalDates, formatShortDate, localDateString } from '../utils/date';
 import { calculateEmaSeries } from '../engine/ema';
@@ -307,6 +307,7 @@ export function buildCompositionOverview(input: {
   const since = rows.map((r) => r.points[0]?.date).filter(Boolean).sort()[0];
 
   const goalLabel = GOAL_DISPLAY_NAME[goalPhase] ?? 'Build Muscle';
+  const goalAim = GOAL_AIM[goalPhase] ?? 'building muscle';
   const windowLabel = timelineWindowLabel(timeline);
 
   const facts: string[] = [
@@ -385,13 +386,13 @@ export function buildCompositionOverview(input: {
       : `You're ${currentPace?.direction === 'losing' ? 'losing' : 'gaining'} about ${formatPreciseWeight(Math.abs(perWeekKg))} a week`;
   const paceText =
     pace === 'on'
-      ? `, on pace for ${goalLabel}`
+      ? `, on pace for ${goalAim}`
       : pace === 'faster'
-      ? `, faster than ${goalLabel} aims for`
+      ? `, faster than suits ${goalAim}`
       : currentPace?.wrongWay
-      ? `, the wrong way for ${goalLabel}`
+      ? `, the wrong way for ${goalAim}`
       : pace === 'slower' && !(goalPhase === 'Maingain' && weightDir === 'steady')
-      ? `, slower than ${goalLabel} aims for`
+      ? `, slower than suits ${goalAim}`
       : '';
   if (perWeekKg !== undefined) facts.push(`Weight pace: ${weightMove.replace("You're", 'the athlete is')}${paceText}.`);
   facts.push(
@@ -496,14 +497,14 @@ export function buildCompositionOverview(input: {
       : good
       ? withProof(
           goalPhase === 'Maingain'
-            ? `That keeps you on track for ${goalLabel}.`
-            : `That's the ${goalPhase === 'Lean Bulk' && weightDir === 'up' ? 'gain' : 'change'} ${goalLabel} is after.`
+            ? `That keeps you on track for ${goalAim}.`
+            : `That's the ${goalPhase === 'Lean Bulk' && weightDir === 'up' ? 'gain' : 'change'} you want when ${goalAim}.`
         )
       : goalPhase === 'Lean Bulk'
       ? 'A smaller surplus would keep more of the gain lean.'
       : goalPhase === 'Cut / Recomp'
       ? 'Losing lean mass suggests the deficit is steep.'
-      : `Rising body fat works against ${goalLabel}.`;
+      : `Rising body fat works against ${goalAim}.`;
     fallback = `${line1}\n${line2}`;
   } else if (dataCase === 'scale') {
     // Scale readings not yet trustworthy: the weight and, when measured, the waist carry the story.
@@ -746,22 +747,22 @@ export function buildMeasurementsSummary(input: {
   const muscleDown = moved.some((c) => MUSCLE_TAPE_SITES.has(c.id) && c.change < 0);
   const fatUp = moved.some((c) => FAT_TAPE_SITES.has(c.id) && c.change > 0);
   const fatDown = moved.some((c) => FAT_TAPE_SITES.has(c.id) && c.change < 0);
-  const goal = GOAL_DISPLAY_NAME[input.goalPhase] ?? 'your goal';
+  const goal = GOAL_AIM[input.goalPhase] ?? 'your goal';
   let line2: string | undefined;
   if (input.goalPhase === 'Lean Bulk') {
     if (grew && fatUp) line2 = 'Your waist or hips are growing too, so part of the gain is fat.';
     else if (grew && fatDown) line2 = 'Bigger muscles with a smaller waist is muscle gained as fat comes off.';
-    else if (grew) line2 = `Bigger muscles with a steady waist is the lean gain ${goal} is after.`;
+    else if (grew) line2 = 'Bigger muscles with a steady waist means the gain is lean muscle.';
     else if (fatUp) line2 = 'Your waist is growing while your muscles hold, which points to fat rather than muscle.';
     else if (muscleDown) line2 = `Smaller muscle measurements work against ${goal}.`;
   } else if (input.goalPhase === 'Cut / Recomp') {
     if (fatDown && muscleDown) line2 = 'Your muscles are shrinking too, which suggests the deficit is steep.';
-    else if (fatDown) line2 = `A smaller waist with your muscles holding is the fat loss ${goal} is after.`;
+    else if (fatDown) line2 = 'A smaller waist with your muscles holding means the weight coming off is fat.';
     else if (fatUp) line2 = `A growing waist works against ${goal}.`;
     else if (grew) line2 = 'Your muscles are growing while you cut, which is muscle gained.';
   } else {
     if (fatUp) line2 = `A growing waist works against ${goal}.`;
-    else if (grew) line2 = `Muscle growing with ${fatDown ? 'a smaller' : 'a steady'} waist is what ${goal} is after.`;
+    else if (grew) line2 = `Muscle growing with ${fatDown ? 'a smaller' : 'a steady'} waist is what ${goal} looks like.`;
     else if (fatDown) line2 = 'A smaller waist with your muscles holding is fat coming off.';
   }
   if (!line2) {
