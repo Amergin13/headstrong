@@ -11621,11 +11621,11 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       overviewSrc56.includes('aria-roledescription="carousel"') &&
         overviewSrc56.includes('snap-x snap-mandatory') &&
-        overviewSrc56.includes('prefers-reduced-motion: reduce') &&
-        overviewSrc56.includes('rotateY(') &&
+        overviewSrc56.includes('<GoalRings ring={ring} />') &&
+        overviewSrc56.includes('<KeyMarker') &&
         !overviewSrc56.includes('Previous goal') &&
         !overviewSrc56.includes('Next goal') &&
-        !overviewSrc56.includes('wk-card shrink-0 w-full snap-center') &&
+        overviewSrc56.includes('wk-card shrink-0 w-full snap-center') &&
         overviewSrc56.includes('aria-label="Choose a goal"') &&
         overviewSrc56.includes('min-h-[44px]') &&
         overviewSrc56.includes('<CoachSummaryText') &&
@@ -11635,7 +11635,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         analyticsSrc56.includes('cardSummaries={goalCardSummaries}') &&
         dsSrc56.includes('Progress Goals Carousel Summary') &&
         dsHtml56.includes('Progress Goals Carousel Summary'),
-      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship the 3D goal-card carousel (own data, one line of text, flat under reduced motion) + per-goal summaries'
+      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship the goal-card carousel (segmented rings that add up, a key beside them, one line of text) + per-goal summaries'
     );
   }
 
@@ -11725,9 +11725,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       !overviewSrc57.includes('opacity: sign.') &&
-        overviewSrc57.includes('sign.met === null') &&
+        overviewSrc57.includes('met === null') &&
         overviewSrc57.includes("'1px solid var(--color-border-strong)'") &&
-        overviewSrc57.includes("sign.met === true ? 'var(--color-status-positive)'"),
+        overviewSrc57.includes("met === true ? DONE"),
       'ProgressOverviewCards: a met sign is a mint check, an unmeasured one a solid hollow border (no translucent dots)'
     );
 

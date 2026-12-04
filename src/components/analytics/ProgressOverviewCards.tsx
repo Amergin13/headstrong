@@ -1,17 +1,18 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronLeft, Minus } from 'lucide-react';
 import { MovementStandardsReport, LIFT_SHORT_NAME } from '../../services/movementStandards';
 import {
   GoalRing,
   GoalsSummary,
   PersonalBest,
+  RingSegment,
   SingleGoalSummary,
   buildGoalCardSummaries,
   cacheGoalsSummary,
   generateGoalsSummary,
   getCachedGoalsSummary,
 } from '../../services/progressOverview';
-import { AthleteGoal, repsAt } from '../../services/athleteGoals';
+import { AthleteGoal } from '../../services/athleteGoals';
 import { ProgressPoint } from '../../services/progressSeries';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton, HeaderActionButton } from '../common/Header';
@@ -53,145 +54,145 @@ export function useGoalSummaryText(summary: GoalsSummary, active: boolean): stri
 /** The first sentence of a summary: each goal card carries one line of text; the drill-in says the rest. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 
-/** Done-so-far dots (sessions this week, reps at a weight). */
-const GoalDots: React.FC<{ filled: number; total: number; label: string }> = ({ filled, total, label }) => (
-  <div className="flex flex-wrap gap-2 mt-3" role="img" aria-label={label}>
-    {Array.from({ length: total }, (_, i) => (
-      <span key={i} className="w-4 h-4 rounded-full" style={{ background: i < filled ? 'var(--wk-accent)' : 'var(--wk-pill)' }} />
-    ))}
-  </div>
-);
+const TRACK = 'var(--color-border-track)';
+const DONE = 'var(--color-status-positive)';
 
-const GoalFigure: React.FC<{ value: string; unit: string }> = ({ value, unit }) => (
-  <p className="wk-display">
-    {value}
-    <span className="wk-caption ml-2">{unit}</span>
-  </p>
-);
+/** Ring geometry (viewBox 0–100): a single ring, or the weekly goal's three (week, 4 weeks, 12 months). */
+const RING_ONE = { r: 43, w: 7 };
+const RING_THREE = [
+  { r: 44, w: 6 },
+  { r: 35.5, w: 3.8 },
+  { r: 28, w: 2.8 },
+];
+const RING_SIZE = 136;
 
-/** Each goal shows its own data: the week in dots and 12 weeks of bars, the signs, reps toward a level, or a target. */
-const GoalData: React.FC<{ goal?: AthleteGoal; ring: GoalRing }> = ({ goal, ring }) => {
-  const units = useUnits();
-  const m = goal?.measure;
-  if (!goal || !m) {
-    return <p className="wk-body" style={{ color: 'var(--wk-muted)' }}>{ring.detail}</p>;
-  }
-  if (m.type === 'frequency') {
-    const left = Math.max(0, m.perWeek - m.thisWeek);
-    const tallest = Math.max(m.perWeek, ...m.weeks.map((w) => w.sessions));
-    return (
-      <>
-        <GoalFigure value={`${m.thisWeek}/${m.perWeek}`} unit={left > 0 ? `this week · ${left} to go by Sunday` : 'this week · done'} />
-        <GoalDots filled={Math.min(m.thisWeek, m.perWeek)} total={m.perWeek} label={`${m.thisWeek} of ${m.perWeek} sessions done this week`} />
-        {/* Sessions in each of the last weeks against the target line. */}
-        <div
-          className="relative flex items-end gap-1 mt-5"
-          style={{ height: 56 }}
-          role="img"
-          aria-label={`Sessions in each of the last ${m.weeks.length} weeks: ${m.weeks.map((w) => w.sessions).join(', ')}. The target is ${m.perWeek}.`}
-        >
-          <div
-            className="absolute left-0 right-0"
-            style={{ bottom: `${(m.perWeek / tallest) * 100}%`, borderTop: '1px dashed var(--color-border-strong)' }}
-            aria-hidden="true"
-          />
-          {m.weeks.map((w) => (
-            <div key={w.start} className="flex-1 flex flex-col justify-end h-full" aria-hidden="true">
-              <div
-                className="rounded"
-                style={{
-                  height: `${Math.max(w.sessions > 0 ? 8 : 3, (w.sessions / tallest) * 100)}%`,
-                  background: w.hit ? 'var(--wk-accent)' : w.current ? 'var(--color-text-primary)' : 'var(--wk-pill)',
-                }}
-              />
-            </div>
-          ))}
-        </div>
-        <p className="wk-caption mt-2">
-          {m.streakWeeks} {m.streakWeeks === 1 ? 'week' : 'weeks'} in a row · {m.weeksHit} {m.weeksHit === 1 ? 'week' : 'weeks'} at {m.perWeek}
-        </p>
-      </>
-    );
-  }
-  if (m.type === 'body') {
-    return (
-      <>
-        <ul className="flex flex-col" aria-label="The signs this goal is judged on">
-          {m.signs.map((sign, i) => (
-            <li
-              key={sign.id}
-              className="flex items-center gap-3 py-2"
-              style={{ borderTop: i === 0 ? undefined : '1px solid var(--color-border-subtle)' }}
-            >
-              <span
-                className="w-5 h-5 rounded-full inline-flex items-center justify-center shrink-0"
-                style={{
-                  background: sign.met === true ? 'var(--color-status-positive)' : sign.met === false ? 'var(--color-bg-surface-control)' : 'transparent',
-                  border: sign.met === null ? '1px solid var(--color-border-strong)' : '1px solid transparent',
-                }}
-                aria-hidden="true"
-              >
-                {sign.met === true ? (
-                  <Check className="w-3 h-3" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />
-                ) : sign.met === false ? (
-                  <Minus className="w-3 h-3" style={{ color: 'var(--color-text-secondary)' }} strokeWidth={3} />
-                ) : null}
-              </span>
-              <span className="min-w-0 flex-1 flex flex-col">
-                <span className="wk-subhead">{sign.label}</span>
-                <span className="wk-caption" style={{ color: sign.met === null ? 'var(--color-text-muted)' : undefined }}>
-                  {sign.met === null ? 'Not measured' : sign.short}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {m.expectation && <p className="wk-caption mt-2">{m.expectation}</p>}
-      </>
-    );
-  }
-  if (m.type === 'reps') {
-    const at = repsAt(m, (kg) => units.format(kg));
-    return (
-      <>
-        <GoalFigure value={`${m.currentReps}/${m.targetReps}`} unit={`reps ${at}`} />
-        <GoalDots filled={Math.min(m.currentReps, m.targetReps)} total={m.targetReps} label={`${m.currentReps} of ${m.targetReps} reps ${at}`} />
-        <p className="wk-caption mt-3">
-          {m.currentLevel} → {m.level} · estimated max {units.formatPrecise(m.e1rmKg)}
-        </p>
-      </>
-    );
-  }
-  if (m.type === 'load') {
-    return (
-      <>
-        <GoalFigure value={units.formatPrecise(Math.max(0, m.targetE1rmKg - m.e1rmKg)).split(' ')[0]} unit={`${units.unit} to go on your estimated max`} />
-        <div className="wk-bar mt-4" role="progressbar" aria-valuemin={0} aria-valuemax={m.targetE1rmKg} aria-valuenow={m.e1rmKg} aria-label={`Estimated max ${units.formatPrecise(m.e1rmKg)} of ${units.formatPrecise(m.targetE1rmKg)}`}>
-          <div style={{ width: `${Math.min(100, (m.e1rmKg / Math.max(1, m.targetE1rmKg)) * 100)}%` }} />
-        </div>
-        <p className="wk-caption mt-3">
-          {m.currentLevel} → {m.level} · estimated max {units.formatPrecise(m.e1rmKg)} of {units.formatPrecise(m.targetE1rmKg)}
-        </p>
-      </>
-    );
-  }
-  // A target the athlete set: current against target.
-  const byWeight = m.metric === 'weight';
-  const show = (n: number) => (byWeight ? units.format(n).split(' ')[0] : n.toLocaleString());
-  const unit = byWeight ? units.unit : m.metric === 'steps' ? 'steps today' : 'reps in one set';
+/** One ring of segments: a segment done is mint, one still to come is the track, one not measured is a hairline. */
+const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: number; delay?: number }> = ({ segments, radius, width, delay = 0 }) => {
+  const length = 2 * Math.PI * radius;
+  const count = segments.length;
+  const gapDeg = count === 1 ? 0 : Math.min(360 / count / 2, (width / radius) * 57.3 + (count > 12 ? 3 : 8));
+  const sweep = ((360 / count - gapDeg) / 360) * length;
   return (
     <>
-      <GoalFigure value={`${show(m.best)}/${show(m.target)}`} unit={unit} />
-      {m.metric === 'reps' && m.target <= 30 ? (
-        <GoalDots filled={Math.min(m.best, m.target)} total={m.target} label={`${m.best} of ${m.target} reps`} />
-      ) : (
-        <div className="wk-bar mt-4" role="progressbar" aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={m.best} aria-label={`${show(m.best)} of ${show(m.target)} ${unit}`}>
-          <div style={{ width: `${Math.min(100, (m.best / Math.max(1, m.target)) * 100)}%` }} />
-        </div>
-      )}
+      {segments.map((state, i) => (
+        <circle
+          key={i}
+          cx={50}
+          cy={50}
+          r={radius}
+          fill="none"
+          stroke={state === 'on' ? DONE : TRACK}
+          strokeWidth={state === 'unknown' ? Math.max(width * 0.32, 1.05) : width}
+          strokeLinecap="round"
+          strokeDasharray={`${sweep} ${length - sweep}`}
+          strokeDashoffset={-((i * 360) / count + gapDeg / 2) * (length / 360)}
+          className={state === 'on' ? 'wk-ring-pop' : undefined}
+          style={state === 'on' ? { animationDelay: `${delay + i * (count > 8 ? 45 : 110)}ms` } : undefined}
+        />
+      ))}
     </>
   );
 };
+
+/**
+ * The goal's rings. Progress adds up: a full week fills a segment of the 4-week ring and good months
+ * fill the year, so a new week starting empty doesn't wipe out what was built.
+ */
+const GoalRings: React.FC<{ ring: GoalRing }> = ({ ring }) => {
+  const three = Boolean(ring.innermost?.length);
+  const layers = three ? [ring.segments, ring.inner ?? [], ring.innermost ?? []] : [ring.segments];
+  const geometry = three ? RING_THREE : [RING_ONE];
+  return (
+    <div className="relative shrink-0" style={{ width: RING_SIZE, height: RING_SIZE }}>
+      <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+        {layers.map((segments, i) => (
+          <SegmentRing key={i} segments={segments} radius={geometry[i].r} width={geometry[i].w} delay={160 + i * 200} />
+        ))}
+      </svg>
+      {/* Three rings read from the key beside them; a single ring carries its count in the centre. */}
+      {!three && (
+      <span className="absolute inset-0 flex flex-col items-center justify-center text-center" aria-hidden="true">
+        <span className="wk-number tabular-nums" style={{ color: ring.empty ? 'var(--wk-muted)' : 'var(--color-text-primary)' }}>
+          {ring.value}
+        </span>
+        <span className="wk-caption" style={{ maxWidth: 84 }}>
+          {ring.caption}
+        </span>
+      </span>
+      )}
+    </div>
+  );
+};
+
+/** A key row: what one ring (or one fact) shows, labelled directly beside the ring. */
+interface KeyRow {
+  label: string;
+  value: string;
+  /** The ring this row reads (its stroke weight drawn as a short bar), or a sign's state. */
+  marker?: { ring: number } | { sign: boolean | null };
+}
+
+const KeyMarker: React.FC<{ marker: NonNullable<KeyRow['marker']> }> = ({ marker }) => {
+  if ('ring' in marker) {
+    const px = Math.max(2, (RING_THREE[marker.ring].w / 100) * RING_SIZE);
+    return <span className="shrink-0 rounded-full mt-2" style={{ width: 14, height: px, background: DONE }} aria-hidden="true" />;
+  }
+  const met = marker.sign;
+  return (
+    <span
+      className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        background: met === true ? DONE : met === false ? 'var(--color-bg-surface-control)' : 'transparent',
+        border: met === null ? '1px solid var(--color-border-strong)' : '1px solid transparent',
+      }}
+      aria-hidden="true"
+    >
+      {met === true ? (
+        <Check className="w-3 h-3" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />
+      ) : met === false ? (
+        <Minus className="w-3 h-3" style={{ color: 'var(--color-text-secondary)' }} strokeWidth={3} />
+      ) : null}
+    </span>
+  );
+};
+
+const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
+
+/** The rows beside the ring: each ring of the weekly goal, the main goal's signs, or a level's facts. */
+function keyRows(ring: GoalRing, goal: AthleteGoal | undefined, units: ReturnType<typeof useUnits>): KeyRow[] {
+  const m = goal?.measure;
+  if (!goal || !m) return [{ label: 'To start', value: ring.detail }];
+  if (m.type === 'frequency') {
+    const weeksOn = (ring.inner ?? []).filter((s) => s === 'on').length;
+    const monthsOn = (ring.innermost ?? []).filter((s) => s === 'on').length;
+    return [
+      { label: 'This week', value: `${m.thisWeek} of ${m.perWeek} sessions`, marker: { ring: 0 } },
+      { label: 'Last 4 weeks', value: `${plural(weeksOn, 'week')} at ${m.perWeek}`, marker: { ring: 1 } },
+      { label: 'Last 12 months', value: `${plural(monthsOn, 'month')} on target`, marker: { ring: 2 } },
+    ];
+  }
+  if (m.type === 'body') {
+    return m.signs.map((sign) => ({ label: sign.label, value: sign.met === null ? 'Not measured' : sign.short, marker: { sign: sign.met } }));
+  }
+  if (m.type === 'reps') {
+    return [
+      { label: 'Level now', value: m.currentLevel },
+      { label: 'Estimated max', value: units.formatPrecise(m.e1rmKg) },
+    ];
+  }
+  if (m.type === 'load') {
+    return [
+      { label: 'Level now', value: m.currentLevel },
+      { label: 'Estimated max', value: `${units.formatPrecise(m.e1rmKg)} of ${units.formatPrecise(m.targetE1rmKg)}` },
+    ];
+  }
+  const byWeight = m.metric === 'weight';
+  const show = (n: number) => (byWeight ? units.format(n) : m.metric === 'steps' ? `${n.toLocaleString()} steps` : plural(n, 'rep'));
+  return [
+    { label: m.metric === 'steps' ? 'Today' : 'Best', value: m.best > 0 ? show(m.best) : 'Not logged yet' },
+    { label: 'Target', value: show(m.target) },
+  ];
+}
 
 const GoalSlideCard: React.FC<{
   ring: GoalRing;
@@ -202,21 +203,15 @@ const GoalSlideCard: React.FC<{
   total: number;
   onOpenGoal: (id: string) => void;
 }> = ({ ring, goal, cardSummary, active, index, total, onOpenGoal }) => {
+  const units = useUnits();
   const summaryText = firstSentence(useGoalSummaryText(cardSummary, active));
-  // Gradient clue: a mint wash from the top that reaches further the closer the goal is to done.
-  const share = goal ? Math.min(1, Math.max(0, goal.progressPct / 100)) : 0;
-  const wash = goal?.achieved ? 70 : Math.round(12 + share * 48);
+  const rows = keyRows(ring, goal, units);
   return (
     <article
       role="group"
       aria-roledescription="slide"
       aria-label={`Goal ${index + 1} of ${total}: ${ring.title}`}
-      className="wk-card shrink-0 snap-center flex flex-col gap-4 text-left"
-      style={{
-        width: '100%',
-        background: `linear-gradient(180deg, var(--color-status-positive-soft) 0%, var(--wk-card) ${wash}%)`,
-        willChange: 'transform',
-      }}
+      className="wk-card shrink-0 w-full snap-center flex flex-col gap-4 text-left"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -228,20 +223,28 @@ const GoalSlideCard: React.FC<{
         </div>
         <CardDrillInButton onClick={() => onOpenGoal(ring.id)} label={`${ring.title}. Open this goal`} />
       </div>
-      <div>
-        <GoalData goal={goal} ring={ring} />
+      <div className="flex items-center gap-5">
+        <GoalRings ring={ring} />
+        <dl className="flex-1 min-w-0 flex flex-col gap-3">
+          {rows.map((row) => (
+            <div key={row.label} className="flex items-start gap-2 min-w-0">
+              {row.marker && <KeyMarker marker={row.marker} />}
+              <div className="min-w-0">
+                <dt className="wk-caption">{row.label}</dt>
+                <dd className="wk-subhead" style={{ color: row.value === 'Not measured' ? 'var(--color-text-muted)' : undefined }}>
+                  {row.value}
+                </dd>
+              </div>
+            </div>
+          ))}
+        </dl>
       </div>
-      <CoachSummaryText text={summaryText} swapKey={`${ring.id}:${summaryText}`} splitBy="sentences" />
+      <div className="mt-auto">
+        <CoachSummaryText text={summaryText} swapKey={`${ring.id}:${summaryText}`} splitBy="sentences" />
+      </div>
     </article>
   );
 };
-
-/** Neighbouring cards turn away and shrink, like a 3D carousel; reduced motion keeps them flat. */
-const DEPTH_ROTATE_DEG = 32;
-const DEPTH_SCALE = 0.06;
-const DEPTH_FADE = 0.45;
-/** Vertical room in the track for the cards' turn (px, each side). */
-const TRACK_PAD_Y = 8;
 
 export const GoalsHero: React.FC<{
   rings: GoalRing[];
@@ -256,10 +259,6 @@ export const GoalsHero: React.FC<{
   );
   const [activeIndex, setActiveIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useMemo(
-    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
-    []
-  );
 
   useEffect(() => {
     if (activeIndex >= rings.length) {
@@ -267,63 +266,20 @@ export const GoalsHero: React.FC<{
     }
   }, [activeIndex, rings.length]);
 
-  /** Turns each card by its distance from the centre and returns the card nearest it. */
-  const applyDepth = (): number => {
-    const track = trackRef.current;
-    if (!track) return 0;
-    const mid = track.scrollLeft + track.clientWidth / 2;
-    let nearest = 0;
-    let best = Infinity;
-    Array.from(track.children).forEach((el, i) => {
-      const card = el as HTMLElement;
-      const d = (card.offsetLeft + card.offsetWidth / 2 - mid) / Math.max(1, card.offsetWidth);
-      if (Math.abs(d) < best) {
-        best = Math.abs(d);
-        nearest = i;
-      }
-      if (reduceMotion) return;
-      const k = Math.max(-1, Math.min(1, d));
-      // Hinged on the edge nearest the centre, so a neighbour turns away but still peeks in.
-      card.style.transformOrigin = k > 0 ? 'left center' : 'right center';
-      card.style.transform = `rotateY(${(-k * DEPTH_ROTATE_DEG).toFixed(2)}deg) scale(${(1 - Math.abs(k) * DEPTH_SCALE).toFixed(3)})`;
-      card.style.opacity = `${(1 - Math.abs(k) * DEPTH_FADE).toFixed(3)}`;
-    });
-    // The track is as tall as the card in front, so a taller neighbour leaves no gap below a short one.
-    const front = track.children[nearest] as HTMLElement | undefined;
-    if (front) track.style.height = `${front.offsetHeight + TRACK_PAD_Y * 2}px`;
-    return nearest;
-  };
-
-  useLayoutEffect(() => {
-    applyDepth();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rings.length]);
-
-  // A card's text can change after it renders (the checked model line replaces the fallback).
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => applyDepth());
-    Array.from(track.children).forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rings.length]);
-
-
   const goTo = (index: number) => {
     const clamped = Math.max(0, Math.min(rings.length - 1, index));
     const track = trackRef.current;
     const card = track?.children[clamped] as HTMLElement | undefined;
-    if (track && card) {
-      track.scrollTo({ left: card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
-    }
+    if (track && card) track.scrollTo({ left: card.offsetLeft - track.offsetLeft, behavior: 'smooth' });
     setActiveIndex(clamped);
     triggerHaptic('light');
   };
 
   const handleScroll = () => {
-    const nearest = applyDepth();
-    if (nearest !== activeIndex) setActiveIndex(nearest);
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const nearest = Math.round(track.scrollLeft / track.clientWidth);
+    if (nearest !== activeIndex) setActiveIndex(Math.max(0, Math.min(rings.length - 1, nearest)));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -340,12 +296,7 @@ export const GoalsHero: React.FC<{
   const goalById = new Map((goals ?? []).map((g) => [g.id, g]));
 
   return (
-    <section
-      aria-labelledby="goals-title"
-      aria-roledescription="carousel"
-      className="pt-4 -mx-4"
-      onKeyDown={handleKeyDown}
-    >
+    <section aria-labelledby="goals-title" aria-roledescription="carousel" className="pt-4" onKeyDown={handleKeyDown}>
       <h2 id="goals-title" className="sr-only">
         Goals
       </h2>
@@ -354,17 +305,7 @@ export const GoalsHero: React.FC<{
         ref={trackRef}
         onScroll={handleScroll}
         tabIndex={0}
-        className="relative flex items-start gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
-        style={{
-          paddingLeft: '9%',
-          paddingRight: '9%',
-          paddingTop: TRACK_PAD_Y,
-          paddingBottom: TRACK_PAD_Y,
-          scrollPaddingInline: '9%',
-          perspective: 1100,
-          boxSizing: 'border-box',
-          transition: reduceMotion ? undefined : 'height 240ms ease-out',
-        }}
+        className="relative flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
       >
         {rings.map((ring, idx) => (
           <GoalSlideCard
@@ -384,7 +325,6 @@ export const GoalsHero: React.FC<{
         <div className="flex items-center justify-center gap-1 mt-1" role="tablist" aria-label="Choose a goal">
           {rings.map((ring, idx) => {
             const isSelected = idx === activeIndex;
-            const isAchieved = Boolean(goalById.get(ring.id)?.achieved);
             return (
               <button
                 key={ring.id}
@@ -402,11 +342,7 @@ export const GoalsHero: React.FC<{
                     width: isSelected ? 20 : 6,
                     height: 6,
                     borderRadius: 9999,
-                    background: isSelected
-                      ? isAchieved
-                        ? 'var(--color-status-positive)'
-                        : 'var(--color-text-primary)'
-                      : 'var(--color-border-track)',
+                    background: isSelected ? 'var(--color-text-primary)' : 'var(--color-border-track)',
                   }}
                 />
               </button>
