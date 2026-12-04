@@ -364,7 +364,7 @@ export function buildSingleGoalSummary(
       `Goal: ${goal.title} (${m.thisWeek} of ${m.perWeek} sessions done this week${left > 0 ? `, ${left} to go` : ''}).`,
       `Run: ${m.streakWeeks} weeks in a row at target; ${HABIT_WEEKS} weeks in a row builds the habit.`,
     ];
-    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of ${m.weeksTracked} weeks hit the ${m.perWeek}-session target.`);
+    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-session target.`);
     let fallback: string;
     const sparse = m.thisWeek === 0 && m.weeksTracked <= 1 && m.streakWeeks === 0;
     if (sparse) {
@@ -381,7 +381,7 @@ export function buildSingleGoalSummary(
             ? `Doing that makes ${next} weeks in a row, the run that builds the habit.`
             : `Doing that makes ${next} weeks in a row; ${HABIT_WEEKS} in a row builds the habit.`
           : m.weeksHit > 0
-          ? `You reached it in ${m.weeksHit} of the last ${m.weeksTracked} weeks; ${HABIT_WEEKS} in a row builds the habit.`
+          ? `You reached it in ${m.weeksHit} of the ${m.weeksTracked} weeks you trained; ${HABIT_WEEKS} in a row builds the habit.`
           : `Reaching it ${HABIT_WEEKS} weeks in a row builds the training habit.`;
       fallback = `You need ${left} more ${left === 1 ? 'session' : 'sessions'} by Sunday to reach ${m.perWeek} this week. ${run}`;
     }

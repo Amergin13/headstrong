@@ -947,7 +947,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         current: sessionSetsCurrent,
         total: sessionSetsTotal,
       };
-  const pageTitle = planWorkoutNumber ? trainingPlan.name : PROGRAM_TITLES[profile.programType || 'starter_6wk'] || 'Your Program';
+  // Title: the workout the page is about. Caption: where it sits in the plan.
+  const programName = planWorkoutNumber ? trainingPlan.name : PROGRAM_TITLES[profile.programType || 'starter_6wk'] || 'Your program';
+  const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
+  const pageCaption = `${formatSentenceCase(programName)} · Week ${planWeek ?? mesoWeek} of ${planWorkoutNumber ? planTotalWeeks : 6}`;
 
   const stripDays = useMemo(
     () =>
@@ -972,7 +975,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
     [workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
-  const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
   const programLabel = planWorkoutNumber
     ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.label ?? ''})`
     : `week ${mesoWeek} of 6 (${phaseMeta.name})`;
@@ -1238,7 +1240,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         />
       )}
       <WorkoutPageHeader
-        title={pageTitle}
+        title={isNonTrainingToday && !inspectedDay ? 'Rest day' : rawSessionName}
+        caption={pageCaption}
         days={stripDays}
         selectedDate={inspectedDay?.date ?? null}
         onSelectDay={(day) => {

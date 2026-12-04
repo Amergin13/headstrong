@@ -316,12 +316,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       <PageTopGradient markerRef={progressRef} fallbackRef={progressRef} deps={[isFirstRun]} />
       <header className="relative pt-2">
         <p className="wk-caption">
-          {formatSentenceCase(trainingPlan.name)} · Week {currentWeek.week} of {totalWeeks}
+          {story.goalName} · Week {currentWeek.week} of {totalWeeks}
           {isFirstRun ? '' : ` · Run ${plan.cycleNumber}`}
         </p>
         <div className="relative flex items-center justify-start pr-12 mt-1">
-          {/* Program layer: the goal the plan is for. */}
-          <h1 className="wk-page-title">{story.goalName}</h1>
+          {/* Program layer: the plan the page is about; the caption says what it's for and where you are. */}
+          <h1 className="wk-page-title">{formatSentenceCase(trainingPlan.name)}</h1>
           {headerAction}
         </div>
       </header>

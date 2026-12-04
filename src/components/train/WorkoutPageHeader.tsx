@@ -6,7 +6,10 @@ import { formatSentenceCase } from '../../utils/typography';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 
 interface WorkoutPageHeaderProps {
+  /** The workout the page is about: today's (or the next) session. */
   title: string;
+  /** Where it sits: "6-week muscle plan · Week 3 of 6". */
+  caption?: string;
   days: StripDay[];
   /** Selected date in the week strip, when inspecting a day's overview. */
   selectedDate?: string | null;
@@ -61,10 +64,11 @@ const DayCircle: React.FC<{ day: StripDay }> = ({ day }) => {
   return <span className="rounded-full" style={{ width: size, height: size, border: '1.5px solid var(--color-border-strong)' }} />;
 };
 
-export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, days, selectedDate, onSelectDay, menuItems }) => {
+export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, caption, days, selectedDate, onSelectDay, menuItems }) => {
   return (
     <header className="relative pt-2">
-      <div className="flex items-center justify-between gap-3">
+      {caption && <p className="wk-caption">{caption}</p>}
+      <div className={`flex items-center justify-between gap-3${caption ? ' mt-1' : ''}`}>
         <h1 className="wk-page-title">{formatSentenceCase(title)}</h1>
         {menuItems && menuItems.length > 0 && (
           <OverflowMenu

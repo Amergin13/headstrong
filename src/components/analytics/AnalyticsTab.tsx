@@ -52,6 +52,7 @@ import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CompositionCard, useCompositionSummaryText } from './CompositionCard';
 import { buildCompositionOverview, buildMeasurementsSummary } from '../../services/compositionOverview';
 import { GoalDetailScreen } from './GoalDetailScreen';
+import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { GoalSettingsScreen } from './GoalSettingsScreen';
 import { ProgressWidgetsScreen } from './ProgressWidgetsScreen';
 import { parseProgressWidgetId, resolveVisibleProgressWidgets, toggleProgressWidget } from '../../services/progressWidgets';
@@ -1108,8 +1109,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const overview = (
     <>
       <header className="relative pt-2">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="wk-page-title">Progress</h1>
+        <p className="wk-caption">Your progress</p>
+        <div className="flex items-center justify-between gap-3 mt-1">
+          {/* The goal the progress is toward. */}
+          <h1 className="wk-page-title">{GOAL_DISPLAY_NAME[profile.goalPhase || 'Lean Bulk']}</h1>
           <OverflowMenu
             triggerAriaLabel="Progress options: change goals and customize widgets"
             menuAriaLabel="Progress options"
