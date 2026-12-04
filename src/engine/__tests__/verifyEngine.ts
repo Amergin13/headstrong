@@ -8825,8 +8825,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         resolveVar(rawVars['--color-action-primary-bg']).toUpperCase() === '#FFFFFF' &&
         resolveVar(rawVars['--color-action-secondary-bg']).toUpperCase() === '#4B5156' &&
         resolveVar(rawVars['--color-accent-primary']).toUpperCase() === '#1AE3A0' &&
-        resolveVar(rawVars['--color-data-telemetry']).toUpperCase() === '#8FD3FF',
-      'Treise Slate Tier-2 canonical canvas/surface/action/accent/telemetry hex values and --color-border-accent locked in tokens.css'
+        resolveVar(rawVars['--color-status-info']).toUpperCase() === '#5CB8FF' &&
+        resolveVar(rawVars['--color-state-selected']).toUpperCase() === '#FFFFFF' &&
+        !rawVars['--color-data-telemetry'],
+      'Treise Slate Tier-2 canonical canvas/surface/action/accent hex values locked in tokens.css; one blue (#5CB8FF, no second telemetry token) and a white selected state (H1-12)'
     );
 
     const textSurfacePairs: [string, string][] = [
@@ -8897,12 +8899,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         !importProgSrc.includes('--color-status-info') &&
         !activeDaySrc.includes('--color-status-info') &&
         !onbIllusSrc.includes('stopColor="var(--color-status-info)"') &&
-        !sparklineSrc.includes('--color-status-info') &&
+        /tone === 'telemetry'\s*\?\s*'var\(--color-status-info\)'/.test(sparklineSrc) &&
         setRowSrc.includes("set.completed ? 'var(--color-text-primary)' : 'var(--color-text-secondary)'") &&
         setRowSrc.includes("set.completed ? 'var(--color-status-positive)' : 'var(--color-action-secondary-bg)'") &&
         setRowSrc.includes("set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'") &&
         setRowSrc.includes('wk-input-readonly'),
-      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards, Header streak flame avoids Caution Amber, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
+      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header streak flame avoids Caution Amber, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
     );
 
     const walkFiles = (dir: string, exts: string[], ignoreDirs: string[] = []): string[] => {

@@ -57,12 +57,12 @@ const Choice: React.FC<{ selected: boolean; title: string; note?: string; tag?: 
       <span
         className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
         style={{
-          background: selected ? 'var(--wk-accent)' : 'transparent',
+          background: selected ? 'var(--color-state-selected)' : 'transparent',
           border: selected ? 'none' : '2px solid var(--color-border-strong)',
         }}
         aria-hidden="true"
       >
-        {selected && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />}
+        {selected && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
       </span>
     </button>
   </li>
@@ -231,7 +231,6 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
               onAskCoach();
             }}
             className="wk-btn-secondary w-full mt-3 min-h-[44px] inline-flex items-center justify-center gap-2"
-            style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
           >
             <Sparkles
               className="w-4 h-4 shrink-0"

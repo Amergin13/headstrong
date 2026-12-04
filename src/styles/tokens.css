@@ -22,8 +22,8 @@
   /* Positive / Progress Mint */
   --palette-mint-400: #1AE3A0;
 
-  /* Information / Non-Progress Telemetry Blue */
-  --palette-blue-300: #8FD3FF;
+  /* Device reading Blue: measured, no verdict (chroma >= 0.10 so it never reads as slate) */
+  --palette-blue-400: #5CB8FF;
 
   /* Caution / Warmup Amber */
   --palette-amber-400: #F5B94A;
@@ -63,6 +63,10 @@
   --color-border-subtle: rgba(224, 234, 242, 0.09);
   --color-border-strong: rgba(224, 234, 242, 0.18);
   --color-border-accent: rgba(26, 227, 160, 0.38);
+  /* Selected / on: white, never mint (mint means progress) */
+  --color-state-selected: var(--palette-white);
+  --color-state-selected-fg: var(--palette-slate-950);
+  --color-state-selected-soft: rgba(255, 255, 255, 0.08);
   --color-border-focus: var(--palette-white);
   --color-border-track: rgba(224, 234, 242, 0.14);
   --color-rim-highlight: rgba(224, 234, 242, 0.12);
@@ -106,11 +110,10 @@
   --color-status-positive: var(--palette-mint-400);
   --color-status-positive-soft: rgba(26, 227, 160, 0.14);
 
-  /* Blue reserved strictly for non-progress / informational telemetry */
-  --color-status-info: var(--palette-blue-300);
-  --color-status-info-soft: rgba(143, 211, 255, 0.16);
-  --color-status-info-rgb: 143 211 255;
-  --color-data-telemetry: var(--palette-blue-300);
+  /* The one blue: a device reading or a neutral notice, never progress */
+  --color-status-info: var(--palette-blue-400);
+  --color-status-info-soft: rgba(92, 184, 255, 0.16);
+  --color-status-info-rgb: 92 184 255;
 
   /* Caution, Danger, Set States & Coach */
   --color-status-warning: var(--palette-amber-400);
@@ -130,7 +133,7 @@
   --color-set-failure-bg: var(--palette-crimson-900);
   --color-set-failure-fg: var(--palette-crimson-200);
 
-  /* Scoped strictly to Treise Coach dock & sheet. Contrast gate: copper (#F29468, H 19°) passes AA on canvas/card/raised (7.84:1 / 5.83:1 / 4.60:1); never set copper text on cream (#F3EEE3, 1.97:1). */
+  /* The coach's signature: wordmark dot, coach tab and the sparkle on coach-written notes. Never a border, fill or status (copper sits within ΔE 15 of amber and red). Contrast: 7.84:1 / 5.83:1 / 4.60:1 on canvas/card/raised; never copper text on cream (#F3EEE3, 1.97:1). */
   --color-coach-accent: var(--palette-copper-500);
   --color-coach-accent-rgb: 242 148 104;
   --color-coach-surface: var(--palette-cream-100);

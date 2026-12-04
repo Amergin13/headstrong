@@ -517,7 +517,6 @@ export const GoalDetailScreen: React.FC<GoalDetailProps> = ({ goal, goals, stren
             onAskCoach();
           }}
           className="wk-btn-secondary w-full min-h-[48px] inline-flex items-center justify-center gap-2"
-          style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
         >
           <Sparkles
             className="w-4 h-4 shrink-0"

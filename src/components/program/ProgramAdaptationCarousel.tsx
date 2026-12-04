@@ -222,7 +222,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
               style={{
                 borderColor: isAccepted
                   ? 'rgb(var(--color-accent-primary-rgb) / 0.5)'
-                  : 'rgb(var(--color-coach-accent-rgb) / 0.35)',
+                  : 'var(--color-border-strong)',
               }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -234,10 +234,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
                           background: 'var(--color-status-positive-soft)',
                           color: 'var(--wk-accent)',
                         }
-                      : {
-                          background: 'rgb(var(--color-coach-accent-rgb) / 0.12)',
-                          color: 'var(--color-coach-accent)',
-                        }
+                      : undefined
                   }
                 >
                   {isAccepted ? 'Applied' : item.badgeLabel}
@@ -258,7 +255,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
                   style={{
                     borderColor: isAccepted
                       ? 'var(--wk-accent)'
-                      : 'rgb(var(--color-coach-accent-rgb) / 0.45)',
+                      : 'var(--color-border-strong)',
                   }}
                 >
                   {item.proposedChanges.map((change, cIdx) => (
@@ -313,7 +310,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
                     height: 6,
                     borderRadius: 9999,
                     background: isSelected
-                      ? 'var(--color-coach-accent)'
+                      ? 'var(--color-state-selected)'
                       : 'var(--color-border-track)',
                   }}
                 />

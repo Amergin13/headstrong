@@ -641,8 +641,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                         style={
                           selected
                             ? {
-                                background: 'var(--color-status-positive-soft)',
-                                borderColor: 'var(--wk-accent)',
+                                background: 'var(--color-state-selected-soft)',
+                                borderColor: 'var(--color-state-selected)',
                                 color: 'var(--color-text-primary)',
                               }
                             : undefined
@@ -966,7 +966,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                         </span>
                         <span className="wk-caption tabular-nums shrink-0 text-right">
                           {pb.bestOneRepMaxKg && pb.bestOneRepMaxKg > 0 ? (
-                            <span style={{ color: 'var(--color-accent-primary)' }}>
+                            <span style={{ color: 'var(--color-text-primary)' }}>
                               1RM {units.formatPrecise(pb.bestOneRepMaxKg)}
                             </span>
                           ) : (
@@ -1313,7 +1313,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                       <span
                         className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
                         style={{
-                          background: telemetryEnabled ? 'var(--wk-accent)' : 'transparent',
+                          background: telemetryEnabled ? 'var(--color-state-selected)' : 'transparent',
                           border: telemetryEnabled ? 'none' : '1.5px solid var(--color-border-strong)',
                         }}
                         aria-hidden="true"
@@ -1321,7 +1321,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                         {telemetryEnabled && (
                           <Check
                             className="w-4 h-4"
-                            style={{ color: 'var(--color-text-on-accent)' }}
+                            style={{ color: 'var(--color-state-selected-fg)' }}
                             strokeWidth={3}
                           />
                         )}

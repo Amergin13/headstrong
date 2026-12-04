@@ -92,6 +92,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-09 | Release metrics | Must | Next | all |
 | H1-10 | Repository hygiene | Should | Next | none |
 | H1-11 | Insights live on their objects | Must | Review | UC2, UC5–UC7 |
+| H1-12 | Every colour has one meaning | Must | Review | UC2, UC5–UC7 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -166,6 +167,23 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] `npm run design-system:sync` and `qa:screens` for Workout, Program, Exercise and Progress.
 
 **Done when:** the checks pass, Progress has no Training insights page, and the sweep shows each insight only on its object.
+
+### H1-12 Every colour has one meaning
+
+**Outcome:** an athlete can read a screen at a glance because each hue does one job. White acts and selects; raised slate is the secondary action; mint is progress only; amber is the wrong way or take care; red is stop or error and never colours training data; blue is a device reading with no verdict; copper is the coach's signature; the slate ramp carries neutral data. The rules are `COLOUR_ROLES` in `src/styles/semanticTokens.ts`, shown on the design-system page.
+
+**Evidence now (2026-12-04 review):** mint marked progress, selection (onboarding goal cards, radios, step dots, five toggles), decoration (typing dots, flask icon, demo toast, swap bullets) and a chart series (Barbell). Weight gain on a muscle plan drew a mint line beside a grey badge; a "steady" estimated max drew a rising mint line; scrubbing turned any line mint. Habit rings and week segments showed completion in white while done sets were mint. Copper sat on 9 non-coach cards as borders, and next to amber on the coach's confirmation card. Checked with the data-vis validator on the card surface: mint against red was ΔE 3.9 for deuteranopes (target 8); copper against red 7.1 and against amber 10.4 with full colour vision (floor 15); blue was below the chroma floor and close to slate-300.
+
+**Decisions (2026-12-04):** red stays `#FF8A94`: a red that separates from mint for deuteranopes (ΔE 8) can't also pass 4.5:1 on raised surfaces, so the separation is structural instead (red never colours training data, so it never sits beside mint). Blue moves to `#5CB8FF` (chroma passes, 6.2:1 on cards) and `status-info` / `data-telemetry` become one blue; a new `--color-state-selected` (white) carries selection; unfavourable change stays amber with an arrow.
+
+- [x] Tokens: blue value, one blue, `--color-state-selected`, retire `--wk-telemetry` and `SEMANTIC_TONE_COLOR`.
+- [x] Selection and decoration off mint: onboarding cards, radios, step dots, toggles, form clip tabs, typing dots, flask icon, demo toast, header dot, swap bullets.
+- [x] Charts: the badge's polarity comes from the goal for weight and waist (`bodyHigherIsBetter`, from `BODY_GOAL_WANTS`, now owned by `progressSeries.ts`); body fat and lean mass stay neutral because a scale change only counts over 12+ weeks; badges are never red; scrubbing never recolours a line; Travel Bridge bands and breakdown series use the slate ramp.
+- [x] Completion is mint everywhere (habit rings, week segments); destructive actions use one recipe; copper only on the coach's wordmark dot, tab and sparkle.
+- [x] Guidance: `governance.ts` and `knowledgeGraph.ts` colour notes match the roles; suite 85 checks the roles.
+- [ ] `npm run design-system:sync`, `npm run qa` and `qa:screens` for Workout, Program, Progress and the coach.
+
+**Done when:** the checks pass, no component uses mint for selection or decoration, and the sweep shows the same fact in the same colour on every screen.
 
 ### H1-04 All copy follows the guidelines
 

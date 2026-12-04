@@ -287,10 +287,11 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const isPositiveTrend =
     positiveProgress ??
     (tone === 'strength' && main.length >= 2 && main[main.length - 1].raw > main[0].raw);
-  const accentColor = isPositiveTrend || scrubbing
-    ? 'var(--color-accent-primary)'
+  // The line's colour is its verdict: scrubbing moves a white point, never recolours the line.
+  const accentColor = isPositiveTrend
+    ? 'var(--color-status-positive)'
     : tone === 'biometric'
-    ? 'var(--color-data-telemetry)'
+    ? 'var(--color-status-info)'
     : 'var(--color-text-primary)';
 
   // Decide which node labels render without horizontal overlap on sparse series.
@@ -353,8 +354,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 style={{
                   width: 10,
                   height: 10,
-                  background: 'rgb(var(--color-accent-primary-rgb) / 0.14)',
-                  borderColor: 'rgb(var(--color-accent-primary-rgb) / 0.45)',
+                  background: 'var(--color-border-subtle)',
+                  borderColor: 'var(--color-border-strong)',
                 }}
               />
               <span className="wk-caption">
@@ -466,8 +467,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                   width={band.width}
                   height={H - PAD_BOTTOM - PAD_TOP * 0.45}
                   rx={8}
-                  fill="rgb(var(--color-accent-primary-rgb) / 0.12)"
-                  stroke="rgb(var(--color-accent-primary-rgb) / 0.35)"
+                  fill="var(--color-border-subtle)"
+                  stroke="var(--color-border-strong)"
                   strokeDasharray="4 4"
                   strokeWidth={1}
                   vectorEffect="non-scaling-stroke"

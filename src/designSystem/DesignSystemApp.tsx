@@ -1,3 +1,4 @@
+import { COLOUR_ROLES } from '../styles/semanticTokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -877,12 +878,34 @@ export const DesignSystemContent: React.FC<{
             </span>
             <h2 className="wk-title mt-1">Color system (Treise Slate two-tier tokens) &amp; 4px spatial grid</h2>
             <p className="wk-body mt-1 max-w-prose">
-              Pruned strictly to surface neutrals and semantic roles: calibrated Mint (<code>#1AE3A0</code>) for achieved progress,
-              Info Blue (<code>#8FD3FF</code>) strictly for non-progress telemetry, Amber for caution, and Crimson for failure.
+              Each hue does one job so a screen reads at a glance. Status hues always travel with an arrow, icon or word.
             </p>
           </div>
 
           <div className="grid gap-6">
+            <div className="wk-card space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="wk-title">Colour roles</h3>
+                <span className="wk-pill">{COLOUR_ROLES.length} roles</span>
+              </div>
+              <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {COLOUR_ROLES.map((r) => (
+                  <li key={r.role} className="wk-raised flex items-start gap-3 min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>
+                    <span
+                      className="w-11 h-11 rounded-lg shrink-0"
+                      style={{ background: `var(${r.token.split(' / ')[0]})`, border: '1px solid var(--color-border-strong)' }}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="wk-subhead block">{r.role}</span>
+                      <span className="wk-caption block mt-1">{r.use}</span>
+                      <span className="wk-caption block mt-1" style={{ color: 'var(--color-text-muted)' }}>{r.never}</span>
+                      <code className="wk-caption block mt-1 truncate">{r.token} · {r.hex}</code>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             {parsedTokens.semanticGroups.map((group) => (
               <div key={group.group} className="wk-card space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -1205,7 +1228,7 @@ export const DesignSystemContent: React.FC<{
                 },
                 {
                   lever: '6 · Saturation restraint',
-                  rule: 'Mint (--color-status-positive) and Info Blue (--color-status-info) live strictly in chart strokes, deltas, completion checks & active streaks — never decorative card text or shouting section banners.',
+                  rule: 'Mint (--color-status-positive) marks progress only (done, goal met, favourable change) and Blue (--color-status-info) only device readings; selection is white and decoration is neutral.',
                 },
               ].map((item) => (
                 <div

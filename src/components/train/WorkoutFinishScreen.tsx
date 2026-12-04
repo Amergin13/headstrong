@@ -250,7 +250,7 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
               className="pt-3 border-t flex flex-col gap-1"
               style={{ borderColor: 'var(--color-border-subtle)' }}
             >
-              <p className="wk-caption m-0" style={{ color: 'var(--wk-accent)' }}>
+              <p className="wk-caption m-0" style={{ color: 'var(--color-text-primary)' }}>
                 {continuity.muscleGrowthStatus}
               </p>
               <p className="wk-caption m-0" style={{ color: 'var(--color-text-secondary)' }}>
@@ -332,7 +332,6 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
                 onDebriefWithCoach();
               }}
               className="wk-btn-secondary w-full min-h-[44px] justify-center gap-2"
-              style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
             >
               <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--color-coach-accent)' }} strokeWidth={2.2} aria-hidden="true" />
               <span>Debrief with Treise</span>

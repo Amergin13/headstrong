@@ -4,7 +4,8 @@
  * rather than searching source text.
  */
 import * as fs from 'fs';
-import { buildCompositionCharts } from '../../services/progressSeries';
+import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
+import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
 import { currentRecoveryLog } from '../readiness';
@@ -1151,6 +1152,51 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(pushyAdvice.length === 0, `On a plan, weekly-volume advice follows the plan instead of telling the athlete to add sets (${pushyAdvice.map((m) => m.displayName).join(', ') || 'none'})`);
   const offPlanStatus = newLifterKg.muscleProfiles.filter((m) => m.plannedSets === undefined || m.volumeStatus === 'below' || m.volumeStatus === 'above');
   assert(offPlanStatus.length === 0, `On a plan, every muscle's weekly status is judged against the plan's week (${offPlanStatus.map((m) => `${m.displayName} ${m.volumeStatus}`).join(', ') || 'all plan-based'})`);
+
+  // 6. H1-12: every colour has one meaning.
+  // A weight trend's badge takes the goal's direction, so the badge and the line give one verdict.
+  const risingWeight = Array.from({ length: 21 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (20 - i));
+    return { date: localDateString(d), bodyweightKg: 80 + i * 0.08, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0 };
+  });
+  const weightPolarity = (goalPhase: UserProfile['goalPhase']) => {
+    const chart = buildCompositionCharts({
+      biometrics: risingWeight,
+      profile: { ...privateProfile, goalPhase } as UserProfile,
+      fmt: { weight: (kg) => `${kg} kg`, length: (cm) => `${cm} cm` },
+    }).find((c) => c.id === 'bodyweight')!;
+    return filterChartByTimeline(chart, '1M').delta?.polarity;
+  };
+  const polarities = { bulk: weightPolarity('Lean Bulk'), cut: weightPolarity('Cut / Recomp'), lean: weightPolarity('Maingain') };
+  assert(
+    polarities.bulk === 'positive' && polarities.cut === 'warning' && polarities.lean === 'neutral',
+    `Rising weight is progress on Build Muscle, the wrong way (amber) on Lose Fat and no verdict on Stay Lean (${JSON.stringify(polarities)})`
+  );
+  const colourFiles = files.filter((f) => f.startsWith('src/components/') && f.endsWith('.tsx'));
+  const srcOf = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
+  const mintSelection = colourFiles.filter((f) =>
+    /\b(?:selected|enabled|active|on|isSelected|telemetryEnabled)\s*\?\s*'var\(--(?:wk-accent|color-accent-primary|color-status-positive)\)'/.test(srcOf(f))
+  );
+  assert(mintSelection.length === 0, `Selected and on states are white, never mint (mint means progress) (mint selection in: ${mintSelection.join(', ') || 'none'})`);
+  const copperOutsideSignature = colourFiles.filter((f) => !f.endsWith('NavigationBar.tsx') && /coach-accent-rgb\)/.test(srcOf(f)));
+  assert(
+    copperOutsideSignature.length === 0,
+    `Copper is the coach's signature (sparkle, wordmark dot, coach tab), never a border or fill (copper tints in: ${copperOutsideSignature.join(', ') || 'none'})`
+  );
+  const trendSrc = srcOf('src/components/common/TrendChart.tsx');
+  assert(!/isPositiveTrend\s*\|\|\s*scrubbing/.test(trendSrc), 'Scrubbing a chart moves a white point and never recolours the line');
+  const seriesSrc = srcOf('src/services/progressSeries.ts');
+  assert(
+    /export type DeltaPolarity = 'positive' \| 'warning' \| 'neutral';/.test(seriesSrc),
+    'Training data is never red: a change badge is progress (mint), the wrong way (amber) or no verdict'
+  );
+  const toolSeries = srcOf('src/components/analytics/MuscleProgressCard.tsx').match(/TOOL_SEGMENTS[\s\S]*?\];/)?.[0] ?? '';
+  assert(toolSeries.length > 0 && !/wk-accent|status-positive|accent-primary/.test(toolSeries), 'Breakdown series (barbell, dumbbell, bodyweight, machine) use the slate ramp, never a status hue');
+  assert(
+    COLOUR_ROLES.length === 8 && new Set(COLOUR_ROLES.map((r) => r.hex)).size === COLOUR_ROLES.length && COLOUR_ROLES.every((r) => r.use && r.never),
+    `The colour roles give each hue one job, with what it is for and what it is never for (${COLOUR_ROLES.map((r) => r.role).join(', ')})`
+  );
 
   // 5. AGENTS.md only names code that exists, so neither tool follows a dead pointer.
   const agentsMd = fs.readFileSync(path.join(process.cwd(), 'AGENTS.md'), 'utf8');

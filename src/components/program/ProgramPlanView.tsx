@@ -468,7 +468,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                                 borderRadius: 3,
                                 background:
                                   w.week < currentWeek.week || w.status === 'done'
-                                    ? 'var(--color-text-primary)'
+                                    ? 'var(--color-status-positive)'
                                     : w.week === currentWeek.week
                                     ? 'var(--color-text-secondary)'
                                     : 'var(--color-border-strong)',

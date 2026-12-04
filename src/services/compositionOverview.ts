@@ -21,7 +21,8 @@ import { calculateEmaSeries } from '../engine/ema';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
 import { markPromptRejected, mismatchedWeightUnit, spelledNumberNotInFacts, wasPromptRejected } from './factChecks';
 import { promptOnDeviceModel } from './onDeviceModel';
-import { ChartTimeline, timelineCutoffDate, timelineWindowLabel, weightPace } from './progressSeries';
+import type { BodyDirection } from './progressSeries';
+import { BODY_GOAL_WANTS, ChartTimeline, timelineCutoffDate, timelineWindowLabel, weightPace } from './progressSeries';
 import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
@@ -153,12 +154,6 @@ export const WEIGHT_STEADY_KG = 0.5;
 /** Body fat and lean mass are averaged over this many days, as weight is, so one odd scale reading doesn't steer the line. */
 export const COMPOSITION_SMOOTHING_DAYS = 7;
 
-/** Which way each row should move for the goal; the first is the target. */
-const GOAL_WANTS: Record<GoalPhase, Record<CompositionRowId, Direction[]>> = {
-  'Lean Bulk': { weight: ['up'], bodyFat: ['down', 'steady'], leanMass: ['up'], waist: ['down', 'steady'] },
-  'Cut / Recomp': { weight: ['down'], bodyFat: ['down'], leanMass: ['up', 'steady'], waist: ['down'] },
-  Maingain: { weight: ['steady'], bodyFat: ['down', 'steady'], leanMass: ['up', 'steady'], waist: ['down', 'steady'] },
-};
 
 /** Each reading averaged with the readings in the days before it (a trailing mean). */
 function trailingMean(points: { date: string; value: number }[], days = COMPOSITION_SMOOTHING_DAYS) {
@@ -171,7 +166,8 @@ function trailingMean(points: { date: string; value: number }[], days = COMPOSIT
 const LIFT_CHANGE_RATIO = 0.02;
 const LIFT_TREND_MIN_WEEKS = 3;
 
-export type Direction = 'up' | 'down' | 'steady';
+export type { BodyDirection as Direction } from './progressSeries';
+type Direction = BodyDirection;
 const direction = (change: number, threshold: number): Direction =>
   change >= threshold ? 'up' : change <= -threshold ? 'down' : 'steady';
 
@@ -282,7 +278,7 @@ export function buildCompositionOverview(input: {
     const scaleRow = id === 'bodyFat' || id === 'leanMass';
     const dir: Direction =
       stat.delta === undefined || (scaleRow && !scaleEstablished) ? 'steady' : direction(stat.delta, threshold);
-    const wants = GOAL_WANTS[goalPhase] ?? GOAL_WANTS.Maingain;
+    const wants = BODY_GOAL_WANTS[goalPhase] ?? BODY_GOAL_WANTS.Maingain;
     return {
       id,
       label,

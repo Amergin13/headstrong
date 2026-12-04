@@ -1040,7 +1040,7 @@ export const WeightLogModal: React.FC<WeightLogModalProps> = ({
         {tone === 'success' ? (
           <Check className="w-5 h-5 text-[color:var(--wk-accent)] shrink-0 stroke-[2]" aria-hidden="true" />
         ) : tone === 'live' ? (
-          <span className="w-2.5 h-2.5 mx-1 rounded-full shrink-0 animate-pulse motion-reduce:animate-none" style={{ background: 'var(--color-data-telemetry)' }} aria-hidden="true" />
+          <span className="w-2.5 h-2.5 mx-1 rounded-full shrink-0 animate-pulse motion-reduce:animate-none" style={{ background: 'var(--color-status-info)' }} aria-hidden="true" />
         ) : (
           <Icon className="w-5 h-5 shrink-0 stroke-[2]" style={{ color: 'var(--color-text-secondary)' }} aria-hidden="true" />
         )}

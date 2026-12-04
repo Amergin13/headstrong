@@ -1324,7 +1324,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           <div className="wk-card-header">
             <div>
               <h2 className="wk-title flex items-center gap-2">
-                <Footprints className="w-4 h-4 shrink-0" style={{ color: 'var(--color-data-telemetry)' }} strokeWidth={2.2} aria-hidden="true" />
+                <Footprints className="w-4 h-4 shrink-0" style={{ color: 'var(--color-status-info)' }} strokeWidth={2.2} aria-hidden="true" />
                 <span>
                   {overviewStepDay.isToday
                     ? "Today's steps"
@@ -1408,10 +1408,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   <h2 className="wk-h1">
                     {formatSentenceCase(inspectedDay.plannedSession.name)}
                   </h2>
-                  <span
-                    className="wk-pill"
-                    style={{ background: 'var(--color-status-positive-soft)', color: 'var(--wk-accent)' }}
-                  >
+                  <span className="wk-pill">
                     Upcoming
                   </span>
                 </div>
@@ -1522,7 +1519,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   onOpenCoach();
                 }}
                 className="wk-btn-secondary w-full min-h-[44px] justify-center gap-2"
-                style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
               >
                 <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--color-coach-accent)' }} strokeWidth={2.2} aria-hidden="true" />
                 <span>Ask Treise about today</span>
@@ -1901,7 +1897,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                       <span
                         className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
                         style={{
-                          background: enabled ? 'var(--wk-accent)' : 'transparent',
+                          background: enabled ? 'var(--color-state-selected)' : 'transparent',
                           border: enabled ? 'none' : '1.5px solid var(--color-border-strong)',
                         }}
                         aria-hidden="true"
@@ -1909,7 +1905,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                         {enabled && (
                           <Check
                             className="w-3.5 h-3.5"
-                            style={{ color: 'var(--color-text-on-accent)' }}
+                            style={{ color: 'var(--color-state-selected-fg)' }}
                             strokeWidth={3}
                           />
                         )}

@@ -23,7 +23,7 @@ interface BiometricCircularGaugeProps {
 /**
  * Semantic ring variants only — never goal-specific or third-party hues:
  * - Positive (`--color-status-positive` Mint): recovery / readiness score, achieved target
- * - Info (`--color-status-info` Blue): informational, non-progress telemetry (Strain, Sleep)
+ * - Info (`--color-status-info` Blue): a device reading with no verdict (Strain, Sleep)
  * - Amber (`--color-status-warning`): moderate readiness / caution
  * - Danger (`--color-status-danger-fill`): low readiness / overreaching warning
  */

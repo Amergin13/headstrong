@@ -92,7 +92,7 @@ export const WhoopStrainCard: React.FC<WhoopStrainCardProps> = ({
           Whoop strain
         </h3>
         {isSyncing ? (
-          <span className="wk-pill" style={{ background: 'var(--color-status-positive-soft)', color: 'var(--wk-accent)' }}>
+          <span className="wk-pill" style={{ background: 'var(--color-status-info-soft)', color: 'var(--color-status-info)' }}>
             Syncing…
           </span>
         ) : hasLiveConnection && onRetry && !hasWorkoutStrain ? (
@@ -106,7 +106,7 @@ export const WhoopStrainCard: React.FC<WhoopStrainCardProps> = ({
             Refresh
           </button>
         ) : hasWorkoutStrain ? (
-          <span className="wk-pill" style={{ background: 'var(--color-status-positive-soft)', color: 'var(--wk-accent)' }}>
+          <span className="wk-pill" style={{ background: 'var(--color-status-info-soft)', color: 'var(--color-status-info)' }}>
             Whoop
           </span>
         ) : null}

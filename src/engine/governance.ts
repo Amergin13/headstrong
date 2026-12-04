@@ -1010,7 +1010,7 @@ export const CODIFIED_DESIGN_HEURISTICS: DesignHeuristicRule[] = [
     id: 'vd-5',
     pillar: 'Visual Design',
     principle: 'Emotional Resonance',
-    rule: 'Evoke trust and athletic authority through codified semantic status roles (--color-status-positive Primed, --color-status-info Vector/Strain, --color-status-warning Recovery Shield).',
+    rule: 'Each hue does one job so a screen reads at a glance (COLOUR_ROLES in src/styles/semanticTokens.ts): white acts and selects, mint is progress only, amber is the wrong way or take care, red is stop or error and never training data, blue is a device reading, copper is the coach\'s signature, the slate ramp is neutral data.',
   },
   {
     id: 'vd-6',

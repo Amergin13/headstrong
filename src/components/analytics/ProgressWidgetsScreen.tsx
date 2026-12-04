@@ -56,12 +56,12 @@ const WidgetRow: React.FC<{
       <span
         className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
         style={{
-          background: enabled ? 'var(--wk-accent)' : 'transparent',
+          background: enabled ? 'var(--color-state-selected)' : 'transparent',
           border: enabled ? 'none' : '1.5px solid var(--color-border-strong)',
         }}
         aria-hidden="true"
       >
-        {enabled && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />}
+        {enabled && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
       </span>
     </button>
   </li>
@@ -146,7 +146,6 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
               onAskCoach();
             }}
             className="wk-btn-secondary w-full mt-3 min-h-[44px] inline-flex items-center justify-center gap-2"
-            style={{ borderColor: 'rgb(var(--color-coach-accent-rgb) / 0.35)' }}
           >
             <Sparkles
               className="w-4 h-4 shrink-0"

@@ -46,9 +46,16 @@ async function verifyLocalApiRoutes() {
   assert.equal(typeof coachInfo.configured, 'boolean');
   assert.ok(coachInfo.model, 'GET /api/coach/generate returns model');
 
-  const postCoach = await fetch(`${BASE_URL}/api/coach/generate`, {
+  // The proxy answers the app only: a request without the app's origin is refused.
+  const strangerCoach = await fetch(`${BASE_URL}/api/coach/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userPrompt: 'test' }),
+  });
+  assert.equal(strangerCoach.status, 403, 'POST /api/coach/generate without the app origin should return 403');
+  const postCoach = await fetch(`${BASE_URL}/api/coach/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: new URL(BASE_URL).origin },
     body: JSON.stringify({ userPrompt: 'test' }),
   });
   assert.ok(

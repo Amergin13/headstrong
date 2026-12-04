@@ -249,10 +249,10 @@ const defaultUnit = (): WeightUnit => {
 const focusRingClass =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text-primary)]';
 
-/** A selectable row or tile: accent ring when chosen. */
+/** A selectable row or tile: a white ring when chosen (mint means progress, not selection). */
 const choiceStyle = (selected: boolean): React.CSSProperties => ({
-  background: selected ? 'var(--color-status-positive-soft)' : 'var(--wk-card)',
-  border: `1px solid ${selected ? 'var(--wk-accent)' : 'var(--color-border-subtle)'}`,
+  background: selected ? 'var(--color-state-selected-soft)' : 'var(--wk-card)',
+  border: `1px solid ${selected ? 'var(--color-state-selected)' : 'var(--color-border-subtle)'}`,
   borderRadius: 12,
   minHeight: 44,
   transition: 'background 150ms, border-color 150ms',
@@ -825,7 +825,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 width: s === step ? 24 : 8,
                 height: 8,
                 borderRadius: 4,
-                background: s <= step ? 'var(--wk-accent)' : 'var(--color-border-strong)',
+                background: s <= step ? 'var(--color-state-selected)' : 'var(--color-border-strong)',
                 transition: 'width 250ms, background 250ms',
               }}
             />
@@ -944,7 +944,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   <span className="flex items-center gap-3 min-w-0">
                     <FileSpreadsheet
                       className="w-5 h-5 shrink-0"
-                      style={{ color: 'var(--wk-accent)' }}
+                      style={{ color: 'var(--color-text-secondary)' }}
                       aria-hidden="true"
                     />
                     <span className="min-w-0">
@@ -970,7 +970,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   <span className="flex items-center gap-3 min-w-0">
                     <History
                       className="w-5 h-5 shrink-0"
-                      style={{ color: 'var(--wk-accent)' }}
+                      style={{ color: 'var(--color-text-secondary)' }}
                       aria-hidden="true"
                     />
                     <span className="min-w-0">
@@ -1092,10 +1092,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         {opt.recommended && (
                           <span
                             className="wk-pill"
-                            style={{
-                              color: 'var(--wk-accent)',
-                              borderColor: 'var(--color-border-accent)',
-                            }}
+                            style={{ color: 'var(--color-text-primary)', borderColor: 'var(--color-border-strong)' }}
                           >
                             Recommended
                           </span>
@@ -1229,7 +1226,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <Activity
                     className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--wk-accent)' }}
+                    style={{ color: 'var(--color-text-secondary)' }}
                     strokeWidth={2}
                     aria-hidden="true"
                   />
@@ -1666,7 +1663,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                           color: on ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                         }}
                       >
-                        {on && <Check className="w-4 h-4 stroke-[2]" style={{ color: 'var(--wk-accent)' }} aria-hidden="true" />}
+                        {on && <Check className="w-4 h-4 stroke-[2]" style={{ color: 'var(--color-text-primary)' }} aria-hidden="true" />}
                         {eq.label}
                       </button>
                     );
@@ -1787,7 +1784,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                                 color: on ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                               }}
                             >
-                              {on && <Check className="w-4 h-4 stroke-[2]" style={{ color: 'var(--wk-accent)' }} aria-hidden="true" />}
+                              {on && <Check className="w-4 h-4 stroke-[2]" style={{ color: 'var(--color-text-primary)' }} aria-hidden="true" />}
                               {lift.label}
                             </button>
                           );
@@ -2085,9 +2082,9 @@ const RadioDot: React.FC<{ selected: boolean }> = ({ selected }) => (
     style={{
       width: 24,
       height: 24,
-      border: `2px solid ${selected ? 'var(--wk-accent)' : 'var(--color-border-strong)'}`,
+      border: `2px solid ${selected ? 'var(--color-state-selected)' : 'var(--color-border-strong)'}`,
     }}
   >
-    {selected && <span className="rounded-full" style={{ width: 12, height: 12, background: 'var(--wk-accent)' }} />}
+    {selected && <span className="rounded-full" style={{ width: 12, height: 12, background: 'var(--color-state-selected)' }} />}
   </span>
 );

@@ -204,7 +204,7 @@ export const ExerciseFormClipPlayer: React.FC<ExerciseFormClipPlayerProps> = ({ 
               y1={clip.startPose.implement.y}
               x2={clip.peakPose.implement.x}
               y2={clip.peakPose.implement.y}
-              stroke="var(--wk-accent)"
+              stroke="var(--color-text-primary)"
               strokeOpacity="0.35"
               strokeWidth="2"
               strokeDasharray="4 4"
@@ -269,14 +269,14 @@ export const ExerciseFormClipPlayer: React.FC<ExerciseFormClipPlayerProps> = ({ 
                 cx={pose.implement.x}
                 cy={pose.implement.y}
                 r={clip.equipmentStyle === 'barbell' ? 8 : 6}
-                fill="var(--wk-accent)"
+                fill="var(--color-text-primary)"
               />
               {mirrorFront && clip.equipmentStyle === 'dumbbell' && (
                 <circle
                   cx={mirrorX(pose.implement.x)}
                   cy={pose.implement.y}
                   r="6"
-                  fill="var(--wk-accent)"
+                  fill="var(--color-text-primary)"
                 />
               )}
             </g>
@@ -293,14 +293,14 @@ export const ExerciseFormClipPlayer: React.FC<ExerciseFormClipPlayerProps> = ({ 
               key={label}
               className="rounded-lg px-2 py-2 text-center border transition-colors"
               style={{
-                background: active ? 'var(--color-status-positive-soft)' : 'var(--wk-card)',
-                borderColor: active ? 'var(--wk-accent)' : 'var(--color-border-subtle)',
+                background: active ? 'var(--color-state-selected-soft)' : 'var(--wk-card)',
+                borderColor: active ? 'var(--color-state-selected)' : 'var(--color-border-subtle)',
               }}
             >
               <span
                 className={`${active ? 'wk-meta-title' : 'wk-caption'} block truncate`}
                 style={{
-                  color: active ? 'var(--wk-accent)' : 'var(--color-text-secondary)',
+                  color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                 }}
               >
                 {label}

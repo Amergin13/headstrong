@@ -227,7 +227,7 @@ export const App: React.FC = () => {
   const [competitorImportOpen, setCompetitorImportOpen] = useState(false);
   const [onboardingInitialStep, setOnboardingInitialStep] = useState<OnboardingStep>(1);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
-  const [toast, setToast] = useState<{ title?: string; message: string; tag?: string } | null>(null);
+  const [toast, setToast] = useState<{ title?: string; message: string; tag?: string; progress?: boolean } | null>(null);
 
   // Listen for PWA beforeinstallprompt event
   useEffect(() => {
@@ -345,7 +345,7 @@ export const App: React.FC = () => {
   const weeklyVolume = calculateWeeklyMuscleVolume(workouts, exercises);
 
   /** Celebrates a personal best, strength level up or finished week. */
-  const celebrate = (m: Milestone) => setToast({ title: m.title, message: m.description, tag: m.tag });
+  const celebrate = (m: Milestone) => setToast({ title: m.title, message: m.description, tag: m.tag, progress: true });
 
   const weightUnit: WeightUnit = profile.weightUnit || 'kg';
   const heightUnit: HeightUnit = resolveHeightUnit(profile);
@@ -2298,6 +2298,7 @@ export const App: React.FC = () => {
         <Toast
           subtitle={toast.title ? (toast.tag ? `${toast.tag} · ${toast.title}` : toast.title) : toast.tag}
           message={toast.message}
+          tone={toast.progress ? 'progress' : 'neutral'}
           onDismiss={() => setToast(null)}
         />
       )}
