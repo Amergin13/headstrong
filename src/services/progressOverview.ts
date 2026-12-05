@@ -13,6 +13,7 @@ import { calculateSessionTonnage } from '../engine/wci';
 import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, activeGoals, repsAt } from './athleteGoals';
 import { promptOnDeviceModel } from './onDeviceModel';
+import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
@@ -313,7 +314,7 @@ export interface GoalsSummary {
 
 export interface SingleGoalSummary extends GoalsSummary {
   goalId: string;
-  /** Short category eyebrow for the carousel card ('Habit', 'Strength level', 'Main goal', 'Personal goal'). */
+  /** Short category eyebrow for the carousel card ('Process habit', 'Strength standard', the goal's own name, 'Personal goal'). */
   categoryLabel: string;
   /** Concise 1-line visual context shown beneath the hero ring caption (never a percentage). */
   visContext?: string;
@@ -527,7 +528,8 @@ export function buildSingleGoalSummary(
 
   return {
     goalId: goal.id,
-    categoryLabel: 'Main goal',
+    // The goal by its own name (Build Muscle, Lose Fat, Stay Lean), never "Main goal".
+    categoryLabel: GOAL_DISPLAY_NAME[m.phase],
     signStatuses,
     facts,
     fallback,

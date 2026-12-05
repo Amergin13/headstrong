@@ -6015,7 +6015,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const thisMonday = goalsMod.weekStart(localDateString(new Date()));
         const daysThisWeek = new Set(workouts.filter((w) => w.completed && goalsMod.weekStart(dayOf(w)) === thisMonday).map(dayOf)).size;
         assert(
-          processGoal.title === `Train ${plan.workoutsPerWeek} times a week` &&
+          processGoal.title === `${plan.workoutsPerWeek} workouts a week` &&
             processGoal.target === plan.workoutsPerWeek &&
             processGoal.current === daysThisWeek &&
             processGoal.measure.type === 'frequency' &&
@@ -6278,7 +6278,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             const threeFreq = three[0].measure as any;
             const threeRing = ov.buildGoalRings(three, fmtKg)[0];
             assert(
-              three[0].title === 'Train 3 times a week' &&
+              three[0].title === '3 workouts a week' &&
                 !three[0].fromPlan &&
                 three[0].achieved &&
                 threeFreq.weeks.map((w: any) => w.hit).join(',') === 'true,true,false,true,true' &&
@@ -11621,7 +11621,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       overviewSrc56.includes('aria-roledescription="carousel"') &&
         overviewSrc56.includes('snap-x snap-mandatory') &&
-        overviewSrc56.includes('<GoalRings ring={ring} />') &&
+        overviewSrc56.includes('<GoalRings ring={ring}') &&
         overviewSrc56.includes('<KeyMarker') &&
         !overviewSrc56.includes('Previous goal') &&
         !overviewSrc56.includes('Next goal') &&
@@ -11727,7 +11727,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       !overviewSrc57.includes('opacity: sign.') &&
         overviewSrc57.includes('met === null') &&
         overviewSrc57.includes("'1px solid var(--color-border-strong)'") &&
-        overviewSrc57.includes("met === true ? DONE"),
+        overviewSrc57.includes("met === true ? DONE") &&
+        // A ring's key names the ring, so it is neutral slate, never mint (mint is progress only).
+        overviewSrc57.includes('background: NEUTRAL'),
       'ProgressOverviewCards: a met sign is a mint check, an unmeasured one a solid hollow border (no translucent dots)'
     );
 

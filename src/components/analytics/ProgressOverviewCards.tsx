@@ -54,8 +54,13 @@ export function useGoalSummaryText(summary: GoalsSummary, active: boolean): stri
 /** The first sentence of a summary: each goal card carries one line of text; the drill-in says the rest. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 
+/**
+ * Colour roles (COLOUR_ROLES): mint is progress only (a done segment, a sign showing); slate is neutral
+ * (the track, a sign not showing yet, as on the Program page, and the key that names a ring).
+ */
 const TRACK = 'var(--color-border-track)';
 const DONE = 'var(--color-status-positive)';
+const NEUTRAL = 'var(--color-status-neutral)';
 
 /** Ring geometry (viewBox 0–100): a single ring, or the weekly goal's three (week, 4 weeks, 12 months). */
 const RING_ONE = { r: 43, w: 7 };
@@ -135,7 +140,8 @@ interface KeyRow {
 const KeyMarker: React.FC<{ marker: NonNullable<KeyRow['marker']> }> = ({ marker }) => {
   if ('ring' in marker) {
     const px = Math.max(2, (RING_THREE[marker.ring].w / 100) * RING_SIZE);
-    return <span className="shrink-0 rounded-full mt-2" style={{ width: 14, height: px, background: DONE }} aria-hidden="true" />;
+    // A key names a ring, it is not progress, so it is neutral slate.
+    return <span className="shrink-0 rounded-full mt-2" style={{ width: 14, height: px, background: NEUTRAL }} aria-hidden="true" />;
   }
   const met = marker.sign;
   return (
@@ -166,7 +172,7 @@ function keyRows(ring: GoalRing, goal: AthleteGoal | undefined, units: ReturnTyp
     const weeksOn = (ring.inner ?? []).filter((s) => s === 'on').length;
     const monthsOn = (ring.innermost ?? []).filter((s) => s === 'on').length;
     return [
-      { label: 'This week', value: `${m.thisWeek} of ${m.perWeek} sessions`, marker: { ring: 0 } },
+      { label: 'This week', value: `${m.thisWeek} of ${m.perWeek} done`, marker: { ring: 0 } },
       { label: 'Last 4 weeks', value: `${plural(weeksOn, 'week')} at ${m.perWeek}`, marker: { ring: 1 } },
       { label: 'Last 12 months', value: `${plural(monthsOn, 'month')} on target`, marker: { ring: 2 } },
     ];
