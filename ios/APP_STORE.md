@@ -5,7 +5,7 @@ Change it when the code changes.
 
 ## App information
 
-- **Name:** Treise (H1-08 still has to settle the full name; the manifests say "Treise: Hypertrophy & Strength Tracker", which is over Apple's 30-character limit).
+- **Name:** Treise (decided 2026-12-05; the iPhone home screen shows the same name).
 - **Subtitle (30 max):** Strength training that adapts
 - **Category:** Health & Fitness
 - **Privacy policy URL:** https://treise.vercel.app/privacy
