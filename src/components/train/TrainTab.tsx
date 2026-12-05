@@ -74,7 +74,7 @@ import {
   calculateE1RM,
   isTimedExercise,
 } from '../../engine/e1rm';
-import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -950,8 +950,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
-      knowledgeGraphProp ??
-      buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
+      knowledgeGraphFor(knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
   const programLabel = planWorkoutNumber

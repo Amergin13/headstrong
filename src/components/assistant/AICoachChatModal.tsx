@@ -58,13 +58,13 @@ import { MuscleProgressCard } from '../analytics/MuscleProgressCard';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { StrengthLevelsCard } from '../analytics/StrengthLevelsCard';
 import { hasMeasuredBodyweight } from '../../engine/ema';
-import { buildAthleteKnowledgeGraph, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { standardsAge } from '../../engine/strengthStandards';
 import { buildMovementStandards } from '../../services/movementStandards';
 import { buildMuscleProgress } from '../../services/muscleProgress';
 import { buildCompositionCharts, buildExerciseProgressChart, ProgressFormatters } from '../../services/progressSeries';
 import { planWeekHistory } from '../../services/storage';
-import { formatLength, kgToUnit } from '../../utils/units';
+import { bodyFormatters } from '../../utils/units';
 import { useUnits } from '../../utils/unitsContext';
 
 interface AICoachChatModalProps {
@@ -133,14 +133,7 @@ const CoachVisualCards: React.FC<{
 }> = ({ visuals, profile, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, weeklyVolume = {}, activities = [], knowledgeGraph }) => {
   const units = useUnits();
   const bodyweightKg = hasMeasuredBodyweight(biometrics) ? bodyweightEmaKg : 0;
-  const fmt: ProgressFormatters = useMemo(
-    () => ({
-      weight: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 10) / 10} ${units.unit}`,
-      weightPrecise: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 100) / 100} ${units.unit}`,
-      length: (cm) => formatLength(cm, units.unit),
-    }),
-    [units]
-  );
+  const fmt: ProgressFormatters = useMemo(() => bodyFormatters(units.unit), [units]);
   const needs = (kind: CoachVisual['kind']) => visuals.some((v) => v.kind === kind);
   const bodyCharts = useMemo(
     () => (needs('body_chart') ? buildCompositionCharts({ biometrics, profile, fmt }) : []),
@@ -162,7 +155,7 @@ const CoachVisualCards: React.FC<{
             workouts,
             exerciseCatalog,
             biometrics,
-            knowledgeGraph: knowledgeGraph ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+            knowledgeGraph: knowledgeGraphFor(knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
             bodyweightKg,
             formatLength: fmt.length,
             planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
@@ -345,8 +338,9 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         exerciseCatalog,
         readinessState,
         bodyweightEmaKg,
+        knowledgeGraph,
       }),
-    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg]
+    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg, knowledgeGraph]
   );
 
   const placeMeta = useMemo(
@@ -773,6 +767,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       const result = await Promise.race([
         processAssistantMessage({
           userMessage: text,
+          knowledgeGraph,
           profile,
           activeWorkout,
           workouts,

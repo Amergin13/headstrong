@@ -34,11 +34,11 @@ import {
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
-import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
+import { formatLength, formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
-  buildAthleteGoals,
-  buildGoalExpectationProfile,
+  AthleteGoal,
+  GoalExpectationProfile,
   buildPlanGoalStory,
   describeGoalExpectation,
   describeGoalStanding,
@@ -119,6 +119,8 @@ export function answerPlanGoal(
  */
 export function answerGoalExpectation(
   question: string,
+  /** The Goal's expectation as the graph carries it (the same value the Program page reads). */
+  goalExpectation: GoalExpectationProfile,
   profile: UserProfile,
   workouts: WorkoutSession[],
   biometrics: BiometricLog[],
@@ -188,7 +190,7 @@ export function answerGoalExpectation(
   }
   // No target named: the Goal's own expectation and tracking, as the Program page and the graph carry them.
   if (!weeksAsked && !monthsAsked && phase === (profile.goalPhase || 'Lean Bulk')) {
-    return buildGoalExpectationProfile({ profile, workouts, biometrics, activities, bodyweightKg: bw }).sentence;
+    return goalExpectation.sentence;
   }
   return realistic;
 }
@@ -305,7 +307,7 @@ export function answerLiftTrend(
     bodyweightKg: data.bodyweightKg || 0,
     biometrics: data.biometrics,
     exerciseCatalog: data.exerciseCatalog,
-    fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => `${cm} cm` },
+    fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => formatLength(cm, unit) },
   });
   const name = exercise.name.toLowerCase();
   const pts = chart.points;
@@ -1283,24 +1285,9 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   return null;
 }
 
-/** Deterministic readout of all active goals from buildAthleteGoals (one source per number). */
-export function answerGoalsStatus(
-  profile: UserProfile,
-  workouts: WorkoutSession[],
-  biometrics: BiometricLog[],
-  activities: ActivityLog[] = [],
-  bodyweightKg?: number,
-  now = Date.now()
-): string {
+/** Deterministic readout of all active goals, as the graph carries them (the same goals the Progress cards show). */
+export function answerGoalsStatus(profile: UserProfile, all: AthleteGoal[]): string {
   const unit: WeightUnit = profile.weightUnit || 'kg';
-  const all = buildAthleteGoals({
-    profile,
-    workouts,
-    activities,
-    biometrics,
-    bodyweightKg,
-    now,
-  });
   const shown = activeGoals(all);
   if (!shown.length) {
     return "You don't have any tracked goals set up yet. Tell me a weekly session target, daily steps target, or lift goal to add one.";

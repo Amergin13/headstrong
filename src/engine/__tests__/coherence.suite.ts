@@ -57,7 +57,7 @@ import { PLAN_VOLUME_MUSCLES, planWeeklyVolume } from './scienceDoc.support';
 import { GoalPhase, WorkoutSession } from '../types';
 import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swapAudit.support';
 import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
-import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta } from '../knowledgeGraph';
+import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta, getKnowledgeGraphCacheStats } from '../knowledgeGraph';
 import { detectCoachInterventions } from '../../services/coachInterventions';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
 import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
@@ -371,6 +371,41 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   ]);
   const unrouted = order.filter((id) => !routedIds.has(id));
   assert(unrouted.length === 0, `Every declared coach intent is used by a coach router (unused: ${unrouted.join(', ') || 'none'})`);
+
+  // 5c. One graph: handed the app's graph, the coach builds no other (screens and coach read one set of facts).
+  {
+    const ogWorkouts = generateSeedWorkouts();
+    const ogBio = generateSeedBiometrics();
+    const ogVolume = calculateWeeklyMuscleVolume(ogWorkouts, SEED_EXERCISES) as Record<string, number>;
+    const appGraph = buildAthleteKnowledgeGraph(ogWorkouts, ogBio, SEED_EXERCISES, SAMPLE_DEMO_PROFILE, ogVolume);
+    const before = getKnowledgeGraphCacheStats();
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    const asked: string[] = [];
+    try {
+      for (const q of ['what are my goals?', 'is losing 4 kg in 8 weeks realistic?', 'how am i doing', 'what should i focus on']) {
+        const r = await processAssistantMessage({
+          userMessage: q,
+          knowledgeGraph: appGraph,
+          profile: SAMPLE_DEMO_PROFILE,
+          activeWorkout: createTodaysActiveWorkout(),
+          workouts: ogWorkouts,
+          biometrics: ogBio,
+          exerciseCatalog: SEED_EXERCISES,
+          bodyweightEmaKg: 82,
+          readinessState: 'Normal',
+          weeklyVolume: ogVolume,
+        });
+        asked.push(r.message.text.slice(0, 30));
+      }
+    } finally {
+      g.window = prevWindow;
+    }
+    const after = getKnowledgeGraphCacheStats();
+    const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
+    assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
   const today = createTodaysActiveWorkout();

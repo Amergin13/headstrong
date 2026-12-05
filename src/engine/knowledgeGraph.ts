@@ -15,7 +15,7 @@ import {
   isWhoopConfigured,
 } from './types';
 import { localDateString, parseLocalDate, DAY_MS, localDateOffset } from '../utils/date';
-import { formatWeight } from '../utils/units';
+import { bodyFormatters } from '../utils/units';
 import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
 import { ActivityLog } from './activeDays';
 import { AthleteGoal, GoalExpectationProfile, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
@@ -263,8 +263,6 @@ export interface AthleteKnowledgeGraph {
   /** Chronological athlete notes captured on exercise blocks across workouts (newest first). */
   exerciseNotesHistory: ExerciseNoteEntry[];
   insights: CausalInsight[];
-  scientificKnowledgeBase: ScientificPrinciple[];
-  designSystem: DesignSystemComponent[];
   systemicAxialLoadScore: number; // 0 - 100
   lengthenedStimulusRatio: number; // 0 - 100%
   recoveryEfficiencyScore: number; // 0 - 100
@@ -2203,10 +2201,7 @@ export function buildBodyCompositionKnowledgeGraph(
   biometrics: BiometricLog[],
   profile: UserProfile,
   /** Formats kilograms and centimetres in the athlete's units for the summary. */
-  fmt: { weight: (kg: number) => string; length: (cm: number) => string } = {
-    weight: (kg) => `${Math.round(kg * 10) / 10} kg`,
-    length: (cm) => `${Math.round(cm * 10) / 10} cm`,
-  }
+  fmt: { weight: (kg: number) => string; length: (cm: number) => string } = bodyFormatters(profile.weightUnit || 'kg')
 ): BodyCompositionKnowledgeProfile {
   const fmtSig = `${fmt.weight(10)}|${fmt.length(10)}`;
   const cacheKey = `${localDateString()}|${biometricsFingerprint(biometrics)}|${profile.goalPhase}|${profile.measuredHeightCm ?? ''}|${profile.heightCm ?? ''}|${fmtSig}`;
@@ -2512,6 +2507,24 @@ export function calculateWeightedJointSets(
 /**
  * Builds the complete Athlete Personal Knowledge Graph from longitudinal history
  */
+/**
+ * The athlete's graph for code that was handed one, or the one fallback build for code that was not
+ * (tests, the website embed, the design-system page). The app builds its graph once, in App.tsx, and
+ * passes it down to every tab, the coach and its services, so screens and the coach read one set of
+ * derived facts. `npm run audit:duplicates` allows buildAthleteKnowledgeGraph only in App.tsx and here.
+ */
+export function knowledgeGraphFor(
+  given: AthleteKnowledgeGraph | undefined,
+  workouts: WorkoutSession[],
+  biometrics: BiometricLog[],
+  exerciseCatalog: ExerciseDefinition[],
+  profile: UserProfile,
+  weeklyVolume: Record<string, number> = {},
+  activities: ActivityLog[] = []
+): AthleteKnowledgeGraph {
+  return given ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities);
+}
+
 export function buildAthleteKnowledgeGraph(
   workouts: WorkoutSession[],
   biometrics: BiometricLog[],
@@ -2779,14 +2792,7 @@ export function buildAthleteKnowledgeGraph(
   });
 
   // 4. Compute Body Composition & Anthropometry Knowledge Profile (13 Scale Metrics + 12 Tape Sites)
-  const athleteUnit = profile.weightUnit || 'kg';
-  const bodyFmt = {
-    weight: (kg: number) => formatWeight(kg, athleteUnit),
-    length: (cm: number) =>
-      athleteUnit === 'lb'
-        ? `${Math.round((cm / 2.54) * 10) / 10} in`
-        : `${Math.round(cm * 10) / 10} cm`,
-  };
+  const bodyFmt = bodyFormatters(profile.weightUnit || 'kg');
   const bodyComposition = buildBodyCompositionKnowledgeGraph(biometrics, profile, bodyFmt);
 
   // 5. Compute Biometric, Steps, Whoop & Activity Correlations
@@ -3421,8 +3427,6 @@ export function buildAthleteKnowledgeGraph(
     exerciseNotesHistory,
     // The full-stretch share only means something once there are sets this week.
     insights: totalHardSetsWeek > 0 ? insights : insights.filter((i) => i.id !== 'pkg-insight-2'),
-    scientificKnowledgeBase: EXERCISE_SCIENCE_KNOWLEDGE_BASE,
-    designSystem: TREISE_DESIGN_SYSTEM,
     systemicAxialLoadScore,
     lengthenedStimulusRatio,
     recoveryEfficiencyScore,

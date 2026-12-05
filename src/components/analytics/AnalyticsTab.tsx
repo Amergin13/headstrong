@@ -10,12 +10,12 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { buildMovementStandards } from '../../services/movementStandards';
 import { planWeekHistory } from '../../services/storage';
 import { standardsAge } from '../../engine/strengthStandards';
-import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { LogModalMode, MeasurementEntry, WeightLogModal } from './WeightLogModal';
 import { ProgressChartCard } from './ProgressChartCard';
 import { MuscleProgressCard } from './MuscleProgressCard';
 import { buildMuscleGroupsSummary, buildMuscleProgress } from '../../services/muscleProgress';
-import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor } from '../../engine/knowledgeGraph';
 import {
   averageRecentSteps,
   buildCompositionCharts,
@@ -59,7 +59,7 @@ import { calculateEmaSeries, hasMeasuredBodyweight, latestBodyweightLog } from '
 import { triggerHaptic } from '../../utils/haptics';
 import '../../services/deviceModels';
 import { useUnits } from '../../utils/unitsContext';
-import { kgToUnit, formatLength } from '../../utils/units';
+import { bodyFormatters } from '../../utils/units';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildPlanOverview } from '../../engine/muscleBuildingProgram';
 import { isPlanProgram, resolveActivePlan } from '../../engine/trainingPlans';
@@ -197,15 +197,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const hasWidget = (id: ProgressWidgetId) => activeWidgets.includes(id);
 
-  const fmt: ProgressFormatters = useMemo(
-    () => ({
-      // Exact values (not rounded to plate steps) so small body changes show.
-      weight: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 10) / 10} ${units.unit}`,
-      weightPrecise: (kg) => `${Math.round(kgToUnit(kg, units.unit) * 100) / 100} ${units.unit}`,
-      length: (cm) => formatLength(cm, units.unit),
-    }),
-    [units]
-  );
+  const fmt: ProgressFormatters = useMemo(() => bodyFormatters(units.unit), [units]);
   const movementStandards = useMemo(
     () =>
       buildMovementStandards({
@@ -219,7 +211,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const compositionCharts = useMemo(() => buildCompositionCharts({ biometrics, profile, fmt }), [biometrics, profile, fmt]);
   const knowledgeGraph = useMemo(
-    () => knowledgeGraphProp ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+    () => knowledgeGraphFor(knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(
@@ -264,10 +256,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
     });
   }, [workouts, exerciseCatalog, biometrics, knowledgeGraph, hasBodyweight, bodyweightEmaKg, fmt, timelineMeta.weeks, profile, activities]);
-  const bodyComposition = useMemo(
-    () => buildBodyCompositionKnowledgeGraph(biometrics, profile, fmt),
-    [biometrics, profile, fmt]
-  );
+  // The graph's Body profile, so this card and the coach read one set of body facts.
+  const bodyComposition = knowledgeGraph.bodyComposition;
   const visibleCompositionCharts = useMemo(
     () =>
       compositionCharts

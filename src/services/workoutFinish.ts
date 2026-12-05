@@ -12,7 +12,7 @@
 import { listAnd, plural } from '../utils/typography';
 import { ActivityLog } from '../engine/activeDays';
 import { runReadAloudQaGate, supersetLabel } from '../engine/contentStrategy';
-import { buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
+import { knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { BiometricLog, ExerciseDefinition, SessionContinuitySummary, UserProfile, WorkoutSession } from '../engine/types';
 import { buildSessionContinuitySummary } from '../engine/continuityEngine';
 import { standardsAge } from '../engine/strengthStandards';
@@ -125,7 +125,10 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
   const hasWeighIn = input.biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const bodyweightKg = hasWeighIn ? input.bodyweightKg : undefined;
 
-  const knowledgeGraph = buildAthleteKnowledgeGraph(
+  // The graph of the history *with* this workout, before the app saves it (the app's own graph does not
+  // have it yet), so the report reads the same derived facts the tabs will show once it is saved.
+  const knowledgeGraph = knowledgeGraphFor(
+    undefined,
     after,
     input.biometrics,
     input.exerciseCatalog,

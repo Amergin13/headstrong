@@ -9,6 +9,9 @@
  *   5. Same pattern twice: a word-matching regex (40+ characters) written out in two places. A rule
  *      for reading what the athlete typed lives once (COACH_INTENTS, EVERYDAY_LIFT_NAMES,
  *      SUMMARY_CLAIM_RULES, WEIGHT_WITH_UNIT) and is imported.
+ *   6. Rebuilt derived facts: a builder the athlete graph already runs (goals, the goal's expectation,
+ *      the body profile, the graph itself) called outside the files allowed below. Screens, the coach and
+ *      its services read those facts from the one graph App.tsx builds.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
  * ownedSymbols and forbiddenPatterns. This audit catches what is not registered yet. Exit code 1 on any
@@ -118,6 +121,33 @@ for (const f of sources) {
 for (const [body, where] of patterns) {
   if (where.length < 2) continue;
   findings.push(`Same pattern twice: /${body.slice(0, 60)}${body.length > 60 ? '…' : ''}/ at ${where.join(', ')}`);
+}
+
+// Rebuilt derived facts: who may call the builders the graph already runs, each exception with its reason.
+const GRAPH_BUILDERS = {
+  buildAthleteKnowledgeGraph: {
+    'src/App.tsx': 'builds the one graph and passes it down',
+    'src/engine/knowledgeGraph.ts': 'knowledgeGraphFor: the fallback for tests, the embed and the design-system page',
+  },
+  buildBodyCompositionKnowledgeGraph: { 'src/engine/knowledgeGraph.ts': 'the graph\'s bodyComposition' },
+  buildGoalExpectationProfile: {
+    'src/engine/knowledgeGraph.ts': 'the graph\'s goalExpectation',
+    'src/services/athleteGoals.ts': 'its own fallback when a caller passes no expectation',
+  },
+  buildAthleteGoals: {
+    'src/engine/knowledgeGraph.ts': 'the graph\'s goals',
+    'src/services/coachContext.ts': 'only when no graph was passed (tests, the embed)',
+    'src/services/workoutFinish.ts': 'goals before and after the workout being finished, compared like for like',
+    'src/designSystem/showcaseFixtures.ts': 'design-system sample data',
+  },
+};
+for (const [builder, allowed] of Object.entries(GRAPH_BUILDERS)) {
+  const call = new RegExp(`\\b${builder}\\(`);
+  for (const f of sources) {
+    if (allowed[f]) continue;
+    const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
+    if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : '…'}) or use knowledgeGraphFor`);
+  }
 }
 
 // Unused exports (named exports no other file mentions).

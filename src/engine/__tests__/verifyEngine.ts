@@ -2154,8 +2154,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     { 'Chest': 14, 'Side Delts': 18 }
   );
   assert(
-    Array.isArray(testPkg.designSystem) && testPkg.designSystem.length === TREISE_DESIGN_SYSTEM.length,
-    `AthleteKnowledgeGraph exposes complete designSystem array in the Knowledge Graph (got ${testPkg.designSystem.length} components)`
+    !('designSystem' in testPkg) && !('scientificKnowledgeBase' in testPkg) && queryDesignSystemComponents().length === TREISE_DESIGN_SYSTEM.length,
+    'The athlete graph carries only athlete facts; the design-system catalogue and science library are read from their own exports'
   );
 
   // F. On-Device AI Assistant Design System Grounding
@@ -16583,7 +16583,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         compCardSrc71.includes('setTimeout(') &&
         progOverviewSrc71.includes('setTimeout(') &&
         progPlanSrc71.includes('knowledgeGraph,') &&
-        analyticsSrc71.includes('buildAthleteKnowledgeGraph'),
+        !analyticsSrc71.includes('buildAthleteKnowledgeGraph(') && analyticsSrc71.includes('knowledgeGraphFor('),
       'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline and carousel summaries, and single-pass Knowledge Graph sharing'
     );
   }

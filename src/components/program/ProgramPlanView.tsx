@@ -3,7 +3,7 @@ import { Check, ChevronRight, CircleDashed, Clock, Minus, X } from 'lucide-react
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { buildAthleteKnowledgeGraph, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
@@ -169,15 +169,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
-      knowledgeGraphProp ??
-      buildAthleteKnowledgeGraph(
-        workouts,
-        biometrics,
-        exerciseCatalog,
-        profile,
-        weeklyVolume,
-        activities
-      ),
+      knowledgeGraphFor(knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(

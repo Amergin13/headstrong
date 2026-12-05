@@ -14,7 +14,7 @@ import {
   resolveActiveOverlay,
 } from '../engine/continuityEngine';
 import { isTimedExercise, isUnilateralExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
-import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import {
   buildPlanOverview,
   generatePlanWorkout,
@@ -814,6 +814,8 @@ export type SupabaseSyncHook = (payload: {
 }) => Promise<{ ok: boolean; error?: string }>;
 
 export interface CoachToolExecutionContext {
+  /** The app's graph, so tools read the same derived facts as the screens. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -3840,6 +3842,7 @@ export async function executeRebalanceProgram(
     readinessState: context.readinessState,
     activities: context.activities,
     trainingPlan: plan,
+    knowledgeGraph: context.knowledgeGraph,
   });
 
   const focusMap: Record<NonNullable<RebalanceProgramArgs['focus']>, string[]> = {

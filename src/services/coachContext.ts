@@ -1,3 +1,4 @@
+import type { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 /**
  * What the coach says first, and the suggestions under it, depending on where it was opened: in a
  * workout, on the Program page, on Progress, or on a goal. Built only from the athlete's plan and
@@ -120,6 +121,8 @@ export interface CoachOpening {
 
 export interface CoachOpeningInput {
   place: CoachPlace;
+  /** The app's graph, so the opening reads the same facts as the screens. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -185,6 +188,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
         { label: 'Log a set', text: prefilledSetLog, fill: true },
       ];
       const interventions = detectCoachInterventions({
+        knowledgeGraph: input.knowledgeGraph,
         profile: input.profile,
         activeWorkout,
         workouts,
@@ -290,6 +294,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   const kit = activeWorkout.exercises.map((ex) => ex.equipment).find((e) => KIT_WORD[e]);
   const isAmber = readinessState === 'Amber Shield';
   const highInterventions = detectCoachInterventions({
+    knowledgeGraph: input.knowledgeGraph,
     profile: input.profile,
     activeWorkout,
     workouts,
@@ -416,6 +421,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   if (place.tab === 'program') {
     const p = planPosition(profile, workouts, input.activities ?? []);
     const interventions = detectCoachInterventions({
+      knowledgeGraph: input.knowledgeGraph,
       profile,
       activeWorkout: input.activeWorkout,
       workouts,
@@ -461,7 +467,8 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   }
 
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
-  const goals = buildAthleteGoals({ profile, workouts, activities: input.activities, biometrics, bodyweightKg: hasWeighIn ? input.bodyweightEmaKg : undefined, now: input.now });
+  // The app's graph carries the goals the screens show; without one (tests, the embed) they are built here the same way.
+  const goals = input.knowledgeGraph?.goals ?? buildAthleteGoals({ profile, workouts, activities: input.activities, biometrics, bodyweightKg: hasWeighIn ? input.bodyweightEmaKg : undefined, now: input.now });
   const open = place.goalId ? goals.find((g) => g.id === place.goalId) : undefined;
   if (open) return goalOpening(open, input, unit);
 
@@ -613,6 +620,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   }
   if (place.detail === 'standards') {
     const balInterventions = detectCoachInterventions({
+      knowledgeGraph: input.knowledgeGraph,
       profile,
       activeWorkout: input.activeWorkout,
       workouts,

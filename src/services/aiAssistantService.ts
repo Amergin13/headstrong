@@ -57,7 +57,7 @@ import {
 } from '../engine/types';
 import {
   AthleteKnowledgeGraph,
-  buildAthleteKnowledgeGraph,
+  knowledgeGraphFor,
   ExerciseNoteCategory,
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
   getExerciseBiomechanicalMeta,
@@ -168,6 +168,8 @@ export { exerciseNamedIn };
 
 export interface AssistantProcessInput {
   userMessage: string;
+  /** The app's graph (built once in App.tsx). Missing only in tests and the embed, which fall back to knowledgeGraphFor. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -577,7 +579,7 @@ export function buildCoachSystemPrompt(
   options?: { anonymizeForCloud?: boolean }
 ): string {
   const { profile, activeWorkout, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, readinessState, weeklyVolume = {} } = input;
-  const kg = buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
+  const kg = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
   const latestBio = biometrics[biometrics.length - 1];
   const unit = profile.weightUnit || 'kg';
   const exercisesDesc = (activeWorkout?.exercises || [])
@@ -1398,14 +1400,7 @@ async function processAssistantMessageCore(
   const lowerMsg = userMessage.toLowerCase().trim();
 
   // Build current Knowledge Graph for deep context
-  const kg: AthleteKnowledgeGraph = buildAthleteKnowledgeGraph(
-    workouts,
-    biometrics,
-    exerciseCatalog,
-    profile,
-    weeklyVolume,
-    input.activities ?? []
-  );
+  const kg: AthleteKnowledgeGraph = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
 
   const envelope: ContextEnvelope = buildContextEnvelope({
     profile,
@@ -1435,6 +1430,7 @@ async function processAssistantMessageCore(
     readinessState,
     place: input.place,
     supabaseSyncFn: input.supabaseSyncFn,
+    knowledgeGraph: kg,
   };
 
   let answerText = '';
@@ -2776,7 +2772,7 @@ async function processAssistantMessageCore(
     !/\b(today|this set|next set|on the bar|warm ?up)\b/.test(lowerMsg)
   ) {
     // "Can I lose 6 kg in 6 weeks?": what is realistic for the goal, and whether the target fits it.
-    answerText = answerGoalExpectation(userMessage, profile, workouts, biometrics, hasMeasuredBw ? bodyweightEmaKg : undefined, input.activities ?? []);
+    answerText = answerGoalExpectation(userMessage, kg.goalExpectation, profile, workouts, biometrics, hasMeasuredBw ? bodyweightEmaKg : undefined, input.activities ?? []);
     turnSubject = { kind: 'body' };
   } else if (
     !isExplicitActionIntent &&
@@ -2793,13 +2789,7 @@ async function processAssistantMessageCore(
     !isExplicitActionIntent &&
     /\b(what (?:are|is) my goals?|show (?:me )?my goals?|my active goals?|how are my goals)\b/i.test(lowerMsg)
   ) {
-    answerText = answerGoalsStatus(
-      profile,
-      workouts,
-      biometrics,
-      input.activities ?? [],
-      hasMeasuredBw ? bodyweightEmaKg : undefined
-    );
+    answerText = answerGoalsStatus(profile, kg.goals);
     turnSubject = { kind: 'plan_goal' };
   } else if (
     !isExplicitActionIntent &&
