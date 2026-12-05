@@ -1037,7 +1037,9 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                     ? ` (${new Date(profile.cloudBackup.lastBackedUpAt).toLocaleDateString()})`
                     : ''
                 }`
-              : 'Stored privately on your device • Export, import CSV, or enable encrypted backup'}
+              : onEnableDriveBackup || onRestoreDriveBackup
+              ? 'Stored privately on your device • Export, import CSV, or enable encrypted backup'
+              : 'Stored privately on your device • Export a backup or import CSV'}
           </p>
         </button>
 

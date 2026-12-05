@@ -336,7 +336,8 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
 
 - [x] The coach asks before any question goes to Google's Gemini (App Store 5.1.2(i)): `coachCloudConsent`, gated in `isFlashLiteReady`, a switch in Settings → Data backup & privacy, `public/privacy.html` updated, coherence test 5c-vi.
 - [x] iPhone app shell in `ios/` (web view, Apple Health bridge, privacy manifest, `Treise.xcodeproj`); builds with Xcode 27.2 for the simulator and, unsigned, for a device. Inside it there is no Google sign-in or Drive backup (`isIosApp`): Google blocks its sign-in in embedded web views, and 4.8 would require Sign in with Apple beside it.
-- [ ] Run it in the simulator and on an iPhone (the simulator runtime is not installed yet), then sign with your Apple Developer team (`ios/README.md`; needs you).
+- [x] Runs in the iOS 27.2 simulator: scene life cycle (iOS 27 stops apps without it), page kept below the status bar, coach permission card, Apple Health permission and read round trip, backup export to the share sheet, data kept across relaunch.
+- [ ] Test on a real iPhone, then sign with your Apple Developer team (`ios/README.md`; needs you).
 - [ ] App Store Connect: record, privacy answers, age rating, support URL, screenshots, review notes (needs you).
 - [ ] Play Console data-safety form and the app name (needs you).
 

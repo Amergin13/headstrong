@@ -7,9 +7,17 @@ import WebKit
 /// `webkit.messageHandlers.treiseHealth` and treats itself as the iOS app (`isIosApp`).
 final class WebViewController: UIViewController {
     /// The web app. Navigation to other hosts (links, the privacy policy's external links) opens in Safari.
-    static let appURL = URL(string: "https://treise.vercel.app/")!
+    static let appURL: URL = {
+        #if DEBUG
+        // Debug builds can open a local dev server: `SIMCTL_CHILD_TREISE_URL=http://localhost:5203/ xcrun simctl launch …`.
+        if let override = ProcessInfo.processInfo.environment["TREISE_URL"], let url = URL(string: override) {
+            return url
+        }
+        #endif
+        return URL(string: "https://treise.vercel.app/")!
+    }()
     /// Hosts that stay inside the app: Treise itself and WHOOP's sign-in, which returns to Treise.
-    private static let inAppHosts = ["treise.vercel.app", "whoop.com"]
+    private static let inAppHosts = ["treise.vercel.app", "whoop.com"] + [appURL.host?.lowercased()].compactMap { $0 }
 
     private var webView: WKWebView!
     private var healthBridge: HealthKitBridge?
@@ -32,13 +40,25 @@ final class WebViewController: UIViewController {
         webView.isOpaque = false
         webView.backgroundColor = UIColor(named: "LaunchBackground")
         webView.scrollView.backgroundColor = webView.backgroundColor
+        webView.translatesAutoresizingMaskIntoConstraints = false
         self.webView = webView
 
         let bridge = HealthKitBridge(webView: webView)
         controller.add(WeakScriptMessageHandler(bridge), name: HealthKitBridge.handlerName)
         healthBridge = bridge
 
-        view = webView
+        // The page starts below the status bar, so no screen or sheet draws under the clock; it runs to
+        // the bottom edge and pads its own tab bar for the home indicator (env(safe-area-inset-bottom)).
+        let container = UIView()
+        container.backgroundColor = webView.backgroundColor
+        container.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        view = container
     }
 
     override func viewDidLoad() {

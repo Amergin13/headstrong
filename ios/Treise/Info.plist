@@ -20,12 +20,29 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Treise reads your workouts, steps, sleep, heart rate, HRV, weight, height and body fat from Apple Health to count active days, set today's training to your recovery and track your body. It never writes to Apple Health.</string>
+	<string>Treise reads your workouts, steps, sleep, heart rate, HRV, weight, height, body fat, date of birth and sex from Apple Health to count active days, set today's training to your recovery, track your body and compare your lifts with strength standards for your age and sex. It never writes to Apple Health.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
