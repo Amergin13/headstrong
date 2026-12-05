@@ -25,7 +25,7 @@ import {
   readConfirmationReply,
 } from '../../services/coachPersonalization';
 import { formatStateDiffText } from '../../services/coachTools';
-import { getActiveModelTier } from '../../services/onDeviceModel';
+import { getActiveModelTier, getOnDeviceModelStatus } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import {
   prepareOnDeviceModel,
@@ -93,6 +93,8 @@ interface AICoachChatModalProps {
     by?: CoachToolName
   ) => void;
   onUndoAction?: (snapshot: CoachUndoSnapshot) => void;
+  /** The athlete's answer to "may questions go to Google's Gemini?" (App Store 5.1.2(i)); asked once. */
+  onSetCloudConsent?: (allowed: boolean) => void;
   onNavigateTab?: (
     tab: 'train' | 'program' | 'analytics',
     detail?: AssistantChatMessage['navigateDetail']
@@ -313,6 +315,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   place,
   onClose,
   onApplyAction,
+  onSetCloudConsent,
   onUndoAction,
   onNavigateTab,
   onViewAllEquipment,
@@ -578,6 +581,20 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       return prev;
     });
   }, [embedded, initialMessages, opening.line, setMessages]);
+
+  // Asked once, only where no model runs on the device: may open questions go to Google's Gemini?
+  const [modelOnDevice, setModelOnDevice] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!onSetCloudConsent || profile.coachCloudConsent) return;
+    let live = true;
+    getOnDeviceModelStatus()
+      .then((status) => live && setModelOnDevice(status === 'available'))
+      .catch(() => live && setModelOnDevice(false));
+    return () => {
+      live = false;
+    };
+  }, [onSetCloudConsent, profile.coachCloudConsent]);
+  const askCloudConsent = Boolean(onSetCloudConsent) && !profile.coachCloudConsent && modelOnDevice === false;
 
   // Auto-grow multiline composer up to 4 lines cleanly.
   const resizeComposer = useCallback(() => {
@@ -1801,6 +1818,44 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               : 'calc(16px + env(safe-area-inset-bottom, 0px))',
           }}
         >
+          {askCloudConsent && (
+            <div className="wk-raised flex flex-col gap-2 mb-2" role="group" aria-labelledby="coach-cloud-consent-title">
+              <div className="min-w-0">
+                <div id="coach-cloud-consent-title" className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
+                  Answer with Google's Gemini?
+                </div>
+                <p className="wk-body mt-1" style={{ color: 'var(--wk-muted)' }}>
+                  This device has no AI model of its own, so open questions would go to Google's Gemini with the
+                  training facts they need: your plan, workouts and lifts, last night's sleep, average bodyweight and
+                  steps, and recovery or body measurements when you ask about them. Never your name, email or notes. Without it, I answer from your data with built-in answers.
+                  You can change this in Settings.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSetCloudConsent?.(true);
+                  }}
+                  className="wk-button w-full flex-1 px-3 text-center"
+                  style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+                >
+                  Allow
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSetCloudConsent?.(false);
+                  }}
+                  className="wk-btn-secondary flex-none px-4"
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();

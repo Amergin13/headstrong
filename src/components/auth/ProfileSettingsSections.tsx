@@ -1285,6 +1285,39 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
             <div className="pt-3 space-y-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
               {(() => {
+                const cloudOn = profile.coachCloudConsent === 'granted';
+                return (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={cloudOn}
+                    aria-label="Coach answers from Google's Gemini"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onUpdateProfile({ coachCloudConsent: cloudOn ? 'declined' : 'granted' });
+                    }}
+                    className="w-full text-left flex items-center justify-between gap-3 py-1 min-h-[44px]"
+                  >
+                    <span className="min-w-0">
+                      <span className="wk-subhead block">Coach answers from Google's Gemini</span>
+                      <span className="wk-caption block mt-1">
+                        Where this device has no AI model of its own, open questions and summaries go to Google's Gemini with the training facts they need. Never your name, email or notes. Off: built-in answers from your data.
+                      </span>
+                    </span>
+                    <span
+                      className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
+                      style={{
+                        background: cloudOn ? 'var(--color-state-selected)' : 'transparent',
+                        border: cloudOn ? 'none' : '1.5px solid var(--color-border-strong)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {cloudOn && <Check className="w-4 h-4" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })()}
+              {(() => {
                 const telemetryEnabled = !profile.telemetryOptOut;
                 const summary = getTelemetryGoalsSummary();
                 const hasRecordedSignals =

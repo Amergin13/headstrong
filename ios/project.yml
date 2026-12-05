@@ -1,0 +1,34 @@
+# Generates Treise.xcodeproj: `brew install xcodegen`, then `cd ios && xcodegen generate`.
+# See ios/README.md for the rest of the release steps.
+name: Treise
+options:
+  bundleIdPrefix: com.headstrong
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.5"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: "" # your Apple Developer team ID
+targets:
+  Treise:
+    type: application
+    platform: iOS
+    sources:
+      - path: Treise
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.headstrong.treise
+        INFOPLIST_FILE: Treise/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Treise/Treise.entitlements
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+    entitlements:
+      path: Treise/Treise.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []

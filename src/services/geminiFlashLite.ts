@@ -57,8 +57,22 @@ async function fetchWithTimeout(input: string, init: RequestInit, ms: number): P
   }
 }
 
-/** True when the browser is online and `/api/coach/generate` has `GEMINI_API_KEY` configured. */
+/**
+ * Whether the athlete allowed questions to go to Google's Gemini (App Store 5.1.2(i): ask before
+ * sending personal data to a third-party AI). Off until they say yes; App.tsx sets it from
+ * `UserProfile.coachCloudConsent`. Without it every surface keeps its fact-based text.
+ */
+let cloudCoachAllowed = false;
+export function setCloudCoachConsent(allowed: boolean): void {
+  if (allowed !== cloudCoachAllowed) {
+    cloudCoachAllowed = allowed;
+    if (!allowed) conversation = [];
+  }
+}
+
+/** True when the athlete allowed the cloud coach, the browser is online and `/api/coach/generate` has `GEMINI_API_KEY` configured. */
 export async function isFlashLiteReady(force = false): Promise<boolean> {
+  if (!cloudCoachAllowed) return false;
   if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   if (!force && cachedStatus && Date.now() - cachedStatus.at < cachedStatus.ttlMs) {

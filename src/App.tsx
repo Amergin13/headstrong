@@ -37,7 +37,7 @@ import {
   updateExerciseProgressionStateDamped,
 } from './engine/continuityEngine';
 import { deletePastWorkoutFromHistory, updatePastWorkoutInHistory } from './services/workoutHistoryEdits';
-import { resetFlashLiteConversation } from './services/geminiFlashLite';
+import { resetFlashLiteConversation, setCloudCoachConsent } from './services/geminiFlashLite';
 import { resetOnDeviceConversation } from './services/onDeviceModel';
 import { calculateDailyReadiness, currentRecoveryLog } from './engine/readiness';
 import { getLatestBodyweightEma } from './engine/ema';
@@ -122,7 +122,7 @@ import {
 import { ActivityLog, activeDayDates } from './engine/activeDays';
 import { useActivitySync } from './hooks/useActivitySync';
 import { startStravaConnect } from './services/activitySources';
-import { requestHealthConnectPermission } from './services/healthConnectBridge';
+import { isIosApp, requestHealthConnectPermission } from './services/healthConnectBridge';
 import { prepareSessionForAthlete } from './services/sessionPreparation';
 import { completeWorkout } from './services/workoutCompletion';
 import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
@@ -446,6 +446,11 @@ export const App: React.FC = () => {
     return { ...session, exercises: session.exercises.map((ex) => (isWeightless(ex) && byId.get(ex.id)) || ex) };
   };
 
+  // Questions go to Google's Gemini only after the athlete allows it. Set during render (it only stores
+  // a flag) so the first summaries, whose effects run before this component's, already see it.
+  setCloudCoachConsent(profile.coachCloudConsent === 'granted');
+  const inIosApp = isIosApp();
+
   // Saved workouts from older versions can hold loaded exercises with no weight (e.g. after a swap).
   // Fill only those exercises once on open, so already-personalized weights aren't scaled twice.
   const repairedWeightlessRef = useRef(false);
@@ -535,7 +540,7 @@ export const App: React.FC = () => {
 
   // Opt-in automatic encrypted backup: whenever core local data changes and the athlete has an
   // active Google Drive backup session, debounce and upload an AES-256-GCM encrypted snapshot.
-  const cloudBackupEnabled = Boolean(profile.cloudBackup?.enabled);
+  const cloudBackupEnabled = Boolean(profile.cloudBackup?.enabled) && !inIosApp;
   const lastBackupHashRef = useRef(profile.cloudBackup?.lastBackupHash);
   lastBackupHashRef.current = profile.cloudBackup?.lastBackupHash;
   useEffect(() => {
@@ -2193,6 +2198,7 @@ export const App: React.FC = () => {
             setAiCoachOpen(false);
             setCoachLaunchRequest(null);
           }}
+          onSetCloudConsent={(allowed) => commit('set_coach_cloud', 'profile', (p) => ({ ...p, coachCloudConsent: allowed ? 'granted' : 'declined' }))}
           onApplyAction={handleApplyAssistantAction}
           onUndoAction={handleUndoAssistantAction}
           onNavigateTab={(tab, detail) => {
@@ -2293,10 +2299,11 @@ export const App: React.FC = () => {
               setActiveTab('analytics');
               setProgressDetailRequest({ detail: 'bests', nonce: Date.now() });
             }}
-            onEnableDriveBackup={handleEnableDriveBackup}
-            onRunDriveBackupNow={handleRunDriveBackupNow}
-            onRestoreDriveBackup={handleRestoreDriveBackup}
-            onDisableDriveBackup={handleDisableDriveBackup}
+            // Google Drive needs Google's sign-in, which doesn't run inside the iOS app.
+            onEnableDriveBackup={inIosApp ? undefined : handleEnableDriveBackup}
+            onRunDriveBackupNow={inIosApp ? undefined : handleRunDriveBackupNow}
+            onRestoreDriveBackup={inIosApp ? undefined : handleRestoreDriveBackup}
+            onDisableDriveBackup={inIosApp ? undefined : handleDisableDriveBackup}
             onDeleteAllData={handleDeleteAllData}
           />
         </Suspense>

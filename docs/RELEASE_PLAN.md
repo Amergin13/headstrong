@@ -334,6 +334,12 @@ Was B3, F3 and E5. A strength and conditioning coach fills in `docs/quality/scie
 
 Was C2. Update the Play Console data-safety form (and App Store privacy answers) to match what the code sends to the server and Gemini; `PLAY_CONSOLE_BETA_ANSWERS.md` still says data never leaves the device. Decide the installed app name ("Treise: Hypertrophy & Strength Tracker" in the manifests). Check the Play service-provider rules.
 
+- [x] The coach asks before any question goes to Google's Gemini (App Store 5.1.2(i)): `coachCloudConsent`, gated in `isFlashLiteReady`, a switch in Settings → Data backup & privacy, `public/privacy.html` updated, coherence test 5c-vi.
+- [x] iPhone app shell in `ios/` (web view, Apple Health bridge, privacy manifest, XcodeGen project). Inside it there is no Google sign-in or Drive backup (`isIosApp`): Google blocks its sign-in in embedded web views, and 4.8 would require Sign in with Apple beside it.
+- [ ] Build, sign and test the iPhone app in Xcode, with your Apple Developer team (`ios/README.md`; needs you).
+- [ ] App Store Connect: record, privacy answers, age rating, support URL, screenshots, review notes (needs you).
+- [ ] Play Console data-safety form and the app name (needs you).
+
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
 
 ### H1-09 Release metrics
