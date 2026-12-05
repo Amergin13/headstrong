@@ -41,7 +41,7 @@ These exist because earlier sessions broke them. A change that violates one is w
 
 The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`; read it there. Owners at a glance:
 
-- Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`).
+- Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`). Saved data changes only through `commit` in `App.tsx`, naming an `ACTIONS`, `SCREEN_ACTIONS` or `SYSTEM_EVENTS` id (audit check 8).
 - Safety wording and body parts: `src/engine/safetySignals.ts`
 - What a logged set means: `src/engine/sets.ts` (`isWorkingSet`, `isStrengthSet`, `setWeightKg`)
 - Shared labels and plain training words: `CONTROLLED_VOCABULARY` (`plainTerms`: say "estimated max", "reps in the tank", "low recovery", never E1RM, RIR or Amber Shield in prose) / `trainingLocationLabel` / `recoveryLevelLabel` in `src/engine/contentStrategy.ts`

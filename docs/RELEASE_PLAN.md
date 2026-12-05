@@ -243,7 +243,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] One router: `coachRouteStage` runs safety → request → declared question → model; 16 inline question patterns became `COACH_INTENTS` with corpus phrases and declared overlaps.
 - [x] Screen copy passes the coach's copy checks in `npm run qa`; the plan's verdict is the graph's `planGoalStory`.
 - [x] Call-site checks: `audit:duplicates` allows the graph builders and the workout-change steps only in their listed files; three source-text checks retired; `governance.ts` holds only binding rules (background in `governanceBackground.ts`).
-- [ ] Screens still change saved state directly in `App.tsx` for actions outside today's workout (profile, plan, readings); move them onto `ACTIONS` one at a time.
+- [x] One way to change saved data: all 112 writes in `App.tsx` go through `commit(by, …)`, which names an `ACTIONS` tool, a `SCREEN_ACTIONS` tap or a `SYSTEM_EVENTS` event; the Workout tab and the coach pass theirs. `audit:duplicates` check 8 fails on a setter called anywhere else; suite 85 checks every declared change is distinct and used.
 
 **Done when:** `npm run qa` passes and a new copy of a graph fact, a workout change or a question pattern fails it.
 

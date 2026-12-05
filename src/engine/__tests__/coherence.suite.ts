@@ -37,7 +37,7 @@ import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdow
 import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
-import { ACTIONS, OBJECT_MODEL, TAPE_READINGS, UI_EXPOSURE_TOPICS, actionFor, mentionsIn, messageAllowsActions, readingCharts, schemaProblems } from '../objectModel';
+import { ACTIONS, SCREEN_ACTIONS, SYSTEM_EVENTS, OBJECT_MODEL, TAPE_READINGS, UI_EXPOSURE_TOPICS, actionFor, mentionsIn, messageAllowsActions, readingCharts, schemaProblems } from '../objectModel';
 import { BODY_MEASUREMENT_SITES as TAPE_SITES_85 } from '../../services/renphoBluetooth';
 import { COACH_TOOL_DECLARATIONS, applyCoachInterventionToState, executeCoachToolCall } from '../../services/coachTools';
 import { assessBlockTiming, isCalibrationWeek, liftTrend } from '../periodization';
@@ -496,6 +496,24 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     assert(
       performed.length >= 4 && unshared.length === 0,
       `Workout actions are performed by one shared function each, called by the coach tool and the screen (${performed.length} actions; not shared: ${unshared.join(', ') || 'none'})`
+    );
+  }
+
+  // 5d-ii. One way to change saved data: every write in App.tsx and the Workout tab names a declared
+  // change (ACTIONS, SCREEN_ACTIONS or SYSTEM_EVENTS; the types reject anything else), the three lists
+  // never share an id, and every declared screen action or system event is used.
+  {
+    const writeSrc = ['src/App.tsx', 'src/components/train/TrainTab.tsx'].map((f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8')).join('\n');
+    const used = new Set([...writeSrc.matchAll(/(?:commit\(|writersFor\(|onUpdateWorkout\([^;]*, |by: StateChangeBy = )'(\w+)'/g)].map((m) => m[1]));
+    const screen = Object.keys(SCREEN_ACTIONS);
+    const system = Object.keys(SYSTEM_EVENTS);
+    const tools = ACTIONS.map((a) => a.id as string);
+    const shared = [...screen, ...system].filter((id, i, all) => tools.includes(id) || all.indexOf(id) !== i);
+    const unused = [...screen, ...system].filter((id) => !used.has(id));
+    const undeclared = [...used].filter((id) => !screen.includes(id) && !system.includes(id) && !tools.includes(id));
+    assert(
+      shared.length === 0 && unused.length === 0 && undeclared.length === 0 && used.size >= 40,
+      `Every write to saved data names one declared change (${used.size} used; shared ids: ${shared.join(', ') || 'none'}; declared but unused: ${unused.join(', ') || 'none'}; undeclared: ${undeclared.join(', ') || 'none'})`
     );
   }
 

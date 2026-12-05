@@ -6,7 +6,8 @@ import {
   dismissCoachIntervention,
   removeProgramOverride,
 } from './services/coachInterventions';
-import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy, type Dispatch, type SetStateAction } from 'react';
+import type { StateChangeBy } from './engine/objectModel';
 import {
   AssistantChatMessage,
   BiometricLog,
@@ -166,6 +167,15 @@ const LocalTestDrawer =
     ? lazy(() => import('./localTest/LocalTestDrawer').then((m) => ({ default: m.LocalTestDrawer })))
     : null;
 
+/** The athlete's saved data, each part written only through commit(). */
+type AppData = {
+  profile: UserProfile;
+  workouts: WorkoutSession[];
+  biometrics: BiometricLog[];
+  activities: ActivityLog[];
+  activeWorkout: WorkoutSession;
+};
+
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('train');
   // Saved on every change.
@@ -176,6 +186,26 @@ export const App: React.FC = () => {
   const [exercises, setExercises] = usePersistedState<ExerciseDefinition[]>(loadExercises, saveExercises);
   // Active days (rides, runs, walks, classes), kept apart from lifting workouts.
   const [activities, setActivities] = usePersistedState<ActivityLog[]>(loadActivities, saveActivities);
+  // The one write path for saved data: every change names the declared action or event behind it
+  // (ACTIONS, SCREEN_ACTIONS or SYSTEM_EVENTS in objectModel.ts). audit:duplicates fails on a setter
+  // called anywhere else.
+  const commit = useCallback(
+    <K extends keyof AppData>(by: StateChangeBy, field: K, value: SetStateAction<AppData[K]>) => {
+      const write = { profile: setProfile, workouts: setWorkouts, biometrics: setBiometrics, activities: setActivities, activeWorkout: setActiveWorkout }[field] as Dispatch<SetStateAction<AppData[K]>>;
+      write(value);
+    },
+    [setProfile, setWorkouts, setBiometrics, setActivities, setActiveWorkout]
+  );
+  /** Setters for a hook that writes on behalf of one declared source (a wearable or activity sync). */
+  const writersFor = useCallback(
+    (by: StateChangeBy) => ({
+      profile: (v: SetStateAction<UserProfile>) => commit(by, 'profile', v),
+      workouts: (v: SetStateAction<WorkoutSession[]>) => commit(by, 'workouts', v),
+      biometrics: (v: SetStateAction<BiometricLog[]>) => commit(by, 'biometrics', v),
+      activities: (v: SetStateAction<ActivityLog[]>) => commit(by, 'activities', v),
+    }),
+    [commit]
+  );
 
   // Modals & Floating Overlays
   const [restTimerOpen, setRestTimerOpen] = useState(false);
@@ -243,7 +273,7 @@ export const App: React.FC = () => {
   const handleAuthSuccess = (user: AuthUser) => {
     setAuthUser(user);
     saveAuthUser(user);
-    setProfile((prev) => {
+    commit('sign_in', 'profile', (prev) => {
       const updated: UserProfile = {
         ...prev,
         name: user.name && user.name !== 'Athlete' ? user.name : prev.name,
@@ -264,7 +294,7 @@ export const App: React.FC = () => {
   const handleSignOut = () => {
     clearAuthUser();
     setAuthUser(null);
-    setProfile((prev) => {
+    commit('sign_out', 'profile', (prev) => {
       const updated: UserProfile = {
         ...prev,
         email: undefined,
@@ -281,16 +311,18 @@ export const App: React.FC = () => {
 
   const notify = (message: string, tag: string) => setToast({ message, tag });
 
+  const wearableWrites = useMemo(() => writersFor('wearable_sync'), [writersFor]);
   const { handleSyncCompleted, completeWearableConnection } = useWearableSync({
     profile,
-    setProfile,
+    setProfile: wearableWrites.profile,
     workouts,
-    setWorkouts,
-    setBiometrics,
+    setWorkouts: wearableWrites.workouts,
+    setBiometrics: wearableWrites.biometrics,
     notify,
   });
 
-  const activitySync = useActivitySync({ profile, setProfile, activities, setActivities, setBiometrics, workouts, notify });
+  const activityWrites = useMemo(() => writersFor('activity_sync'), [writersFor]);
+  const activitySync = useActivitySync({ profile, setProfile: activityWrites.profile, activities, setActivities: activityWrites.activities, setBiometrics: activityWrites.biometrics, workouts, notify });
   const activeDates = activeDayDates(activities);
 
   useLaunchLinks({
@@ -421,7 +453,7 @@ export const App: React.FC = () => {
     if (repairedWeightlessRef.current) return;
     repairedWeightlessRef.current = true;
     if (activeWorkout.completed || !activeWorkout.exercises.some(isWeightless)) return;
-    setActiveWorkout((prev) => fillWeightless(prev));
+    commit('repair_saved', 'activeWorkout', (prev) => fillWeightless(prev));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -433,7 +465,7 @@ export const App: React.FC = () => {
     unitRef.current = profile.weightUnit;
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
     const unit = profile.weightUnit || 'kg';
-    setActiveWorkout((prev) => ({
+    commit('replan_for_unit', 'activeWorkout', (prev) => ({
       ...prev,
       exercises: prev.exercises.map((ex) => ({
         ...ex,
@@ -481,12 +513,12 @@ export const App: React.FC = () => {
     let cancelled = false;
     void recoverFromIndexedDbMirror().then((res) => {
       if (cancelled || !res.recovered) return;
-      setProfile(loadProfile());
-      setWorkouts(loadWorkouts());
-      setBiometrics(loadBiometrics());
-      setActiveWorkout(loadActiveWorkout());
+      commit('restore_from_device_mirror', 'profile', loadProfile());
+      commit('restore_from_device_mirror', 'workouts', loadWorkouts());
+      commit('restore_from_device_mirror', 'biometrics', loadBiometrics());
+      commit('restore_from_device_mirror', 'activeWorkout', loadActiveWorkout());
       setExercises(loadExercises());
-      setActivities(loadActivities());
+      commit('restore_from_device_mirror', 'activities', loadActivities());
     });
     return () => {
       cancelled = true;
@@ -523,7 +555,7 @@ export const App: React.FC = () => {
             passphrase: creds.passphrase,
             accessToken: creds.accessToken,
           });
-          setProfile((prev) => ({
+          commit('cloud_backup_status', 'profile', (prev) => ({
             ...prev,
             cloudBackup: {
               enabled: true,
@@ -543,14 +575,14 @@ export const App: React.FC = () => {
       window.removeEventListener(DATA_CHANGED_EVENT, scheduleUpload);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [cloudBackupEnabled, setProfile]);
+  }, [cloudBackupEnabled, commit]);
 
   // The streak always follows the saved workouts and active days (after imports, demo loads,
   // deletions or a long break).
   const activeDatesKey = activeDates.join(',');
   useEffect(() => {
     const streak = computeTrainingStreak(workouts, Date.now(), activeDates);
-    if (streak !== profile.streakDays) setProfile((p) => ({ ...p, streakDays: streak }));
+    if (streak !== profile.streakDays) commit('streak_refresh', 'profile', (p) => ({ ...p, streakDays: streak }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workouts, activeDatesKey]);
 
@@ -567,9 +599,9 @@ export const App: React.FC = () => {
     });
     if (!seeded.didImport) return;
     const rebuiltStates = rebuildIsolatedProgressionStates(seeded.workouts, bodyweightEmaKg);
-    setProfile({ ...seeded.profile, exerciseProgressionStates: rebuiltStates });
-    setWorkouts(seeded.workouts);
-    setBiometrics(seeded.biometrics);
+    commit('seed_owner_program', 'profile', { ...seeded.profile, exerciseProgressionStates: rebuiltStates });
+    commit('seed_owner_program', 'workouts', seeded.workouts);
+    commit('seed_owner_program', 'biometrics', seeded.biometrics);
     setExercises(seeded.exercises);
     clearAiGenerationCaches();
     clearKnowledgeGraphCache();
@@ -585,7 +617,7 @@ export const App: React.FC = () => {
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
     const next = getNextProgramWorkoutNumber(workouts, activePlan, profile.planCycleStarts, profile.planStartWorkouts);
     if (activeWorkout.programWorkoutNumber === next && getSessionPlanId(activeWorkout) === activePlan.id) return;
-    setActiveWorkout(prepareSession(generatePlanWorkout(activePlan, next), { isProgramPlan: true }));
+    commit('sync_plan_workout', 'activeWorkout', prepareSession(generatePlanWorkout(activePlan, next), { isProgramPlan: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.programType, activePlan.id, workouts, profile.planCycleStarts, profile.planStartWorkouts]);
 
@@ -596,7 +628,7 @@ export const App: React.FC = () => {
     if (!isPlanProgram(profile.programType) || !activeWorkout.programWorkoutNumber) return;
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
     if (activeWorkout.readinessState === readiness.state) return;
-    setActiveWorkout((prev) =>
+    commit('recovery_replan', 'activeWorkout', (prev) =>
       prev.recoveryModulation
         ? { ...prev, readinessState: readiness.state }
         : prepareSession(prev, { isProgramPlan: true, location: 'gym' })
@@ -609,7 +641,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const check = resolveActiveOverlay(profile.activeEnvironmentOverlay, Date.now());
     if (!check.expired) return;
-    setProfile((prev) => ({
+    commit('overlay_expired', 'profile', (prev) => ({
       ...prev,
       activeEnvironmentOverlay: null,
       activeLocation: 'gym',
@@ -624,7 +656,7 @@ export const App: React.FC = () => {
         userBodyweightKg: bodyweightEmaKg,
         unit: profile.weightUnit || 'kg',
       });
-      setActiveWorkout(restored);
+      commit('overlay_expired', 'activeWorkout', restored);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.activeEnvironmentOverlay?.overlayId, profile.activeEnvironmentOverlay?.expiresAtEpochMs]);
@@ -684,7 +716,7 @@ export const App: React.FC = () => {
         location: currentLoc,
         pillar: exercise.pillar,
       });
-      setActiveWorkout((prev) => ({
+      commit('log_workout_set', 'activeWorkout', (prev) => ({
         ...prev,
         celebratedSetIds: [...(prev.celebratedSetIds || []), completedSet.id],
       }));
@@ -706,7 +738,7 @@ export const App: React.FC = () => {
       bodyweightEmaKg,
       profile.scheduledWeekLocations
     );
-    setActiveWorkout(prepareSession(smartSession));
+    commit('start_workout', 'activeWorkout', prepareSession(smartSession));
     if (navigateToTrain) {
       setActiveTab('train');
     }
@@ -717,31 +749,32 @@ export const App: React.FC = () => {
     updatedProfile?: Partial<UserProfile>,
     updatedWorkout?: WorkoutSession,
     updatedBiometrics?: BiometricLog[],
-    updatedActivities?: ActivityLog[]
+    updatedActivities?: ActivityLog[],
+    by: StateChangeBy = 'coach_change'
   ) => {
     if (updatedProfile?.goalPhase && !updatedWorkout) {
       handleUpdateGoalPhase(updatedProfile.goalPhase);
     }
     if (updatedProfile) {
-      setProfile((prev) => ({ ...prev, ...updatedProfile }));
+      commit(by, 'profile', (prev) => ({ ...prev, ...updatedProfile }));
     }
     if (updatedBiometrics) {
       saveBiometrics(updatedBiometrics);
-      setBiometrics(updatedBiometrics);
+      commit(by, 'biometrics', updatedBiometrics);
     }
     if (updatedActivities) {
       saveActivities(updatedActivities);
-      setActivities(updatedActivities);
+      commit(by, 'activities', updatedActivities);
     }
     if (updatedWorkout) {
-      setActiveWorkout(fillWeightless(updatedWorkout));
+      commit(by, 'activeWorkout', fillWeightless(updatedWorkout));
     }
   };
 
   const handleUndoAssistantAction = (snapshot: CoachUndoSnapshot) => {
     if (snapshot.previousProfile) {
       const prevSnap = snapshot.previousProfile;
-      setProfile((prev) => {
+      commit('undo', 'profile', (prev) => {
         const restoredProfile: UserProfile = {
           ...prev,
           ...prevSnap,
@@ -763,15 +796,15 @@ export const App: React.FC = () => {
     }
     if (snapshot.previousWorkout) {
       saveActiveWorkout(snapshot.previousWorkout);
-      setActiveWorkout(snapshot.previousWorkout);
+      commit('undo', 'activeWorkout', snapshot.previousWorkout);
     }
     if (snapshot.previousBiometrics) {
       saveBiometrics(snapshot.previousBiometrics);
-      setBiometrics(snapshot.previousBiometrics);
+      commit('undo', 'biometrics', snapshot.previousBiometrics);
     }
     if (snapshot.previousActivities) {
       saveActivities(snapshot.previousActivities);
-      setActivities(snapshot.previousActivities);
+      commit('undo', 'activities', snapshot.previousActivities);
     }
   };
 
@@ -799,7 +832,7 @@ export const App: React.FC = () => {
       });
       const nextProfile: UserProfile = { ...profile, ...result.updatedProfilePatch };
       saveProfile(nextProfile);
-      setProfile(nextProfile);
+      commit('accept_suggestion', 'profile', nextProfile);
       if (intervention.blockMove) {
         setPhaseChangeUndo({
           label: intervention.title,
@@ -810,7 +843,7 @@ export const App: React.FC = () => {
       if (result.updatedActiveWorkout) {
         const synced = fillWeightless(result.updatedActiveWorkout);
         saveActiveWorkout(synced);
-        setActiveWorkout(synced);
+        commit('accept_suggestion', 'activeWorkout', synced);
       }
     });
   };
@@ -826,7 +859,7 @@ export const App: React.FC = () => {
     const patch = dismissCoachIntervention(profile, intervention.id, planId);
     const nextProfile: UserProfile = { ...profile, ...patch };
     saveProfile(nextProfile);
-    setProfile(nextProfile);
+    commit('dismiss_suggestion', 'profile', nextProfile);
   };
 
   // Rebuild an unstarted queued plan workout cleanly after removing or resetting program overrides
@@ -846,7 +879,7 @@ export const App: React.FC = () => {
     );
     const hydrated = fillWeightless({ ...rebuilt, date: activeWorkout.date });
     saveActiveWorkout(hydrated);
-    setActiveWorkout(hydrated);
+    commit('sync_plan_workout', 'activeWorkout', hydrated);
   };
 
   const handleRemoveProgramOverride = (overrideId: string) => {
@@ -857,7 +890,7 @@ export const App: React.FC = () => {
     const patch = removeProgramOverride(profile, overrideId);
     const nextProfile: UserProfile = { ...profile, ...patch };
     saveProfile(nextProfile);
-    setProfile(nextProfile);
+    commit('remove_program_edit', 'profile', nextProfile);
     syncUnstartedPlanWorkoutAfterOverrideChange(nextProfile);
   };
 
@@ -869,7 +902,7 @@ export const App: React.FC = () => {
     const patch = clearPlanProgramOverrides(profile, planId);
     const nextProfile: UserProfile = { ...profile, ...patch };
     saveProfile(nextProfile);
-    setProfile(nextProfile);
+    commit('clear_program_edits', 'profile', nextProfile);
     syncUnstartedPlanWorkoutAfterOverrideChange(nextProfile);
   };
 
@@ -880,7 +913,7 @@ export const App: React.FC = () => {
     const nextOverlay = resolved.active;
     const nextLocation = overlayToTrainingLocation(nextOverlay);
 
-    setProfile((prev) => ({
+    commit('switch_location', 'profile', (prev) => ({
       ...prev,
       activeEnvironmentOverlay: nextOverlay,
       activeLocation: nextLocation,
@@ -921,7 +954,7 @@ export const App: React.FC = () => {
       nowMs,
       unit: profile.weightUnit || 'kg',
     });
-    setActiveWorkout(overlaid);
+    commit('switch_location', 'activeWorkout', overlaid);
   };
 
   // Handler: Switch Training Location ('gym' | 'home' | 'travel') in 1 tap from the 3-dots menu.
@@ -968,8 +1001,8 @@ export const App: React.FC = () => {
         maxDumbbellKg: nextHomeInv?.dumbbellMaxKg ?? null,
         dumbbellStepKg: nextHomeInv?.dumbbellStepKg ?? null,
       });
-      setProfile((p) => ({ ...p, ...up, activeEnvironmentOverlay: syncedOverlay }));
-      setActiveWorkout((prev) =>
+      commit('update_settings', 'profile', (p) => ({ ...p, ...up, activeEnvironmentOverlay: syncedOverlay }));
+      commit('update_settings', 'activeWorkout', (prev) =>
         applyEnvironmentOverlayToSession({
           session: prev,
           overlay: syncedOverlay,
@@ -981,7 +1014,7 @@ export const App: React.FC = () => {
         })
       );
     } else {
-      setProfile((p) => ({ ...p, ...up }));
+      commit('update_settings', 'profile', (p) => ({ ...p, ...up }));
     }
   };
 
@@ -994,8 +1027,8 @@ export const App: React.FC = () => {
       activities,
       defaultBodyweightKg: bodyweightEmaKg,
     });
-    setWorkouts(result.nextWorkouts);
-    setProfile((prev) => ({
+    commit('edit_past_workout', 'workouts', result.nextWorkouts);
+    commit('edit_past_workout', 'profile', (prev) => ({
       ...prev,
       streakDays: result.streakDays,
       lastWorkoutDate: result.lastWorkoutDate,
@@ -1018,8 +1051,8 @@ export const App: React.FC = () => {
       activities,
       defaultBodyweightKg: bodyweightEmaKg,
     });
-    setWorkouts(result.nextWorkouts);
-    setProfile((prev) => ({
+    commit('delete_past_workout', 'workouts', result.nextWorkouts);
+    commit('delete_past_workout', 'profile', (prev) => ({
       ...prev,
       streakDays: result.streakDays,
       lastWorkoutDate: result.lastWorkoutDate,
@@ -1197,14 +1230,14 @@ export const App: React.FC = () => {
       };
     }
 
-    setProfile(nextProfile);
-    if (nextWorkouts !== workouts) setWorkouts(nextWorkouts);
-    if (nextBiometrics !== biometrics) setBiometrics(nextBiometrics);
+    commit('complete_onboarding', 'profile', nextProfile);
+    if (nextWorkouts !== workouts) commit('complete_onboarding', 'workouts', nextWorkouts);
+    if (nextBiometrics !== biometrics) commit('complete_onboarding', 'biometrics', nextBiometrics);
     if (nextExercises !== exercises) setExercises(nextExercises);
 
     // Merge recent workouts imported from Health Connect into active days cleanly.
     if (setup.importedActivities && setup.importedActivities.length > 0) {
-      setActivities((prev) => mergeDetectedActivities(prev, setup.importedActivities!, loadDismissedActivityIds()).merged);
+      commit('complete_onboarding', 'activities', (prev) => mergeDetectedActivities(prev, setup.importedActivities!, loadDismissedActivityIds()).merged);
     }
 
     // Re-running setup (e.g. to edit equipment) must not throw away a workout in progress.
@@ -1254,7 +1287,7 @@ export const App: React.FC = () => {
           setup.goalPhase,
           startingBodyweight ?? bodyweightEmaKg
         );
-    setActiveWorkout(
+    commit('complete_onboarding', 'activeWorkout', 
       prepareSession(starterSession, {
         isProgramPlan: isPlan,
         history: nextWorkouts,
@@ -1292,7 +1325,7 @@ export const App: React.FC = () => {
     const session = prepareSession(generatePlanWorkout(activePlan, workoutNum), {
       isProgramPlan: true,
     });
-    setActiveWorkout(session);
+    commit('start_workout', 'activeWorkout', session);
     setActiveTab('train');
     setToast({ message: `Loaded Workout #${workoutNum} (${session.name}). Ready to train!`,
       tag: 'Workout Loaded',
@@ -1309,13 +1342,13 @@ export const App: React.FC = () => {
         source: 'picker',
       });
     }
-    setProfile((prev) => ({ ...prev, programType: newProgramType }));
+    commit('switch_program', 'profile', (prev) => ({ ...prev, programType: newProgramType }));
     if (isPlanProgram(newProgramType)) {
       // A started session is kept; the plan switch applies from the next workout.
       if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
       const plan = resolveActivePlan({ ...profile, programType: newProgramType });
       const session = generatePlanWorkout(plan, getNextProgramWorkoutNumber(workouts, plan, profile.planCycleStarts, profile.planStartWorkouts));
-      setActiveWorkout(prepareSession(session, { isProgramPlan: true }));
+      commit('switch_program', 'activeWorkout', prepareSession(session, { isProgramPlan: true }));
     } else {
       const starterSplit = getFirstSplitDayForProgram(newProgramType);
       const session = generateSmartWorkoutSession(
@@ -1330,7 +1363,7 @@ export const App: React.FC = () => {
         bodyweightEmaKg,
         profile.scheduledWeekLocations
       );
-      setActiveWorkout(prepareSession(session));
+      commit('switch_program', 'activeWorkout', prepareSession(session));
     }
   };
 
@@ -1356,9 +1389,9 @@ export const App: React.FC = () => {
       ...merged.profile,
       exerciseProgressionStates: rebuiltStates,
     };
-    setProfile(nextProfile);
-    setWorkouts(merged.workouts);
-    setBiometrics(merged.biometrics);
+    commit('import_program', 'profile', nextProfile);
+    commit('import_program', 'workouts', merged.workouts);
+    commit('import_program', 'biometrics', merged.biometrics);
     setExercises(merged.exercises);
     clearAiGenerationCaches();
     clearKnowledgeGraphCache();
@@ -1369,7 +1402,7 @@ export const App: React.FC = () => {
     ) {
       const nextPlan = resolveActivePlan(nextProfile);
       const nextNum = getNextProgramWorkoutNumber(merged.workouts, nextPlan, nextProfile.planCycleStarts, nextProfile.planStartWorkouts);
-      setActiveWorkout(
+      commit('import_program', 'activeWorkout', 
         prepareSession(generatePlanWorkout(nextPlan, nextNum), {
           isProgramPlan: true,
           history: merged.workouts,
@@ -1408,13 +1441,13 @@ export const App: React.FC = () => {
       customPlans: (profile.customPlans ?? []).filter((p) => p.id !== planId),
       programType: fallbackType,
     };
-    setProfile(nextProfile);
+    commit('delete_custom_plan', 'profile', nextProfile);
     if (
       profile.programType === planId &&
       !activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))
     ) {
       const nextPlan = resolveActivePlan(nextProfile);
-      setActiveWorkout(
+      commit('delete_custom_plan', 'activeWorkout', 
         prepareSession(
           generatePlanWorkout(nextPlan, getNextProgramWorkoutNumber(workouts, nextPlan, nextProfile.planCycleStarts, nextProfile.planStartWorkouts)),
           { isProgramPlan: true }
@@ -1440,7 +1473,7 @@ export const App: React.FC = () => {
     const todayStr = completedSession.date;
 
     if (whoopTelemetry) {
-      setBiometrics((prev) => mergeWhoopWorkoutTelemetryLog(prev, todayStr, whoopTelemetry));
+      commit('finish_workout', 'biometrics', (prev) => mergeWhoopWorkoutTelemetryLog(prev, todayStr, whoopTelemetry));
     }
 
     // Persist isolated per-exercise progression states (never merging dumbbell/bodyweight into barbell anchor)
@@ -1500,8 +1533,8 @@ export const App: React.FC = () => {
       ? overlayToTrainingLocation(remainingOverlay)
       : 'gym';
 
-    setWorkouts(nextHistory);
-    setProfile((prev) => ({
+    commit('finish_workout', 'workouts', nextHistory);
+    commit('finish_workout', 'profile', (prev) => ({
       ...prev,
       streakDays: computeTrainingStreak(nextHistory, finishedAtMs, activeDates),
       lastWorkoutDate: todayStr,
@@ -1545,7 +1578,7 @@ export const App: React.FC = () => {
             unit: profile.weightUnit || 'kg',
           })
         : baseNextSession;
-    setActiveWorkout(nextSession);
+    commit('finish_workout', 'activeWorkout', nextSession);
     setRestTimerOpen(false);
     setActiveTab('train');
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -1583,12 +1616,12 @@ export const App: React.FC = () => {
   // Handler: today's weight and body measurements
   const handleSaveMeasurements = (entry: MeasurementEntry) => {
     if (entry.heightCm) {
-      setProfile((prev) => ({ ...prev, measuredHeightCm: entry.heightCm, heightCm: entry.heightCm! }));
+      commit('log_entry', 'profile', (prev) => ({ ...prev, measuredHeightCm: entry.heightCm, heightCm: entry.heightCm! }));
     }
     // Asked once on the weight form: these belong to the profile, not to the day's log.
     const { ageYears, sex, ...logFields } = entry;
-    if (ageYears) setProfile((prev) => ({ ...prev, age: ageYears, ageEntered: true }));
-    if (sex) setProfile((prev) => ({ ...prev, gender: sex, sexEntered: true }));
+    if (ageYears) commit('log_entry', 'profile', (prev) => ({ ...prev, age: ageYears, ageEntered: true }));
+    if (sex) commit('log_entry', 'profile', (prev) => ({ ...prev, gender: sex, sexEntered: true }));
     const values = Object.fromEntries(Object.entries(logFields).filter(([, v]) => typeof v === 'number' && v > 0));
     if (Object.keys(values).length === 0) return;
     trackMetric('biometrics.logged', 1, {
@@ -1597,7 +1630,7 @@ export const App: React.FC = () => {
       has_body_fat: String(typeof values.bodyFatPct === 'number' && values.bodyFatPct > 0),
     });
     const todayStr = localDateString();
-    setBiometrics((prev) => {
+    commit('log_entry', 'biometrics', (prev) => {
       const existingIndex = prev.findIndex((b) => b.date === todayStr);
       if (existingIndex >= 0) {
         return prev.map((b, idx) => (idx === existingIndex ? { ...b, ...values } : b));
@@ -1622,12 +1655,12 @@ export const App: React.FC = () => {
   // Handler: Reset demo seed data
   const handleResetData = () => {
     const reset = resetAllToSeedData();
-    setProfile(reset.profile);
-    setBiometrics(reset.biometrics);
-    setWorkouts(reset.workouts);
-    setActiveWorkout(reset.activeWorkout);
+    commit('reset_data', 'profile', reset.profile);
+    commit('reset_data', 'biometrics', reset.biometrics);
+    commit('reset_data', 'workouts', reset.workouts);
+    commit('reset_data', 'activeWorkout', reset.activeWorkout);
     setExercises(reset.exercises);
-    setActivities([]);
+    commit('reset_data', 'activities', []);
     resetCoachSession();
     clearAiGenerationCaches();
     clearKnowledgeGraphCache();
@@ -1656,12 +1689,12 @@ export const App: React.FC = () => {
   const handleImportData = (rawJson: string) => {
     try {
       const restored = importUserDataJSON(rawJson);
-      setProfile(restored.profile);
-      setBiometrics(restored.biometrics);
-      setWorkouts(restored.workouts);
-      setActiveWorkout(restored.activeWorkout);
+      commit('import_backup', 'profile', restored.profile);
+      commit('import_backup', 'biometrics', restored.biometrics);
+      commit('import_backup', 'workouts', restored.workouts);
+      commit('import_backup', 'activeWorkout', restored.activeWorkout);
       setExercises(restored.exercises);
-      setActivities(restored.activities || []);
+      commit('import_backup', 'activities', restored.activities || []);
       trackMetric('backup.executed', 1, { kind: 'json_import', outcome: 'success' });
       setToast({ message: 'Workout and biometric backup restored successfully!',
         tag: 'Restored',
@@ -1686,8 +1719,8 @@ export const App: React.FC = () => {
       bodyweightEmaKg,
       profile.exerciseProgressionStates
     );
-    setWorkouts(merged);
-    setProfile((prev) => ({
+    commit('import_history', 'workouts', merged);
+    commit('import_history', 'profile', (prev) => ({
       ...prev,
       exerciseProgressionStates: rebuiltStates,
     }));
@@ -1707,7 +1740,7 @@ export const App: React.FC = () => {
           generatePlanWorkout(activePlan, activeWorkout.programWorkoutNumber),
           { isProgramPlan: true, history: merged }
         );
-        setActiveWorkout({ ...refreshed, date: activeWorkout.date });
+        commit('import_history', 'activeWorkout', { ...refreshed, date: activeWorkout.date });
       }
     }
     const maxesPhrase =
@@ -1739,7 +1772,7 @@ export const App: React.FC = () => {
       passphrase,
       accessToken: token.accessToken,
     });
-    setProfile((prev) => ({
+    commit('set_cloud_backup', 'profile', (prev) => ({
       ...prev,
       cloudBackup: {
         enabled: true,
@@ -1775,7 +1808,7 @@ export const App: React.FC = () => {
       passphrase,
       accessToken: token.accessToken,
     });
-    setProfile((prev) => ({
+    commit('set_cloud_backup', 'profile', (prev) => ({
       ...prev,
       cloudBackup: {
         enabled: true,
@@ -1817,12 +1850,12 @@ export const App: React.FC = () => {
         lastRestoredAt: restoredAt,
       },
     };
-    setProfile(nextProfile);
-    setBiometrics(restored.biometrics);
-    setWorkouts(restored.workouts);
-    setActiveWorkout(restored.activeWorkout);
+    commit('restore_cloud_backup', 'profile', nextProfile);
+    commit('restore_cloud_backup', 'biometrics', restored.biometrics);
+    commit('restore_cloud_backup', 'workouts', restored.workouts);
+    commit('restore_cloud_backup', 'activeWorkout', restored.activeWorkout);
     setExercises(restored.exercises);
-    setActivities(restored.activities || []);
+    commit('restore_cloud_backup', 'activities', restored.activities || []);
     trackMetric('backup.executed', 1, { kind: 'drive_restore', outcome: 'success' });
     setToast({
       title: 'Encrypted backup restored',
@@ -1837,7 +1870,7 @@ export const App: React.FC = () => {
       await deleteEncryptedBackupFromDrive(cached.accessToken);
     }
     clearDriveSessionCredentials();
-    setProfile((prev) => ({
+    commit('set_cloud_backup', 'profile', (prev) => ({
       ...prev,
       cloudBackup: undefined,
     }));
@@ -1851,12 +1884,12 @@ export const App: React.FC = () => {
   const handleDeleteAllData = () => {
     clearTelemetryData(false);
     const wiped = permanentlyEraseAllUserData();
-    setProfile(wiped.profile);
-    setBiometrics(wiped.biometrics);
-    setWorkouts(wiped.workouts);
-    setActiveWorkout(wiped.activeWorkout);
+    commit('delete_all_data', 'profile', wiped.profile);
+    commit('delete_all_data', 'biometrics', wiped.biometrics);
+    commit('delete_all_data', 'workouts', wiped.workouts);
+    commit('delete_all_data', 'activeWorkout', wiped.activeWorkout);
     setExercises(wiped.exercises);
-    setActivities([]);
+    commit('delete_all_data', 'activities', []);
     resetCoachSession();
     clearAiGenerationCaches();
     clearKnowledgeGraphCache();
@@ -1889,7 +1922,7 @@ export const App: React.FC = () => {
     tomorrow.setDate(today.getDate() + 1);
     const tomorrowStr = localDateString(tomorrow);
 
-    setActiveWorkout((prev) => ({
+    commit('log_rest_day', 'activeWorkout', (prev) => ({
       ...prev,
       date: tomorrowStr,
     }));
@@ -1908,14 +1941,14 @@ export const App: React.FC = () => {
                   program_type: profile.programType,
                 });
               }
-              setProfile((p) => ({ ...p, goalPhase: phase }));
+              commit('switch_goal_phase', 'profile', (p) => ({ ...p, goalPhase: phase }));
               // A session already under way keeps what's been logged.
               if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
               if (isPlanProgram(profile.programType)) {
                 // The starter plan's sets and reps follow the goal; fixed plans don't change.
                 const plan = resolveActivePlan({ ...profile, goalPhase: phase });
                 if (plan.id === 'muscle_building_6wk' || isCustomPlanId(plan.id)) return;
-                setActiveWorkout(
+                commit('switch_goal_phase', 'activeWorkout', 
                   prepareSession(generatePlanWorkout(plan, getNextProgramWorkoutNumber(workouts, plan, profile.planCycleStarts, profile.planStartWorkouts)), { isProgramPlan: true })
                 );
                 return;
@@ -1933,7 +1966,7 @@ export const App: React.FC = () => {
                 bodyweightEmaKg,
                 profile.scheduledWeekLocations
               );
-              setActiveWorkout(prepareSession(recalibrated));
+              commit('switch_goal_phase', 'activeWorkout', prepareSession(recalibrated));
             };
 
   return (
@@ -1964,7 +1997,7 @@ export const App: React.FC = () => {
             bodyweightEmaKg={bodyweightEmaKg}
             profile={profile}
             exerciseCatalog={exercises}
-            onUpdateWorkout={setActiveWorkout}
+            onUpdateWorkout={(next, by) => commit(by, 'activeWorkout', next)}
             onSetCompleted={handleSetCompleted}
             onFinishWorkout={handleFinishWorkout}
             onShiftWorkout={handleShiftWorkout}
@@ -2123,7 +2156,7 @@ export const App: React.FC = () => {
             hcStatus={activitySync.hcStatus}
             onConnectStrava={startStravaConnect}
             onDisconnectStrava={activitySync.disconnectStrava}
-            onSetHealthConnect={(on) => setProfile((p) => ({ ...p, healthConnectActivities: on }))}
+            onSetHealthConnect={(on) => commit('set_health_connect', 'profile', (p) => ({ ...p, healthConnectActivities: on }))}
             onRequestHealthConnectPermission={requestHealthConnectPermission}
             onOpenWatchSync={() => setWatchModalOpen(true)}
             onClose={() => setActivityAppsOpen(false)}
@@ -2200,12 +2233,12 @@ export const App: React.FC = () => {
             }}
             onExploreDemo={() => {
               const reset = resetAllToSeedData();
-              setProfile(reset.profile);
-              setBiometrics(reset.biometrics);
-              setWorkouts(reset.workouts);
-              setActiveWorkout(reset.activeWorkout);
+              commit('explore_demo', 'profile', reset.profile);
+              commit('explore_demo', 'biometrics', reset.biometrics);
+              commit('explore_demo', 'workouts', reset.workouts);
+              commit('explore_demo', 'activeWorkout', reset.activeWorkout);
               setExercises(reset.exercises);
-              setActivities([]);
+              commit('explore_demo', 'activities', []);
               resetCoachSession();
               clearAiGenerationCaches();
               clearKnowledgeGraphCache();
@@ -2289,13 +2322,13 @@ export const App: React.FC = () => {
             profile={profile}
             latestBiometrics={latestBiometrics}
             hcStatus={activitySync.hcStatus}
-            onSetHealthConnect={(on) => setProfile((p) => ({ ...p, healthConnectActivities: on }))}
+            onSetHealthConnect={(on) => commit('set_health_connect', 'profile', (p) => ({ ...p, healthConnectActivities: on }))}
             onRequestHealthConnectPermission={requestHealthConnectPermission}
             onSyncCompleted={(log, provider) => {
               handleSyncCompleted(log, provider);
               setWatchModalOpen(false);
             }}
-            onUpdateProfile={(up) => setProfile((prev) => ({ ...prev, ...up }))}
+            onUpdateProfile={(up) => commit('update_settings', 'profile', (prev) => ({ ...prev, ...up }))}
             onClose={() => setWatchModalOpen(false)}
             isModal={true}
           />
@@ -2353,12 +2386,12 @@ export const App: React.FC = () => {
             streakDays={profile.streakDays || 0}
             onApplyScenario={(state) => {
               setAuthUser(null);
-              setProfile(state.profile);
-              setBiometrics(state.biometrics);
-              setWorkouts(state.workouts);
-              setActiveWorkout(state.activeWorkout);
+              commit('apply_test_scenario', 'profile', state.profile);
+              commit('apply_test_scenario', 'biometrics', state.biometrics);
+              commit('apply_test_scenario', 'workouts', state.workouts);
+              commit('apply_test_scenario', 'activeWorkout', state.activeWorkout);
               setExercises(state.exercises);
-              setActivities(state.activities);
+              commit('apply_test_scenario', 'activities', state.activities);
               setOnboardingInitialStep(1);
               setOnboardingOpen(state.onboardingOpen);
               setAiCoachOpen(false);
@@ -2373,13 +2406,13 @@ export const App: React.FC = () => {
               });
               window.scrollTo({ top: 0 });
             }}
-            onUpdateBiometrics={(next) => setBiometrics(next)}
-            onUpdateProfile={(up) => setProfile((prev) => ({ ...prev, ...up }))}
+            onUpdateBiometrics={(next) => commit('log_entry', 'biometrics', next)}
+            onUpdateProfile={(up) => commit('update_settings', 'profile', (prev) => ({ ...prev, ...up }))}
             onSwitchLocation={(loc) => handleSwitchTrainingLocation(loc)}
             onUpdateGoalPhase={(goal) => handleUpdateGoalPhase(goal)}
             onMarkAllActiveSetsDone={() => {
               const nowIso = new Date().toISOString();
-              setActiveWorkout((prev) => ({
+              commit('mark_all_sets_done', 'activeWorkout', (prev) => ({
                 ...prev,
                 startedAt: prev.startedAt || new Date(Date.now() - 35 * 60 * 1000).toISOString(),
                 exercises: prev.exercises.map((ex) => ({

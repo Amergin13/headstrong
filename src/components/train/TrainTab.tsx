@@ -19,6 +19,7 @@ import {
   isWearableConnected,
   isWhoopConfigured,
 } from '../../engine/types';
+import type { StateChangeBy } from '../../engine/objectModel';
 import { getActiveEquipmentInventory } from '../../engine/equipmentInventory';
 import { ReadinessEvaluation, evaluateSet1RirConfirmation } from '../../engine/readiness';
 import { ExerciseCard } from './ExerciseCard';
@@ -122,7 +123,8 @@ interface TrainTabProps {
   bodyweightEmaKg: number;
   profile: UserProfile;
   exerciseCatalog: ExerciseDefinition[];
-  onUpdateWorkout: (updated: WorkoutSession) => void;
+  /** Saves today's workout; `by` names the declared change (ACTIONS or SCREEN_ACTIONS). */
+  onUpdateWorkout: (updated: WorkoutSession, by: StateChangeBy) => void;
   onSetCompleted: (
     exerciseName: string,
     setNumber: number,
@@ -317,7 +319,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         ),
       };
     });
-    onUpdateWorkout({ ...activeWorkoutRef.current, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkoutRef.current, exercises: nextExercises }, 'log_workout_set');
   };
 
   const handleUpdateSet = (exerciseId: string, setId: string, updated: Partial<WorkoutSet>) => {
@@ -334,14 +336,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     });
     if (result.recalibration) pendingRecalRef.current = result.recalibration;
     if (result.progressionStates) onUpdateProfile?.({ exerciseProgressionStates: result.progressionStates });
-    onUpdateWorkout(result.workout);
+    onUpdateWorkout(result.workout, 'log_workout_set');
   };
 
   const handleUpdateExerciseNotes = (exerciseId: string, athleteNotes: string) => {
     const nextExercises = activeWorkout.exercises.map((ex) =>
       ex.id === exerciseId ? { ...ex, athleteNotes } : ex
     );
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'update_exercise_note');
   };
 
   const handleAddSet = (exerciseId: string, isWarmup = false) => {
@@ -349,7 +351,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       if (ex.id !== exerciseId) return ex;
       return addSetToExercise(ex, isWarmup, `set-${isWarmup ? 'warmup-' : ''}${Date.now()}-${Math.random().toString(36).substring(2, 6)}`, units.unit);
     });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
     trackMetric('workout.set_added', 1, {
       program_type: profile.programType,
       set_kind: isWarmup ? 'warmup' : 'working',
@@ -374,7 +376,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
       return { ...ex, sets: remaining };
     });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
     if (didRemove) {
       trackMetric('workout.set_removed', 1, { program_type: profile.programType });
     }
@@ -383,7 +385,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const handleMoveExerciseDown = (exerciseId: string) => {
     const idx = activeWorkout.exercises.findIndex((ex) => ex.id === exerciseId);
     if (idx < 0 || idx >= activeWorkout.exercises.length - 1) return;
-    onUpdateWorkout(moveExerciseInWorkout(activeWorkout, exerciseId, idx + 1));
+    onUpdateWorkout(moveExerciseInWorkout(activeWorkout, exerciseId, idx + 1), 'reorder_workout_exercises');
     trackMetric('workout.exercise_reordered', 1, { program_type: profile.programType });
   };
 
@@ -391,7 +393,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     if (activeWorkout.exercises.length <= 1) return;
     const target = activeWorkout.exercises.find((ex) => ex.id === exerciseId);
     if (!target || target.sets.some((s) => s.completed)) return;
-    onUpdateWorkout(removeExerciseFromWorkout(activeWorkout, exerciseId));
+    onUpdateWorkout(removeExerciseFromWorkout(activeWorkout, exerciseId), 'modify_workout_exercises');
     trackMetric('workout.exercise_skipped', 1, { program_type: profile.programType });
   };
 
@@ -420,7 +422,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       experienceLevel: profile.experienceLevel,
       unit: units.unit,
     });
-    onUpdateWorkout(addExerciseToWorkout(activeWorkout, prepared));
+    onUpdateWorkout(addExerciseToWorkout(activeWorkout, prepared), 'modify_workout_exercises');
     trackMetric('workout.exercise_added', 1, {
       program_type: profile.programType,
       equipment: def.equipment,
@@ -457,7 +459,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     const { continuity, rx } = swapped;
     const nextExercises = swapped.workout.exercises;
 
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'swap_exercise');
     trackMetric('workout.exercise_swapped', 1, {
       program_type: profile.programType,
       goal_phase: profile.goalPhase,
@@ -607,14 +609,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       action: 'lighter_load',
       readiness: readiness.state,
     });
-    onUpdateWorkout(applyRecoveryModulation(activeWorkout, profile.weightUnit || 'kg'));
+    onUpdateWorkout(applyRecoveryModulation(activeWorkout, profile.weightUnit || 'kg'), 'lighter_day');
   };
   const handleRestoreModulation = () => {
     trackMetric('recovery.modulation_applied', 1, {
       action: 'restore',
       readiness: readiness.state,
     });
-    onUpdateWorkout(clearRecoveryModulation(activeWorkout));
+    onUpdateWorkout(clearRecoveryModulation(activeWorkout), 'planned_weights');
   };
   const recoveredAlternative: SplitDayType | null = (() => {
     if (!onSwitchSplitDay || recoveryGate.trainedToday) return null;
@@ -1287,7 +1289,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               type="button"
               onClick={() => {
                 triggerHaptic('light');
-                onUpdateWorkout({ ...activeWorkout, date: todayDateStr });
+                onUpdateWorkout({ ...activeWorkout, date: todayDateStr }, 'start_workout');
               }}
               className="wk-btn-secondary w-full"
             >

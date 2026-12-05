@@ -14,6 +14,7 @@ import {
   UserProfile,
   WorkoutSession,
 } from '../../engine/types';
+import type { CoachToolName } from '../../engine/types';
 import {
   confirmAssistantPendingAction,
   processAssistantMessage,
@@ -87,7 +88,9 @@ interface AICoachChatModalProps {
     updatedProfile?: Partial<UserProfile>,
     updatedWorkout?: WorkoutSession,
     updatedBiometrics?: BiometricLog[],
-    updatedActivities?: ActivityLog[]
+    updatedActivities?: ActivityLog[],
+    /** The coach tool (ACTIONS) that made the change. */
+    by?: CoachToolName
   ) => void;
   onUndoAction?: (snapshot: CoachUndoSnapshot) => void;
   onNavigateTab?: (
@@ -842,7 +845,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           result.updatedProfile,
           result.updatedWorkout,
           result.updatedBiometrics,
-          result.updatedActivities
+          result.updatedActivities,
+          result.actionTaken?.toolName
         );
       }
     } catch (err) {
@@ -919,7 +923,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           result.updatedProfile,
           result.updatedWorkout,
           result.updatedBiometrics,
-          result.updatedActivities
+          result.updatedActivities,
+          result.actionTaken?.toolName
         );
       }
       startProgressiveReveal(result.message.id, result.message.text, '');

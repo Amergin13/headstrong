@@ -15,6 +15,9 @@
  *   7. Second write paths: a step of a workout change (carrying a set forward, recalibrating after
  *      set 1, rebuilding a swapped exercise) called outside the shared function that performs the
  *      action, so a tap and a typed request can never change the workout in two ways.
+ *   8. Direct data writes: a setter of the athlete's saved data (profile, workouts, readings,
+ *      activities, today's workout) called outside App.tsx's commit(by, …), which names the declared
+ *      action or event (ACTIONS, SCREEN_ACTIONS, SYSTEM_EVENTS) behind every change.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
  * ownedSymbols and forbiddenPatterns. This audit catches what is not registered yet. Exit code 1 on any
@@ -171,6 +174,21 @@ for (const [step, allowed] of Object.entries(WRITE_STEPS)) {
     const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
     if (lines.length) findings.push(`Second write path: ${f} calls ${step}; call the action's shared function (performedBy in ACTIONS) instead`);
   }
+}
+
+// One way to change saved data: App.tsx's commit(by, …) names the declared action or event
+// (ACTIONS, SCREEN_ACTIONS, SYSTEM_EVENTS in objectModel.ts) for every write. No setter of the
+// athlete's data is called anywhere else, except where a writer bound to one declared source is used.
+const DATA_SETTER = /\bset(?:Profile|Workouts|Biometrics|Activities|ActiveWorkout)\(/;
+const SETTER_ALLOWED = {
+  'src/hooks/useWearableSync.ts': "calls the writers App.tsx binds to 'wearable_sync' (writersFor)",
+  'src/hooks/useActivitySync.ts': "calls the writers App.tsx binds to 'activity_sync' (writersFor)",
+  'src/embed/main.tsx': "the website embed's example athlete, in memory only and cut off from storage",
+};
+for (const f of sources) {
+  if (SETTER_ALLOWED[f]) continue;
+  const lines = text.get(f).split('\n').filter((l) => DATA_SETTER.test(l) && !/^\s*(\/\/|\*)/.test(l));
+  if (lines.length) findings.push(`Direct data write: ${f} calls ${lines[0].trim().slice(0, 60)}; use commit(by, …) with a declared ACTIONS, SCREEN_ACTIONS or SYSTEM_EVENTS id`);
 }
 
 // Unused exports (named exports no other file mentions).
