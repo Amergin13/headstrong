@@ -419,7 +419,8 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
       !fs.existsSync(path.join(process.cwd(), 'src/components/train/EnvironmentOverlaySheet.tsx')) &&
       trainTabSrc.includes('TRAINING_LOCATION_OPTIONS') &&
       settingsSrc.includes('Available home equipment') &&
-      trainTabSrc.includes('evaluateSingleExerciseContinuitySwap') &&
+      // Swaps run through the one swap path (sessionPreparation.swapExerciseInWorkout → continuity engine).
+      trainTabSrc.includes('swapExerciseInWorkout(') &&
       trainTabSrc.includes('<PastWorkoutModal'),
     'TrainTab refactors location switching strictly into the 3-dot menu (Gym / Home / Bodyweight / No equipment), removes Training environment & timeline sheet, keeps home gear in Settings/Onboarding, fixes 7/7 counter, and reuses PastWorkoutModal'
   );
@@ -522,7 +523,8 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
       appSrc.includes("calibrationSource !== 'EFFORT_ONLY'") &&
       appSrc.includes("lazy(() => import('./components/onboarding/OnboardingModal')") &&
       appSrc.includes("lazy(() => import('./components/auth/GoogleAuthModal')") &&
-      whoopSrc.includes("from './pkce'") &&
+      // PKCE lives in its own module and is used by the Fitbit flow (WHOOP keeps its secret server-side).
+      fs.readFileSync(path.join(process.cwd(), 'src/services/fitbitService.ts'), 'utf8').includes("from './pkce'") &&
       !whoopSrc.includes("from './fitbitService'") &&
       !engineBarrelSrc.includes('./tensorAI'),
     'App unifies location switching, guards EFFORT_ONLY weights, lazy-loads heavy modals, extracts PKCE, and drops dead tensorAI barrel export'

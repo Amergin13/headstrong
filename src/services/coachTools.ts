@@ -10,7 +10,6 @@ import {
   buildSwapWhyThisWorksForExercise,
   createOverlayForTrainingLocation,
   createPresetOverlay,
-  evaluateSingleExerciseContinuitySwap,
   overlayToTrainingLocation,
   resolveActiveOverlay,
 } from '../engine/continuityEngine';
@@ -34,7 +33,6 @@ import {
   getMovementFamilyLabel,
   getMovementVectorId,
   prescribeDoubleProgression,
-  prescribeExerciseSwap,
 } from '../engine/progression';
 import { reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
@@ -93,7 +91,7 @@ import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
 import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
-import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
+import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';

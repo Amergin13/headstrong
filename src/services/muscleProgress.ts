@@ -13,7 +13,7 @@
  * 3. Outcome: tape measurements for the muscle (arm, chest, thigh, calf, hips, shoulders), when the
  *    athlete has logged them.
  */
-import { calculateE1RM, HARD_SET_MAX_RIR, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
+import { HARD_SET_MAX_RIR, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import {
   calculateFractionalVolumeByEquipment,
   classifyTravelBridgeWeeks,
@@ -22,7 +22,7 @@ import {
 import { bodyweightOnDate } from '../engine/ema';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
-import { BiometricLog, ExerciseDefinition, MuscleGroup, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, ExerciseDefinition, MuscleGroup, WorkoutSession } from '../engine/types';
 import { localDateString, DAY_MS } from '../utils/date';
 import { listAnd } from '../utils/typography';
 import {
@@ -32,7 +32,6 @@ import {
   timelineCutoffDate,
 } from './progressSeries';
 import { muscleSetsBetween, PlanWeekHistoryEntry } from './storage';
-import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
 /** A dated value on a chart. */
 export interface TrendPoint {

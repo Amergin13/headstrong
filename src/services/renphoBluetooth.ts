@@ -1,5 +1,5 @@
 import { createNativeScaleDevice, isNativeScaleAvailable } from './nativeScale';
-import { BiometricLog, BodyMeasurementSite, Gender } from '../engine/types';
+import { BiometricLog, BodyMeasurementSite } from '../engine/types';
 import { localDateString } from '../utils/date';
 
 export type TapeMeasurementField = keyof Pick<

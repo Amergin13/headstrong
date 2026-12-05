@@ -293,7 +293,8 @@ export async function runSwapRecommendationAndBestSetTrendSuite(
       trainTabSrc.includes('athleteMemories={profile.athleteMemories}') &&
       trainTabSrc.includes("id: 'add-exercise'") &&
       !trainTabSrc.includes('+ Add exercise') &&
-      coachToolsSrc.includes('rankSwapRecommendations'),
+      // The coach's swap tool ranks through pickSafeReplacement, which wraps rankSwapRecommendations.
+      coachToolsSrc.includes('pickSafeReplacement('),
     'ExerciseSwapModal highlights the recommended swap with Why this swap logic, collapses other options by default, and shares rankSwapRecommendations with AI Coach'
   );
 

@@ -543,7 +543,7 @@ export async function runDumbbellIntegrityAndRepRangeSuite(
 
   runStorageMigrations();
   const migratedWorkouts1 = loadWorkouts();
-  const migratedActive1 = loadActiveWorkout();
+  loadActiveWorkout();
   const migratedProfile1 = loadProfile();
   // Run a second time to verify strict idempotence
   runStorageMigrations();

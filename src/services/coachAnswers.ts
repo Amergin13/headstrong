@@ -8,6 +8,7 @@
  * - weekly sets and targets: the knowledge graph's muscle profiles (exercise cards, Progress)
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
+import { evaluateHabitAnchor } from './sessionSchedule';
 import { formatSentenceCase, listAnd } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
@@ -15,7 +16,6 @@ import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
-import { findLastCompletedExerciseSession } from '../engine/progression';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
@@ -28,7 +28,6 @@ import {
   ReadinessState,
   UserProfile,
   WorkoutSession,
-  WorkoutSet,
   isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
@@ -45,7 +44,6 @@ import {
   goalExpectations,
   planLiftChanges,
   STEPS_GOAL_EXERCISE_ID,
-  stepsOnDate,
 } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
@@ -1033,11 +1031,13 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const p = planPosition(profile, workouts, activities);
     const last = done[done.length - 1];
     const gap = last ? daysBetweenLocalDates(workoutDay(last), localDateString(new Date(now))) : 0;
+    // The athlete's own training days (set in onboarding): a missed one rolls to today, "never miss twice".
+    const habit = evaluateHabitAnchor(profile.habitAnchor, workouts, [], now);
     const next = p.nextLabel ? `Your next session is still ${p.nextLabel} (${p.nextNumber} of ${p.total})` : `Your next session is ${activeWorkout.name}`;
     if (/\bskip\b/.test(msg) && !/\b(skipped|missed)\b/.test(msg)) {
       return `You can leave a workout for another day and it waits for you, but the plan doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
     }
-    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''} Restarting is the skill that matters most.`;
+    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''}${habit.rolledOverFromMissedDay && habit.detail ? ` ${habit.detail}` : ''} Restarting is the skill that matters most.`;
   }
 
   // Normal muscle soreness (pain goes to the safety reply before this runs).

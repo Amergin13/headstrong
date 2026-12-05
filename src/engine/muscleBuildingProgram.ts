@@ -1221,12 +1221,6 @@ export function planWeekCarryOver(week: PlanWeekOverview, today: Date = new Date
   return `${names} ${moving.length === 1 ? 'moves' : 'move'} into next week. The plan waits for you, and ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`;
 }
 
-/** Lifting workouts and active days in one week of the plan. */
-export function planWeekShape(plan: TrainingPlan): { lifts: number; activeDays: number } {
-  const first = plan.templates.filter((t) => t.week === (plan.templates[0]?.week ?? 1));
-  return { lifts: first.filter((t) => !isActiveSlot(t)).length, activeDays: first.filter(isActiveSlot).length };
-}
-
 /**
  * The plan week by week: its phase, what the week asks for and where the athlete is. Plans on the
  * shared block take week names and rules from periodization.ts; other plans use their own phases.

@@ -115,11 +115,6 @@ function resolveEffectiveStepKg(
   return unit === 'lb' ? 5 / LB_PER_KG : 2.5;
 }
 
-export function formatRirDisplay(rir: number): string {
-  const c = clampRir(rir);
-  return c >= MAX_LOGGABLE_RIR ? '6+' : String(c);
-}
-
 // ============================================================================
 // Metadata Resolution (ExerciseMetadata)
 // ============================================================================

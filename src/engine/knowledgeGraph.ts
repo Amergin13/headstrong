@@ -20,7 +20,7 @@ import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyw
 import { ActivityLog } from './activeDays';
 import { AthleteGoal, GoalExpectationProfile, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
-import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, evaluateVolumeStatus, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
+import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
 import { calculateDailyReadiness, currentRecoveryLog, displayRecoveryScore } from './readiness';
 import { reportsPainOrDiscomfort } from './safetySignals';
@@ -1565,7 +1565,6 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     rationale: 'Decoupling temporary travel and equipment constraints from the master program preserves unbroken weekly muscle volume while keeping individual exercise progression math honest and cold-start friction at zero.',
   },
 ];
-export const HEADSTRONG_DESIGN_SYSTEM = TREISE_DESIGN_SYSTEM;
 
 /**
  * Searches and queries the Knowledge Graph's Design System components.
@@ -2950,7 +2949,6 @@ export function buildAthleteKnowledgeGraph(
 
   // 6. Generate Plain-English Coaching Insights
   const highestStrainJoint = [...joints].sort((a, b) => b.strainScore - a.strainScore)[0];
-  const fastestMuscle = [...muscleProfiles].sort((a, b) => b.e1rmVelocityPct - a.e1rmVelocityPct)[0];
   // Only a fast-recovering muscle that is actually below its weekly range, in a week with training.
   const underVolumeHighResponder =
     totalHardSetsWeek > 0 && !isPlanProgram(profile.programType)

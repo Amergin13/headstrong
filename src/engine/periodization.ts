@@ -17,7 +17,7 @@
  */
 import type { BlockPhase, GoalPhase, WorkoutSession } from './types';
 import { isDoneWorkingSet, isWorkingSet } from './sets';
-import { parseLocalDate, DAY_MS, daysBetweenLocalDates } from '../utils/date';
+import { daysBetweenLocalDates } from '../utils/date';
 
 export type { BlockPhase };
 

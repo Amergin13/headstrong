@@ -45,6 +45,7 @@ export interface StripDay {
 }
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAY_NAMES: Record<string, string> = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
 /** Sessions are assumed to be trained in the early evening when projecting ahead. */
 const PROJECTED_TRAINING_HOUR = 18;
 
@@ -285,8 +286,8 @@ export function evaluateHabitAnchor(
       hasAnchor: true,
       isPreferredDayToday,
       rolledOverFromMissedDay: true,
-      headline: 'Rolled forward — never miss twice',
-      detail: `Your ${missedRecentPreferredDay} session moved to today${cuePart ? ` · Cue: ${cuePart}` : ''}. One missed day doesn't break the habit.`,
+      headline: 'One missed day: never miss twice',
+      detail: `Your ${WEEKDAY_NAMES[missedRecentPreferredDay]} workout moves to today${cuePart ? ` (your cue: ${cuePart})` : ''}. One missed day doesn't break the habit; two in a row is the one to avoid.`,
     };
   }
 

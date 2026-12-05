@@ -7,7 +7,6 @@ import {
   BiometricLog,
   ExerciseDefinition,
   ExerciseSession,
-  ExperienceLevel,
   GoalPhase,
   ProgressionPrescription,
   ReadinessState,
@@ -18,7 +17,6 @@ import { buildExerciseInsight, ExerciseInsight } from '../../services/exerciseIn
 import {
   buildExerciseDetailModel,
   ExerciseLoggedSessionEntry,
-  ExerciseWeeklyMuscleVolume,
 } from '../../services/exerciseDetails';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
@@ -84,7 +82,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exerciseDef,
   exerciseCatalog,
   workouts = [],
-  activeWorkout,
   biometrics,
   insight,
   bodyweightKg = 0,

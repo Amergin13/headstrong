@@ -26,7 +26,6 @@ import {
   ChartTimeline,
   DEFAULT_CHART_TIMELINE,
   getTimelineMeta,
-  ProgressChart,
   ProgressFormatters,
 } from '../../services/progressSeries';
 import { TimelineToggle } from './TimelineToggle';
@@ -44,7 +43,6 @@ import {
   measurementHighlights,
   trophyCase,
 } from '../../services/progressOverview';
-import { weightPace } from '../../services/progressSeries';
 import { formatShortDate, parseLocalDate, DAY_MS } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
@@ -158,7 +156,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   biometrics,
   profile,
   bodyweightEmaKg,
-  latestBiometrics,
   exerciseCatalog,
   weeklyVolume,
   activities = [],
@@ -330,12 +327,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const bwForTotals = hasBodyweight ? bodyweightEmaKg : 0;
   const lifetime = useMemo(() => buildTrainingTotals(workouts, undefined, undefined, bwForTotals, biometrics), [workouts, bwForTotals, biometrics]);
   const recent = useMemo(() => buildTrainingTotals(workouts, RECENT_DAYS, undefined, bwForTotals, biometrics), [workouts, bwForTotals, biometrics]);
-  const recentWindow = useMemo(
-    () => buildTrainingTotals(workouts, timelineMeta.days, undefined, bwForTotals, biometrics),
-    [workouts, timelineMeta.days, bwForTotals, biometrics]
-  );
-  const pace = useMemo(() => weightPace(biometrics, profile.goalPhase), [biometrics, profile.goalPhase]);
-  const weightChart = compositionCharts.find((c) => c.id === 'bodyweight');
   const stepsChart = useMemo(() => buildStepsChart(biometrics), [biometrics]);
   const whoopCharts = useMemo(
     () => (whoopConfigured ? buildWhoopCharts({ biometrics, workouts }) : []),
@@ -345,7 +336,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     () => (whoopConfigured ? buildWhoopSnapshot(biometrics, workouts) : {}),
     [whoopConfigured, biometrics, workouts]
   );
-  const whoopRecoveryChart = whoopCharts.find((c) => c.id === 'whoop-recovery');
   const todaySteps = stepsOnDate(biometrics);
   const avgSteps7d = useMemo(() => averageRecentSteps(biometrics, 7), [biometrics]);
   const latestStepsEntry = stepsChart.points[stepsChart.points.length - 1];

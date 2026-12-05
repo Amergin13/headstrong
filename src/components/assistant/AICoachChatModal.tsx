@@ -24,7 +24,6 @@ import {
   readConfirmationReply,
 } from '../../services/coachPersonalization';
 import { formatStateDiffText } from '../../services/coachTools';
-import { resetFlashLiteConversation } from '../../services/geminiFlashLite';
 import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import {

@@ -1,8 +1,6 @@
 import {
   calculateE1RM,
   calculateEffectiveLoad,
-  calculateRepsNeededForTargetE1RM,
-  calculateWeightNeededForTargetE1RM,
   getBodyweightLoadRatio,
   calculateHypertrophyBodyweightReps,
   translateWeightBetweenImplements,
@@ -16,10 +14,10 @@ import {
 } from '../strengthStandards';
 import { calculateDailyReadiness } from '../readiness';
 import { findLastCompletedExerciseSession, prescribeDoubleProgression } from '../progression';
-import { calculateWci, calculateHrrPercentage } from '../wci';
+import { calculateWci } from '../wci';
 import { kilgoreThresholdsKg, KILGORE_STANDARDS } from '../kilgoreStandards';
 import { getThresholds, POLIQUIN_CHIN_UP_TO_BENCH, standardsAge } from '../strengthStandards';
-import { calculateEngineVitalityScore, generate7PillarRadarData } from '../vitality';
+import { generate7PillarRadarData } from '../vitality';
 import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession, resolveWorkoutDisplaySettings } from '../types';
 import {
   getExerciseBiomechanicalMeta,
@@ -104,19 +102,12 @@ import { WhoopWorkoutStrainSummary } from '../../services/whoopService';
 import {
   calculateWarmupPrescription,
   generateWarmupSets,
-  isCompoundMovement,
-  isIsolationMovement,
-  isFirstCompoundForPillar,
-  ensureWarmupSetsOnExercise,
 } from '../warmup';
 import {
   WORKOUT_TEMPLATES_24,
   PROGRAM_PHASES,
-  WARMUP_PROTOCOL,
-  INTENSITY_PROTOCOLS,
   calculate5StepWarmupRamp,
   generate6WeekMuscleBuildingWorkout,
-  MUSCLE_BUILDING_PROGRAM_META,
 } from '../muscleBuildingProgram';
 
 /** Text names something, whatever its case (coach prose writes names in sentence case). */
@@ -340,7 +331,6 @@ import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus } from '../hypertrop
 const sideDelts = HYPERTROPHY_VOLUME_LANDMARKS.SideDelts;
 const calves = HYPERTROPHY_VOLUME_LANDMARKS.Calves;
 const hamstrings = HYPERTROPHY_VOLUME_LANDMARKS.Hamstrings;
-const chest = HYPERTROPHY_VOLUME_LANDMARKS.Chest;
 
 assert(sideDelts.mavMin === 16 && sideDelts.mavMax === 26, `Side Delts MAV is 16–26 sets/week`);
 assert(calves.mavMin === 16 && calves.mavMax === 24, `Calves MAV is 16–24 sets/week`);
@@ -444,18 +434,6 @@ assert(
 );
 
 // Isolation Hypertrophy Quest vs Compound Benchmark Quest
-const isoQuest = calculateSubTierQuest(
-  'Vertical Push',
-  35,
-  80,
-  14,
-  15,
-  'dumbbell',
-  false,
-  false,
-  'male',
-  { isIsolation: true, maxReps: 20, sfrScore: 9.2, resistanceProfile: 'lengthened' }
-);
 
 
 // 11. OOUX Cross-Implement Equivalence & Unified Movement Vector Progression
@@ -571,7 +549,6 @@ import {
   getNextSplitDay,
 } from '../../services/workoutGenerator';
 import {
-  getMovementVectorId,
   getVectorImplementOptions,
 } from '../progression';
 import {
@@ -602,7 +579,6 @@ import {
 } from '../../services/whoopService';
 import {
   HEALTH_CONNECT_CONFIG,
-  openHealthConnectSettings,
   parseHealthConnectExport,
   simulateHealthConnectSync,
 } from '../../services/healthConnectService';
@@ -617,7 +593,6 @@ import {
   GOOGLE_AUTH_CONFIG,
   decodeGoogleIdToken,
   signInWithGoogleCredential,
-  signOutUser,
   isSupabaseConfigured,
   getSupabaseGoogleAuthUrl,
 } from '../../services/googleAuthService';
@@ -630,7 +605,6 @@ import {
   isWearableConnected,
   getActiveWearableProvider,
   UserProfile,
-  AuthUser,
 } from '../types';
 
 // Step A: Initialize 6-week seed dataset
@@ -3179,7 +3153,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       homeLoaded.length > 0 &&
       homePlanW1.exercises.every((ex) => ex.equipment !== 'barbell' && ex.equipment !== 'cable' && ex.equipment !== 'machine') &&
       homeWeights.every((w) => w > 0 && w <= 50),
-    `Plan workout 1 at home with dumbbells and a bench uses home gear with real starting weights (${homePlanW1.exercises.map((ex, i) => `${ex.name} ${ex.equipment === 'bodyweight' ? 'BW' : homeWeights[homeLoaded.indexOf(ex)] + ' kg'}`).join(', ')})`
+    `Plan workout 1 at home with dumbbells and a bench uses home gear with real starting weights (${homePlanW1.exercises.map((ex) => `${ex.name} ${ex.equipment === 'bodyweight' ? 'BW' : homeWeights[homeLoaded.indexOf(ex)] + ' kg'}`).join(', ')})`
   );
 
   // 30. 6-Week Muscle Building Program, Wave Sets, Warm-Up Calculator, Giant Sets & Knowledge Base
@@ -6580,7 +6554,6 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // 6. A new athlete with no history still gets every text.
         const fresh = { ...NEW_USER_PROFILE };
         const freshPlan = resolveActivePlan(fresh);
-        const freshOverview = mbp.buildPlanOverview([], freshPlan);
         const freshActive = prepareSessionForAthlete(mbp.generatePlanWorkout(freshPlan, 1), { history: [], bodyweightKg: 80, readinessState: 'Normal', gender: fresh.gender, experienceLevel: 'new', unit: 'kg', isProgramPlan: true });
         const freshKg = buildAthleteKnowledgeGraph([], [], exercises, fresh, {});
         const freshTexts = [
@@ -6704,7 +6677,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           const ready = await flash.isFlashLiteReady();
           const partials: string[] = [];
           const reply1 = await flash.promptFlashLite('Coach sys', 'First question', (t) => partials.push(t), { stateless: false });
-          const reply2 = await flash.promptFlashLite('Coach sys', 'Second question', undefined, { stateless: false });
+          await flash.promptFlashLite('Coach sys', 'Second question', undefined, { stateless: false });
           assert(
             ready &&
               reply1 === 'Lift at your normal time so you can stay consistent.' &&
@@ -9912,7 +9885,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(promptStr.includes('age 34') && promptStr.includes('location Gym'), 'Coach system prompt includes athlete age and canonical active location');
 
     // D. Summary guards: no phantom BW jump on calisthenics, dynamic plan weeks, non-sparse custom targets
-    const chinExDef = SEED_EXERCISES.find((e) => e.id === 'chin-up') || SEED_EXERCISES[0];
     const caliPast: any[] = [
       {
         id: 'w-c1',
@@ -13381,7 +13353,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     console.log('\n[Suite 63: Rep-Range Double Progression (6–8 Example, Load Reduction, Consolidation & Full Parity)]');
     const fs63 = await import('fs');
     const path63 = await import('path');
-    const { evaluateRepRangeDoubleProgression } = await import('../progressionRules');
     const { answerWeightChange } = await import('../../services/coachAnswers');
     const { prepareSessionForAthlete } = await import('../../services/sessionPreparation');
     const { buildStarterPlan } = await import('../starterPlan');
@@ -15476,6 +15447,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         /After morning coffee/.test(habitMissedTue67.detail || ''),
       'Habit anchor rolls a missed preferred day forward cleanly with non-punitive "never miss twice" guidance'
     );
+    // The coach reads the same anchor: a missed preferred day rolls to today in its missed-workout answer.
+    const { answerEverydayQuestion: everyday67 } = await import('../../services/coachAnswers');
+    const { createTodaysActiveWorkout: todaysWorkout67 } = await import('../../services/seedData');
+    const { runReadAloudQaGate: gate67 } = await import('../contentStrategy');
+    const anchorProfile67 = { ...NEW_USER_PROFILE, habitAnchor: { preferredDays: ['Tue' as const], cue: 'After morning coffee' } };
+    const missedReply67 = everyday67({ lowerMsg: 'i missed my workout yesterday', profile: anchorProfile67, activeWorkout: todaysWorkout67(), workouts: [], biometrics: [], exerciseCatalog: SEED_EXERCISES, readinessState: 'Normal', bodyweightEmaKg: 0, progressSummary: () => '', strengthLevels: () => '', now: wedNow67 }) || '';
+    assert(
+      /Your Tuesday workout moves to today \(your cue: After morning coffee\)/.test(missedReply67) && gate67(missedReply67).passed,
+      `The coach's missed-workout answer rolls the athlete's own training day forward (${missedReply67})`
+    );
 
     const liftingBlock67: WorkoutSession = {
       id: 'w-lift-67',
@@ -16038,7 +16019,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       bodyweightEmaKg: 80,
     });
     const setRowSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/SetRow.tsx'), 'utf8');
-    const detailModalSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     const weeklyVolSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/program/WeeklyVolumeCard.tsx'), 'utf8');
     const recCardSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     const strCardSrc68 = fs68.readFileSync(path68.join(process.cwd(), 'src/components/analytics/StrengthLevelsCard.tsx'), 'utf8');
@@ -16799,7 +16779,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const {
       detectCoachInterventions: detect73,
       dismissCoachIntervention: dismiss73,
-      undismissCoachIntervention: undismiss73,
       removeProgramOverride: removeOv73,
       clearPlanProgramOverrides: clearOv73,
     } = require('../../services/coachInterventions');
@@ -16954,24 +16933,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       readinessState: 'Normal',
       trainingPlan: updatedPlan73,
     });
-    const undismissedProfile73: UserProfile = {
-      ...dismissedProfile73,
-      ...undismiss73(dismissedProfile73, imbItem73.id, updatedPlan73.id),
-    };
-    const afterUndoDismiss73 = detect73({
-      profile: undismissedProfile73,
-      workouts: workouts73,
-      biometrics: bio73,
-      exerciseCatalog: SEED_EXERCISES,
-      bodyweightEmaKg: 80,
-      readinessState: 'Normal',
-      trainingPlan: updatedPlan73,
-    });
     assert(
       (dismissedProfile73.dismissedInterventions?.length ?? 0) === 1 &&
-        !afterDismissSuggestions73.some((i: { id: string }) => i.id === imbItem73.id) &&
-        afterUndoDismiss73.some((i: { id: string }) => i.id === imbItem73.id),
-      'Dismissing a suggestion persists on UserProfile, suppresses it across all surfaces via detectCoachInterventions, and Undo restores it cleanly'
+        !afterDismissSuggestions73.some((i: { id: string }) => i.id === imbItem73.id),
+      'Dismissing a suggestion persists on UserProfile and suppresses it across all surfaces via detectCoachInterventions'
     );
 
     // 3. Individual override removal & plan reset cleanly revert overrides.

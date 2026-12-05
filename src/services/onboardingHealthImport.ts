@@ -176,20 +176,6 @@ export function importFromAppleHealthXml(
   };
 }
 
-/**
- * Auto-detects and parses either an Apple Health XML export (`export.xml`) or a Health Connect JSON export.
- */
-export function importFromHealthExportFile(
-  rawText: string,
-  referenceDate: Date = new Date()
-): OnboardingHealthImportResult {
-  const trimmed = rawText.trim();
-  if (trimmed.startsWith('<')) {
-    return importFromAppleHealthXml(trimmed, referenceDate);
-  }
-  return importFromHealthConnectJson(trimmed, referenceDate);
-}
-
 /** Concise, truthful 1-line summary of what Health Connect or Apple Health actually imported. */
 export function formatOnboardingHealthSummary(
   result: OnboardingHealthImportResult,

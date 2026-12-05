@@ -47,10 +47,6 @@ const SUBS: SubDivision[] = ['I', 'II', 'III', 'IV'];
 export function levelStep(tier: StrengthTier, sub: SubDivision): number {
   return LEVELS.indexOf(tier) * 4 + SUBS.indexOf(sub);
 }
-export function levelLabel(step: number): string {
-  const s = Math.max(0, Math.min(19, Math.round(step)));
-  return `${LEVELS[Math.floor(s / 4)]} ${SUBS[s % 4]}`;
-}
 
 export interface MovementLevel {
   pillar: StrengthPillar;

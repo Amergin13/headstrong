@@ -16,7 +16,7 @@ import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { buildExerciseBriefContractPrompt, runReadAloudQaGate } from '../engine/contentStrategy';
 import { isAssistedExercise, isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { getWorkoutCompletedAt } from '../engine/recovery';
-import { ExerciseSession, GoalPhase, ReadinessState, WorkoutSession, WorkoutSet } from '../engine/types';
+import { ExerciseSession, GoalPhase, ReadinessState, WorkoutSession } from '../engine/types';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   buildGoalDrivenLine1,

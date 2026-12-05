@@ -125,9 +125,6 @@ export const CHART_TIMELINES: readonly ChartTimelineOption[] = [
   { id: 'ALL', label: 'All', ariaLabel: 'All time', days: Infinity, weeks: Infinity, windowText: 'your whole history', periodNoun: 'history' },
 ];
 
-/** True for the all-time range, which has no fixed length. */
-export const isAllTime = (timeline: ChartTimeline): boolean => !Number.isFinite(getTimelineMeta(timeline).days);
-
 export function getTimelineMeta(timeline: ChartTimeline): ChartTimelineOption {
   return CHART_TIMELINES.find((t) => t.id === timeline) ?? CHART_TIMELINES[3];
 }

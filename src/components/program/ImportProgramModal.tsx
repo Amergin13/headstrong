@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FileSpreadsheet, History, Upload, X } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { ExerciseDefinition } from '../../engine/types';
 import {
   ParsedProgramImport,

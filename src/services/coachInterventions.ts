@@ -170,20 +170,6 @@ export function dismissCoachIntervention(
   };
 }
 
-/** Restores a previously dismissed suggestion (used by 1-tap Undo after dismissal). */
-export function undismissCoachIntervention(
-  profile: Pick<UserProfile, 'dismissedInterventions'>,
-  interventionId: string,
-  planId?: string
-): Pick<UserProfile, 'dismissedInterventions'> {
-  const next = (profile.dismissedInterventions ?? []).filter(
-    (d) => !(d.id === interventionId && (!planId || !d.planId || d.planId === planId))
-  );
-  return {
-    dismissedInterventions: next.length > 0 ? next : undefined,
-  };
-}
-
 /** Removes a single accepted program override cleanly. */
 export function removeProgramOverride(
   profile: Pick<UserProfile, 'programOverrides'>,
@@ -562,7 +548,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     ? describePlanWeek(plan, plateauOverview.activeWeek, plateauOverview.calibrating).blockPhase
     : undefined;
   const judgePlateaus = !plateauWeekPhase || PLATEAU_JUDGED_IN.includes(plateauWeekPhase);
-  const stalledIds = judgePlateaus ? detectStalledExerciseIds(workouts, biometrics, bodyweightEmaKg) : new Set<string>();
+  const stalledIds = judgePlateaus ? detectStalledExerciseIds(workouts, biometrics) : new Set<string>();
   const swappedIds = new Set<string>();
   for (const stalledId of stalledIds) {
     if (!planExerciseIds.has(stalledId) || swappedIds.has(stalledId)) continue;

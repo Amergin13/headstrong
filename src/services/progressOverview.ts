@@ -10,7 +10,7 @@ import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
-import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, WorkoutSession } from '../engine/types';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, activeGoals, repsAt } from './athleteGoals';
 import { promptOnDeviceModel } from './onDeviceModel';
 import {
@@ -24,9 +24,8 @@ import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
 import { LIFT_SHORT_NAME, type MovementLevel } from './movementStandards';
 import { formatShortDate, localDateString, DAY_MS, workoutDay } from '../utils/date';
-import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet, isStrengthSet } from '../engine/sets';
+import { isLoggedWorkingSet as done, setWeightKg as weightOf, isStrengthSet } from '../engine/sets';
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------------------------------------
 // Personal bests
@@ -345,7 +344,6 @@ export const SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT =
   'No hype, greetings, lists, percentages, or technical jargon. Never praise, judge, or say how the athlete felt. Do not use any number that is not in the facts. ' +
   buildSummaryVoiceGuidelines('goals_summary');
 
-const capFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** Focused coaching facts and deterministic summary for a single goal slide in the Progress carousel. */
 export function buildSingleGoalSummary(

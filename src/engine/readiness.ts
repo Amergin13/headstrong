@@ -278,7 +278,6 @@ export function calculateDailyReadiness(
   const past14 = providerHistory.slice(-14);
 
   let meanHrv = 55;
-  let stdDevHrv = 8;
   let lnMeanHrv = Math.log(55);
   let lnStdDevHrv = 0.15;
   let meanRhr = 58;
@@ -287,7 +286,6 @@ export function calculateDailyReadiness(
   if (past14.length >= 3) {
     const hrvStats = calculateMeanAndStdDev(past14.map((l) => l.hrvRmssd));
     meanHrv = hrvStats.mean;
-    stdDevHrv = hrvStats.stdDev;
     // HRV is log-normally distributed, so the z-score uses ln(rMSSD) (Plews et al., 2013).
     const lnStats = calculateMeanAndStdDev(past14.map((l) => Math.log(Math.max(1, l.hrvRmssd))));
     lnMeanHrv = lnStats.mean;

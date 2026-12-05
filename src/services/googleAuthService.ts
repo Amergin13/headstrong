@@ -9,7 +9,7 @@
  */
 
 import { AuthUser } from '../engine/types';
-import { clearAuthUser, loadAuthUser, saveAuthUser } from './storage';
+import { clearAuthUser, saveAuthUser } from './storage';
 
 export interface GoogleJwtPayload {
   iss?: string;
@@ -237,13 +237,6 @@ export function signOutUser(): void {
       // Ignore if not initialized
     }
   }
-}
-
-/**
- * Returns current authenticated user from storage.
- */
-export function getAuthenticatedUser(): AuthUser | null {
-  return loadAuthUser();
 }
 
 /**

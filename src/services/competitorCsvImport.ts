@@ -41,7 +41,7 @@ import { localDateString } from '../utils/date';
 import { LB_PER_KG } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
-import { isTimedSet, setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet } from '../engine/sets';
+import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet } from '../engine/sets';
 
 export type CompetitorAppFormat =
   | 'trainheroic'

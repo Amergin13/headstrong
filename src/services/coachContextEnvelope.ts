@@ -30,7 +30,6 @@ import {
   TrainingLocation,
   UserProfile,
   WorkoutSession,
-  WorkoutSet,
 } from '../engine/types';
 import { localDateString, DAY_MS } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
@@ -38,7 +37,7 @@ import { formatWeight } from '../utils/units';
 import { buildAthleteGoals, buildPlanGoalStory } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
-import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, isTimedSet, setWeightKg, isStrengthSet } from '../engine/sets';
+import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, setWeightKg, isStrengthSet } from '../engine/sets';
 
 // ============================================================================
 // 1. STRICT OOUX DOMAIN OBJECTS
@@ -949,11 +948,9 @@ function analyzeExerciseHistoryAndStalls(
 
 export function detectStalledExerciseIds(
   workouts: WorkoutSession[],
-  biometrics: BiometricLog[],
-  bodyweightEmaKg: number
+  biometrics: BiometricLog[]
 ): Set<string> {
   const bwOn = bodyweightOnDate(biometrics, 0);
-  const hasRealBw = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const completed = workouts
     .filter((w) => w.completed)
     .sort((a, b) => getWorkoutCompletedAt(b) - getWorkoutCompletedAt(a));

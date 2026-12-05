@@ -30,7 +30,6 @@ import {
   ResistanceProfile,
   StrengthPillar,
   WorkoutSession,
-  WorkoutSet,
 } from '../engine/types';
 import { bodyweightOnDate } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';

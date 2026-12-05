@@ -11,7 +11,6 @@ import {
 import {
   NEW_USER_PROFILE,
   SAMPLE_DEMO_PROFILE,
-  INITIAL_USER_PROFILE,
   SEED_EXERCISES,
   createTodaysActiveWorkout,
   generateSeedBiometrics,
@@ -39,9 +38,6 @@ import { rebuildIsolatedProgressionStates } from '../engine/continuityEngine';
 import { snapLoadKg, WeightUnit } from '../utils/units';
 import {
   clearDriveSessionCredentials,
-  decryptBackupPayload,
-  encryptBackupPayload,
-  isEncryptedBackupEnvelope,
 } from './encryptedBackup';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
@@ -1632,8 +1628,6 @@ export interface TreiseDataBackup {
   activities?: ActivityLog[];
 }
 
-export type HeadStrongDataBackup = TreiseDataBackup;
-
 export function loadActivities(): ActivityLog[] {
   try {
     const raw = localStorage.getItem(KEYS.ACTIVITIES);
@@ -1742,36 +1736,6 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
     exercises,
     activities,
   };
-}
-
-/**
- * Exports all user data encrypted client-side with AES-256-GCM (PBKDF2-SHA256)
- * for portable encrypted file backup or Google Drive appDataFolder upload.
- */
-export async function exportEncryptedUserDataJSON(passphrase: string): Promise<string> {
-  const rawJson = exportAllUserDataJSON();
-  const envelope = await encryptBackupPayload(rawJson, passphrase, {
-    schemaVersion: STORAGE_SCHEMA_VERSION,
-  });
-  return JSON.stringify(envelope, null, 2);
-}
-
-/**
- * Restores either a plain JSON Treise backup or an AES-256-GCM encrypted backup file.
- */
-export async function importEncryptedOrPlainUserDataJSON(
-  rawText: string,
-  passphrase?: string
-): Promise<TreiseDataBackup> {
-  const parsed = JSON.parse(rawText);
-  if (isEncryptedBackupEnvelope(parsed)) {
-    if (!passphrase) {
-      throw new Error('This backup is encrypted. Enter your backup passphrase to restore it.');
-    }
-    const decryptedJson = await decryptBackupPayload(parsed, passphrase);
-    return importUserDataJSON(decryptedJson);
-  }
-  return importUserDataJSON(rawText);
 }
 
 /**

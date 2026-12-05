@@ -12,7 +12,7 @@
  * Progress is tracked as the best set's estimated one-rep max per session (RIR-adjusted Epley,
  * the app's E1RM formula). Built only from completed sets.
  */
-import { calculateE1RM, getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
+import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
@@ -57,24 +57,6 @@ export function cleanLeverageSetupCue(setupLabel?: string | null): string | unde
     .toLowerCase();
   if (!stripped || stripped === 'standard') return undefined;
   return stripped;
-}
-
-/** Plain-English movement-pattern word used in goal/progression sentences (e.g. "push", "pull", "squat", "hinge"). */
-export function patternLabelForPillar(pillar?: StrengthPillar): string {
-  switch (pillar) {
-    case 'Horizontal Push':
-    case 'Vertical Push':
-      return 'push';
-    case 'Horizontal Pull':
-    case 'Vertical Pull':
-      return 'pull';
-    case 'Squat':
-      return 'squat';
-    case 'Hinge':
-      return 'hinge';
-    default:
-      return 'strength';
-  }
 }
 
 export interface AnchorLiftProgress {

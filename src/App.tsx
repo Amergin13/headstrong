@@ -312,7 +312,6 @@ export const App: React.FC = () => {
   // Derived calculations
   const bodyweightEmaKg = getLatestBodyweightEma(biometrics, 80.0);
   // The 80 kg fallback only seeds internal estimates (starting loads); it is never shown as the athlete's weight.
-  const hasBodyweight = biometrics.some((b) => b.bodyweightKg > 0);
   // Zeros mean "no data" — never fabricate recovery metrics for athletes without a wearable.
   const latestBiometrics: BiometricLog = biometrics[biometrics.length - 1] || {
     date: localDateString(),

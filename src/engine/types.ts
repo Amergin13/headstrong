@@ -593,14 +593,6 @@ export interface PillarScore {
 
 export type WearableProvider = 'fitbit' | 'whoop' | 'health_connect';
 
-export interface WearableDeviceStatus {
-  provider: WearableProvider;
-  deviceName: string;
-  batteryLevel?: number;
-  lastSyncTime?: string;
-  isConnected: boolean;
-}
-
 export interface WearableSyncProgress {
   stage: 'idle' | 'connecting' | 'hrv' | 'sleep' | 'steps' | 'complete' | 'error';
   percent: number;
@@ -956,13 +948,6 @@ export interface AuthUser {
   idToken?: string;
   accessToken?: string;
   createdAt: string;
-}
-
-export interface AuthState {
-  isAuthenticated: boolean;
-  user: AuthUser | null;
-  isLoading: boolean;
-  error?: string | null;
 }
 
 export function isWearableConnected(profile?: UserProfile | null): boolean {

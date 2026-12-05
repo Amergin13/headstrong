@@ -67,7 +67,6 @@ import {
 import { forgetOnDeviceExchange, getOnDeviceModelStatus, isOnDeviceModelReady, promptOnDeviceModel } from './onDeviceModel';
 import {
   canUseMusclePlan,
-  isPlanProgram,
   resolveActivePlan,
 } from '../engine/trainingPlans';
 import { planWorkoutLabel } from '../engine/muscleBuildingProgram';
@@ -115,7 +114,6 @@ import {
   answerRestTimes,
   answerShouldTrain,
   answerStreak,
-  answerSwap,
   answerSwapWithOptions,
   answerWeeklySchedule,
   answerWeeklySets,
@@ -156,7 +154,7 @@ import {
   promptFlashLiteStructured,
   recordFlashLiteExchange,
 } from './geminiFlashLite';
-import { isDoneWorkingSet, isTimedSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
 
 export { exerciseNamedIn };
 
@@ -1206,11 +1204,6 @@ function detectEquipmentChanges(
   return results;
 }
 
-function detectEquipmentChange(
-  lowerMsg: string
-): { equipment: (typeof EQUIPMENT_KEYWORDS)[number]; action: 'add' | 'remove' } | null {
-  return detectEquipmentChanges(lowerMsg)[0] ?? null;
-}
 
 /**
  * A small model invents numbers, so a chat answer is only shown if every weight, percentage or larger

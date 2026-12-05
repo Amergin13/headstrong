@@ -11,16 +11,7 @@ import { calculateRepsNeededForTargetE1RM } from './e1rm';
 import { KilgoreLift, kilgoreThresholdsKg } from './kilgoreStandards';
 import { formatWeight, WeightUnit } from '../utils/units';
 
-export const TIERS: StrengthTier[] = ['Untrained', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
 export const SUB_DIVISIONS: SubDivision[] = ['I', 'II', 'III', 'IV'];
-
-export interface TierThresholds {
-  Untrained: number;
-  Novice: number;
-  Intermediate: number;
-  Advanced: number;
-  Elite: number;
-}
 
 /**
  * Where each movement's levels come from (see kilgoreStandards.ts for the tables):

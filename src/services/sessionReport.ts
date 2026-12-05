@@ -4,7 +4,7 @@
  * athlete's knowledge graph; anything not measured is left out rather than estimated.
  */
 import { DAY_MS } from '../utils/date';
-import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
+import { getBodyweightLoadRatio, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import { calculateSessionTonnage } from '../engine/wci';
 import { bodyweightOnDate } from '../engine/ema';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
@@ -19,7 +19,6 @@ import {
   Gender,
   StrengthPillar,
   WorkoutSession,
-  WorkoutSet,
 } from '../engine/types';
 import { calculateBestPillarE1rms, sessionPlanWeekSets } from './storage';
 import { isLoggedWorkingSet, setWeightKg as setWeight } from '../engine/sets';

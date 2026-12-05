@@ -6,7 +6,7 @@ import { weekStart, localDateString } from '../utils/date';
 import { bestSessionE1rmKg } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
-import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, WorkoutSession } from '../engine/types';
 
 
 export interface StrengthTrend {
