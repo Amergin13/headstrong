@@ -9,6 +9,7 @@ import path from 'node:path';
 
 const STEPS = [
   ['Types', 'npx tsc --noEmit -p .'],
+  ['Duplicates', 'npm run audit:duplicates'],
   ['Engine', 'npm run test:engine'],
   ['API', 'npm run test:api'],
   ['Build', 'npm run build'],

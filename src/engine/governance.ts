@@ -480,13 +480,22 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/utils/date.ts'],
     additiveRule: 'Use src/utils/date.ts for every calendar rule: localDateString (never toISOString for a day), daysBetweenLocalDates, weekStart (Monday), workoutDay (the day a workout happened) and DAY_MS. Never write the milliseconds in a day or a Monday offset inline.',
-    ownedSymbols: ['localDateString', 'localDateOffset', 'parseLocalDate', 'daysBetweenLocalDates', 'formatShortDate', 'DAY_MS', 'weekStart', 'workoutDay'],
+    ownedSymbols: ['localDateString', 'localDateOffset', 'parseLocalDate', 'daysBetweenLocalDates', 'formatShortDate', 'formatWorkoutDate', 'DAY_MS', 'weekStart', 'workoutDay'],
     forbiddenPatterns: [
       '86_?400_?000|864e5|1000 \\* 60 \\* 60 \\* 24|24 \\* 60 \\* 60 \\* 1000|24 \\* 3600 \\* 1000',
       'getDay\\(\\) \\+ 6\\) % 7',
       'completedAt \\? localDateString\\(new Date\\(',
       'toISOString\\(\\)\\.(?:split\\(.T.\\)\\[0\\]|slice\\(0, ?10\\))',
     ],
+  },
+  {
+    id: 'canon-format-helpers',
+    domain: 'Number & Word Formatting Helpers, Serverless Request Helpers',
+    kind: 'engine',
+    canonicalFiles: ['src/utils/units.ts', 'src/utils/typography.ts', 'api/_lib/http.ts'],
+    additiveRule: 'Rounding (round1), counts with nouns (plural), thousands separators (stripThousandsCommas) and serverless body parsing (parseBody) each have one home; import them. npm run audit:duplicates finds any new same-name or same-body copy.',
+    ownedSymbols: ['round1', 'plural', 'stripThousandsCommas', 'formatWeight', 'formatPreciseWeight', 'parseBody', 'getWhoopClientSecret'],
+    forbiddenPatterns: ['\\(\\w+\\) => Math\\.round\\(\\w+ \\* 10\\) / 10;', '\\$\\{n === 1 \\? \'\' : \'s\'\\}'],
   },
   {
     id: 'canon-bodyweight',

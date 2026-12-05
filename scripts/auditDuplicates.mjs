@@ -5,6 +5,7 @@
  *   1. Same name, two homes: a top-level function or constant declared in more than one source file.
  *   2. Same body, two names: functions whose bodies are identical once whitespace and names are ignored.
  *   3. Unused exports: an export no other file (tests included) imports.
+ *   4. Solo fields: a UserProfile field the app saves (onboarding, settings) that no feature reads.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
  * ownedSymbols and forbiddenPatterns. This audit catches what is not registered yet. Exit code 1 on any
@@ -30,6 +31,11 @@ const ALLOWED = {
     handler: 'Vercel entry point per file', config: 'Vercel per-function config',
     // Test seams.
     reset: 'module-local test reset',
+  },
+  soloField: {
+    whoopClientSecret: 'declared only so the storage migration can delete old copies (secrets never live in the client)',
+    authProvider: 'account metadata kept with the saved account and backups',
+    lastLoginAt: 'account metadata kept with the saved account and backups',
   },
   unusedExport: new Set([
     // Vercel entry points and config.
@@ -114,8 +120,25 @@ for (const f of sources) {
   }
 }
 
+// Solo fields: saved on the profile, read by nothing but the places that write or store it.
+const PROFILE_WRITERS = new Set([
+  'src/engine/types.ts',
+  'src/components/onboarding/OnboardingModal.tsx',
+  'src/services/storage.ts',
+  'src/services/seedData.ts',
+  'src/designSystem/showcaseFixtures.ts',
+  'src/localTest/testScenarios.ts',
+]);
+const profileType = /export interface UserProfile \{([\s\S]*?)\n\}/.exec(fs.readFileSync('src/engine/types.ts', 'utf8'));
+for (const [, field] of (profileType?.[1] ?? '').matchAll(/^ {2}(\w+)\??:/gm)) {
+  if (ALLOWED.soloField[field]) continue;
+  const read = new RegExp(`\\.${field}\\b|\\b${field}\\s*[,}]|\\{\\s*${field}\\b`);
+  const readers = sources.filter((f) => !PROFILE_WRITERS.has(f) && read.test(text.get(f)));
+  if (readers.length === 0) findings.push(`Solo field: UserProfile.${field} is saved but no feature reads it`);
+}
+
 if (findings.length === 0) {
-  console.log(`audit:duplicates passed: ${sources.length} source files, no rule written twice, no unused exports.`);
+  console.log(`audit:duplicates passed: ${sources.length} source files, no rule written twice, no unused exports, no solo profile fields.`);
   process.exit(0);
 }
 console.log(`audit:duplicates found ${findings.length} issue(s). Extend the owner in CANONICAL_ARCHITECTURE_REGISTRY instead of writing a second copy:\n`);

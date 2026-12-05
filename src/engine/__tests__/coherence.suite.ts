@@ -4,6 +4,7 @@
  * rather than searching source text.
  */
 import * as fs from 'fs';
+import { spawnSync } from 'child_process';
 import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
 import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
@@ -338,6 +339,10 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     }
   }
   assert(ownershipProblems.length === 0, `Every registered rule has exactly one owner (problems: ${ownershipProblems.join('; ') || 'none'})`);
+
+  // 5. Nothing unregistered is written twice, left unused, or saved without a reader (scripts/auditDuplicates.mjs).
+  const dupAudit = spawnSync(process.execPath, ['scripts/auditDuplicates.mjs'], { encoding: 'utf8' });
+  assert(dupAudit.status === 0, `No rule written twice, no unused exports, no solo profile fields (${(dupAudit.stdout || dupAudit.stderr).trim().split('\n').slice(-6).join(' | ')})`);
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
   const today = createTodaysActiveWorkout();
