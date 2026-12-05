@@ -61,6 +61,7 @@ import {
   STRENGTH_SHOWS_IN,
   blockRir,
   blockSetCount,
+  RETURN_AFTER_GAP_DAYS,
 } from './periodization';
 import { MULTI_DAY_SUPPRESSION_MIN_DAYS, MULTI_DAY_SUPPRESSION_WINDOW } from './readiness';
 import { LEVEL_GAP_SUBLEVELS, RATIO_FLAG_FRACTION, SYMMETRY_FLAG_PCT } from '../services/movementStandards';
@@ -603,6 +604,21 @@ export const SCIENCE_RULES: ScienceRule[] = [
       'Zourdos et al. (2016): reps-in-reserve ratings are less accurate in novices and close to failure, so calibration aims for about 3 in reserve',
       'Helms et al. (2018): load set from reps in reserve matches or beats percentage-based loading',
       'Treise choice: last logged set as the calibrated anchor',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: unreviewed,
+  },
+  {
+    id: 'periodisation-return-after-gap',
+    area: 'Periodisation',
+    rule: 'A missed workout is never dropped or made up: the plan is a queue, so the next workout waits, and its sets count toward its plan week whenever it is done. After a gap of two weeks or more since the last workout, the first workout back keeps last time\'s weights (nothing goes up) with one working set fewer per exercise, never below one; the plan builds on from what the athlete logs. No streak or goal message mentions the gap.',
+    values: { 'Gap before a gentle restart (days)': RETURN_AFTER_GAP_DAYS, 'Working sets on the first workout back': 'one fewer per exercise (at least 1)', 'Load on the first workout back': 'last time\'s' },
+    code: ['src/engine/periodization.ts#markFirstWorkoutBack', 'src/engine/periodization.ts#daysSinceLastWorkout', 'src/engine/loadPersonalization.ts#explainExerciseLoad'],
+    evidence: 'framework',
+    sources: [
+      'Bosquet et al. (2013): strength is largely kept for about 3 weeks without training',
+      'Lally et al. (2010): a single missed session does not break habit formation',
+      'Treise choice: one set fewer and no load increase on the first workout back',
     ],
     poliquin: { relation: 'not_in_book', note: '' },
     review: unreviewed,

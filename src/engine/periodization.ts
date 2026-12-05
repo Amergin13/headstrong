@@ -16,7 +16,8 @@
  * (BLOCK_PHASE_DESCRIPTION). New lifters with no data start with a calibration week (see `calibration`).
  */
 import type { BlockPhase, GoalPhase, WorkoutSession } from './types';
-import { isDoneWorkingSet } from './sets';
+import { isDoneWorkingSet, isWorkingSet } from './sets';
+import { parseLocalDate } from '../utils/date';
 
 export type { BlockPhase };
 
@@ -283,6 +284,47 @@ export function isCalibrationWeek(
   return history
     .filter((w) => w.completed && w.exercises.some((ex) => ex.sets.some((s) => isDoneWorkingSet(s))))
     .every((w) => w.planId === plan.id && (w.programWorkoutNumber ?? Infinity) <= plan.workoutsPerWeek);
+}
+
+/**
+ * First workout back (science register `periodisation-return-after-gap`). A missed workout is never
+ * dropped: the plan is a queue, so the next workout waits and its sets still count toward its plan
+ * week. After a gap of this many days, the first workout back keeps last time's weights (nothing
+ * goes up) with one working set fewer per exercise, so it restarts comfortably; the plan builds on
+ * from what the athlete logs. Strength is largely kept for about three weeks off (Bosquet et al., 2013).
+ */
+export const RETURN_AFTER_GAP_DAYS = 14;
+
+/** Whole days from the athlete's last finished workout to `date` (YYYY-MM-DD), or undefined with none before it. */
+export function daysSinceLastWorkout(history: WorkoutSession[], date: string): number | undefined {
+  const last = history
+    .filter((w) => w.completed && w.date < date && w.exercises.some((ex) => ex.sets.some((s) => isDoneWorkingSet(s))))
+    .map((w) => w.date)
+    .sort()
+    .pop();
+  if (!last) return undefined;
+  return Math.round((parseLocalDate(date).getTime() - parseLocalDate(last).getTime()) / 86_400_000);
+}
+
+/**
+ * Marks a session as the first workout back after a gap: each exercise not yet started loses its
+ * last working set (never below one) and carries `firstBackAfterDays`, which the load engine reads
+ * to keep last time's weight. Sessions after a shorter gap are returned unchanged.
+ */
+export function markFirstWorkoutBack(session: WorkoutSession, history: WorkoutSession[]): WorkoutSession {
+  if (session.blockPhase === 'calibration' || session.completed) return session;
+  const gap = daysSinceLastWorkout(history, session.date);
+  if (gap === undefined || gap < RETURN_AFTER_GAP_DAYS) return session;
+  return {
+    ...session,
+    exercises: session.exercises.map((ex) => {
+      if (ex.sets.some((s) => s.completed)) return ex;
+      const working = ex.sets.filter(isWorkingSet);
+      const drop = working.length > 1 ? working[working.length - 1] : undefined;
+      const sets = drop ? ex.sets.filter((s) => s !== drop).map((s, i) => ({ ...s, setNumber: i + 1 })) : ex.sets;
+      return { ...ex, sets, firstBackAfterDays: gap };
+    }),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

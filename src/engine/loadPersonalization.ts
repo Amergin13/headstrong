@@ -353,7 +353,8 @@ function loadForExercise(
 ): ExerciseSession {
   const ex = session.exercises[exIdx];
   const unit = ctx.unit || 'kg';
-  const readiness = ctx.readinessState || 'Normal';
+  // First workout back after a gap (markFirstWorkoutBack): the same no-increase rule as a low-recovery day.
+  const readiness: ReadinessState = ex.firstBackAfterDays !== undefined ? 'Amber Shield' : ctx.readinessState || 'Normal';
   const referenceFactor = EXPERIENCE_FACTORS[ctx.templateReferenceLevel || 'experienced'];
   if (isPureBodyweight(ex)) return ex;
   const firstCompound = isFirstCompoundForPillar(ex, exIdx, session.exercises);
@@ -413,6 +414,7 @@ export type LoadRuleId =
   | 'lighter_week'
   | 'low_recovery_hold'
   | 'low_recovery_lighter'
+  | 'first_back'
   | 'range_change'
   | 'top_of_range'
   | 'matched_reps'
@@ -437,6 +439,7 @@ const LOAD_RULE_SCIENCE: Record<LoadRuleId, string> = {
   lighter_week: 'periodisation-realisation',
   low_recovery_hold: 'recovery-low-day-load',
   low_recovery_lighter: 'recovery-low-day-load',
+  first_back: 'periodisation-return-after-gap',
   range_change: 'progression-double',
   top_of_range: 'progression-double',
   matched_reps: 'progression-double',
@@ -478,6 +481,9 @@ export function explainExerciseLoad(
   const repsText = (r: number[]) => r.join(', ');
   if (options.lighterToday) {
     return decide('low_recovery_lighter', `${ex.name}: ${load(todayKg)} today, about 5% lighter because you chose the lighter option on a low-recovery day. Sets and reps stay the same.`);
+  }
+  if (ex.firstBackAfterDays !== undefined && todayKg <= lastKg + 0.01) {
+    return decide('first_back', `${ex.name}: stays at ${load(todayKg)}, the weight you last lifted, with one set fewer. It's your first workout in ${ex.firstBackAfterDays} days, so it restarts comfortably and the plan builds on from what you log.`);
   }
   if (readinessState === 'Amber Shield' && todayKg <= lastKg + 0.01) {
     return decide('low_recovery_hold', `${ex.name}: stays at ${load(todayKg)} because your recovery is low today, so nothing goes up. Sets and reps stay as planned.`);

@@ -543,7 +543,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/periodization.ts'],
     additiveRule: 'Week-by-week sets, reps in reserve, rep-range shifts and load rules come only from BLOCK_WEEKS (blockSetCount, blockRir, blockRepRange, blockHoldsLoad); phase names and descriptions from BLOCK_PHASE_LABEL / BLOCK_PHASE_DESCRIPTION (industry terms: calibration, accumulation, intensification, realisation); calibration from isCalibrationWeek; timing changes from assessBlockTiming. Screens describe a plan week only through describePlanWeek. Never write a week table or phase name in a plan, screen or prompt.',
-    ownedSymbols: ['BLOCK_WEEKS', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'BLOCK_PHASE_GOAL_VALUE', 'STRENGTH_SHOWS_IN', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
+    ownedSymbols: ['BLOCK_WEEKS', 'RETURN_AFTER_GAP_DAYS', 'markFirstWorkoutBack', 'daysSinceLastWorkout', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'BLOCK_PHASE_GOAL_VALUE', 'STRENGTH_SHOWS_IN', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
     retiredSymbols: ['getRecommendedSetsForWeek', 'MESO_WEEK_PHASE_NAMES', 'GOAL_PHASE3_SUMMARY'],
   },
   {

@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**45 rules.** 11 established, 22 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
+**46 rules.** 11 established, 23 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -594,6 +594,22 @@ An athlete with no lifting data spends week 1 of a block-based plan calibrating:
 - **Sources:** Zourdos et al. (2016): reps-in-reserve ratings are less accurate in novices and close to failure, so calibration aims for about 3 in reserve; Helms et al. (2018): load set from reps in reserve matches or beats percentage-based loading; Treise choice: last logged set as the calibrated anchor
 - **Poliquin:** Not covered by the book
 - **Code:** [`isCalibrationWeek`](../src/engine/periodization.ts), [`markCalibration`](../src/services/sessionPreparation.ts), [`calibratedWeightKg`](../src/engine/loadPersonalization.ts), [`mergeImportedWorkouts`](../src/services/competitorCsvImport.ts)
+- **Review:** unreviewed
+
+### periodisation-return-after-gap
+
+A missed workout is never dropped or made up: the plan is a queue, so the next workout waits, and its sets count toward its plan week whenever it is done. After a gap of two weeks or more since the last workout, the first workout back keeps last time's weights (nothing goes up) with one working set fewer per exercise, never below one; the plan builds on from what the athlete logs. No streak or goal message mentions the gap.
+
+| Value | Now |
+|---|---|
+| Gap before a gentle restart (days) | 14 |
+| Working sets on the first workout back | one fewer per exercise (at least 1) |
+| Load on the first workout back | last time's |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Bosquet et al. (2013): strength is largely kept for about 3 weeks without training; Lally et al. (2010): a single missed session does not break habit formation; Treise choice: one set fewer and no load increase on the first workout back
+- **Poliquin:** Not covered by the book
+- **Code:** [`markFirstWorkoutBack`](../src/engine/periodization.ts), [`daysSinceLastWorkout`](../src/engine/periodization.ts), [`explainExerciseLoad`](../src/engine/loadPersonalization.ts)
 - **Review:** unreviewed
 
 ### plan-goal-verdict

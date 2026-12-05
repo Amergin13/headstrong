@@ -484,6 +484,12 @@ export interface ExerciseSession {
   reentryFromLabel?: string;
   /** True on first session back on an anchor lift after one or more BRIDGE_WEEK travel weeks. */
   isBridgeReentry?: boolean;
+  /**
+   * Days since the athlete's last workout, on the first workout back after a gap of at least
+   * RETURN_AFTER_GAP_DAYS (periodization.ts `markFirstWorkoutBack`): the weight stays at last time's
+   * and there is one working set fewer. Undefined on every other session.
+   */
+  firstBackAfterDays?: number;
 }
 
 export interface WorkoutSession {

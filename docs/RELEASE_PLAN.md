@@ -94,6 +94,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-11 | Insights live on their objects | Must | Review | UC2, UC5–UC7 |
 | H1-12 | Every colour has one meaning | Must | Review | UC2, UC5–UC7 |
 | H1-13 | Every goal says what is realistic | Must | Review | UC4, UC5, UC7 |
+| H1-14 | A missed workout never costs the athlete | Must | Review | UC1, UC6 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -200,6 +201,19 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [ ] Expert review of the waist-per-kg, fat-share and strength-rate estimates (H1-07).
 
 **Done when:** the checks pass and the reviewer has signed off the three rules.
+
+### H1-14 A missed workout never costs the athlete
+
+**Outcome:** missing a day or a week is handled gracefully. Nothing is dropped, nothing is made up, and the first workout back restarts comfortably. One owner: `RETURN_AFTER_GAP_DAYS` / `markFirstWorkoutBack` in `periodization.ts` (science rule `periodisation-return-after-gap`).
+
+**Evidence now (2026-12-05):** the plan was already a queue (a missed workout waits) and the coach said there was nothing to make up. But after weeks off, the next workout still added weight as if no time had passed, and the Program week gave no sign that a workout slipping into next week was fine.
+
+- [x] The week is judged on sets, not days: when the calendar week has fewer days left than the plan week has workouts, Program says which ones move into next week and that their sets still count toward the week (`planWeekCarryOver`).
+- [x] First workout back after 14+ days: last time's weights (nothing goes up) and one working set fewer per exercise (`markFirstWorkoutBack`, load rule `first_back`); the exercise brief says "First workout back: same weight as last time, with one set fewer."
+- [x] The coach's missed-workout answer says the plan waits and the sets still count, and describes the gentle restart (suite 86 `missed-workout-plan-waits-*`).
+- [x] Goal rings, streaks and the weekly goal are unchanged: progress adds up across weeks and an active day counts.
+
+**Done when:** suite 85/86 checks pass (first workout back, week carry-over line, coach answer).
 
 ### H1-04 All copy follows the guidelines
 

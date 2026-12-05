@@ -9,6 +9,7 @@ import {
   WorkoutSet,
 } from './types';
 import { localDateString } from '../utils/date';
+import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
 import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
@@ -1202,6 +1203,21 @@ export interface PlanWeekOverview {
   doneCount: number;
   total: number;
   workouts: PlanWorkoutOverview[];
+}
+
+/**
+ * When the calendar week has fewer days left than the plan week has workouts left, the line that
+ * says so without blame: the plan waits, so the rest move into next week and their sets still count
+ * toward this plan week (science register `periodisation-return-after-gap`). Undefined otherwise.
+ */
+export function planWeekCarryOver(week: PlanWeekOverview, today: Date = new Date()): string | undefined {
+  const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done');
+  if (week.status !== 'current' || left.length === 0) return undefined;
+  const daysLeft = 7 - ((today.getDay() + 6) % 7);
+  if (left.length <= daysLeft) return undefined;
+  const moving = left.slice(daysLeft).map((w) => formatSentenceCase(w.label));
+  const names = moving.length === 1 ? moving[0] : `${moving.slice(0, -1).join(', ')} and ${moving[moving.length - 1]}`;
+  return `${names} ${moving.length === 1 ? 'moves' : 'move'} into next week. The plan waits for you, and ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`;
 }
 
 /** Lifting workouts and active days in one week of the plan. */

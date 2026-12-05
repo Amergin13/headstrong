@@ -305,6 +305,8 @@ export function buildGoalDrivenLine2(params: {
   isIsometricTimed?: boolean;
   hasOwnHistory: boolean;
   isReentry: boolean;
+  /** First workout back after a gap (markFirstWorkoutBack): same weight, one set fewer. */
+  firstBackAfterDays?: number;
   metric: 'e1rm' | 'reps' | 'added_kg' | 'time';
   isAssisted: boolean;
   repRange: string | null;
@@ -323,6 +325,7 @@ export function buildGoalDrivenLine2(params: {
     isIsometricTimed,
     hasOwnHistory,
     isReentry,
+    firstBackAfterDays,
     metric,
     isAssisted,
     repRange,
@@ -347,6 +350,10 @@ export function buildGoalDrivenLine2(params: {
     if (isReentry) return say(`Low recovery today: match your last gym weight${reps}; go lighter if it feels heavy.`);
     if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}.`);
     return say(`Low recovery today: same weight as last time${reps}; go lighter if it feels heavy.`);
+  }
+
+  if (firstBackAfterDays !== undefined && hasOwnHistory && !isTimed) {
+    return say(`First workout back: ${metric === 'reps' ? 'same reps' : 'same weight'} as last time${reps}, with one set fewer.`);
   }
 
   if (isTimed) {
@@ -677,6 +684,7 @@ export function buildExerciseInsight(
           isIsometricTimed: Boolean(exercise.durationSeconds || isTimedExercise(exercise)),
           hasOwnHistory: history.length > 0,
           isReentry,
+          firstBackAfterDays: exercise.firstBackAfterDays,
           metric: 'time',
           isAssisted: false,
           repRange: null,
@@ -739,6 +747,7 @@ export function buildExerciseInsight(
             isTimed: false,
             hasOwnHistory: false,
             isReentry,
+            firstBackAfterDays: exercise.firstBackAfterDays,
             metric: 'reps',
             isAssisted,
             repRange,
@@ -777,6 +786,7 @@ export function buildExerciseInsight(
           isTimed: false,
           hasOwnHistory: true,
           isReentry,
+          firstBackAfterDays: exercise.firstBackAfterDays,
           metric: 'reps',
           isAssisted,
           repRange,
@@ -838,6 +848,7 @@ export function buildExerciseInsight(
             isTimed: false,
             hasOwnHistory: false,
             isReentry,
+            firstBackAfterDays: exercise.firstBackAfterDays,
             metric: 'added_kg',
             isAssisted,
             repRange,
@@ -878,6 +889,7 @@ export function buildExerciseInsight(
           isTimed: false,
           hasOwnHistory: true,
           isReentry,
+          firstBackAfterDays: exercise.firstBackAfterDays,
           metric: 'added_kg',
           isAssisted,
           repRange,
@@ -945,6 +957,7 @@ export function buildExerciseInsight(
           isTimed: false,
           hasOwnHistory: false,
           isReentry,
+          firstBackAfterDays: exercise.firstBackAfterDays,
           metric: 'e1rm',
           isAssisted,
           repRange,
@@ -999,6 +1012,7 @@ export function buildExerciseInsight(
         isTimed: false,
         hasOwnHistory: true,
         isReentry,
+        firstBackAfterDays: exercise.firstBackAfterDays,
         metric: 'e1rm',
         isAssisted,
         repRange,

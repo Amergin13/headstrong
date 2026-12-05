@@ -23,7 +23,7 @@ import { isWorkingSet, setWeightKg } from '../engine/sets';
 import { maxSwapStartWeightKg } from './swapRecommendations';
 import { loadIncrementFor } from '../engine/progressionRules';
 import { getPlanById } from '../engine/trainingPlans';
-import { isCalibrationWeek } from '../engine/periodization';
+import { isCalibrationWeek, markFirstWorkoutBack } from '../engine/periodization';
 
 export interface SessionPreparationContext {
   history: WorkoutSession[];
@@ -42,7 +42,8 @@ export interface SessionPreparationContext {
  */
 export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPreparationContext): WorkoutSession {
   const unit = ctx.unit || 'kg';
-  const session = markCalibration(input, ctx.history);
+  // A new lifter's first week finds starting weights; a first workout back after a gap restarts gently.
+  const session = markFirstWorkoutBack(markCalibration(input, ctx.history), ctx.history);
   const personalized = personalizeSessionLoads(session, {
     history: ctx.history,
     bodyweightKg: ctx.bodyweightKg,
