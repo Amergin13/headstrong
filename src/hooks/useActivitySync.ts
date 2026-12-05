@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BiometricLog, UserProfile, WorkoutSession } from '../engine/types';
 import {
@@ -39,9 +40,9 @@ import { loadDismissedActivityIds, saveDismissedActivityIds } from '../services/
 import { trackMetric } from '../services/telemetry';
 
 const RESYNC_MS = 10 * 60 * 1000;
-const LOOKBACK_MS = LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
+const LOOKBACK_MS = LOOKBACK_DAYS * DAY_MS;
 // Use the full 29-day Health Connect window for biometrics so infrequent records like height aren't missed.
-const HEALTH_CONNECT_BIOMETRICS_LOOKBACK_MS = 29 * 24 * 60 * 60 * 1000;
+const HEALTH_CONNECT_BIOMETRICS_LOOKBACK_MS = 29 * DAY_MS;
 
 interface ActivitySyncDeps {
   profile: UserProfile;

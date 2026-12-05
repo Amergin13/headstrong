@@ -246,6 +246,7 @@ export async function fetchWhoopDailyBiometrics(
         body: JSON.stringify({
           accessToken: currentAccessToken,
           refreshToken: effectiveRefreshToken,
+          localDate: date,
           workoutWindowStart: workoutWindow?.start,
           workoutWindowEnd: workoutWindow?.end,
         }),

@@ -32,7 +32,7 @@ import {
   generateWarmupSets,
   isFirstCompoundForPillar,
 } from '../engine/warmup';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS, daysBetweenLocalDates } from '../utils/date';
 import { snapLoadKg } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
@@ -587,14 +587,10 @@ export function getHypertrophyQueueRecommendation(
     ? new Date(`${referenceDateStr}T12:00:00Z`)
     : new Date();
 
-  let daysSinceLastWorkoutOverall = 1;
-  if (lastOverall?.date) {
-    const lastDate = new Date(`${lastOverall.date}T12:00:00Z`);
-    const diffDays = Math.round(
-      (refDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24)
-    );
-    daysSinceLastWorkoutOverall = Math.max(1, diffDays);
-  }
+  // Whole local days, the same count periodization.daysSinceLastWorkout uses.
+  const daysSinceLastWorkoutOverall = lastOverall?.date
+    ? Math.max(1, daysBetweenLocalDates(lastOverall.date, referenceDateStr ?? localDateString()))
+    : 1;
 
   const lastSameSplit = completed.find((w) => w.splitDay === activeSplit);
   let hoursSinceLastTargetStimulus = meta.recoveryWindowHours + 12;

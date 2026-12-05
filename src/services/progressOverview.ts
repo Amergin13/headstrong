@@ -23,7 +23,7 @@ import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNum
 import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
 import { LIFT_SHORT_NAME, type MovementLevel } from './movementStandards';
-import { formatShortDate, localDateString } from '../utils/date';
+import { formatShortDate, localDateString, DAY_MS, workoutDay } from '../utils/date';
 import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet, isStrengthSet } from '../engine/sets';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -89,7 +89,7 @@ export function buildPersonalBests(
       for (const s of sets) {
         const kg = weightOf(s);
         const reps = s.actualReps ?? 0;
-        const setDate = w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;
+        const setDate = workoutDay(w);
         if (kg > entry.weightKg || (kg === entry.weightKg && reps > entry.reps)) {
           entry.weightKg = kg;
           entry.reps = reps;
@@ -153,7 +153,7 @@ export function buildTrainingTotals(
   bodyweightKg: number = 0,
   biometrics?: BiometricLog[]
 ): TrainingTotals {
-  const since = days ? now - days * 24 * 60 * 60 * 1000 : -Infinity;
+  const since = days ? now - days * DAY_MS : -Infinity;
   const bwLookup = bodyweightOnDate(biometrics, bodyweightKg);
   const totals: TrainingTotals = { volumeKg: 0, reps: 0, workouts: 0 };
   for (const w of workouts) {

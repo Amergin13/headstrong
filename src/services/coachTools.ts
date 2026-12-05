@@ -72,7 +72,7 @@ import {
 } from '../engine/types';
 import { ensureWarmupSetsOnExercise, isCompoundMovement, isFirstCompoundForPillar } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
-import { localDateOffset, localDateString } from '../utils/date';
+import { localDateOffset, localDateString, DAY_MS } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 import type { CoachTurnSubject } from './coachPersonalization';
 import { liftName } from './athleteGoals';
@@ -2150,7 +2150,7 @@ export async function executeSwitchLocation(
         : 'TODAY_ONLY';
     const expiresAtEpochMs =
       typeof rawArgs.duration_days === 'number' && rawArgs.duration_days > 0
-        ? nowMs + Math.round(rawArgs.duration_days) * 24 * 60 * 60 * 1000
+        ? nowMs + Math.round(rawArgs.duration_days) * DAY_MS
         : undefined;
     const profileType =
       typeof rawArgs.max_dumbbell_kg === 'number'

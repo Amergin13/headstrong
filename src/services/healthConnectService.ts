@@ -1,5 +1,5 @@
 import { BiometricLog, ReadinessState, WearableSyncProgress } from '../engine/types';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS } from '../utils/date';
 import type { RawSourceSession } from './activitySources';
 import {
   computeAgeFromBirthDate,
@@ -461,7 +461,7 @@ export function parseAppleHealthXmlExport(
     }
   }
 
-  const lookbackCutoffMs = referenceDate.getTime() - 29 * 86_400_000;
+  const lookbackCutoffMs = referenceDate.getTime() - 29 * DAY_MS;
   const sessions: RawSourceSession[] = [];
   const workoutRegex = /<Workout\b[^>]*>/gi;
   let wIdx = 0;

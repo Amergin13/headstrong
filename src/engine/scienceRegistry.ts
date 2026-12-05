@@ -6,6 +6,7 @@
  * checked it. `npm run docs:science` renders it to docs/EXERCISE_SCIENCE.md for review; suite 85
  * fails if that file is stale or an owner named here doesn't exist.
  */
+import { DAY_MS } from '../utils/date';
 import {
   DEFAULT_EPLEY_DENOMINATOR,
   EQUIPMENT_MULTIPLIERS,
@@ -453,7 +454,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
     area: 'Swaps and training anywhere',
     rule: 'The starting weight after a swap uses the athlete\'s own history for the new exercise (last 90 days) when it exists. Otherwise it is converted from today\'s lift with a transfer ratio, rounded down to real plates, and capped at 95% of today\'s estimate; machines and cables are calibrated on the first set instead of converted.',
     values: {
-      'Own history window (days)': Math.round(OWN_HISTORY_WINDOW_MS / 86_400_000),
+      'Own history window (days)': Math.round(OWN_HISTORY_WINDOW_MS / DAY_MS),
       'Default transfer ratio': DEFAULT_ANCHOR_TRANSFER_RATIO,
       'Single-arm/leg transfer ratio': UNILATERAL_ANCHOR_TRANSFER_RATIO,
       'Start cap (share of today)': SWAP_MAX_START_LOAD_RATIO,

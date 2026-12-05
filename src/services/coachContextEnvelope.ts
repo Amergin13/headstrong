@@ -32,7 +32,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from '../engine/types';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatWeight } from '../utils/units';
 import { buildAthleteGoals, buildPlanGoalStory } from './athleteGoals';
@@ -482,7 +482,7 @@ export function deriveContraindicationEdges(
       }
     }
     // Pain the athlete reported in an exercise note in the last 3 weeks: a caution on that exercise.
-    const since = localDateString(new Date(Date.now() - 21 * 24 * 60 * 60 * 1000));
+    const since = localDateString(new Date(Date.now() - 21 * DAY_MS));
     for (const n of kg.exerciseNotesHistory ?? []) {
       if (n.date < since || !needsSafetyReply(n.note)) continue;
       const key = `REPORTED_PAIN:${n.exerciseId}`;

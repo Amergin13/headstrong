@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import { ActivitySource, DetectedActivity, classifyActivity } from '../engine/activeDays';
 import { UserProfile } from '../engine/types';
 import { getLatestWearableTokens, publishRefreshedTokens, serializeWhoopCall } from './wearableTokens';
@@ -73,7 +74,7 @@ export async function fetchWhoopActivities(profile: UserProfile, now: Date = new
         mode: 'sessions',
         accessToken,
         refreshToken,
-        since: new Date(now.getTime() - LOOKBACK_DAYS * 86400000).toISOString(),
+        since: new Date(now.getTime() - LOOKBACK_DAYS * DAY_MS).toISOString(),
       },
       { provider: 'whoop', previousAccessToken: accessToken }
     );

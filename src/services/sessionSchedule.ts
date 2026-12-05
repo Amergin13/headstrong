@@ -15,7 +15,7 @@ import {
 import { getPlanById } from '../engine/trainingPlans';
 import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekdayShort, WorkoutSession } from '../engine/types';
-import { localDateOffset, localDateString, parseLocalDate } from '../utils/date';
+import { localDateOffset, localDateString, parseLocalDate, workoutDay } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
 import { isWorkingSet } from '../engine/sets';
 
@@ -247,7 +247,7 @@ export function evaluateHabitAnchor(
   const todayLabel = WEEKDAY_LABELS[today.getDay()] as WeekdayShort;
   const trainedSet = new Set<string>(activeDates);
   for (const w of workouts) {
-    if (w.completed) trainedSet.add(w.completedAt ? localDateString(new Date(w.completedAt)) : w.date);
+    if (w.completed) trainedSet.add(workoutDay(w));
   }
   const trainedToday = trainedSet.has(todayStr);
 

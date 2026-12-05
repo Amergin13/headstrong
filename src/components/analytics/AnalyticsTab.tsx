@@ -45,7 +45,7 @@ import {
   trophyCase,
 } from '../../services/progressOverview';
 import { weightPace } from '../../services/progressSeries';
-import { formatShortDate, parseLocalDate } from '../../utils/date';
+import { formatShortDate, parseLocalDate, DAY_MS } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
@@ -260,7 +260,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       // All time: one bar per week since the first workout.
       weeks: Number.isFinite(timelineMeta.weeks)
         ? timelineMeta.weeks
-        : Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...workouts.map((w) => parseLocalDate(w.date).getTime()))) / (7 * 24 * 60 * 60 * 1000))),
+        : Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...workouts.map((w) => parseLocalDate(w.date).getTime()))) / (7 * DAY_MS))),
       // On a plan, muscle history reads in plan weeks (Program → Phase → Week).
       planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
     });

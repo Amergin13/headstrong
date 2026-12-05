@@ -36,7 +36,7 @@ import { bodyweightOnDate, seedBodyweightKg } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
-import { daysBetweenLocalDates, localDateString, parseLocalDate } from '../utils/date';
+import { daysBetweenLocalDates, localDateString, parseLocalDate, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
@@ -241,7 +241,6 @@ export const CHOSEN_GOAL_ID = 'chosen-goal';
 export const MAX_REP_TARGET = 20;
 const WEEKS_SHOWN = 12;
 const MONTHS_SHOWN = 12;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const clampPct = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -267,12 +266,6 @@ export function repsAt(m: Pick<RepsMeasure, 'atBodyweight' | 'addedToBodyweight'
   return m.atBodyweight ? 'at bodyweight' : m.addedToBodyweight ? `with ${formatWeight(m.weightKg)} added` : `at ${formatWeight(m.weightKg)}`;
 }
 
-/** The Monday of the week a local date falls in. */
-export function weekStart(date: string): string {
-  const d = parseLocalDate(date);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return localDateString(d);
-}
 
 // ---------------------------------------------------------------------------------------------
 // Process: train N times a week
@@ -295,7 +288,7 @@ function sessionsPerWeekGoal(input: AthleteGoalsInput): AthleteGoal {
   // A session is a day trained: a finished workout, or an active day of 20+ minutes.
   const days = new Set<string>();
   for (const w of input.workouts) {
-    if (w.completed) days.add(w.completedAt ? localDateString(new Date(w.completedAt)) : w.date);
+    if (w.completed) days.add(workoutDay(w));
   }
   for (const d of activeDayDates(input.activities ?? [])) days.add(d);
   const byWeek = new Map<string, number>();
@@ -1049,7 +1042,7 @@ export function bestOnExercise(workouts: WorkoutSession[], exerciseId: string): 
   const best: { weightKg: number; weightOn?: string; reps: number; repsOn?: string } = { weightKg: 0, reps: 0 };
   for (const w of workouts) {
     if (!w.completed) continue;
-    const on = w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;
+    const on = workoutDay(w);
     for (const ex of w.exercises) {
       if (ex.exerciseId !== exerciseId && !(exerciseId === 'ex-chinup' && CHINUP_IDS.has(ex.exerciseId))) continue;
       for (const st of ex.sets.filter(isDone)) {

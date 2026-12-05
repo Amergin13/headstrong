@@ -38,7 +38,7 @@ import {
   EQUIPMENT_JUMP_EXPANSION_THRESHOLD,
   hasInvertedStraightSetRir,
 } from './progressionRules';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS } from '../utils/date';
 import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 import { trainingLocationLabel } from './contentStrategy';
@@ -52,7 +52,7 @@ export const UNILATERAL_ANCHOR_TRANSFER_RATIO = 0.45;
 // Constants (Spec REQ-1 .. REQ-5)
 // ============================================================================
 
-export const OWN_HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+export const OWN_HISTORY_WINDOW_MS = 90 * DAY_MS;
 export const COARSE_JUMP_THRESHOLD = EQUIPMENT_JUMP_EXPANSION_THRESHOLD;
 export const MAX_COARSE_EXPANDED_REPS = 20;
 export const DEFAULT_COMPOUND_DECAY_RATE = 0.045;

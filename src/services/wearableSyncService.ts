@@ -28,7 +28,7 @@ import {
   HealthConnectDemographics,
   extractHealthConnectDemographics,
 } from './healthConnectProfile';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS } from '../utils/date';
 import { SEMANTIC_COLOR } from '../styles/semanticTokens';
 
 export interface WearableProviderMeta {
@@ -161,7 +161,7 @@ export async function syncWearableBiometrics(
       if (hc.bridge && (hc.biometricsGranted || hc.heightGranted)) {
         onProg({ stage: 'connecting', percent: 25, message: `Reading ${hubName} biometrics...`, provider: 'health_connect' });
         const { days, profile: hcProfile } = await readHealthConnectBiometricsWithProfile(
-          new Date(Date.now() - 29 * 86400000)
+          new Date(Date.now() - 29 * DAY_MS)
         );
         const demographics = extractHealthConnectDemographics({ profile: hcProfile, days });
         const hasDemographics =

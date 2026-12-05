@@ -5,6 +5,9 @@
  * evening workouts west of UTC. Every user-facing day boundary must use the device's local date.
  */
 
+/** Milliseconds in a day: the one constant for day arithmetic on timestamps. */
+export const DAY_MS = 86_400_000;
+
 /** YYYY-MM-DD in the device's local time zone. */
 export function localDateString(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -29,7 +32,19 @@ export function parseLocalDate(dateStr: string): Date {
 /** Whole calendar days between two local dates (b - a). */
 export function daysBetweenLocalDates(a: string, b: string): number {
   const ms = parseLocalDate(b).getTime() - parseLocalDate(a).getTime();
-  return Math.round(ms / (1000 * 60 * 60 * 24));
+  return Math.round(ms / DAY_MS);
+}
+
+/** The Monday of the week a local date falls in. */
+export function weekStart(date: string): string {
+  const d = parseLocalDate(date);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDateString(d);
+}
+
+/** The local day a workout happened: the day it was finished, else the day it was planned for. */
+export function workoutDay(w: { date: string; completedAt?: string }): string {
+  return w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;
 }
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -475,6 +475,20 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     forbiddenPatterns: ['\\* \\(1 \\+ [^\\n\'`]*/ ?30\\b', '30 \\* \\(\\w+ / \\w+ - 1\\)', '(?:[Rr]eps|[Rr]ir|RIR)\\w*\\)? / 30\\b'],
   },
   {
+    id: 'canon-dates',
+    domain: 'Local Dates, Day Arithmetic & a Workout\'s Day',
+    kind: 'engine',
+    canonicalFiles: ['src/utils/date.ts'],
+    additiveRule: 'Use src/utils/date.ts for every calendar rule: localDateString (never toISOString for a day), daysBetweenLocalDates, weekStart (Monday), workoutDay (the day a workout happened) and DAY_MS. Never write the milliseconds in a day or a Monday offset inline.',
+    ownedSymbols: ['localDateString', 'localDateOffset', 'parseLocalDate', 'daysBetweenLocalDates', 'formatShortDate', 'DAY_MS', 'weekStart', 'workoutDay'],
+    forbiddenPatterns: [
+      '86_?400_?000|864e5|1000 \\* 60 \\* 60 \\* 24|24 \\* 60 \\* 60 \\* 1000|24 \\* 3600 \\* 1000',
+      'getDay\\(\\) \\+ 6\\) % 7',
+      'completedAt \\? localDateString\\(new Date\\(',
+      'toISOString\\(\\)\\.(?:split\\(.T.\\)\\[0\\]|slice\\(0, ?10\\))',
+    ],
+  },
+  {
     id: 'canon-bodyweight',
     domain: 'Bodyweight on a Date & the Starting-Load Seed',
     kind: 'engine',

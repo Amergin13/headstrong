@@ -8,7 +8,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from './types';
-import { localDateString } from '../utils/date';
+import { localDateString, daysBetweenLocalDates, weekStart } from '../utils/date';
 import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
@@ -1213,7 +1213,8 @@ export interface PlanWeekOverview {
 export function planWeekCarryOver(week: PlanWeekOverview, today: Date = new Date()): string | undefined {
   const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done');
   if (week.status !== 'current' || left.length === 0) return undefined;
-  const daysLeft = 7 - ((today.getDay() + 6) % 7);
+  const todayStr = localDateString(today);
+  const daysLeft = 7 - daysBetweenLocalDates(weekStart(todayStr), todayStr);
   if (left.length <= daysLeft) return undefined;
   const moving = left.slice(daysLeft).map((w) => formatSentenceCase(w.label));
   const names = moving.length === 1 ? moving[0] : `${moving.slice(0, -1).join(', ')} and ${moving[moving.length - 1]}`;

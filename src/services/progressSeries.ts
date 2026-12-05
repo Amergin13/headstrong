@@ -11,7 +11,7 @@ import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
 import { calculateWci } from '../engine/wci';
-import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate, DAY_MS, weekStart } from '../utils/date';
 import { isLoggedWorkingSet } from '../engine/sets';
 
 export interface ProgressPoint {
@@ -184,7 +184,7 @@ export function computeTypicalRange(
 ): ChartTypicalRange | undefined {
   if (allPoints.length < 7) return undefined;
   const endMs = parseLocalDate(endDate).getTime();
-  const cutoff28 = endMs - 27 * 24 * 60 * 60 * 1000;
+  const cutoff28 = endMs - 27 * DAY_MS;
   const trailing = allPoints.filter((p) => {
     const t = parseLocalDate(p.date).getTime();
     return t <= endMs && t >= cutoff28;
@@ -277,7 +277,7 @@ function buildDeltaBadge(
 /** How often entries came, which the line doesn't show: "about once a week", "about every 3 days". */
 function cadenceText(points: ProgressPoint[]): string {
   if (points.length < 2) return '';
-  const span = (parseLocalDate(points[points.length - 1].date).getTime() - parseLocalDate(points[0].date).getTime()) / 86_400_000;
+  const span = (parseLocalDate(points[points.length - 1].date).getTime() - parseLocalDate(points[0].date).getTime()) / DAY_MS;
   const gap = span / (points.length - 1);
   if (gap < 1.5) return 'about daily';
   if (gap < 6) return `about every ${Math.round(gap)} days`;
@@ -301,7 +301,7 @@ interface LiftBlock {
 function liftBlocks(chart: ProgressChart, today: string): LiftBlock[] {
   const pts = chart.points;
   if (pts.length < 6) return [];
-  const day = 86_400_000;
+  const day = DAY_MS;
   const t0 = parseLocalDate(pts[0].date).getTime();
   const todayMs = parseLocalDate(today).getTime();
   const indexOf = (date: string) => Math.floor((parseLocalDate(date).getTime() - t0) / day / LIFT_PATTERN_BLOCK_DAYS);
@@ -423,7 +423,7 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
   }
 
   const first = points[0];
-  const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / 86_400_000 : 0;
+  const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / DAY_MS : 0;
   let line1: string;
   if (points.length === 1) {
     line1 = `One session in this period, on ${shortDate(last.date)}.`;
@@ -994,12 +994,6 @@ const PILLARS: { pillar: StrengthPillar; title: string }[] = [
   { pillar: 'Vertical Pull', title: 'Pulling strength' },
 ];
 
-/** Monday of the week containing a date. */
-function weekStart(date: string): string {
-  const d = parseLocalDate(date);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return localDateString(d);
-}
 
 export function buildStrengthCharts(input: {
   workouts: WorkoutSession[];
@@ -1160,7 +1154,7 @@ export function buildExerciseProgressChart(input: {
 
 /** Average daily step count across logged days in the last `days` calendar days (or all logged if within window). */
 export function averageRecentSteps(biometrics: BiometricLog[], days = 7, today: string = localDateString()): number | null {
-  const cutoffMs = parseLocalDate(today).getTime() - (days - 1) * 24 * 60 * 60 * 1000;
+  const cutoffMs = parseLocalDate(today).getTime() - (days - 1) * DAY_MS;
   const recent = biometrics.filter((b) => (b.steps || 0) > 0 && parseLocalDate(b.date).getTime() >= cutoffMs && b.date <= today);
   if (!recent.length) return null;
   const total = recent.reduce((sum, b) => sum + b.steps, 0);

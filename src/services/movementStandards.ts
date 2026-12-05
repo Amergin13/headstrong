@@ -11,7 +11,7 @@ import {
 } from '../engine/strengthStandards';
 import { kilgoreAgeGroup } from '../engine/kilgoreStandards';
 import { calculateBestPillarDetails, isTestedBest } from './storage';
-import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate, DAY_MS } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
@@ -188,7 +188,7 @@ export function buildMovementStandards(input: {
       .sort();
     if (dated.length) {
       const firstDay = dated[0].includes('T') ? localDateString(new Date(dated[0])) : dated[0].slice(0, 10);
-      const weekLaterDate = localDateString(new Date(parseLocalDate(firstDay).getTime() + 7 * 86400000));
+      const weekLaterDate = localDateString(new Date(parseLocalDate(firstDay).getTime() + 7 * DAY_MS));
       const bwThen = bwOnDate(firstDay);
       const early = calculateBestPillarDetails(workouts, bwThen, { before: weekLaterDate, bodyweightOnDate: bwOnDate })[pillar];
       if (early.e1rmKg > 0) {

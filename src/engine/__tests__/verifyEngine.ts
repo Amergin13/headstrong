@@ -45,7 +45,7 @@ import { buildPlanOverview, getNextProgramWorkoutNumber, planWorkoutLabel, withP
 import { computeTrainingStreak } from '../recovery';
 import { getTemplateDefaultWeight } from '../../services/workoutGenerator';
 import { snapLoadKg, formatWeight } from '../../utils/units';
-import { localDateString } from '../../utils/date';
+import { localDateString, weekStart, workoutDay } from '../../utils/date';
 import { calculateBestPillarE1rms } from '../../services/storage';
 import { evaluateSetPersonalBest, planRestAfterSet } from '../../services/setCompletion';
 import { completeWorkout } from '../../services/workoutCompletion';
@@ -6082,9 +6082,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const { runReadAloudQaGate: gate } = await import('../contentStrategy');
         const { calculateSessionTonnage } = await import('../wci');
         const processGoal = kg.goals.find((g) => g.kind === 'process')!;
-        const dayOf = (w: WorkoutSession) => (w.completedAt ? localDateString(new Date(w.completedAt)) : w.date);
-        const thisMonday = goalsMod.weekStart(localDateString(new Date()));
-        const daysThisWeek = new Set(workouts.filter((w) => w.completed && goalsMod.weekStart(dayOf(w)) === thisMonday).map(dayOf)).size;
+        const dayOf = workoutDay;
+        const thisMonday = weekStart(localDateString(new Date()));
+        const daysThisWeek = new Set(workouts.filter((w) => w.completed && weekStart(dayOf(w)) === thisMonday).map(dayOf)).size;
         assert(
           processGoal.title === `${plan.workoutsPerWeek} workouts a week` &&
             processGoal.target === plan.workoutsPerWeek &&
@@ -6141,7 +6141,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // Finishing a workout on a day not yet trained moves the weekly goal by one.
         const tomorrow = Date.now() + 24 * 60 * 60 * 1000;
         const tomorrowDay = localDateString(new Date(tomorrow));
-        const alreadyThatWeek = new Set(workouts.filter((w) => w.completed && goalsMod.weekStart(dayOf(w)) === goalsMod.weekStart(tomorrowDay)).map(dayOf)).size;
+        const alreadyThatWeek = new Set(workouts.filter((w) => w.completed && weekStart(dayOf(w)) === weekStart(tomorrowDay)).map(dayOf)).size;
         const finishTomorrow = finishMod.buildWorkoutFinish({ profile, workouts, finished: { ...logged, date: tomorrowDay, completedAt: new Date(tomorrow).toISOString() }, biometrics, exerciseCatalog: exercises, bodyweightKg: bw, formatWeight: precise1, now: tomorrow })!;
         const moved = finishTomorrow.goalProgress.find((g) => g.kind === 'process')!;
         assert(

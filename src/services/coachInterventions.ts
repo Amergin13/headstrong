@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import { ActivityLog } from '../engine/activeDays';
 import { BlockPhase, BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
 import { calculateDailyReadiness, currentRecoveryLog } from '../engine/readiness';
@@ -612,7 +613,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
   }
 
   // 6. Chronic low weekly muscle sets (only once athlete has >= 3 recent completed sessions)
-  const cutoff14d = Date.now() - 14 * 86400000;
+  const cutoff14d = Date.now() - 14 * DAY_MS;
   const recentCompletedCount = workouts.filter(
     (w) => w.completed && new Date(w.completedAt || w.date).getTime() >= cutoff14d
   ).length;

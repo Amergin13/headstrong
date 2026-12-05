@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import { DetectedActivity } from '../engine/activeDays';
 import { BiometricLog } from '../engine/types';
 import { formatHeight, formatPreciseWeight, HeightUnit, WeightUnit } from '../utils/units';
@@ -106,7 +107,7 @@ export async function importFromHealthConnectBridge(
   lookbackDays = DEFAULT_LOOKBACK_DAYS
 ): Promise<OnboardingHealthImportResult> {
   const status = getHealthConnectStatus();
-  const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
+  const since = new Date(Date.now() - lookbackDays * DAY_MS);
 
   const [bioRes, stepsRes, sessRes] = await Promise.allSettled([
     status.biometricsGranted || status.heightGranted

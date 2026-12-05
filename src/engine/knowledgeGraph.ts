@@ -14,7 +14,7 @@ import {
   WorkoutSession,
   isWhoopConfigured,
 } from './types';
-import { localDateString, parseLocalDate } from '../utils/date';
+import { localDateString, parseLocalDate, DAY_MS, localDateOffset } from '../utils/date';
 import { formatWeight } from '../utils/units';
 import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
 import { ActivityLog } from './activeDays';
@@ -2428,7 +2428,7 @@ export function buildBodyCompositionKnowledgeGraph(
     ffmTrend?.baselineDate && ffmTrend?.latestDate
       ? Math.round(
           (parseLocalDate(ffmTrend.latestDate).getTime() - parseLocalDate(ffmTrend.baselineDate).getTime()) /
-            (24 * 60 * 60 * 1000)
+            DAY_MS
         )
       : 0;
   const biaDirectionalValid = biaSpanDays >= BIA_MIN_SPAN_DAYS;
@@ -2548,9 +2548,7 @@ export function buildAthleteKnowledgeGraph(
 
   // Filter last 7 days for acute load
   const now = new Date();
-  const weekStart = new Date(now);
-  weekStart.setDate(now.getDate() - 7);
-  const weekStartStr = localDateString(weekStart);
+  const weekStartStr = localDateOffset(-7, now);
 
   const recentWorkouts = workouts.filter((w) => w.date >= weekStartStr);
 
@@ -2671,7 +2669,7 @@ export function buildAthleteKnowledgeGraph(
   const sortedWorkouts = [...workouts].filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
   const bwEmaAt = bodyweightOnDate(biometrics, 0);
 
-  const sixWeeksAgo = localDateString(new Date(now.getTime() - 42 * 24 * 60 * 60 * 1000));
+  const sixWeeksAgo = localDateString(new Date(now.getTime() - 42 * DAY_MS));
   const strengthChangePctForMuscle = (muscleKey: string): number => {
     const byExercise = new Map<string, number[]>();
     for (const w of sortedWorkouts) {
@@ -2821,7 +2819,6 @@ export function buildAthleteKnowledgeGraph(
   // Map daily steps telemetry chronologically.
   const todayStr = localDateString();
   const todayMs = parseLocalDate(todayStr).getTime();
-  const DAY_MS = 24 * 60 * 60 * 1000;
   const stepByDate = new Map<string, number>();
   for (const b of sortedBiometrics) {
     if ((b.steps || 0) > 0 && b.date) {

@@ -3,6 +3,7 @@
  * of their program, strength and muscle growth over time. Built only from logged sets and the
  * athlete's knowledge graph; anything not measured is left out rather than estimated.
  */
+import { DAY_MS } from '../utils/date';
 import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import { calculateSessionTonnage } from '../engine/wci';
 import { bodyweightOnDate } from '../engine/ema';
@@ -241,7 +242,7 @@ export function buildSessionProgressReport(input: {
 
   const workoutNumber = getProgramWorkoutNumber(session);
   const planShape = getSessionPlanShape(session);
-  const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+  const sevenDaysAgo = now - 7 * DAY_MS;
   const program: SessionProgressReport['program'] = workoutNumber && planShape
     ? {
         kind: 'plan',

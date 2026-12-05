@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import {
   EnvironmentOverlay,
   EnvironmentProfileType,
@@ -43,11 +44,11 @@ export function parseEnvironmentConstraintText(
   if (daysMatch) {
     const days = Math.max(1, Math.min(30, parseInt(daysMatch[1], 10)));
     scope = 'CUSTOM_UNTIL_DATE';
-    expiresAtEpochMs = nowMs + days * 24 * 60 * 60 * 1000;
+    expiresAtEpochMs = nowMs + days * DAY_MS;
   } else if (weeksMatch) {
     const weeks = Math.max(1, Math.min(6, parseInt(weeksMatch[1], 10)));
     scope = weeks === 1 ? 'WEEK_OVERRIDE' : 'CUSTOM_UNTIL_DATE';
-    expiresAtEpochMs = nowMs + weeks * 7 * 24 * 60 * 60 * 1000;
+    expiresAtEpochMs = nowMs + weeks * 7 * DAY_MS;
   } else if (untilWeekdayMatch) {
     const targetDay = WEEKDAY_NAMES.indexOf(untilWeekdayMatch[1]);
     const d = new Date(nowMs);
@@ -247,7 +248,7 @@ export async function parseEnvironmentConstraintLocally(
         maxDumbbellKg: maxDb,
         maxSessionMinutes: maxMin,
         scope: days ? 'CUSTOM_UNTIL_DATE' : deterministic.scope,
-        expiresAtEpochMs: days ? nowMs + days * 24 * 60 * 60 * 1000 : deterministic.expiresAtEpochMs,
+        expiresAtEpochMs: days ? nowMs + days * DAY_MS : deterministic.expiresAtEpochMs,
       };
     } finally {
       session.destroy?.();

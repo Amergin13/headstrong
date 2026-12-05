@@ -2,6 +2,7 @@
  * How many of the athlete's repeated lifts have a higher estimated max now than when first logged.
  * One function for the Program message, the goals and the Progress page, so they agree.
  */
+import { weekStart, localDateString } from '../utils/date';
 import { bestSessionE1rmKg } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
@@ -51,12 +52,7 @@ const MAX_INDEX_REPS = 15;
  */
 export function strengthIndexSeries(sessions: WorkoutSession[], bodyweightKg: number, biometrics?: BiometricLog[]): { date: string; value: number }[] {
   const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
-  const mondayOf = (ms: number) => {
-    const d = new Date(ms);
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  const mondayOf = (ms: number) => weekStart(localDateString(new Date(ms)));
   // Best estimated max per lift per week.
   const weeks = new Map<string, Map<string, number>>();
   for (const w of sessions) {

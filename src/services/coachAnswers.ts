@@ -32,7 +32,7 @@ import {
   isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
-import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
 import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
@@ -352,7 +352,7 @@ export function answerLiftTrend(
     reasons.push(`You're losing about ${fmt(Math.abs(Math.round(pace.perWeekKg * 10) / 10))} a week, and strength usually holds or dips a little while you lose weight.`);
   }
   const todayStr = data.today ?? localDateString();
-  const daysAgo = (date: string) => Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(date).getTime()) / 86_400_000);
+  const daysAgo = (date: string) => Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(date).getTime()) / DAY_MS);
   const recent = pts.filter((pt) => daysAgo(pt.date) <= 28).length;
   const before = pts.filter((pt) => daysAgo(pt.date) > 28 && daysAgo(pt.date) <= 56).length;
   if (before >= 2 && recent < before) {
@@ -948,7 +948,6 @@ export function buildWhoopCoachingSummary(
   return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting heart rate and sleep to decide whether to push or hold back today.`;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const friendly = (m: string) => (MUSCLE_FRIENDLY_NAMES[m as keyof typeof MUSCLE_FRIENDLY_NAMES] ?? m).toLowerCase();
 const daysAgoText = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
@@ -1033,7 +1032,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   ) {
     const p = planPosition(profile, workouts, activities);
     const last = done[done.length - 1];
-    const gap = last ? Math.floor((now - new Date(last.completedAt || last.date).getTime()) / DAY_MS) : 0;
+    const gap = last ? daysBetweenLocalDates(workoutDay(last), localDateString(new Date(now))) : 0;
     const next = p.nextLabel ? `Your next session is still ${p.nextLabel} (${p.nextNumber} of ${p.total})` : `Your next session is ${activeWorkout.name}`;
     if (/\bskip\b/.test(msg) && !/\b(skipped|missed)\b/.test(msg)) {
       return `You can leave a workout for another day and it waits for you, but the plan doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
@@ -1199,7 +1198,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (!/\bwhy\b/.test(msg) && /\bwhat did i do\b|\b(my|the) (last|previous) (workout|session)\b|\blast workout\b|\byesterday'?s (workout|session)\b/.test(msg)) {
     const last = done[done.length - 1];
     if (!last) return "You haven't finished a workout yet. Your first one is ready on the Workout tab.";
-    const days = Math.floor((now - new Date(last.completedAt || last.date).getTime()) / DAY_MS);
+    const days = daysBetweenLocalDates(workoutDay(last), localDateString(new Date(now)));
     const lines = last.exercises
       .map((ex) => {
         const sets = ex.sets.filter((s) => s.completed && isWorking(s));

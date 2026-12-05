@@ -1,5 +1,5 @@
 import { ExerciseDefinition, MuscleGroup, ReadinessState, WorkoutSession, WorkoutSet } from './types';
-import { daysBetweenLocalDates, localDateString } from '../utils/date';
+import { daysBetweenLocalDates, localDateString, DAY_MS } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet } from './sets';
 import { LOW_RECOVERY_LOAD_FRACTION, lowRecoveryWeightKg } from './progressionRules';
 import { isAssistedExercise } from './e1rm';
@@ -420,7 +420,7 @@ export function computeTrainingStreak(
 ): number {
   const days = [...new Set([...workouts.filter((w) => w.completed).map((w) => w.date), ...activeDates])].sort().reverse();
   if (!days.length) return 0;
-  const dayMs = 24 * 60 * 60 * 1000;
+  const dayMs = DAY_MS;
   const toTime = (d: string) => {
     const [y, m, dd] = d.split('-').map(Number);
     return new Date(y, m - 1, dd).getTime();

@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import {
@@ -1092,7 +1093,7 @@ export function buildProgressSummary(workouts: WorkoutSession[], unit: 'kg' | 'l
   if (completed.length === 0) {
     return "You haven't finished a workout yet. Once you do, I'll track every lift and show you how it's moving.";
   }
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const weekAgo = Date.now() - 7 * DAY_MS;
   const lastWeek = completed.filter((w) => new Date(w.completedAt || w.date).getTime() >= weekAgo).length;
 
   // Best working set per exercise per session, in time order.
