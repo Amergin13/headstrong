@@ -34,7 +34,8 @@ through `HealthKitBridge.swift`. The web app is the same one Android and the bro
    WHOOP connect that returns to the app.
 4. App Store Connect: app record, privacy answers (Fitness, Health, Product interaction; not linked,
    no tracking; see `PrivacyInfo.xcprivacy`), age rating, support URL, privacy policy URL
-   (`https://treise.vercel.app/privacy`), iPhone 6.9" and 6.5" screenshots.
+   (`https://treise.vercel.app/privacy`), iPhone 6.9" and 6.5" screenshots (`npm run store:screens`).
+   The text, privacy answers and review notes to paste are in `APP_STORE.md`.
 5. Review notes: say the app reads Apple Health natively (workouts, steps, sleep, HRV, resting heart
    rate, weight, body fat) to set each day's training, works without an account, and asks before using
    Google's Gemini. Apple rejects apps that only wrap a website (4.2), so the Health sync is the point
