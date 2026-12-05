@@ -11584,6 +11584,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       `Per-goal carousel summaries map 1:1 (${cards56.length} slides), stay focused on their own goal, and pass checkGoalsSummary (${cards56.map((c) => `${c.fallback} [${checkGoalsSummary(c.fallback, c).problem ?? 'ok'}]`).join(' | ')})`
     );
 
+    // Card hierarchy: the eyebrow is the goal's type, the title is the goal's name.
+    assert(
+      weeklyCard56.categoryLabel === 'Process goal' &&
+        bodyCard56.categoryLabel === 'Main goal' &&
+        strengthCard56.categoryLabel === 'Strength goal' &&
+        stepsCard56.categoryLabel === 'Personal goal' &&
+        rings56.find((r) => r.id === CHOSEN_GOAL_ID)?.title === 'Build Muscle',
+      `Goal cards: eyebrow = goal type, title = goal name (${cards56.map((c) => c.categoryLabel).join(', ')})`
+    );
+
     // 2. Unit conversion parity (lb)
     const fmtLb56 = (kg: number) => `${Math.round(kg * 2.20462 * 10) / 10} lb`;
     const profLb56: UserProfile = { ...prof56, weightUnit: 'lb' };

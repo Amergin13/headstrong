@@ -13,7 +13,6 @@ import { calculateSessionTonnage } from '../engine/wci';
 import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, activeGoals, repsAt } from './athleteGoals';
 import { promptOnDeviceModel } from './onDeviceModel';
-import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
@@ -312,9 +311,20 @@ export interface GoalsSummary {
   systemPrompt?: string;
 }
 
+/**
+ * A goal card's hierarchy: the eyebrow is the goal's type, the title is the goal's name
+ * ("Process goal" / "4 workouts a week", "Main goal" / "Build Muscle").
+ */
+export const GOAL_TYPE_LABEL = {
+  process: 'Process goal',
+  main: 'Main goal',
+  strength: 'Strength goal',
+  personal: 'Personal goal',
+} as const;
+
 export interface SingleGoalSummary extends GoalsSummary {
   goalId: string;
-  /** Short category eyebrow for the carousel card ('Process habit', 'Strength standard', the goal's own name, 'Personal goal'). */
+  /** The card's eyebrow: the goal's type (GOAL_TYPE_LABEL). The goal's name is the card's title. */
   categoryLabel: string;
   /** Concise 1-line visual context shown beneath the hero ring caption (never a percentage). */
   visContext?: string;
@@ -349,7 +359,7 @@ export function buildSingleGoalSummary(
     const facts = ['Strength levels compare your lifts with your bodyweight; no bodyweight has been logged yet.'];
     return {
       goalId: ring.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: 'Kilgore & Poliquin levels',
       facts,
       fallback: 'Strength levels depend on your bodyweight. Log one weigh-in to see your targets.',
@@ -388,7 +398,7 @@ export function buildSingleGoalSummary(
     }
     return {
       goalId: goal.id,
-      categoryLabel: 'Process habit',
+      categoryLabel: GOAL_TYPE_LABEL.process,
       loopLabels: ['Outer: this week', 'Mid: 4 wks', 'Inner: 12 mos'],
       facts,
       fallback,
@@ -409,7 +419,7 @@ export function buildSingleGoalSummary(
     ];
     return {
       goalId: goal.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
       fallback: `Hit ${m.targetReps} reps ${at} on ${m.exerciseName} to reach ${m.level} (${repDiff} away from your ${m.currentReps}-rep best). Currently ${m.currentLevel} at a ${formatWeight(m.e1rmKg)} estimated max.`,
@@ -428,7 +438,7 @@ export function buildSingleGoalSummary(
     ];
     return {
       goalId: goal.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
       fallback: `Build ${formatWeight(gap)} on your ${m.exerciseName} estimated max to reach ${m.level} (${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}). Currently ${m.currentLevel} at your bodyweight.`,
@@ -455,7 +465,7 @@ export function buildSingleGoalSummary(
       }
       return {
         goalId: goal.id,
-        categoryLabel: 'Personal goal',
+        categoryLabel: GOAL_TYPE_LABEL.personal,
         visContext: 'Updated daily from watch or Health Connect',
         facts,
         fallback,
@@ -484,7 +494,7 @@ export function buildSingleGoalSummary(
     }
     return {
       goalId: goal.id,
-      categoryLabel: 'Personal goal',
+      categoryLabel: GOAL_TYPE_LABEL.personal,
       visContext: byWeight ? 'Heaviest logged working set' : 'Most reps in a single set',
       facts,
       fallback,
@@ -528,8 +538,7 @@ export function buildSingleGoalSummary(
 
   return {
     goalId: goal.id,
-    // The goal by its own name (Build Muscle, Lose Fat, Stay Lean), never "Main goal".
-    categoryLabel: GOAL_DISPLAY_NAME[m.phase],
+    categoryLabel: GOAL_TYPE_LABEL.main,
     signStatuses,
     facts,
     fallback,

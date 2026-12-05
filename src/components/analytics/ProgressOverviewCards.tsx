@@ -12,7 +12,7 @@ import {
   generateGoalsSummary,
   getCachedGoalsSummary,
 } from '../../services/progressOverview';
-import { AthleteGoal, CHOSEN_GOAL_ID } from '../../services/athleteGoals';
+import { AthleteGoal } from '../../services/athleteGoals';
 import { ProgressPoint } from '../../services/progressSeries';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton, HeaderActionButton } from '../common/Header';
@@ -156,9 +156,9 @@ const GoalSlideCard: React.FC<{
             <span className="wk-label block" style={{ color: 'var(--wk-muted)' }}>
               {cardSummary.categoryLabel}
             </span>
-            {/* The eyebrow names the chosen goal (Build Muscle, Lose Fat, Stay Lean), so its title asks what the Program page asks. */}
+            {/* Eyebrow = the goal's type (GOAL_TYPE_LABEL); title = the goal's name. */}
             <h3 className="wk-title mt-1">
-              {ring.id === CHOSEN_GOAL_ID ? 'Is it working?' : ring.title}
+              {ring.title}
             </h3>
           </div>
           <CardDrillInButton
