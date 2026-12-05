@@ -33,11 +33,27 @@ const TRACK = 'var(--color-border-track)';
 
 const shortLiftName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/^(Barbell|Dumbbell|DB|Cable|Machine)\s+/i, '').trim();
 
-const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: number; colour: string; delay?: number }> = ({ segments, radius, width, colour, delay = 0 }) => {
+/**
+ * Ring geometry, in the 100-unit viewBox (192 px card ring: 1 unit ≈ 1.9 px). Every ring and goal uses
+ * the same stroke, the same space between rings and the same visible gap between segments, so weight
+ * and rhythm encode nothing; only filled segments stand out.
+ */
+const RING_STROKE = 5;
+/** Space between two rings, edge to edge. */
+const RING_SPACING = 3;
+/** Visible gap between two segments along a ring, cap to cap. */
+const SEGMENT_GAP = 2.5;
+const OUTER_RADIUS = 50 - RING_STROKE / 2 - 1;
+/** Radius of the nth ring from the outside (0 = outermost). */
+const ringRadius = (n: number) => OUTER_RADIUS - n * (RING_STROKE + RING_SPACING);
+
+const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; colour: string; delay?: number }> = ({ segments, radius, colour, delay = 0 }) => {
   const length = 2 * Math.PI * radius;
   const count = segments.length;
-  const gapDeg = count === 1 ? 0 : Math.min(360 / count / 2, (width / radius) * 57.3 + (count > 12 ? 3 : 8));
-  const sweep = ((360 / count - gapDeg) / 360) * length;
+  const per = length / count;
+  // Round caps add half the stroke at each end, so the dash is shortened by a stroke plus the gap.
+  const sweep = count === 1 ? length : Math.max(0.01, per - RING_STROKE - SEGMENT_GAP);
+  const offset = count === 1 ? 0 : (RING_STROKE + SEGMENT_GAP) / 2;
   return (
     <>
       {segments.map((state, i) => (
@@ -48,10 +64,10 @@ const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: nu
           r={radius}
           fill="none"
           stroke={state === 'on' ? colour : TRACK}
-          strokeWidth={state === 'unknown' ? Math.max(width * 0.32, 1.05) : width}
-          strokeLinecap="round"
+          strokeWidth={state === 'unknown' ? RING_STROKE * 0.32 : RING_STROKE}
+          strokeLinecap={count === 1 ? 'butt' : 'round'}
           strokeDasharray={`${sweep} ${length - sweep}`}
-          strokeDashoffset={-((i * 360) / count + gapDeg / 2) * (length / 360)}
+          strokeDashoffset={-(i * per + offset)}
           className={state === 'on' ? 'wk-ring-pop' : undefined}
           style={state === 'on' ? { animationDelay: `${delay + i * (count > 8 ? 45 : 110)}ms` } : undefined}
         />
@@ -62,23 +78,14 @@ const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: nu
 
 const Ring: React.FC<{ ring: GoalRing; colour: string; size?: number }> = ({ ring, colour, size = 192 }) => {
   // The weekly goal reads inside out: this week's days, then 4 weeks, then 12 months, and fills in that order.
-  const threeRing = Boolean(ring.months?.length);
+  const layers = [ring.months, ring.weeks, ring.segments].filter((l): l is RingSegment[] => Boolean(l?.length));
   const compactValue = ring.value.length > 5;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
-        {threeRing ? (
-          <>
-            <SegmentRing segments={ring.months!} radius={44} width={6} colour={colour} delay={520} />
-            {ring.weeks && <SegmentRing segments={ring.weeks} radius={35.5} width={3.8} colour={colour} delay={360} />}
-            <SegmentRing segments={ring.segments} radius={28} width={2.8} colour={colour} delay={160} />
-          </>
-        ) : (
-          <>
-            <SegmentRing segments={ring.segments} radius={43} width={7} colour={colour} delay={160} />
-            {ring.weeks && <SegmentRing segments={ring.weeks} radius={33.5} width={4} colour={colour} delay={360} />}
-          </>
-        )}
+        {layers.map((segments, n) => (
+          <SegmentRing key={n} segments={segments} radius={ringRadius(n)} colour={colour} delay={160 + (layers.length - 1 - n) * 180} />
+        ))}
       </svg>
       <span
         className={`absolute inset-0 flex items-center justify-center px-6 text-center ${compactValue ? 'wk-number' : 'wk-display'}`}
