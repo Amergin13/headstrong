@@ -12,7 +12,7 @@ import {
   generateGoalsSummary,
   getCachedGoalsSummary,
 } from '../../services/progressOverview';
-import { AthleteGoal } from '../../services/athleteGoals';
+import { AthleteGoal, CHOSEN_GOAL_ID } from '../../services/athleteGoals';
 import { ProgressPoint } from '../../services/progressSeries';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton, HeaderActionButton } from '../common/Header';
@@ -21,7 +21,88 @@ import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
 import { isOnDeviceModelReady } from '../../services/onDeviceModel';
 
+/**
+ * Ring colour rule: a segment that is done is progress, so it is mint whether or not the goal is met yet
+ * (the same mint as a done set or a done workout); a segment still to come is the track.
+ */
+function goalRingColour(_ring: GoalRing): string {
+  return 'var(--color-status-positive)';
+}
+
+const TRACK = 'var(--color-border-track)';
+
 const shortLiftName = (name: string) => name.replace(/\s*\([^)]*\)/g, '').replace(/^(Barbell|Dumbbell|DB|Cable|Machine)\s+/i, '').trim();
+
+const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: number; colour: string; delay?: number }> = ({ segments, radius, width, colour, delay = 0 }) => {
+  const length = 2 * Math.PI * radius;
+  const count = segments.length;
+  const gapDeg = count === 1 ? 0 : Math.min(360 / count / 2, (width / radius) * 57.3 + (count > 12 ? 3 : 8));
+  const sweep = ((360 / count - gapDeg) / 360) * length;
+  return (
+    <>
+      {segments.map((state, i) => (
+        <circle
+          key={i}
+          cx={50}
+          cy={50}
+          r={radius}
+          fill="none"
+          stroke={state === 'on' ? colour : TRACK}
+          strokeWidth={state === 'unknown' ? Math.max(width * 0.32, 1.05) : width}
+          strokeLinecap="round"
+          strokeDasharray={`${sweep} ${length - sweep}`}
+          strokeDashoffset={-((i * 360) / count + gapDeg / 2) * (length / 360)}
+          className={state === 'on' ? 'wk-ring-pop' : undefined}
+          style={state === 'on' ? { animationDelay: `${delay + i * (count > 8 ? 45 : 110)}ms` } : undefined}
+        />
+      ))}
+    </>
+  );
+};
+
+const Ring: React.FC<{ ring: GoalRing; colour: string; size?: number }> = ({ ring, colour, size = 192 }) => {
+  const threeRing = Boolean(ring.innermost?.length);
+  const compactValue = ring.value.length > 5;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+        <SegmentRing
+          segments={ring.segments}
+          radius={threeRing ? 44 : 43}
+          width={threeRing ? 6 : 7}
+          colour={colour}
+          delay={160}
+        />
+        {ring.inner && (
+          <SegmentRing
+            segments={ring.inner}
+            radius={threeRing ? 35.5 : 33.5}
+            width={threeRing ? 3.8 : 4}
+            colour={colour}
+            delay={360}
+          />
+        )}
+        {ring.innermost && (
+          <SegmentRing
+            segments={ring.innermost}
+            radius={28}
+            width={2.8}
+            colour={colour}
+            delay={520}
+          />
+        )}
+      </svg>
+      <span
+        className={`absolute inset-0 flex items-center justify-center px-6 text-center ${compactValue ? 'wk-number' : 'wk-display'}`}
+        style={{
+          color: ring.empty ? 'var(--wk-muted)' : 'var(--color-text-primary)',
+        }}
+      >
+        {ring.value}
+      </span>
+    </div>
+  );
+};
 
 /** A governed summary's text: the checked model version when ready, otherwise its fact-based fallback. */
 export function useGoalSummaryText(summary: GoalsSummary, active: boolean): string {
@@ -51,202 +132,109 @@ export function useGoalSummaryText(summary: GoalsSummary, active: boolean): stri
   return written ?? summary.fallback;
 }
 
-/** The first sentence of a summary: each goal card carries one line of text; the drill-in says the rest. */
-const firstSentence = (text: string) => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
-
-/**
- * Colour roles (COLOUR_ROLES): mint is progress only (a done segment, a sign showing); slate is neutral
- * (the track, a sign not showing yet, as on the Program page, and the key that names a ring).
- */
-const TRACK = 'var(--color-border-track)';
-const DONE = 'var(--color-status-positive)';
-const NEUTRAL = 'var(--color-status-neutral)';
-
-/** Ring geometry (viewBox 0–100): a single ring, or the weekly goal's three (week, 4 weeks, 12 months). */
-const RING_ONE = { r: 43, w: 7 };
-const RING_THREE = [
-  { r: 44, w: 6 },
-  { r: 35.5, w: 3.8 },
-  { r: 28, w: 2.8 },
-];
-const RING_SIZE = 136;
-
-/** One ring of segments: a segment done is mint, one still to come is the track, one not measured is a hairline. */
-const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: number; delay?: number }> = ({ segments, radius, width, delay = 0 }) => {
-  const length = 2 * Math.PI * radius;
-  const count = segments.length;
-  const gapDeg = count === 1 ? 0 : Math.min(360 / count / 2, (width / radius) * 57.3 + (count > 12 ? 3 : 8));
-  const sweep = ((360 / count - gapDeg) / 360) * length;
-  return (
-    <>
-      {segments.map((state, i) => (
-        <circle
-          key={i}
-          cx={50}
-          cy={50}
-          r={radius}
-          fill="none"
-          stroke={state === 'on' ? DONE : TRACK}
-          strokeWidth={state === 'unknown' ? Math.max(width * 0.32, 1.05) : width}
-          strokeLinecap="round"
-          strokeDasharray={`${sweep} ${length - sweep}`}
-          strokeDashoffset={-((i * 360) / count + gapDeg / 2) * (length / 360)}
-          className={state === 'on' ? 'wk-ring-pop' : undefined}
-          style={state === 'on' ? { animationDelay: `${delay + i * (count > 8 ? 45 : 110)}ms` } : undefined}
-        />
-      ))}
-    </>
-  );
-};
-
-/**
- * The goal's rings. Progress adds up: a full week fills a segment of the 4-week ring and good months
- * fill the year, so a new week starting empty doesn't wipe out what was built.
- */
-const GoalRings: React.FC<{ ring: GoalRing }> = ({ ring }) => {
-  const three = Boolean(ring.innermost?.length);
-  const layers = three ? [ring.segments, ring.inner ?? [], ring.innermost ?? []] : [ring.segments];
-  const geometry = three ? RING_THREE : [RING_ONE];
-  return (
-    <div className="relative shrink-0" style={{ width: RING_SIZE, height: RING_SIZE }}>
-      <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
-        {layers.map((segments, i) => (
-          <SegmentRing key={i} segments={segments} radius={geometry[i].r} width={geometry[i].w} delay={160 + i * 200} />
-        ))}
-      </svg>
-      {/* Three rings read from the key beside them; a single ring carries its count in the centre. */}
-      {!three && (
-      <span className="absolute inset-0 flex flex-col items-center justify-center text-center" aria-hidden="true">
-        <span className="wk-number tabular-nums" style={{ color: ring.empty ? 'var(--wk-muted)' : 'var(--color-text-primary)' }}>
-          {ring.value}
-        </span>
-        <span className="wk-caption" style={{ maxWidth: 84 }}>
-          {ring.caption}
-        </span>
-      </span>
-      )}
-    </div>
-  );
-};
-
-/** A key row: what one ring (or one fact) shows, labelled directly beside the ring. */
-interface KeyRow {
-  label: string;
-  value: string;
-  /** The ring this row reads (its stroke weight drawn as a short bar), or a sign's state. */
-  marker?: { ring: number } | { sign: boolean | null };
-}
-
-const KeyMarker: React.FC<{ marker: NonNullable<KeyRow['marker']> }> = ({ marker }) => {
-  if ('ring' in marker) {
-    const px = Math.max(2, (RING_THREE[marker.ring].w / 100) * RING_SIZE);
-    // A key names a ring, it is not progress, so it is neutral slate.
-    return <span className="shrink-0 rounded-full mt-2" style={{ width: 14, height: px, background: NEUTRAL }} aria-hidden="true" />;
-  }
-  const met = marker.sign;
-  return (
-    <span
-      className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0"
-      style={{
-        background: met === true ? DONE : met === false ? 'var(--color-bg-surface-control)' : 'transparent',
-        border: met === null ? '1px solid var(--color-border-strong)' : '1px solid transparent',
-      }}
-      aria-hidden="true"
-    >
-      {met === true ? (
-        <Check className="w-3 h-3" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />
-      ) : met === false ? (
-        <Minus className="w-3 h-3" style={{ color: 'var(--color-text-secondary)' }} strokeWidth={3} />
-      ) : null}
-    </span>
-  );
-};
-
-const plural = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
-
-/** The rows beside the ring: each ring of the weekly goal, the main goal's signs, or a level's facts. */
-function keyRows(ring: GoalRing, goal: AthleteGoal | undefined, units: ReturnType<typeof useUnits>): KeyRow[] {
-  const m = goal?.measure;
-  if (!goal || !m) return [{ label: 'To start', value: ring.detail }];
-  if (m.type === 'frequency') {
-    const weeksOn = (ring.inner ?? []).filter((s) => s === 'on').length;
-    const monthsOn = (ring.innermost ?? []).filter((s) => s === 'on').length;
-    return [
-      { label: 'This week', value: `${m.thisWeek} of ${m.perWeek} done`, marker: { ring: 0 } },
-      { label: 'Last 4 weeks', value: `${plural(weeksOn, 'week')} at ${m.perWeek}`, marker: { ring: 1 } },
-      { label: 'Last 12 months', value: `${plural(monthsOn, 'month')} on target`, marker: { ring: 2 } },
-    ];
-  }
-  if (m.type === 'body') {
-    return m.signs.map((sign) => ({ label: sign.label, value: sign.met === null ? 'Not measured' : sign.short, marker: { sign: sign.met } }));
-  }
-  if (m.type === 'reps') {
-    return [
-      { label: 'Level now', value: m.currentLevel },
-      { label: 'Estimated max', value: units.formatPrecise(m.e1rmKg) },
-    ];
-  }
-  if (m.type === 'load') {
-    return [
-      { label: 'Level now', value: m.currentLevel },
-      { label: 'Estimated max', value: `${units.formatPrecise(m.e1rmKg)} of ${units.formatPrecise(m.targetE1rmKg)}` },
-    ];
-  }
-  const byWeight = m.metric === 'weight';
-  const show = (n: number) => (byWeight ? units.format(n) : m.metric === 'steps' ? `${n.toLocaleString()} steps` : plural(n, 'rep'));
-  return [
-    { label: m.metric === 'steps' ? 'Today' : 'Best', value: m.best > 0 ? show(m.best) : 'Not logged yet' },
-    { label: 'Target', value: show(m.target) },
-  ];
-}
-
 const GoalSlideCard: React.FC<{
   ring: GoalRing;
-  goal?: AthleteGoal;
   cardSummary: SingleGoalSummary;
   active: boolean;
   index: number;
   total: number;
   onOpenGoal: (id: string) => void;
-}> = ({ ring, goal, cardSummary, active, index, total, onOpenGoal }) => {
-  const units = useUnits();
-  const summaryText = firstSentence(useGoalSummaryText(cardSummary, active));
-  const rows = keyRows(ring, goal, units);
+}> = ({ ring, cardSummary, active, index, total, onOpenGoal }) => {
+  const summaryText = useGoalSummaryText(cardSummary, active);
+  const colour = goalRingColour(ring);
+  const achieved = colour === 'var(--color-status-positive)';
   return (
     <article
       role="group"
       aria-roledescription="slide"
       aria-label={`Goal ${index + 1} of ${total}: ${ring.title}`}
-      className="wk-card shrink-0 w-full snap-center flex flex-col gap-4 text-left"
+      className="wk-card shrink-0 w-full snap-center flex flex-col justify-between"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="wk-label block" style={{ color: 'var(--wk-muted)' }}>
-            {cardSummary.categoryLabel}
-          </span>
-          {/* The page title already names the main goal, so its card asks what the Program page asks. */}
-          <h3 className="wk-title mt-1">{goal?.measure.type === 'body' ? 'Is it working?' : ring.title}</h3>
+      <div className="w-full flex flex-col items-center">
+        <div className="flex items-start justify-between gap-3 w-full">
+          <div className="min-w-0">
+            <span className="wk-label block" style={{ color: 'var(--wk-muted)' }}>
+              {cardSummary.categoryLabel}
+            </span>
+            {/* The eyebrow names the chosen goal (Build Muscle, Lose Fat, Stay Lean), so its title asks what the Program page asks. */}
+            <h3 className="wk-title mt-1">
+              {ring.id === CHOSEN_GOAL_ID ? 'Is it working?' : ring.title}
+            </h3>
+          </div>
+          <CardDrillInButton
+            onClick={() => onOpenGoal(ring.id)}
+            label={`${ring.title}: ${ring.empty ? ring.detail : `${ring.value.replace('/', ' of ')} ${ring.caption}`}. Open this goal`}
+          />
         </div>
-        <CardDrillInButton onClick={() => onOpenGoal(ring.id)} label={`${ring.title}. Open this goal`} />
-      </div>
-      <div className="flex items-center gap-5">
-        <GoalRings ring={ring} />
-        <dl className="flex-1 min-w-0 flex flex-col gap-3">
-          {rows.map((row) => (
-            <div key={row.label} className="flex items-start gap-2 min-w-0">
-              {row.marker && <KeyMarker marker={row.marker} />}
-              <div className="min-w-0">
-                <dt className="wk-caption">{row.label}</dt>
-                <dd className="wk-subhead" style={{ color: row.value === 'Not measured' ? 'var(--color-text-muted)' : undefined }}>
-                  {row.value}
-                </dd>
-              </div>
+
+        <div className="pt-4 pb-2 flex flex-col items-center w-full">
+          <Ring ring={ring} colour={colour} size={192} />
+          <span className="wk-meta-title text-center mt-3" aria-hidden="true">
+            {ring.caption}
+          </span>
+
+          {cardSummary.loopLabels && cardSummary.loopLabels.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-2 wk-caption" aria-hidden="true">
+              {cardSummary.loopLabels.map((label) => (
+                <span key={label}>{label}</span>
+              ))}
             </div>
-          ))}
-        </dl>
+          )}
+
+          {cardSummary.signStatuses && cardSummary.signStatuses.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-2 wk-caption" aria-hidden="true">
+              {cardSummary.signStatuses.map((sign) => (
+                <span key={sign.label} className="inline-flex items-center gap-1">
+                  <span
+                    className="w-4 h-4 rounded-full inline-flex items-center justify-center"
+                    style={{
+                      background:
+                        sign.state === 'on'
+                          ? achieved
+                            ? 'var(--color-status-positive)'
+                            : 'var(--color-text-primary)'
+                          : sign.state === 'off'
+                          ? 'var(--color-bg-surface-control)'
+                          : 'transparent',
+                      border:
+                        sign.state === 'unknown'
+                          ? '1px solid var(--color-border-strong)'
+                          : sign.state === 'off'
+                          ? '1px solid var(--color-border-subtle)'
+                          : '1px solid transparent',
+                    }}
+                  >
+                    {sign.state === 'on' ? (
+                      <Check className="w-3 h-3" style={{ color: 'var(--color-text-on-accent)' }} strokeWidth={3} />
+                    ) : sign.state === 'off' ? (
+                      <Minus className="w-3 h-3" style={{ color: 'var(--color-text-secondary)' }} strokeWidth={3} />
+                    ) : null}
+                  </span>
+                  <span style={{ color: sign.state === 'unknown' ? 'var(--color-text-muted)' : 'var(--color-text-secondary)' }}>
+                    {sign.label}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {cardSummary.visContext && (
+            <span className="wk-caption text-center mt-2" aria-hidden="true">
+              {cardSummary.visContext}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="mt-auto">
-        <CoachSummaryText text={summaryText} swapKey={`${ring.id}:${summaryText}`} splitBy="sentences" />
+
+      <div className="mt-5 pt-4 border-t text-left" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <span className="wk-label block mb-2" style={{ color: 'var(--wk-muted)' }}>
+          Goal takeaway
+        </span>
+        <CoachSummaryText
+          text={summaryText}
+          swapKey={`${ring.id}:${summaryText}`}
+          splitBy="sentences"
+        />
       </div>
     </article>
   );
@@ -275,17 +263,28 @@ export const GoalsHero: React.FC<{
   const goTo = (index: number) => {
     const clamped = Math.max(0, Math.min(rings.length - 1, index));
     const track = trackRef.current;
-    const card = track?.children[clamped] as HTMLElement | undefined;
-    if (track && card) track.scrollTo({ left: card.offsetLeft - track.offsetLeft, behavior: 'smooth' });
+    if (track) {
+      const child = track.children[clamped] as HTMLElement | undefined;
+      if (child) track.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+    }
     setActiveIndex(clamped);
     triggerHaptic('light');
   };
 
   const handleScroll = () => {
     const track = trackRef.current;
-    if (!track || track.clientWidth === 0) return;
-    const nearest = Math.round(track.scrollLeft / track.clientWidth);
-    if (nearest !== activeIndex) setActiveIndex(Math.max(0, Math.min(rings.length - 1, nearest)));
+    if (!track || track.children.length === 0) return;
+    let nearest = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < track.children.length; i++) {
+      const child = track.children[i] as HTMLElement;
+      const dist = Math.abs(child.offsetLeft - track.scrollLeft);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = i;
+      }
+    }
+    if (nearest !== activeIndex) setActiveIndex(nearest);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -299,10 +298,14 @@ export const GoalsHero: React.FC<{
   };
 
   if (rings.length === 0) return null;
-  const goalById = new Map((goals ?? []).map((g) => [g.id, g]));
 
   return (
-    <section aria-labelledby="goals-title" aria-roledescription="carousel" className="pt-4" onKeyDown={handleKeyDown}>
+    <section
+      aria-labelledby="goals-title"
+      aria-roledescription="carousel"
+      className="pt-4"
+      onKeyDown={handleKeyDown}
+    >
       <h2 id="goals-title" className="sr-only">
         Goals
       </h2>
@@ -311,13 +314,12 @@ export const GoalsHero: React.FC<{
         ref={trackRef}
         onScroll={handleScroll}
         tabIndex={0}
-        className="relative flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
+        className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
       >
         {rings.map((ring, idx) => (
           <GoalSlideCard
             key={ring.id}
             ring={ring}
-            goal={goalById.get(ring.id)}
             cardSummary={slides[idx]}
             active={idx === activeIndex}
             index={idx}
@@ -328,7 +330,7 @@ export const GoalsHero: React.FC<{
       </div>
 
       {rings.length > 1 && (
-        <div className="flex items-center justify-center gap-1 mt-1" role="tablist" aria-label="Choose a goal">
+        <div className="flex items-center justify-center gap-1 mt-2" role="tablist" aria-label="Choose a goal">
           {rings.map((ring, idx) => {
             const isSelected = idx === activeIndex;
             return (
@@ -348,7 +350,8 @@ export const GoalsHero: React.FC<{
                     width: isSelected ? 20 : 6,
                     height: 6,
                     borderRadius: 9999,
-                    background: isSelected ? 'var(--color-text-primary)' : 'var(--color-border-track)',
+                    // Selection is white (COLOUR_ROLES): mint means progress, never which slide is showing.
+                    background: isSelected ? 'var(--color-state-selected)' : 'var(--color-border-track)',
                   }}
                 />
               </button>

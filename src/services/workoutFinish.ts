@@ -215,8 +215,8 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
   if (processGoal) {
     sentences.push(
       processGoal.status === 'reached'
-        ? `All ${processGoal.goal.target} sessions done this week.`
-        : `${processGoal.goal.current} of ${processGoal.goal.target} sessions done this week.`
+        ? `All ${processGoal.goal.target} workouts done this week.`
+        : `${processGoal.goal.current} of ${processGoal.goal.target} workouts done this week.`
     );
   }
 

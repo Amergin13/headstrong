@@ -9081,13 +9081,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         chartCardTypographySrc.includes('className="wk-caption"') &&
         chartCardTypographySrc.includes('className="wk-meta-title whitespace-nowrap tabular-nums"') &&
         !trendChartTypoSrc.includes('color: accentColor,') &&
+        overviewCardsSrc.includes('wk-meta-title text-center mt-3') &&
         overviewCardsSrc.includes('sentenceLabels') &&
         overviewCardsSrc.includes('<h1 className="wk-nav-title">') &&
         // The Trophy lifts moved into StrengthOverviewCard, which the Progress overview renders.
         /StrengthOverviewCard: React\.FC[\s\S]*?<StatRow\s+sentenceLabels/.test(overviewCardsSrc) &&
         analyticsTabSrc.includes('<StrengthOverviewCard') &&
         Boolean(cardArchComp && cardArchComp.logic.rules.length >= 4),
-      `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
+      `Card & case typography hierarchy enforced: zero dimmed card headers (${dimmedCardHeaderHits.length}), subdued unit + sentence-case date stepper, goal rings & Trophy lifts avoid wk-label uppercase shouting, and ds-card-archetypes is codified`
     );
 
     const dsFiles = walkFiles(pathMod.join(repoRoot, 'src/designSystem'), ['.ts', '.tsx']);
@@ -11480,7 +11481,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !finishCardsSrc.includes('Session takeaway') &&
         finishCardsSrc.includes('border-t') &&
         overviewCardsSrc55.includes('<CoachSummaryText') &&
-        !overviewCardsSrc55.includes('Goal takeaway') &&
+        overviewCardsSrc55.includes('Goal takeaway') &&
         dsSrc55.includes('<= 240 chars') &&
         dsSrc55.includes('<= 250 chars') &&
         dsHtml55.includes('checkGoalsSummary') &&
@@ -11621,21 +11622,20 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       overviewSrc56.includes('aria-roledescription="carousel"') &&
         overviewSrc56.includes('snap-x snap-mandatory') &&
-        overviewSrc56.includes('<GoalRings ring={ring}') &&
-        overviewSrc56.includes('<KeyMarker') &&
+        overviewSrc56.includes('size={192}') &&
         !overviewSrc56.includes('Previous goal') &&
         !overviewSrc56.includes('Next goal') &&
         overviewSrc56.includes('wk-card shrink-0 w-full snap-center') &&
         overviewSrc56.includes('aria-label="Choose a goal"') &&
         overviewSrc56.includes('min-h-[44px]') &&
         overviewSrc56.includes('<CoachSummaryText') &&
-        !overviewSrc56.includes('Goal takeaway') &&
+        overviewSrc56.includes('Goal takeaway') &&
         !overviewSrc56.includes('>Change<') &&
         analyticsSrc56.includes('buildGoalCardSummaries') &&
         analyticsSrc56.includes('cardSummaries={goalCardSummaries}') &&
         dsSrc56.includes('Progress Goals Carousel Summary') &&
         dsHtml56.includes('Progress Goals Carousel Summary'),
-      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship the goal-card carousel (segmented rings that add up, a key beside them, one line of text) + per-goal summaries'
+      'ProgressOverviewCards, AnalyticsTab, DesignSystemApp & design-system.html ship the goal-card carousel (the 192px rings that add up week, month and year, each in a card) + per-goal summaries'
     );
   }
 
@@ -11724,13 +11724,13 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     );
 
     assert(
-      !overviewSrc57.includes('opacity: sign.') &&
-        overviewSrc57.includes('met === null') &&
+      !overviewSrc57.includes('opacity: sign.state') &&
+        overviewSrc57.includes("sign.state === 'unknown'") &&
         overviewSrc57.includes("'1px solid var(--color-border-strong)'") &&
-        overviewSrc57.includes("met === true ? DONE") &&
-        // A ring's key names the ring, so it is neutral slate, never mint (mint is progress only).
-        overviewSrc57.includes('background: NEUTRAL'),
-      'ProgressOverviewCards: a met sign is a mint check, an unmeasured one a solid hollow border (no translucent dots)'
+        overviewSrc57.includes("achieved") &&
+        // Selection is white, never mint (COLOUR_ROLES: mint is progress only).
+        overviewSrc57.includes("isSelected ? 'var(--color-state-selected)'"),
+      'ProgressOverviewCards matches sign check color with Goal ring achievement, solid hollow borders for unknown signs, and white (not mint) for the selected slide'
     );
 
     assert(

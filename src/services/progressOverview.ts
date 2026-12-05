@@ -362,17 +362,17 @@ export function buildSingleGoalSummary(
   if (m.type === 'frequency') {
     const left = Math.max(0, m.perWeek - m.thisWeek);
     const facts = [
-      `Goal: ${goal.title} (${m.thisWeek} of ${m.perWeek} sessions done this week${left > 0 ? `, ${left} to go` : ''}).`,
+      `Goal: ${goal.title} (${m.thisWeek} of ${m.perWeek} workouts done this week${left > 0 ? `, ${left} to go` : ''}).`,
       `Run: ${m.streakWeeks} weeks in a row at target; ${HABIT_WEEKS} weeks in a row builds the habit.`,
     ];
-    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-session target.`);
+    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-workout target.`);
     let fallback: string;
     const sparse = m.thisWeek === 0 && m.weeksTracked <= 1 && m.streakWeeks === 0;
     if (sparse) {
-      fallback = `Log your first session toward ${m.perWeek} a week. Workouts and 20-minute active sessions both count.`;
+      fallback = `Log your first workout toward ${m.perWeek} a week. A 20-minute active day counts too.`;
       facts.push('Each logged workout or 20-minute active day counts toward your week.');
     } else if (m.thisWeek >= m.perWeek) {
-      fallback = `All ${m.perWeek} sessions finished this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra session is a bonus; leave time to recover.`;
+      fallback = `All ${m.perWeek} workouts done this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra workout is a bonus; leave time to recover.`;
     } else {
       // What is left this week, then the run it extends, in plain sentences (no "(0 of 5 weeks hit)").
       const next = m.streakWeeks + 1;
@@ -384,7 +384,7 @@ export function buildSingleGoalSummary(
           : m.weeksHit > 0
           ? `You reached it in ${m.weeksHit} of the ${m.weeksTracked} weeks you trained; ${HABIT_WEEKS} in a row builds the habit.`
           : `Reaching it ${HABIT_WEEKS} weeks in a row builds the training habit.`;
-      fallback = `You need ${left} more ${left === 1 ? 'session' : 'sessions'} by Sunday to reach ${m.perWeek} this week. ${run}`;
+      fallback = `You need ${left} more ${left === 1 ? 'workout' : 'workouts'} by Sunday to reach ${m.perWeek} this week. ${run}`;
     }
     return {
       goalId: goal.id,
@@ -557,7 +557,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
   if (weekly && frequency) {
     const left = frequency.perWeek - frequency.thisWeek;
     facts.push(
-      `${weekly.title}: ${frequency.thisWeek} of ${frequency.perWeek} sessions done this week${frequency.thisWeek > 0 && left > 0 ? `, ${left} to go` : ''}.`
+      `${weekly.title}: ${frequency.thisWeek} of ${frequency.perWeek} workouts done this week${frequency.thisWeek > 0 && left > 0 ? `, ${left} to go` : ''}.`
     );
     if (frequency.streakWeeks > 0) facts.push(`Weeks in a row at ${frequency.perWeek} sessions: ${frequency.streakWeeks}.`);
     const streakClause =
@@ -566,10 +566,10 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
         : '';
     weeklyLead =
       frequency.thisWeek >= frequency.perWeek
-        ? `All ${frequency.perWeek} sessions done this week${streakClause}`
+        ? `All ${frequency.perWeek} workouts done this week${streakClause}`
         : frequency.thisWeek === 0
         ? `This week's ${frequency.perWeek} sessions are ahead`
-        : `${frequency.thisWeek} of ${frequency.perWeek} sessions done this week`;
+        : `${frequency.thisWeek} of ${frequency.perWeek} workouts done this week`;
   }
 
   const chosen = goals.find((g) => g.id === CHOSEN_GOAL_ID);
