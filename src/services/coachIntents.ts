@@ -13,6 +13,7 @@
  */
 
 export type CoachIntentId =
+  | 'rest_day'
   | 'science'
   | 'thanks'
   | 'effort'
@@ -45,7 +46,8 @@ export type CoachIntentId =
   | 'own_weight'
   | 'weight_trend'
   | 'calories'
-  | 'supplements';
+  | 'supplements'
+  | 'mentions_progress';
 
 export interface CoachIntent {
   id: CoachIntentId;
@@ -58,6 +60,12 @@ const MISSED_WORDS = /\b(missed|miss(ing)?|skip(ped|ping)?)\b/;
 const REST_WORD = /\brest\b/;
 
 export const COACH_INTENTS: CoachIntent[] = [
+  // The action router (aiAssistantService) checks these before the everyday answers run.
+  {
+    id: 'rest_day',
+    about: 'take, log or ask about a rest day today (the rest-day check or the log_rest_day action)',
+    test: (m) => /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(m),
+  },
   {
     id: 'science',
     about: 'how a formula or study works (answered by the science cards)',
@@ -102,7 +110,7 @@ export const COACH_INTENTS: CoachIntent[] = [
     id: 'plan_reset',
     about: 'restart the plan from workout 1 (a plan action, never the missed-workout answer)',
     test: (m) =>
-      /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(1|one)|workout\s*1|week\s*1|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(1|one)|workout\s*1|week\s*1|(the\s+)?(beginning|start|scratch)))\b/.test(
+      /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(\d+|one)|workout\s*\d+|week\s*\d+|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(\d+|one)|workout\s*\d+|week\s*\d+|(the\s+)?(beginning|start|scratch)))\b/.test(
         m,
       ),
   },
@@ -268,6 +276,13 @@ export const COACH_INTENTS: CoachIntent[] = [
     about: 'creatine and supplements',
     test: (m) => /\b(creatine|supplements?|bcaas?|pre-?workout (powder|drink|supplement))\b/.test(m),
   },
+  // Checked after the everyday answers: a loose mention of progress, answered from logged history only
+  // when no model is ready (aiAssistantService).
+  {
+    id: 'mentions_progress',
+    about: 'any mention of progress, gains or personal bests',
+    test: (m) => /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(m),
+  },
 ];
 
 const BY_ID = new Map(COACH_INTENTS.map((i) => [i.id, i]));
@@ -291,6 +306,11 @@ export const COACH_INTENT_OVERLAPS: {
   then: CoachIntentId;
   why: string;
 }[] = [
+  {
+    first: 'rest_day',
+    then: 'missed',
+    why: '"should I skip today?" is about today: the action router answers it from recovery before any missed-workout reply',
+  },
   {
     first: 'plan_reset',
     then: 'missed',
@@ -369,6 +389,10 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: "i'm in a rush today", intent: 'short_on_time' },
   { msg: 'how long will today take', intent: 'workout_length' },
   { msg: 'restart my plan from day 1', intent: 'plan_reset' },
+  { msg: 'go back to week 2', intent: 'plan_reset' },
+  { msg: 'should i skip today?', intent: 'rest_day' },
+  { msg: 'take a rest day', intent: 'rest_day' },
+  { msg: "i can't train today", intent: 'rest_day' },
   { msg: 'i am really sore from yesterday', intent: 'soreness' },
   { msg: 'i slept badly last night', intent: 'bad_sleep' },
   { msg: 'how much sleep do i need', intent: 'sleep_need' },
@@ -395,7 +419,14 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
 ];
 
 /** Intents that need context beyond the message, so the corpus check skips them as winners. */
-export const CONTEXT_ONLY_INTENTS: CoachIntentId[] = ['steps_followup', 'whoop_followup', 'grow_muscle', 'steps_cardio_fit', 'mentions_steps'];
+export const CONTEXT_ONLY_INTENTS: CoachIntentId[] = [
+  'steps_followup',
+  'whoop_followup',
+  'grow_muscle',
+  'steps_cardio_fit',
+  'mentions_steps',
+  'mentions_progress',
+];
 
 /** The intent that answers a message on its own (no screen or muscle context). */
 export function firstCoachIntent(msg: string): CoachIntentId | undefined {

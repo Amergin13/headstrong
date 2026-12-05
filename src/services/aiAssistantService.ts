@@ -1,3 +1,4 @@
+import { coachIntentMatches } from './coachIntents';
 import { DAY_MS } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
@@ -1582,9 +1583,7 @@ async function processAssistantMessageCore(
   // 0. INTENT: CUSTOMISE PROGRESS WIDGETS / CHANGE GOALS / OOUX ACTIONS
   // ============================================================================
   const resetProgramIntent =
-    /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(?:\d+|one)|workout\s*\d+|week\s*\d+|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(?:\d+|one)|workout\s*\d+|week\s*\d+|(the\s+)?(beginning|start|scratch)))\b/i.test(
-      lowerMsg
-    ) &&
+    coachIntentMatches('plan_reset', lowerMsg) &&
     !/\b(weight|load|barbell|timer|streak|app|data|account|factory|everything)\b/i.test(lowerMsg);
   const isResetQuestionOnly =
     resetProgramIntent &&
@@ -2706,7 +2705,7 @@ async function processAssistantMessageCore(
   // 6. INTENT: LOG REST DAY / SHIFT WORKOUT (e.g. "I can't train today", "take a rest day")
   // ============================================================================
   else if (
-    /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(lowerMsg) &&
+    coachIntentMatches('rest_day', lowerMsg) &&
     (/\?\s*$/.test(lowerMsg) || /^(should|can|could|do|does|is|would|what|when|how|why)\b/.test(lowerMsg)) &&
     !(/\b(log|take|make|give\s+me|schedule|i\s+need|i\s+want|i'?m\s+taking)\b/.test(lowerMsg) &&
       (isPoliteCommandPrefix || !/^(should|can\s+i|could\s+i)\b/.test(lowerMsg)))
@@ -2716,7 +2715,7 @@ async function processAssistantMessageCore(
     const lead = /^Not yet\. /.test(check) ? 'Yes, rest today. ' : /^Yes\. /.test(check) ? "You don't need to. " : '';
     answerText = `${lead}${check.replace(/^(Not yet|Yes)\. /, '')} ${lead.startsWith('Yes') ? 'Say' : "If you'd rather rest, say"} "take a rest day" and ${activeWorkout.name} moves to tomorrow; missing a day doesn't set your plan back.`;
   } else if (
-    /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(lowerMsg)
+    coachIntentMatches('rest_day', lowerMsg)
   ) {
     const outcome = await executeCoachToolCall('log_rest_day', {}, toolCtx);
     applyToolOutcome(outcome);
@@ -3054,7 +3053,7 @@ async function processAssistantMessageCore(
             lowerMsg
           ));
       // "How is my progress?" is about the athlete's own data, not a science card.
-      const isOwnProgressQuestion = /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(lowerMsg);
+      const isOwnProgressQuestion = coachIntentMatches('mentions_progress', lowerMsg);
 
       // Levels, balance and left/right questions about the athlete's own lifts: answered from their
       // data (movement standards), never by the model. "Why / how is it worked out" still gets the card.
@@ -3403,7 +3402,7 @@ async function processAssistantMessageCore(
           /\b((?:am i|how(?:'?s| is| are)|check|show|summarize|tell me about)\s+(?:my\s+|i\s+)?(?:progress\w*|improv\w*|getting\s+(?:stronger|better)|gains?|prs?|personal\s+(?:best|record)s?)|(?:my|recent)\s+(?:prs?|personal\s+(?:best|record)s?|progress|gains?))\b/i.test(
             lowerMsg
           ) || /^(?:progress|prs?|personal\s+(?:best|record)s?)\??$/i.test(lowerMsg.trim());
-        const isLooseProgressQuery = /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(lowerMsg);
+        const isLooseProgressQuery = coachIntentMatches('mentions_progress', lowerMsg);
         const isProgressQuery =
           !isExplicitActionIntent &&
           (isExplicitOwnProgressQuery || (isLooseProgressQuery && !(await anyModelReady())));

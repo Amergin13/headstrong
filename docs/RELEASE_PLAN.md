@@ -228,7 +228,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Dead code removed and `noUnusedLocals` on; the habit anchor now shapes the coach's missed-workout answer.
 - [x] One knowledge graph and one weekly-sets count per data change, built in `App.tsx`.
 - [x] Guards: `audit:duplicates`, registry owners `canon-dates`, `canon-bodyweight` and `canon-format-helpers`, and an AGENTS.md rule.
-- [x] Coach router: the everyday questions (32 intents) live in one declared table, `COACH_INTENTS` in `src/services/coachIntents.ts`; suite 85 routes a labelled corpus through it and fails on an undeclared overlap (the "two workouts" bug). Action requests (log, swap, move, delete) stay in `aiAssistantService.ts`, where suite 86 conversations cover them; they move into the table next if they collide.
+- [x] Coach router: the everyday questions (32 intents) live in one declared table, `COACH_INTENTS` in `src/services/coachIntents.ts`; suite 85 routes a labelled corpus through it and fails on an undeclared overlap (the "two workouts" bug). The action router in `aiAssistantService.ts` reads the same table for plan reset, rest day and progress (its own copies of those rules are gone); its tool-argument parsing (which exercise, how many sets) stays beside each tool, covered by suite 86.
 
 **Done when:** `npm run qa` passes with the audit in it, and a second scan finds nothing new.
 

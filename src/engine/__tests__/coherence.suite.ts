@@ -364,9 +364,13 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   assert(undeclaredOverlaps.size === 0, `No two coach intents claim one phrase without a declared overlap (undeclared: ${[...undeclaredOverlaps].join('; ') || 'none'})`);
   const routerSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/coachAnswers.ts'), 'utf8');
   const routerBody = routerSrc.slice(routerSrc.indexOf('export function answerEverydayQuestion'), routerSrc.indexOf('\n}\n', routerSrc.indexOf('export function answerEverydayQuestion')));
-  const routedIds = new Set([...routerBody.matchAll(/is\('(\w+)'\)/g)].map((m) => m[1]));
+  const actionRouterSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/aiAssistantService.ts'), 'utf8');
+  const routedIds = new Set([
+    ...[...routerBody.matchAll(/is\('(\w+)'\)/g)].map((m) => m[1]),
+    ...[...actionRouterSrc.matchAll(/coachIntentMatches\('(\w+)'/g)].map((m) => m[1]),
+  ]);
   const unrouted = order.filter((id) => !routedIds.has(id));
-  assert(unrouted.length === 0, `Every declared coach intent is used by the router (unused: ${unrouted.join(', ') || 'none'})`);
+  assert(unrouted.length === 0, `Every declared coach intent is used by a coach router (unused: ${unrouted.join(', ') || 'none'})`);
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
   const today = createTodaysActiveWorkout();
