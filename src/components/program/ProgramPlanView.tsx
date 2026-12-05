@@ -3,7 +3,7 @@ import { Check, ChevronRight, CircleDashed, Clock, Minus, X } from 'lucide-react
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { buildAthleteKnowledgeGraph, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
@@ -169,15 +169,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
-      knowledgeGraphProp ??
-      buildAthleteKnowledgeGraph(
-        workouts,
-        biometrics,
-        exerciseCatalog,
-        profile,
-        weeklyVolume,
-        activities
-      ),
+      knowledgeGraphFor(knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(
@@ -209,17 +201,10 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   // Program layer: is the plan getting the athlete to their goal, and the road there.
   const story = useMemo(
     () =>
-      buildPlanGoalStory({
-        profile,
-        workouts,
-        biometrics,
-        activities,
-        bodyweightKg,
-        plan: trainingPlan,
-        overview: plan,
-        // The graph's Goal expectation, when this page shows the plan the graph measured.
-        expectation: trainingPlan.id === resolveActivePlan(profile).id ? knowledgeGraph.goalExpectation : undefined,
-      }),
+      // The graph's verdict for the active plan (the one the coach gives); worked out here only for another plan.
+      trainingPlan.id === resolveActivePlan(profile).id
+        ? knowledgeGraph.planGoalStory
+        : buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan }),
     [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph]
   );
   // Phase layer: what each phase does for the goal and why.

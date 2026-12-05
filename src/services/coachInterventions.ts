@@ -3,7 +3,7 @@ import { ActivityLog } from '../engine/activeDays';
 import { BlockPhase, BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
 import { calculateDailyReadiness, currentRecoveryLog } from '../engine/readiness';
 import { bestSessionE1rmKg } from '../engine/e1rm';
-import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { buildPlanOverview, describePlanWeek, isActiveSlot, planMainLiftIds, TrainingPlan } from '../engine/muscleBuildingProgram';
 import { previewProgramOverrides } from '../engine/programOverrides';
 import { standardsAge } from '../engine/strengthStandards';
@@ -240,9 +240,7 @@ function toCandidateOverrides(planId: TrainingPlan['id'], changes: ProposedProgr
 export function detectCoachInterventions(input: DetectCoachInterventionsInput): CoachIntervention[] {
   const { profile, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, weeklyVolume = {}, activities = [] } = input;
   const plan = input.trainingPlan ?? resolveActivePlan(profile);
-  const kg =
-    input.knowledgeGraph ??
-    buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities);
+  const kg = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities);
 
   const hasBw = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const planOverrides = (profile.programOverrides ?? []).filter(

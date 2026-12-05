@@ -516,6 +516,12 @@ export interface ActionDefinition {
   /** What it changes: today's workout only, the whole program, the athlete's settings, or the log. */
   scope: 'today' | 'program' | 'profile' | 'log';
   confirmation: ActionConfirmation;
+  /**
+   * The shared functions (src/services/sessionPreparation.ts) that perform the action, called by both the
+   * coach tool and the screen, so a tap and a typed request change the workout the same way. Suite 85
+   * checks that coachTools.ts and a screen both call each one.
+   */
+  performedBy?: string[];
 }
 
 /**
@@ -524,13 +530,13 @@ export interface ActionDefinition {
  * asked for an action, never in answer to a question.
  */
 export const ACTIONS: ActionDefinition[] = [
-  { id: 'swap_exercise', object: 'Exercise', label: 'Swap exercise', scope: 'today', confirmation: 'undo' },
-  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo' },
+  { id: 'swap_exercise', object: 'Exercise', label: 'Swap exercise', scope: 'today', confirmation: 'undo', performedBy: ['swapExerciseInWorkout'] },
+  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo', performedBy: ['addExerciseToWorkout', 'removeExerciseFromWorkout'] },
   { id: 'adjust_workout_volume', object: 'Workout', label: 'Adjust sets', scope: 'today', confirmation: 'undo' },
-  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo' },
+  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo', performedBy: ['moveExerciseInWorkout'] },
   { id: 'switch_location', object: 'Workout', label: 'Change location', scope: 'today', confirmation: 'undo' },
   { id: 'override_recovery_gate', object: 'Workout', label: 'Train anyway', scope: 'today', confirmation: 'confirm' },
-  { id: 'log_workout_set', object: 'Set', label: 'Log a set', scope: 'log', confirmation: 'undo' },
+  { id: 'log_workout_set', object: 'Set', label: 'Log a set', scope: 'log', confirmation: 'undo', performedBy: ['recordSetUpdate'] },
   { id: 'update_exercise_note', object: 'ExerciseNote', label: 'Save a note', scope: 'log', confirmation: 'undo' },
   { id: 'log_rest_day', object: 'ActiveDay', label: 'Log a rest day', scope: 'log', confirmation: 'undo' },
   { id: 'log_entry', object: 'BiometricReading', label: 'Log a measurement', scope: 'log', confirmation: 'undo' },
@@ -547,6 +553,61 @@ export const ACTIONS: ActionDefinition[] = [
   { id: 'save_athlete_memory', object: 'Memory', label: 'Remember this', scope: 'profile', confirmation: 'undo' },
   { id: 'delete_athlete_memory', object: 'Memory', label: 'Forget this', scope: 'profile', confirmation: 'confirm' },
 ];
+
+/**
+ * Changes the athlete makes on a screen that have no coach tool. With ACTIONS they are every athlete
+ * change; App.tsx's commit() takes one of these, an ACTIONS id or a SYSTEM_EVENTS id for every write.
+ */
+export const SCREEN_ACTIONS = {
+  sign_in: 'Sign in with Google',
+  sign_out: 'Sign out',
+  complete_onboarding: 'Finish onboarding',
+  start_workout: "Start or pick today's workout",
+  mark_all_sets_done: 'Mark every set done',
+  lighter_day: 'Lift lighter today (low recovery)',
+  planned_weights: 'Go back to the planned weights',
+  finish_workout: 'Finish the workout',
+  edit_past_workout: 'Edit a past workout',
+  delete_past_workout: 'Delete a past workout',
+  accept_suggestion: 'Accept a suggested change',
+  dismiss_suggestion: 'Dismiss a suggested change',
+  remove_program_edit: 'Undo one change to the plan',
+  clear_program_edits: 'Undo every change to the plan',
+  import_program: 'Import a program spreadsheet',
+  delete_custom_plan: 'Delete a custom plan',
+  import_history: 'Import history from another app',
+  import_backup: 'Import a backup file',
+  set_cloud_backup: 'Turn Drive backup on or off, or back up now',
+  restore_cloud_backup: 'Restore from Drive backup',
+  set_health_connect: 'Turn Health Connect activities on or off',
+  update_settings: 'Change a setting',
+  explore_demo: 'Explore with the demo athlete',
+  reset_data: 'Start again',
+  delete_all_data: 'Delete all data',
+  coach_change: 'A change the coach made at the athlete\'s request',
+} as const;
+
+/** Changes the app makes itself, each with why; never a decision for the athlete. */
+export const SYSTEM_EVENTS = {
+  repair_saved: 'Fill weights missing from an older saved workout',
+  replan_for_unit: 'Re-plan an unstarted workout after kg/lb changes',
+  restore_from_device_mirror: 'Reload saved data from the on-device copy after the browser cleared it',
+  cloud_backup_status: 'Record a finished Drive backup',
+  streak_refresh: 'Recount the streak from saved workouts',
+  seed_owner_program: "Load the owner's saved program once",
+  sync_plan_workout: "Keep the unstarted workout equal to the plan's next one",
+  recovery_replan: 'Re-plan an unstarted workout when recovery changes',
+  overlay_expired: 'End a temporary location when it expires',
+  undo: 'Undo the last change (1-tap undo)',
+  wearable_sync: 'Readings and workouts synced from a connected wearable',
+  activity_sync: 'Activities synced from Health Connect or Strava',
+  apply_test_scenario: 'Local Test Lab scenario (development only)',
+} as const;
+
+export type ScreenActionId = keyof typeof SCREEN_ACTIONS;
+export type SystemEventId = keyof typeof SYSTEM_EVENTS;
+/** Who or what made a change to saved data: a coach tool action, a screen action or a system event. */
+export type StateChangeBy = CoachToolName | ScreenActionId | SystemEventId;
 
 export function actionFor(id: string): ActionDefinition | undefined {
   return ACTIONS.find((a) => a.id === id);

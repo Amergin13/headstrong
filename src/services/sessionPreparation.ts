@@ -1,8 +1,11 @@
-import { SEED_BODYWEIGHT_KG } from '../engine/ema';
+import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from '../engine/ema';
+import { isTimedExercise } from '../engine/e1rm';
 import {
   EquipmentInventory,
   ExerciseDefinition,
+  ActiveSetPrescription,
   ExerciseSession,
+  ProgramSlot,
   ReadinessState,
   UserProfile,
   WorkoutSession,
@@ -10,12 +13,14 @@ import {
 } from '../engine/types';
 import {
   evaluateSingleExerciseContinuitySwap,
+  recalibrateSetsAfterSet1,
   resolveActiveOverlay,
+  resolveMovementPattern,
   SingleExerciseSwapPreview,
 } from '../engine/continuityEngine';
 import { snapWeightToInventory } from '../engine/equipmentInventory';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
-import { personalizeSessionLoads } from '../engine/loadPersonalization';
+import { carryLoggedSetForward, personalizeSessionLoads } from '../engine/loadPersonalization';
 import { getMovementFamilyLabel, getMovementVectorId, prescribeExerciseSwap, SwapPrescription } from '../engine/progression';
 import { calculateWarmupPrescription, generateWarmupSets, isFirstCompoundForPillar } from '../engine/warmup';
 import { getTemplateDefaultWeight } from './workoutGenerator';
@@ -95,9 +100,55 @@ export function markCalibration(session: WorkoutSession, history: WorkoutSession
  * known default (a custom exercise or a weighted bodyweight move).
  */
 /**
+ * A new exercise as it enters today's workout, before any weights: the catalog's rep range (or hold),
+ * its movement family and `setsCount` working sets, the last at 1 rep in the tank. The Workout tab's
+ * "Add exercise" sheet and the coach's add action both start here, then go through prepareAddedExercise.
+ */
+export function newExerciseSession(def: ExerciseDefinition, setsCount = 3): ExerciseSession {
+  const meta = getExerciseBiomechanicalMeta(def);
+  const timed = isTimedExercise(def);
+  const holdSeconds = def.defaultDurationSeconds || 45;
+  const sets = Math.max(1, Math.min(8, Math.round(setsCount || 3)));
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id: `active-ex-${stamp}`,
+    exerciseId: def.id,
+    name: def.name,
+    pillar: def.pillar,
+    equipment: def.equipment,
+    isRdl: def.isRdl,
+    isWeightedCalisthenic: def.isWeightedCalisthenic,
+    isIsolation: meta.isIsolation,
+    movementFamily: getMovementVectorId(def),
+    movementFamilyLabel: getMovementFamilyLabel(def),
+    resistanceProfile: meta.resistanceProfile,
+    sfrScore: meta.sfrScore,
+    minReps: timed ? 1 : def.defaultRepRange[0],
+    maxReps: timed ? 1 : def.defaultRepRange[1],
+    ...(timed ? { repTargetType: 'duration' as const, durationSeconds: holdSeconds, tempo: `${holdSeconds}sec` } : {}),
+    notes: timed
+      ? `Hold with controlled tension for ${holdSeconds}s per set.`
+      : meta.resistanceProfile === 'lengthened'
+      ? 'Focus on a controlled stretch at the bottom of each rep.'
+      : 'Keep a steady, controlled pace on every rep.',
+    sets: Array.from({ length: sets }, (_, i) => i + 1).map((n) => ({
+      id: `s-${stamp}-${n}`,
+      setNumber: n,
+      targetWeightKg: 0,
+      targetReps: timed ? 1 : def.defaultRepRange[0],
+      targetRir: n === sets ? 1 : 2,
+      ...(timed ? { targetDurationSeconds: holdSeconds, actualDurationSeconds: holdSeconds } : {}),
+      completed: false,
+      setType: 'working' as const,
+    })),
+  };
+}
+
+/**
  * The one path for an exercise added by hand: whatever weights it arrived with are dropped and the
  * load engine prepares it like any planned exercise (own history, else a start scaled from the
- * athlete's other lifts; warm-ups; low recovery). Used by the Workout tab's "Add exercise" sheet.
+ * athlete's other lifts; warm-ups; low recovery). Used by the Workout tab's "Add exercise" sheet and the
+ * coach's add action.
  */
 export function prepareAddedExercise(
   session: WorkoutSession,
@@ -420,4 +471,219 @@ export function swapExerciseInWorkout(params: SwapExerciseInWorkoutParams): {
     exercises.find((e) => e.exerciseId === newDef.id && (e.id === exerciseSessionId || e.id.startsWith(`${exerciseSessionId}-swap-`))) ??
     exercises.find((e) => e.exerciseId === newDef.id)!;
   return { workout: { ...workout, exercises }, replacement, rx, continuity };
+}
+
+/** What a set-1 recalibration tells the rest bar (shown after the set is ticked). */
+export interface SetRecalibration {
+  exerciseSessionId: string;
+  recalibrationStatus: ReturnType<typeof recalibrateSetsAfterSet1>['restBarStatus'];
+  leverageUpgradeNudge: ReturnType<typeof recalibrateSetsAfterSet1>['leverageUpgradeNudge'];
+}
+
+/**
+ * The one way a set changes in today's workout, whether the athlete ticks it on the Workout tab or tells
+ * the coach ("log 80 kg for 8"). A completed working set recalibrates the sets after set 1, or carries
+ * the logged weight forward to the sets still to do. Returns the workout, any progression-state patch
+ * for the profile, and the recalibration for the rest bar.
+ */
+export function recordSetUpdate(params: {
+  workout: WorkoutSession;
+  exerciseSessionId: string;
+  setId: string;
+  updated: Partial<WorkoutSet>;
+  profile: UserProfile;
+  exerciseCatalog: ExerciseDefinition[];
+  bodyweightEmaKg: number;
+  unit: WeightUnit;
+}): { workout: WorkoutSession; progressionStates: NonNullable<UserProfile['exerciseProgressionStates']> | null; recalibration: SetRecalibration | null } {
+  const { workout, exerciseSessionId, setId, updated, profile, exerciseCatalog, bodyweightEmaKg, unit } = params;
+  const activeEnv = resolveActiveOverlay(profile.activeEnvironmentOverlay).active;
+  let isolatedStatePatch: NonNullable<UserProfile['exerciseProgressionStates']> | null = null;
+  let recalibration: SetRecalibration | null = null;
+  const catalogById = new Map(exerciseCatalog.map((d) => [d.id, d]));
+
+  const nextExercises = workout.exercises.map((ex) => {
+    if (ex.id !== exerciseSessionId) return ex;
+
+    const updatedSets = ex.sets.map((s) => (s.id === setId ? { ...s, ...updated } : s));
+
+    if (updated.completed) {
+      const completedIndex = updatedSets.findIndex((s) => s.id === setId);
+      const sourceSet = updatedSets[completedIndex];
+      if (sourceSet && isWorkingSet(sourceSet)) {
+        const workingIndices = updatedSets
+          .map((s, idx) => (isWorkingSet(s) ? idx : -1))
+          .filter((idx) => idx >= 0);
+        const isFirstWorkingSet = workingIndices[0] === completedIndex;
+        const def = catalogById.get(ex.exerciseId);
+        const sourceWeight = setWeightKg(sourceSet);
+        const sourceReps = sourceSet.actualReps ?? sourceSet.targetReps;
+        const sourceRir = sourceSet.actualRir ?? sourceSet.targetRir ?? 2;
+
+        let handledBySet1Recalibration = false;
+        if (isFirstWorkingSet && def && !isTimedExercise(ex) && workingIndices.length > 1) {
+          const currentPrescriptions: ActiveSetPrescription[] = workingIndices.map((wIdx, k) => {
+            const st = updatedSets[wIdx];
+            return {
+              setNumber: k + 1,
+              suggestedWeightKg:
+                ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic
+                  ? null
+                  : st.targetWeightKg > 0
+                  ? st.targetWeightKg
+                  : null,
+              isWeightEstimated: Boolean(st.isWeightEstimated),
+              setupLabel: st.setupLabel ?? ex.setupLabel ?? null,
+              targetRepsMin: st.targetReps || ex.minReps,
+              targetRepsMax: Math.max(st.targetReps || ex.minReps, ex.maxReps),
+              targetRir: st.targetRir ?? 2,
+              calibrationSource: st.calibrationSource ?? ex.calibrationSource ?? 'OWN_HISTORY',
+            };
+          });
+          const slot: ProgramSlot = {
+            slotId: ex.slotId ?? ex.orderCode ?? 'A1',
+            programId: workout.planId ?? 'default',
+            workoutDayId: workout.splitDay,
+            movementPattern: resolveMovementPattern(def),
+            anchorExerciseId: ex.anchorExerciseId ?? ex.exerciseId,
+            targetSets: workingIndices.length,
+            targetRepMin: ex.minReps,
+            targetRepMax: ex.maxReps,
+            targetRirInitial: sourceSet.targetRir ?? 2,
+            restSeconds: ex.restSeconds ?? (def.isIsolation ? 75 : 120),
+          };
+          const recal = recalibrateSetsAfterSet1({
+            slot,
+            targetDef: def,
+            currentPrescriptions,
+            loggedSet1: {
+              weightKg: ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic ? null : sourceWeight,
+              reps: sourceReps,
+              rir: sourceRir,
+            },
+            previousTargetState: profile.exerciseProgressionStates?.[ex.exerciseId] ?? null,
+            overlay: activeEnv,
+            exerciseCatalog,
+            userBodyweightKg: seedBodyweightKg(bodyweightEmaKg),
+            unit,
+          });
+
+          if (recal.didRecalibrate || recal.leverageUpgradeNudge) {
+            handledBySet1Recalibration = true;
+            isolatedStatePatch = {
+              ...(profile.exerciseProgressionStates ?? {}),
+              [ex.exerciseId]: recal.updatedProgressionState,
+            };
+            recalibration = {
+              exerciseSessionId: ex.id,
+              recalibrationStatus: recal.restBarStatus,
+              leverageUpgradeNudge: recal.leverageUpgradeNudge,
+            };
+
+            const firstWorkingIdx = workingIndices[0];
+            if (firstWorkingIdx !== undefined && updatedSets[firstWorkingIdx]) {
+              updatedSets[firstWorkingIdx] = {
+                ...updatedSets[firstWorkingIdx],
+                isWeightEstimated: false,
+                setupLabel:
+                  ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic
+                    ? updatedSets[firstWorkingIdx].setupLabel
+                    : null,
+                calibrationSource: 'SET_1_RECALIBRATED',
+              };
+            }
+
+            for (let k = 1; k < workingIndices.length; k++) {
+              const wIdx = workingIndices[k];
+              const presc = recal.prescriptions[k];
+              if (!updatedSets[wIdx].completed && presc) {
+                const nextW = presc.suggestedWeightKg ?? 0;
+                updatedSets[wIdx] = {
+                  ...updatedSets[wIdx],
+                  targetWeightKg: nextW,
+                  actualWeightKg: nextW,
+                  targetReps: presc.targetRepsMin,
+                  actualReps: presc.targetRepsMin,
+                  targetRir: presc.targetRir,
+                  actualRir: presc.targetRir,
+                  isWeightEstimated: false,
+                  setupLabel: presc.setupLabel,
+                  calibrationSource: 'SET_1_RECALIBRATED',
+                };
+              }
+            }
+
+            return {
+              ...ex,
+              anchorMinReps: recal.coarseJump?.expanded ? (ex.anchorMinReps ?? ex.minReps) : ex.anchorMinReps,
+              anchorMaxReps: recal.coarseJump?.expanded ? (ex.anchorMaxReps ?? ex.maxReps) : ex.anchorMaxReps,
+              maxReps: recal.coarseJump?.expanded ? recal.coarseJump.expandedRepMax : ex.maxReps,
+              setupLabel:
+                ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic ? ex.setupLabel : undefined,
+              calibrationSource: 'SET_1_RECALIBRATED' as const,
+              continuityRationaleKind: recal.coarseJump?.expanded
+                ? 'COARSE_JUMP_EXPANDED'
+                : ex.continuityRationaleKind === 'EFFORT_ONLY'
+                ? undefined
+                : ex.continuityRationaleKind,
+              coarseJumpPct: recal.coarseJump?.expanded ? recal.coarseJump.jumpPct : ex.coarseJumpPct,
+              sets: updatedSets,
+            };
+          }
+        }
+
+        if (!handledBySet1Recalibration) {
+          return { ...ex, sets: carryLoggedSetForward(updatedSets, completedIndex) };
+        }
+      }
+    }
+
+    return {
+      ...ex,
+      sets: updatedSets,
+    };
+  });
+  const anyCompleted = Boolean(updated.completed);
+  return {
+    workout: { ...workout, ...(anyCompleted && !workout.startedAt ? { startedAt: new Date().toISOString() } : {}), exercises: nextExercises },
+    progressionStates: isolatedStatePatch,
+    recalibration,
+  };
+}
+
+/** Plain numbered order codes ("1", "2"…) follow the list after any change; lettered supersets keep theirs. */
+function withExerciseOrder(workout: WorkoutSession, exercises: ExerciseSession[]): WorkoutSession {
+  return {
+    ...workout,
+    exercises: exercises.map((item, idx) => (item.orderCode && /^\d+$/.test(item.orderCode) ? { ...item, orderCode: String(idx + 1) } : item)),
+  };
+}
+
+/** Adds a prepared exercise to the end of today's workout (the Add exercise sheet and the coach). */
+export function addExerciseToWorkout(workout: WorkoutSession, exercise: ExerciseSession): WorkoutSession {
+  return withExerciseOrder(workout, [...workout.exercises, exercise]);
+}
+
+/**
+ * Takes an exercise out of today's workout (Skip today on the card, or asking the coach). Sets already
+ * logged are kept, renumbered, so nothing done is lost; with none logged the exercise goes.
+ */
+export function removeExerciseFromWorkout(workout: WorkoutSession, exerciseSessionId: string): WorkoutSession {
+  const target = workout.exercises.find((e) => e.id === exerciseSessionId);
+  if (!target) return workout;
+  const done = target.sets.filter((s) => s.completed);
+  const exercises =
+    done.length === 0
+      ? workout.exercises.filter((e) => e.id !== exerciseSessionId)
+      : workout.exercises.map((e) => (e.id === exerciseSessionId ? { ...e, sets: done.map((s, idx) => ({ ...s, setNumber: idx + 1 })) } : e));
+  return withExerciseOrder(workout, exercises);
+}
+
+/** Moves an exercise to `toIndex` among the others (Move down on the card, or asking the coach). */
+export function moveExerciseInWorkout(workout: WorkoutSession, exerciseSessionId: string, toIndex: number): WorkoutSession {
+  const moving = workout.exercises.find((e) => e.id === exerciseSessionId);
+  if (!moving) return workout;
+  const others = workout.exercises.filter((e) => e.id !== exerciseSessionId);
+  const at = Math.max(0, Math.min(others.length, toIndex));
+  return withExerciseOrder(workout, [...others.slice(0, at), moving, ...others.slice(at)]);
 }

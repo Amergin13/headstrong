@@ -49,9 +49,9 @@ import {
 import { buildWeekStrip } from '../services/sessionSchedule';
 import { calculateWeeklyMuscleVolume } from '../services/storage';
 import { buildWorkoutFinish, buildCompletedExerciseSummaries } from '../services/workoutFinish';
-import { buildAthleteKnowledgeGraph, EXERCISE_SCIENCE_KNOWLEDGE_BASE } from '../engine/knowledgeGraph';
+import { knowledgeGraphFor, EXERCISE_SCIENCE_KNOWLEDGE_BASE } from '../engine/knowledgeGraph';
 import { localDateOffset, localDateString } from '../utils/date';
-import { formatPreciseWeight, formatWeight, WeightUnit } from '../utils/units';
+import { bodyFormatters, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
 
 const BENCH_ID = 'ex-bench-press';
@@ -130,11 +130,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     },
   };
 
-  const fmt: ProgressFormatters = {
-    weight: (kg: number) => formatWeight(kg, unit),
-    weightPrecise: (kg: number) => formatPreciseWeight(kg, unit),
-    length: (cm: number) => (unit === 'lb' ? `${(cm / 2.54).toFixed(1)} in` : `${cm.toFixed(1)} cm`),
-  };
+  const fmt: ProgressFormatters = bodyFormatters(unit);
 
   const baseBiometrics = generateSeedBiometrics();
   const biometrics: BiometricLog[] = baseBiometrics.map((b, i) => ({
@@ -350,7 +346,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
   });
 
   const weeklyVolume = calculateWeeklyMuscleVolume(workouts, SEED_EXERCISES, activeWorkout, now);
-  const kgGraph = buildAthleteKnowledgeGraph(workouts, biometrics, SEED_EXERCISES, profile, weeklyVolume);
+  const kgGraph = knowledgeGraphFor(undefined, workouts, biometrics, SEED_EXERCISES, profile, weeklyVolume);
   const muscleProgressList = buildMuscleProgress({
     workouts,
     biometrics,

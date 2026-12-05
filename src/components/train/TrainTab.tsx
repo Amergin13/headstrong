@@ -1,15 +1,12 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { seedBodyweightKg } from '../../engine/ema';
 import { PageTopGradient } from '../common/PageTopGradient';
 import {
-  ActiveSetPrescription,
   BiometricLog,
   EquipmentInventory,
   ExerciseDefinition,
   ExerciseSession,
   LeverageUpgradeNudge,
   ProgramExerciseOverride,
-  ProgramSlot,
   TrainingLocation,
   UserProfile,
   WorkoutSession,
@@ -22,11 +19,7 @@ import {
   isWearableConnected,
   isWhoopConfigured,
 } from '../../engine/types';
-import {
-  recalibrateSetsAfterSet1,
-  resolveActiveOverlay,
-  resolveMovementPattern,
-} from '../../engine/continuityEngine';
+import type { StateChangeBy } from '../../engine/objectModel';
 import { getActiveEquipmentInventory } from '../../engine/equipmentInventory';
 import { ReadinessEvaluation, evaluateSet1RirConfirmation } from '../../engine/readiness';
 import { ExerciseCard } from './ExerciseCard';
@@ -53,28 +46,29 @@ import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/m
 import { ActivityLog, qualifiesAsActiveDay } from '../../engine/activeDays';
 import { formatShortDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { stepsOnDate } from '../../services/athleteGoals';
+import { stepsOnDate } from '../../engine/wearableReadings';
 import { ActiveDayCard } from './ActiveDayCard';
 import {
   prepareAddedExercise,
+  addExerciseToWorkout,
+  moveExerciseInWorkout,
+  newExerciseSession,
+  recordSetUpdate,
+  removeExerciseFromWorkout,
   startingWeightForNewExercise,
   swapExerciseInWorkout,
 } from '../../services/sessionPreparation';
 import { useUnits } from '../../utils/unitsContext';
 import {
   prescribeDoubleProgression,
-  getMovementFamilyLabel,
   getMovementVectorId,
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { blockWeek } from '../../engine/periodization';
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
-import {
-  calculateE1RM,
-  isTimedExercise,
-} from '../../engine/e1rm';
-import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { calculateE1RM } from '../../engine/e1rm';
+import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -96,7 +90,7 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import '../../services/deviceModels';
-import { addSetToExercise, carryLoggedSetForward } from '../../engine/loadPersonalization';
+import { addSetToExercise } from '../../engine/loadPersonalization';
 import {
   getSplitDaysForProgram,
   SplitDayType,
@@ -114,7 +108,7 @@ import {
   X,
 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
-import { isDoneWorkingSet, isExerciseComplete, isWorkingSet, setWeightKg } from '../../engine/sets';
+import { isDoneWorkingSet, isExerciseComplete, isWorkingSet } from '../../engine/sets';
 import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
 
 interface TrainTabProps {
@@ -129,7 +123,8 @@ interface TrainTabProps {
   bodyweightEmaKg: number;
   profile: UserProfile;
   exerciseCatalog: ExerciseDefinition[];
-  onUpdateWorkout: (updated: WorkoutSession) => void;
+  /** Saves today's workout; `by` names the declared change (ACTIONS or SCREEN_ACTIONS). */
+  onUpdateWorkout: (updated: WorkoutSession, by: StateChangeBy) => void;
   onSetCompleted: (
     exerciseName: string,
     setNumber: number,
@@ -324,165 +319,31 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         ),
       };
     });
-    onUpdateWorkout({ ...activeWorkoutRef.current, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkoutRef.current, exercises: nextExercises }, 'log_workout_set');
   };
 
   const handleUpdateSet = (exerciseId: string, setId: string, updated: Partial<WorkoutSet>) => {
-    const activeEnv = resolveActiveOverlay(profile.activeEnvironmentOverlay).active;
-    let isolatedStatePatch: NonNullable<UserProfile['exerciseProgressionStates']> | null = null;
-
-    const nextExercises = activeWorkout.exercises.map((ex) => {
-      if (ex.id !== exerciseId) return ex;
-
-      const updatedSets = ex.sets.map((s) => (s.id === setId ? { ...s, ...updated } : s));
-
-      if (updated.completed) {
-        const completedIndex = updatedSets.findIndex((s) => s.id === setId);
-        const sourceSet = updatedSets[completedIndex];
-        if (sourceSet && isWorkingSet(sourceSet)) {
-          const workingIndices = updatedSets
-            .map((s, idx) => (isWorkingSet(s) ? idx : -1))
-            .filter((idx) => idx >= 0);
-          const isFirstWorkingSet = workingIndices[0] === completedIndex;
-          const def = exMap.get(ex.exerciseId);
-          const sourceWeight = setWeightKg(sourceSet);
-          const sourceReps = sourceSet.actualReps ?? sourceSet.targetReps;
-          const sourceRir = sourceSet.actualRir ?? sourceSet.targetRir ?? 2;
-
-          let handledBySet1Recalibration = false;
-          if (isFirstWorkingSet && def && !isTimedExercise(ex) && workingIndices.length > 1) {
-            const currentPrescriptions: ActiveSetPrescription[] = workingIndices.map((wIdx, k) => {
-              const st = updatedSets[wIdx];
-              return {
-                setNumber: k + 1,
-                suggestedWeightKg:
-                  ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic
-                    ? null
-                    : st.targetWeightKg > 0
-                    ? st.targetWeightKg
-                    : null,
-                isWeightEstimated: Boolean(st.isWeightEstimated),
-                setupLabel: st.setupLabel ?? ex.setupLabel ?? null,
-                targetRepsMin: st.targetReps || ex.minReps,
-                targetRepsMax: Math.max(st.targetReps || ex.minReps, ex.maxReps),
-                targetRir: st.targetRir ?? 2,
-                calibrationSource: st.calibrationSource ?? ex.calibrationSource ?? 'OWN_HISTORY',
-              };
-            });
-            const slot: ProgramSlot = {
-              slotId: ex.slotId ?? ex.orderCode ?? 'A1',
-              programId: activeWorkout.planId ?? 'default',
-              workoutDayId: activeWorkout.splitDay,
-              movementPattern: resolveMovementPattern(def),
-              anchorExerciseId: ex.anchorExerciseId ?? ex.exerciseId,
-              targetSets: workingIndices.length,
-              targetRepMin: ex.minReps,
-              targetRepMax: ex.maxReps,
-              targetRirInitial: sourceSet.targetRir ?? 2,
-              restSeconds: ex.restSeconds ?? (def.isIsolation ? 75 : 120),
-            };
-            const recal = recalibrateSetsAfterSet1({
-              slot,
-              targetDef: def,
-              currentPrescriptions,
-              loggedSet1: {
-                weightKg: ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic ? null : sourceWeight,
-                reps: sourceReps,
-                rir: sourceRir,
-              },
-              previousTargetState: profile.exerciseProgressionStates?.[ex.exerciseId] ?? null,
-              overlay: activeEnv,
-              exerciseCatalog,
-              userBodyweightKg: seedBodyweightKg(bodyweightEmaKg),
-              unit: units.unit,
-            });
-
-            if (recal.didRecalibrate || recal.leverageUpgradeNudge) {
-              handledBySet1Recalibration = true;
-              isolatedStatePatch = {
-                ...(profile.exerciseProgressionStates ?? {}),
-                [ex.exerciseId]: recal.updatedProgressionState,
-              };
-              pendingRecalRef.current = {
-                exerciseSessionId: ex.id,
-                recalibrationStatus: recal.restBarStatus,
-                leverageUpgradeNudge: recal.leverageUpgradeNudge,
-              };
-
-              const firstWorkingIdx = workingIndices[0];
-              if (firstWorkingIdx !== undefined && updatedSets[firstWorkingIdx]) {
-                updatedSets[firstWorkingIdx] = {
-                  ...updatedSets[firstWorkingIdx],
-                  isWeightEstimated: false,
-                  setupLabel:
-                    ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic
-                      ? updatedSets[firstWorkingIdx].setupLabel
-                      : null,
-                  calibrationSource: 'SET_1_RECALIBRATED',
-                };
-              }
-
-              for (let k = 1; k < workingIndices.length; k++) {
-                const wIdx = workingIndices[k];
-                const presc = recal.prescriptions[k];
-                if (!updatedSets[wIdx].completed && presc) {
-                  const nextW = presc.suggestedWeightKg ?? 0;
-                  updatedSets[wIdx] = {
-                    ...updatedSets[wIdx],
-                    targetWeightKg: nextW,
-                    actualWeightKg: nextW,
-                    targetReps: presc.targetRepsMin,
-                    actualReps: presc.targetRepsMin,
-                    targetRir: presc.targetRir,
-                    actualRir: presc.targetRir,
-                    isWeightEstimated: false,
-                    setupLabel: presc.setupLabel,
-                    calibrationSource: 'SET_1_RECALIBRATED',
-                  };
-                }
-              }
-
-              return {
-                ...ex,
-                anchorMinReps: recal.coarseJump?.expanded ? (ex.anchorMinReps ?? ex.minReps) : ex.anchorMinReps,
-                anchorMaxReps: recal.coarseJump?.expanded ? (ex.anchorMaxReps ?? ex.maxReps) : ex.anchorMaxReps,
-                maxReps: recal.coarseJump?.expanded ? recal.coarseJump.expandedRepMax : ex.maxReps,
-                setupLabel:
-                  ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic ? ex.setupLabel : undefined,
-                calibrationSource: 'SET_1_RECALIBRATED' as const,
-                continuityRationaleKind: recal.coarseJump?.expanded
-                  ? 'COARSE_JUMP_EXPANDED'
-                  : ex.continuityRationaleKind === 'EFFORT_ONLY'
-                  ? undefined
-                  : ex.continuityRationaleKind,
-                coarseJumpPct: recal.coarseJump?.expanded ? recal.coarseJump.jumpPct : ex.coarseJumpPct,
-                sets: updatedSets,
-              };
-            }
-          }
-
-          if (!handledBySet1Recalibration) {
-            return { ...ex, sets: carryLoggedSetForward(updatedSets, completedIndex) };
-          }
-        }
-      }
-
-      return {
-        ...ex,
-        sets: updatedSets,
-      };
+    // The same function the coach's log_workout_set action uses, so a tick and a typed set behave alike.
+    const result = recordSetUpdate({
+      workout: activeWorkout,
+      exerciseSessionId: exerciseId,
+      setId,
+      updated,
+      profile,
+      exerciseCatalog,
+      bodyweightEmaKg,
+      unit: units.unit,
     });
-    if (isolatedStatePatch) {
-      onUpdateProfile?.({ exerciseProgressionStates: isolatedStatePatch });
-    }
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    if (result.recalibration) pendingRecalRef.current = result.recalibration;
+    if (result.progressionStates) onUpdateProfile?.({ exerciseProgressionStates: result.progressionStates });
+    onUpdateWorkout(result.workout, 'log_workout_set');
   };
 
   const handleUpdateExerciseNotes = (exerciseId: string, athleteNotes: string) => {
     const nextExercises = activeWorkout.exercises.map((ex) =>
       ex.id === exerciseId ? { ...ex, athleteNotes } : ex
     );
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'update_exercise_note');
   };
 
   const handleAddSet = (exerciseId: string, isWarmup = false) => {
@@ -490,7 +351,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       if (ex.id !== exerciseId) return ex;
       return addSetToExercise(ex, isWarmup, `set-${isWarmup ? 'warmup-' : ''}${Date.now()}-${Math.random().toString(36).substring(2, 6)}`, units.unit);
     });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
     trackMetric('workout.set_added', 1, {
       program_type: profile.programType,
       set_kind: isWarmup ? 'warmup' : 'working',
@@ -515,26 +376,16 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
       return { ...ex, sets: remaining };
     });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
     if (didRemove) {
       trackMetric('workout.set_removed', 1, { program_type: profile.programType });
     }
   };
 
-  const reindexPlainOrderCodes = (list: ExerciseSession[]): ExerciseSession[] =>
-    list.map((item, idx) =>
-      item.orderCode && /^\d+$/.test(item.orderCode)
-        ? { ...item, orderCode: String(idx + 1) }
-        : item
-    );
-
   const handleMoveExerciseDown = (exerciseId: string) => {
     const idx = activeWorkout.exercises.findIndex((ex) => ex.id === exerciseId);
     if (idx < 0 || idx >= activeWorkout.exercises.length - 1) return;
-    const copy = [...activeWorkout.exercises];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(idx + 1, 0, moved);
-    onUpdateWorkout({ ...activeWorkout, exercises: reindexPlainOrderCodes(copy) });
+    onUpdateWorkout(moveExerciseInWorkout(activeWorkout, exerciseId, idx + 1), 'reorder_workout_exercises');
     trackMetric('workout.exercise_reordered', 1, { program_type: profile.programType });
   };
 
@@ -542,61 +393,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     if (activeWorkout.exercises.length <= 1) return;
     const target = activeWorkout.exercises.find((ex) => ex.id === exerciseId);
     if (!target || target.sets.some((s) => s.completed)) return;
-    const remaining = activeWorkout.exercises.filter((ex) => ex.id !== exerciseId);
-    onUpdateWorkout({ ...activeWorkout, exercises: reindexPlainOrderCodes(remaining) });
+    onUpdateWorkout(removeExerciseFromWorkout(activeWorkout, exerciseId), 'modify_workout_exercises');
     trackMetric('workout.exercise_skipped', 1, { program_type: profile.programType });
-  };
-
-  const buildBaseExerciseSession = (def: ExerciseDefinition): ExerciseSession => {
-    const meta = getExerciseBiomechanicalMeta(def);
-    const timed = isTimedExercise(def);
-    const holdSeconds = def.defaultDurationSeconds || 45;
-    return {
-      id: `active-ex-${Date.now()}`,
-      exerciseId: def.id,
-      name: def.name,
-      pillar: def.pillar,
-      equipment: def.equipment,
-      isRdl: def.isRdl,
-      isWeightedCalisthenic: def.isWeightedCalisthenic,
-      isIsolation: meta.isIsolation,
-      movementFamily: getMovementVectorId(def),
-      movementFamilyLabel: getMovementFamilyLabel(def),
-      resistanceProfile: meta.resistanceProfile,
-      sfrScore: meta.sfrScore,
-      minReps: timed ? 1 : def.defaultRepRange[0],
-      maxReps: timed ? 1 : def.defaultRepRange[1],
-      ...(timed
-        ? {
-            repTargetType: 'duration' as const,
-            durationSeconds: holdSeconds,
-            tempo: `${holdSeconds}sec`,
-          }
-        : {}),
-      notes: timed
-        ? `Hold with controlled tension for ${holdSeconds}s per set.`
-        : meta.resistanceProfile === 'lengthened'
-        ? 'Focus on a controlled stretch at the bottom of each rep.'
-        : 'Keep a steady, controlled pace on every rep.',
-      sets: [1, 2, 3].map((n) => ({
-        id: `s-${Date.now()}-${n}`,
-        setNumber: n,
-        targetWeightKg: 0,
-        targetReps: timed ? 1 : def.defaultRepRange[0],
-        targetRir: n === 3 ? 1 : 2,
-        ...(timed
-          ? { targetDurationSeconds: holdSeconds, actualDurationSeconds: holdSeconds }
-          : {}),
-        completed: false,
-        setType: 'working' as const,
-      })),
-    };
   };
 
   const resolveNewExerciseFallbackWeight = (def: ExerciseDefinition): number | undefined => {
     const isPureBw = def.equipment === 'bodyweight' && !def.isWeightedCalisthenic;
     if (isPureBw) return 0;
-    const seedEx = buildBaseExerciseSession(def);
+    const seedEx = newExerciseSession(def);
     return (
       startingWeightForNewExercise(activeWorkout, seedEx, {
         history: workouts,
@@ -610,7 +414,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   };
 
   const handleAddExerciseToSession = (def: ExerciseDefinition) => {
-    const prepared = prepareAddedExercise(activeWorkout, buildBaseExerciseSession(def), {
+    const prepared = prepareAddedExercise(activeWorkout, newExerciseSession(def), {
       history: workouts,
       bodyweightKg: bodyweightEmaKg,
       readinessState: readiness.state,
@@ -618,8 +422,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       experienceLevel: profile.experienceLevel,
       unit: units.unit,
     });
-    const nextExercises = reindexPlainOrderCodes([...activeWorkout.exercises, prepared]);
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout(addExerciseToWorkout(activeWorkout, prepared), 'modify_workout_exercises');
     trackMetric('workout.exercise_added', 1, {
       program_type: profile.programType,
       equipment: def.equipment,
@@ -656,7 +459,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     const { continuity, rx } = swapped;
     const nextExercises = swapped.workout.exercises;
 
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises });
+    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'swap_exercise');
     trackMetric('workout.exercise_swapped', 1, {
       program_type: profile.programType,
       goal_phase: profile.goalPhase,
@@ -806,14 +609,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       action: 'lighter_load',
       readiness: readiness.state,
     });
-    onUpdateWorkout(applyRecoveryModulation(activeWorkout, profile.weightUnit || 'kg'));
+    onUpdateWorkout(applyRecoveryModulation(activeWorkout, profile.weightUnit || 'kg'), 'lighter_day');
   };
   const handleRestoreModulation = () => {
     trackMetric('recovery.modulation_applied', 1, {
       action: 'restore',
       readiness: readiness.state,
     });
-    onUpdateWorkout(clearRecoveryModulation(activeWorkout));
+    onUpdateWorkout(clearRecoveryModulation(activeWorkout), 'planned_weights');
   };
   const recoveredAlternative: SplitDayType | null = (() => {
     if (!onSwitchSplitDay || recoveryGate.trainedToday) return null;
@@ -950,8 +753,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
-      knowledgeGraphProp ??
-      buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
+      knowledgeGraphFor(knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
   const programLabel = planWorkoutNumber
@@ -1487,7 +1289,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               type="button"
               onClick={() => {
                 triggerHaptic('light');
-                onUpdateWorkout({ ...activeWorkout, date: todayDateStr });
+                onUpdateWorkout({ ...activeWorkout, date: todayDateStr }, 'start_workout');
               }}
               className="wk-btn-secondary w-full"
             >

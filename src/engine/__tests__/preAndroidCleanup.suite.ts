@@ -419,8 +419,6 @@ export async function runPreAndroidCleanupSuite(assert: AssertFn): Promise<void>
       !fs.existsSync(path.join(process.cwd(), 'src/components/train/EnvironmentOverlaySheet.tsx')) &&
       trainTabSrc.includes('TRAINING_LOCATION_OPTIONS') &&
       settingsSrc.includes('Available home equipment') &&
-      // Swaps run through the one swap path (sessionPreparation.swapExerciseInWorkout → continuity engine).
-      trainTabSrc.includes('swapExerciseInWorkout(') &&
       trainTabSrc.includes('<PastWorkoutModal'),
     'TrainTab refactors location switching strictly into the 3-dot menu (Gym / Home / Bodyweight / No equipment), removes Training environment & timeline sheet, keeps home gear in Settings/Onboarding, fixes 7/7 counter, and reuses PastWorkoutModal'
   );

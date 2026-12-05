@@ -41,27 +41,28 @@ These exist because earlier sessions broke them. A change that violates one is w
 
 The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`; read it there. Owners at a glance:
 
-- Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`).
+- Objects, relationships and actions (OOUX): `OBJECT_MODEL` / `ACTIONS` in `src/engine/objectModel.ts`. Every coach tool is an action; questions never run actions (`messageAllowsActions`). Saved data changes only through `commit` in `App.tsx`, naming an `ACTIONS`, `SCREEN_ACTIONS` or `SYSTEM_EVENTS` id (audit check 8).
 - Safety wording and body parts: `src/engine/safetySignals.ts`
 - What a logged set means: `src/engine/sets.ts` (`isWorkingSet`, `isStrengthSet`, `setWeightKg`)
 - Shared labels and plain training words: `CONTROLLED_VOCABULARY` (`plainTerms`: say "estimated max", "reps in the tank", "low recovery", never E1RM, RIR or Amber Shield in prose) / `trainingLocationLabel` / `recoveryLevelLabel` in `src/engine/contentStrategy.ts`
 - E1RM and load multipliers: `src/engine/e1rm.ts` (`bestSessionE1rmKg` for a session's best)
 - Progression and load carry-over: `src/engine/progressionRules.ts`, `src/engine/progression.ts`, `src/engine/loadPersonalization.ts`
 - Swap ranking: `rankSwapRecommendations` / `pickSafeReplacement` in `src/services/swapRecommendations.ts`, shown only by `src/components/train/ExerciseSwapModal.tsx`
-- Performing a swap: `swapExerciseInWorkout` in `src/services/sessionPreparation.ts` (sheet, coach tool and program overrides)
+- Performing workout actions (log a set, swap, add, remove, move): the shared function each action names in `performedBy`, in `src/services/sessionPreparation.ts`; the screen and the coach tool both call it
 - Exercise names in messages: `findExerciseNamed` in `src/services/coachAnswers.ts`
 - Cross-environment continuity: `src/engine/continuityEngine.ts`
 - Weekly volume landmarks and muscle keys: `src/engine/hypertrophyVolume.ts` (`MUSCLE_TO_VOLUME_KEY`), `src/services/storage.ts`
 - Training block (accumulation, intensification, realisation): `src/engine/periodization.ts`
 - Recovery and readiness: `src/engine/recovery.ts`, `src/engine/readiness.ts`
+- Steps and WHOOP readings: `src/engine/wearableReadings.ts`
 - Dates, bodyweight on a date and small formatters: `src/utils/date.ts` (`workoutDay`, `weekStart`, `DAY_MS`), `src/engine/ema.ts` (`bodyweightOnDate`, `SEED_BODYWEIGHT_KG`), `src/utils/units.ts`, `src/utils/typography.ts`
 - One knowledge graph per data change: built in `App.tsx` and passed to every tab and the coach
 - Strength standards and balance: `src/engine/kilgoreStandards.ts`, `src/engine/strengthStandards.ts`, `src/services/movementStandards.ts`
-- Knowledge graph and science library: `src/engine/knowledgeGraph.ts`
+- Knowledge graph and science library: `src/engine/knowledgeGraph.ts`. `App.tsx` builds the one graph; read derived facts (goals, `planGoalStory`, `bodyComposition`) from it, never rebuild them (`knowledgeGraphFor` is the fallback)
 - AI guidelines and voice: `src/engine/contentStrategy.ts`, `src/services/coachPersonalization.ts`, `src/services/factChecks.ts`
 - AI context and model transport: `src/services/coachContext.ts`, `src/services/coachContextEnvelope.ts`, `src/services/onDeviceModel.ts`, `src/services/deviceModels.ts`
 - Coach actions (tools): `src/services/coachTools.ts`
-- Coach question routing: `COACH_INTENTS` in `src/services/coachIntents.ts` (overlaps declared, checked by suite 85)
+- Coach routing: `coachRouteStage` (safety → request → declared question → model) and `COACH_INTENTS` in `src/services/coachIntents.ts` (overlaps declared, checked by suite 85)
 - Exercise 2-line brief: `buildGoalDrivenLine1`, `buildGoalDrivenLine2`, `buildSwappedExerciseCopy` in `src/services/exerciseInsight.ts`
 - Exercise drill-in: `src/components/train/ExerciseDetailModal.tsx` via `buildInspectExerciseSession` / `buildExerciseDetailModel` (`src/services/exerciseDetails.ts`), opened from every tab
 - Trend charts and coach prose: `src/components/common/TrendChart.tsx` (`buildExerciseTrendSpec`), `src/components/common/CoachSummaryText.tsx`
@@ -95,4 +96,4 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 
 ## 12. System Evaluation: Strengths, Weaknesses, Opportunities & Risks (SWOT)
 
-The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governance.ts`. The agreed plan for addressing it, and its progress, is `docs/RELEASE_PLAN.md`.
+The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governanceBackground.ts` (background only; the binding rules are in `governance.ts`). The agreed plan for addressing it, and its progress, is `docs/RELEASE_PLAN.md`.

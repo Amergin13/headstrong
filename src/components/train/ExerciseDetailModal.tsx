@@ -1,3 +1,4 @@
+import { formatLength } from '../../utils/units';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowRightLeft, Disc, Plus, Sparkles, X } from 'lucide-react';
@@ -233,7 +234,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         bodyweightKg,
         biometrics,
         exerciseCatalog,
-        fmt: { weight: (kg) => units.format(kg), weightPrecise: (kg) => units.formatPrecise(kg), length: (cm) => `${cm} cm` },
+        fmt: { weight: (kg) => units.format(kg), weightPrecise: (kg) => units.formatPrecise(kg), length: (cm) => formatLength(cm, units.unit) },
       }),
     [exerciseDef, exercise, workouts, bodyweightKg, biometrics, exerciseCatalog, units]
   );

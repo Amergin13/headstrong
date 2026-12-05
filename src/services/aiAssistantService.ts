@@ -1,6 +1,7 @@
+import { currentRecoveryLog } from '../engine/readiness';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
 import { soundsLikeSurveillance } from './coachPersonalization';
-import { coachIntentMatches } from './coachIntents';
+import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
 import { DAY_MS } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
@@ -57,7 +58,7 @@ import {
 } from '../engine/types';
 import {
   AthleteKnowledgeGraph,
-  buildAthleteKnowledgeGraph,
+  knowledgeGraphFor,
   ExerciseNoteCategory,
   EXERCISE_SCIENCE_KNOWLEDGE_BASE,
   getExerciseBiomechanicalMeta,
@@ -125,10 +126,8 @@ import {
   coachVisualsFor,
   exerciseNamedIn,
   findExerciseNamed,
-  LIFT_TREND_RE,
   kitUnavailableIn,
   planPosition,
-  TIRED_RE,
 } from './coachAnswers';
 import { liftName, planLiftChanges, PLAN_LIFT_STEADY_KG } from './athleteGoals';
 import { sentenceCaseNamesInProse } from '../utils/typography';
@@ -168,6 +167,8 @@ export { exerciseNamedIn };
 
 export interface AssistantProcessInput {
   userMessage: string;
+  /** The app's graph (built once in App.tsx). Missing only in tests and the embed, which fall back to knowledgeGraphFor. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -577,8 +578,9 @@ export function buildCoachSystemPrompt(
   options?: { anonymizeForCloud?: boolean }
 ): string {
   const { profile, activeWorkout, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, readinessState, weeklyVolume = {} } = input;
-  const kg = buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
-  const latestBio = biometrics[biometrics.length - 1];
+  const kg = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
+  // Last night's readings: the same log the recovery card and the graph read.
+  const latestBio = currentRecoveryLog(biometrics);
   const unit = profile.weightUnit || 'kg';
   const exercisesDesc = (activeWorkout?.exercises || [])
     .map((e) => {
@@ -800,7 +802,7 @@ export function buildCoachSystemPrompt(
     kgFacts.push(`Pinned Progress widgets: ${profile.progressWidgets.join(', ')}.`);
   }
   if ((!isFloorSlice || asksSteps) && kg.activitySummary.activitiesLast7d > 0) {
-    kgFacts.push(`Active days (7d): ${kg.activitySummary.activitiesLast7d} sessions (${kg.activitySummary.activeMinutesLast7d} min).`);
+    kgFacts.push(`Active days (7d): ${kg.activitySummary.activeDaysLast7d} (${kg.activitySummary.activitiesLast7d} sessions logged, ${kg.activitySummary.activeMinutesLast7d} min).`);
   }
 
   // Voice from the content strategy: pragmatic and observant, grounded in logged facts, no hype, formatted for mobile chat.
@@ -1398,14 +1400,7 @@ async function processAssistantMessageCore(
   const lowerMsg = userMessage.toLowerCase().trim();
 
   // Build current Knowledge Graph for deep context
-  const kg: AthleteKnowledgeGraph = buildAthleteKnowledgeGraph(
-    workouts,
-    biometrics,
-    exerciseCatalog,
-    profile,
-    weeklyVolume,
-    input.activities ?? []
-  );
+  const kg: AthleteKnowledgeGraph = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
 
   const envelope: ContextEnvelope = buildContextEnvelope({
     profile,
@@ -1435,6 +1430,7 @@ async function processAssistantMessageCore(
     readinessState,
     place: input.place,
     supabaseSyncFn: input.supabaseSyncFn,
+    knowledgeGraph: kg,
   };
 
   let answerText = '';
@@ -1572,11 +1568,9 @@ async function processAssistantMessageCore(
   const isPoliteCommandPrefix = /^(?:can|could|would|will)\s+you\b/i.test(lowerMsg);
   // One rule for "is this a question or a request?" (engine/objectModel.ts), shared with the model's tool gate.
   const isAdvisoryQuestion = !messageAllowsActions(lowerMsg);
-  const hasActionRequestVerb =
-    /\b(swap|replace|substitute|switch|change|adjust|modify|edit|reduce|cut|drop|trim|lower|decrease|increase|shorten|deload|add|remove|delete|reset|restart|remember|forget|log|record|save|schedule|update|set|fix|rebalance|correct|adapt|prioritize|move|put|restore|clear|compensate|even\s+out|bring\s+up|unlock|override|hide|show|use)\b/i.test(
-      lowerMsg
-    );
-  const isExplicitActionIntent = hasActionRequestVerb && !isAdvisoryQuestion;
+  // Stage 2 or 3 (coachRouteStage): a request runs a coach tool; a question is answered by a declared intent.
+  const isExplicitActionIntent = isActionRequest(lowerMsg);
+  const asks = (id: CoachIntentId) => coachIntentMatches(id, lowerMsg);
   // The lift a "how is my squat moving?" question is about (logged or not).
   const trendNamed = findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog);
   const trendExercise: ExerciseDefinition | undefined = loggedLiftNamed(
@@ -2744,19 +2738,16 @@ async function processAssistantMessageCore(
   // ============================================================================
   else if (
     !isExplicitActionIntent &&
-    /\b(what do you remember|what have you saved|my (?:saved )?(?:memories|notes)|list (?:my )?memories|show (?:my )?memories)\b/i.test(
-      lowerMsg
-    )
+    asks('memories')
   ) {
     answerText = answerAthleteMemories(profile);
-  } else if (!isExplicitActionIntent && TIRED_RE.test(lowerMsg) && !/\b(why|after|during|between)\b/.test(lowerMsg)) {
+  } else if (!isExplicitActionIntent && asks('tired')) {
     // "I'm pretty tired today": taken seriously, answered from recovery and last night, with the choice.
     answerText = answerTired(activeWorkout, workouts, exerciseCatalog, readinessState, biometrics);
     turnSubject = { kind: 'tired' };
   } else if (
     !isExplicitActionIntent &&
-    LIFT_TREND_RE.test(lowerMsg) &&
-    !/\b(should|today|how (?:much|heavy)|next (?:time|session)|weekly|this week|sets)\b/.test(lowerMsg) &&
+    asks('lift_trend') &&
     trendExercise
   ) {
     // "Why is my squat going down?": the answer and the reasons in the chart's own figures.
@@ -2772,17 +2763,16 @@ async function processAssistantMessageCore(
   } else if (
     !isExplicitActionIntent &&
     // "Can I lose 6 kg in 6 weeks?", "is that realistic?": the Goal's expectation, in the athlete's words (OBJECT_MODEL terms).
-    mentionsIn(lowerMsg).hits.some((h) => h.object === 'Goal' && h.key === 'expectation') &&
-    !/\b(today|this set|next set|on the bar|warm ?up)\b/.test(lowerMsg)
+    asks('goal_expectation')
   ) {
     // "Can I lose 6 kg in 6 weeks?": what is realistic for the goal, and whether the target fits it.
-    answerText = answerGoalExpectation(userMessage, profile, workouts, biometrics, hasMeasuredBw ? bodyweightEmaKg : undefined, input.activities ?? []);
+    answerText = answerGoalExpectation(userMessage, kg.goalExpectation, profile, workouts, biometrics, hasMeasuredBw ? bodyweightEmaKg : undefined, input.activities ?? []);
     turnSubject = { kind: 'body' };
   } else if (
     !isExplicitActionIntent &&
-    /\b(is (?:my|the|this) (?:plan|program|programme|training) working|is it working|am i on track|on track (?:for|with) my goal|(?:my|the) roadmap|is (?:my|the) (?:plan|program) getting me)\b/i.test(lowerMsg)
+    asks('plan_working')
   ) {
-    answerText = answerPlanGoal(profile, workouts, biometrics, input.activities ?? [], hasMeasuredBw ? bodyweightEmaKg : undefined);
+    answerText = answerPlanGoal(profile, workouts, kg.planGoalStory, input.activities ?? []);
     // The main lift that has dropped most since the plan began, so "why is it down?" is one tap away.
     const pos = planPosition(profile, workouts, input.activities ?? []);
     const dropped = planLiftChanges({ plan: pos.plan, overview: pos.overview, workouts, bodyweightKg: hasMeasuredBw ? bodyweightEmaKg : undefined })
@@ -2791,38 +2781,28 @@ async function processAssistantMessageCore(
     turnSubject = { kind: 'plan_goal', liftDown: dropped ? liftName(dropped.name).toLowerCase() : undefined };
   } else if (
     !isExplicitActionIntent &&
-    /\b(what (?:are|is) my goals?|show (?:me )?my goals?|my active goals?|how are my goals)\b/i.test(lowerMsg)
+    asks('goals_status')
   ) {
-    answerText = answerGoalsStatus(
-      profile,
-      workouts,
-      biometrics,
-      input.activities ?? [],
-      hasMeasuredBw ? bodyweightEmaKg : undefined
-    );
+    answerText = answerGoalsStatus(profile, kg.goals);
     turnSubject = { kind: 'plan_goal' };
   } else if (
     !isExplicitActionIntent &&
-    /\b(custom (?:changes?|edits?|adaptations?|overrides?)|program (?:changes?|edits?|adaptations?|overrides?)|what have i changed|what edits)\b/i.test(
-      lowerMsg
-    )
+    asks('program_edits')
   ) {
     answerText = answerProgramOverrides(profile);
   } else if (
     !isExplicitActionIntent &&
-    /\b(how does (?:the|my) weekly schedule work|weekly schedule|schedule rest days|when do i train)\b/i.test(lowerMsg)
+    asks('weekly_schedule')
   ) {
     answerText = answerWeeklySchedule(profile, workouts, input.activities ?? []);
   } else if (
     !isExplicitActionIntent &&
-    /\b(my|last|previous)\b.*\b(tonnage|work capacity|wci)\b|\b(what was|how much) (?:was )?my (?:total )?(?:tonnage|volume|work capacity|wci)\b.*\b(last|previous|workout|session)\b/i.test(
-      lowerMsg
-    )
+    asks('last_tonnage')
   ) {
     answerText = answerLastSessionTonnage(workouts, biometrics, profile, bodyweightEmaKg);
   } else if (
     !isExplicitActionIntent &&
-    /\b(what did i lift|last time|history|previous(?:ly)?)\b.*\b(?:on|for)\b|\b(?:my )?history (?:on|for)\b/i.test(lowerMsg) &&
+    asks('exercise_history') &&
     findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)
   ) {
     answerText =
@@ -2830,7 +2810,7 @@ async function processAssistantMessageCore(
       answerPlanPosition(profile, workouts, input.activities ?? []);
   } else if (
     !isExplicitActionIntent &&
-    /\b(which|what) joints?\b|\bresistance profile\b|\baxial load\b/i.test(lowerMsg) &&
+    asks('exercise_joints') &&
     findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)?.def
   ) {
     answerText =
@@ -2849,10 +2829,10 @@ async function processAssistantMessageCore(
     (/\bmeasurements?\b/.test(lowerMsg) ||
       mentionsIn(lowerMsg).readings.some((k) => isTapeReading(k) || k === 'bodyFatPct' || k === 'leanMassKg' || k === 'composition'))
   ) {
-    const compAns = answerBodyCompositionAndMeasurements(lowerMsg, biometrics, profile, bodyweightEmaKg);
+    const compAns = answerBodyCompositionAndMeasurements(lowerMsg, kg.bodyComposition, profile, bodyweightEmaKg);
     answerText = compAns || answerPlanPosition(profile, workouts, input.activities ?? []);
     turnSubject = { kind: compAns ? 'body' : 'plan_position' };
-  } else if (!isExplicitActionIntent && /\bstreak\b/.test(lowerMsg)) {
+  } else if (!isExplicitActionIntent && asks('streak')) {
     answerText = answerStreak(workouts, input.activities ?? []);
     turnSubject = { kind: 'streak' };
   } else if (
@@ -2882,28 +2862,19 @@ async function processAssistantMessageCore(
     answerText = everydayAnswer;
   } else if (
     !isExplicitActionIntent &&
-    /\b(what|which) week\b|\bweek am i\b|\b(sessions?|workouts?) (are )?left\b|\bhow far (am i|through)\b|\bwhere am i in\b|\bwhat'?s next\b|\bwhat is next\b|\bnext workout\b|\bafter this (workout|session)\b|\bwhich phase\b|\bwhat phase\b/.test(lowerMsg)
+    asks('plan_position')
   ) {
     answerText = answerPlanPosition(profile, workouts, input.activities ?? []);
     turnSubject = { kind: 'plan_position' };
   } else if (
     !isExplicitActionIntent &&
-    ((/\bshould i (train|work ?out|lift|go to the gym|skip)\b(?! (to|till|until) failure)/.test(lowerMsg) &&
-      !/\b(?:how|what way|why)\s+should\s+i\s+(?:train|lift|work ?out)\b/.test(lowerMsg) &&
-      !/\bshould i (?:train|lift|work ?out) (?:for|to|with|more|less|heavier|lighter|faster|after|when|while)\b/.test(lowerMsg)) ||
-      /\b(am i|are my muscles) (ready|recovered)\b|\b(ok|okay|fine) to train\b|\bcan i train\b/.test(lowerMsg))
+    asks('should_train')
   ) {
     answerText = answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState);
     turnSubject = { kind: 'readiness' };
   } else if (
     !isExplicitActionIntent &&
-    /\bwhy\b.*\b(weights?|heavier|lighter|reps?|load)\b/.test(lowerMsg) &&
-    (/\b(go|goes|went|gone|change[ds]?|up|down|drop(ped)?|increase[ds]?|same|heavier|lighter|more|less|higher|lower|set\s+to|prescribed|chosen|picked)\b/.test(
-      lowerMsg
-    ) ||
-      // "why are my weights what they are today", "why is the weight this today?"
-      /\bwhy\s+(?:are|is)\s+(?:my\s+|the\s+|today['’]?s\s+|these\s+)*(?:weights?|loads?)\b|\bwhy\b.*\b(?:weights?|loads?)\b.*\b(?:today|these|this|what they are)\b/.test(lowerMsg) ||
-      Boolean(findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog)))
+    (asks('why_weight') || (WHY_WEIGHT_RE.test(lowerMsg) && Boolean(findExerciseNamed(lowerMsg, activeWorkout, exerciseCatalog))))
   ) {
     answerText = answerWeightChange(
       lowerMsg,
@@ -2915,8 +2886,7 @@ async function processAssistantMessageCore(
     );
   } else if (
     !isExplicitActionIntent &&
-    !/\b(why|explain|science|formula|research)\b/.test(lowerMsg) &&
-    (/\b(how long|how much|how many (minutes|seconds))\b.*\brest\b|\brest (times?|between|periods?)\b/.test(lowerMsg))
+    asks('rest_times')
   ) {
     answerText = answerRestTimes(activeWorkout);
   } else if (!isExplicitActionIntent && asksAboutVolume(lowerMsg)) {
@@ -2958,7 +2928,7 @@ async function processAssistantMessageCore(
       : undefined;
 
     if (!isExplicitActionIntent && (jointQuery || lowerMsg.includes('joint strain') || /\bjoints?\b/.test(lowerMsg))) {
-      const targetJoint = jointQuery || kg.joints.sort((a, b) => b.strainScore - a.strainScore)[0];
+      const targetJoint = jointQuery || [...kg.joints].sort((a, b) => b.strainScore - a.strainScore)[0];
       answerText = `Your ${targetJoint.joint} is currently at ${targetJoint.strainScore}/100 load (${targetJoint.status}). Most of the recent stress came from ${targetJoint.topContributors.slice(0, 2).join(' and ') || 'recent pressing movements'}. ${targetJoint.biomechanicalAdvice}`;
 
       citations.push({
@@ -3195,13 +3165,14 @@ async function processAssistantMessageCore(
         ) ||
           !(await anyModelReady()))
       ) {
-        const latest = biometrics[biometrics.length - 1];
+        // The recovery card's reading (currentRecoveryLog) and the graph's latest WHOOP strain, as the model gets them.
+        const latest = currentRecoveryLog(biometrics);
         const readings = recoveryReadingsClause(latest);
         // The same score as the recovery card on the Workout page.
         const scoreText = kg.recoveryEfficiencyScore > 0 ? ` (recovery score ${kg.recoveryEfficiencyScore}%)` : '';
         const recScore = latest?.recoveryScore;
-        const workoutStrain = latest?.workoutStrain;
-        const dayStrain = latest?.strain;
+        const workoutStrain = kg.whoopSummary.workoutStrain;
+        const dayStrain = kg.whoopSummary.dayStrain;
         const kilojoules = latest?.kilojoules;
 
         const isWhoop = profile.whoopConnected || recScore !== undefined || workoutStrain !== undefined;
@@ -3685,7 +3656,7 @@ async function processAssistantMessageCore(
               : `${named.name} is in today's workout.${whyExtra}`.trim();
             turnSubject = { kind: 'lift', exerciseId: named.exerciseId, name: named.name, intent: 'today' };
             nanoHandled = true;
-          } else if ((TIRED_RE.test(lowerMsg) && !/\b(why|after|during|between|when)\b/.test(lowerMsg)) || /\b(push (hard|it)|go hard)\b/.test(lowerMsg)) {
+          } else if ((asks('tired') && !/\bwhen\b/.test(lowerMsg)) || /\b(push (hard|it)|go hard)\b/.test(lowerMsg)) {
             // The athlete says they're tired now; "when I get tired" is a technique question, not a state.
             answerText = answerTired(activeWorkout, workouts, exerciseCatalog, readinessState, biometrics);
             turnSubject = { kind: 'tired' };
@@ -3954,7 +3925,7 @@ async function processAssistantMessageCore(
                 ? `\n\n${swapWhyEntries.length === 1 ? swapWhyEntries[0].tier1 : 'Swapped-in weights are estimated from the lifts they replace, and the next sets adjust to how your first one goes.'}`
                 : '';
 
-            const latestBio = biometrics[biometrics.length - 1];
+            const latestBio = currentRecoveryLog(biometrics);
             const plannedRirs = [...new Set(workoutExercises.flatMap((e) => e.sets.filter((st) => isWorkingSet(st)).map((st) => st.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
             const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps in the tank' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} in the tank` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps in the tank`;
 

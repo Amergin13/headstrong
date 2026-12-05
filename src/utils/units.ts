@@ -91,3 +91,16 @@ export function snapLoadKg(kg: number, unit: WeightUnit, equipment?: string): nu
 
 /** A weight written with its unit ("80 kg", "175 lbs"): value in group 1, unit in group 2. */
 export const WEIGHT_WITH_UNIT = /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/i;
+
+/**
+ * How body figures read on every surface (Progress, the coach's cards and answers, the graph): exact
+ * weights to 0.1 (never rounded to plate sizes, so small body changes show), small changes to 0.01, and
+ * lengths in cm or inches by the athlete's unit.
+ */
+export function bodyFormatters(unit: WeightUnit): { weight: (kg: number) => string; weightPrecise: (kg: number) => string; length: (cm: number) => string } {
+  return {
+    weight: (kg) => `${Math.round(kgToUnit(kg, unit) * 10) / 10} ${unit}`,
+    weightPrecise: (kg) => `${Math.round(kgToUnit(kg, unit) * 100) / 100} ${unit}`,
+    length: (cm) => formatLength(cm, unit),
+  };
+}

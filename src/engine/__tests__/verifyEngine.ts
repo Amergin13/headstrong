@@ -861,7 +861,7 @@ import {
   INITIAL_GOVERNANCE_ITEMS,
   loadGovernanceItems,
   saveGovernanceItems,
-} from '../governance';
+} from '../governanceBackground';
 import {
   getFirstSplitDayForProgram,
   getHypertrophyQueueRecommendation,
@@ -2154,8 +2154,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     { 'Chest': 14, 'Side Delts': 18 }
   );
   assert(
-    Array.isArray(testPkg.designSystem) && testPkg.designSystem.length === TREISE_DESIGN_SYSTEM.length,
-    `AthleteKnowledgeGraph exposes complete designSystem array in the Knowledge Graph (got ${testPkg.designSystem.length} components)`
+    !('designSystem' in testPkg) && !('scientificKnowledgeBase' in testPkg) && queryDesignSystemComponents().length === TREISE_DESIGN_SYSTEM.length,
+    'The athlete graph carries only athlete facts; the design-system catalogue and science library are read from their own exports'
   );
 
   // F. On-Device AI Assistant Design System Grounding
@@ -5458,7 +5458,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const withReadings = await processAssistantMessage({
       ...baseArgs,
       readinessState: 'Primed',
-      biometrics: [{ date: '2026-11-01', bodyweightKg: 80, hrvRmssd: 71, restingHr: 49, sleepHours: 6.5, steps: 0, activeZoneMinutes: 0 }],
+      biometrics: [{ date: localDateString(), bodyweightKg: 80, hrvRmssd: 71, restingHr: 49, sleepHours: 6.5, steps: 0, activeZoneMinutes: 0 }],
       userMessage: 'how is my recovery',
     });
     assert(/HRV 71 ms/.test(withReadings.message.text) && /6\.5 h sleep/.test(withReadings.message.text), 'Coach: real readings are still shown');
@@ -7122,7 +7122,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         assert(
           stepsChart.points.some((p) => p.date === todayDate && p.value === 8500) &&
             seriesMod.buildStepsChart([]).points.length === 0 &&
-            (seriesMod.averageRecentSteps(stepBio, 7, todayDate) ?? 0) > 0,
+            ((await import('../wearableReadings')).averageRecentSteps(stepBio, 7, todayDate) ?? 0) > 0,
           'buildStepsChart and averageRecentSteps compute series directly from biometrics without fabricating zeros'
         );
         assert(
@@ -16572,19 +16572,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       `Knowledge Graph & Body Composition Graph memoize identically across tabs/UI toggles (hits=${stats71.athleteHits}, misses=${stats71.athleteMisses}, bodyHits=${stats71.bodyCompHits}) and invalidate immediately on real training data changes`
     );
 
-    // 6. UI & Cloud Economy Static Wiring (cloud local-only exercise briefs, 400ms settle debounces, shared KG prop reuse)
+    // 6. UI & Cloud Economy Static Wiring (cloud local-only exercise briefs, 400ms settle debounces).
+    // One shared graph is checked by behaviour (suite 85, 5c) and by audit:duplicates' call-site allowlist.
     const trainSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     const compCardSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/CompositionCard.tsx'), 'utf8');
     const progOverviewSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/ProgressOverviewCards.tsx'), 'utf8');
-    const progPlanSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/program/ProgramPlanView.tsx'), 'utf8');
-    const analyticsSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
     assert(
-      trainSrc71.includes("getActiveModelTier()) !== 'local'") &&
-        compCardSrc71.includes('setTimeout(') &&
-        progOverviewSrc71.includes('setTimeout(') &&
-        progPlanSrc71.includes('knowledgeGraph,') &&
-        analyticsSrc71.includes('buildAthleteKnowledgeGraph'),
-      'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline and carousel summaries, and single-pass Knowledge Graph sharing'
+      trainSrc71.includes("getActiveModelTier()) !== 'local'") && compCardSrc71.includes('setTimeout(') && progOverviewSrc71.includes('setTimeout('),
+      'UI hooks enforce cloud-economical local-only exercise-card bursts and 400ms settle debounces across timeline and carousel summaries'
     );
   }
 

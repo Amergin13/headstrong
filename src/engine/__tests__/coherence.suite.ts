@@ -5,8 +5,10 @@
  */
 import * as fs from 'fs';
 import { spawnSync } from 'child_process';
-import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, firstCoachIntent } from '../../services/coachIntents';
-import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
+import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, coachRouteStage, firstCoachIntent } from '../../services/coachIntents';
+import { buildCompositionCharts, buildStepsChart, filterChartByTimeline } from '../../services/progressSeries';
+import { averageRecentSteps, stepsOnDate } from '../wearableReadings';
+import { buildCoachOpening } from '../../services/coachContext';
 import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
@@ -17,7 +19,7 @@ import { buildPrescriptionExamples } from '../prescriptionExamples';
 import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
 import { buildExerciseInsight } from '../../services/exerciseInsight';
 import { buildScenarioState } from '../../localTest/testScenarios';
-import { formatWeight, LB_PER_KG } from '../../utils/units';
+import { formatPreciseWeight, formatWeight, LB_PER_KG } from '../../utils/units';
 import { answerWeightChange } from '../../services/coachAnswers';
 import {
   buildCoachSystemPrompt,
@@ -37,7 +39,7 @@ import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdow
 import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
 import { answerSwapWithOptions, findExerciseNamed } from '../../services/coachAnswers';
-import { ACTIONS, OBJECT_MODEL, TAPE_READINGS, UI_EXPOSURE_TOPICS, actionFor, mentionsIn, messageAllowsActions, readingCharts, schemaProblems } from '../objectModel';
+import { ACTIONS, SCREEN_ACTIONS, SYSTEM_EVENTS, OBJECT_MODEL, TAPE_READINGS, UI_EXPOSURE_TOPICS, actionFor, mentionsIn, messageAllowsActions, readingCharts, schemaProblems } from '../objectModel';
 import { BODY_MEASUREMENT_SITES as TAPE_SITES_85 } from '../../services/renphoBluetooth';
 import { COACH_TOOL_DECLARATIONS, applyCoachInterventionToState, executeCoachToolCall } from '../../services/coachTools';
 import { assessBlockTiming, isCalibrationWeek, liftTrend } from '../periodization';
@@ -45,9 +47,10 @@ import { mergeImportedWorkouts, parseCompetitorCsv } from '../../services/compet
 import { PHASE_1_BT_SPREADSHEET_CSV, applySpreadsheetImportToState, parseProgramSpreadsheet } from '../../services/spreadsheetProgramImport';
 import { getNextProgramWorkoutNumber } from '../muscleBuildingProgram';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
-import { prepareAddedExercise, prepareSessionForAthlete, swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepareAddedExercise, prepareSessionForAthlete, recordSetUpdate, swapExerciseInWorkout } from '../../services/sessionPreparation';
 import { BLOCK_WEEKS, blockRir, blockSetCount } from '../periodization';
 import { buildStarterPlan } from '../starterPlan';
+import { resolveActivePlan } from '../trainingPlans';
 import { MUSCLE_BUILDING_PLAN, buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../muscleBuildingProgram';
 import { BLOCK_PHASE_LABEL } from '../periodization';
 import { findLastCompletedExerciseSession } from '../progression';
@@ -57,7 +60,7 @@ import { PLAN_VOLUME_MUSCLES, planWeeklyVolume } from './scienceDoc.support';
 import { GoalPhase, WorkoutSession } from '../types';
 import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swapAudit.support';
 import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
-import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta } from '../knowledgeGraph';
+import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta, getKnowledgeGraphCacheStats } from '../knowledgeGraph';
 import { detectCoachInterventions } from '../../services/coachInterventions';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
 import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
@@ -331,7 +334,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     }
     for (const pattern of entry.forbiddenPatterns ?? []) {
       const re = new RegExp(pattern);
-      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && f !== 'src/engine/governance.ts' && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
+      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && f !== 'src/engine/governance.ts' && f !== 'src/engine/governanceBackground.ts' && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
       if (copies.length > 0) ownershipProblems.push(`inline copy of ${entry.id} rule /${pattern}/ in ${copies.join(', ')}`);
     }
     for (const sym of entry.retiredSymbols ?? []) {
@@ -367,10 +370,274 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const actionRouterSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/aiAssistantService.ts'), 'utf8');
   const routedIds = new Set([
     ...[...routerBody.matchAll(/is\('(\w+)'\)/g)].map((m) => m[1]),
-    ...[...actionRouterSrc.matchAll(/coachIntentMatches\('(\w+)'/g)].map((m) => m[1]),
+    ...[...actionRouterSrc.matchAll(/(?:coachIntentMatches|asks)\('(\w+)'/g)].map((m) => m[1]),
   ]);
   const unrouted = order.filter((id) => !routedIds.has(id));
   assert(unrouted.length === 0, `Every declared coach intent is used by a coach router (unused: ${unrouted.join(', ') || 'none'})`);
+  // The router's four stages, by behaviour: safety, then a request, then a declared question, then the model.
+  // Every question in the corpus reaches the question stage with its labelled intent and changes nothing.
+  {
+    const stageProblems: string[] = [];
+    for (const c of COACH_INTENT_CORPUS) {
+      const r = coachRouteStage(c.msg);
+      if (r.intent !== c.intent || (r.stage !== 'question' && r.stage !== 'action')) stageProblems.push(`"${c.msg}" → ${r.stage}${r.intent ? `:${r.intent}` : ''}`);
+    }
+    for (const [msg, want] of [
+      ['my chest hurts and my left arm is numb', 'safety'],
+      ['my knee hurts when i squat', 'safety'],
+      ['swap bench press for dumbbell press', 'action'],
+      ['log 80 kg for 8 on squat', 'action'],
+      ['remember i train at 6am', 'action'],
+      ['how do i keep my lower back neutral when i get tired?', 'model'],
+    ] as const) {
+      const r = coachRouteStage(msg);
+      if (r.stage !== want) stageProblems.push(`"${msg}" → ${r.stage} (want ${want})`);
+    }
+    const questionsChanged: string[] = [];
+    const corpusState = { profile: SAMPLE_DEMO_PROFILE, workouts: generateSeedWorkouts(), biometrics: generateSeedBiometrics(), activeWorkout: createTodaysActiveWorkout() };
+    for (const c of COACH_INTENT_CORPUS.filter((x) => coachRouteStage(x.msg).stage === 'question')) {
+      const r = await processAssistantMessage({ ...corpusState, userMessage: c.msg, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 82, readinessState: 'Normal', weeklyVolume: {} });
+      if (r.actionTaken || r.message.pendingConfirmation || r.updatedProfile || r.updatedWorkout) questionsChanged.push(`"${c.msg}" ran ${r.actionTaken?.toolName ?? r.message.pendingConfirmation?.tool_name ?? 'an update'}`);
+    }
+    assert(
+      stageProblems.length === 0 && questionsChanged.length === 0,
+      `The coach router runs safety → request → declared question → model, and no question changes data (stage: ${stageProblems.slice(0, 4).join('; ') || 'none'}; changed: ${questionsChanged.slice(0, 4).join('; ') || 'none'})`
+    );
+  }
+
+  // 5c. One graph: handed the app's graph, the coach builds no other (screens and coach read one set of facts).
+  {
+    const ogWorkouts = generateSeedWorkouts();
+    const ogBio = generateSeedBiometrics();
+    const ogVolume = calculateWeeklyMuscleVolume(ogWorkouts, SEED_EXERCISES) as Record<string, number>;
+    const appGraph = buildAthleteKnowledgeGraph(ogWorkouts, ogBio, SEED_EXERCISES, SAMPLE_DEMO_PROFILE, ogVolume);
+    const before = getKnowledgeGraphCacheStats();
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    const asked: string[] = [];
+    try {
+      for (const q of ['what are my goals?', 'is losing 4 kg in 8 weeks realistic?', 'how am i doing', 'what should i focus on']) {
+        const r = await processAssistantMessage({
+          userMessage: q,
+          knowledgeGraph: appGraph,
+          profile: SAMPLE_DEMO_PROFILE,
+          activeWorkout: createTodaysActiveWorkout(),
+          workouts: ogWorkouts,
+          biometrics: ogBio,
+          exerciseCatalog: SEED_EXERCISES,
+          bodyweightEmaKg: 82,
+          readinessState: 'Normal',
+          weeklyVolume: ogVolume,
+        });
+        asked.push(r.message.text.slice(0, 30));
+      }
+    } finally {
+      g.window = prevWindow;
+    }
+    const after = getKnowledgeGraphCacheStats();
+    const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
+    assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
+
+  // 5c-iii. Derived sentences are graph attributes: the plan's verdict (the Program page's lead) is the
+  // graph's planGoalStory, and the coach's answer and its context say the same thing, on each use case.
+  {
+    const problems: string[] = [];
+    for (const id of ['mid-plan-normal', 'returning-cycle-2', 'imperial-lb', 'amber-shield'] as const) {
+      const st = buildScenarioState(id);
+      const graph = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, st.activities ?? []);
+      const story = graph.planGoalStory;
+      const g = globalThis as unknown as { window?: unknown };
+      const prevWindow = g.window;
+      g.window = undefined;
+      let answer = '';
+      try {
+        answer = (await processAssistantMessage({ userMessage: 'is my plan working?', knowledgeGraph: graph, profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', weeklyVolume: {} })).message.text;
+      } finally {
+        g.window = prevWindow;
+      }
+      const envelope = buildContextEnvelope({ profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', knowledgeGraph: graph } as Parameters<typeof buildContextEnvelope>[0]);
+      const verdict = JSON.stringify(envelope).includes(`${story.verdictLabel}. ${story.lines[1]}`.replace(/"/g, '\\"'));
+      if (!answer.startsWith(`${story.goalName}: ${story.verdictLabel.toLowerCase()}.`)) problems.push(`${id}: coach "${answer.slice(0, 60)}" vs graph "${story.goalName}: ${story.verdictLabel}"`);
+      if (resolveActivePlan(st.profile).followsBlock && !verdict) problems.push(`${id}: context lacks the graph's verdict`);
+    }
+    assert(problems.length === 0, `The plan's verdict is one graph value, said the same by the Program page, the coach and its context (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
+  // 5c-iv. Steps and WHOOP are graph attributes: with two syncs on one day, the Progress chart and
+  // average, the Workout tab's count, the coach's answer and opening, and the model's fact all give the
+  // day's highest count once; the WHOOP opening is the graph's sentence and the recovery answer its strain.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const blank = { bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, activeZoneMinutes: 0 };
+    const bio = [
+      { ...blank, date: day(2), steps: 6000 },
+      { ...blank, date: day(1), steps: 8000 },
+      { ...blank, date: day(0), steps: 9000, recoveryScore: 72, strain: 11.4, hrvRmssd: 60, sleepHours: 7.2 },
+      { ...blank, date: day(0), steps: 4000 },
+    ];
+    const profile = { ...SAMPLE_DEMO_PROFILE, whoopConnected: true };
+    const graph = buildAthleteKnowledgeGraph([], bio, SEED_EXERCISES, profile, {}, []);
+    const steps = graph.stepsSummary;
+    const chart = buildStepsChart(bio);
+    const base = { profile, activeWorkout: createTodaysActiveWorkout(), workouts: [], biometrics: bio, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const, knowledgeGraph: graph };
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    let stepsReply = '';
+    let strainReply = '';
+    try {
+      stepsReply = (await processAssistantMessage({ ...base, userMessage: 'How are my steps trending?' })).message.text;
+      strainReply = (await processAssistantMessage({ ...base, userMessage: 'what is my strain' })).message.text;
+    } finally {
+      g.window = prevWindow;
+    }
+    const stepsOpening = buildCoachOpening({ ...base, place: { tab: 'analytics', detail: 'steps' } }).line;
+    const whoopOpening = buildCoachOpening({ ...base, place: { tab: 'analytics', detail: 'whoop' } }).line;
+    const prompt = buildCoachSystemPrompt({ ...base, userMessage: 'how are my steps', place: { tab: 'analytics', detail: 'steps' } });
+    const problems: string[] = [];
+    if (steps.todaySteps !== 9000 || stepsOnDate(bio) !== 9000) problems.push(`today ${steps.todaySteps} / Workout tab ${stepsOnDate(bio)}, expected 9000`);
+    if (steps.avg7d !== 7667 || averageRecentSteps(bio, 7) !== steps.avg7d) problems.push(`7-day average graph ${steps.avg7d} / Progress ${averageRecentSteps(bio, 7)}, expected 7667`);
+    if (chart.points.length !== 3 || chart.points[2].value !== 9000 || !chart.summary.includes('7,667')) problems.push(`chart ${JSON.stringify(chart.points)} ${chart.summary}`);
+    if (!stepsReply.includes(steps.progressText)) problems.push(`coach "${stepsReply.slice(0, 90)}" is not the graph's "${steps.progressText.slice(0, 60)}"`);
+    if (!stepsOpening.includes('7,667') || !stepsOpening.includes('9,000')) problems.push(`opening "${stepsOpening.slice(0, 90)}"`);
+    if (!prompt.includes(`Steps: ${steps.summary}`)) problems.push('model fact is not the graph summary');
+    if (!whoopOpening.includes(graph.whoopSummary.coachingText) || !/Recovery 72%/.test(whoopOpening)) problems.push(`whoop opening "${whoopOpening.slice(0, 90)}"`);
+    if (!/strain is 11\.4/.test(strainReply)) problems.push(`strain reply "${strainReply.slice(0, 90)}"`);
+    assert(problems.length === 0, `Steps and WHOOP are one graph value each, said the same by Progress, the Workout tab, the coach and the model (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
+  // 5c-v. Active days and joints: the model's "active days" fact counts days by the streak's rule
+  // (activeDayDates), so a 10-minute walk is logged but not an active day, as in the streak and plan
+  // answers; the offline joint answer reads the graph's joints without reordering the shared graph.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const acts = [
+      { id: 'a1', date: day(1), startedAt: `${day(1)}T08:00:00Z`, minutes: 30, type: 'cycle' as const, source: 'manual' as const },
+      { id: 'a2', date: day(2), startedAt: `${day(2)}T08:00:00Z`, minutes: 10, type: 'walk' as const, source: 'manual' as const },
+    ];
+    const st = buildScenarioState('mid-plan-normal');
+    const graph = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, acts);
+    const base = { profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: acts, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal' as const, knowledgeGraph: graph };
+    const prompt = buildCoachSystemPrompt({ ...base, userMessage: 'how many steps and active days this week', place: { tab: 'analytics', detail: 'steps' } });
+    const jointOrder = graph.joints.map((j) => j.joint).join();
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    try {
+      await processAssistantMessage({ ...base, userMessage: 'how loaded are my joints' });
+    } finally {
+      g.window = prevWindow;
+    }
+    const problems: string[] = [];
+    if (graph.activitySummary.activeDaysLast7d !== 1 || graph.activitySummary.activitiesLast7d !== 2) problems.push(`graph ${JSON.stringify(graph.activitySummary)}`);
+    if (!prompt.includes('Active days (7d): 1 (2 sessions logged')) problems.push('model fact counts a 10-minute walk as an active day');
+    if (graph.joints.map((j) => j.joint).join() !== jointOrder) problems.push('the joint answer reordered the shared graph');
+    assert(problems.length === 0, `Active days follow the streak's rule in the graph and the model's facts; the joint answer leaves the graph as it is (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
+  // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's
+  // own lean-mass reading included, and an older single-side arm reading counts as the right bicep.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const bodyLogs = [
+      { date: day(20), bodyweightKg: 84, bodyFatPct: 20, fatFreeMassKg: 65.1, armCm: 37 },
+      { date: day(1), bodyweightKg: 83, bodyFatPct: 18, fatFreeMassKg: 66.4, armCm: 37.6 },
+    ] as unknown as import('../types').BiometricLog[];
+    const ask = async (q: string) =>
+      (await processAssistantMessage({ userMessage: q, profile: SAMPLE_DEMO_PROFILE, workouts: [], biometrics: bodyLogs, activeWorkout: createTodaysActiveWorkout(), exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 83, readinessState: 'Normal', weeklyVolume: {} })).message.text;
+    const lean = await ask("what's my lean mass");
+    const arm = await ask('what is my right bicep measurement');
+    assert(
+      lean.includes(formatPreciseWeight(66.4, 'kg')) && /37\.6 cm/.test(arm),
+      `The coach's body answers read the graph: scale lean mass 66.4 kg and the older arm reading (lean: ${lean.slice(0, 120)} | arm: ${arm.slice(0, 80)})`
+    );
+  }
+
+  // 5d. One write path: each workout action names the shared function that performs it; the coach tool and
+  // a screen both call it, so a tap and a typed request change the workout the same way.
+  {
+    const toolsSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/coachTools.ts'), 'utf8');
+    const screenSrc = listSourceFiles()
+      .filter((f) => f.startsWith('src/components/'))
+      .map((f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8'))
+      .join('\n');
+    const performed = ACTIONS.filter((a) => a.performedBy?.length);
+    const unshared = performed.flatMap((a) =>
+      (a.performedBy ?? []).filter((fn) => !new RegExp(`\\b${fn}\\(`).test(toolsSrc) || !new RegExp(`\\b${fn}\\(`).test(screenSrc)).map((fn) => `${a.id} → ${fn}`)
+    );
+    assert(
+      performed.length >= 4 && unshared.length === 0,
+      `Workout actions are performed by one shared function each, called by the coach tool and the screen (${performed.length} actions; not shared: ${unshared.join(', ') || 'none'})`
+    );
+  }
+
+  // 5d-ii. One way to change saved data: every write in App.tsx and the Workout tab names a declared
+  // change (ACTIONS, SCREEN_ACTIONS or SYSTEM_EVENTS; the types reject anything else), the three lists
+  // never share an id, and every declared screen action or system event is used.
+  {
+    const writeSrc = ['src/App.tsx', 'src/components/train/TrainTab.tsx'].map((f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8')).join('\n');
+    const used = new Set([...writeSrc.matchAll(/(?:commit\(|writersFor\(|onUpdateWorkout\([^;]*, |by: StateChangeBy = )'(\w+)'/g)].map((m) => m[1]));
+    const screen = Object.keys(SCREEN_ACTIONS);
+    const system = Object.keys(SYSTEM_EVENTS);
+    const tools = ACTIONS.map((a) => a.id as string);
+    const shared = [...screen, ...system].filter((id, i, all) => tools.includes(id) || all.indexOf(id) !== i);
+    const unused = [...screen, ...system].filter((id) => !used.has(id));
+    const undeclared = [...used].filter((id) => !screen.includes(id) && !system.includes(id) && !tools.includes(id));
+    assert(
+      shared.length === 0 && unused.length === 0 && undeclared.length === 0 && used.size >= 40,
+      `Every write to saved data names one declared change (${used.size} used; shared ids: ${shared.join(', ') || 'none'}; declared but unused: ${unused.join(', ') || 'none'}; undeclared: ${undeclared.join(', ') || 'none'})`
+    );
+  }
+
+  // 5e. A typed request and a tap change the workout the same way: the coach logging set 1, adding an
+  // exercise and moving one give the same workout as the Workout tab's own calls.
+  {
+    const problems: string[] = [];
+    let checked = 0;
+    for (const id of ['mid-plan-normal', 'imperial-lb', 'amber-shield'] as const) {
+      const st = buildScenarioState(id);
+      const unit = st.profile.weightUnit || 'kg';
+      const rs = id === 'amber-shield' ? ('Amber Shield' as const) : ('Normal' as const);
+      const day = st.activeWorkout;
+      const ctx = { profile: st.profile, activeWorkout: day, workouts: st.workouts, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: rs };
+      const targets = (ex?: ExerciseSession) => (ex?.sets ?? []).map((x) => `${x.targetWeightKg}${x.completed ? '✓' : ''}`).join(',');
+      // Log set 1 heavier than planned, so the sets after it recalibrate.
+      const ex = day.exercises.find((e) => !e.sets.some((x) => x.completed) && (e.sets.find((x) => x.setType !== 'warmup')?.targetWeightKg ?? 0) > 20);
+      if (ex) {
+        const first = ex.sets.find((x) => x.setType !== 'warmup')!;
+        const kg = first.targetWeightKg + 10;
+        const coach = await executeCoachToolCall('log_workout_set', { exercise_name: ex.name, set_number: 1, weight: kg, unit: 'kg', reps: first.targetReps, rir: 0 }, ctx);
+        const screen = recordSetUpdate({ workout: day, exerciseSessionId: ex.id, setId: first.id, updated: { actualWeightKg: kg, actualReps: first.targetReps, actualRir: 0, completed: true, completedAt: new Date().toISOString() }, profile: st.profile, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, unit });
+        const c = targets(coach.updatedWorkout?.exercises.find((e) => e.id === ex.id));
+        const sc = targets(screen.workout.exercises.find((e) => e.id === ex.id));
+        checked++;
+        if (coach.mutationStatus !== 'success' || c !== sc) problems.push(`${id} log ${ex.name}: coach ${c} vs screen ${sc}`);
+      }
+      // Add an exercise not in today's workout.
+      const def = st.exercises.find((d) => !day.exercises.some((e) => e.exerciseId === d.id) && d.equipment === 'dumbbell');
+      if (def) {
+        const coach = await executeCoachToolCall('modify_workout_exercises', { action: 'add', exercise_name: def.name, sets: 3 }, ctx);
+        const prepared = prepareAddedExercise(day, newExerciseSession(def, 3), { history: st.workouts, bodyweightKg: 80, readinessState: rs, gender: st.profile.gender, experienceLevel: st.profile.experienceLevel, unit });
+        const screen = addExerciseToWorkout(day, prepared);
+        const c = targets(coach.updatedWorkout?.exercises.find((e) => e.exerciseId === def.id));
+        const sc = targets(screen.exercises.find((e) => e.exerciseId === def.id));
+        checked++;
+        if (coach.mutationStatus !== 'success' || c !== sc) problems.push(`${id} add ${def.name}: coach ${c} vs screen ${sc}`);
+      }
+      // Move the last exercise first.
+      if (day.exercises.length >= 2) {
+        const last = day.exercises[day.exercises.length - 1];
+        const coach = await executeCoachToolCall('reorder_workout_exercises', { exercise_name: last.name, position: 'first' }, ctx);
+        const screen = moveExerciseInWorkout(day, last.id, 0);
+        const order = (w?: WorkoutSession) => (w?.exercises ?? []).map((e) => `${e.exerciseId}:${e.orderCode ?? ''}`).join(',');
+        checked++;
+        if (coach.mutationStatus !== 'success' || order(coach.updatedWorkout) !== order(screen)) problems.push(`${id} move ${last.name}: coach ${order(coach.updatedWorkout)} vs screen ${order(screen)}`);
+      }
+    }
+    assert(problems.length === 0 && checked >= 6, `Coach and Workout tab log, add and move the same way (${checked} checks; problems: ${problems.slice(0, 4).join(' | ') || 'none'})`);
+  }
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
   const today = createTodaysActiveWorkout();

@@ -11,7 +11,7 @@ import { ActivityLog, activeDayDates, describeActivity } from '../engine/activeD
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import { calculateE1RM, isTimedExercise } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
-import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanShape, describePlanWeek, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { activePlanWeekVolume } from './storage';
 import { HYPERTROPHY_VOLUME_LANDMARKS } from '../engine/hypertrophyVolume';
@@ -34,7 +34,6 @@ import {
 import { localDateString, DAY_MS } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatWeight } from '../utils/units';
-import { buildAthleteGoals, buildPlanGoalStory } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
 import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, setWeightKg, isStrengthSet } from '../engine/sets';
@@ -528,9 +527,7 @@ export function buildContextEnvelope(input: {
     place,
   } = input;
 
-  const kg =
-    input.knowledgeGraph ??
-    buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume ?? {}, activities);
+  const kg = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume ?? {}, activities);
   const bwOn = bodyweightOnDate(biometrics, 0);
   const hasRealBw = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const completedWorkouts = workouts
@@ -613,7 +610,7 @@ export function buildContextEnvelope(input: {
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
       ...(plan.followsBlock
         ? (() => {
-            const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg: bodyweightEmaKg, plan, overview });
+            const story = kg.planGoalStory;
             return {
               goal_verdict: `${story.verdictLabel}. ${story.lines[1]}`,
               // What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation).
@@ -735,7 +732,8 @@ export function buildContextEnvelope(input: {
   };
 
   // Goals OOUX objects
-  const rawGoals = buildAthleteGoals({ profile, workouts, biometrics, activities });
+  // The graph's goals (built with the measured bodyweight and the Goal's expectation, as the screens show them).
+  const rawGoals = kg.goals;
   const goals: OouxGoal[] = rawGoals.map((g) => ({
     id: g.id,
     kind: g.kind,

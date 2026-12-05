@@ -1,3 +1,4 @@
+import type { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 /**
  * What the coach says first, and the suggestions under it, depending on where it was opened: in a
  * workout, on the Program page, on Progress, or on a goal. Built only from the athlete's plan and
@@ -13,8 +14,9 @@ import { calculateSessionTonnage } from '../engine/wci';
 import { formatShortDate, localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight } from '../utils/units';
-import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildPlanGoalStory, describeGoalStanding } from './athleteGoals';
-import { buildStepsCoachingSummary, buildWhoopCoachingSummary, planPosition } from './coachAnswers';
+import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildActivePlanGoalStory, describeGoalStanding } from './athleteGoals';
+import { planPosition } from './coachAnswers';
+import { knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { closestStrengthGoal } from './progressOverview';
 import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
@@ -120,6 +122,8 @@ export interface CoachOpening {
 
 export interface CoachOpeningInput {
   place: CoachPlace;
+  /** The app's graph, so the opening reads the same facts as the screens. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -185,6 +189,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
         { label: 'Log a set', text: prefilledSetLog, fill: true },
       ];
       const interventions = detectCoachInterventions({
+        knowledgeGraph: input.knowledgeGraph,
         profile: input.profile,
         activeWorkout,
         workouts,
@@ -290,6 +295,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   const kit = activeWorkout.exercises.map((ex) => ex.equipment).find((e) => KIT_WORD[e]);
   const isAmber = readinessState === 'Amber Shield';
   const highInterventions = detectCoachInterventions({
+    knowledgeGraph: input.knowledgeGraph,
     profile: input.profile,
     activeWorkout,
     workouts,
@@ -369,7 +375,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
   }
   if (m.type === 'target') {
     if (m.metric === 'steps') {
-      const stepsInfo = buildStepsCoachingSummary(input.biometrics, input.profile, input.now);
+      const stepsInfo = knowledgeGraphFor(input.knowledgeGraph, input.workouts, input.biometrics, input.exerciseCatalog, input.profile, {}, input.activities).stepsSummary;
       return composeCoachOpening({
         id: 'goal-steps',
         context: `${goal.title}: ${stepsInfo.progressText}`,
@@ -416,6 +422,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   if (place.tab === 'program') {
     const p = planPosition(profile, workouts, input.activities ?? []);
     const interventions = detectCoachInterventions({
+      knowledgeGraph: input.knowledgeGraph,
       profile,
       activeWorkout: input.activeWorkout,
       workouts,
@@ -449,7 +456,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         const phase = wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
         // Lead with the answer the Program page leads with: is the plan getting you to your goal.
         const story = p.plan.followsBlock
-          ? buildPlanGoalStory({ profile, workouts, biometrics, activities: input.activities, bodyweightKg: input.bodyweightEmaKg, plan: p.plan, overview: p.overview })
+          ? (input.knowledgeGraph?.planGoalStory ?? buildActivePlanGoalStory({ profile, workouts, biometrics, activities: input.activities, bodyweightKg: input.bodyweightEmaKg }))
           : undefined;
         const verdict = story && story.verdict !== 'too_early' ? `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ` : '';
         return `${verdict}You're in week ${p.week} of ${p.totalWeeks}${phase} of your ${p.plan.name.toLowerCase()}: ${p.overview.completedCount} of ${p.total} sessions done${
@@ -461,7 +468,8 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   }
 
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
-  const goals = buildAthleteGoals({ profile, workouts, activities: input.activities, biometrics, bodyweightKg: hasWeighIn ? input.bodyweightEmaKg : undefined, now: input.now });
+  // The app's graph carries the goals the screens show; without one (tests, the embed) they are built here the same way.
+  const goals = input.knowledgeGraph?.goals ?? buildAthleteGoals({ profile, workouts, activities: input.activities, biometrics, bodyweightKg: hasWeighIn ? input.bodyweightEmaKg : undefined, now: input.now });
   const open = place.goalId ? goals.find((g) => g.id === place.goalId) : undefined;
   if (open) return goalOpening(open, input, unit);
 
@@ -492,7 +500,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     });
   }
   if (place.detail === 'steps') {
-    const stepsInfo = buildStepsCoachingSummary(biometrics, profile, input.now);
+    const stepsInfo = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, input.exerciseCatalog, profile, {}, input.activities).stepsSummary;
     return composeCoachOpening({
       id: 'progress-steps',
       context: stepsInfo.progressText,
@@ -516,7 +524,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     }
     return composeCoachOpening({
       id: 'progress-whoop',
-      context: buildWhoopCoachingSummary(biometrics, workouts, profile),
+      context: knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, input.exerciseCatalog, profile, {}, input.activities).whoopSummary.coachingText,
       hooks,
     });
   }
@@ -613,6 +621,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   }
   if (place.detail === 'standards') {
     const balInterventions = detectCoachInterventions({
+      knowledgeGraph: input.knowledgeGraph,
       profile,
       activeWorkout: input.activeWorkout,
       workouts,

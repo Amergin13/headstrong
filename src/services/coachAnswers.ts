@@ -15,7 +15,7 @@ import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
-import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, BodyCompositionKnowledgeProfile, getExerciseBiomechanicalMeta, knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
@@ -30,16 +30,15 @@ import {
   ReadinessState,
   UserProfile,
   WorkoutSession,
-  isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
-import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
+import { formatLength, formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
-  buildAthleteGoals,
-  buildGoalExpectationProfile,
-  buildPlanGoalStory,
+  AthleteGoal,
+  GoalExpectationProfile,
+  PlanGoalStory,
   describeGoalExpectation,
   describeGoalStanding,
   effectiveExperience,
@@ -48,7 +47,8 @@ import {
   STEPS_GOAL_EXERCISE_ID,
 } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
-import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
+import { readingsByDay } from '../engine/wearableReadings';
+import { buildExerciseProgressChart, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
@@ -96,15 +96,9 @@ export function answerPlanPosition(profile: UserProfile, workouts: WorkoutSessio
  * Is the plan getting the athlete to their goal? The Program page's verdict card in words
  * (buildPlanGoalStory), then the road from here (buildPlanRoadmap).
  */
-export function answerPlanGoal(
-  profile: UserProfile,
-  workouts: WorkoutSession[],
-  biometrics: BiometricLog[],
-  activities: ActivityLog[] = [],
-  bodyweightKg?: number
-): string {
+export function answerPlanGoal(profile: UserProfile, workouts: WorkoutSession[], story: PlanGoalStory, activities: ActivityLog[] = []): string {
+  // The verdict is the graph's planGoalStory, the one the Program page leads with.
   const p = planPosition(profile, workouts, activities);
-  const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: p.plan, overview: p.overview });
   const ahead = buildPlanRoadmap(p.plan, p.overview, profile.goalPhase)
     .filter((s) => s.status !== 'done')
     .map((s) => `${s.span}: ${s.job.toLowerCase()} (${s.name.toLowerCase()})${s.status === 'current' ? ', where you are now' : ''}.`);
@@ -119,6 +113,8 @@ export function answerPlanGoal(
  */
 export function answerGoalExpectation(
   question: string,
+  /** The Goal's expectation as the graph carries it (the same value the Program page reads). */
+  goalExpectation: GoalExpectationProfile,
   profile: UserProfile,
   workouts: WorkoutSession[],
   biometrics: BiometricLog[],
@@ -188,7 +184,7 @@ export function answerGoalExpectation(
   }
   // No target named: the Goal's own expectation and tracking, as the Program page and the graph carry them.
   if (!weeksAsked && !monthsAsked && phase === (profile.goalPhase || 'Lean Bulk')) {
-    return buildGoalExpectationProfile({ profile, workouts, biometrics, activities, bodyweightKg: bw }).sentence;
+    return goalExpectation.sentence;
   }
   return realistic;
 }
@@ -232,9 +228,6 @@ export function answerShouldTrain(
 }
 
 /** "I'm tired", "feeling flat", "slept badly". */
-export const TIRED_RE =
-  /\b(?:i(?:'m| am)|feel(?:ing)?|felt)\s+(?:(?:so|really|pretty|quite|a bit|a little|super|very|kind of|kinda)\s+)?(?:tired|exhausted|drained|knackered|wiped(?: out)?|shattered|flat|sluggish|run down|burnt out|burned out|low on energy)\b|\b(?:slept (?:badly|poorly|terribly|like crap)|bad sleep|no energy|low energy|didn'?t sleep(?: well| much)?|barely slept)\b/i;
-
 /**
  * The athlete says they're tired. Taken seriously and answered from what the app knows: whether the
  * muscles in today's workout have recovered (evaluateSessionRecovery), last night's readings, and
@@ -276,9 +269,6 @@ export function answerTired(
 }
 
 /** "Why is my squat going down?", "has my bench stalled?", "how is my deadlift doing?" */
-export const LIFT_TREND_RE =
-  /\b(?:going|gone|went|trending|moving)\s+(?:down|backwards?|up)\b|\b(?:dropp(?:ed|ing)|declin\w*|stall(?:ed|ing)?|plateau\w*|stuck|regress\w*|getting (?:weaker|stronger)|weaker|stronger|improv\w*|progress\w*)\b|\bhow(?:'s| is| are)\s+(?:my\s+)?[a-z\s-]{2,30}\s+(?:doing|going|trending|coming along)\b/i;
-
 /**
  * How one lift is moving, and why. Leads with the answer in the same figures as the chart shown
  * under it (buildExerciseProgressChart, its default window) and the Program verdict
@@ -305,7 +295,7 @@ export function answerLiftTrend(
     bodyweightKg: data.bodyweightKg || 0,
     biometrics: data.biometrics,
     exerciseCatalog: data.exerciseCatalog,
-    fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => `${cm} cm` },
+    fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => formatLength(cm, unit) },
   });
   const name = exercise.name.toLowerCase();
   const pts = chart.points;
@@ -823,141 +813,6 @@ export interface EverydayContext {
   now?: number;
 }
 
-export interface StepsCoachingSummary {
-  todaySteps: number;
-  latestSteps?: number;
-  latestDate?: string;
-  avg7d: number | null;
-  prev7d: number | null;
-  goalTarget?: number;
-  loggedDays: number;
-  progressText: string;
-  improveText: string;
-}
-
-/** Shared step-count progress over time + practical guidance (zero fabricated data). */
-export function buildStepsCoachingSummary(
-  biometrics: BiometricLog[],
-  profile: UserProfile,
-  now: number = Date.now()
-): StepsCoachingSummary {
-  const todayStr = localDateString(new Date(now));
-  const todayMs = parseLocalDate(todayStr).getTime();
-  const byDate = new Map<string, number>();
-  for (const b of biometrics) {
-    if ((b.steps || 0) > 0 && b.date && b.date <= todayStr) {
-      byDate.set(b.date, Math.max(byDate.get(b.date) ?? 0, Math.round(b.steps)));
-    }
-  }
-  const entries = [...byDate.entries()]
-    .map(([date, steps]) => ({ date, steps }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const todaySteps = byDate.get(todayStr) ?? 0;
-  const latest = entries[entries.length - 1];
-  const last7 = entries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 6 * DAY_MS && ms <= todayMs;
-  });
-  const prior7 = entries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 13 * DAY_MS && ms <= todayMs - 7 * DAY_MS;
-  });
-  const avg7d = last7.length ? Math.round(last7.reduce((s, e) => s + e.steps, 0) / last7.length) : null;
-  const prev7d = prior7.length ? Math.round(prior7.reduce((s, e) => s + e.steps, 0) / prior7.length) : null;
-  const goalTarget = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps')?.target;
-
-  let progressText: string;
-  if (entries.length === 0) {
-    progressText = goalTarget
-      ? `No steps are recorded yet toward your ${goalTarget.toLocaleString()} daily step goal. Connect Health Connect in Profile → Settings → Activity apps or sync your watch to track daily steps.`
-      : 'No steps are recorded yet. Connect Health Connect in Profile → Settings → Activity apps or sync your watch to track daily steps.';
-  } else if (entries.length === 1) {
-    const when = latest.date === todayStr ? 'today' : `on ${latest.date}`;
-    progressText = goalTarget
-      ? `So far you have ${latest.steps.toLocaleString()} steps logged ${when} toward your ${goalTarget.toLocaleString()} daily goal. Keep syncing for a few days to build a 7-day average.`
-      : `So far you have ${latest.steps.toLocaleString()} steps logged ${when}. Keep syncing for a few days to build a 7-day average.`;
-  } else {
-    const currentLine =
-      todaySteps > 0
-        ? `You have ${todaySteps.toLocaleString()} steps today`
-        : `Your latest logged day was ${latest.steps.toLocaleString()} steps (${latest.date})`;
-    const avgClause = avg7d !== null ? `, and your 7-day average is ${avg7d.toLocaleString()} steps/day across ${last7.length} logged ${last7.length === 1 ? 'day' : 'days'}` : '';
-    let trendClause = '';
-    if (avg7d !== null && prev7d !== null) {
-      const diff = avg7d - prev7d;
-      if (Math.abs(diff) < 250) {
-        trendClause = ` (steady vs ${prev7d.toLocaleString()} the week before)`;
-      } else {
-        trendClause = ` (${diff > 0 ? 'up' : 'down'} ${Math.abs(diff).toLocaleString()} from ${prev7d.toLocaleString()} the week before)`;
-      }
-    } else if (entries.length >= 2) {
-      const diff = latest.steps - entries[0].steps;
-      if (Math.abs(diff) >= 250) {
-        trendClause = `, ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff).toLocaleString()} steps since ${entries[0].date}`;
-      }
-    }
-    let goalClause = '';
-    if (goalTarget) {
-      const base = avg7d ?? todaySteps;
-      const remaining = goalTarget - base;
-      goalClause =
-        remaining <= 0
-          ? ` — right on track for your ${goalTarget.toLocaleString()} daily goal.`
-          : ` — about ${remaining.toLocaleString()} steps/day shy of your ${goalTarget.toLocaleString()} daily goal.`;
-    } else {
-      goalClause = '.';
-    }
-    progressText = `${currentLine}${avgClause}${trendClause}${goalClause}`;
-  }
-
-  let improveText: string;
-  if (goalTarget && avg7d !== null && avg7d < goalTarget) {
-    const gap = goalTarget - avg7d;
-    const walksNeeded = Math.max(1, Math.round(gap / 1000));
-    improveText = `To close the ~${gap.toLocaleString()}-step gap consistently, add ${walksNeeded === 1 ? 'one 10-minute walk (~1,000 steps)' : `${Math.min(walksNeeded, 3)} short 10-minute walks`} anchored to meals or a 5-minute warm-up walk before lifting. Easy walking raises daily output without hurting leg recovery.`;
-  } else if (avg7d !== null) {
-    improveText = `To nudge your average up without burning out your legs for squats or deadlifts, aim for +1,000 steps/day for two weeks (a single 10-minute brisk walk after dinner adds roughly 1,000 steps) and park or take calls on foot.`;
-  } else {
-    improveText = `Start by syncing Health Connect or your watch so I can track your baseline, then anchor a 10-minute walk (~1,000 steps) after one meal each day.`;
-  }
-
-  return {
-    todaySteps,
-    latestSteps: latest?.steps,
-    latestDate: latest?.date,
-    avg7d,
-    prev7d,
-    goalTarget,
-    loggedDays: entries.length,
-    progressText,
-    improveText,
-  };
-}
-
-/** Concise Whoop telemetry summary built strictly from recorded values. */
-export function buildWhoopCoachingSummary(
-  biometrics: BiometricLog[],
-  workouts: WorkoutSession[],
-  profile: UserProfile
-): string {
-  if (!isWhoopConfigured(profile)) {
-    return 'Whoop is not connected yet. Connect Whoop or import a Whoop export in Watch & telemetry to see recovery, strain, HRV and sleep here.';
-  }
-  const snap = buildWhoopSnapshot(biometrics, workouts);
-  const parts: string[] = [];
-  if (snap.recoveryScore !== undefined) parts.push(`Recovery ${Math.round(snap.recoveryScore)}%`);
-  if (snap.dayStrain !== undefined) parts.push(`Day strain ${snap.dayStrain.toFixed(1)}`);
-  if (snap.workoutStrain !== undefined) parts.push(`Latest workout strain ${snap.workoutStrain.toFixed(1)}`);
-  if (snap.hrvRmssd !== undefined) parts.push(`HRV ${Math.round(snap.hrvRmssd)} ms`);
-  if (snap.restingHr !== undefined) parts.push(`Resting HR ${Math.round(snap.restingHr)} bpm`);
-  if (snap.sleepHours !== undefined) parts.push(`Sleep ${snap.sleepHours.toFixed(1)} h`);
-  if (!parts.length) {
-    return 'Whoop is set up, but no synced recovery, strain or sleep readings are saved yet. Run a sync or import your Whoop CSV in Watch & telemetry.';
-  }
-  const suffix = snap.latestDate ? ` (latest ${snap.latestDate})` : '';
-  return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting heart rate and sleep to decide whether to push or hold back today.`;
-}
-
 const friendly = (m: string) => (MUSCLE_FRIENDLY_NAMES[m as keyof typeof MUSCLE_FRIENDLY_NAMES] ?? m).toLowerCase();
 const daysAgoText = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
@@ -986,6 +841,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const unit = profile.weightUnit || 'kg';
   // Intents are declared once, in router order, in coachIntents.ts (suite 85 checks them for collisions).
   const is = (id: CoachIntentId) => coachIntentMatches(id, msg);
+  // Steps, WHOOP and other derived facts come from the app's graph (the model reads the same one).
+  const graph = () => knowledgeGraphFor(ctx.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, {}, activities);
   // Formula and research questions belong to the science cards.
   if (is('science')) return null;
   const today = activeWorkout.exercises;
@@ -1061,8 +918,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
       : `${shouldTrain()} So rest is the right call after a bad night anyway.`;
   }
   if (is('sleep_need')) {
-    const latest = [...biometrics].reverse().find((b) => b.sleepHours > 0);
-    return `Most adults need 7–9 hours a night, and sleep is when most recovery from training happens.${latest ? ` Your latest recorded night was ${latest.sleepHours} hours.` : ''} A regular bedtime helps more than catching up at the weekend.`;
+    const latest = readingsByDay(biometrics, (b) => b.sleepHours).pop();
+    return `Most adults need 7–9 hours a night, and sleep is when most recovery from training happens.${latest ? ` Your latest recorded night was ${latest.value} hours.` : ''} A regular bedtime helps more than catching up at the weekend.`;
   }
   if (is('feeling_good')) {
     return readyToTrain()
@@ -1090,7 +947,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const asksStepsDirectly = is('mentions_steps') && !asksAboutStepsCardioFit && (is('steps') || words <= 3);
   const asksContextualSteps = onStepsScreen && is('steps_followup');
   if (asksStepsDirectly || asksContextualSteps) {
-    const stepsInfo = buildStepsCoachingSummary(biometrics, profile, now);
+    const stepsInfo = graph().stepsSummary;
     const wantsImprove = /\b(improv\w*|increas\w*|raise|boost|more|better|tips?|advice|help|hit|reach)\b/.test(msg);
     const wantsTrend = /\b(trend\w*|progress\w*|over time|how am i|how'?s)\b/.test(msg);
     if (wantsImprove && (wantsTrend || onStepsScreen || stepsInfo.loggedDays > 0)) {
@@ -1111,7 +968,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (
     onWhoopScreen && is('whoop_followup')
   ) {
-    const whoopSummary = buildWhoopCoachingSummary(biometrics, workouts, profile);
+    const whoopSummary = graph().whoopSummary.coachingText;
     const tip =
       readinessState === 'Amber Shield'
         ? ` Your recovery is low today, so nothing goes up: ${LOW_RECOVERY_DEFAULT_SENTENCE} If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE} Get to bed early tonight.`
@@ -1283,24 +1140,9 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   return null;
 }
 
-/** Deterministic readout of all active goals from buildAthleteGoals (one source per number). */
-export function answerGoalsStatus(
-  profile: UserProfile,
-  workouts: WorkoutSession[],
-  biometrics: BiometricLog[],
-  activities: ActivityLog[] = [],
-  bodyweightKg?: number,
-  now = Date.now()
-): string {
+/** Deterministic readout of all active goals, as the graph carries them (the same goals the Progress cards show). */
+export function answerGoalsStatus(profile: UserProfile, all: AthleteGoal[]): string {
   const unit: WeightUnit = profile.weightUnit || 'kg';
-  const all = buildAthleteGoals({
-    profile,
-    workouts,
-    activities,
-    biometrics,
-    bodyweightKg,
-    now,
-  });
   const shown = activeGoals(all);
   if (!shown.length) {
     return "You don't have any tracked goals set up yet. Tell me a weekly session target, daily steps target, or lift goal to add one.";
@@ -1346,15 +1188,14 @@ export function answerProgramOverrides(profile: UserProfile): string {
 /** Reads body fat %, fat-free / lean mass, composition trend, and all 11 tape measurement sites. */
 export function answerBodyCompositionAndMeasurements(
   lowerMsg: string,
-  biometrics: BiometricLog[],
+  body: BodyCompositionKnowledgeProfile,
   profile: UserProfile,
   bodyweightEmaKg: number,
   now = Date.now()
 ): string | null {
+  // Every figure comes from the graph's body profile (bodyComposition), the same trends the Progress
+  // charts draw: a scale's own lean-mass reading, older single-side tape readings and the 7-day average.
   const unit: WeightUnit = profile.weightUnit || 'kg';
-  const sorted = [...biometrics].sort((a, b) => a.date.localeCompare(b.date));
-  const fmtLen = (cm: number) =>
-    unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${Math.round(cm * 10) / 10} cm`;
   const daysAgoLabel = (dateStr: string) => {
     const d = Math.max(0, Math.floor((now - parseLocalDate(dateStr).getTime()) / DAY_MS));
     return d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
@@ -1377,17 +1218,14 @@ export function answerBodyCompositionAndMeasurements(
       : BODY_MEASUREMENT_SITES;
     const lines: string[] = [];
     for (const site of sitesToReport) {
-      const entries = sorted.filter((b) => typeof b[site.field] === 'number' && (b[site.field] as number) > 0);
-      if (!entries.length) continue;
-      const latest = entries[entries.length - 1];
-      const latestVal = latest[site.field] as number;
-      const firstVal = entries[0][site.field] as number;
-      const delta = entries.length >= 2 ? Math.round((latestVal - firstVal) * 10) / 10 : 0;
+      const trend = body.tapeTrends.find((t) => t.id === site.id);
+      if (!trend?.latest || !trend.latestDate) continue;
+      const delta = trend.sampleCount >= 2 ? (trend.delta ?? 0) : 0;
       const deltaTxt =
-        entries.length >= 2 && Math.abs(delta) >= 0.1
-          ? ` (${delta > 0 ? '+' : '−'}${fmtLen(Math.abs(delta))} since ${entries[0].date})`
+        trend.sampleCount >= 2 && Math.abs(delta) >= 0.1
+          ? ` (${delta > 0 ? '+' : '−'}${formatLength(Math.abs(delta), unit)} since ${trend.baselineDate})`
           : '';
-      lines.push(`• **${site.label}**: ${fmtLen(latestVal)} (${daysAgoLabel(latest.date)})${deltaTxt}`);
+      lines.push(`• **${site.label}**: ${formatLength(trend.latest, unit)} (${daysAgoLabel(trend.latestDate)})${deltaTxt}`);
     }
     if (!lines.length) {
       const siteName = matchedSiteIds
@@ -1402,41 +1240,34 @@ export function answerBodyCompositionAndMeasurements(
   const asksComp = mentions.readings.some((k) => (COMPOSITION_READINGS as readonly string[]).includes(k));
   if (!asksComp) return null;
 
-  const weighIns = sorted.filter((b) => (b.bodyweightKg || 0) > 0);
-  const bfEntries = sorted.filter((b) => typeof b.bodyFatPct === 'number' && b.bodyFatPct > 0);
-  const compEntries = sorted.filter(
-    (b) => (b.bodyweightKg || 0) > 0 && typeof b.bodyFatPct === 'number' && b.bodyFatPct > 0
-  );
+  const scale = (id: string) => body.scaleTrends.find((t) => t.id === id);
+  const weight = scale('weight');
+  const bodyFat = scale('body_fat');
+  const lean = scale('fat_free_mass');
 
-  if (!weighIns.length && !bfEntries.length) {
+  if (!weight?.latest && !bodyFat?.latest) {
     return `You haven't logged bodyweight or body fat yet. Say "Log weight 80 kg" or "Log body fat 16%" (or enter them in Progress → Composition) and I'll track your weight, body fat, and lean body mass together.`;
   }
 
   const parts: string[] = [];
-  if (weighIns.length) {
-    const latestW = weighIns[weighIns.length - 1];
+  if (weight?.latest && weight.latestDate) {
     parts.push(
-      `Latest weight: **${formatPreciseWeight(latestW.bodyweightKg, unit)}** (${daysAgoLabel(latestW.date)}; 7-day average ${formatPreciseWeight(bodyweightEmaKg, unit)})`
+      `Latest weight: **${formatPreciseWeight(weight.latest, unit)}** (${daysAgoLabel(weight.latestDate)}; 7-day average ${formatPreciseWeight(weight.ema7d ?? bodyweightEmaKg, unit)})`
     );
   }
-  if (bfEntries.length) {
-    const latestBf = bfEntries[bfEntries.length - 1];
-    parts.push(`Latest body fat: **${latestBf.bodyFatPct}%** (${daysAgoLabel(latestBf.date)})`);
+  if (bodyFat?.latest && bodyFat.latestDate) {
+    parts.push(`Latest body fat: **${bodyFat.latest}%** (${daysAgoLabel(bodyFat.latestDate)})`);
   }
-  if (compEntries.length) {
-    const latestComp = compEntries[compEntries.length - 1];
-    const lbmLatest = Math.round(latestComp.bodyweightKg * (1 - latestComp.bodyFatPct! / 100) * 10) / 10;
-    parts.push(`Estimated lean body mass: **${formatPreciseWeight(lbmLatest, unit)}**`);
-    if (compEntries.length >= 2) {
-      const firstComp = compEntries[0];
-      const lbmFirst = Math.round(firstComp.bodyweightKg * (1 - firstComp.bodyFatPct! / 100) * 10) / 10;
-      const lbmDelta = Math.round((lbmLatest - lbmFirst) * 10) / 10;
-      const bfDelta = Math.round((latestComp.bodyFatPct! - firstComp.bodyFatPct!) * 10) / 10;
+  if (lean?.latest) {
+    parts.push(`Estimated lean body mass: **${formatPreciseWeight(lean.latest, unit)}**`);
+    if (lean.sampleCount >= 2 && (bodyFat?.sampleCount ?? 0) >= 2) {
+      const lbmDelta = Math.round((lean.delta ?? 0) * 10) / 10;
+      const bfDelta = Math.round((bodyFat?.delta ?? 0) * 10) / 10;
       const lbmDir = Math.abs(lbmDelta) < 0.2 ? 'steady' : `${lbmDelta > 0 ? '+' : '−'}${formatPreciseWeight(Math.abs(lbmDelta), unit)}`;
       const bfDir = Math.abs(bfDelta) < 0.2 ? 'steady' : `${bfDelta > 0 ? '+' : ''}${bfDelta}%`;
-      parts.push(`Trend since ${firstComp.date}: lean mass ${lbmDir}, body fat ${bfDir}`);
+      parts.push(`Trend since ${lean.baselineDate}: lean mass ${lbmDir}, body fat ${bfDir}`);
     }
-  } else if (weighIns.length && !bfEntries.length) {
+  } else if (weight?.latest && !bodyFat?.latest) {
     parts.push('Log a body fat % reading so I can compute and trend your lean body mass alongside weight.');
   }
   return parts.map((p) => `• ${p}`).join('\n');

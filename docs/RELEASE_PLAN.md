@@ -47,7 +47,7 @@ Every change passes the tiers that apply to it. Commands are in `package.json`.
 
 ### 1. Every change: automated (`npm run qa`)
 
-Type check, engine suites (incl. suite 85 coherence and suite 86 coach conversations), API proxy tests, production build, and `test:local:e2e` (the local API routes plus all 13 Local Test Lab scenarios rendering without an error screen). CI runs the first four on every PR. Add `npm run audit:swaps` when a change touches swaps, exercise data or load rules.
+Type check, engine suites (incl. suite 85 coherence and suite 86 coach conversations), API proxy tests, production build, and `test:local:e2e` (the local API routes, all 13 Local Test Lab scenarios rendering without an error screen, and every line of text on 11 use cases' Workout, Program and Progress tabs passing the copy checks the coach's replies pass: `runReadAloudQaGate` and `clinicalAdviceIn`, via `scripts/screenCopy.ts`). CI runs the first four on every PR. Add `npm run audit:swaps` when a change touches swaps, exercise data or load rules.
 
 ### 2. Every UI, copy or number change: visual (`npm run qa:screens`)
 
@@ -96,6 +96,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-13 | Every goal says what is realistic | Must | Review | UC4, UC5, UC7 |
 | H1-14 | A missed workout never costs the athlete | Must | Done | UC1, UC6 |
 | H1-15 | One source for every rule, and nothing solo | Must | Review | all |
+| H1-16 | One graph, one write path, one router | Must | Review | all |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -232,6 +233,19 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Second scan, every source file: 12 regex rules were written out more than once (summary claim checks in four AI surfaces, lift nicknames in goals and Progress cards, swap phrases, a weight with its unit). Each now lives once (`SUMMARY_CLAIM_RULES`, `EVERYDAY_LIFT_NAMES`, `WEIGHT_WITH_UNIT`) and `npm run audit:duplicates` fails on any long pattern written twice.
 
 **Done when:** `npm run qa` passes with the audit in it, and a second scan finds nothing new.
+
+### H1-16 One graph, one write path, one router
+
+**Outcome:** the structure pulls new work towards the owner, so duplication can't come back the way it did. The causes are in `docs/ARCHITECTURE_INVESTIGATION.md`.
+
+- [x] One graph: screens, the coach, its context, interventions and the finish summary read the graph `App.tsx` builds (`knowledgeGraphFor` only as a fallback). The design-system catalogue and science library left the graph. Found and fixed: the coach's context had goals without bodyweight or expectation; lb athletes saw cm in the exercise sheet and coach chart; the graph rounded bodyweight to plates; the coach's body answer ignored a scale's lean mass and older arm readings; two watch syncs on one day gave three different step counts (Workout tab, Progress, coach); the coach's recovery answer read the last saved row, not the recovery card's reading; the model counted a 10-minute walk as an active day while the streak did not.
+- [x] One write path: logging a set, swap, add, remove and move each run one shared function (`ACTIONS` `performedBy`), called by the Workout tab and the coach tool. Found and fixed: a coach-logged set skipped recalibration and carry-forward; a coach-added exercise used its own builder; a coach reorder didn't renumber.
+- [x] One router: `coachRouteStage` runs safety → request → declared question → model; 16 inline question patterns became `COACH_INTENTS` with corpus phrases and declared overlaps.
+- [x] Screen copy passes the coach's copy checks in `npm run qa`; the plan's verdict (`planGoalStory`), the steps sentences (`stepsSummary`) and the WHOOP sentence (`whoopSummary`) are graph attributes, built once (`wearableReadings.ts` for steps and WHOOP) and read by Progress, the coach's answers and openings and the model's facts.
+- [x] Call-site checks: `audit:duplicates` allows the graph builders and the workout-change steps only in their listed files; three source-text checks retired; `governance.ts` holds only binding rules (background in `governanceBackground.ts`).
+- [x] One way to change saved data: all 112 writes in `App.tsx` go through `commit(by, …)`, which names an `ACTIONS` tool, a `SCREEN_ACTIONS` tap or a `SYSTEM_EVENTS` event; the Workout tab and the coach pass theirs. `audit:duplicates` check 8 fails on a setter called anywhere else; suite 85 checks every declared change is distinct and used.
+
+**Done when:** `npm run qa` passes and a new copy of a graph fact, a workout change or a question pattern fails it.
 
 ### H1-04 All copy follows the guidelines
 

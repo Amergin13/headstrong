@@ -14,7 +14,7 @@ import {
   resolveActiveOverlay,
 } from '../engine/continuityEngine';
 import { isTimedExercise, isUnilateralExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
-import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import {
   buildPlanOverview,
   generatePlanWorkout,
@@ -29,11 +29,6 @@ import {
   matchesWorkoutTemplateFilter,
   previewProgramOverrides,
 } from '../engine/programOverrides';
-import {
-  getMovementFamilyLabel,
-  getMovementVectorId,
-  prescribeDoubleProgression,
-} from '../engine/progression';
 import { reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
@@ -68,7 +63,7 @@ import {
   WorkoutSet,
   resolveWorkoutDisplaySettings,
 } from '../engine/types';
-import { ensureWarmupSetsOnExercise, isCompoundMovement, isFirstCompoundForPillar } from '../engine/warmup';
+import { isCompoundMovement } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
 import { localDateOffset, localDateString, DAY_MS } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
@@ -89,7 +84,7 @@ import { detectGoalChange } from './coachGoals';
 import { GOOGLE_AUTH_CONFIG, isSupabaseConfigured } from './googleAuthService';
 import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
-import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
+import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepareAddedExercise, removeExerciseFromWorkout, prepareSessionForAthlete, recordSetUpdate, swapExerciseInWorkout } from './sessionPreparation';
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
@@ -814,6 +809,8 @@ export type SupabaseSyncHook = (payload: {
 }) => Promise<{ ok: boolean; error?: string }>;
 
 export interface CoachToolExecutionContext {
+  /** The app's graph, so tools read the same derived facts as the screens. */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   profile: UserProfile;
   activeWorkout: WorkoutSession;
   workouts: WorkoutSession[];
@@ -1824,83 +1821,18 @@ function buildCalibratedAddedExercise(
   workout: WorkoutSession,
   context: CoachToolExecutionContext
 ): { exercise: ExerciseSession; fallbackKg: number; isPureBw: boolean } {
-  const unit = context.profile.weightUnit || 'kg';
-  const meta = getExerciseBiomechanicalMeta(def);
-  const timed = isTimedExercise(def);
+  // The same new exercise and the same load engine as the Workout tab's "Add exercise" sheet.
   const isPureBw = def.equipment === 'bodyweight' && !def.isWeightedCalisthenic;
-  const holdSecs = def.defaultDurationSeconds || 45;
-  const cleanSets = Math.max(1, Math.min(8, Math.round(setsCount || 3)));
-  const seedEx: ExerciseSession = {
-    id: `coach-add-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    exerciseId: def.id,
-    name: def.name,
-    pillar: def.pillar,
-    equipment: def.equipment,
-    isRdl: def.isRdl,
-    isWeightedCalisthenic: def.isWeightedCalisthenic,
-    isIsolation: meta.isIsolation,
-    movementFamily: getMovementVectorId(def),
-    movementFamilyLabel: getMovementFamilyLabel(def),
-    resistanceProfile: meta.resistanceProfile,
-    sfrScore: meta.sfrScore,
-    minReps: timed ? 1 : def.defaultRepRange[0],
-    maxReps: timed ? 1 : def.defaultRepRange[1],
-    ...(timed ? { repTargetType: 'duration' as const, durationSeconds: holdSecs, tempo: `${holdSecs}sec` } : {}),
-    notes: timed
-      ? `Hold with controlled tension for ${holdSecs}s per set.`
-      : meta.resistanceProfile === 'lengthened'
-      ? 'Focus on a controlled stretch at the bottom of each rep.'
-      : 'Keep a steady, controlled pace on every rep.',
-    sets: Array.from({ length: cleanSets }, (_, i) => i + 1).map((n) => ({
-      id: `coach-s-${Date.now()}-${n}`,
-      setNumber: n,
-      targetWeightKg: isPureBw ? 0 : def.equipment === 'dumbbell' ? (usesOneDumbbell(def) ? 16 : 12) : 40,
-      targetReps: timed ? 1 : def.defaultRepRange[0],
-      targetRir: n === cleanSets ? 1 : 2,
-      ...(timed ? { targetDurationSeconds: holdSecs, actualDurationSeconds: holdSecs } : {}),
-      completed: false,
-      setType: 'working' as const,
-    })),
-  };
-
-  const rx = prescribeDoubleProgression(
-    seedEx,
-    context.readinessState,
-    context.workouts,
-    context.bodyweightEmaKg,
-    context.profile.goalPhase
-  );
-  const fallbackKg = isPureBw
-    ? 0
-    : startingWeightForNewExercise(workout, seedEx, {
-        history: context.workouts,
-        bodyweightKg: context.bodyweightEmaKg,
-        readinessState: context.readinessState,
-        gender: context.profile.gender,
-        experienceLevel: context.profile.experienceLevel,
-        unit,
-      }) ?? rx.nextWeightKg;
-
-  const baseHydrated: ExerciseSession = {
-    ...seedEx,
-    sets: seedEx.sets.map((s, idx) => ({
-      ...s,
-      targetWeightKg: fallbackKg,
-      actualWeightKg: fallbackKg,
-      targetReps: timed ? 1 : (rx.nextTargetReps[idx] ?? def.defaultRepRange[0]),
-      actualReps: timed ? 1 : (rx.nextTargetReps[idx] ?? def.defaultRepRange[0]),
-    })),
-  };
-  const isFirstComp = isFirstCompoundForPillar(
-    baseHydrated,
-    workout.exercises.length,
-    [...workout.exercises, baseHydrated]
-  );
-  return {
-    exercise: timed ? baseHydrated : ensureWarmupSetsOnExercise(baseHydrated, isFirstComp),
-    fallbackKg,
-    isPureBw,
-  };
+  const exercise = prepareAddedExercise(workout, newExerciseSession(def, setsCount), {
+    history: context.workouts,
+    bodyweightKg: context.bodyweightEmaKg,
+    readinessState: context.readinessState,
+    gender: context.profile.gender,
+    experienceLevel: context.profile.experienceLevel,
+    unit: context.profile.weightUnit || 'kg',
+  });
+  const fallbackKg = isPureBw ? 0 : (exercise.sets.find((s) => isWorkingSet(s))?.targetWeightKg ?? 0);
+  return { exercise, fallbackKg, isPureBw };
 }
 
 export async function executeModifyWorkoutExercises(
@@ -1950,14 +1882,8 @@ export async function executeModifyWorkoutExercises(
         errorMessage: 'Cannot empty active workout.',
       };
     }
-    const nextExercises =
-      completedSets.length === 0
-        ? activeWorkout.exercises.filter((e) => e.id !== target.id)
-        : activeWorkout.exercises.map((e) =>
-            e.id === target.id
-              ? { ...e, sets: completedSets.map((s, idx) => ({ ...s, setNumber: idx + 1 })) }
-              : e
-          );
+    // The same remove as Skip today on the card: logged sets stay, nothing done is lost.
+    const nextExercises = removeExerciseFromWorkout(activeWorkout, target.id).exercises;
     return commitMutationTransaction({
       context,
       toolName: 'modify_workout_exercises',
@@ -2011,7 +1937,7 @@ export async function executeModifyWorkoutExercises(
     context,
     toolName: 'modify_workout_exercises',
     actionType: 'ADD_EXERCISE',
-    updatedWorkout: { ...activeWorkout, exercises: [...activeWorkout.exercises, finalEx] },
+    updatedWorkout: addExerciseToWorkout(activeWorkout, finalEx),
     stateDiff: {
       object_type: 'Workout',
       object_id: activeWorkout.id,
@@ -3840,6 +3766,7 @@ export async function executeRebalanceProgram(
     readinessState: context.readinessState,
     activities: context.activities,
     trainingPlan: plan,
+    knowledgeGraph: context.knowledgeGraph,
   });
 
   const focusMap: Record<NonNullable<RebalanceProgramArgs['focus']>, string[]> = {
@@ -4115,7 +4042,8 @@ export async function executeLogWorkoutSet(
 
   let nextWeightKg = setWeightKg(prevSet);
   if (typeof rawArgs.weight === 'number' && Number.isFinite(rawArgs.weight)) {
-    const converted = Math.round(unitToKg(rawArgs.weight, inputUnit) * 10) / 10;
+    // Converted exactly, as the Workout tab stores a typed weight, so 200 lb stays 200 lb on screen.
+    const converted = unitToKg(rawArgs.weight, inputUnit);
     if (converted < 0 || converted > 500) {
       return {
         toolName: 'log_workout_set',
@@ -4196,27 +4124,28 @@ export async function executeLogWorkoutSet(
   }
 
   const nowIso = new Date().toISOString();
-  const nextSet: WorkoutSet = {
-    ...prevSet,
-    actualWeightKg: nextWeightKg,
-    actualReps: timed ? 1 : nextReps,
-    ...(repsLeft !== undefined ? { actualRepsLeft: repsLeft } : {}),
-    ...(repsRight !== undefined ? { actualRepsRight: repsRight } : {}),
-    ...(nextDuration !== undefined ? { actualDurationSeconds: nextDuration } : {}),
-    actualRir: nextRir,
-    completed: true,
-    completedAt: nowIso,
-  };
-
-  const updatedWorkout: WorkoutSession = {
-    ...activeWorkout,
-    startedAt: activeWorkout.startedAt || nowIso,
-    exercises: activeWorkout.exercises.map((ex) =>
-      ex.id === targetEx!.id
-        ? { ...ex, sets: ex.sets.map((s, idx) => (idx === setIdx ? nextSet : s)) }
-        : ex
-    ),
-  };
+  // The same function a tick on the Workout tab runs: the sets still to do recalibrate after set 1,
+  // or carry this weight forward, exactly as if the athlete had logged it on screen.
+  const recorded = recordSetUpdate({
+    workout: { ...activeWorkout, startedAt: activeWorkout.startedAt || nowIso },
+    exerciseSessionId: targetEx.id,
+    setId: prevSet.id,
+    updated: {
+      actualWeightKg: nextWeightKg,
+      actualReps: timed ? 1 : nextReps,
+      ...(repsLeft !== undefined ? { actualRepsLeft: repsLeft } : {}),
+      ...(repsRight !== undefined ? { actualRepsRight: repsRight } : {}),
+      ...(nextDuration !== undefined ? { actualDurationSeconds: nextDuration } : {}),
+      actualRir: nextRir,
+      completed: true,
+      completedAt: nowIso,
+    },
+    profile: context.profile,
+    exerciseCatalog,
+    bodyweightEmaKg: context.bodyweightEmaKg,
+    unit: profileUnit,
+  });
+  const updatedWorkout = recorded.workout;
 
   const pairSuffix = usesTwoDumbbells(targetEx) ? ' each' : '';
   const loadLabel =
@@ -4236,6 +4165,7 @@ export async function executeLogWorkoutSet(
     toolName: 'log_workout_set',
     actionType: 'LOG_WORKOUT_SET',
     updatedWorkout,
+    ...(recorded.progressionStates ? { updatedProfile: { exerciseProgressionStates: recorded.progressionStates } } : {}),
     stateDiff: {
       object_type: 'Workout',
       object_id: activeWorkout.id,
@@ -4307,13 +4237,12 @@ export async function executeReorderWorkoutExercises(
     };
   }
 
-  const nextExercises = [...remaining];
-  nextExercises.splice(toIdx, 0, target);
   return commitMutationTransaction({
     context,
     toolName: 'reorder_workout_exercises',
     actionType: 'REORDER_WORKOUT',
-    updatedWorkout: { ...activeWorkout, exercises: nextExercises },
+    // The same move as the card's Move down, so numbered order codes follow the new order.
+    updatedWorkout: moveExerciseInWorkout(activeWorkout, target.id, toIdx),
     stateDiff: {
       object_type: 'Workout',
       object_id: activeWorkout.id,

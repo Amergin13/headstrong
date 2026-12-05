@@ -36,6 +36,7 @@ import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { bodyweightOnDate, seedBodyweightKg } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
+import { stepsOnDate } from '../engine/wearableReadings';
 import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
@@ -1021,12 +1022,6 @@ export function ownGoalName(exerciseId: string, libraryName: string): string {
 }
 
 /** Steps recorded for `date` (defaults to today in local time). */
-export function stepsOnDate(biometrics: BiometricLog[], date: string = localDateString()): number {
-  const entry = [...biometrics].reverse().find((b) => b.date === date && (b.steps ?? 0) > 0)
-    ?? [...biometrics].reverse().find((b) => b.date === date);
-  return Math.max(0, Math.round(entry?.steps ?? 0));
-}
-
 const CHINUP_IDS = new Set(['ex-chinup', 'ex-weighted-pullup', 'ex-hammer-chinup']);
 
 /** A goal of the athlete's own, or null when the target isn't one that can be tracked. */
@@ -1292,6 +1287,17 @@ export const liftName = (name: string): string => {
   const plain = name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/^Barbell\s+/i, '').trim();
   return `${plain.charAt(0).toUpperCase()}${plain.slice(1).toLowerCase()}`;
 };
+
+/**
+ * The active plan's verdict: whether it is getting the athlete to their goal, in the Program page's
+ * words. The graph holds it (AthleteKnowledgeGraph.planGoalStory) so the Program page, the coach's
+ * answer, its opening and its context all read one value.
+ */
+export function buildActivePlanGoalStory(input: AthleteGoalsInput & { expectation?: GoalExpectationProfile }): PlanGoalStory {
+  const plan = resolveActivePlan(input.profile);
+  const overview = buildPlanOverview(input.workouts, plan, input.activities ?? [], input.profile.planCycleStarts, input.profile.planStartWorkouts);
+  return buildPlanGoalStory({ ...input, plan, overview });
+}
 
 /**
  * Is the plan getting the athlete to their chosen goal? Judged on the chosen goal's own signs

@@ -14,6 +14,22 @@
 
 export type CoachIntentId =
   | 'rest_day'
+  | 'memories'
+  | 'tired'
+  | 'lift_trend'
+  | 'goal_expectation'
+  | 'plan_working'
+  | 'goals_status'
+  | 'program_edits'
+  | 'weekly_schedule'
+  | 'last_tonnage'
+  | 'exercise_history'
+  | 'exercise_joints'
+  | 'streak'
+  | 'plan_position'
+  | 'should_train'
+  | 'why_weight'
+  | 'rest_times'
   | 'science'
   | 'thanks'
   | 'effort'
@@ -54,7 +70,23 @@ export interface CoachIntent {
   /** What the athlete is asking, in a few words. */
   about: string;
   test: (msg: string) => boolean;
+  /** A request this intent carries out with a coach tool when it isn't phrased as a question ("take a rest day"). */
+  acts?: string;
 }
+
+import { mentionsIn, messageAllowsActions } from '../engine/objectModel';
+import { needsSafetyReply } from '../engine/safetySignals';
+
+/** "I'm pretty tired today", "slept badly": tiredness in the athlete's words. */
+export const TIRED_RE =
+  /\b(?:i(?:'m| am)|feel(?:ing)?|felt)\s+(?:(?:so|really|pretty|quite|a bit|a little|super|very|kind of|kinda)\s+)?(?:tired|exhausted|drained|knackered|wiped(?: out)?|shattered|flat|sluggish|run down|burnt out|burned out|low on energy)\b|\b(?:slept (?:badly|poorly|terribly|like crap)|bad sleep|no energy|low energy|didn'?t sleep(?: well| much)?|barely slept)\b/i;
+
+/** How one lift is moving ("why is my squat going down?", "how's my bench doing"). */
+export const LIFT_TREND_RE =
+  /\b(?:going|gone|went|trending|moving)\s+(?:down|backwards?|up)\b|\b(?:dropp(?:ed|ing)|declin\w*|stall(?:ed|ing)?|plateau\w*|stuck|regress\w*|getting (?:weaker|stronger)|weaker|stronger|improv\w*|progress\w*)\b|\bhow(?:'s| is| are)\s+(?:my\s+)?[a-z\s-]{2,30}\s+(?:doing|going|trending|coming along)\b/i;
+
+/** "Why is the weight up?": asks why a weight or rep target is what it is. */
+export const WHY_WEIGHT_RE = /\bwhy\b.*\b(weights?|heavier|lighter|reps?|load)\b/;
 
 const MISSED_WORDS = /\b(missed|miss(ing)?|skip(ped|ping)?)\b/;
 const REST_WORD = /\brest\b/;
@@ -64,7 +96,71 @@ export const COACH_INTENTS: CoachIntent[] = [
   {
     id: 'rest_day',
     about: 'take, log or ask about a rest day today (the rest-day check or the log_rest_day action)',
+    acts: 'log_rest_day',
     test: (m) => /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(m),
+  },
+  // Questions about the athlete's own plan and data, answered from the graph before the everyday answers.
+  {
+    id: 'memories',
+    about: 'what the coach has saved about the athlete',
+    test: (m) => /\b(what do you remember|what have you saved|my (?:saved )?(?:memories|notes)|list (?:my )?memories|show (?:my )?memories)\b/i.test(m),
+  },
+  {
+    id: 'tired',
+    about: 'feeling tired today',
+    test: (m) => TIRED_RE.test(m) && !/\b(why|after|during|between)\b/.test(m),
+  },
+  {
+    id: 'lift_trend',
+    about: 'how one named lift is moving, and why (needs a logged lift named)',
+    test: (m) => LIFT_TREND_RE.test(m) && !/\b(should|today|how (?:much|heavy)|next (?:time|session)|weekly|this week|sets)\b/.test(m),
+  },
+  {
+    id: 'goal_expectation',
+    about: 'whether a goal or target is realistic',
+    test: (m) => mentionsIn(m).hits.some((h) => h.object === 'Goal' && h.key === 'expectation') && !/\b(today|this set|next set|on the bar|warm ?up)\b/.test(m),
+  },
+  {
+    id: 'plan_working',
+    about: 'whether the plan is working for the goal',
+    test: (m) =>
+      /\b(is (?:my|the|this) (?:plan|program|programme|training) working|is it working|am i on track|on track (?:for|with) my goal|(?:my|the) roadmap|is (?:my|the) (?:plan|program) getting me)\b/i.test(m),
+  },
+  {
+    id: 'goals_status',
+    about: "the athlete's goals and how each is going",
+    test: (m) => /\b(what (?:are|is) my goals?|show (?:me )?my goals?|my active goals?|how are my goals)\b/i.test(m),
+  },
+  {
+    id: 'program_edits',
+    about: 'the changes made to the plan',
+    test: (m) => /\b(custom (?:changes?|edits?|adaptations?|overrides?)|program (?:changes?|edits?|adaptations?|overrides?)|what have i changed|what edits)\b/i.test(m),
+  },
+  {
+    id: 'weekly_schedule',
+    about: 'how the training week is laid out',
+    test: (m) => /\b(how does (?:the|my) weekly schedule work|weekly schedule|schedule rest days|when do i train)\b/i.test(m),
+  },
+  {
+    id: 'last_tonnage',
+    about: "the last workout's total weight lifted",
+    test: (m) =>
+      /\b(my|last|previous)\b.*\b(tonnage|work capacity|wci)\b|\b(what was|how much) (?:was )?my (?:total )?(?:tonnage|volume|work capacity|wci)\b.*\b(last|previous|workout|session)\b/i.test(m),
+  },
+  {
+    id: 'exercise_history',
+    about: 'what was lifted before on a named exercise (needs an exercise named)',
+    test: (m) => /\b(what did i lift|last time|history|previous(?:ly)?)\b.*\b(?:on|for)\b|\b(?:my )?history (?:on|for)\b/i.test(m),
+  },
+  {
+    id: 'exercise_joints',
+    about: 'which joints a named exercise loads (needs an exercise named)',
+    test: (m) => /\b(which|what) joints?\b|\bresistance profile\b|\baxial load\b/i.test(m),
+  },
+  {
+    id: 'streak',
+    about: 'the training streak',
+    test: (m) => /\bstreak\b/.test(m),
   },
   {
     id: 'science',
@@ -109,6 +205,7 @@ export const COACH_INTENTS: CoachIntent[] = [
   {
     id: 'plan_reset',
     about: 'restart the plan from workout 1 (a plan action, never the missed-workout answer)',
+    acts: 'reset_program',
     test: (m) =>
       /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(\d+|one)|workout\s*\d+|week\s*\d+|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(\d+|one)|workout\s*\d+|week\s*\d+|(the\s+)?(beginning|start|scratch)))\b/.test(
         m,
@@ -276,6 +373,37 @@ export const COACH_INTENTS: CoachIntent[] = [
     about: 'creatine and supplements',
     test: (m) => /\b(creatine|supplements?|bcaas?|pre-?workout (powder|drink|supplement))\b/.test(m),
   },
+  // Checked after the everyday answers, in this order.
+  {
+    id: 'plan_position',
+    about: 'where the athlete is in the plan and what comes next',
+    test: (m) =>
+      /\b(what|which) week\b|\bweek am i\b|\b(sessions?|workouts?) (are )?left\b|\bhow far (am i|through)\b|\bwhere am i in\b|\bwhat'?s next\b|\bwhat is next\b|\bnext workout\b|\bafter this (workout|session)\b|\bwhich phase\b|\bwhat phase\b/.test(m),
+  },
+  {
+    id: 'should_train',
+    about: 'whether to train today, from recovery',
+    test: (m) =>
+      (/\bshould i (train|work ?out|lift|go to the gym|skip)\b(?! (to|till|until) failure)/.test(m) &&
+        !/\b(?:how|what way|why)\s+should\s+i\s+(?:train|lift|work ?out)\b/.test(m) &&
+        !/\bshould i (?:train|lift|work ?out) (?:for|to|with|more|less|heavier|lighter|faster|after|when|while)\b/.test(m)) ||
+      /\b(am i|are my muscles) (ready|recovered)\b|\b(ok|okay|fine) to train\b|\bcan i train\b/.test(m),
+  },
+  {
+    id: 'why_weight',
+    about: "why today's weight or reps changed (also when a named exercise follows WHY_WEIGHT_RE)",
+    test: (m) =>
+      WHY_WEIGHT_RE.test(m) &&
+      (/\b(go|goes|went|gone|change[ds]?|up|down|drop(ped)?|increase[ds]?|same|heavier|lighter|more|less|higher|lower|set\s+to|prescribed|chosen|picked)\b/.test(m) ||
+        /\bwhy\s+(?:are|is)\s+(?:my\s+|the\s+|today['’]?s\s+|these\s+)*(?:weights?|loads?)\b|\bwhy\b.*\b(?:weights?|loads?)\b.*\b(?:today|these|this|what they are)\b/.test(m)),
+  },
+  {
+    id: 'rest_times',
+    about: 'rest between sets',
+    test: (m) =>
+      !/\b(why|explain|science|formula|research)\b/.test(m) &&
+      /\b(how long|how much|how many (minutes|seconds))\b.*\brest\b|\brest (times?|between|periods?)\b/.test(m),
+  },
   // Checked after the everyday answers: a loose mention of progress, answered from logged history only
   // when no model is ready (aiAssistantService).
   {
@@ -306,6 +434,31 @@ export const COACH_INTENT_OVERLAPS: {
   then: CoachIntentId;
   why: string;
 }[] = [
+  {
+    first: 'last_tonnage',
+    then: 'last_workout',
+    why: 'asking for the tonnage wants that one figure, not the whole last workout',
+  },
+  {
+    first: 'rest_day',
+    then: 'should_train',
+    why: '"should I skip today?" is answered by the rest-day check, which is the same recovery check with the rest-day choice',
+  },
+  {
+    first: 'missed',
+    then: 'should_train',
+    why: 'a missed workout gets the coming-back answer; the plain recovery check comes after the everyday answers',
+  },
+  {
+    first: 'two_a_day',
+    then: 'should_train',
+    why: '"should I train every day?" is about frequency, not about today\'s recovery',
+  },
+  {
+    first: 'tired',
+    then: 'bad_sleep',
+    why: '"I slept badly" is how the athlete feels today: the tired reply reads last night\'s sleep and recovery and offers the choice',
+  },
   {
     first: 'rest_day',
     then: 'missed',
@@ -394,7 +547,8 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: 'take a rest day', intent: 'rest_day' },
   { msg: "i can't train today", intent: 'rest_day' },
   { msg: 'i am really sore from yesterday', intent: 'soreness' },
-  { msg: 'i slept badly last night', intent: 'bad_sleep' },
+  { msg: 'i slept badly last night', intent: 'tired' },
+  { msg: 'will one bad night of sleep ruin my workout', intent: 'bad_sleep' },
   { msg: 'how much sleep do i need', intent: 'sleep_need' },
   { msg: 'feeling great today', intent: 'feeling_good' },
   { msg: 'does a walk count as a workout', intent: 'what_counts' },
@@ -416,10 +570,28 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: 'should i train to failure', intent: 'effort' },
   { msg: 'thanks', intent: 'thanks' },
   { msg: 'how is the estimated max formula worked out', intent: 'science' },
+  { msg: 'what do you remember about me', intent: 'memories' },
+  { msg: "i'm pretty tired today", intent: 'tired' },
+  { msg: 'can i lose 6 kg in 6 weeks?', intent: 'goal_expectation' },
+  { msg: 'is my plan working?', intent: 'plan_working' },
+  { msg: 'am i on track for my goal', intent: 'plan_working' },
+  { msg: 'what are my goals', intent: 'goals_status' },
+  { msg: 'what have i changed in my program', intent: 'program_edits' },
+  { msg: 'when do i train this week', intent: 'weekly_schedule' },
+  { msg: 'what was my tonnage last workout', intent: 'last_tonnage' },
+  { msg: "what's my streak", intent: 'streak' },
+  { msg: 'what week am i on', intent: 'plan_position' },
+  { msg: "what's next after this workout", intent: 'plan_position' },
+  { msg: 'am i recovered enough to train', intent: 'should_train' },
+  { msg: 'why did my weights go up', intent: 'why_weight' },
+  { msg: 'how long should i rest between sets', intent: 'rest_times' },
 ];
 
 /** Intents that need context beyond the message, so the corpus check skips them as winners. */
 export const CONTEXT_ONLY_INTENTS: CoachIntentId[] = [
+  'lift_trend',
+  'exercise_history',
+  'exercise_joints',
   'steps_followup',
   'whoop_followup',
   'grow_muscle',
@@ -431,4 +603,32 @@ export const CONTEXT_ONLY_INTENTS: CoachIntentId[] = [
 /** The intent that answers a message on its own (no screen or muscle context). */
 export function firstCoachIntent(msg: string): CoachIntentId | undefined {
   return coachIntentsIn(msg).find((id) => !CONTEXT_ONLY_INTENTS.includes(id));
+}
+
+/** A verb that asks the coach to change something ("swap", "log", "move", "remember"). */
+const ACTION_REQUEST_VERB =
+  /\b(swap|replace|substitute|switch|change|adjust|modify|edit|reduce|cut|drop|trim|lower|decrease|increase|shorten|deload|add|remove|delete|reset|restart|remember|forget|log|record|save|schedule|update|set|fix|rebalance|correct|adapt|prioritize|move|put|restore|clear|compensate|even\s+out|bring\s+up|unlock|override|hide|show|use)\b/i;
+
+/** A request to change something: an action verb, and not phrased as a question (messageAllowsActions). */
+export function isActionRequest(msg: string): boolean {
+  return messageAllowsActions(msg) && ACTION_REQUEST_VERB.test(msg);
+}
+
+export type CoachRouteStage = 'safety' | 'action' | 'question' | 'model';
+
+/**
+ * The four stages every message passes through, in this order (processAssistantMessage):
+ *   1. safety: pain, injury, warning symptoms and conditions get the fixed reply (classifySafetySignal);
+ *   2. action: a request to change something runs a coach tool (ACTIONS), never a question;
+ *   3. question: a declared intent above answers from the athlete's graph;
+ *   4. model: anything else goes to the model with the graph's facts, or a fact-based fallback offline.
+ * The router may only answer a question with an intent declared here, so its order is checked by
+ * suite 85 (COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS) rather than by the position of a branch.
+ */
+export function coachRouteStage(msg: string): { stage: CoachRouteStage; intent?: CoachIntentId } {
+  const m = msg.toLowerCase();
+  if (needsSafetyReply(m)) return { stage: 'safety' };
+  const intent = firstCoachIntent(m);
+  if (isActionRequest(m) || (intent && BY_ID.get(intent)!.acts && messageAllowsActions(m))) return { stage: 'action', intent };
+  return intent ? { stage: 'question', intent } : { stage: 'model' };
 }

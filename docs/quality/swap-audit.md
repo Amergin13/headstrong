@@ -1,6 +1,6 @@
 # Swap audit
 
-Generated 2026-12-02 by `npm run audit:swaps`. Every library exercise (304) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 912 swaps.
+Generated 2026-12-05 by `npm run audit:swaps`. Every library exercise (304) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 912 swaps.
 
 Each swap is the app's recommended replacement, with the starting load the app would prescribe for a demo athlete (82 kg, intermediate, with demo training history). It is checked against the same rules the app uses:
 
@@ -57,7 +57,7 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 21 | gym | Seated Leg Curl | 55 kg × 13 | Unilateral Seated / Standing Single-Leg Curl | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
 | normal | 21 | home | Seated Leg Curl | 55 kg × 13 | Dumbbell Lying Leg Curl | 42 kg × 10 | ANCHOR_PRIOR | none |
 | normal | 21 | travel | Seated Leg Curl | 55 kg × 13 | Negative Nordic Hamstring Curl | bodyweight or first-set calibration × 13 | ANCHOR_PRIOR | none |
-| normal | 15 | gym | Cable Face Pull | 25 kg × 16 | Chest-Supported Dumbbell Rear-Delt Row | 8 kg × 10 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
+| normal | 15 | gym | Cable Face Pull | 25 kg × 16 | Chest-Supported Dumbbell Rear-Delt Row | 10 kg × 10 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 15 | home | Cable Face Pull | 25 kg × 16 | Chest-Supported Rear Delt DB Fly | 8 kg × 12 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 15 | travel | Cable Face Pull | 25 kg × 16 | Prone Floor Rear-Delt W-Raise | bodyweight or first-set calibration × 15 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 15 | gym | Cable Tricep Pushdown | 30 kg × 13 | Single-Arm Cable Triceps Pushdown | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
