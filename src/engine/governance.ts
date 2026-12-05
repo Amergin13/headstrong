@@ -499,11 +499,11 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   },
   {
     id: 'canon-coach-intents',
-    domain: 'Coach Question Routing (everyday intents)',
+    domain: 'Coach Routing (safety → request → declared question → model)',
     kind: 'engine',
     canonicalFiles: ['src/services/coachIntents.ts'],
-    additiveRule: 'Every everyday coach question is a declared intent in COACH_INTENTS, in router order; answerEverydayQuestion only asks is(id). A new phrase or fixed routing bug adds a COACH_INTENT_CORPUS line; two intents may claim one phrase only through COACH_INTENT_OVERLAPS with the reason. Suite 85 checks all three.',
-    ownedSymbols: ['COACH_INTENTS', 'COACH_INTENT_OVERLAPS', 'COACH_INTENT_CORPUS', 'CONTEXT_ONLY_INTENTS', 'coachIntentMatches', 'coachIntentsIn', 'firstCoachIntent'],
+    additiveRule: 'Every everyday coach question is a declared intent in COACH_INTENTS, in router order; answerEverydayQuestion only asks is(id). A new phrase or fixed routing bug adds a COACH_INTENT_CORPUS line; two intents may claim one phrase only through COACH_INTENT_OVERLAPS with the reason. Suite 85 checks all three. Every message passes coachRouteStage\'s four stages in order: safety, a request (isActionRequest, or an intent that acts), a declared question, then the model; the router never answers a question with a pattern that is not an intent here.',
+    ownedSymbols: ['COACH_INTENTS', 'COACH_INTENT_OVERLAPS', 'COACH_INTENT_CORPUS', 'CONTEXT_ONLY_INTENTS', 'coachIntentMatches', 'coachIntentsIn', 'firstCoachIntent', 'coachRouteStage', 'isActionRequest', 'TIRED_RE', 'LIFT_TREND_RE', 'WHY_WEIGHT_RE'],
   },
   {
     id: 'canon-bodyweight',

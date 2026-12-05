@@ -645,6 +645,14 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: `Log 60 kg × 8 with 2 in the tank on ${first.name.toLowerCase()}`, expect: { tool: { name: 'log_workout_set', status: 'success' } } }],
   },
+  // The coach worked lean mass out from weight and body fat while Progress used the scale's own reading.
+  {
+    id: 'lean-mass-from-the-scale',
+    category: 'question_no_change',
+    mode: 'offline',
+    todayReading: { bodyweightKg: 83, bodyFatPct: 18, fatFreeMassKg: 66.4 },
+    turns: [{ user: "What's my lean mass?", expect: { noChange: true, reply: /lean body mass: \*\*66\.4 kg\*\*/ } }],
+  },
   // A set logged through the coach used to leave the sets after it at the planned weight; it now runs
   // the Workout tab's own update, so a heavier set 1 moves the sets still to do.
   {

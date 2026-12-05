@@ -15,7 +15,7 @@ import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
-import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, BodyCompositionKnowledgeProfile, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
@@ -234,9 +234,6 @@ export function answerShouldTrain(
 }
 
 /** "I'm tired", "feeling flat", "slept badly". */
-export const TIRED_RE =
-  /\b(?:i(?:'m| am)|feel(?:ing)?|felt)\s+(?:(?:so|really|pretty|quite|a bit|a little|super|very|kind of|kinda)\s+)?(?:tired|exhausted|drained|knackered|wiped(?: out)?|shattered|flat|sluggish|run down|burnt out|burned out|low on energy)\b|\b(?:slept (?:badly|poorly|terribly|like crap)|bad sleep|no energy|low energy|didn'?t sleep(?: well| much)?|barely slept)\b/i;
-
 /**
  * The athlete says they're tired. Taken seriously and answered from what the app knows: whether the
  * muscles in today's workout have recovered (evaluateSessionRecovery), last night's readings, and
@@ -278,9 +275,6 @@ export function answerTired(
 }
 
 /** "Why is my squat going down?", "has my bench stalled?", "how is my deadlift doing?" */
-export const LIFT_TREND_RE =
-  /\b(?:going|gone|went|trending|moving)\s+(?:down|backwards?|up)\b|\b(?:dropp(?:ed|ing)|declin\w*|stall(?:ed|ing)?|plateau\w*|stuck|regress\w*|getting (?:weaker|stronger)|weaker|stronger|improv\w*|progress\w*)\b|\bhow(?:'s| is| are)\s+(?:my\s+)?[a-z\s-]{2,30}\s+(?:doing|going|trending|coming along)\b/i;
-
 /**
  * How one lift is moving, and why. Leads with the answer in the same figures as the chart shown
  * under it (buildExerciseProgressChart, its default window) and the Program verdict
@@ -1333,15 +1327,14 @@ export function answerProgramOverrides(profile: UserProfile): string {
 /** Reads body fat %, fat-free / lean mass, composition trend, and all 11 tape measurement sites. */
 export function answerBodyCompositionAndMeasurements(
   lowerMsg: string,
-  biometrics: BiometricLog[],
+  body: BodyCompositionKnowledgeProfile,
   profile: UserProfile,
   bodyweightEmaKg: number,
   now = Date.now()
 ): string | null {
+  // Every figure comes from the graph's body profile (bodyComposition), the same trends the Progress
+  // charts draw: a scale's own lean-mass reading, older single-side tape readings and the 7-day average.
   const unit: WeightUnit = profile.weightUnit || 'kg';
-  const sorted = [...biometrics].sort((a, b) => a.date.localeCompare(b.date));
-  const fmtLen = (cm: number) =>
-    unit === 'lb' ? `${Math.round((cm / 2.54) * 10) / 10} in` : `${Math.round(cm * 10) / 10} cm`;
   const daysAgoLabel = (dateStr: string) => {
     const d = Math.max(0, Math.floor((now - parseLocalDate(dateStr).getTime()) / DAY_MS));
     return d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
@@ -1364,17 +1357,14 @@ export function answerBodyCompositionAndMeasurements(
       : BODY_MEASUREMENT_SITES;
     const lines: string[] = [];
     for (const site of sitesToReport) {
-      const entries = sorted.filter((b) => typeof b[site.field] === 'number' && (b[site.field] as number) > 0);
-      if (!entries.length) continue;
-      const latest = entries[entries.length - 1];
-      const latestVal = latest[site.field] as number;
-      const firstVal = entries[0][site.field] as number;
-      const delta = entries.length >= 2 ? Math.round((latestVal - firstVal) * 10) / 10 : 0;
+      const trend = body.tapeTrends.find((t) => t.id === site.id);
+      if (!trend?.latest || !trend.latestDate) continue;
+      const delta = trend.sampleCount >= 2 ? (trend.delta ?? 0) : 0;
       const deltaTxt =
-        entries.length >= 2 && Math.abs(delta) >= 0.1
-          ? ` (${delta > 0 ? '+' : '−'}${fmtLen(Math.abs(delta))} since ${entries[0].date})`
+        trend.sampleCount >= 2 && Math.abs(delta) >= 0.1
+          ? ` (${delta > 0 ? '+' : '−'}${formatLength(Math.abs(delta), unit)} since ${trend.baselineDate})`
           : '';
-      lines.push(`• **${site.label}**: ${fmtLen(latestVal)} (${daysAgoLabel(latest.date)})${deltaTxt}`);
+      lines.push(`• **${site.label}**: ${formatLength(trend.latest, unit)} (${daysAgoLabel(trend.latestDate)})${deltaTxt}`);
     }
     if (!lines.length) {
       const siteName = matchedSiteIds
@@ -1389,41 +1379,34 @@ export function answerBodyCompositionAndMeasurements(
   const asksComp = mentions.readings.some((k) => (COMPOSITION_READINGS as readonly string[]).includes(k));
   if (!asksComp) return null;
 
-  const weighIns = sorted.filter((b) => (b.bodyweightKg || 0) > 0);
-  const bfEntries = sorted.filter((b) => typeof b.bodyFatPct === 'number' && b.bodyFatPct > 0);
-  const compEntries = sorted.filter(
-    (b) => (b.bodyweightKg || 0) > 0 && typeof b.bodyFatPct === 'number' && b.bodyFatPct > 0
-  );
+  const scale = (id: string) => body.scaleTrends.find((t) => t.id === id);
+  const weight = scale('weight');
+  const bodyFat = scale('body_fat');
+  const lean = scale('fat_free_mass');
 
-  if (!weighIns.length && !bfEntries.length) {
+  if (!weight?.latest && !bodyFat?.latest) {
     return `You haven't logged bodyweight or body fat yet. Say "Log weight 80 kg" or "Log body fat 16%" (or enter them in Progress → Composition) and I'll track your weight, body fat, and lean body mass together.`;
   }
 
   const parts: string[] = [];
-  if (weighIns.length) {
-    const latestW = weighIns[weighIns.length - 1];
+  if (weight?.latest && weight.latestDate) {
     parts.push(
-      `Latest weight: **${formatPreciseWeight(latestW.bodyweightKg, unit)}** (${daysAgoLabel(latestW.date)}; 7-day average ${formatPreciseWeight(bodyweightEmaKg, unit)})`
+      `Latest weight: **${formatPreciseWeight(weight.latest, unit)}** (${daysAgoLabel(weight.latestDate)}; 7-day average ${formatPreciseWeight(weight.ema7d ?? bodyweightEmaKg, unit)})`
     );
   }
-  if (bfEntries.length) {
-    const latestBf = bfEntries[bfEntries.length - 1];
-    parts.push(`Latest body fat: **${latestBf.bodyFatPct}%** (${daysAgoLabel(latestBf.date)})`);
+  if (bodyFat?.latest && bodyFat.latestDate) {
+    parts.push(`Latest body fat: **${bodyFat.latest}%** (${daysAgoLabel(bodyFat.latestDate)})`);
   }
-  if (compEntries.length) {
-    const latestComp = compEntries[compEntries.length - 1];
-    const lbmLatest = Math.round(latestComp.bodyweightKg * (1 - latestComp.bodyFatPct! / 100) * 10) / 10;
-    parts.push(`Estimated lean body mass: **${formatPreciseWeight(lbmLatest, unit)}**`);
-    if (compEntries.length >= 2) {
-      const firstComp = compEntries[0];
-      const lbmFirst = Math.round(firstComp.bodyweightKg * (1 - firstComp.bodyFatPct! / 100) * 10) / 10;
-      const lbmDelta = Math.round((lbmLatest - lbmFirst) * 10) / 10;
-      const bfDelta = Math.round((latestComp.bodyFatPct! - firstComp.bodyFatPct!) * 10) / 10;
+  if (lean?.latest) {
+    parts.push(`Estimated lean body mass: **${formatPreciseWeight(lean.latest, unit)}**`);
+    if (lean.sampleCount >= 2 && (bodyFat?.sampleCount ?? 0) >= 2) {
+      const lbmDelta = Math.round((lean.delta ?? 0) * 10) / 10;
+      const bfDelta = Math.round((bodyFat?.delta ?? 0) * 10) / 10;
       const lbmDir = Math.abs(lbmDelta) < 0.2 ? 'steady' : `${lbmDelta > 0 ? '+' : '−'}${formatPreciseWeight(Math.abs(lbmDelta), unit)}`;
       const bfDir = Math.abs(bfDelta) < 0.2 ? 'steady' : `${bfDelta > 0 ? '+' : ''}${bfDelta}%`;
-      parts.push(`Trend since ${firstComp.date}: lean mass ${lbmDir}, body fat ${bfDir}`);
+      parts.push(`Trend since ${lean.baselineDate}: lean mass ${lbmDir}, body fat ${bfDir}`);
     }
-  } else if (weighIns.length && !bfEntries.length) {
+  } else if (weight?.latest && !bodyFat?.latest) {
     parts.push('Log a body fat % reading so I can compute and trend your lean body mass alongside weight.');
   }
   return parts.map((p) => `• ${p}`).join('\n');

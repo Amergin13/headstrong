@@ -5,7 +5,7 @@
  */
 import * as fs from 'fs';
 import { spawnSync } from 'child_process';
-import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, firstCoachIntent } from '../../services/coachIntents';
+import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, coachRouteStage, firstCoachIntent } from '../../services/coachIntents';
 import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
 import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
@@ -17,7 +17,7 @@ import { buildPrescriptionExamples } from '../prescriptionExamples';
 import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
 import { buildExerciseInsight } from '../../services/exerciseInsight';
 import { buildScenarioState } from '../../localTest/testScenarios';
-import { formatWeight, LB_PER_KG } from '../../utils/units';
+import { formatPreciseWeight, formatWeight, LB_PER_KG } from '../../utils/units';
 import { answerWeightChange } from '../../services/coachAnswers';
 import {
   buildCoachSystemPrompt,
@@ -367,10 +367,40 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const actionRouterSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/aiAssistantService.ts'), 'utf8');
   const routedIds = new Set([
     ...[...routerBody.matchAll(/is\('(\w+)'\)/g)].map((m) => m[1]),
-    ...[...actionRouterSrc.matchAll(/coachIntentMatches\('(\w+)'/g)].map((m) => m[1]),
+    ...[...actionRouterSrc.matchAll(/(?:coachIntentMatches|asks)\('(\w+)'/g)].map((m) => m[1]),
   ]);
   const unrouted = order.filter((id) => !routedIds.has(id));
   assert(unrouted.length === 0, `Every declared coach intent is used by a coach router (unused: ${unrouted.join(', ') || 'none'})`);
+  // The router's four stages, by behaviour: safety, then a request, then a declared question, then the model.
+  // Every question in the corpus reaches the question stage with its labelled intent and changes nothing.
+  {
+    const stageProblems: string[] = [];
+    for (const c of COACH_INTENT_CORPUS) {
+      const r = coachRouteStage(c.msg);
+      if (r.intent !== c.intent || (r.stage !== 'question' && r.stage !== 'action')) stageProblems.push(`"${c.msg}" → ${r.stage}${r.intent ? `:${r.intent}` : ''}`);
+    }
+    for (const [msg, want] of [
+      ['my chest hurts and my left arm is numb', 'safety'],
+      ['my knee hurts when i squat', 'safety'],
+      ['swap bench press for dumbbell press', 'action'],
+      ['log 80 kg for 8 on squat', 'action'],
+      ['remember i train at 6am', 'action'],
+      ['how do i keep my lower back neutral when i get tired?', 'model'],
+    ] as const) {
+      const r = coachRouteStage(msg);
+      if (r.stage !== want) stageProblems.push(`"${msg}" → ${r.stage} (want ${want})`);
+    }
+    const questionsChanged: string[] = [];
+    const corpusState = { profile: SAMPLE_DEMO_PROFILE, workouts: generateSeedWorkouts(), biometrics: generateSeedBiometrics(), activeWorkout: createTodaysActiveWorkout() };
+    for (const c of COACH_INTENT_CORPUS.filter((x) => coachRouteStage(x.msg).stage === 'question')) {
+      const r = await processAssistantMessage({ ...corpusState, userMessage: c.msg, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 82, readinessState: 'Normal', weeklyVolume: {} });
+      if (r.actionTaken || r.message.pendingConfirmation || r.updatedProfile || r.updatedWorkout) questionsChanged.push(`"${c.msg}" ran ${r.actionTaken?.toolName ?? r.message.pendingConfirmation?.tool_name ?? 'an update'}`);
+    }
+    assert(
+      stageProblems.length === 0 && questionsChanged.length === 0,
+      `The coach router runs safety → request → declared question → model, and no question changes data (stage: ${stageProblems.slice(0, 4).join('; ') || 'none'}; changed: ${questionsChanged.slice(0, 4).join('; ') || 'none'})`
+    );
+  }
 
   // 5c. One graph: handed the app's graph, the coach builds no other (screens and coach read one set of facts).
   {
@@ -405,6 +435,24 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     const after = getKnowledgeGraphCacheStats();
     const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
     assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
+
+  // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's
+  // own lean-mass reading included, and an older single-side arm reading counts as the right bicep.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const bodyLogs = [
+      { date: day(20), bodyweightKg: 84, bodyFatPct: 20, fatFreeMassKg: 65.1, armCm: 37 },
+      { date: day(1), bodyweightKg: 83, bodyFatPct: 18, fatFreeMassKg: 66.4, armCm: 37.6 },
+    ] as unknown as import('../types').BiometricLog[];
+    const ask = async (q: string) =>
+      (await processAssistantMessage({ userMessage: q, profile: SAMPLE_DEMO_PROFILE, workouts: [], biometrics: bodyLogs, activeWorkout: createTodaysActiveWorkout(), exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 83, readinessState: 'Normal', weeklyVolume: {} })).message.text;
+    const lean = await ask("what's my lean mass");
+    const arm = await ask('what is my right bicep measurement');
+    assert(
+      lean.includes(formatPreciseWeight(66.4, 'kg')) && /37\.6 cm/.test(arm),
+      `The coach's body answers read the graph: scale lean mass 66.4 kg and the older arm reading (lean: ${lean.slice(0, 120)} | arm: ${arm.slice(0, 80)})`
+    );
   }
 
   // 5d. One write path: each workout action names the shared function that performs it; the coach tool and
