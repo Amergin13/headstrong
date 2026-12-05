@@ -423,7 +423,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Prevents both premature load jumps and chronically heavy grinding below the target repetition zone. Lifters first earn the bottom of the rep range across all working sets (dropping weight slightly if any set falls short of the minimum), accumulate repetitions at that constant load until every set hits the top of the range with 1+ RIR, and only then add load and reset to the bottom.',
     academicCitation: 'Helms, Morgan & Valdez (2019); Israetel, Feather & Helms (2020)',
     practicalApplication:
-      `Double progression tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight holds while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
+      `Double progression tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight stays the same while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
     keywords: ['double progression auto-regulation logic', 'double progression', 'progression', 'add weight', 'add rep', 'rep range', 'auto-regulation', 'overload', 'progressive overload'],
   },
   {
@@ -546,7 +546,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Measures mechanical work density (effective tonnage per minute) normalized by bounded cardiovascular cost (Heart Rate Reserve percentage floored at 35%). Removing redundant set multipliers prevents quadratic inflation from junk volume, and bounding HRR% prevents longer rests or low-effort heart rates from artificially boosting the score.',
     academicCitation: 'Banister et al. (1975); Foster et al. (2001)',
     practicalApplication:
-      'Work capacity measures how much work you get through for your heart rate, so you can see your fitness improve even while your weights hold steady.',
+      'Work capacity measures how much work you get through for your heart rate, so you can see your fitness improve even while your weights stay the same.',
     keywords: ['work capacity index (wci)', 'wci', 'work capacity', 'stamina', 'tonnage', 'hrr', 'heart rate reserve', 'cardiovascular', 'work capacity index'],
   },
   {

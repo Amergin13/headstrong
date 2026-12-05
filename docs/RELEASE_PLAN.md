@@ -72,7 +72,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | UC3 | Next session: weights, reps and sets move correctly | `primed-progression`, `mid-plan-normal`, `returning-cycle-2` | progression suites; golden load table (H1-02) | The next target follows the rule and the card says why in one line. |
 | UC4 | Swap and location: gym, home, travel | `home-gym`, `travel-bodyweight` | `audit:swaps`; suite 85 swap rules | Same muscle and pattern; conservative or calibrated start; never more spinal load. |
 | UC5 | Recovery and readiness | `recovery-gate-blocked`, `amber-shield`, `active-days-wearables` | readiness and recovery suites | Advisory, never blocking; one-tap opt-in changes. |
-| UC6 | Program: is it working, where am I, what changes | `mid-plan-normal`, `returning-cycle-2` | suite 85 (block weeks, plan volume, plan verdict) | The goal verdict with its two lines; each phase's job once, the current one with this week's workouts and Start; suggestions with one-tap undo. |
+| UC6 | Program: is it working, where am I, what changes | `mid-plan-normal`, `returning-cycle-2` | suite 85 (block weeks, plan volume, plan verdict) | Main goal with its two-line verdict; This week (its workouts and sets per muscle, no Start: the Workout tab starts workouts); Phases, each saying what it gives the athlete and why; suggestions with one-tap undo. |
 | UC7 | Progress: strength, body, insights | `strength-imbalances-female`, `mid-plan-normal` | progress and AI-surface suites | Each fact once; insights lead with the answer; nothing shown without data. |
 | UC8 | Coach: questions, actions, safety | `mid-plan-normal` (open the coach) | suite 86; `eval:coach` | Safety and medical replies fixed; questions change nothing; actions confirm and undo. |
 | UC9 | Units and saved data | `imperial-lb` | storage, migration and backup round-trip tests | Every weight in the athlete's unit; nothing lost across updates, tabs or a backup restore. |
@@ -222,6 +222,10 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
     - *Block science names (Accumulation, Intensification, Realisation) are off screen; the plain job titles carry them.*
     - *One effort phrase ("reps in the tank", never "1 rep short" or "short of failure"), one separator, "6-week", and "47 of 95 this week".*
     - *Suggestions speak as the coach: "Give your calves more work", "Bring your left side up", plain exercise names, the reason shown (it was hidden on Program), and "Changes 3 workouts" in place of "3 sessions".*
+  - *Program page and vague words (2026-12-05, `claude/h1-04-program-page-clarity`):*
+    - *Vague state words are banned at the guidance level: `CONTROLLED_VOCABULARY.vagueTerms` / `vagueTermIn` ("holding steady", "lifts held", "next run", "Run 2", "roadmap") fail `runReadAloudQaGate` and the model prompt names them. Every athlete-facing use now says the concrete thing ("unchanged since May", "the same or stronger", "After week 6 the plan starts again at week 1, from the weights you finish on").*
+    - *Program sections read eyebrow = type, title = name: Main goal / Build Muscle (verdict leads the two lines, no pill), This week / Week 3 of 6, Phases / Phase 1 of 3. The week is its own card; the Start button is gone.*
+    - *Phases say what the athlete gets and why (`BLOCK_PHASE_GOAL_VALUE`): "Build muscle: sets and effort go up each week, because more hard sets is what makes muscle grow."*
 
 **Done when:** the component-copy check passes and a full sweep review finds nothing.
 

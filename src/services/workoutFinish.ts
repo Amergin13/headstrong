@@ -193,8 +193,8 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
     facts.push('Every exercise today was logged for the first time, so these sets are the starting point.');
     sentences.push('Every lift today sets your starting point, so next time you have targets to beat.');
   } else {
-    facts.push('No personal bests today; the loads and reps held at their current level.');
-    sentences.push('Your weights and reps held steady today, ready for the next step up.');
+    facts.push('No personal bests today; the loads and reps stayed at their current level.');
+    sentences.push('Your weights and reps stayed at their current level today, ready for the next step up.');
   }
   // The longer view on one lift: its estimated max since the first session on it (concrete load).
   const climbing = [...report.trends]

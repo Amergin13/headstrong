@@ -426,7 +426,7 @@ const BodyDetail: React.FC<{
             ? measure.phase === 'Lean Bulk'
               ? 'Both start at 100. Strength rising faster than weight is the pattern of muscle being built; weight rising faster than strength points to fat.'
               : measure.phase === 'Cut / Recomp'
-              ? 'Both start at 100. Weight falling while strength holds is the pattern of fat being lost and muscle kept.'
+              ? 'Both start at 100. Weight falling while strength stays the same or rises is the pattern of fat being lost and muscle kept.'
               : 'Both start at 100. Weight level while strength rises is the pattern of staying lean and getting stronger.'
             : visibleStrength.length >= 2
             ? 'Your strength so far, starting at 100. Log your weight to see the two together.'

@@ -237,14 +237,14 @@ export const EXERCISE_BRIEF_BLUEPRINT: ExerciseBriefBlueprint = {
     examples: [
       'Your strength is rising—estimated max is up +19 kg over 6 sessions to 114 kg.',
       'Your push strength is rising—Barbell Bench Press estimated max is up +12.5 kg to 105 kg.',
-      'Your strength is holding steady—estimated max is 95 kg across 3 sessions.',
+      'Your strength is unchanged—estimated max is 95 kg across 3 sessions.',
       'First time on Barbell Back Squat—sets your starting strength baseline.',
     ],
   },
   line2: {
     role: 'Today’s Session Action → Goal Outcome',
     purpose:
-      'Tell the athlete clearly what they are doing today (keeping the same weight for a rep range, adding reps at the same weight, increasing weight with fewer reps, lowering weight to keep form sharp, holding steady on low recovery, matching last gym load on re-entry, or working a swap load) and connect it directly to how that advances their goal (stimulating muscle growth, building overall strength, preserving muscle, or progressing muscle growth based on their movement-pattern progression).',
+      'Tell the athlete clearly what they are doing today (keeping the same weight for a rep range, adding reps at the same weight, increasing weight with fewer reps, lowering weight to keep form sharp, keeping last time’s weight on low recovery, matching last gym load on re-entry, or working a swap load) and connect it directly to how that advances their goal (stimulating muscle growth, building overall strength, preserving muscle, or progressing muscle growth based on their movement-pattern progression).',
     examples: [
       'Keeping the same weight for 8–12 reps stimulates muscle growth in your chest before the next jump.',
       'Increasing the weight with fewer reps for 5–8 reps builds overall strength.',
@@ -367,6 +367,26 @@ export const CONTROLLED_VOCABULARY = {
     },
   ],
   /**
+   * Vague words that don't say what happened. "Holding", "lands" or "next run" sound like coaching
+   * but don't tell the athlete a number, a direction or what the app will do. Say the concrete
+   * thing instead. Physical holds (a plank, a pause at the top) are fine; these patterns only catch
+   * the word used as a state or a plan stage.
+   */
+  vagueTerms: [
+    {
+      say: 'the number and its direction ("same weight for 3 weeks", "within 0.5 kg since May")',
+      avoid: ['holding', 'held steady', 'holds'],
+      pattern:
+        /\b(?:holds|holding|held)\s+steady\b|\b(?:holding|held)\s+(?:near|up|in the rest|or slipped|or got)\b|\b(?:holding|held)\s+at\s+(?:\d|\$|its|their|the same)|\b(?:is|are|has|have|had|been|stays?|stayed|all)\s+(?:holding|held)\b|\b(?:strength|weight|waist|lifts?|muscles?|recovery)\s+(?:holds|held|holding)\b|\bholding (?:your|onto your) (?:lifts|strength|muscle|weight)\b/i,
+    },
+    {
+      say: 'what the plan does next ("after week 6 the plan starts again from the weights you finish on")',
+      avoid: ['next run', 'Run 2', 'roadmap', 'journey'],
+      pattern: /\bnext run\b|\bRun \d+\b|\broadmap\b|\bjourney\b/i,
+    },
+    { say: 'what happens and when ("your strength shows in week 6")', avoid: ['lands', 'landed'], pattern: /\b(?:it|this|that|strength|progress|growth|the plan|the work)\s+(?:lands|landed|will land)\b/i },
+  ],
+  /**
    * Anatomy and joint-action terms the exercise library and form cues never use. Say the body part
    * and the move in everyday words ("front of your upper arms", "bend your knees", "one side at a
    * time"). Checked on library text, not on model replies, because some exercise names contain them.
@@ -416,7 +436,8 @@ export function plainLanguageRewrite(text: string): string {
 /** One short prompt rule built from the plain-terms glossary, so the model and the fallbacks use the same words. */
 export function plainLanguagePromptRule(): string {
   const pairs = CONTROLLED_VOCABULARY.plainTerms.map((t) => `"${t.say}" not ${t.avoid.slice(0, 2).map((a) => `"${a}"`).join('/')}`);
-  return `Use everyday words: ${pairs.join('; ')}. Short sentences; say each point once.`;
+  const vague = CONTROLLED_VOCABULARY.vagueTerms.flatMap((t) => t.avoid.slice(0, 2).map((a) => `"${a}"`));
+  return `Use everyday words: ${pairs.join('; ')}. Short sentences; say each point once. Say the concrete number, direction or next step, never vague words like ${vague.join(', ')}.`;
 }
 
 /**
@@ -1146,10 +1167,21 @@ export function runReadAloudQaGate(text: string): ReadAloudQaResult {
       violations.push(rule.reason);
     }
   }
+  const vague = vagueTermIn(text || '');
+  if (vague) violations.push(`Vague word ("${vague}"); say the concrete number, direction or next step`);
   return {
     passed: violations.length === 0,
     violations,
   };
+}
+
+/** The first vague word (CONTROLLED_VOCABULARY.vagueTerms) in athlete-facing text, or null when it says the concrete thing. */
+export function vagueTermIn(text: string): string | null {
+  for (const t of CONTROLLED_VOCABULARY.vagueTerms) {
+    const m = text.match(t.pattern);
+    if (m) return m[0];
+  }
+  return null;
 }
 
 export interface RotAuditResult {

@@ -57,7 +57,7 @@ Computed by the app's own code (`src/engine/prescriptionExamples.ts`); suite 85 
 | A new lifter's first week: the weight they settled on sets the next | Settled on 60 kg × 10 with 3 in the tank | 65 kg × 8 with 2 in the tank (matched by estimated max) | periodisation-calibration |
 | First-week calibration on a low-recovery day | Settled on 60 kg × 10 with 3 in the tank | 60 kg (never above last time on a low day) | recovery-low-day-load |
 | The session after a lighter low-recovery day | Last week 100 kg × 10; then a lighter day at 95 kg × 10 | Builds on 100 kg (the lighter day is skipped as the starting point) | recovery-low-day-load |
-| What the coach says when asked "why this weight?" on a low day | 100 kg × 12, 12, 12 | Barbell Bench Press: held at 100 kg because your recovery is low today, so nothing goes up. Sets and reps stay as planned. | recovery-low-day-load |
+| What the coach says when asked "why this weight?" on a low day | 100 kg × 12, 12, 12 | Barbell Bench Press: stays at 100 kg because your recovery is low today, so nothing goes up. Sets and reps stay as planned. | recovery-low-day-load |
 | An exercise added by hand, never done before | Bench press 100 kg × 8 (no incline history) | Incline bench: 85 kg, from its own starting weight scaled by what you lift on other exercises | progression-personalized-start |
 | Swap barbell bench for dumbbells, never done before | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 42 kg × 8 (range 8–12), 2 in the tank | swaps-starting-load |
 | Swap to an exercise with its own history: its own last session wins | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 30 kg × 11 (range 8–12), 2 in the tank | swaps-starting-load |
@@ -359,12 +359,12 @@ Low recovery also triggers on any one of: HRV down more than 15% from baseline, 
 
 ### recovery-low-day-load
 
-On a low-recovery day nothing goes up: the weight and rep targets stay at last time's, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight holds; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.
+On a low-recovery day nothing goes up: the weight and rep targets stay at last time's, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight stays the same; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.
 
 | Value | Now |
 |---|---|
 | Lighter option | 5% off, nearest loadable weight |
-| Largest drop before holding | 10% |
+| Largest drop before keeping the weight | 10% |
 | Normal session that replaces a lighter one as anchor (days) | 28 |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
@@ -511,7 +511,7 @@ Body fat and lean mass from a consumer scale only count as a trend over 12+ week
 
 ### composition-change
 
-The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is little fat, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.
+The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist unchanged is little fat, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.
 
 | Value | Now |
 |---|---|
@@ -598,7 +598,7 @@ An athlete with no lifting data spends week 1 of a block-based plan calibrating:
 
 ### plan-goal-verdict
 
-The Program page judges the plan on the chosen goal's own signs (strength, weight pace, size). A strength sign that is not showing yet is not held against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to hold flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began are holding steady. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.
+The Program page judges the plan on the chosen goal's own signs (strength, weight pace, size). A strength sign that is not showing yet does not count against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to stay flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began count as unchanged. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.
 
 | Value | Now |
 |---|---|
@@ -655,7 +655,7 @@ Realisation (a deload) cuts sets, not load: each exercise keeps the heaviest wei
 | Value | Now |
 |---|---|
 | Sets | about half |
-| Load | held |
+| Load | same as last week |
 | Reps in reserve | 3–4 |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)

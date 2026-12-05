@@ -1101,7 +1101,7 @@ export function serializeContextEnvelopeForPrompt(
       }`
     );
     if (!isFloorScoped && ws.program.roadmap?.length) {
-      lines.push(`Roadmap: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
+      lines.push(`Phases: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
     }
   }
   if (overlayLine) {

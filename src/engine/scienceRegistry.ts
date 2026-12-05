@@ -362,10 +362,10 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'recovery-low-day-load',
     area: 'Recovery and readiness',
-    rule: 'On a low-recovery day nothing goes up: the weight and rep targets stay at last time\'s, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight holds; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.',
+    rule: 'On a low-recovery day nothing goes up: the weight and rep targets stay at last time\'s, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight stays the same; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.',
     values: {
       'Lighter option': `${fmt((1 - LOW_RECOVERY_LOAD_FRACTION) * 100)}% off, nearest loadable weight`,
-      'Largest drop before holding': `${fmt(LOW_RECOVERY_MAX_DROP_FRACTION * 100)}%`,
+      'Largest drop before keeping the weight': `${fmt(LOW_RECOVERY_MAX_DROP_FRACTION * 100)}%`,
       'Normal session that replaces a lighter one as anchor (days)': LIGHTER_DAY_ANCHOR_WINDOW_DAYS,
     },
     code: [
@@ -507,7 +507,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'composition-change',
     area: 'Body composition',
-    rule: 'The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist holding is little fat, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.',
+    rule: 'The composition card compares 7-day averages, not single readings. Weight counts as moving beyond ±0.5 kg of its 7-day average and the waist beyond ±1 cm (tape error). With no smart-scale body fat, the waist stands in for fat: weight up with the waist unchanged is little fat, both up is some fat, weight steady with the waist down is fat loss. The Measurements summary uses the same ±1 cm for every tape site.',
     values: { 'Weight steady band (kg)': WEIGHT_STEADY_KG, 'Tape steady band, any site (cm)': WAIST_CHANGE_CM, 'Smoothing (days)': COMPOSITION_SMOOTHING_DAYS },
     code: ['src/services/compositionOverview.ts#WEIGHT_STEADY_KG'],
     evidence: 'product_estimate',
@@ -610,7 +610,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'plan-goal-verdict',
     area: 'Periodisation',
-    rule: 'The Program page judges the plan on the chosen goal\'s own signs (strength, weight pace, size). A strength sign that is not showing yet is not held against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to hold flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began are holding steady. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.',
+    rule: 'The Program page judges the plan on the chosen goal\'s own signs (strength, weight pace, size). A strength sign that is not showing yet does not count against the plan before its heavier phase: fatigue builds while sets climb, so lifts are expected to stay flat or dip. Main lifts (the first exercise of each workout) moving less than the steady band since the plan began count as unchanged. Plateau swaps are judged only in the heavier phase and only rotate isolation exercises; compound lifts progress through the block.',
     values: {
       'Strength expected from': STRENGTH_SHOWS_IN,
       'Plateaus judged in': PLATEAU_JUDGED_IN.join(', '),
@@ -665,7 +665,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
     id: 'periodisation-realisation',
     area: 'Periodisation',
     rule: `${BLOCK_PHASE_LABEL.realisation} (a deload) cuts sets, not load: each exercise keeps the heaviest weight from its last normal session, reps go to the bottom of the range, and sets leave 3–4 reps in reserve. Realisation sessions are never used as the starting point for the next weights, so the next block builds on week 5.`,
-    values: { 'Sets': 'about half', 'Load': 'held', 'Reps in reserve': '3–4' },
+    values: { 'Sets': 'about half', 'Load': 'same as last week', 'Reps in reserve': '3–4' },
     code: ['src/engine/loadPersonalization.ts#lighterWeekWeightKg', 'src/engine/progression.ts#findLastCompletedExerciseSession'],
     evidence: 'framework',
     sources: ['Bell et al. (2023), deloading Delphi consensus', 'Pritchard et al. (2015), tapering', 'Coleman et al. (2024), a 1-week deload did not reduce hypertrophy'],

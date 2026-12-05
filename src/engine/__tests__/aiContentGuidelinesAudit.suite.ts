@@ -1102,7 +1102,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
 
     const jargon = corpus
       .map((c) => {
-        const violations = runReadAloudQaGate(c.text).violations.filter((v) => /^Training jargon|dialed|proven/.test(v));
+        const violations = runReadAloudQaGate(c.text).violations.filter((v) => /^Training jargon|^Vague word|dialed|proven/.test(v));
         const anatomy = libraryText.has(c.source) ? anatomyJargonIn(c.text) : null;
         if (anatomy) violations.push(`Anatomy jargon ("${anatomy}")`);
         return { ...c, violations };
@@ -1113,6 +1113,17 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       `Plain-language corpus: ${corpus.length} deterministic coach and card texts use everyday words${
         jargon.length ? ` (${jargon.slice(0, 6).map((j) => `${j.source}: ${j.violations[0]} in "${j.text.slice(0, 140)}"`).join(' | ')}${jargon.length > 6 ? ` … +${jargon.length - 6} more` : ''})` : ''
       }`
+    );
+  }
+
+  {
+    // Vague state words ("holding steady", "next run", "roadmap") fail the gate; physical holds pass.
+    const { vagueTermIn, plainLanguagePromptRule } = await import('../contentStrategy');
+    const vague = ['Your weight is holding steady.', 'Your lifts are holding.', 'Holding your lifts is the aim.', 'The next run starts from your weights.', 'Your roadmap', 'Best set has held at 8 per set.'];
+    const concrete = ['Hold the plank for 30 seconds.', 'Sit with dumbbells held at your sides.', 'Your weight is staying the same.', 'After week 6 the plan starts again at week 1.'];
+    assert(
+      vague.every((t) => vagueTermIn(t) && !runReadAloudQaGate(t).passed) && concrete.every((t) => !vagueTermIn(t)) && /never vague words/.test(plainLanguagePromptRule()),
+      `Vague words fail the read-aloud gate and the prompt bans them; physical holds pass (${[...vague.filter((t) => !vagueTermIn(t)), ...concrete.filter((t) => vagueTermIn(t))].join(' | ') || 'ok'})`
     );
   }
 
