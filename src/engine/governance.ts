@@ -498,6 +498,14 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     forbiddenPatterns: ['\\(\\w+\\) => Math\\.round\\(\\w+ \\* 10\\) / 10;', '\\$\\{n === 1 \\? \'\' : \'s\'\\}'],
   },
   {
+    id: 'canon-coach-intents',
+    domain: 'Coach Question Routing (everyday intents)',
+    kind: 'engine',
+    canonicalFiles: ['src/services/coachIntents.ts'],
+    additiveRule: 'Every everyday coach question is a declared intent in COACH_INTENTS, in router order; answerEverydayQuestion only asks is(id). A new phrase or fixed routing bug adds a COACH_INTENT_CORPUS line; two intents may claim one phrase only through COACH_INTENT_OVERLAPS with the reason. Suite 85 checks all three.',
+    ownedSymbols: ['COACH_INTENTS', 'COACH_INTENT_OVERLAPS', 'COACH_INTENT_CORPUS', 'CONTEXT_ONLY_INTENTS', 'coachIntentMatches', 'coachIntentsIn', 'firstCoachIntent'],
+  },
+  {
     id: 'canon-bodyweight',
     domain: 'Bodyweight on a Date & the Starting-Load Seed',
     kind: 'engine',

@@ -61,6 +61,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - AI guidelines and voice: `src/engine/contentStrategy.ts`, `src/services/coachPersonalization.ts`, `src/services/factChecks.ts`
 - AI context and model transport: `src/services/coachContext.ts`, `src/services/coachContextEnvelope.ts`, `src/services/onDeviceModel.ts`, `src/services/deviceModels.ts`
 - Coach actions (tools): `src/services/coachTools.ts`
+- Coach question routing: `COACH_INTENTS` in `src/services/coachIntents.ts` (overlaps declared, checked by suite 85)
 - Exercise 2-line brief: `buildGoalDrivenLine1`, `buildGoalDrivenLine2`, `buildSwappedExerciseCopy` in `src/services/exerciseInsight.ts`
 - Exercise drill-in: `src/components/train/ExerciseDetailModal.tsx` via `buildInspectExerciseSession` / `buildExerciseDetailModel` (`src/services/exerciseDetails.ts`), opened from every tab
 - Trend charts and coach prose: `src/components/common/TrendChart.tsx` (`buildExerciseTrendSpec`), `src/components/common/CoachSummaryText.tsx`

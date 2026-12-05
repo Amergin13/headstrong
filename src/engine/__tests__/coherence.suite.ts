@@ -5,6 +5,7 @@
  */
 import * as fs from 'fs';
 import { spawnSync } from 'child_process';
+import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, firstCoachIntent } from '../../services/coachIntents';
 import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
 import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
@@ -343,6 +344,29 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   // 5. Nothing unregistered is written twice, left unused, or saved without a reader (scripts/auditDuplicates.mjs).
   const dupAudit = spawnSync(process.execPath, ['scripts/auditDuplicates.mjs'], { encoding: 'utf8' });
   assert(dupAudit.status === 0, `No rule written twice, no unused exports, no solo profile fields (${(dupAudit.stdout || dupAudit.stderr).trim().split('\n').slice(-6).join(' | ')})`);
+
+  // 5b. Coach routing: every intent is declared once in COACH_INTENTS, labelled phrases reach the right
+  // one, and two intents only match the same phrase when COACH_INTENT_OVERLAPS says which wins and why.
+  const misrouted = COACH_INTENT_CORPUS.filter((c) => firstCoachIntent(c.msg) !== c.intent).map((c) => `"${c.msg}" → ${firstCoachIntent(c.msg) ?? 'nothing'} (want ${c.intent})`);
+  assert(misrouted.length === 0, `Coach intent corpus routes every phrase to its labelled intent (wrong: ${misrouted.join('; ') || 'none'})`);
+  const order = COACH_INTENTS.map((i) => i.id);
+  assert(new Set(order).size === order.length, 'Every coach intent is declared once');
+  const declared = new Set(COACH_INTENT_OVERLAPS.map((o) => `${o.first}>${o.then}`));
+  const badOverlapOrder = COACH_INTENT_OVERLAPS.filter((o) => order.indexOf(o.first) < 0 || order.indexOf(o.first) > order.indexOf(o.then)).map((o) => `${o.first}>${o.then}`);
+  assert(badOverlapOrder.length === 0, `Every declared intent overlap matches router order (wrong: ${badOverlapOrder.join(', ') || 'none'})`);
+  // science and thanks are guards that run before everything else, so they may share a phrase with any intent.
+  const GUARDS = new Set(['science', 'thanks']);
+  const undeclaredOverlaps = new Set<string>();
+  for (const c of COACH_INTENT_CORPUS) {
+    const hits = coachIntentsIn(c.msg).filter((id) => !GUARDS.has(id));
+    for (let a = 0; a < hits.length; a++) for (let b = a + 1; b < hits.length; b++) if (!declared.has(`${hits[a]}>${hits[b]}`)) undeclaredOverlaps.add(`"${c.msg}": ${hits[a]} + ${hits[b]}`);
+  }
+  assert(undeclaredOverlaps.size === 0, `No two coach intents claim one phrase without a declared overlap (undeclared: ${[...undeclaredOverlaps].join('; ') || 'none'})`);
+  const routerSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/coachAnswers.ts'), 'utf8');
+  const routerBody = routerSrc.slice(routerSrc.indexOf('export function answerEverydayQuestion'), routerSrc.indexOf('\n}\n', routerSrc.indexOf('export function answerEverydayQuestion')));
+  const routedIds = new Set([...routerBody.matchAll(/is\('(\w+)'\)/g)].map((m) => m[1]));
+  const unrouted = order.filter((id) => !routedIds.has(id));
+  assert(unrouted.length === 0, `Every declared coach intent is used by the router (unused: ${unrouted.join(', ') || 'none'})`);
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.
   const today = createTodaysActiveWorkout();
