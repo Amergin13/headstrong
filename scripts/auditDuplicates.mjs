@@ -12,6 +12,9 @@
  *   6. Rebuilt derived facts: a builder the athlete graph already runs (goals, the goal's expectation,
  *      the plan's verdict, the body profile, the graph itself) called outside the files allowed below. Screens, the coach and
  *      its services read those facts from the one graph App.tsx builds.
+ *   7. Second write paths: a step of a workout change (carrying a set forward, recalibrating after
+ *      set 1, rebuilding a swapped exercise) called outside the shared function that performs the
+ *      action, so a tap and a typed request can never change the workout in two ways.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
  * ownedSymbols and forbiddenPatterns. This audit catches what is not registered yet. Exit code 1 on any
@@ -151,6 +154,22 @@ for (const [builder, allowed] of Object.entries(GRAPH_BUILDERS)) {
     if (allowed[f]) continue;
     const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
     if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : builder === 'buildPlanGoalStory' ? 'planGoalStory' : '…'}) or use knowledgeGraphFor`);
+  }
+}
+
+// One write path: the steps inside a workout change run only inside the shared function that performs
+// the action (ACTIONS performedBy, sessionPreparation.ts), never in a screen or a coach tool directly.
+const WRITE_STEPS = {
+  carryLoggedSetForward: { 'src/engine/loadPersonalization.ts': 'its home', 'src/services/sessionPreparation.ts': 'recordSetUpdate' },
+  recalibrateSetsAfterSet1: { 'src/engine/continuityEngine.ts': 'its home', 'src/services/sessionPreparation.ts': 'recordSetUpdate' },
+  buildSwappedSessionExercises: { 'src/services/sessionPreparation.ts': 'swapExerciseInWorkout' },
+};
+for (const [step, allowed] of Object.entries(WRITE_STEPS)) {
+  const call = new RegExp(`\\b${step}\\(`);
+  for (const f of sources) {
+    if (allowed[f]) continue;
+    const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
+    if (lines.length) findings.push(`Second write path: ${f} calls ${step}; call the action's shared function (performedBy in ACTIONS) instead`);
   }
 }
 

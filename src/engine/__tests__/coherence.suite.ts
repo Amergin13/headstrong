@@ -332,7 +332,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     }
     for (const pattern of entry.forbiddenPatterns ?? []) {
       const re = new RegExp(pattern);
-      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && f !== 'src/engine/governance.ts' && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
+      const copies = files.filter((f) => !entry.canonicalFiles.includes(f) && f !== 'src/engine/governance.ts' && f !== 'src/engine/governanceBackground.ts' && re.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
       if (copies.length > 0) ownershipProblems.push(`inline copy of ${entry.id} rule /${pattern}/ in ${copies.join(', ')}`);
     }
     for (const sym of entry.retiredSymbols ?? []) {

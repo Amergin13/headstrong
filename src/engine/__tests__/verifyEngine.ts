@@ -861,7 +861,7 @@ import {
   INITIAL_GOVERNANCE_ITEMS,
   loadGovernanceItems,
   saveGovernanceItems,
-} from '../governance';
+} from '../governanceBackground';
 import {
   getFirstSplitDayForProgram,
   getHypertrophyQueueRecommendation,
@@ -16572,19 +16572,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       `Knowledge Graph & Body Composition Graph memoize identically across tabs/UI toggles (hits=${stats71.athleteHits}, misses=${stats71.athleteMisses}, bodyHits=${stats71.bodyCompHits}) and invalidate immediately on real training data changes`
     );
 
-    // 6. UI & Cloud Economy Static Wiring (cloud local-only exercise briefs, 400ms settle debounces, shared KG prop reuse)
+    // 6. UI & Cloud Economy Static Wiring (cloud local-only exercise briefs, 400ms settle debounces).
+    // One shared graph is checked by behaviour (suite 85, 5c) and by audit:duplicates' call-site allowlist.
     const trainSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/train/TrainTab.tsx'), 'utf8');
     const compCardSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/CompositionCard.tsx'), 'utf8');
     const progOverviewSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/ProgressOverviewCards.tsx'), 'utf8');
-    const progPlanSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/program/ProgramPlanView.tsx'), 'utf8');
-    const analyticsSrc71 = fs71.readFileSync(path71.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
     assert(
-      trainSrc71.includes("getActiveModelTier()) !== 'local'") &&
-        compCardSrc71.includes('setTimeout(') &&
-        progOverviewSrc71.includes('setTimeout(') &&
-        progPlanSrc71.includes('knowledgeGraph,') &&
-        !analyticsSrc71.includes('buildAthleteKnowledgeGraph(') && analyticsSrc71.includes('knowledgeGraphFor('),
-      'UI hooks enforce cloud-economical local-only exercise-card bursts, 400ms settle debounces across timeline and carousel summaries, and single-pass Knowledge Graph sharing'
+      trainSrc71.includes("getActiveModelTier()) !== 'local'") && compCardSrc71.includes('setTimeout(') && progOverviewSrc71.includes('setTimeout('),
+      'UI hooks enforce cloud-economical local-only exercise-card bursts and 400ms settle debounces across timeline and carousel summaries'
     );
   }
 

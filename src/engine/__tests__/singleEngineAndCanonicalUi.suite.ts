@@ -1,13 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {
-  AI_GUIDELINES_SOURCE_CONTEXT,
-  APPROVED_COMPONENT_FILES,
-  CANONICAL_ARCHITECTURE_REGISTRY,
-  DESIGN_SYSTEM_SOURCE_CONTEXT,
-  INITIAL_GOVERNANCE_ITEMS,
-  SYSTEM_SWOT_EVALUATION,
-} from '../governance';
+import { AI_GUIDELINES_SOURCE_CONTEXT, APPROVED_COMPONENT_FILES, CANONICAL_ARCHITECTURE_REGISTRY, DESIGN_SYSTEM_SOURCE_CONTEXT } from '../governance';
+import { INITIAL_GOVERNANCE_ITEMS, SYSTEM_SWOT_EVALUATION } from '../governanceBackground';
 import { buildAthleteKnowledgeGraph } from '../knowledgeGraph';
 import { runReadAloudQaGate } from '../contentStrategy';
 import {
@@ -87,7 +81,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const govItem = INITIAL_GOVERNANCE_ITEMS.find((g) => g.id === 'gov-single-engine-additive-architecture');
   assert(
     Boolean(govItem && govItem.status === 'locked'),
-    'src/engine/governance.ts locks gov-single-engine-additive-architecture'
+    'src/engine/governanceBackground.ts locks gov-single-engine-additive-architecture'
   );
 
   assert(
@@ -688,15 +682,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     'Secondary docs (README.md, INTERACTION_DESIGN_MASTER_TEMPLATE.md, PRODUCT_GOVERNANCE.md) have zero stale XP or 5th-tab references'
   );
 
-  // B. Weakness 2: Pure swap session builder lives in canonical sessionPreparation.ts & Suite 75 is modularized
-  const sessionPrepSrc = read('src/services/sessionPreparation.ts');
-  assert(
-    sessionPrepSrc.includes('export function buildSwappedSessionExercises(') &&
-      trainTabSrc.includes('swapExerciseInWorkout(') &&
-      sessionPrepSrc.includes('export function swapExerciseInWorkout(') &&
-      fs.existsSync(path.join(root, 'src/engine/__tests__/continuitySwapping.suite.ts')),
-    'Pure exercise swap session construction lives in canonical sessionPreparation.ts and Suite 75 is modularized into continuitySwapping.suite.ts'
-  );
+  // B. Weakness 2: the swap's one home is checked by behaviour now (suite 85: the coach's swap and the
+  // sheet's give the same weights; ACTIONS performedBy) and by audit:duplicates' write-path allowlist.
 
   // C. Weakness 3: On-device IndexedDB mirror self-heals localStorage when cleared
   if (typeof localStorage !== 'undefined') {

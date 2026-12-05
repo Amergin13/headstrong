@@ -95,4 +95,4 @@ Formulas are defined once in code and explained to athletes by `EXERCISE_SCIENCE
 
 ## 12. System Evaluation: Strengths, Weaknesses, Opportunities & Risks (SWOT)
 
-The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governance.ts`. The agreed plan for addressing it, and its progress, is `docs/RELEASE_PLAN.md`.
+The evaluation is `SYSTEM_SWOT_EVALUATION` in `src/engine/governanceBackground.ts` (background only; the binding rules are in `governance.ts`). The agreed plan for addressing it, and its progress, is `docs/RELEASE_PLAN.md`.
