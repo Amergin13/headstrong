@@ -3,7 +3,7 @@
  * they are measured in practice:
  *
  * PROCESS goals are things the athlete does, and have no finish line.
- * - Train 4 times a week. Two loops: the small one is this week's sessions out of 4; the long one
+ * - 4 workouts a week. Two loops: the small one is this week's sessions out of 4; the long one
  *   is how many weeks in a row the athlete has done it. Weeks are calendar weeks (Monday to Sunday),
  *   because that is what "4 times a week" means and how the habit research counts it (Kaushal &
  *   Rhodes, 2015: exercising at least 4 times a week for 6 weeks). A session is a day with a
@@ -189,7 +189,7 @@ export interface AthleteGoal {
   /** Stable across sessions: 'process-sessions-per-week', 'strength-<movement>', 'chosen-goal' or 'custom-<id>'. */
   id: string;
   kind: GoalKind;
-  /** e.g. "Train 4 times a week", "Bench press: Intermediate II", "Build Muscle". */
+  /** e.g. "4 workouts a week", "Bench press: Intermediate II", "Build Muscle". */
   title: string;
   /** Where it stands, in words (weights in kg; screens format their own). */
   detail: string;
@@ -358,7 +358,7 @@ function sessionsPerWeekGoal(input: AthleteGoalsInput): AthleteGoal {
   return {
     id: WEEKLY_GOAL_ID,
     kind: 'process',
-    title: `Train ${perWeek} times a week`,
+    title: `${perWeek} workouts a week`,
     detail: `${thisWeek} of ${perWeek} sessions this week${streakWeeks > 0 ? `, ${plural(streakWeeks, 'week')} in a row at ${perWeek}` : ''}`,
     method: `A session is a day with a finished workout or an active day of 20 minutes or more. Weeks run Monday to Sunday; monthly targets pro-rate to each month's days (${currentMonthTarget} sessions this month at ${perWeek}/week). ${fromPlan ? `${perWeek} a week is what your plan is built on.` : `You set ${perWeek} a week; your plan is built on ${planPerWeek}.`}`,
     measure,
