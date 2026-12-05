@@ -144,6 +144,8 @@ const GRAPH_BUILDERS = {
     'src/services/athleteGoals.ts': 'buildActivePlanGoalStory, the graph\'s planGoalStory',
     'src/components/program/ProgramPlanView.tsx': 'only for a plan other than the active one',
   },
+  buildStepsSummary: { 'src/engine/knowledgeGraph.ts': 'the graph\'s stepsSummary' },
+  buildWhoopSummary: { 'src/engine/knowledgeGraph.ts': 'the graph\'s whoopSummary' },
   buildAthleteGoals: {
     'src/engine/knowledgeGraph.ts': 'the graph\'s goals',
     'src/services/coachContext.ts': 'only when no graph was passed (tests, the embed)',
@@ -156,7 +158,7 @@ for (const [builder, allowed] of Object.entries(GRAPH_BUILDERS)) {
   for (const f of sources) {
     if (allowed[f]) continue;
     const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
-    if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : builder === 'buildPlanGoalStory' ? 'planGoalStory' : '…'}) or use knowledgeGraphFor`);
+    if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : builder === 'buildPlanGoalStory' ? 'planGoalStory' : builder === 'buildStepsSummary' ? 'stepsSummary' : builder === 'buildWhoopSummary' ? 'whoopSummary' : '…'}) or use knowledgeGraphFor`);
   }
 }
 

@@ -6,7 +6,9 @@
 import * as fs from 'fs';
 import { spawnSync } from 'child_process';
 import { COACH_INTENTS, COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS, coachIntentsIn, coachRouteStage, firstCoachIntent } from '../../services/coachIntents';
-import { buildCompositionCharts, filterChartByTimeline } from '../../services/progressSeries';
+import { buildCompositionCharts, buildStepsChart, filterChartByTimeline } from '../../services/progressSeries';
+import { averageRecentSteps, stepsOnDate } from '../wearableReadings';
+import { buildCoachOpening } from '../../services/coachContext';
 import { COLOUR_ROLES } from '../../styles/semanticTokens';
 import * as path from 'path';
 import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
@@ -461,6 +463,49 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       if (resolveActivePlan(st.profile).followsBlock && !verdict) problems.push(`${id}: context lacks the graph's verdict`);
     }
     assert(problems.length === 0, `The plan's verdict is one graph value, said the same by the Program page, the coach and its context (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
+  // 5c-iv. Steps and WHOOP are graph attributes: with two syncs on one day, the Progress chart and
+  // average, the Workout tab's count, the coach's answer and opening, and the model's fact all give the
+  // day's highest count once; the WHOOP opening is the graph's sentence and the recovery answer its strain.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const blank = { bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, activeZoneMinutes: 0 };
+    const bio = [
+      { ...blank, date: day(2), steps: 6000 },
+      { ...blank, date: day(1), steps: 8000 },
+      { ...blank, date: day(0), steps: 9000, recoveryScore: 72, strain: 11.4, hrvRmssd: 60, sleepHours: 7.2 },
+      { ...blank, date: day(0), steps: 4000 },
+    ];
+    const profile = { ...SAMPLE_DEMO_PROFILE, whoopConnected: true };
+    const graph = buildAthleteKnowledgeGraph([], bio, SEED_EXERCISES, profile, {}, []);
+    const steps = graph.stepsSummary;
+    const chart = buildStepsChart(bio);
+    const base = { profile, activeWorkout: createTodaysActiveWorkout(), workouts: [], biometrics: bio, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' as const, knowledgeGraph: graph };
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    let stepsReply = '';
+    let strainReply = '';
+    try {
+      stepsReply = (await processAssistantMessage({ ...base, userMessage: 'How are my steps trending?' })).message.text;
+      strainReply = (await processAssistantMessage({ ...base, userMessage: 'what is my strain' })).message.text;
+    } finally {
+      g.window = prevWindow;
+    }
+    const stepsOpening = buildCoachOpening({ ...base, place: { tab: 'analytics', detail: 'steps' } }).line;
+    const whoopOpening = buildCoachOpening({ ...base, place: { tab: 'analytics', detail: 'whoop' } }).line;
+    const prompt = buildCoachSystemPrompt({ ...base, userMessage: 'how are my steps', place: { tab: 'analytics', detail: 'steps' } });
+    const problems: string[] = [];
+    if (steps.todaySteps !== 9000 || stepsOnDate(bio) !== 9000) problems.push(`today ${steps.todaySteps} / Workout tab ${stepsOnDate(bio)}, expected 9000`);
+    if (steps.avg7d !== 7667 || averageRecentSteps(bio, 7) !== steps.avg7d) problems.push(`7-day average graph ${steps.avg7d} / Progress ${averageRecentSteps(bio, 7)}, expected 7667`);
+    if (chart.points.length !== 3 || chart.points[2].value !== 9000 || !chart.summary.includes('7,667')) problems.push(`chart ${JSON.stringify(chart.points)} ${chart.summary}`);
+    if (!stepsReply.includes(steps.progressText)) problems.push(`coach "${stepsReply.slice(0, 90)}" is not the graph's "${steps.progressText.slice(0, 60)}"`);
+    if (!stepsOpening.includes('7,667') || !stepsOpening.includes('9,000')) problems.push(`opening "${stepsOpening.slice(0, 90)}"`);
+    if (!prompt.includes(`Steps: ${steps.summary}`)) problems.push('model fact is not the graph summary');
+    if (!whoopOpening.includes(graph.whoopSummary.coachingText) || !/Recovery 72%/.test(whoopOpening)) problems.push(`whoop opening "${whoopOpening.slice(0, 90)}"`);
+    if (!/strain is 11\.4/.test(strainReply)) problems.push(`strain reply "${strainReply.slice(0, 90)}"`);
+    assert(problems.length === 0, `Steps and WHOOP are one graph value each, said the same by Progress, the Workout tab, the coach and the model (problems: ${problems.join(' | ') || 'none'})`);
   }
 
   // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's

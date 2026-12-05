@@ -72,6 +72,8 @@ export interface Scenario {
   mode: 'cloud' | 'offline';
   /** Readings added to today's log before the conversation (e.g. a tape measurement). */
   todayReading?: Partial<BiometricLog>;
+  /** More readings added after today's (e.g. a second watch sync the same day). */
+  extraReadings?: Partial<BiometricLog>[];
   turns: ScenarioTurn[];
 }
 
@@ -653,6 +655,16 @@ export const SCENARIOS: Scenario[] = [
     todayReading: { bodyweightKg: 83, bodyFatPct: 18, fatFreeMassKg: 66.4 },
     turns: [{ user: "What's my lean mass?", expect: { noChange: true, reply: /lean body mass: \*\*66\.4 kg\*\*/ } }],
   },
+  // Two watch syncs on one day: the Workout tab took the later sync's count and the Progress average
+  // counted the day twice, while the coach took the day's highest. All three read the graph's count now.
+  {
+    id: 'steps-two-syncs-one-day',
+    category: 'question_no_change',
+    mode: 'offline',
+    todayReading: { steps: 9000 },
+    extraReadings: [{ steps: 4000 }],
+    turns: [{ user: 'How many steps today?', expect: { noChange: true, reply: /9,000 steps today/, replyNot: /\b4,000\b/ } }],
+  },
   // A set logged through the coach used to leave the sets after it at the planned weight; it now runs
   // the Workout tab's own update, so a heavier set 1 moves the sets still to do.
   {
@@ -789,6 +801,9 @@ export async function runScenario(
       ? seeded.map((b) => (b.date === todayDate ? { ...b, ...scenario.todayReading } : b))
       : [...seeded, { date: todayDate, bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0, ...scenario.todayReading }]
     : seeded;
+  for (const r of scenario.extraReadings ?? []) {
+    biometrics = [...biometrics, { date: todayDate, bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps: 0, activeZoneMinutes: 0, ...r }];
+  }
   let activeWorkout: WorkoutSession = createTodaysActiveWorkout();
   let profile = { ...SAMPLE_DEMO_PROFILE };
   let memory: CoachThreadMemory | undefined = createEmptyThreadMemory();

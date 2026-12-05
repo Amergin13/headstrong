@@ -18,6 +18,7 @@ import { localDateString, parseLocalDate, DAY_MS, localDateOffset } from '../uti
 import { bodyFormatters } from '../utils/units';
 import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
 import { ActivityLog } from './activeDays';
+import { StepsSummary, WhoopSummary, buildStepsSummary, buildWhoopSummary } from './wearableReadings';
 import { AthleteGoal, GoalExpectationProfile, PlanGoalStory, buildActivePlanGoalStory, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
 import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
@@ -157,34 +158,9 @@ export interface BodyCompositionKnowledgeProfile {
   latestTapeDate?: string;
 }
 
-export interface KgStepsSummary {
-  todaySteps?: number;
-  latestSteps?: number;
-  latestStepsDate?: string;
-  avg7d?: number;
-  previous7dAvg?: number;
-  avg14d?: number;
-  loggedDays: number;
-  goalTarget?: number;
-  trend: 'up' | 'down' | 'flat' | 'insufficient_data';
-  summary: string;
-}
+export type KgStepsSummary = StepsSummary;
 
-export interface KgWhoopSummary {
-  configured: boolean;
-  recoveryScore?: number;
-  dayStrain?: number;
-  workoutStrain?: number;
-  hrvRmssd?: number;
-  restingHr?: number;
-  sleepHours?: number;
-  sleepPerformance?: number;
-  sleepEfficiency?: number;
-  respiratoryRate?: number;
-  spo2?: number;
-  skinTemp?: number;
-  latestDate?: string;
-}
+export type KgWhoopSummary = WhoopSummary;
 
 export interface KgActivitySummary {
   completedWorkouts: number;
@@ -2826,113 +2802,12 @@ export function buildAthleteKnowledgeGraph(
   // Only today's (or last night's) Whoop recovery describes today.
   const latestRecoveryScore = currentRecoveryLog(biometrics)?.recoveryScore;
 
-  // Map daily steps telemetry chronologically.
+  // Steps and WHOOP: one builder each (wearableReadings.ts), shared with the Progress cards.
   const todayStr = localDateString();
   const todayMs = parseLocalDate(todayStr).getTime();
-  const stepByDate = new Map<string, number>();
-  for (const b of sortedBiometrics) {
-    if ((b.steps || 0) > 0 && b.date) {
-      stepByDate.set(b.date, Math.max(stepByDate.get(b.date) ?? 0, Math.round(b.steps)));
-    }
-  }
-  const stepEntries = [...stepByDate.entries()]
-    .map(([date, steps]) => ({ date, steps }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const todayStepsVal = stepByDate.get(todayStr);
-  const latestStepEntry = stepEntries[stepEntries.length - 1];
-  const last7Steps = stepEntries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 6 * DAY_MS && ms <= todayMs;
-  });
-  const prev7Steps = stepEntries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 13 * DAY_MS && ms <= todayMs - 7 * DAY_MS;
-  });
-  const last14Steps = stepEntries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 13 * DAY_MS && ms <= todayMs;
-  });
-  const avg7dSteps = last7Steps.length > 0 ? Math.round(last7Steps.reduce((s, e) => s + e.steps, 0) / last7Steps.length) : undefined;
-  const prev7dSteps = prev7Steps.length > 0 ? Math.round(prev7Steps.reduce((s, e) => s + e.steps, 0) / prev7Steps.length) : undefined;
-  const avg14dSteps = last14Steps.length > 0 ? Math.round(last14Steps.reduce((s, e) => s + e.steps, 0) / last14Steps.length) : undefined;
-  const stepsGoalTarget = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps')?.target;
-  let stepsTrend: KgStepsSummary['trend'] = 'insufficient_data';
-  if (avg7dSteps !== undefined && prev7dSteps !== undefined && prev7dSteps > 0) {
-    const pctDiff = (avg7dSteps - prev7dSteps) / prev7dSteps;
-    stepsTrend = pctDiff >= 0.05 ? 'up' : pctDiff <= -0.05 ? 'down' : 'flat';
-  } else if (stepEntries.length >= 2) {
-    const firstVal = stepEntries[0].steps;
-    const lastVal = latestStepEntry.steps;
-    const pctDiff = firstVal > 0 ? (lastVal - firstVal) / firstVal : 0;
-    stepsTrend = pctDiff >= 0.05 ? 'up' : pctDiff <= -0.05 ? 'down' : 'flat';
-  }
-  const stepsSummaryText =
-    stepEntries.length === 0
-      ? stepsGoalTarget
-        ? `No step counts recorded yet toward your ${stepsGoalTarget.toLocaleString()} daily step goal.`
-        : 'No step counts recorded yet.'
-      : stepEntries.length === 1
-      ? `${latestStepEntry.steps.toLocaleString()} steps recorded on ${latestStepEntry.date}${stepsGoalTarget ? ` (goal ${stepsGoalTarget.toLocaleString()})` : ''}.`
-      : [
-          todayStepsVal !== undefined
-            ? `${todayStepsVal.toLocaleString()} steps today`
-            : `Latest ${latestStepEntry.steps.toLocaleString()} steps on ${latestStepEntry.date}`,
-          avg7dSteps !== undefined ? `7-day avg ${avg7dSteps.toLocaleString()}` : undefined,
-          prev7dSteps !== undefined ? `prior 7-day avg ${prev7dSteps.toLocaleString()}` : undefined,
-          stepsGoalTarget ? `goal ${stepsGoalTarget.toLocaleString()}` : undefined,
-        ]
-          .filter(Boolean)
-          .join(', ') + '.';
-  const stepsSummary: KgStepsSummary = {
-    todaySteps: todayStepsVal,
-    latestSteps: latestStepEntry?.steps,
-    latestStepsDate: latestStepEntry?.date,
-    avg7d: avg7dSteps,
-    previous7dAvg: prev7dSteps,
-    avg14d: avg14dSteps,
-    loggedDays: stepEntries.length,
-    goalTarget: stepsGoalTarget,
-    trend: stepsTrend,
-    summary: stepsSummaryText,
-  };
-
-  // Map Whoop vitals chronologically from recorded fields only.
-  const pickLatest = (fn: (b: BiometricLog) => number | undefined): { value?: number; date?: string } => {
-    for (let i = sortedBiometrics.length - 1; i >= 0; i--) {
-      const v = fn(sortedBiometrics[i]);
-      if (typeof v === 'number' && v > 0) return { value: v, date: sortedBiometrics[i].date };
-    }
-    return {};
-  };
+  const stepsSummary: KgStepsSummary = buildStepsSummary(biometrics, profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps')?.target, todayStr);
   const whoopConfigured = isWhoopConfigured(profile);
-  const latestRecEntry = pickLatest((b) => b.recoveryScore);
-  const latestDayStrainEntry = pickLatest((b) => b.strain);
-  const latestBioWoStrainEntry = pickLatest((b) => b.workoutStrain);
-  const latestWorkoutStrainWorkout = [...sortedWorkouts].reverse().find((w) => typeof w.whoopStrain === 'number' && w.whoopStrain > 0);
-  const whoopWorkoutStrain =
-    latestWorkoutStrainWorkout && latestBioWoStrainEntry.date
-      ? latestWorkoutStrainWorkout.date >= latestBioWoStrainEntry.date
-        ? latestWorkoutStrainWorkout.whoopStrain
-        : latestBioWoStrainEntry.value
-      : latestWorkoutStrainWorkout?.whoopStrain ?? latestBioWoStrainEntry.value;
-  const whoopLatestDates = [latestRecEntry.date, latestDayStrainEntry.date, latestBioWoStrainEntry.date, latestWorkoutStrainWorkout?.date].filter(
-    (d): d is string => Boolean(d)
-  );
-  const whoopSummary: KgWhoopSummary = {
-    configured: whoopConfigured,
-    recoveryScore: latestRecEntry.value,
-    dayStrain: latestDayStrainEntry.value,
-    workoutStrain: whoopWorkoutStrain,
-    hrvRmssd: pickLatest((b) => b.hrvRmssd).value,
-    restingHr: pickLatest((b) => b.restingHr).value,
-    sleepHours: pickLatest((b) => b.sleepHours).value,
-    sleepPerformance: pickLatest((b) => b.sleepPerformance).value,
-    sleepEfficiency: pickLatest((b) => b.sleepEfficiency).value,
-    respiratoryRate: pickLatest((b) => b.respiratoryRate).value,
-    spo2: pickLatest((b) => b.spo2).value,
-    skinTemp: pickLatest((b) => b.skinTemp).value,
-    latestDate: whoopLatestDates.sort().pop() ?? latestBio?.date,
-  };
+  const whoopSummary: KgWhoopSummary = buildWhoopSummary(whoopConfigured, biometrics, workouts);
 
   // Map non-lifting active days & completed workouts.
   const recentActivities7d = activities.filter((a) => {

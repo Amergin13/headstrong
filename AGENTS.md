@@ -54,6 +54,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - Weekly volume landmarks and muscle keys: `src/engine/hypertrophyVolume.ts` (`MUSCLE_TO_VOLUME_KEY`), `src/services/storage.ts`
 - Training block (accumulation, intensification, realisation): `src/engine/periodization.ts`
 - Recovery and readiness: `src/engine/recovery.ts`, `src/engine/readiness.ts`
+- Steps and WHOOP readings: `src/engine/wearableReadings.ts`
 - Dates, bodyweight on a date and small formatters: `src/utils/date.ts` (`workoutDay`, `weekStart`, `DAY_MS`), `src/engine/ema.ts` (`bodyweightOnDate`, `SEED_BODYWEIGHT_KG`), `src/utils/units.ts`, `src/utils/typography.ts`
 - One knowledge graph per data change: built in `App.tsx` and passed to every tab and the coach
 - Strength standards and balance: `src/engine/kilgoreStandards.ts`, `src/engine/strengthStandards.ts`, `src/services/movementStandards.ts`

@@ -207,8 +207,17 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Personal Knowledge Graph & Exercise Science Knowledge Base',
     kind: 'engine',
     canonicalFiles: ['src/engine/knowledgeGraph.ts'],
-    additiveRule: 'Add science principles, joint load signals, and athlete insight nodes to knowledgeGraph.ts rather than creating a second graph. App.tsx builds the one graph; screens, the coach and its services read derived facts (goals, goalExpectation, bodyComposition) from it and use knowledgeGraphFor only when none was passed. audit:duplicates allows the builders only in the files it lists.',
+    additiveRule: 'Add science principles, joint load signals, and athlete insight nodes to knowledgeGraph.ts rather than creating a second graph. App.tsx builds the one graph; screens, the coach and its services read derived facts (goals, goalExpectation, bodyComposition, planGoalStory, stepsSummary, whoopSummary) from it and use knowledgeGraphFor only when none was passed. audit:duplicates allows the builders only in the files it lists.',
     ownedSymbols: ['buildAthleteKnowledgeGraph', 'knowledgeGraphFor', 'buildBodyCompositionKnowledgeGraph'],
+  },
+  {
+    id: 'canon-wearable-readings',
+    domain: 'Wearable and Scale Readings: Daily Steps, 7-Day Average, Latest WHOOP Values',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/wearableReadings.ts'],
+    additiveRule: 'A day\'s steps are its highest count up to today (dailySteps); averages, the steps chart, the graph\'s stepsSummary (numbers, the model\'s fact and the coach\'s progress and improve sentences) and the latest WHOOP values with the coach\'s sentence (whoopSummary) are built only here. The Progress cards, the coach\'s answers and openings and the model\'s facts read them from the graph; never count steps or pick a latest WHOOP reading anywhere else.',
+    ownedSymbols: ['readingsByDay', 'dailySteps', 'stepsOnDate', 'recentStepDays', 'averageRecentSteps', 'workoutStrainPoints', 'buildWhoopSnapshot', 'buildStepsSummary', 'buildWhoopSummary'],
+    retiredSymbols: ['buildStepsCoachingSummary', 'StepsCoachingSummary', 'buildWhoopCoachingSummary'],
   },
   {
     id: 'canon-periodisation',

@@ -4,6 +4,7 @@
  * charts with no points show an honest empty state instead of fabricated curves.
  */
 import { round1 } from '../utils/units';
+import { averageRecentSteps, dailySteps, readingsByDay as measured, workoutStrainPoints } from '../engine/wearableReadings';
 import { bestSessionE1rmKg, HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { buildExerciseTrendModel, buildInspectExerciseSession, ExerciseSessionBestSet } from './exerciseDetails';
 import { buildExerciseBridgeBands } from '../engine/continuityEngine';
@@ -650,16 +651,6 @@ function changeSummary(label: string, points: ProgressPoint[], format: (v: numbe
   return `${label} is ${format(last.value)}, ${direction} since ${formatShortDate(first.date, 'auto')} across ${points.length} measurements.`;
 }
 
-const measured = (logs: BiometricLog[], pick: (l: BiometricLog) => number | undefined): ProgressPoint[] => {
-  const byDate = new Map<string, number>();
-  for (const l of logs) {
-    const v = pick(l) ?? 0;
-    if (v > 0 && l.date) byDate.set(l.date, v);
-  }
-  return [...byDate.entries()]
-    .map(([date, value]) => ({ date, value }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-};
 
 /** Healthy weekly rate of weight change for each goal, as % of bodyweight (Helms et al.; Iraki et al., 2019). */
 /** Weekly weight change each goal aims for, as % of bodyweight (the Weight chart and the composition card). */
@@ -1148,18 +1139,10 @@ export function buildExerciseProgressChart(input: {
   return chart;
 }
 
-/** Average daily step count across logged days in the last `days` calendar days (or all logged if within window). */
-export function averageRecentSteps(biometrics: BiometricLog[], days = 7, today: string = localDateString()): number | null {
-  const cutoffMs = parseLocalDate(today).getTime() - (days - 1) * DAY_MS;
-  const recent = biometrics.filter((b) => (b.steps || 0) > 0 && parseLocalDate(b.date).getTime() >= cutoffMs && b.date <= today);
-  if (!recent.length) return null;
-  const total = recent.reduce((sum, b) => sum + b.steps, 0);
-  return Math.round(total / recent.length);
-}
 
 /** Daily steps progression chart built strictly from recorded biometric step entries. */
 export function buildStepsChart(biometrics: BiometricLog[], today: string = localDateString()): ProgressChart {
-  const points = measured(biometrics, (l) => l.steps);
+  const points = dailySteps(biometrics, today).map((d) => ({ date: d.date, value: d.steps }));
   const last = points[points.length - 1];
   const avg7 = averageRecentSteps(biometrics, 7, today);
   const formatSteps = (v: number) => `${Math.round(v).toLocaleString()} steps`;
@@ -1178,81 +1161,8 @@ export function buildStepsChart(biometrics: BiometricLog[], today: string = loca
   };
 }
 
-export interface WhoopSnapshot {
-  recoveryScore?: number;
-  recoveryDate?: string;
-  dayStrain?: number;
-  dayStrainDate?: string;
-  workoutStrain?: number;
-  workoutStrainDate?: string;
-  hrvRmssd?: number;
-  restingHr?: number;
-  sleepHours?: number;
-  sleepPerformance?: number;
-  sleepEfficiency?: number;
-  respiratoryRate?: number;
-  spo2?: number;
-  skinTemp?: number;
-  latestDate?: string;
-}
 
-function workoutStrainPoints(biometrics: BiometricLog[], workouts: WorkoutSession[]): ProgressPoint[] {
-  const byDate = new Map<string, number>();
-  for (const l of biometrics) {
-    if (typeof l.workoutStrain === 'number' && l.workoutStrain > 0 && l.date) {
-      byDate.set(l.date, Math.max(byDate.get(l.date) ?? 0, round1(l.workoutStrain)));
-    }
-  }
-  for (const w of workouts) {
-    if (!w.completed || typeof w.whoopStrain !== 'number' || w.whoopStrain <= 0 || !w.date) continue;
-    byDate.set(w.date, Math.max(byDate.get(w.date) ?? 0, round1(w.whoopStrain)));
-  }
-  return [...byDate.entries()]
-    .map(([date, value]) => ({ date, value }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
 
-/** Latest real Whoop measurements (shared by the Progress card and Whoop detail screen). */
-export function buildWhoopSnapshot(biometrics: BiometricLog[], workouts: WorkoutSession[]): WhoopSnapshot {
-  const recoveryPts = measured(biometrics, (l) => (typeof l.recoveryScore === 'number' && l.recoveryScore > 0 ? l.recoveryScore : undefined));
-  const strainPts = measured(biometrics, (l) => (typeof l.strain === 'number' && l.strain > 0 ? round1(l.strain) : undefined));
-  const wStrainPts = workoutStrainPoints(biometrics, workouts);
-  const hrvPts = measured(biometrics, (l) => l.hrvRmssd);
-  const rhrPts = measured(biometrics, (l) => l.restingHr);
-  const sleepPts = measured(biometrics, (l) => (l.sleepHours > 0 ? round1(l.sleepHours) : undefined));
-  const sleepPerfPts = measured(biometrics, (l) => (typeof l.sleepPerformance === 'number' && l.sleepPerformance > 0 ? l.sleepPerformance : undefined));
-  const sleepEffPts = measured(biometrics, (l) => (typeof l.sleepEfficiency === 'number' && l.sleepEfficiency > 0 ? l.sleepEfficiency : undefined));
-  const respPts = measured(biometrics, (l) => (typeof l.respiratoryRate === 'number' && l.respiratoryRate > 0 ? round1(l.respiratoryRate) : undefined));
-  const spo2Pts = measured(biometrics, (l) => (typeof l.spo2 === 'number' && l.spo2 > 0 ? round1(l.spo2) : undefined));
-  const skinPts = measured(biometrics, (l) => (typeof l.skinTemp === 'number' && l.skinTemp > 0 ? round1(l.skinTemp) : undefined));
-
-  const lastOf = (pts: ProgressPoint[]) => (pts.length > 0 ? pts[pts.length - 1] : undefined);
-  const rec = lastOf(recoveryPts);
-  const day = lastOf(strainPts);
-  const work = lastOf(wStrainPts);
-  const allDates = [rec?.date, day?.date, work?.date, lastOf(hrvPts)?.date, lastOf(rhrPts)?.date, lastOf(sleepPts)?.date].filter(
-    (d): d is string => Boolean(d)
-  );
-  allDates.sort();
-
-  return {
-    recoveryScore: rec !== undefined ? Math.round(rec.value) : undefined,
-    recoveryDate: rec?.date,
-    dayStrain: day?.value,
-    dayStrainDate: day?.date,
-    workoutStrain: work?.value,
-    workoutStrainDate: work?.date,
-    hrvRmssd: lastOf(hrvPts)?.value !== undefined ? Math.round(lastOf(hrvPts)!.value) : undefined,
-    restingHr: lastOf(rhrPts)?.value !== undefined ? Math.round(lastOf(rhrPts)!.value) : undefined,
-    sleepHours: lastOf(sleepPts)?.value,
-    sleepPerformance: lastOf(sleepPerfPts)?.value !== undefined ? Math.round(lastOf(sleepPerfPts)!.value) : undefined,
-    sleepEfficiency: lastOf(sleepEffPts)?.value !== undefined ? Math.round(lastOf(sleepEffPts)!.value) : undefined,
-    respiratoryRate: lastOf(respPts)?.value,
-    spo2: lastOf(spo2Pts)?.value,
-    skinTemp: lastOf(skinPts)?.value,
-    latestDate: allDates.length > 0 ? allDates[allDates.length - 1] : undefined,
-  };
-}
 
 /** Optional Whoop metric trend charts built strictly from synced Whoop biometrics and workouts. */
 export function buildWhoopCharts(input: { biometrics: BiometricLog[]; workouts: WorkoutSession[] }): ProgressChart[] {

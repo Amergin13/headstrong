@@ -15,7 +15,7 @@ import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
-import { AthleteKnowledgeGraph, BodyCompositionKnowledgeProfile, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { AthleteKnowledgeGraph, BodyCompositionKnowledgeProfile, getExerciseBiomechanicalMeta, knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
@@ -30,7 +30,6 @@ import {
   ReadinessState,
   UserProfile,
   WorkoutSession,
-  isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
@@ -48,7 +47,8 @@ import {
   STEPS_GOAL_EXERCISE_ID,
 } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
-import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
+import { readingsByDay } from '../engine/wearableReadings';
+import { buildExerciseProgressChart, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
@@ -813,141 +813,6 @@ export interface EverydayContext {
   now?: number;
 }
 
-export interface StepsCoachingSummary {
-  todaySteps: number;
-  latestSteps?: number;
-  latestDate?: string;
-  avg7d: number | null;
-  prev7d: number | null;
-  goalTarget?: number;
-  loggedDays: number;
-  progressText: string;
-  improveText: string;
-}
-
-/** Shared step-count progress over time + practical guidance (zero fabricated data). */
-export function buildStepsCoachingSummary(
-  biometrics: BiometricLog[],
-  profile: UserProfile,
-  now: number = Date.now()
-): StepsCoachingSummary {
-  const todayStr = localDateString(new Date(now));
-  const todayMs = parseLocalDate(todayStr).getTime();
-  const byDate = new Map<string, number>();
-  for (const b of biometrics) {
-    if ((b.steps || 0) > 0 && b.date && b.date <= todayStr) {
-      byDate.set(b.date, Math.max(byDate.get(b.date) ?? 0, Math.round(b.steps)));
-    }
-  }
-  const entries = [...byDate.entries()]
-    .map(([date, steps]) => ({ date, steps }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const todaySteps = byDate.get(todayStr) ?? 0;
-  const latest = entries[entries.length - 1];
-  const last7 = entries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 6 * DAY_MS && ms <= todayMs;
-  });
-  const prior7 = entries.filter((e) => {
-    const ms = parseLocalDate(e.date).getTime();
-    return ms >= todayMs - 13 * DAY_MS && ms <= todayMs - 7 * DAY_MS;
-  });
-  const avg7d = last7.length ? Math.round(last7.reduce((s, e) => s + e.steps, 0) / last7.length) : null;
-  const prev7d = prior7.length ? Math.round(prior7.reduce((s, e) => s + e.steps, 0) / prior7.length) : null;
-  const goalTarget = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps')?.target;
-
-  let progressText: string;
-  if (entries.length === 0) {
-    progressText = goalTarget
-      ? `No steps are recorded yet toward your ${goalTarget.toLocaleString()} daily step goal. Connect Health Connect in Profile → Settings → Activity apps or sync your watch to track daily steps.`
-      : 'No steps are recorded yet. Connect Health Connect in Profile → Settings → Activity apps or sync your watch to track daily steps.';
-  } else if (entries.length === 1) {
-    const when = latest.date === todayStr ? 'today' : `on ${latest.date}`;
-    progressText = goalTarget
-      ? `So far you have ${latest.steps.toLocaleString()} steps logged ${when} toward your ${goalTarget.toLocaleString()} daily goal. Keep syncing for a few days to build a 7-day average.`
-      : `So far you have ${latest.steps.toLocaleString()} steps logged ${when}. Keep syncing for a few days to build a 7-day average.`;
-  } else {
-    const currentLine =
-      todaySteps > 0
-        ? `You have ${todaySteps.toLocaleString()} steps today`
-        : `Your latest logged day was ${latest.steps.toLocaleString()} steps (${latest.date})`;
-    const avgClause = avg7d !== null ? `, and your 7-day average is ${avg7d.toLocaleString()} steps/day across ${last7.length} logged ${last7.length === 1 ? 'day' : 'days'}` : '';
-    let trendClause = '';
-    if (avg7d !== null && prev7d !== null) {
-      const diff = avg7d - prev7d;
-      if (Math.abs(diff) < 250) {
-        trendClause = ` (steady vs ${prev7d.toLocaleString()} the week before)`;
-      } else {
-        trendClause = ` (${diff > 0 ? 'up' : 'down'} ${Math.abs(diff).toLocaleString()} from ${prev7d.toLocaleString()} the week before)`;
-      }
-    } else if (entries.length >= 2) {
-      const diff = latest.steps - entries[0].steps;
-      if (Math.abs(diff) >= 250) {
-        trendClause = `, ${diff > 0 ? 'up' : 'down'} ${Math.abs(diff).toLocaleString()} steps since ${entries[0].date}`;
-      }
-    }
-    let goalClause = '';
-    if (goalTarget) {
-      const base = avg7d ?? todaySteps;
-      const remaining = goalTarget - base;
-      goalClause =
-        remaining <= 0
-          ? ` — right on track for your ${goalTarget.toLocaleString()} daily goal.`
-          : ` — about ${remaining.toLocaleString()} steps/day shy of your ${goalTarget.toLocaleString()} daily goal.`;
-    } else {
-      goalClause = '.';
-    }
-    progressText = `${currentLine}${avgClause}${trendClause}${goalClause}`;
-  }
-
-  let improveText: string;
-  if (goalTarget && avg7d !== null && avg7d < goalTarget) {
-    const gap = goalTarget - avg7d;
-    const walksNeeded = Math.max(1, Math.round(gap / 1000));
-    improveText = `To close the ~${gap.toLocaleString()}-step gap consistently, add ${walksNeeded === 1 ? 'one 10-minute walk (~1,000 steps)' : `${Math.min(walksNeeded, 3)} short 10-minute walks`} anchored to meals or a 5-minute warm-up walk before lifting. Easy walking raises daily output without hurting leg recovery.`;
-  } else if (avg7d !== null) {
-    improveText = `To nudge your average up without burning out your legs for squats or deadlifts, aim for +1,000 steps/day for two weeks (a single 10-minute brisk walk after dinner adds roughly 1,000 steps) and park or take calls on foot.`;
-  } else {
-    improveText = `Start by syncing Health Connect or your watch so I can track your baseline, then anchor a 10-minute walk (~1,000 steps) after one meal each day.`;
-  }
-
-  return {
-    todaySteps,
-    latestSteps: latest?.steps,
-    latestDate: latest?.date,
-    avg7d,
-    prev7d,
-    goalTarget,
-    loggedDays: entries.length,
-    progressText,
-    improveText,
-  };
-}
-
-/** Concise Whoop telemetry summary built strictly from recorded values. */
-export function buildWhoopCoachingSummary(
-  biometrics: BiometricLog[],
-  workouts: WorkoutSession[],
-  profile: UserProfile
-): string {
-  if (!isWhoopConfigured(profile)) {
-    return 'Whoop is not connected yet. Connect Whoop or import a Whoop export in Watch & telemetry to see recovery, strain, HRV and sleep here.';
-  }
-  const snap = buildWhoopSnapshot(biometrics, workouts);
-  const parts: string[] = [];
-  if (snap.recoveryScore !== undefined) parts.push(`Recovery ${Math.round(snap.recoveryScore)}%`);
-  if (snap.dayStrain !== undefined) parts.push(`Day strain ${snap.dayStrain.toFixed(1)}`);
-  if (snap.workoutStrain !== undefined) parts.push(`Latest workout strain ${snap.workoutStrain.toFixed(1)}`);
-  if (snap.hrvRmssd !== undefined) parts.push(`HRV ${Math.round(snap.hrvRmssd)} ms`);
-  if (snap.restingHr !== undefined) parts.push(`Resting HR ${Math.round(snap.restingHr)} bpm`);
-  if (snap.sleepHours !== undefined) parts.push(`Sleep ${snap.sleepHours.toFixed(1)} h`);
-  if (!parts.length) {
-    return 'Whoop is set up, but no synced recovery, strain or sleep readings are saved yet. Run a sync or import your Whoop CSV in Watch & telemetry.';
-  }
-  const suffix = snap.latestDate ? ` (latest ${snap.latestDate})` : '';
-  return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting heart rate and sleep to decide whether to push or hold back today.`;
-}
-
 const friendly = (m: string) => (MUSCLE_FRIENDLY_NAMES[m as keyof typeof MUSCLE_FRIENDLY_NAMES] ?? m).toLowerCase();
 const daysAgoText = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
@@ -976,6 +841,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const unit = profile.weightUnit || 'kg';
   // Intents are declared once, in router order, in coachIntents.ts (suite 85 checks them for collisions).
   const is = (id: CoachIntentId) => coachIntentMatches(id, msg);
+  // Steps, WHOOP and other derived facts come from the app's graph (the model reads the same one).
+  const graph = () => knowledgeGraphFor(ctx.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, {}, activities);
   // Formula and research questions belong to the science cards.
   if (is('science')) return null;
   const today = activeWorkout.exercises;
@@ -1051,8 +918,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
       : `${shouldTrain()} So rest is the right call after a bad night anyway.`;
   }
   if (is('sleep_need')) {
-    const latest = [...biometrics].reverse().find((b) => b.sleepHours > 0);
-    return `Most adults need 7–9 hours a night, and sleep is when most recovery from training happens.${latest ? ` Your latest recorded night was ${latest.sleepHours} hours.` : ''} A regular bedtime helps more than catching up at the weekend.`;
+    const latest = readingsByDay(biometrics, (b) => b.sleepHours).pop();
+    return `Most adults need 7–9 hours a night, and sleep is when most recovery from training happens.${latest ? ` Your latest recorded night was ${latest.value} hours.` : ''} A regular bedtime helps more than catching up at the weekend.`;
   }
   if (is('feeling_good')) {
     return readyToTrain()
@@ -1080,7 +947,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const asksStepsDirectly = is('mentions_steps') && !asksAboutStepsCardioFit && (is('steps') || words <= 3);
   const asksContextualSteps = onStepsScreen && is('steps_followup');
   if (asksStepsDirectly || asksContextualSteps) {
-    const stepsInfo = buildStepsCoachingSummary(biometrics, profile, now);
+    const stepsInfo = graph().stepsSummary;
     const wantsImprove = /\b(improv\w*|increas\w*|raise|boost|more|better|tips?|advice|help|hit|reach)\b/.test(msg);
     const wantsTrend = /\b(trend\w*|progress\w*|over time|how am i|how'?s)\b/.test(msg);
     if (wantsImprove && (wantsTrend || onStepsScreen || stepsInfo.loggedDays > 0)) {
@@ -1101,7 +968,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (
     onWhoopScreen && is('whoop_followup')
   ) {
-    const whoopSummary = buildWhoopCoachingSummary(biometrics, workouts, profile);
+    const whoopSummary = graph().whoopSummary.coachingText;
     const tip =
       readinessState === 'Amber Shield'
         ? ` Your recovery is low today, so nothing goes up: ${LOW_RECOVERY_DEFAULT_SENTENCE} If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE} Get to bed early tonight.`

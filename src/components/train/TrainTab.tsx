@@ -46,7 +46,7 @@ import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/m
 import { ActivityLog, qualifiesAsActiveDay } from '../../engine/activeDays';
 import { formatShortDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
-import { stepsOnDate } from '../../services/athleteGoals';
+import { stepsOnDate } from '../../engine/wearableReadings';
 import { ActiveDayCard } from './ActiveDayCard';
 import {
   prepareAddedExercise,

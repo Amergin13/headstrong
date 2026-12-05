@@ -15,7 +15,8 @@ import { formatShortDate, localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight } from '../utils/units';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildActivePlanGoalStory, describeGoalStanding } from './athleteGoals';
-import { buildStepsCoachingSummary, buildWhoopCoachingSummary, planPosition } from './coachAnswers';
+import { planPosition } from './coachAnswers';
+import { knowledgeGraphFor } from '../engine/knowledgeGraph';
 import { closestStrengthGoal } from './progressOverview';
 import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
@@ -374,7 +375,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
   }
   if (m.type === 'target') {
     if (m.metric === 'steps') {
-      const stepsInfo = buildStepsCoachingSummary(input.biometrics, input.profile, input.now);
+      const stepsInfo = knowledgeGraphFor(input.knowledgeGraph, input.workouts, input.biometrics, input.exerciseCatalog, input.profile, {}, input.activities).stepsSummary;
       return composeCoachOpening({
         id: 'goal-steps',
         context: `${goal.title}: ${stepsInfo.progressText}`,
@@ -499,7 +500,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     });
   }
   if (place.detail === 'steps') {
-    const stepsInfo = buildStepsCoachingSummary(biometrics, profile, input.now);
+    const stepsInfo = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, input.exerciseCatalog, profile, {}, input.activities).stepsSummary;
     return composeCoachOpening({
       id: 'progress-steps',
       context: stepsInfo.progressText,
@@ -523,7 +524,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     }
     return composeCoachOpening({
       id: 'progress-whoop',
-      context: buildWhoopCoachingSummary(biometrics, workouts, profile),
+      context: knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, input.exerciseCatalog, profile, {}, input.activities).whoopSummary.coachingText,
       hooks,
     });
   }

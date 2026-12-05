@@ -17,19 +17,17 @@ import { MuscleProgressCard } from './MuscleProgressCard';
 import { buildMuscleGroupsSummary, buildMuscleProgress } from '../../services/muscleProgress';
 import { knowledgeGraphFor } from '../../engine/knowledgeGraph';
 import {
-  averageRecentSteps,
   buildCompositionCharts,
   buildExerciseProgressChart,
   buildStepsChart,
   buildWhoopCharts,
-  buildWhoopSnapshot,
   ChartTimeline,
   DEFAULT_CHART_TIMELINE,
   getTimelineMeta,
   ProgressFormatters,
 } from '../../services/progressSeries';
 import { TimelineToggle } from './TimelineToggle';
-import { stepsOnDate } from '../../services/athleteGoals';
+import type { WhoopSnapshot } from '../../engine/wearableReadings';
 import { BODY_MEASUREMENT_SITES } from '../../services/renphoBluetooth';
 import { ActivityLog } from '../../engine/activeDays';
 import {
@@ -324,12 +322,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     () => (whoopConfigured ? buildWhoopCharts({ biometrics, workouts }) : []),
     [whoopConfigured, biometrics, workouts]
   );
-  const whoopSnapshot = useMemo(
-    () => (whoopConfigured ? buildWhoopSnapshot(biometrics, workouts) : {}),
-    [whoopConfigured, biometrics, workouts]
-  );
-  const todaySteps = stepsOnDate(biometrics);
-  const avgSteps7d = useMemo(() => averageRecentSteps(biometrics, 7), [biometrics]);
+  // The graph's readings: the coach and the model quote these same numbers.
+  const whoopSnapshot: WhoopSnapshot = whoopConfigured ? knowledgeGraph.whoopSummary : {};
+  const todaySteps = knowledgeGraph.stepsSummary.todaySteps ?? 0;
+  const avgSteps7d = knowledgeGraph.stepsSummary.avg7d ?? null;
   const latestStepsEntry = stepsChart.points[stepsChart.points.length - 1];
   const stepsGoal = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps');
   // Waist sits in the composition rows (it stands in for fat), so Measurements shows the other sites.

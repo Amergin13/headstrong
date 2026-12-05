@@ -1,3 +1,4 @@
+import { currentRecoveryLog } from '../engine/readiness';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
 import { soundsLikeSurveillance } from './coachPersonalization';
 import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
@@ -578,7 +579,8 @@ export function buildCoachSystemPrompt(
 ): string {
   const { profile, activeWorkout, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, readinessState, weeklyVolume = {} } = input;
   const kg = knowledgeGraphFor(input.knowledgeGraph, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, input.activities ?? []);
-  const latestBio = biometrics[biometrics.length - 1];
+  // Last night's readings: the same log the recovery card and the graph read.
+  const latestBio = currentRecoveryLog(biometrics);
   const unit = profile.weightUnit || 'kg';
   const exercisesDesc = (activeWorkout?.exercises || [])
     .map((e) => {
@@ -3163,13 +3165,14 @@ async function processAssistantMessageCore(
         ) ||
           !(await anyModelReady()))
       ) {
-        const latest = biometrics[biometrics.length - 1];
+        // The recovery card's reading (currentRecoveryLog) and the graph's latest WHOOP strain, as the model gets them.
+        const latest = currentRecoveryLog(biometrics);
         const readings = recoveryReadingsClause(latest);
         // The same score as the recovery card on the Workout page.
         const scoreText = kg.recoveryEfficiencyScore > 0 ? ` (recovery score ${kg.recoveryEfficiencyScore}%)` : '';
         const recScore = latest?.recoveryScore;
-        const workoutStrain = latest?.workoutStrain;
-        const dayStrain = latest?.strain;
+        const workoutStrain = kg.whoopSummary.workoutStrain;
+        const dayStrain = kg.whoopSummary.dayStrain;
         const kilojoules = latest?.kilojoules;
 
         const isWhoop = profile.whoopConnected || recScore !== undefined || workoutStrain !== undefined;
@@ -3922,7 +3925,7 @@ async function processAssistantMessageCore(
                 ? `\n\n${swapWhyEntries.length === 1 ? swapWhyEntries[0].tier1 : 'Swapped-in weights are estimated from the lifts they replace, and the next sets adjust to how your first one goes.'}`
                 : '';
 
-            const latestBio = biometrics[biometrics.length - 1];
+            const latestBio = currentRecoveryLog(biometrics);
             const plannedRirs = [...new Set(workoutExercises.flatMap((e) => e.sets.filter((st) => isWorkingSet(st)).map((st) => st.targetRir)).filter((r): r is number => typeof r === 'number'))].sort((a, b) => a - b);
             const effortForBriefing = plannedRirs.length === 0 ? '1–2 reps in the tank' : plannedRirs.length === 1 ? `${plannedRirs[0]} ${plannedRirs[0] === 1 ? 'rep' : 'reps'} in the tank` : `${plannedRirs[0]}–${plannedRirs[plannedRirs.length - 1]} reps in the tank`;
 

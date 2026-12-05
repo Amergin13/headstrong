@@ -36,6 +36,7 @@ import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { bodyweightOnDate, seedBodyweightKg } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
+import { stepsOnDate } from '../engine/wearableReadings';
 import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
@@ -1021,12 +1022,6 @@ export function ownGoalName(exerciseId: string, libraryName: string): string {
 }
 
 /** Steps recorded for `date` (defaults to today in local time). */
-export function stepsOnDate(biometrics: BiometricLog[], date: string = localDateString()): number {
-  const entry = [...biometrics].reverse().find((b) => b.date === date && (b.steps ?? 0) > 0)
-    ?? [...biometrics].reverse().find((b) => b.date === date);
-  return Math.max(0, Math.round(entry?.steps ?? 0));
-}
-
 const CHINUP_IDS = new Set(['ex-chinup', 'ex-weighted-pullup', 'ex-hammer-chinup']);
 
 /** A goal of the athlete's own, or null when the target isn't one that can be tracked. */

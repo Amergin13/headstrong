@@ -5458,7 +5458,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const withReadings = await processAssistantMessage({
       ...baseArgs,
       readinessState: 'Primed',
-      biometrics: [{ date: '2026-11-01', bodyweightKg: 80, hrvRmssd: 71, restingHr: 49, sleepHours: 6.5, steps: 0, activeZoneMinutes: 0 }],
+      biometrics: [{ date: localDateString(), bodyweightKg: 80, hrvRmssd: 71, restingHr: 49, sleepHours: 6.5, steps: 0, activeZoneMinutes: 0 }],
       userMessage: 'how is my recovery',
     });
     assert(/HRV 71 ms/.test(withReadings.message.text) && /6\.5 h sleep/.test(withReadings.message.text), 'Coach: real readings are still shown');
@@ -7122,7 +7122,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         assert(
           stepsChart.points.some((p) => p.date === todayDate && p.value === 8500) &&
             seriesMod.buildStepsChart([]).points.length === 0 &&
-            (seriesMod.averageRecentSteps(stepBio, 7, todayDate) ?? 0) > 0,
+            ((await import('../wearableReadings')).averageRecentSteps(stepBio, 7, todayDate) ?? 0) > 0,
           'buildStepsChart and averageRecentSteps compute series directly from biometrics without fabricating zeros'
         );
         assert(
