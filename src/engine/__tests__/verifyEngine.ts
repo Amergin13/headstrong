@@ -6207,8 +6207,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             rings[0].value === `${weekly.current}/${weekly.target}` &&
             rings[0].segments.length === weekly.target &&
             rings[0].segments.filter((x) => x === 'on').length === Math.min(weekly.current, weekly.target) &&
-            rings[0].inner?.length === ov.MONTH_WEEKS &&
-            rings[0].innermost?.length === ov.YEAR_MONTHS &&
+            rings[0].weeks?.length === ov.MONTH_WEEKS &&
+            rings[0].months?.length === ov.YEAR_MONTHS &&
             rings.every((r) => !/%/.test(r.value) && !/%/.test(r.caption)),
           `Progress rings count whole things and never show a percentage (${rings.map((r) => `${r.title} ${r.value} ${r.caption}`).join(' | ')})`
         );
@@ -6305,14 +6305,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           const octHitRing = ov.buildGoalRings(withFullOct, fmtKg)[0];
           assert(
             ringsFixed[0].segments.length === 4 &&
-              ringsFixed[0].inner!.length === 4 &&
-              ringsFixed[0].inner!.join(',') === 'on,off,on,off' &&
-              ringsFixed[0].innermost!.length === 12 &&
-              ringsFixed[0].innermost!.slice(0, 10).every((s) => s === 'unknown') &&
-              ringsFixed[0].innermost!.slice(10).join(',') === 'off,off' &&
-              octHitRing.innermost!.slice(10).join(',') === 'on,off' &&
+              ringsFixed[0].weeks!.length === 4 &&
+              ringsFixed[0].weeks!.join(',') === 'on,off,on,off' &&
+              ringsFixed[0].months!.length === 12 &&
+              ringsFixed[0].months!.slice(0, 10).every((s) => s === 'unknown') &&
+              ringsFixed[0].months!.slice(10).join(',') === 'off,off' &&
+              octHitRing.months!.slice(10).join(',') === 'on,off' &&
               ringsFixed[0].caption === '1 week in a row',
-            `Weekly ring shows days (4), 4 weeks in the month (${ringsFixed[0].inner!.join(',')}) and 12 months in the year (${ringsFixed[0].innermost!.slice(9).join(',')})`
+            `Weekly ring shows days (4), 4 weeks in the month (${ringsFixed[0].weeks!.join(',')}) and 12 months in the year (${ringsFixed[0].months!.slice(9).join(',')})`
           );
 
           // Changing goals: the plan's goals are the defaults, and the athlete's changes are saved.
@@ -6329,11 +6329,11 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
                 threeFreq.weeks.map((w: any) => w.hit).join(',') === 'true,true,false,true,true' &&
                 threeFreq.streakWeeks === 2 &&
                 threeRing.segments.length === 3 &&
-                threeRing.inner!.length === 4 &&
-                threeRing.innermost!.length === 12 &&
-                threeRing.innermost!.slice(10).join(',') === 'on,off' &&
+                threeRing.weeks!.length === 4 &&
+                threeRing.months!.length === 12 &&
+                threeRing.months!.slice(10).join(',') === 'on,off' &&
                 /You set 3 a week; your plan is built on 4/.test(three[0].method),
-              `Only the outer day ring varies (${threeRing.segments.length}); inner rings stay 4 weeks and 12 months (${three[0].detail})`
+              `Only the inner day ring varies (${threeRing.segments.length}); the rings outside it stay 4 weeks and 12 months (${three[0].detail})`
             );
             for (const bad of [0, 1, 8, 2.5, NaN]) {
               assert(goalsMod2.sessionsPerWeekTarget({ ...NEW_USER_PROFILE, goalSettings: { sessionsPerWeek: bad } }).perWeek === planDefault.perWeek, `A sessions-a-week value of ${bad} is ignored and the plan's is used`);
@@ -11617,7 +11617,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       rings56.length === 5 &&
         cards56.length === 5 &&
         allPassKg &&
-        weeklyCard56.loopLabels?.length === 3 &&
+        weeklyCard56.loopLabels?.join(', ') === 'Inner: this week, Mid: 4 wks, Outer: 12 mos' &&
         !/steps|Bench Press/i.test(weeklyCard56.fallback) &&
         Boolean(strengthCard56.visContext) &&
         !/steps|sessions left/i.test(strengthCard56.fallback) &&

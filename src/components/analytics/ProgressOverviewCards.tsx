@@ -61,35 +61,23 @@ const SegmentRing: React.FC<{ segments: RingSegment[]; radius: number; width: nu
 };
 
 const Ring: React.FC<{ ring: GoalRing; colour: string; size?: number }> = ({ ring, colour, size = 192 }) => {
-  const threeRing = Boolean(ring.innermost?.length);
+  // The weekly goal reads inside out: this week's days, then 4 weeks, then 12 months, and fills in that order.
+  const threeRing = Boolean(ring.months?.length);
   const compactValue = ring.value.length > 5;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="w-full h-full" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
-        <SegmentRing
-          segments={ring.segments}
-          radius={threeRing ? 44 : 43}
-          width={threeRing ? 6 : 7}
-          colour={colour}
-          delay={160}
-        />
-        {ring.inner && (
-          <SegmentRing
-            segments={ring.inner}
-            radius={threeRing ? 35.5 : 33.5}
-            width={threeRing ? 3.8 : 4}
-            colour={colour}
-            delay={360}
-          />
-        )}
-        {ring.innermost && (
-          <SegmentRing
-            segments={ring.innermost}
-            radius={28}
-            width={2.8}
-            colour={colour}
-            delay={520}
-          />
+        {threeRing ? (
+          <>
+            <SegmentRing segments={ring.months!} radius={44} width={6} colour={colour} delay={520} />
+            {ring.weeks && <SegmentRing segments={ring.weeks} radius={35.5} width={3.8} colour={colour} delay={360} />}
+            <SegmentRing segments={ring.segments} radius={28} width={2.8} colour={colour} delay={160} />
+          </>
+        ) : (
+          <>
+            <SegmentRing segments={ring.segments} radius={43} width={7} colour={colour} delay={160} />
+            {ring.weeks && <SegmentRing segments={ring.weeks} radius={33.5} width={4} colour={colour} delay={360} />}
+          </>
         )}
       </svg>
       <span

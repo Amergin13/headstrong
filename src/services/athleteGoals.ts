@@ -71,7 +71,7 @@ export interface GoalMonth {
   current: boolean;
 }
 
-/** Process: sessions a week. The outer ring is `thisWeek` of `perWeek`, then 4 weeks in the month, then 12 months in the year. */
+/** Process: sessions a week. The inner ring is `thisWeek` of `perWeek`, then 4 weeks in the month, then 12 months in the year outside. */
 export interface FrequencyMeasure {
   type: 'frequency';
   perWeek: number;
