@@ -311,9 +311,20 @@ export interface GoalsSummary {
   systemPrompt?: string;
 }
 
+/**
+ * A goal card's hierarchy: the eyebrow is the goal's type, the title is the goal's name
+ * ("Process goal" / "4 workouts a week", "Main goal" / "Build Muscle").
+ */
+export const GOAL_TYPE_LABEL = {
+  process: 'Process goal',
+  main: 'Main goal',
+  strength: 'Strength goal',
+  personal: 'Personal goal',
+} as const;
+
 export interface SingleGoalSummary extends GoalsSummary {
   goalId: string;
-  /** Short category eyebrow for the carousel card ('Habit', 'Strength level', 'Main goal', 'Personal goal'). */
+  /** The card's eyebrow: the goal's type (GOAL_TYPE_LABEL). The goal's name is the card's title. */
   categoryLabel: string;
   /** Concise 1-line visual context shown beneath the hero ring caption (never a percentage). */
   visContext?: string;
@@ -348,7 +359,7 @@ export function buildSingleGoalSummary(
     const facts = ['Strength levels compare your lifts with your bodyweight; no bodyweight has been logged yet.'];
     return {
       goalId: ring.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: 'Kilgore & Poliquin levels',
       facts,
       fallback: 'Strength levels depend on your bodyweight. Log one weigh-in to see your targets.',
@@ -361,17 +372,17 @@ export function buildSingleGoalSummary(
   if (m.type === 'frequency') {
     const left = Math.max(0, m.perWeek - m.thisWeek);
     const facts = [
-      `Goal: ${goal.title} (${m.thisWeek} of ${m.perWeek} sessions done this week${left > 0 ? `, ${left} to go` : ''}).`,
+      `Goal: ${goal.title} (${m.thisWeek} of ${m.perWeek} workouts done this week${left > 0 ? `, ${left} to go` : ''}).`,
       `Run: ${m.streakWeeks} weeks in a row at target; ${HABIT_WEEKS} weeks in a row builds the habit.`,
     ];
-    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-session target.`);
+    if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-workout target.`);
     let fallback: string;
     const sparse = m.thisWeek === 0 && m.weeksTracked <= 1 && m.streakWeeks === 0;
     if (sparse) {
-      fallback = `Log your first session toward ${m.perWeek} a week. Workouts and 20-minute active sessions both count.`;
+      fallback = `Log your first workout toward ${m.perWeek} a week. A 20-minute active day counts too.`;
       facts.push('Each logged workout or 20-minute active day counts toward your week.');
     } else if (m.thisWeek >= m.perWeek) {
-      fallback = `All ${m.perWeek} sessions finished this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra session is a bonus; leave time to recover.`;
+      fallback = `All ${m.perWeek} workouts done this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra workout is a bonus; leave time to recover.`;
     } else {
       // What is left this week, then the run it extends, in plain sentences (no "(0 of 5 weeks hit)").
       const next = m.streakWeeks + 1;
@@ -383,11 +394,11 @@ export function buildSingleGoalSummary(
           : m.weeksHit > 0
           ? `You reached it in ${m.weeksHit} of the ${m.weeksTracked} weeks you trained; ${HABIT_WEEKS} in a row builds the habit.`
           : `Reaching it ${HABIT_WEEKS} weeks in a row builds the training habit.`;
-      fallback = `You need ${left} more ${left === 1 ? 'session' : 'sessions'} by Sunday to reach ${m.perWeek} this week. ${run}`;
+      fallback = `You need ${left} more ${left === 1 ? 'workout' : 'workouts'} by Sunday to reach ${m.perWeek} this week. ${run}`;
     }
     return {
       goalId: goal.id,
-      categoryLabel: 'Process habit',
+      categoryLabel: GOAL_TYPE_LABEL.process,
       loopLabels: ['Outer: this week', 'Mid: 4 wks', 'Inner: 12 mos'],
       facts,
       fallback,
@@ -408,7 +419,7 @@ export function buildSingleGoalSummary(
     ];
     return {
       goalId: goal.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
       fallback: `Hit ${m.targetReps} reps ${at} on ${m.exerciseName} to reach ${m.level} (${repDiff} away from your ${m.currentReps}-rep best). Currently ${m.currentLevel} at a ${formatWeight(m.e1rmKg)} estimated max.`,
@@ -427,7 +438,7 @@ export function buildSingleGoalSummary(
     ];
     return {
       goalId: goal.id,
-      categoryLabel: 'Strength standard',
+      categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
       fallback: `Build ${formatWeight(gap)} on your ${m.exerciseName} estimated max to reach ${m.level} (${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}). Currently ${m.currentLevel} at your bodyweight.`,
@@ -454,7 +465,7 @@ export function buildSingleGoalSummary(
       }
       return {
         goalId: goal.id,
-        categoryLabel: 'Personal goal',
+        categoryLabel: GOAL_TYPE_LABEL.personal,
         visContext: 'Updated daily from watch or Health Connect',
         facts,
         fallback,
@@ -483,7 +494,7 @@ export function buildSingleGoalSummary(
     }
     return {
       goalId: goal.id,
-      categoryLabel: 'Personal goal',
+      categoryLabel: GOAL_TYPE_LABEL.personal,
       visContext: byWeight ? 'Heaviest logged working set' : 'Most reps in a single set',
       facts,
       fallback,
@@ -527,7 +538,7 @@ export function buildSingleGoalSummary(
 
   return {
     goalId: goal.id,
-    categoryLabel: 'Main goal',
+    categoryLabel: GOAL_TYPE_LABEL.main,
     signStatuses,
     facts,
     fallback,
@@ -555,7 +566,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
   if (weekly && frequency) {
     const left = frequency.perWeek - frequency.thisWeek;
     facts.push(
-      `${weekly.title}: ${frequency.thisWeek} of ${frequency.perWeek} sessions done this week${frequency.thisWeek > 0 && left > 0 ? `, ${left} to go` : ''}.`
+      `${weekly.title}: ${frequency.thisWeek} of ${frequency.perWeek} workouts done this week${frequency.thisWeek > 0 && left > 0 ? `, ${left} to go` : ''}.`
     );
     if (frequency.streakWeeks > 0) facts.push(`Weeks in a row at ${frequency.perWeek} sessions: ${frequency.streakWeeks}.`);
     const streakClause =
@@ -564,10 +575,10 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
         : '';
     weeklyLead =
       frequency.thisWeek >= frequency.perWeek
-        ? `All ${frequency.perWeek} sessions done this week${streakClause}`
+        ? `All ${frequency.perWeek} workouts done this week${streakClause}`
         : frequency.thisWeek === 0
         ? `This week's ${frequency.perWeek} sessions are ahead`
-        : `${frequency.thisWeek} of ${frequency.perWeek} sessions done this week`;
+        : `${frequency.thisWeek} of ${frequency.perWeek} workouts done this week`;
   }
 
   const chosen = goals.find((g) => g.id === CHOSEN_GOAL_ID);

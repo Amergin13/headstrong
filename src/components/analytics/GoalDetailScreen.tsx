@@ -63,8 +63,8 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
         <div className="wk-card-header">
         <h2 className="wk-title">This week</h2>
         </div>
-        <Big value={`${measure.thisWeek}/${measure.perWeek}`} unit="sessions" />
-        <Dots filled={Math.min(measure.thisWeek, measure.perWeek)} total={measure.perWeek} label={`${measure.thisWeek} of ${measure.perWeek} sessions done this week`} />
+        <Big value={`${measure.thisWeek}/${measure.perWeek}`} unit="workouts" />
+        <Dots filled={Math.min(measure.thisWeek, measure.perWeek)} total={measure.perWeek} label={`${measure.thisWeek} of ${measure.perWeek} workouts done this week`} />
         <p className="wk-body mt-4 max-w-prose">
           {measure.thisWeek >= measure.perWeek
             ? 'This week is done. Anything more is a bonus.'
@@ -97,7 +97,7 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
           className="relative flex items-end gap-1 mt-6"
           style={{ height: 116 }}
           role="img"
-          aria-label={`Sessions in each of the last ${measure.weeks.length} weeks: ${measure.weeks.map((w) => w.sessions).join(', ')}. The target is ${measure.perWeek}.`}
+          aria-label={`Workouts in each of the last ${measure.weeks.length} weeks: ${measure.weeks.map((w) => w.sessions).join(', ')}. The target is ${measure.perWeek}.`}
         >
           <div
             className="absolute left-0 right-0"
@@ -153,7 +153,7 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
           className="relative flex items-end gap-1 mt-6"
           style={{ height: 100 }}
           role="img"
-          aria-label={`Sessions in each of the last ${measure.months.length} months: ${measure.months.map((m) => m.sessions).join(', ')}. The monthly target is ${monthlyTarget}.`}
+          aria-label={`Workouts in each of the last ${measure.months.length} months: ${measure.months.map((m) => m.sessions).join(', ')}. The monthly target is ${monthlyTarget}.`}
         >
           <div
             className="absolute left-0 right-0"

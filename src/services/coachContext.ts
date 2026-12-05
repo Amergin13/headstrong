@@ -530,7 +530,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         : { label: 'Follow my bench', text: 'Follow my bench press strength level' };
     const hooks: CoachHook[] = [
       ownGoal,
-      { label: `Train ${altPerWeek} times a week`, text: `Change my goal to ${altPerWeek} times a week` },
+      { label: `${altPerWeek} workouts a week`, text: `Change my goal to ${altPerWeek} times a week` },
       followLift,
       { label: 'What are my goals?', text: 'What are my goals?' },
     ];
