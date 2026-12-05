@@ -17,7 +17,7 @@ import {
 import { localDateString, parseLocalDate, DAY_MS, localDateOffset } from '../utils/date';
 import { bodyFormatters } from '../utils/units';
 import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
-import { ActivityLog } from './activeDays';
+import { ActivityLog, activeDayDates } from './activeDays';
 import { StepsSummary, WhoopSummary, buildStepsSummary, buildWhoopSummary } from './wearableReadings';
 import { AthleteGoal, GoalExpectationProfile, PlanGoalStory, buildActivePlanGoalStory, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
@@ -168,6 +168,8 @@ export interface KgActivitySummary {
   lastWorkoutName?: string;
   loggedActivities: number;
   activitiesLast7d: number;
+  /** Days in the last 7 that count as active days (activeDayDates: the streak's and the plan's rule). */
+  activeDaysLast7d: number;
   activeMinutesLast7d: number;
 }
 
@@ -2821,6 +2823,7 @@ export function buildAthleteKnowledgeGraph(
     lastWorkoutName: lastDoneWorkout?.name,
     loggedActivities: activities.length,
     activitiesLast7d: recentActivities7d.length,
+    activeDaysLast7d: activeDayDates(recentActivities7d).length,
     activeMinutesLast7d: Math.round(recentActivities7d.reduce((s, a) => s + (a.minutes || 0), 0)),
   };
 
@@ -3155,7 +3158,7 @@ export function buildAthleteKnowledgeGraph(
         'Hard sets (7d)': `${totalHardSetsWeek}`,
         'Full Stretch': totalHardSetsWeek > 0 ? `${lengthenedStimulusRatio}%` : '—',
         ...(stepsSummary.avg7d !== undefined ? { 'Steps (7d avg)': stepsSummary.avg7d.toLocaleString() } : {}),
-        ...(activitySummary.activitiesLast7d > 0 ? { 'Active Days (7d)': `${activitySummary.activitiesLast7d}` } : {}),
+        ...(activitySummary.activitiesLast7d > 0 ? { 'Active Days (7d)': `${activitySummary.activeDaysLast7d}` } : {}),
       },
       detailText: 'Your training, recovery and daily movement, from what you have logged.',
     },

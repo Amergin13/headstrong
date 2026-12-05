@@ -802,7 +802,7 @@ export function buildCoachSystemPrompt(
     kgFacts.push(`Pinned Progress widgets: ${profile.progressWidgets.join(', ')}.`);
   }
   if ((!isFloorSlice || asksSteps) && kg.activitySummary.activitiesLast7d > 0) {
-    kgFacts.push(`Active days (7d): ${kg.activitySummary.activitiesLast7d} sessions (${kg.activitySummary.activeMinutesLast7d} min).`);
+    kgFacts.push(`Active days (7d): ${kg.activitySummary.activeDaysLast7d} (${kg.activitySummary.activitiesLast7d} sessions logged, ${kg.activitySummary.activeMinutesLast7d} min).`);
   }
 
   // Voice from the content strategy: pragmatic and observant, grounded in logged facts, no hype, formatted for mobile chat.
@@ -2928,7 +2928,7 @@ async function processAssistantMessageCore(
       : undefined;
 
     if (!isExplicitActionIntent && (jointQuery || lowerMsg.includes('joint strain') || /\bjoints?\b/.test(lowerMsg))) {
-      const targetJoint = jointQuery || kg.joints.sort((a, b) => b.strainScore - a.strainScore)[0];
+      const targetJoint = jointQuery || [...kg.joints].sort((a, b) => b.strainScore - a.strainScore)[0];
       answerText = `Your ${targetJoint.joint} is currently at ${targetJoint.strainScore}/100 load (${targetJoint.status}). Most of the recent stress came from ${targetJoint.topContributors.slice(0, 2).join(' and ') || 'recent pressing movements'}. ${targetJoint.biomechanicalAdvice}`;
 
       citations.push({

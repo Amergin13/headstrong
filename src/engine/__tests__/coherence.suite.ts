@@ -508,6 +508,35 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     assert(problems.length === 0, `Steps and WHOOP are one graph value each, said the same by Progress, the Workout tab, the coach and the model (problems: ${problems.join(' | ') || 'none'})`);
   }
 
+  // 5c-v. Active days and joints: the model's "active days" fact counts days by the streak's rule
+  // (activeDayDates), so a 10-minute walk is logged but not an active day, as in the streak and plan
+  // answers; the offline joint answer reads the graph's joints without reordering the shared graph.
+  {
+    const day = (n: number) => localDateString(new Date(Date.now() - n * 86400000));
+    const acts = [
+      { id: 'a1', date: day(1), startedAt: `${day(1)}T08:00:00Z`, minutes: 30, type: 'cycle' as const, source: 'manual' as const },
+      { id: 'a2', date: day(2), startedAt: `${day(2)}T08:00:00Z`, minutes: 10, type: 'walk' as const, source: 'manual' as const },
+    ];
+    const st = buildScenarioState('mid-plan-normal');
+    const graph = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, acts);
+    const base = { profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: acts, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal' as const, knowledgeGraph: graph };
+    const prompt = buildCoachSystemPrompt({ ...base, userMessage: 'how many steps and active days this week', place: { tab: 'analytics', detail: 'steps' } });
+    const jointOrder = graph.joints.map((j) => j.joint).join();
+    const g = globalThis as unknown as { window?: unknown };
+    const prevWindow = g.window;
+    g.window = undefined;
+    try {
+      await processAssistantMessage({ ...base, userMessage: 'how loaded are my joints' });
+    } finally {
+      g.window = prevWindow;
+    }
+    const problems: string[] = [];
+    if (graph.activitySummary.activeDaysLast7d !== 1 || graph.activitySummary.activitiesLast7d !== 2) problems.push(`graph ${JSON.stringify(graph.activitySummary)}`);
+    if (!prompt.includes('Active days (7d): 1 (2 sessions logged')) problems.push('model fact counts a 10-minute walk as an active day');
+    if (graph.joints.map((j) => j.joint).join() !== jointOrder) problems.push('the joint answer reordered the shared graph');
+    assert(problems.length === 0, `Active days follow the streak's rule in the graph and the model's facts; the joint answer leaves the graph as it is (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
   // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's
   // own lean-mass reading included, and an older single-side arm reading counts as the right bicep.
   {
