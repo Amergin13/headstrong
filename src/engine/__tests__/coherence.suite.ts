@@ -35,6 +35,7 @@ import {
   generateSeedBiometrics,
   generateSeedWorkouts,
 } from '../../services/seedData';
+import { exportAllUserDataJSON, importUserDataJSON, loadProfile, saveProfile } from '../../services/storage';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume, muscleVolumeBreakdownOf, plannedWeeklyMuscleSets, sessionPlanWeekSets } from '../../services/storage';
 import { answerWeeklySets } from '../../services/coachAnswers';
 import { pickSafeReplacement, rankSwapRecommendations, swapMovementFitIssues } from '../../services/swapRecommendations';
@@ -535,6 +536,52 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     if (!prompt.includes('Active days (7d): 1 (2 sessions logged')) problems.push('model fact counts a 10-minute walk as an active day');
     if (graph.joints.map((j) => j.joint).join() !== jointOrder) problems.push('the joint answer reordered the shared graph');
     assert(problems.length === 0, `Active days follow the streak's rule in the graph and the model's facts; the joint answer leaves the graph as it is (problems: ${problems.join(' | ') || 'none'})`);
+  }
+
+  // 5c-vi. Nothing goes to Google's Gemini before the athlete allows it (App Store 5.1.2(i)): with the
+  // cloud model configured, an open question makes no model call and still gets an answer; once allowed
+  // it does. The choice survives a backup round trip.
+  {
+    const { setCloudCoachConsent, resetFlashLiteState } = await import('../../services/geminiFlashLite');
+    const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
+    const prevWindow = g.window;
+    const prevFetch = g.fetch;
+    let modelCalls = 0;
+    const json = (body: unknown) => ({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => body }) as unknown as Response;
+    g.window = globalThis;
+    g.fetch = (async (url: string, init?: RequestInit) => {
+      if (!init || init.method === 'GET') return json({ configured: true });
+      if (String(url).includes('/api/coach/generate')) modelCalls += 1;
+      return json({ text: 'Brace before each rep and keep the movement slow and controlled.' });
+    }) as typeof fetch;
+    const st = buildScenarioState('mid-plan-normal');
+    const ask = () => processAssistantMessage({ userMessage: 'Any tips for gripping the bar on heavy sets?', profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', weeklyVolume: {} });
+    let withoutConsent = '';
+    let callsWithout = -1;
+    let callsWith = -1;
+    try {
+      setCloudCoachConsent(false);
+      resetFlashLiteState();
+      withoutConsent = (await ask()).message.text;
+      callsWithout = modelCalls;
+      setCloudCoachConsent(true);
+      resetFlashLiteState();
+      await ask();
+      callsWith = modelCalls - callsWithout;
+    } finally {
+      setCloudCoachConsent(true);
+      resetFlashLiteState();
+      g.fetch = prevFetch;
+      g.window = prevWindow;
+    }
+    const before = loadProfile();
+    saveProfile({ ...before, coachCloudConsent: 'declined' });
+    const restored = importUserDataJSON(exportAllUserDataJSON()).profile.coachCloudConsent;
+    saveProfile(before);
+    assert(
+      callsWithout === 0 && withoutConsent.trim().length > 0 && callsWith > 0 && restored === 'declined',
+      `Nothing goes to Google's Gemini until the athlete allows it, and the choice survives a backup (calls without ${callsWithout}, with ${callsWith}, restored ${restored})`
+    );
   }
 
   // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's

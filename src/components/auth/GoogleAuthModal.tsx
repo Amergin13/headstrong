@@ -17,6 +17,7 @@ import {
   GOOGLE_AUTH_CONFIG,
   markLinkSignInStarted,
 } from '../../services/googleAuthService';
+import { isIosApp } from '../../services/healthConnectBridge';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { ProfileSettingsSections } from './ProfileSettingsSections';
@@ -84,7 +85,9 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
 
-  const isClientValid = isGoogleClientConfigured(clientId);
+  // Google's sign-in doesn't run inside the iOS app's web view; there Treise is used without an account.
+  const inIosApp = isIosApp();
+  const isClientValid = !inIosApp && isGoogleClientConfigured(clientId);
   const isLocalDevelopment =
     typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
@@ -135,7 +138,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
     setTimeout(() => setStatusMessage(null), 2000);
   };
 
-  const supabaseUrl = isSupabaseConfigured() ? getSupabaseGoogleAuthUrl() : null;
+  const supabaseUrl = !inIosApp && isSupabaseConfigured() ? getSupabaseGoogleAuthUrl() : null;
 
   return (
     <div
@@ -182,11 +185,13 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 </div>
                 <div>
                   <h2 className="wk-h1">
-                    {currentUser ? 'Your athlete account' : 'Sign in to Treise'}
+                    {currentUser ? 'Your athlete account' : inIosApp ? 'Your profile' : 'Sign in to Treise'}
                   </h2>
                   <p className="wk-body mt-1">
                     {currentUser
                       ? 'Your workouts are saved on this device'
+                      : inIosApp
+                      ? 'Saved on this iPhone'
                       : 'Add your name and photo to your profile'}
                   </p>
                 </div>
@@ -232,14 +237,16 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 style={{ borderTop: '1px solid var(--color-border-subtle)' }}
               >
                 <p className="wk-body">
-                  Personalize your profile with your Google name and photo. Workouts stay on this device—use Export backup below to keep a copy.
+                  {inIosApp
+                    ? 'Treise needs no account: your workouts stay on this iPhone. Use Export backup below to keep a copy.'
+                    : 'Personalize your profile with your Google name and photo. Workouts stay on this device—use Export backup below to keep a copy.'}
                 </p>
 
                 {isClientValid && (
                   <div ref={googleBtnContainerRef} className="flex justify-center min-h-[44px]" />
                 )}
 
-                {!isClientValid && (
+                {!isClientValid && !inIosApp && (
                   <p className="wk-body">
                     Google sign-in isn&apos;t available right now. You can keep using Treise without an account.
                   </p>
@@ -257,7 +264,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 )}
 
                 {/* Developer setting: only on a local build, never shown to athletes. */}
-                {isLocalDevelopment && (
+                {isLocalDevelopment && !inIosApp && (
                     <button
                       type="button"
                       onClick={() => setShowConfig(!showConfig)}
@@ -267,7 +274,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                     </button>
                 )}
 
-                {isLocalDevelopment && showConfig && (
+                {isLocalDevelopment && !inIosApp && showConfig && (
                   <div className="flex flex-col gap-2">
                     <label className="wk-meta-title block">Google OAuth client ID</label>
                     <div className="flex gap-2">

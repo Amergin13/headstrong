@@ -869,6 +869,9 @@ import {
   PROGRAM_OPTIONS,
 } from '../../services/workoutGenerator';
 import { TRAINING_LOCATION_OPTIONS } from '../contentStrategy';
+import { setCloudCoachConsent } from '../../services/geminiFlashLite';
+// The suites stub the cloud model as an athlete who allowed it; suite 85 checks nothing is sent without that.
+setCloudCoachConsent(true);
 
 console.log('\n[14. Product Governance Model & Competitor Comparison Matrix]');
 assert(

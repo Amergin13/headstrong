@@ -845,6 +845,11 @@ export interface UserProfile {
   workoutDisplay?: WorkoutDisplaySettings;
   /** When true, disables anonymous product usage telemetry collection and transmission. */
   telemetryOptOut?: boolean;
+  /**
+   * Whether open coach questions and summaries may go to Google's Gemini when no model is on the device
+   * (App Store 5.1.2(i)). Unset = not asked yet: nothing is sent, and the coach asks once.
+   */
+  coachCloudConsent?: 'granted' | 'declined';
   name: string;
   gender: Gender;
   /** True once the athlete chose it (Settings or the weight form); until then gender is a default. */

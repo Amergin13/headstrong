@@ -9,7 +9,7 @@
 import { detectDeleteEntryRequest, processAssistantMessage } from '../../services/aiAssistantService';
 import { clinicalAdviceIn } from '../../services/factChecks';
 import { coachReplyVoiceIssues, createEmptyThreadMemory, readConfirmationReply, CoachThreadMemory } from '../../services/coachPersonalization';
-import { resetFlashLiteState } from '../../services/geminiFlashLite';
+import { resetFlashLiteState, setCloudCoachConsent } from '../../services/geminiFlashLite';
 import {
   SAMPLE_DEMO_PROFILE,
   SEED_EXERCISES,
@@ -811,6 +811,8 @@ export async function runScenario(
   const sources: string[] = [];
   const helpfulness: TurnHelpfulness[] = [];
   resetFlashLiteState();
+  // Cloud scenarios are an athlete who allowed Google's Gemini; offline ones have no model either way.
+  setCloudCoachConsent(true);
   const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
   const prevWindow = g.window;
   const prevFetch = g.fetch;

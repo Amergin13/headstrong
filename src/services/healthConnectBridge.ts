@@ -314,6 +314,15 @@ export function startHealthConnectBridge(): void {
   }
 }
 
+/**
+ * True inside Treise's iOS app (the WKWebView shell registers the `treiseHealth` handler before the
+ * page loads). Google's sign-in and Drive backup don't run in an embedded web view, so the iOS app
+ * offers neither; workouts stay on the iPhone with local export and import.
+ */
+export function isIosApp(): boolean {
+  return typeof window !== 'undefined' && Boolean((window as any).webkit?.messageHandlers?.treiseHealth);
+}
+
 export function getHealthConnectStatus(): HealthConnectStatus {
   return status;
 }

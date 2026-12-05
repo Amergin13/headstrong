@@ -578,6 +578,7 @@ export const SCREEN_ACTIONS = {
   import_history: 'Import history from another app',
   import_backup: 'Import a backup file',
   set_cloud_backup: 'Turn Drive backup on or off, or back up now',
+  set_coach_cloud: "Allow or decline Google's Gemini for the coach",
   restore_cloud_backup: 'Restore from Drive backup',
   set_health_connect: 'Turn Health Connect activities on or off',
   update_settings: 'Change a setting',
