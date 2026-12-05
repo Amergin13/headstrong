@@ -48,7 +48,7 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - E1RM and load multipliers: `src/engine/e1rm.ts` (`bestSessionE1rmKg` for a session's best)
 - Progression and load carry-over: `src/engine/progressionRules.ts`, `src/engine/progression.ts`, `src/engine/loadPersonalization.ts`
 - Swap ranking: `rankSwapRecommendations` / `pickSafeReplacement` in `src/services/swapRecommendations.ts`, shown only by `src/components/train/ExerciseSwapModal.tsx`
-- Performing a swap: `swapExerciseInWorkout` in `src/services/sessionPreparation.ts` (sheet, coach tool and program overrides)
+- Performing workout actions (log a set, swap, add, remove, move): the shared function each action names in `performedBy`, in `src/services/sessionPreparation.ts`; the screen and the coach tool both call it
 - Exercise names in messages: `findExerciseNamed` in `src/services/coachAnswers.ts`
 - Cross-environment continuity: `src/engine/continuityEngine.ts`
 - Weekly volume landmarks and muscle keys: `src/engine/hypertrophyVolume.ts` (`MUSCLE_TO_VOLUME_KEY`), `src/services/storage.ts`
@@ -57,11 +57,11 @@ The registry is `CANONICAL_ARCHITECTURE_REGISTRY` in `src/engine/governance.ts`;
 - Dates, bodyweight on a date and small formatters: `src/utils/date.ts` (`workoutDay`, `weekStart`, `DAY_MS`), `src/engine/ema.ts` (`bodyweightOnDate`, `SEED_BODYWEIGHT_KG`), `src/utils/units.ts`, `src/utils/typography.ts`
 - One knowledge graph per data change: built in `App.tsx` and passed to every tab and the coach
 - Strength standards and balance: `src/engine/kilgoreStandards.ts`, `src/engine/strengthStandards.ts`, `src/services/movementStandards.ts`
-- Knowledge graph and science library: `src/engine/knowledgeGraph.ts`
+- Knowledge graph and science library: `src/engine/knowledgeGraph.ts`. `App.tsx` builds the one graph; read derived facts (goals, `planGoalStory`, `bodyComposition`) from it, never rebuild them (`knowledgeGraphFor` is the fallback)
 - AI guidelines and voice: `src/engine/contentStrategy.ts`, `src/services/coachPersonalization.ts`, `src/services/factChecks.ts`
 - AI context and model transport: `src/services/coachContext.ts`, `src/services/coachContextEnvelope.ts`, `src/services/onDeviceModel.ts`, `src/services/deviceModels.ts`
 - Coach actions (tools): `src/services/coachTools.ts`
-- Coach question routing: `COACH_INTENTS` in `src/services/coachIntents.ts` (overlaps declared, checked by suite 85)
+- Coach routing: `coachRouteStage` (safety → request → declared question → model) and `COACH_INTENTS` in `src/services/coachIntents.ts` (overlaps declared, checked by suite 85)
 - Exercise 2-line brief: `buildGoalDrivenLine1`, `buildGoalDrivenLine2`, `buildSwappedExerciseCopy` in `src/services/exerciseInsight.ts`
 - Exercise drill-in: `src/components/train/ExerciseDetailModal.tsx` via `buildInspectExerciseSession` / `buildExerciseDetailModel` (`src/services/exerciseDetails.ts`), opened from every tab
 - Trend charts and coach prose: `src/components/common/TrendChart.tsx` (`buildExerciseTrendSpec`), `src/components/common/CoachSummaryText.tsx`
