@@ -1,5 +1,5 @@
 import { round1 } from '../utils/units';
-import { createNativeScaleDevice, isNativeScaleAvailable } from './nativeScale';
+import { createNativeScaleDevice, isNativeScaleAvailable, toHex } from './nativeScale';
 import { BiometricLog, BodyMeasurementSite } from '../engine/types';
 import { localDateString } from '../utils/date';
 
@@ -1271,11 +1271,6 @@ function describeProps(char: { properties?: Record<string, boolean | undefined> 
   if (!p) return '-';
   return ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((k) => p[k]).join(',');
 }
-function toHex(view: DataView): string {
-  return Array.from(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join(' ');
-}
 
 let cachedScaleDevice: WebBluetoothDevice | null = null;
 let cachedTapeDevice: WebBluetoothDevice | null = null;
@@ -1479,7 +1474,7 @@ async function openScaleGattStream(
             // Respond to QN-Scale 0x12 (Scale Info Greeting) and 0x14 (Config Ack) handshake frames
             if (rawBytes.length >= 3 && (rawBytes[0] === 0x12 || rawBytes[0] === 0x14)) {
               const proto = rawBytes[2] || 0x15;
-              bleDebug('scale handshake', char.uuid, toHex(target.value), `opcode=0x${rawBytes[0].toString(16)} proto=0x${proto.toString(16)}`);
+              bleDebug('scale handshake', char.uuid, toHex(target.value, ' '), `opcode=0x${rawBytes[0].toString(16)} proto=0x${proto.toString(16)}`);
               if (rawBytes[0] === 0x12) {
                 const cfgPayload = buildQnScaleConfigPayload(options?.unit ?? 'kg', proto);
                 const clockPayload = buildQnScaleClockSyncPayload(Date.now(), proto);
@@ -1509,7 +1504,7 @@ async function openScaleGattStream(
             bleDebug(
               'scale packet',
               char.uuid,
-              toHex(target.value),
+              toHex(target.value, ' '),
               reading
                 ? `-> ${reading.weightKg} kg stabilized=${reading.stabilized} imp=${reading.impedanceOhms ?? '-'}`
                 : '-> (not decoded)'
@@ -1829,7 +1824,7 @@ async function openTapeGattStream(
             const target = event.target as unknown as WebBluetoothCharacteristic;
             if (!target?.value) return;
             const reading = decodeRenphoTapePacket(target.value);
-            bleDebug('tape packet', char.uuid, toHex(target.value), JSON.stringify(Array.from(new Uint8Array(target.value.buffer)).map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('')), reading ? `-> ${reading.lengthCm} cm stabilized=${reading.stabilized}` : '-> (not decoded)');
+            bleDebug('tape packet', char.uuid, toHex(target.value, ' '), JSON.stringify(Array.from(new Uint8Array(target.value.buffer)).map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('')), reading ? `-> ${reading.lengthCm} cm stabilized=${reading.stabilized}` : '-> (not decoded)');
             if (reading) {
               callbacks.onReading(reading);
             }

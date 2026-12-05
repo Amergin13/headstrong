@@ -51,7 +51,7 @@ function sets(weightKg: number, reps: number[], rir: number, targetReps = reps[0
   }));
 }
 
-function fmt(kg: number, unit: WeightUnit = 'kg'): string {
+function exampleWeight(kg: number, unit: WeightUnit = 'kg'): string {
   if (unit === 'lb') return `${Math.round(kg * LB_PER_KG * 10) / 10} lb`;
   return `${Math.round(kg * 100) / 100} kg`;
 }
@@ -92,8 +92,8 @@ function progression(params: {
     id: params.id,
     area: params.area ?? 'progression',
     situation: params.situation,
-    lastTime: `${fmt(weightKg, unit)}: ${repsText(reps)} reps, ${rir === 0 ? 'to failure' : `${rir} in the tank`} (range ${params.lastRange ? `${params.lastRange[0]}–${params.lastRange[1]}` : `${min}–${max}`})`,
-    today: `${fmt(r.nextWeightKg, unit)}: ${repsText(r.nextRepsBySet)} reps${params.lastRange ? ` (range ${min}–${max})` : ''}`,
+    lastTime: `${exampleWeight(weightKg, unit)}: ${repsText(reps)} reps, ${rir === 0 ? 'to failure' : `${rir} in the tank`} (range ${params.lastRange ? `${params.lastRange[0]}–${params.lastRange[1]}` : `${min}–${max}`})`,
+    today: `${exampleWeight(r.nextWeightKg, unit)}: ${repsText(r.nextRepsBySet)} reps${params.lastRange ? ` (range ${min}–${max})` : ''}`,
     rule: params.rule ?? 'progression-double',
     result: { weightKg: r.nextWeightKg, reps: r.nextRepsBySet },
   };
@@ -106,10 +106,10 @@ function lighter(id: string, situation: string, weightKg: number, equipment: Equ
     id,
     area: 'recovery',
     situation,
-    lastTime: `Planned ${fmt(weightKg, unit)}${isAssisted ? ' of assistance' : ''}`,
+    lastTime: `Planned ${exampleWeight(weightKg, unit)}${isAssisted ? ' of assistance' : ''}`,
     today: held
-      ? `${fmt(kg, unit)} (holds: the next weight down is more than 10% lighter), same sets and reps`
-      : `${fmt(kg, unit)}${isAssisted ? ' of assistance' : ''}, same sets and reps`,
+      ? `${exampleWeight(kg, unit)} (holds: the next weight down is more than 10% lighter), same sets and reps`
+      : `${exampleWeight(kg, unit)}${isAssisted ? ' of assistance' : ''}, same sets and reps`,
     rule: 'recovery-low-day-load',
     result: { weightKg: kg },
   };
@@ -121,8 +121,8 @@ function warmup(id: string, situation: string, name: string, equipment: Equipmen
     id,
     area: 'warmup',
     situation,
-    lastTime: `Working weight ${fmt(weightKg)}`,
-    today: rx.sets.length ? rx.sets.map((s) => `${fmt(s.weightKg)} × ${s.reps}`).join(', then ') : 'No warm-up sets',
+    lastTime: `Working weight ${exampleWeight(weightKg)}`,
+    today: rx.sets.length ? rx.sets.map((s) => `${exampleWeight(s.weightKg)} × ${s.reps}`).join(', then ') : 'No warm-up sets',
     rule: 'warmup-ramp',
     result: { warmups: rx.sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps })) },
   };
@@ -180,10 +180,10 @@ function swap(params: {
     id: params.id,
     area: 'swap',
     situation: params.situation,
-    lastTime: `${def(params.fromId).name}: ${fmt(params.fromKg)} × ${params.fromReps[0]}`,
+    lastTime: `${def(params.fromId).name}: ${exampleWeight(params.fromKg)} × ${params.fromReps[0]}`,
     today: rx.isPureBodyweight
       ? `${to}: bodyweight, ${rx.targetReps} reps (range ${rx.minReps}–${rx.maxReps}), ${rx.targetRir} in the tank`
-      : `${to}: ${fmt(rx.targetWeightKg)} × ${rx.targetReps} (range ${rx.minReps}–${rx.maxReps}), ${rx.targetRir} in the tank`,
+      : `${to}: ${exampleWeight(rx.targetWeightKg)} × ${rx.targetReps} (range ${rx.minReps}–${rx.maxReps}), ${rx.targetRir} in the tank`,
     rule: 'swaps-starting-load',
     result: { weightKg: rx.targetWeightKg, reps: [rx.targetReps] },
   };
@@ -231,7 +231,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
       area: 'block',
       situation: 'The lighter week (realisation) after a normal week',
       lastTime: 'Last normal week: 100 kg, 3 × 8',
-      today: `${fmt(lighterWeekKg)}, about half the sets, bottom of the range, easy effort`,
+      today: `${exampleWeight(lighterWeekKg)}, about half the sets, bottom of the range, easy effort`,
       rule: 'periodisation-realisation',
       result: { weightKg: lighterWeekKg },
     },
@@ -259,7 +259,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
         area: 'block' as const,
         situation: 'Into the heavier week (intensification): reps shift down, weight goes up to match',
         lastTime: '100 kg: 3 × 10, 2 in the tank (range 8–12)',
-        today: `${fmt(r.nextWeightKg)}: ${setCount} × ${r.nextRepsBySet[0]} (range ${min}–${max}), ${finalRir} in the tank`,
+        today: `${exampleWeight(r.nextWeightKg)}: ${setCount} × ${r.nextRepsBySet[0]} (range ${min}–${max}), ${finalRir} in the tank`,
         rule: 'periodisation-block',
         result: { weightKg: r.nextWeightKg, reps: r.nextRepsBySet },
       };
@@ -273,7 +273,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
         area: 'block' as const,
         situation: "A new lifter's first week: the weight they settled on sets the next",
         lastTime: 'Settled on 60 kg × 10 with 3 in the tank',
-        today: `${fmt(kg)} × 8 with 2 in the tank (matched by estimated max)`,
+        today: `${exampleWeight(kg)} × 8 with 2 in the tank (matched by estimated max)`,
         rule: 'periodisation-calibration',
         result: { weightKg: kg },
       };
@@ -287,7 +287,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
         area: 'recovery' as const,
         situation: 'First-week calibration on a low-recovery day',
         lastTime: 'Settled on 60 kg × 10 with 3 in the tank',
-        today: `${fmt(kg)} (never above last time on a low day)`,
+        today: `${exampleWeight(kg)} (never above last time on a low day)`,
         rule: 'recovery-low-day-load',
         result: { weightKg: kg },
       };
@@ -302,7 +302,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
         area: 'recovery' as const,
         situation: 'The session after a lighter low-recovery day',
         lastTime: 'Last week 100 kg × 10; then a lighter day at 95 kg × 10',
-        today: `Builds on ${fmt(kg)} (the lighter day is skipped as the starting point)`,
+        today: `Builds on ${exampleWeight(kg)} (the lighter day is skipped as the starting point)`,
         rule: 'recovery-low-day-load',
         result: { weightKg: kg },
       };
@@ -337,7 +337,7 @@ export function buildPrescriptionExamples(): PrescriptionExample[] {
         area: 'progression' as const,
         situation: 'An exercise added by hand, never done before',
         lastTime: 'Bench press 100 kg × 8 (no incline history)',
-        today: `Incline bench: ${fmt(kg)}, from its own starting weight scaled by what you lift on other exercises`,
+        today: `Incline bench: ${exampleWeight(kg)}, from its own starting weight scaled by what you lift on other exercises`,
         rule: 'progression-personalized-start',
         result: { weightKg: kg },
       };

@@ -3,9 +3,9 @@
  * the wrong thing on them ("11 of 21 lifts" becomes "21 repetitions"), which a number check alone
  * can't see.
  */
+import { stripThousandsCommas } from '../utils/typography';
 
 const COUNTED = '(lifts?|sets?|reps?|repetitions?|sessions?|workouts?|personal bests?|exercises?|days?|weeks?|steps?)';
-const stripThousandsCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 const stem = (noun: string) =>
   noun
     .toLowerCase()

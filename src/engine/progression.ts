@@ -1,5 +1,5 @@
 import { SEED_BODYWEIGHT_KG } from './ema';
-import { LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
+import { LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
 import {
   evaluateRepRangeDoubleProgression,
   hadQualityEffort,
@@ -28,7 +28,6 @@ import {
 import { formatWeight, snapLoadKg, WeightUnit } from '../utils/units';
 import { daysBetweenLocalDates } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
-import { BLOCK_LENGTH_WEEKS, blockRir, blockWeek } from './periodization';
 
 const MOVEMENT_FAMILY_LABELS: Record<string, string> = {
   'vector-pillar-horizontal-push': 'Horizontal Chest Press',
@@ -1290,46 +1289,6 @@ export function prescribeDoubleProgression(
     canonicalE1rmKg,
     isPureBodyweight,
     calibratedTempoCue: isPureBodyweight ? 'Lower slowly for 3 seconds' : undefined,
-  };
-}
-
-/**
- * Synthesizes the current program stage (mesocycle week 1-6), athlete goal (e.g. hypertrophy),
- * and autonomic recovery into a concise, everyday natural language description of how to make
- * progress this session. Replaces fragmented per-exercise repetition with clear macro guidance.
- */
-export function getSessionProgressNarrative(
-  mesoWeek: number,
-  goalPhase: GoalPhase = 'Lean Bulk',
-  readinessState: ReadinessState = 'Normal'
-): { stageHeadline: string; narrativeText: string } {
-  // Week names, sets and effort come from the shared training block (periodization.ts).
-  const rule = blockWeek(mesoWeek);
-  const { finalRir } = blockRir(rule.week, goalPhase);
-  const stageHeadline = `Week ${rule.week} of ${BLOCK_LENGTH_WEEKS} • ${rule.name}`;
-
-  if (readinessState === 'Amber Shield') {
-    return {
-      stageHeadline: `${stageHeadline} • Low recovery`,
-      narrativeText:
-        `Your recovery readings are low today, so nothing goes up: ${LOW_RECOVERY_ADVICE_SHORT}`,
-    };
-  }
-  if (rule.phase === 'realisation') {
-    return {
-      stageHeadline,
-      narrativeText: `${rule.description} Leave 3–4 reps in the tank on every set.`,
-    };
-  }
-  const goalLine =
-    goalPhase === 'Cut / Recomp'
-      ? ' While you lose fat, heavy weights and hard sets help you keep your strength and muscle.'
-      : goalPhase === 'Maingain'
-      ? ' You leave about 2 reps in the tank throughout, to keep progressing without wearing you down.'
-      : '';
-  return {
-    stageHeadline,
-    narrativeText: `${rule.description} Leave about ${finalRir} rep${finalRir === 1 ? '' : 's'} in the tank on the last set of each exercise.${goalLine}`,
   };
 }
 

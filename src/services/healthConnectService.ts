@@ -29,16 +29,6 @@ export const HEALTH_CONNECT_CONFIG = {
 };
 
 /**
- * Checks whether the current device is running on an Android platform
- * supporting Android Health Connect.
- */
-export function isAndroidPlatform(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  return /Android/i.test(ua);
-}
-
-/**
  * Checks whether the current device is running on iOS / iPadOS (supporting Apple HealthKit).
  */
 export function isIosPlatform(userAgentOverride?: string, maxTouchPointsOverride?: number): boolean {
@@ -62,33 +52,6 @@ export function isIosPlatform(userAgentOverride?: string, maxTouchPointsOverride
 /** Returns the native OS health hub name for the current device ('Apple Health' on iOS, 'Health Connect' on Android). */
 export function resolveNativeHealthHubName(isIos = isIosPlatform()): 'Apple Health' | 'Health Connect' {
   return isIos ? 'Apple Health' : 'Health Connect';
-}
-
-/**
- * Attempts to launch Android Health Connect system settings or permission rationale.
- * Uses Android Intent URI when available, with a web fallback.
- */
-export function openHealthConnectSettings(): { launched: boolean; method: string } {
-  if (typeof window === 'undefined') {
-    return { launched: false, method: 'none' };
-  }
-
-  const isAndroid = isAndroidPlatform();
-
-  if (isAndroid) {
-    try {
-      // Android Intent scheme targeting Health Connect settings
-      const intentUri = `intent:#Intent;action=${HEALTH_CONNECT_CONFIG.SETTINGS_ACTION};package=${HEALTH_CONNECT_CONFIG.PACKAGE_NAME};end`;
-      window.location.href = intentUri;
-      return { launched: true, method: 'android_intent' };
-    } catch {
-      // Fallback: open Play Store / Web settings
-      window.open(HEALTH_CONNECT_CONFIG.PLAY_STORE_URL, '_blank');
-      return { launched: true, method: 'play_store_fallback' };
-    }
-  }
-
-  return { launched: false, method: 'non_android' };
 }
 
 /**

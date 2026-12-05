@@ -151,7 +151,6 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
 /** A lift's name without its kit, for the three-across card: "Barbell Bench Press" → "Bench Press". */
 
 /** "Jun 7", with the year when it isn't this one: the app's one short date. */
-const shortDate = (date: string) => formatShortDate(date, 'auto');
 
 export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   workouts,
@@ -520,7 +519,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           <div className="min-w-0">
             <p className="wk-subhead">{formatSentenceCase(b.exerciseName)}</p>
             <p className="wk-caption mt-1">
-              {shortDate(b.date)}
+              {formatShortDate(b.date, 'auto')}
               {hasTested1Rm ? ` • best 1RM ${units.formatPrecise(b.bestOneRepMaxKg!)}` : ''}
               {showSeparateEst ? ` • estimated max ${units.formatPrecise(b.e1rmKg)}${b.includesBodyweight ? ' with bodyweight' : ''}` : ''}
             </p>
@@ -560,7 +559,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               <StatRow
                 stats={[
                   {
-                    label: todaySteps > 0 ? 'Today' : latestStepsEntry ? shortDate(latestStepsEntry.date) : 'Today',
+                    label: todaySteps > 0 ? 'Today' : latestStepsEntry ? formatShortDate(latestStepsEntry.date, 'auto') : 'Today',
                     value: (todaySteps > 0 ? todaySteps : latestStepsEntry?.value ?? 0) > 0
                       ? Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()
                       : '—',
@@ -604,7 +603,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       className="flex items-center justify-between gap-3 py-3 border-t"
                       style={{ borderColor: 'var(--color-border-subtle)' }}
                     >
-                      <span className="wk-body">{shortDate(pt.date)}</span>
+                      <span className="wk-body">{formatShortDate(pt.date, 'auto')}</span>
                       <span className="wk-subhead tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                         {Math.round(pt.value).toLocaleString()}
                       </span>
@@ -621,7 +620,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             <section className="wk-card" aria-label="Whoop metrics summary">
               <div className="wk-card-header">
                 <h2 className="wk-title">Latest Whoop metrics</h2>
-                {whoopSnapshot.latestDate && <span className="wk-pill">{shortDate(whoopSnapshot.latestDate)}</span>}
+                {whoopSnapshot.latestDate && <span className="wk-pill">{formatShortDate(whoopSnapshot.latestDate, 'auto')}</span>}
               </div>
               <StatRow
                 stats={[
@@ -1200,7 +1199,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               <div className="flex items-end justify-between gap-3 mt-4">
                 <div className="min-w-0">
                   <p className="wk-caption">
-                    Steps {todaySteps > 0 ? 'today' : `(${shortDate(latestStepsEntry!.date)})`}
+                    Steps {todaySteps > 0 ? 'today' : `(${formatShortDate(latestStepsEntry!.date, 'auto')})`}
                   </p>
                   <p className="wk-display mt-1">
                     {Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()}

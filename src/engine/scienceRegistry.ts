@@ -122,7 +122,7 @@ export interface ScienceRule {
 }
 
 const unreviewed = { status: 'unreviewed' as const };
-const fmt = (n: number) => Math.round(n * 1000) / 1000;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export const SCIENCE_RULES: ScienceRule[] = [
   // ---------------------------------------------------------------------------
@@ -212,8 +212,8 @@ export const SCIENCE_RULES: ScienceRule[] = [
     area: 'Weights and progression',
     rule: 'Warm-ups are worked out from today\'s working weight whenever it is set or changes. The first big lift for a muscle group gets two ramp sets when heavy (about half the working weight × 8, then about three-quarters × 4), or one set at about 60% × 6 when moderate. A second big lift for muscles already warm gets one set at about 60% × 5. Single-joint exercises, bodyweight exercises and light working weights get none; weighted pull-ups and dips get one set at bodyweight × 5. Every warm-up, including one the athlete adds, is rounded to a weight they can load in their own unit (kg or lb). Warm-ups never count as hard sets.',
     values: {
-      'Heavy first lift': `${fmt(WARMUP_PROTOCOL.firstRampFraction * 100)}% × ${WARMUP_PROTOCOL.firstRampReps}, ${fmt(WARMUP_PROTOCOL.secondRampFraction * 100)}% × ${WARMUP_PROTOCOL.secondRampReps}`,
-      'Moderate first lift / second lift': `${fmt(WARMUP_PROTOCOL.singleFraction * 100)}% × ${WARMUP_PROTOCOL.singleRepsFirst} / × ${WARMUP_PROTOCOL.singleRepsSecond}`,
+      'Heavy first lift': `${round3(WARMUP_PROTOCOL.firstRampFraction * 100)}% × ${WARMUP_PROTOCOL.firstRampReps}, ${round3(WARMUP_PROTOCOL.secondRampFraction * 100)}% × ${WARMUP_PROTOCOL.secondRampReps}`,
+      'Moderate first lift / second lift': `${round3(WARMUP_PROTOCOL.singleFraction * 100)}% × ${WARMUP_PROTOCOL.singleRepsFirst} / × ${WARMUP_PROTOCOL.singleRepsSecond}`,
       'Heavy from (kg, barbell / dumbbell pair)': `${WARMUP_PROTOCOL.heavyKg} / ${WARMUP_PROTOCOL.heavyDumbbellKg}`,
       'No warm-up below (kg, barbell / dumbbell pair)': `${WARMUP_PROTOCOL.minKg} / ${WARMUP_PROTOCOL.minDumbbellKg}`,
     },
@@ -366,8 +366,8 @@ export const SCIENCE_RULES: ScienceRule[] = [
     area: 'Recovery and readiness',
     rule: 'On a low-recovery day nothing goes up: the weight and rep targets stay at last time\'s, with the usual sets and reps in the tank. The athlete can opt in (1 tap, never forced) to lift about 5% lighter, to the nearest weight they can load; if the next weight down is more than 10% lighter (a light dumbbell), the weight stays the same; assisted moves get one more step of assistance. Sets and reps are never cut and effort targets never change on a low day: hard sets close to failure drive muscle growth across a wide range of loads, so a slightly lighter weight keeps the stimulus, while fewer sets or stopping further from failure would cut it. A session lifted lighter is not used as the starting point for the next one when a normal session of that exercise came within the previous 28 days. Repeated low recovery brings the lighter week forward (periodisation-responsive), and that is where sets drop.',
     values: {
-      'Lighter option': `${fmt((1 - LOW_RECOVERY_LOAD_FRACTION) * 100)}% off, nearest loadable weight`,
-      'Largest drop before keeping the weight': `${fmt(LOW_RECOVERY_MAX_DROP_FRACTION * 100)}%`,
+      'Lighter option': `${round3((1 - LOW_RECOVERY_LOAD_FRACTION) * 100)}% off, nearest loadable weight`,
+      'Largest drop before keeping the weight': `${round3(LOW_RECOVERY_MAX_DROP_FRACTION * 100)}%`,
       'Normal session that replaces a lighter one as anchor (days)': LIGHTER_DAY_ANCHOR_WINDOW_DAYS,
     },
     code: [
@@ -474,8 +474,8 @@ export const SCIENCE_RULES: ScienceRule[] = [
     area: 'Swaps and training anywhere',
     rule: 'Standing lower-body lifts are compared per working leg including bodyweight: about 85% of bodyweight sits above the legs, a split stance puts about 85% on the front leg, and a single-leg lift puts it all on one leg.',
     values: {
-      'Bodyweight above the legs': fmt(STANDING_BODYWEIGHT_SHARE),
-      'Front-leg share (split stance)': fmt(SPLIT_STANCE_FRONT_LEG_SHARE),
+      'Bodyweight above the legs': round3(STANDING_BODYWEIGHT_SHARE),
+      'Front-leg share (split stance)': round3(SPLIT_STANCE_FRONT_LEG_SHARE),
     },
     code: ['src/services/swapRecommendations.ts#STANDING_BODYWEIGHT_SHARE'],
     evidence: 'product_estimate',

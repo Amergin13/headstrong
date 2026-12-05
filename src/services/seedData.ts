@@ -4996,8 +4996,6 @@ export const SAMPLE_DEMO_PROFILE: UserProfile = {
   homeEquipment: ['bench', 'dumbbells', 'trx', 'pullup_bar'],
 };
 
-export const INITIAL_USER_PROFILE: UserProfile = NEW_USER_PROFILE;
-
 /**
  * Generates 6 weeks (42 days) of realistic daily biometric logs
  */

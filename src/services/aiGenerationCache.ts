@@ -18,7 +18,7 @@ function hasStorage(): boolean {
   return typeof localStorage !== 'undefined';
 }
 
-function loadStore(storageKey: string): Record<string, string> {
+function loadCacheStore(storageKey: string): Record<string, string> {
   const raw = hasStorage() ? localStorage.getItem(storageKey) : null;
   const existing = memoryCaches.get(storageKey);
   if (existing && (!hasStorage() || existing.raw === raw)) {
@@ -38,7 +38,7 @@ function loadStore(storageKey: string): Record<string, string> {
 }
 
 export function readCachedAiText(storageKey: string, entryKey: string): string | undefined {
-  const hit = loadStore(storageKey)[entryKey];
+  const hit = loadCacheStore(storageKey)[entryKey];
   return typeof hit === 'string' ? hit : undefined;
 }
 
@@ -48,7 +48,7 @@ export function writeCachedAiText(
   value: string,
   maxEntries: number
 ): void {
-  const store = loadStore(storageKey);
+  const store = loadCacheStore(storageKey);
   const entries = Object.entries(store).filter(([k]) => k !== entryKey);
   entries.push([entryKey, value]);
   const next = Object.fromEntries(entries.slice(-maxEntries));
