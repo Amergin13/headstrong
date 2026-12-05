@@ -186,12 +186,12 @@ export interface GoalRing {
   value: string;
   /** What the count is of, under the title: "reps at 80 kg", "5 weeks in a row". */
   caption: string;
-  /** Outer ring: sessions in this week (or metric segments), one segment each ('unknown' = not measured yet). */
+  /** The goal's own count: sessions this week (or metric segments), one segment each ('unknown' = not measured yet). On the weekly goal it is the inner ring. */
   segments: RingSegment[];
-  /** Middle ring on the weekly goal: 4 segments representing the weeks in the month. */
-  inner?: RingSegment[];
-  /** Innermost ring on the weekly goal: 12 segments representing the months in the year. */
-  innermost?: RingSegment[];
+  /** Weekly goal only, the middle ring: the last 4 weeks, one segment each. */
+  weeks?: RingSegment[];
+  /** Weekly goal only, the outer ring: the last 12 months, one segment each. */
+  months?: RingSegment[];
   /** Nothing logged for this goal yet: the ring is drawn dimmed. */
   empty: boolean;
   detail: string;
@@ -203,7 +203,7 @@ const MAX_SEGMENTS = 20;
 export const HABIT_WEEKS = 6;
 /** Middle ring on the weekly goal: the 4 weeks in the month. */
 export const MONTH_WEEKS = 4;
-/** Innermost ring on the weekly goal: the 12 months in the year. */
+/** Outer ring on the weekly goal: the 12 months in the year. */
 export const YEAR_MONTHS = 12;
 
 function countSegments(current: number, target: number): RingSegment[] {
@@ -236,12 +236,12 @@ function ringFor(goal: AthleteGoal, formatWeight: (kg: number) => string): GoalR
       value: `${m.thisWeek}/${m.perWeek}`,
       caption: m.streakWeeks > 0 ? `${m.streakWeeks} ${m.streakWeeks === 1 ? 'week' : 'weeks'} in a row` : 'this week',
       segments: countSegments(m.thisWeek, m.perWeek),
-      // Outer ring varies by goal (days/sessions in the week); the two inside it stay fixed at 4 weeks and 12 months.
-      inner: [
+      // Inside out, progress adds up: this week's days (count varies by goal), then 4 weeks, then 12 months.
+      weeks: [
         ...Array.from({ length: MONTH_WEEKS - recentWeeks.length }, () => 'unknown' as RingSegment),
         ...recentWeeks.map((w): RingSegment => (w.hit ? 'on' : 'off')),
       ],
-      innermost: [
+      months: [
         ...Array.from({ length: YEAR_MONTHS - recentMonths.length }, () => 'unknown' as RingSegment),
         ...recentMonths.map((mo): RingSegment => (mo.hit ? 'on' : 'off')),
       ],
@@ -284,7 +284,7 @@ function ringFor(goal: AthleteGoal, formatWeight: (kg: number) => string): GoalR
 
 /**
  * The snapshot rings, one for each of the athlete's 3 to 5 goals (`activeGoals`): sessions a week
- * (this week outside, the last six weeks inside), a strength level, the chosen goal, then any goals
+ * (this week inside, then the last 4 weeks, then the last 12 months outside), a strength level, the chosen goal, then any goals
  * of their own. Before a strength level can be worked out, its place holds an empty ring that says
  * what to log, never a made-up figure.
  */
@@ -397,7 +397,7 @@ export function buildSingleGoalSummary(
     return {
       goalId: goal.id,
       categoryLabel: GOAL_TYPE_LABEL.process,
-      loopLabels: ['Outer: this week', 'Mid: 4 wks', 'Inner: 12 mos'],
+      loopLabels: ['Inner: this week', 'Mid: 4 wks', 'Outer: 12 mos'],
       facts,
       fallback,
       sparse,
