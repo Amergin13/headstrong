@@ -1,3 +1,5 @@
+import { WEIGHT_WITH_UNIT } from '../utils/units';
+import { soundsLikeSurveillance } from './coachPersonalization';
 import { coachIntentMatches } from './coachIntents';
 import { DAY_MS } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
@@ -156,6 +158,11 @@ import {
   recordFlashLiteExchange,
 } from './geminiFlashLite';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
+
+
+/** "swap X with Y" (both named) and "swap X" (pick a replacement): one shape for today's workout and the program. */
+const TWO_SIDED_SWAP_RE = /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i;
+const ONE_SIDED_SWAP_RE = /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i;
 
 export { exerciseNamedIn };
 
@@ -1757,7 +1764,7 @@ async function processAssistantMessageCore(
     const wtRepsM =
       /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)?\s*(?:x|×|for)\s*(\d+)\s*(?:reps?)?\b/i.exec(cleanPromptForCmd);
     const repsOnlyM = !wtRepsM && !lrM ? /\b(\d+)\s*reps?\b/i.exec(cleanPromptForCmd) : null;
-    const wtOnlyM = !wtRepsM ? /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/i.exec(cleanPromptForCmd) : null;
+    const wtOnlyM = !wtRepsM ? WEIGHT_WITH_UNIT.exec(cleanPromptForCmd) : null;
 
     if (!wtRepsM && !lrM && !durM && !repsOnlyM && !setNumM) return null;
 
@@ -1794,7 +1801,7 @@ async function processAssistantMessageCore(
 
   const twoSidedSwapMatch =
     !isAdvisoryQuestion
-      ? /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i.exec(
+      ? TWO_SIDED_SWAP_RE.exec(
           cleanPromptForCmd
         )
       : null;
@@ -1820,7 +1827,7 @@ async function processAssistantMessageCore(
 
   const oneSidedSwapMatch =
     !isAdvisoryQuestion && !twoSidedSwapCandidate
-      ? /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i.exec(cleanPromptForCmd)
+      ? ONE_SIDED_SWAP_RE.exec(cleanPromptForCmd)
       : null;
   const oneSidedSwapExercise = (() => {
     if (!oneSidedSwapMatch) return null;
@@ -2026,13 +2033,13 @@ async function processAssistantMessageCore(
 
   const programSwapTwoMatch =
     !isAdvisoryQuestion && isProgramScope
-      ? /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i.exec(
+      ? TWO_SIDED_SWAP_RE.exec(
           cleanProgramScopedCmd
         )
       : null;
   const programSwapOneMatch =
     !isAdvisoryQuestion && isProgramScope && !programSwapTwoMatch
-      ? /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i.exec(cleanProgramScopedCmd)
+      ? ONE_SIDED_SWAP_RE.exec(cleanProgramScopedCmd)
       : null;
   const programAddMatch =
     !isAdvisoryQuestion && isProgramScope && !programSwapTwoMatch && !programSwapOneMatch
@@ -3451,11 +3458,7 @@ async function processAssistantMessageCore(
             if (!qa.passed) {
               return `it failed the coaching voice gate (${(qa.violations[0] || 'hype, cliché, or judgmental wording').toLowerCase()}); write like a pragmatic coach`;
             }
-            if (
-              /\b(?:i\s+noticed|i\s+see\s+(?:that\s+)?you|according\s+to\s+your\s+(?:profile|data|records|log)|based\s+on\s+your\s+(?:data|history|profile|records)|looking\s+at\s+your\s+(?:data|profile|history))\b/i.test(
-                answer
-              )
-            ) {
+            if (soundsLikeSurveillance(answer)) {
               return 'it sounded like surveillance ("I noticed" / "based on your data"); state the coaching insight directly';
             }
             if (/\bTreise\s+(?:thinks|recommends|suggests|believes|wants|says|tailors)\b/i.test(answer)) {

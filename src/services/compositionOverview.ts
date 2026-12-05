@@ -29,6 +29,7 @@ import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
@@ -577,9 +578,8 @@ export function checkCompositionInsight(
   if (text.length < 36) return { problem: 'it was too short' };
   if (text.length > 260) return { problem: 'it exceeded 260 characters; keep it to two brief lines' };
   if ((text.match(/[.!?](\s|$)/g) || []).length > 3) return { problem: 'it used more than two sentences' };
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) {
-    return { problem: 'it referred to itself or the facts' };
-  }
+  const selfProblem = summaryClaimProblem(text, ['self_reference']);
+  if (selfProblem) return { problem: selfProblem };
   const qa = runReadAloudQaGate(text);
   if (!qa.passed) {
     return { problem: `it failed the coaching voice gate (${(qa.violations[0] || 'hype, clichés, or judgmental wording').toLowerCase()})` };
@@ -588,17 +588,10 @@ export function checkCompositionInsight(
   if (voiceProblem) {
     return { problem: voiceProblem };
   }
+  const claimProblem = summaryClaimProblem(text, ['felt', 'hype', 'cannot_assess']);
+  if (claimProblem) return { problem: claimProblem };
   if (/\b(check|compare|monitor|keep an eye|watch|read)\b/i.test(text)) {
     return { problem: 'it asked the athlete to check something instead of giving the answer' };
-  }
-  if (/\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i.test(text)) {
-    return { problem: 'it claimed how the athlete felt' };
-  }
-  if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) {
-    return { problem: 'it used exaggerated words' };
-  }
-  if (/\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i.test(text)) {
-    return { problem: 'it said data cannot be assessed instead of stating what is logged' };
   }
 
   const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);

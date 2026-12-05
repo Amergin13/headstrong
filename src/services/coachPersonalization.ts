@@ -871,6 +871,36 @@ export function normalizeSummaryVoice(
  * surfaces so summaries obey the exact same guidelines as chat replies.
  * Returns a plain-English rejection reason when violated, or null when clean.
  */
+/** "I noticed…" / "based on your data": reads as being watched. Every surface states the insight instead. */
+export function soundsLikeSurveillance(text: string): boolean {
+  return /\b(?:i\s+noticed|i\s+see\s+(?:that\s+)?you|according\s+to\s+your\s+(?:profile|data|records|log)|based\s+on\s+your\s+(?:data|history|profile|records)|looking\s+at\s+your\s+(?:data|profile|history))\b/i.test(text);
+}
+
+/**
+ * Claims a model summary may not make, shared by the governed AI surfaces (workout finish, progress,
+ * composition, exercise note). Each surface lists the rules it applies; the wording is defined once here.
+ */
+export const SUMMARY_CLAIM_RULES = {
+  self_reference: { re: /\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i, problem: 'it talked about itself or "the facts"' },
+  felt: { re: /\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i, problem: 'it said how the athlete felt, which is not known' },
+  hype: { re: /\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i, problem: 'it used a size or hype word the facts do not support' },
+  unearned_praise: {
+    re: /\b(consistent\w*|dedicat\w*|progressing well|going well|great|excellent|impressive|solid|strong (work|effort|progress)|(good|nice) (work|job|session)|well done|keep it up|(on|staying on) (schedule|track))\b/i,
+    problem: 'it praised consistency or quality that the facts do not show; state the figures plainly',
+  },
+  cannot_assess: {
+    re: /\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i,
+    problem: 'it said something cannot be assessed; state what is logged and what to do next',
+  },
+} as const;
+export type SummaryClaimRule = keyof typeof SUMMARY_CLAIM_RULES;
+
+/** The first claim rule (of those listed) the text breaks, as a retry reason, or null. */
+export function summaryClaimProblem(text: string, rules: SummaryClaimRule[]): string | null {
+  for (const rule of rules) if (SUMMARY_CLAIM_RULES[rule].re.test(text)) return SUMMARY_CLAIM_RULES[rule].problem;
+  return null;
+}
+
 export function checkSummaryVoiceGuidelines(text: string): string | null {
   // Every AI surface: never medical advice (contentStrategy.ts MEDICAL_BOUNDARY).
   const clinical = clinicalAdviceIn(text);
@@ -878,11 +908,7 @@ export function checkSummaryVoiceGuidelines(text: string): string | null {
   if (/^(?:hi|hello|hey|welcome\s+back)\b/i.test(text.trim())) {
     return 'it opened with a greeting instead of leading with what matters most';
   }
-  if (
-    /\b(?:i\s+noticed|i\s+see\s+(?:that\s+)?you|according\s+to\s+your\s+(?:profile|data|records|log)|based\s+on\s+your\s+(?:data|history|profile|records)|looking\s+at\s+your\s+(?:data|profile|history))\b/i.test(
-      text
-    )
-  ) {
+  if (soundsLikeSurveillance(text)) {
     return 'it sounded like surveillance ("I noticed" / "based on your data"); state the training insight directly';
   }
   if (

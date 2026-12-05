@@ -25,6 +25,7 @@ import { ExerciseInsight, buildExerciseInsight } from './exerciseInsight';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
@@ -254,7 +255,8 @@ export function checkWorkoutSummary(
   if (text.length < 40) return { problem: 'it was too short' };
   if (text.length > 240) return { problem: 'it was too long; write two crisp sentences under 240 characters' };
   if ((text.match(/[.!?](\s|$)/g) || []).length > 3) return { problem: 'it had too many sentences; write two' };
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) return { problem: 'it talked about itself or "the facts"' };
+  const selfProblem = summaryClaimProblem(text, ['self_reference']);
+  if (selfProblem) return { problem: selfProblem };
   const qa = runReadAloudQaGate(text);
   if (!qa.passed) {
     return { problem: `it failed the coaching voice gate (${(qa.violations[0] || 'hype, cliché, or judgmental wording').toLowerCase()})` };
@@ -262,7 +264,8 @@ export function checkWorkoutSummary(
   const voiceProblem = checkSummaryVoiceGuidelines(text);
   if (voiceProblem) return { problem: voiceProblem };
   if (/\d\s*%|\bpercent/i.test(text)) return { problem: 'it used a percentage; use the figures as given' };
-  if (/\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i.test(text)) return { problem: 'it said how the athlete felt, which is not known' };
+  const feltProblem = summaryClaimProblem(text, ['felt']);
+  if (feltProblem) return { problem: feltProblem };
   if (/\b(volume|tonnage|\d+\s+(working\s+|hard\s+)?sets?)\b/i.test(text)) return { problem: 'it mentioned volume or a number of sets, which are shown beside it' };
   const allFacts = finish.facts.join(' ');
   // A gain measured across several sessions must not be reported as today's gain.
@@ -294,8 +297,8 @@ export function checkWorkoutSummary(
   const mislabelled = mislabelledFigure(text, finish.facts);
   if (mislabelled) return { problem: `it said "${mislabelled}", but the facts count that figure in something else` };
   if (/\b(personal best|PR|record)s?\b/i.test(text) && !/beat their previous best|personal bests?/i.test(allFacts)) return { problem: 'it mentioned a personal best the facts do not show' };
-  if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) return { problem: 'it used a size or hype word the facts do not support' };
-  if (/\b(consistent\w*|dedicat\w*|progressing well|going well|great|excellent|impressive|solid|strong (work|effort|progress)|(good|nice) (work|job|session)|well done|keep it up|(on|staying on) (schedule|track))\b/i.test(text)) return { problem: 'it praised consistency or quality that the facts do not show; state the figures plainly' };
+  const claimProblem = summaryClaimProblem(text, ['hype', 'unearned_praise']);
+  if (claimProblem) return { problem: claimProblem };
   return { text };
 }
 

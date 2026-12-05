@@ -8,6 +8,7 @@
  * - weekly sets and targets: the knowledge graph's muscle profiles (exercise cards, Progress)
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
+import { StrengthPillar } from '../engine/types';
 import { coachIntentMatches, CoachIntentId } from './coachIntents';
 import { evaluateHabitAnchor } from './sessionSchedule';
 import { formatSentenceCase, listAnd, plural } from '../utils/typography';
@@ -535,6 +536,17 @@ export function exerciseNamedIn(text: string, name: string): boolean {
   const last = singular(words[words.length - 1]).replace(/[^a-z]/g, '');
   return last.length >= 3 && new RegExp(`\\b${last}(es|s)?\\b`).test(text);
 }
+
+/** The lifts people name in a word ("bench", "rdl"), and the exercise each one is counted on. */
+export const EVERYDAY_LIFT_NAMES: { re: RegExp; exerciseId: string; pillar?: StrengthPillar }[] = [
+  { re: /\b(?<!incline |flat dumbbell |flat db |seated cable )bench(?: press)?\b/i, exerciseId: 'ex-bench-press', pillar: 'Horizontal Push' },
+  { re: /\b(?<!split |goblet |single-leg |paused |bodyweight )(?:back )?squats?\b/i, exerciseId: 'ex-barbell-squat', pillar: 'Squat' },
+  { re: /\b(?<!romanian |single-leg )deadlifts?\b/i, exerciseId: 'ex-deadlift', pillar: 'Hinge' },
+  { re: /\b(?:overhead press|ohp|(?<!dumbbell |db |seated |seated db )shoulder press|military press)\b/i, exerciseId: 'ex-ohp', pillar: 'Vertical Push' },
+  { re: /\b(?:chin[\s-]?ups?|pull[\s-]?ups?|chins)\b/i, exerciseId: 'ex-chinup', pillar: 'Vertical Pull' },
+  { re: /\b(?:romanian deadlifts?|rdls?)\b/i, exerciseId: 'ex-rdl' },
+  { re: /\b(?:push[\s-]?ups?|press[\s-]?ups?)\b/i, exerciseId: 'ex-pushup' },
+];
 
 /**
  * The exercise a message names: one of today's first, else the library exercise whose name

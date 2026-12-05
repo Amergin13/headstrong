@@ -1296,8 +1296,9 @@ function parseTrainHeroicDataExportRows(rows: string[][]): {
       const leftPart = (xMatch ? xMatch[1] : ed).trim();
       const rightPart = (xMatch ? xMatch[2] : '').trim();
 
-      const leftIsTimed = /\b(time|second|seconds|sec|min|minute)\b/i.test(leftPart) || /\d+:\d+/.test(leftPart);
-      const rightIsTimed = /\b(time|second|seconds|sec|min|minute)\b/i.test(rightPart) || /\d+:\d+/.test(rightPart);
+      const isTimed = (part: string) => /\b(time|second|seconds|sec|min|minute)\b/i.test(part) || /\d+:\d+/.test(part);
+      const leftIsTimed = isTimed(leftPart);
+      const rightIsTimed = isTimed(rightPart);
       const rightIsPound = /\b(pound|lbs?)\b/i.test(rightPart);
       const rightIsKg = /\b(kilogram|kgs?)\b/i.test(rightPart);
       if (rightIsPound) sawPoundLabel = true;

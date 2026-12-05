@@ -1593,11 +1593,12 @@ export async function executeAdjustWorkoutVolume(
   }
 
   // Parse explicit target set count, set delta, or load percentage from args or details text.
+  const targetSetsMatch = detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i);
   const explicitTargetSets =
     typeof rawArgs.target_sets === 'number'
       ? Math.max(1, Math.min(10, Math.round(rawArgs.target_sets)))
-      : detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i)
-        ? Math.max(1, Math.min(10, Number(detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i)![1])))
+      : targetSetsMatch
+        ? Math.max(1, Math.min(10, Number(targetSetsMatch[1])))
         : undefined;
   const parsedDeltaMatch = detailText.match(/(?:^|\s)[+-]?(\d+)\s*(?:more|extra|working)?\s*sets?\b/i);
   const deltaStep =

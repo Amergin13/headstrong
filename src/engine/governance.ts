@@ -433,7 +433,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/services/coachAnswers.ts'],
     additiveRule: 'Resolve exercise names in athlete text only with findExerciseNamed / exerciseNamedIn; add new aliases or movement words there. Which of the app\'s cards and charts a coach answer shows (weight, composition, tape, strength standard, exercise trend, muscle group) is decided only by coachVisualsFor; the chat draws them with the Progress components, never copies of them, and model text never draws one (drawsVisualInText in runReadAloudQaGate rejects text tables, bars and diagrams).',
-    ownedSymbols: ['findExerciseNamed', 'exerciseNamedIn', 'coachVisualsFor', 'loggedLiftNamed', 'kitUnavailableIn', 'answerLiftTrend', 'answerTired'],
+    ownedSymbols: ['findExerciseNamed', 'EVERYDAY_LIFT_NAMES', 'exerciseNamedIn', 'coachVisualsFor', 'loggedLiftNamed', 'kitUnavailableIn', 'answerLiftTrend', 'answerTired'],
   },
   {
     id: 'canon-controlled-vocabulary',
@@ -493,8 +493,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Number & Word Formatting Helpers, Serverless Request Helpers',
     kind: 'engine',
     canonicalFiles: ['src/utils/units.ts', 'src/utils/typography.ts', 'api/_lib/http.ts'],
-    additiveRule: 'Rounding (round1), counts with nouns (plural), thousands separators (stripThousandsCommas) and serverless body parsing (parseBody) each have one home; import them. npm run audit:duplicates finds any new same-name or same-body copy.',
-    ownedSymbols: ['round1', 'plural', 'stripThousandsCommas', 'formatWeight', 'formatPreciseWeight', 'parseBody', 'getWhoopClientSecret'],
+    additiveRule: 'A weight typed with its unit (WEIGHT_WITH_UNIT), rounding (round1), counts with nouns (plural), thousands separators (stripThousandsCommas) and serverless body parsing (parseBody) each have one home; import them. npm run audit:duplicates finds any new same-name, same-body or same-pattern copy.',
+    ownedSymbols: ['round1', 'plural', 'stripThousandsCommas', 'formatWeight', 'formatPreciseWeight', 'parseBody', 'getWhoopClientSecret', 'WEIGHT_WITH_UNIT'],
     forbiddenPatterns: ['\\(\\w+\\) => Math\\.round\\(\\w+ \\* 10\\) / 10;', '\\$\\{n === 1 \\? \'\' : \'s\'\\}'],
   },
   {
@@ -610,7 +610,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/engine/contentStrategy.ts', 'src/services/coachPersonalization.ts'],
     additiveRule: 'Extend EXERCISE_BRIEF_BLUEPRINT, runReadAloudQaGate, buildSummaryVoiceGuidelines, and checkSummaryVoiceGuidelines additively; never create parallel or replacement AI guideline modules. The coach conversation standard (each turn\'s subject decides its next steps, follow-ups reuse the last question, replies never narrate buttons or set homework) lives in coachPersonalization.ts.',
-    ownedSymbols: ['coachReplyVoiceIssues', 'resolveFollowUpQuestion', 'CoachTurnSubject'],
+    ownedSymbols: ['coachReplyVoiceIssues', 'resolveFollowUpQuestion', 'CoachTurnSubject', 'SUMMARY_CLAIM_RULES', 'summaryClaimProblem', 'soundsLikeSurveillance'],
     // The Program page's Plan momentum message and its sphere graphic were removed (they repeated This week).
     retiredSymbols: ['buildIdentityFacts', 'generateIdentityMessage', 'checkIdentityMessage', 'acceptIdentityMessage', 'IDENTITY_SYSTEM_PROMPT', 'IdentityForm'],
   },

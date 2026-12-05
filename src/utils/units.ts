@@ -88,3 +88,6 @@ export function snapLoadKg(kg: number, unit: WeightUnit, equipment?: string): nu
   const stepKg = equipment === 'dumbbell' ? 1 : 2.5;
   return Math.max(stepKg, Math.round(kg / stepKg) * stepKg);
 }
+
+/** A weight written with its unit ("80 kg", "175 lbs"): value in group 1, unit in group 2. */
+export const WEIGHT_WITH_UNIT = /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/i;

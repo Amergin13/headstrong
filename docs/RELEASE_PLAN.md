@@ -229,6 +229,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] One knowledge graph and one weekly-sets count per data change, built in `App.tsx`.
 - [x] Guards: `audit:duplicates`, registry owners `canon-dates`, `canon-bodyweight` and `canon-format-helpers`, and an AGENTS.md rule.
 - [x] Coach router: the everyday questions (32 intents) live in one declared table, `COACH_INTENTS` in `src/services/coachIntents.ts`; suite 85 routes a labelled corpus through it and fails on an undeclared overlap (the "two workouts" bug). The action router in `aiAssistantService.ts` reads the same table for plan reset, rest day and progress (its own copies of those rules are gone); its tool-argument parsing (which exercise, how many sets) stays beside each tool, covered by suite 86.
+- [x] Second scan, every source file: 12 regex rules were written out more than once (summary claim checks in four AI surfaces, lift nicknames in goals and Progress cards, swap phrases, a weight with its unit). Each now lives once (`SUMMARY_CLAIM_RULES`, `EVERYDAY_LIFT_NAMES`, `WEIGHT_WITH_UNIT`) and `npm run audit:duplicates` fails on any long pattern written twice.
 
 **Done when:** `npm run qa` passes with the audit in it, and a second scan finds nothing new.
 

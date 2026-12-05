@@ -4,6 +4,7 @@
  * can't see.
  */
 import { stripThousandsCommas } from '../utils/typography';
+import { WEIGHT_WITH_UNIT } from '../utils/units';
 
 const COUNTED = '(lifts?|sets?|reps?|repetitions?|sessions?|workouts?|personal bests?|exercises?|days?|weeks?|steps?)';
 const stem = (noun: string) =>
@@ -36,7 +37,7 @@ export function mislabelledFigure(text: string, facts: string[]): string | undef
  */
 export function mismatchedWeightUnit(text: string, facts: string[]): string | undefined {
   const joined = stripThousandsCommas(facts.join(' '));
-  for (const match of stripThousandsCommas(text).matchAll(/(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/gi)) {
+  for (const match of stripThousandsCommas(text).matchAll(new RegExp(WEIGHT_WITH_UNIT.source, 'gi'))) {
     const [, value, rawUnit] = match;
     const unit = rawUnit.toLowerCase().startsWith('k') ? 'kg' : 'lb';
     const unitPattern = unit === 'kg' ? '(?:kg|kilos?)' : '(?:lbs?|pounds?)';

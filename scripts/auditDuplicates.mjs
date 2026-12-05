@@ -6,6 +6,9 @@
  *   2. Same body, two names: functions whose bodies are identical once whitespace and names are ignored.
  *   3. Unused exports: an export no other file (tests included) imports.
  *   4. Solo fields: a UserProfile field the app saves (onboarding, settings) that no feature reads.
+ *   5. Same pattern twice: a word-matching regex (40+ characters) written out in two places. A rule
+ *      for reading what the athlete typed lives once (COACH_INTENTS, EVERYDAY_LIFT_NAMES,
+ *      SUMMARY_CLAIM_RULES, WEIGHT_WITH_UNIT) and is imported.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
  * ownedSymbols and forbiddenPatterns. This audit catches what is not registered yet. Exit code 1 on any
@@ -100,6 +103,23 @@ for (const [, where] of bodies) {
   findings.push(`Same body, two names: ${where.join(' = ')}`);
 }
 
+// Same pattern twice: long word-matching regex literals written out in more than one place.
+const REGEX_LITERAL = /\/((?:\\\/|\[[^\]\n]*\]|[^\/\n\[])+)\/[gimsuy]*/g;
+const patterns = new Map();
+for (const f of sources) {
+  const src = text.get(f);
+  for (const m of src.matchAll(REGEX_LITERAL)) {
+    const body = m[1];
+    if (body.length < 40 || !/\\b|\\s/.test(body)) continue;
+    if (!patterns.has(body)) patterns.set(body, []);
+    patterns.get(body).push(`${f}:${src.slice(0, m.index).split('\n').length}`);
+  }
+}
+for (const [body, where] of patterns) {
+  if (where.length < 2) continue;
+  findings.push(`Same pattern twice: /${body.slice(0, 60)}${body.length > 60 ? '…' : ''}/ at ${where.join(', ')}`);
+}
+
 // Unused exports (named exports no other file mentions).
 const EXPORT = /^export\s+(?:async\s+)?(?:function|const|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
 const tokenCounts = new Map();
@@ -138,7 +158,7 @@ for (const [, field] of (profileType?.[1] ?? '').matchAll(/^ {2}(\w+)\??:/gm)) {
 }
 
 if (findings.length === 0) {
-  console.log(`audit:duplicates passed: ${sources.length} source files, no rule written twice, no unused exports, no solo profile fields.`);
+  console.log(`audit:duplicates passed: ${sources.length} source files, no rule or pattern written twice, no unused exports, no solo profile fields.`);
   process.exit(0);
 }
 console.log(`audit:duplicates found ${findings.length} issue(s). Extend the owner in CANONICAL_ARCHITECTURE_REGISTRY instead of writing a second copy:\n`);

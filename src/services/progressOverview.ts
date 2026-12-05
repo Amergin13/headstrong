@@ -17,6 +17,7 @@ import { promptOnDeviceModel } from './onDeviceModel';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
@@ -764,17 +765,16 @@ export function checkGoalsSummary(answer: string | null, summary: Pick<GoalsSumm
   if (text.length < 40) return { problem: 'it was too short' };
   if (text.length > 250) return { problem: 'it was too long; write two concise sentences under 250 characters' };
   if ((text.match(/[.!?](\s|$)/g) || []).length > 3) return { problem: 'it had too many sentences; write two' };
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) return { problem: 'it talked about itself or "the facts"' };
+  const selfProblem = summaryClaimProblem(text, ['self_reference']);
+  if (selfProblem) return { problem: selfProblem };
   const qa = runReadAloudQaGate(text);
   if (!qa.passed) {
     return { problem: `it failed the coaching voice gate (${(qa.violations[0] || 'hype, cliché, or judgmental wording').toLowerCase()})` };
   }
   const voiceProblem = checkSummaryVoiceGuidelines(text);
   if (voiceProblem) return { problem: voiceProblem };
-  if (/\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i.test(text)) return { problem: 'it said how the athlete felt, which is not known' };
-  if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) return { problem: 'it used a size or hype word the facts do not support' };
-  if (/\b(consistent\w*|dedicat\w*|progressing well|going well|great|excellent|impressive|solid|strong (work|effort|progress)|(good|nice) (work|job|session)|well done|keep it up|(on|staying on) (schedule|track))\b/i.test(text)) return { problem: 'it praised consistency or quality that the facts do not show; state the figures plainly' };
-  if (/\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i.test(text)) return { problem: 'it said something cannot be assessed; say what to do next instead' };
+  const claimProblem = summaryClaimProblem(text, ['felt', 'hype', 'unearned_praise', 'cannot_assess']);
+  if (claimProblem) return { problem: claimProblem };
   const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);
   const strange = (stripThousandsCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
   if (strange) return { problem: `it used the number ${strange}, which is not in the facts` };
