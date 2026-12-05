@@ -94,7 +94,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-11 | Insights live on their objects | Must | Review | UC2, UC5–UC7 |
 | H1-12 | Every colour has one meaning | Must | Review | UC2, UC5–UC7 |
 | H1-13 | Every goal says what is realistic | Must | Review | UC4, UC5, UC7 |
-| H1-14 | A missed workout never costs the athlete | Must | Review | UC1, UC6 |
+| H1-14 | A missed workout never costs the athlete | Must | Done | UC1, UC6 |
+| H1-15 | One source for every rule, and nothing solo | Must | Review | all |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -214,6 +215,22 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Goal rings, streaks and the weekly goal are unchanged: progress adds up across weeks and an active day counts.
 
 **Done when:** suite 85/86 checks pass (first workout back, week carry-over line, coach answer).
+
+### H1-15 One source for every rule, and nothing solo
+
+**Outcome:** a change to a formula, date rule or helper is made in one place, and new work builds on what exists. Guarded by `npm run audit:duplicates` (in `npm run qa` and suite 85), registry `forbiddenPatterns` and `noUnusedLocals`.
+
+**Evidence now (2026-12-05):** an end-to-end review found the same rules written several times. The Epley step had 8 inline copies across `continuityEngine`, `progressionRules` and `swapRecommendations`. Bodyweight on a date was looked up in 12 places with different fallbacks, and an assumed 80 kg reached personal bests and the coach's chart. There were 37 day-length literals, 3 `weekStart` copies and 4 workout-day expressions. Of the remaining helpers, `round1` had 8 copies and `plural` and the thousands-separator rule had 3 each. The export also turned up 29 unused exports, about 100 unused imports and values (three of them charts computed on every render), a knowledge graph built separately by each tab, and a habit anchor saved at onboarding that nothing read.
+
+- [x] One estimated max: `epleyOneRepMax` / `epleyRepCredit` / `epleyRepsAtLoad` / `epleyRepsToReach` in `e1rm.ts`.
+- [x] One bodyweight rule: `bodyweightOnDate` (weigh-ins are the only truth) and `SEED_BODYWEIGHT_KG` for starting loads only (`ema.ts`).
+- [x] One date rule: `DAY_MS`, `weekStart`, `workoutDay`, `formatWorkoutDate` in `utils/date.ts`; days since the last workout count whole local days everywhere.
+- [x] Dead code removed and `noUnusedLocals` on; the habit anchor now shapes the coach's missed-workout answer.
+- [x] One knowledge graph and one weekly-sets count per data change, built in `App.tsx`.
+- [x] Guards: `audit:duplicates`, registry owners `canon-dates`, `canon-bodyweight` and `canon-format-helpers`, and an AGENTS.md rule.
+- [ ] Coach router: the ~160 inline regex intents move to one declared intent table so overlaps (the "two workouts" bug) are checked by a test.
+
+**Done when:** `npm run qa` passes with the audit in it, and a second scan finds nothing new.
 
 ### H1-04 All copy follows the guidelines
 
