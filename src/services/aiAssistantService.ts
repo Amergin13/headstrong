@@ -1138,7 +1138,7 @@ export function buildProgressSummary(workouts: WorkoutSession[], unit: 'kg' | 'l
   }
   const repeated = [...history.values()].some((h) => h.sets.length >= 2);
   return repeated
-    ? `${sessions} Your repeated lifts are holding steady so far. Aim to beat last time by one rep or a small weight jump.`
+    ? `${sessions} Your repeated lifts are at the same weights so far. Aim to beat last time by one rep or a small weight jump.`
     : `${sessions} Each exercise has only been done once so far, so there's nothing to compare yet. Your next sessions will show your gains here and on the Progress tab.`;
 }
 

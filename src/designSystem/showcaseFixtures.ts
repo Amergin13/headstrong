@@ -232,7 +232,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
     score: -1.1,
     readinessScore: 49,
     streakProtected: true,
-    reason: 'HRV dipped below your 14-day baseline after 5.8 h sleep. Weights stay held today to lock in recovery.',
+    reason: 'HRV dipped below your 14-day baseline after 5.8 h sleep. Weights stay at last time’s today so you can recover.',
   };
   const lowBio: BiometricLog = {
     ...latestBio,

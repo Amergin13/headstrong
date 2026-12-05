@@ -411,7 +411,7 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
     const against =
       pattern.other.gain > 0.05
         ? `against ${chart.format(pattern.other.gain)} ${otherHow}`
-        : `while it held or slipped ${otherHow}`;
+        : `while it stayed flat or slipped ${otherHow}`;
     const line1 = `${what} rose fastest when ${how}: about ${chart.format(pattern.best.gain)} every 4 weeks, ${against}.`;
     const line2 =
       pattern.current === pattern.best.label
@@ -432,7 +432,7 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
     const minMove = Math.max(last.value * 0.005, 0.25);
     line1 =
       Math.abs(per4Weeks) < minMove
-        ? `${what} has held near ${chart.format(last.value)} across ${points.length} sessions, ${cadenceText(points)}.`
+        ? `${what} has stayed near ${chart.format(last.value)} across ${points.length} sessions, ${cadenceText(points)}.`
         : `${what} has ${per4Weeks > 0 ? 'risen' : 'fallen'} about ${chart.format(Math.abs(per4Weeks))} every 4 weeks across ${points.length} sessions, ${cadenceText(points)}.`;
   } else {
     line1 = `${points.length} sessions, ${cadenceText(points)}.`;
@@ -764,7 +764,7 @@ export function buildCompositionCharts(input: {
     const pace = weightPace(biometrics, profile.goalPhase)!;
     // The figure is the card's headline; the summary says the pace and what it means for the goal.
     const direction =
-      pace.direction === 'steady' ? 'Holding steady' : `${pace.perWeekKg > 0 ? 'Up' : 'Down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(pace.perWeekKg))} a week`;
+      pace.direction === 'steady' ? 'No change' : `${pace.perWeekKg > 0 ? 'Up' : 'Down'} ${(fmt.weightPrecise ?? fmt.weight)(Math.abs(pace.perWeekKg))} a week`;
     weightSummary =
       `${direction}, ${round1(Math.abs(pace.perWeekPct))}% of your weight.\n` +
       (pace.pace === 'on' ? `That's on pace for ${pace.goalLabel}.` : pace.pace === 'faster' ? `That's faster than ${pace.goalLabel}.` : `That's slower than ${pace.goalLabel}.`);

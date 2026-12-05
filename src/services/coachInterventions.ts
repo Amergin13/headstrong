@@ -687,13 +687,13 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 const BLOCK_TIMING_TITLE: Record<BlockTimingKind, string> = {
   early_realisation: 'Take the lighter week now',
   extend_accumulation: 'Repeat week 4 before going heavier',
-  skip_realisation: 'Skip the lighter week and start the next run',
+  skip_realisation: 'Skip the lighter week and start again at week 1',
 };
 
 const BLOCK_TIMING_EFFECT: Record<BlockTimingKind, string> = {
   early_realisation: 'Your next workouts become week 6: about half the sets at the same weights, with easy effort.',
   extend_accumulation: 'Your next workouts repeat week 4 before the heavier week starts.',
-  skip_realisation: 'Your next workouts start week 1 of the next run, set from your latest numbers.',
+  skip_realisation: 'The plan starts again at week 1, with weights set from your latest numbers.',
 };
 
 /** The block-timing suggestion for the athlete's plan right now, if any. */

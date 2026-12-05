@@ -1260,7 +1260,7 @@ export interface PlanRoadmapStep {
   blockPhase?: BlockPhase;
   /** The phase's own name ("Accumulation"), shown small under the job. */
   name: string;
-  /** What the phase does for the goal ("Grow muscle"). */
+  /** What the phase gives the athlete for the goal ("Build muscle"). */
   job: string;
   /** What the athlete does in it and why, in one line. */
   line: string;

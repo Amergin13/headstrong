@@ -371,7 +371,7 @@ function buildMuscleSummary(
     const change = first.value > 0 ? Math.round((last.value / first.value - 1) * 100) : 0;
     parts.push(
       change === 0
-        ? `${main.name} has held steady since ${fmtDate(first.date)}.`
+        ? `${main.name} is unchanged since ${fmtDate(first.date)}.`
         : `${main.name} is ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${fmtDate(first.date)}.`
     );
   } else if (main) {
@@ -494,9 +494,9 @@ export function buildMuscleGroupsSummary(muscles: MuscleProgress[]): string {
   else if (rising.length)
     line2 = rising.length === withTrend.length && rising.length > 3
       ? 'Strength is rising in every muscle you have trained more than once.'
-      : `Strength is rising in your ${listAnd(rising.slice(0, 3).map(name))}${withTrend.length > rising.length ? ', and holding in the rest' : ''}.`;
+      : `Strength is rising in your ${listAnd(rising.slice(0, 3).map(name))}${withTrend.length > rising.length ? ', and unchanged in the rest' : ''}.`;
   else if (slipping.length)
-    line2 = `Strength is slipping in your ${listAnd(slipping.slice(0, 3).map(name))}${withTrend.length > slipping.length ? ', and holding in the rest' : ''}.`;
-  else line2 = 'Strength is holding steady in every muscle with a trend.';
+    line2 = `Strength is slipping in your ${listAnd(slipping.slice(0, 3).map(name))}${withTrend.length > slipping.length ? ', and unchanged in the rest' : ''}.`;
+  else line2 = 'Strength is unchanged in every muscle with a trend.';
   return `${line1}\n${line2}`;
 }

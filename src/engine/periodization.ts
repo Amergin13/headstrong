@@ -47,39 +47,39 @@ export const BLOCK_PHASE_PURPOSE: Record<BlockPhase, string> = {
 };
 
 /**
- * What each phase does for the athlete's goal, for the Program roadmap and the coach: a few words
- * (the job, led with on screen above the phase name) and one line on what the athlete does and why.
+ * What each phase gives the athlete for their goal, for the Program phases and the coach: a few words
+ * (the value, led with on screen) and one line on what the athlete does in it and why.
  * Matches GOAL_BLOCK_RULES (no extra volume when losing fat, never near failure when staying lean).
  */
 export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job: string; line: string }>> = {
   calibration: {
-    'Lean Bulk': { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
-    'Cut / Recomp': { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
-    Maingain: { job: 'Find your starting weights', line: 'Easy sets this week, so your weights fit you from week 2.' },
+    'Lean Bulk': { job: 'Start at weights that fit you', line: 'Easier sets this week show what you can lift, so every weight from week 2 comes from your own numbers.' },
+    'Cut / Recomp': { job: 'Start at weights that fit you', line: 'Easier sets this week show what you can lift, so every weight from week 2 comes from your own numbers.' },
+    Maingain: { job: 'Start at weights that fit you', line: 'Easier sets this week show what you can lift, so every weight from week 2 comes from your own numbers.' },
   },
   accumulation: {
     'Lean Bulk': {
-      job: 'Grow muscle',
-      line: 'Sets and effort climb each week to drive growth. Fatigue builds too, so lifts can feel flat.',
+      job: 'Build muscle',
+      line: 'Sets and effort go up each week, because more hard sets is what makes muscle grow. Tiredness builds too, so lifts can feel flat.',
     },
     'Cut / Recomp': {
-      job: 'Keep your muscle',
-      line: 'Hard sets with no extra volume, so your muscle stays while you lose fat and you can still recover.',
+      job: 'Keep your muscle while you lose fat',
+      line: 'Hard sets at heavy weights tell your body to keep its muscle while you eat less. No extra sets, so you can still recover.',
     },
     Maingain: {
-      job: 'Build steady volume',
-      line: 'Sets and effort rise week by week, never closer than about 2 reps from failure.',
+      job: 'Build muscle at a steady pace',
+      line: 'Sets and effort go up each week, always with about 2 reps in the tank, so you grow without wearing yourself out.',
     },
   },
   intensification: {
-    'Lean Bulk': { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets.' },
-    'Cut / Recomp': { job: 'Hold your strength', line: 'Heavier weights for about 2 fewer reps keep your strength up while you eat less.' },
-    Maingain: { job: 'Turn volume into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets.' },
+    'Lean Bulk': { job: 'Turn new muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets, so the muscle you built lifts more.' },
+    'Cut / Recomp': { job: 'Keep your strength', line: 'Heavier weights for about 2 fewer reps, so your lifts stay strong while you eat less.' },
+    Maingain: { job: 'Turn new muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets, so the muscle you built lifts more.' },
   },
   realisation: {
-    'Lean Bulk': { job: 'Let your strength show', line: 'About half the sets at easy effort, so fatigue clears and your new strength comes through.' },
-    'Cut / Recomp': { job: 'Recover and see where you stand', line: 'About half the sets at easy effort, so fatigue clears and your strength shows.' },
-    Maingain: { job: 'Let your strength show', line: 'About half the sets at easy effort, so fatigue clears and your strength comes through.' },
+    'Lean Bulk': { job: 'See your new strength', line: 'About half the sets at easy effort. Tiredness clears, so the strength you built shows in your lifts.' },
+    'Cut / Recomp': { job: 'Recover and see your strength', line: 'About half the sets at easy effort. Tiredness clears, so you can see how much strength you kept.' },
+    Maingain: { job: 'See your new strength', line: 'About half the sets at easy effort. Tiredness clears, so the strength you built shows in your lifts.' },
   },
 };
 
@@ -373,14 +373,14 @@ export function assessBlockTiming(input: BlockTimingInput): BlockTimingMove | nu
     return {
       kind: 'extend_accumulation',
       targetWeek: intensificationWeek - 1,
-      reason: 'Every main lift is still rising and your recovery is holding, so one more week of accumulation should build more before intensification.',
+      reason: 'Every main lift is still rising and your recovery is normal, so one more week of accumulation should build more before intensification.',
     };
   }
   if (input.activeWeek === realisationWeek && !input.activeWeekStarted && input.newLifter && allRising && !input.sustainedLowRecovery) {
     return {
       kind: 'skip_realisation',
       targetWeek: 1,
-      reason: 'You are new to lifting, every main lift is still rising and your recovery is holding, so you can skip the deload and start the next block.',
+      reason: 'You are new to lifting, every main lift is still rising and your recovery is normal, so you can skip the deload and start the next block.',
     };
   }
   return null;

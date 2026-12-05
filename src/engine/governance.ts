@@ -441,8 +441,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/engine/contentStrategy.ts'],
     additiveRule:
-      'Take location, day-type and action labels from CONTROLLED_VOCABULARY (trainingLocationLabel, TRAINING_LOCATION_OPTIONS); never type them in a screen or prompt. Prose says the plain word in CONTROLLED_VOCABULARY.plainTerms ("estimated max", "reps in the tank", "low recovery", "muscle growth"); readiness states reach prose only through recoveryLevelLabel, and the model prompt gets the same words from plainLanguagePromptRule. runReadAloudQaGate rejects the jargon, so model text that uses it falls back.',
-    ownedSymbols: ['CONTROLLED_VOCABULARY', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn'],
+      'Take location, day-type and action labels from CONTROLLED_VOCABULARY (trainingLocationLabel, TRAINING_LOCATION_OPTIONS); never type them in a screen or prompt. Prose says the plain word in CONTROLLED_VOCABULARY.plainTerms ("estimated max", "reps in the tank", "low recovery", "muscle growth"); readiness states reach prose only through recoveryLevelLabel, and the model prompt gets the same words from plainLanguagePromptRule. runReadAloudQaGate rejects the jargon and the vague words in CONTROLLED_VOCABULARY.vagueTerms (state words such as hold and land, next run, roadmap; vagueTermIn), so model text that uses them falls back.',
+    ownedSymbols: ['CONTROLLED_VOCABULARY', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn', 'vagueTermIn'],
     forbiddenPatterns: ["'Bodyweight / No equipment'"],
   },
   {
@@ -548,7 +548,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   },
   {
     id: 'canon-plan-goal-story',
-    domain: 'Program Page: Is the Plan Getting the Athlete to Their Goal (Verdict, Roadmap, Main Lifts)',
+    domain: 'Program Page: Is the Plan Getting the Athlete to Their Goal (Verdict, Phases, Main Lifts)',
     kind: 'engine',
     canonicalFiles: ['src/services/athleteGoals.ts', 'src/engine/muscleBuildingProgram.ts'],
     additiveRule: 'The Program verdict and its two lines come only from buildPlanGoalStory (the chosen goal\'s signs, weightPace, main-lift estimated max since the plan began); the phases as jobs for the goal only from buildPlanRoadmap with BLOCK_PHASE_GOAL_VALUE; main lifts only from planMainLiftIds. The Program page, the coach opening, answerPlanGoal and the coach context all read these; never word a verdict or a phase job anywhere else. What is realistic for a goal (weight, waist, body fat, main lifts over the plan\'s own length) and whether the athlete is tracking on it come only from buildGoalExpectationProfile (goalExpectations / checkGoalExpectation / describeGoalExpectation), the Goal object\'s `expectation` and `tracking` attributes, carried by the knowledge graph as `goalExpectation`. The Program verdict, the Main goal card, the Body card, the Strength card, the coach context and answerGoalExpectation all read that one value (the coach routes on the Goal\'s athlete terms via mentionsIn); never compute a goal range anywhere else.',

@@ -272,7 +272,7 @@ export function buildGoalDrivenLine1(params: {
     const delta = last - first;
     if (delta > 0) return say(`Your best set is up ${delta} over ${sessions}, to ${last} per set.`, `Best set has risen by ${delta} over ${sessions} (from ${first} to ${last} per set).`);
     if (delta < 0) return say(`Your best set is ${last} per set, down ${Math.abs(delta)} over ${sessions}.`, `Best set has dropped by ${Math.abs(delta)} over ${sessions} (from ${first} to ${last} per set).`);
-    return say(`Your best set is steady at ${last} per set over ${sessions}.`, `Best set has held at ${last} per set over ${sessions}.`);
+    return say(`Your best set is steady at ${last} per set over ${sessions}.`, `Best set has stayed at ${last} per set over ${sessions}.`);
   }
 
   if (metric === 'added_kg') {
@@ -282,7 +282,7 @@ export function buildGoalDrivenLine1(params: {
     const delta = round1(last - first);
     if (delta > 0) return say(`Your added weight is up ${formatLoad(delta)} over ${sessions}, to ${formatLoad(last)}.`, `Added weight has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
     if (delta < 0) return say(`Your added weight is ${formatLoad(last)}, down ${formatLoad(Math.abs(delta))} over ${sessions}.`, `Added weight has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
-    return say(`Your added weight is steady at ${formatLoad(last)} over ${sessions}.`, `Added weight has held at ${formatLoad(last)} over ${sessions}.`);
+    return say(`Your added weight is steady at ${formatLoad(last)} over ${sessions}.`, `Added weight has stayed at ${formatLoad(last)} over ${sessions}.`);
   }
 
   // Default: metric === 'e1rm' (said "estimated max" everywhere the athlete reads it)
@@ -292,7 +292,7 @@ export function buildGoalDrivenLine1(params: {
   const delta = round1(last - first);
   if (delta > 0) return say(`Your estimated max${bwQualifier} is up ${formatLoad(delta)} over ${sessions}, to ${formatLoad(last)}.`, `Estimated max${bwQualifier} has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
   if (delta < 0) return say(`Your estimated max${bwQualifier} is ${formatLoad(last)}, down ${formatLoad(Math.abs(delta))} over ${sessions}.`, `Estimated max${bwQualifier} has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
-  return say(`Your estimated max${bwQualifier} is steady at ${formatLoad(last)} over ${sessions}.`, `Estimated max${bwQualifier} has held at ${formatLoad(last)} over ${sessions}.`);
+  return say(`Your estimated max${bwQualifier} is steady at ${formatLoad(last)} over ${sessions}.`, `Estimated max${bwQualifier} has stayed at ${formatLoad(last)} over ${sessions}.`);
 }
 
 /**

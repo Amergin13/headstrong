@@ -355,7 +355,7 @@ export function buildCompositionOverview(input: {
     ? 'your lifts are going up'
     : lifts === 'down'
     ? 'your lifts are slipping'
-    : 'your lifts are holding';
+    : 'your lifts are the same';
   if (waist) {
     facts.push(
       `Waist: ${formatLength(waist.first)} to ${formatLength(waist.latest)}; ${
@@ -385,7 +385,7 @@ export function buildCompositionOverview(input: {
         ? 'Your weight is up'
         : weightDir === 'down'
         ? 'Your weight is down'
-        : 'Your weight is holding steady'
+        : 'Your weight is staying the same'
       : `You're ${currentPace?.direction === 'losing' ? 'losing' : 'gaining'} about ${formatPreciseWeight(Math.abs(perWeekKg))} a week`;
   const paceText =
     pace === 'on'
@@ -415,19 +415,19 @@ export function buildCompositionOverview(input: {
     const w = waist?.direction ?? 'steady';
     if (weightDir === 'up') {
       if (w === 'down') return 'Your waist is shrinking as you gain, so this is muscle with fat coming off.';
-      if (w === 'steady') return liftsUp ? 'Your waist is holding and your lifts are going up, so little of the gain is fat.' : 'Your waist is holding, so little of the gain is fat.';
+      if (w === 'steady') return liftsUp ? 'Your waist is the same and your lifts are going up, so little of the gain is fat.' : 'Your waist is the same, so little of the gain is fat.';
       return goalPhase === 'Lean Bulk' && pace !== 'faster'
         ? 'Your waist is growing too, so some of the gain is fat, which is normal when building muscle.'
         : 'Your waist is growing too, so some of the gain is fat.';
     }
     if (weightDir === 'down') {
       if (w === 'down') return liftsDown ? 'Your waist is shrinking, so it is mostly fat, though your lifts are slipping.' : "Your waist is shrinking with it, so the weight you're losing is mostly fat.";
-      if (w === 'steady') return liftsDown ? 'Your waist is holding and your lifts are slipping, so some of the loss is likely muscle.' : 'Your waist is holding, so much of the loss is likely water rather than fat.';
+      if (w === 'steady') return liftsDown ? 'Your waist is the same and your lifts are slipping, so some of the loss is likely muscle.' : 'Your waist is the same, so much of the loss is likely water rather than fat.';
       return 'Your waist is up as your weight falls, which is usually bloating or the tape sitting in a different place.';
     }
     if (w === 'down') return "Your waist is shrinking at the same weight, so you're losing fat and keeping muscle.";
     if (w === 'up') return 'Your waist is growing at the same weight, so fat is creeping up.';
-    return liftsUp ? "Your waist is holding and your lifts are going up, so you're getting stronger at the same size." : 'Your waist is holding too, so nothing has really changed.';
+    return liftsUp ? "Your waist is the same and your lifts are going up, so you're getting stronger at the same size." : 'Your waist is the same too, so nothing has really changed.';
   };
 
   if (allPoints.length === 0) {
@@ -482,13 +482,13 @@ export function buildCompositionOverview(input: {
           ? 'Lean mass is rising at the same weight.'
           : leanDir === 'down'
           ? 'Lean mass is falling at the same weight.'
-          : 'Weight, body fat and lean mass are all holding.';
+          : 'Weight, body fat and lean mass are all unchanged.';
       good = fatDir !== 'up' && leanDir !== 'down';
     }
     const waistDisagrees = (fatDir === 'down' && waistUp) || (fatDir === 'up' && waistDown);
     // The waist and the lifts, when they agree with the scale, are the proof; they lead the answer.
     const proof = [
-      waist && !waistDisagrees ? (waistDown ? 'your waist down' : waistUp ? 'your waist up' : 'your waist holding') : '',
+      waist && !waistDisagrees ? (waistDown ? 'your waist down' : waistUp ? 'your waist up' : 'your waist unchanged') : '',
       liftsUp ? 'your lifts going up' : '',
     ].filter(Boolean);
     const withProof = (sentence: string) =>
@@ -770,13 +770,13 @@ export function buildMeasurementsSummary(input: {
     else if (muscleDown) line2 = `Smaller muscle measurements work against ${goal}.`;
   } else if (input.goalPhase === 'Cut / Recomp') {
     if (fatDown && muscleDown) line2 = 'Your muscles are shrinking too, which suggests the deficit is steep.';
-    else if (fatDown) line2 = 'A smaller waist with your muscles holding means the weight coming off is fat.';
+    else if (fatDown) line2 = 'A smaller waist with your muscle measurements unchanged means the weight coming off is fat.';
     else if (fatUp) line2 = `A growing waist works against ${goal}.`;
     else if (grew) line2 = 'Your muscles are growing while you cut, which is muscle gained.';
   } else {
     if (fatUp) line2 = `A growing waist works against ${goal}.`;
     else if (grew) line2 = `Muscle growing with ${fatDown ? 'a smaller' : 'a steady'} waist is what ${goal} looks like.`;
-    else if (fatDown) line2 = 'A smaller waist with your muscles holding is fat coming off.';
+    else if (fatDown) line2 = 'A smaller waist with your muscle measurements unchanged is fat coming off.';
   }
   if (!line2) {
     const uneven = input.symmetry

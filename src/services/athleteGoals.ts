@@ -254,7 +254,7 @@ function repeatedLiftsStatement(n: number, of: number, enough: boolean, what: 's
   const verb = (plural: boolean) =>
     what === 'stronger'
       ? `${plural ? 'are' : 'is'} stronger than when you first logged ${of === 1 ? 'it' : 'them'}`
-      : `${plural ? 'have' : 'has'} held or got stronger`;
+      : `${plural ? 'are' : 'is'} the same or stronger than when you first logged ${of === 1 ? 'it' : 'them'}`;
   const not = what === 'stronger' ? `is not stronger yet than when you first logged it` : 'has slipped';
   if (of === 1) return `The one lift you have repeated ${n === 1 ? verb(false) : not}`;
   if (n === 0) return `None of the ${of} lifts you have repeated ${verb(true)} yet`;
@@ -571,20 +571,20 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   const strongEnough = building ? trend.improved * 2 >= trend.repeated : trend.heldOrImproved * 5 >= trend.repeated * 4;
   const strength: BodySign = {
     id: 'strength',
-    label: building ? 'Lifts getting stronger' : 'Strength held',
+    label: building ? 'Lifts getting stronger' : 'Lifts the same or stronger',
     met: trend.repeated > 0 ? strongEnough : null,
     detail:
       trend.repeated === 0
         ? 'Repeat a lift to start measuring this.'
         : building
         ? `${trend.improved} of ${plural(trend.repeated, 'repeated lift')} stronger than when first logged (at least half is the sign).`
-        : `${trend.heldOrImproved} of ${plural(trend.repeated, 'repeated lift')} held or stronger than when first logged (at least 4 in 5 is the sign).`,
+        : `${trend.heldOrImproved} of ${plural(trend.repeated, 'repeated lift')} the same or stronger than when first logged (at least 4 in 5 is the sign).`,
     short:
       trend.repeated === 0
         ? 'Repeat a lift to start'
         : building
         ? `${trend.improved} of ${trend.repeated} lifts up`
-        : `${trend.heldOrImproved} of ${trend.repeated} lifts held`,
+        : `${trend.heldOrImproved} of ${trend.repeated} lifts same or up`,
     // Counted over every lift done twice or more (not only the main lifts on the Strength card), so it says so.
     ...(trend.repeated > 0
       ? {
@@ -599,7 +599,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   const pace = weightPace(input.biometrics, phase);
   const weight: BodySign = {
     id: 'weight',
-    label: building ? 'Weight rising at a steady pace' : losing ? 'Weight falling at a steady pace' : 'Weight holding steady',
+    label: building ? 'Weight rising at a steady pace' : losing ? 'Weight falling at a steady pace' : 'Weight staying the same',
     met: pace ? pace.pace === 'on' : null,
     detail: !pace
       ? hasWeighIn
@@ -619,7 +619,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       ? {
           statement: `Your weight is ${
             pace.direction === 'steady'
-              ? `holding steady, ${pace.pace === 'on' ? 'which suits' : 'slower than suits'}`
+              ? `staying the same, ${pace.pace === 'on' ? 'which suits' : 'slower than suits'}`
               : `${pace.direction === 'gaining' ? 'rising' : 'falling'} ${pace.pace === 'on' ? 'at the pace that suits' : pace.wrongWay ? 'the wrong way for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'}`
           } ${GOAL_AIM[phase]}`,
         }
@@ -676,7 +676,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
                 ? 'Your waist is coming down'
                 : 'Your waist is not coming down yet'
               : met
-              ? 'Your waist is holding steady'
+              ? 'Your waist is staying the same'
               : 'Your waist is growing',
           }
         : {}),
@@ -868,7 +868,7 @@ export function describeGoalExpectation(e: GoalExpectation, unit: WeightUnit, fo
     if (!e.weightKg) return '';
     const head = `Realistic over ${plural(e.weeks, 'week')}`;
     if (e.phase === 'Lean Bulk') return `${head}: ${kgRange(e.weightKg, unit)} gained, at most half of it muscle.`;
-    if (e.phase === 'Cut / Recomp') return `${head}: ${kgRange(e.weightKg, unit)} lost, with your lifts held.`;
+    if (e.phase === 'Cut / Recomp') return `${head}: ${kgRange(e.weightKg, unit)} lost, with your lifts as strong as now.`;
     return `${head}: your weight within ${formatPreciseWeight(Math.abs(e.weightKg.max), unit)}.`;
   }
 
@@ -884,7 +884,7 @@ export function describeGoalExpectation(e: GoalExpectation, unit: WeightUnit, fo
   if (e.phase === 'Cut / Recomp') {
     const loss = e.weightKg ? kgRange(e.weightKg, unit) : pace(e.weightPctPerWeek);
     const waist = e.waistCm ? ` and ${Math.round(Math.abs(e.waistCm.max))}–${Math.round(Math.abs(e.waistCm.min))} cm off your waist` : '';
-    return `${over}, a realistic loss is ${loss}${waist}, with your lifts held.`;
+    return `${over}, a realistic loss is ${loss}${waist}, with your lifts as strong as now.`;
   }
   const band = e.weightKg ? `within about ${formatPreciseWeight(Math.abs(e.weightKg.max), unit)}` : `within ${r2(e.weightPctPerWeek.max)}% of your bodyweight a week`;
   return `${over}, expect your weight to stay ${band}, with ${lifts}.`;
@@ -959,7 +959,7 @@ export function checkGoalExpectation(
         ? 'your lifts are ahead of what was expected'
         : state === 'on'
         ? e.phase === 'Cut / Recomp'
-          ? 'your lifts are holding, as they should'
+          ? 'your lifts are as strong as when you started, as they should be'
           : "your lifts are in line with what's realistic"
         : state === 'behind'
         ? e.phase === 'Cut / Recomp'
@@ -1335,7 +1335,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       const how = pace.pace === 'on' ? 'the pace that suits' : pace.wrongWay ? 'the wrong way for' : `${pace.pace} than suits`;
       parts.push(
         pace.direction === 'steady'
-          ? `Your weight is holding steady, ${how} ${GOAL_AIM[phase]}.`
+          ? `Your weight is staying the same, ${how} ${GOAL_AIM[phase]}.`
           : `Your weight is ${pace.direction === 'gaining' ? 'rising' : 'falling'} about ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week, ${how} ${GOAL_AIM[phase]}.`
       );
     }
@@ -1349,14 +1349,14 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       ...allDown.slice(0, 1).map((l) => `${l.name.toLowerCase()} is down ${fmtKg(-l.change)}`),
     ];
     if (said.length) parts.push(`Since the plan began, ${said.join(' and ')}.`);
-    else if (lifts.length) parts.push('Your main lifts have held steady since the plan began.');
+    else if (lifts.length) parts.push('Your main lifts are the same weight as when the plan began.');
   }
   const line1 = parts.length
     ? parts.join(' ')
     : startDate
     ? 'Nothing to compare yet: a week of weigh-ins and a second session of your main lifts fill this in.'
     : overview.cycleNumber > 1
-    ? 'This run starts from the weights you ended the last one on.'
+    ? 'This time through starts from the weights you finished the plan on.'
     : overview.calibrating
     ? 'Your first week finds your starting weights.'
     : 'Your first workout sets the starting point this plan builds from.';
@@ -1397,7 +1397,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   } else if (nowPhase === 'accumulation' && strengthWeek !== undefined) {
     line2 =
       phase === 'Cut / Recomp'
-        ? `Holding your lifts is the aim while you lose fat. Week ${strengthWeek} goes heavier to keep your strength.`
+        ? `Keeping your lifts where they are is the aim while you lose fat. Week ${strengthWeek} goes heavier to keep your strength.`
         : liftsMove === 'up'
         ? `Your lifts are rising even as sets climb. Week ${strengthWeek} goes heavier to push them further.`
         : liftsMove === 'mixed'
@@ -1410,11 +1410,11 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       deloadWeek ? ` Week ${deloadWeek} is lighter, so it comes through.` : ''
     }`;
   } else if (nowPhase === 'realisation') {
-    line2 = "This lighter week clears fatigue, so it's the fairest read of your strength. The next run starts from the weights you end on.";
+    line2 = "This lighter week clears fatigue, so it's the fairest read of your strength. After this week the plan starts again at week 1, from the weights you finish on.";
   } else if (nextStep) {
     line2 = `Next: ${nextStep.job.toLowerCase()}, from week ${nextStep.weeks[0]}.`;
   } else {
-    line2 = 'This is the last phase of the plan. The next run starts from the weights you end on.';
+    line2 = 'This is the last phase of the plan. After it, the plan starts again at week 1, from the weights you finish on.';
   }
 
   // What is realistic over this plan, and whether the athlete is tracking on it: the graph's profile.
@@ -1494,7 +1494,7 @@ export function buildGoalExpectationProfile(input: AthleteGoalsInput & { plan?: 
   const tracking = describeExpectationChecks(checks);
   const liftsShort =
     phase === 'Cut / Recomp'
-      ? `Realistic over ${plural(weeks, 'week')}: main lifts held while you lose fat.`
+      ? `Realistic over ${plural(weeks, 'week')}: main lifts as strong as now while you lose fat.`
       : `Realistic over ${plural(weeks, 'week')}: main lifts up about ${Math.round(expectation.strengthPct.min)}–${Math.round(expectation.strengthPct.max)}%.`;
   return {
     expectation,
