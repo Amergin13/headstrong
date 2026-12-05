@@ -10,7 +10,7 @@
  *      for reading what the athlete typed lives once (COACH_INTENTS, EVERYDAY_LIFT_NAMES,
  *      SUMMARY_CLAIM_RULES, WEIGHT_WITH_UNIT) and is imported.
  *   6. Rebuilt derived facts: a builder the athlete graph already runs (goals, the goal's expectation,
- *      the body profile, the graph itself) called outside the files allowed below. Screens, the coach and
+ *      the plan's verdict, the body profile, the graph itself) called outside the files allowed below. Screens, the coach and
  *      its services read those facts from the one graph App.tsx builds.
  *
  * Owners live in CANONICAL_ARCHITECTURE_REGISTRY (src/engine/governance.ts); suite 85 enforces their
@@ -134,6 +134,10 @@ const GRAPH_BUILDERS = {
     'src/engine/knowledgeGraph.ts': 'the graph\'s goalExpectation',
     'src/services/athleteGoals.ts': 'its own fallback when a caller passes no expectation',
   },
+  buildPlanGoalStory: {
+    'src/services/athleteGoals.ts': 'buildActivePlanGoalStory, the graph\'s planGoalStory',
+    'src/components/program/ProgramPlanView.tsx': 'only for a plan other than the active one',
+  },
   buildAthleteGoals: {
     'src/engine/knowledgeGraph.ts': 'the graph\'s goals',
     'src/services/coachContext.ts': 'only when no graph was passed (tests, the embed)',
@@ -146,7 +150,7 @@ for (const [builder, allowed] of Object.entries(GRAPH_BUILDERS)) {
   for (const f of sources) {
     if (allowed[f]) continue;
     const lines = text.get(f).split('\n').filter((l) => call.test(l) && !/^\s*(\/\/|\*)/.test(l) && !/function\s+\w+\(/.test(l));
-    if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : '…'}) or use knowledgeGraphFor`);
+    if (lines.length) findings.push(`Rebuilt derived fact: ${f} calls ${builder}; read it from the app's graph (knowledgeGraph.${builder === 'buildAthleteGoals' ? 'goals' : builder === 'buildGoalExpectationProfile' ? 'goalExpectation' : builder === 'buildBodyCompositionKnowledgeGraph' ? 'bodyComposition' : builder === 'buildPlanGoalStory' ? 'planGoalStory' : '…'}) or use knowledgeGraphFor`);
   }
 }
 

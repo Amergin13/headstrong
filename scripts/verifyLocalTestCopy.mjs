@@ -186,6 +186,54 @@ function verifyRenderedLoadsMatchEngine() {
   console.log(`✓ Rendered weights, reps and reps in the tank equal the engine's on ${exercises} exercises across ${ids.length} scenarios`);
 }
 
+/**
+ * Screen copy passes the same checks as the coach's replies: every line of text on each use-case
+ * scenario's Workout, Program and Progress tabs goes through runReadAloudQaGate and clinicalAdviceIn
+ * (scripts/screenCopy.ts), so a vague word, internal jargon or medical advice on a screen fails here.
+ */
+function verifyScreenCopy() {
+  if (!fs.existsSync(CHROME_PATH)) {
+    console.log('ℹ️  Google Chrome not found; skipping screen copy checks.');
+    return;
+  }
+  const ids = ['starter-day1-calibrated', 'mid-plan-normal', 'returning-cycle-2', 'recovery-gate-blocked', 'amber-shield', 'today-finished', 'home-gym', 'travel-bodyweight', 'imperial-lb', 'strength-imbalances-female', 'active-days-wearables'];
+  const tabs = ['train', 'program', 'analytics'];
+  const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'treise-copy-'));
+  const screens = {};
+  const decode = (t) => t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  try {
+    for (const id of ids) {
+      for (const tab of tabs) {
+        const dom = execFileSync(
+          CHROME_PATH,
+          ['--headless=new', '--no-sandbox', '--disable-gpu', '--log-level=3', `--user-data-dir=${tmpProfile}`, '--window-size=412,915', '--virtual-time-budget=3500', '--dump-dom', `${BASE_URL}/?scenario=${id}&tab=${tab}`],
+          { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+        );
+        const text = decode(
+          dom
+            .replace(/<(script|style|svg|noscript)[\s\S]*?<\/\1>/gi, '')
+            .replace(/<\/?(p|div|li|h[1-6]|button|section|header|footer|tr|td|th|label|ul|ol|br|article|aside|nav|dialog)\b[^>]*>/gi, '\n')
+            .replace(/<[^>]+>/g, '')
+        );
+        screens[`${id} / ${tab}`] = text
+          .split('\n')
+          .map((l) => l.replace(/\s+/g, ' ').trim())
+          .filter((l) => l.length > 2 && /[a-z]/i.test(l) && !/Local Test Lab|^Test: /.test(l)); // the dev-only test banner
+      }
+    }
+  } finally {
+    fs.rmSync(tmpProfile, { recursive: true, force: true });
+  }
+  const file = path.join(os.tmpdir(), `treise-screen-copy-${process.pid}.json`);
+  fs.writeFileSync(file, JSON.stringify(screens));
+  const found = JSON.parse(execFileSync('npx', ['tsx', 'scripts/screenCopy.ts', file], { encoding: 'utf8', maxBuffer: 5 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] }));
+  fs.rmSync(file, { force: true });
+  const lines = Object.values(screens).reduce((n, l) => n + l.length, 0);
+  const failures = Object.entries(found).flatMap(([screen, items]) => items.map((i) => `${screen}: "${i.line.slice(0, 90)}" (${i.problems.join('; ')})`));
+  assert.equal(failures.length, 0, `Screen copy fails the copy checks:\n  ${failures.join('\n  ')}`);
+  console.log(`✓ Screen copy: ${lines} lines on ${Object.keys(screens).length} screens pass the read-aloud, plain-word, vague-word and medical checks`);
+}
+
 /** In-page helpers for the click-through check: read a set table, click, type like a person. */
 const PAGE_HELPERS = String.raw`window.__q = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -368,6 +416,7 @@ async function main() {
     await verifyLocalApiRoutes();
     verifyAllScenariosInChrome();
     verifyRenderedLoadsMatchEngine();
+    verifyScreenCopy();
     await verifyWorkoutActionsMatchEngine();
     console.log('\nALL LOCAL TEST COPY API & 13 USE-CASE RENDER CHECKS PASSED!');
   } catch (err) {

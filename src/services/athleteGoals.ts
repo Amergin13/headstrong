@@ -1294,6 +1294,17 @@ export const liftName = (name: string): string => {
 };
 
 /**
+ * The active plan's verdict: whether it is getting the athlete to their goal, in the Program page's
+ * words. The graph holds it (AthleteKnowledgeGraph.planGoalStory) so the Program page, the coach's
+ * answer, its opening and its context all read one value.
+ */
+export function buildActivePlanGoalStory(input: AthleteGoalsInput & { expectation?: GoalExpectationProfile }): PlanGoalStory {
+  const plan = resolveActivePlan(input.profile);
+  const overview = buildPlanOverview(input.workouts, plan, input.activities ?? [], input.profile.planCycleStarts, input.profile.planStartWorkouts);
+  return buildPlanGoalStory({ ...input, plan, overview });
+}
+
+/**
  * Is the plan getting the athlete to their chosen goal? Judged on the chosen goal's own signs
  * (strength, weight pace, size), except that a strength sign is not held against the plan before the
  * phase where strength is meant to show (STRENGTH_SHOWS_IN): fatigue hides it while sets climb.

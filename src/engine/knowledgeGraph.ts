@@ -18,7 +18,7 @@ import { localDateString, parseLocalDate, DAY_MS, localDateOffset } from '../uti
 import { bodyFormatters } from '../utils/units';
 import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
 import { ActivityLog } from './activeDays';
-import { AthleteGoal, GoalExpectationProfile, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
+import { AthleteGoal, GoalExpectationProfile, PlanGoalStory, buildActivePlanGoalStory, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
 import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
@@ -256,6 +256,11 @@ export interface AthleteKnowledgeGraph {
    * on it (the Goal object's `expectation` and `tracking`). Every related card reads this one value.
    */
   goalExpectation: GoalExpectationProfile;
+  /**
+   * Whether the active plan is getting the athlete to their goal (verdict, the two lines and the road
+   * ahead), as the Program page leads with it. The coach's answer, opening and context read this one value.
+   */
+  planGoalStory: PlanGoalStory;
   bodyComposition: BodyCompositionKnowledgeProfile;
   stepsSummary: KgStepsSummary;
   whoopSummary: KgWhoopSummary;
@@ -3420,6 +3425,7 @@ export function buildAthleteKnowledgeGraph(
     muscleProfiles,
     goals: buildAthleteGoals({ ...goalsInput, expectation: goalExpectation }),
     goalExpectation,
+    planGoalStory: buildActivePlanGoalStory({ ...goalsInput, expectation: goalExpectation }),
     bodyComposition,
     stepsSummary,
     whoopSummary,

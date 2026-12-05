@@ -48,6 +48,7 @@ import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachC
 import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepareAddedExercise, prepareSessionForAthlete, recordSetUpdate, swapExerciseInWorkout } from '../../services/sessionPreparation';
 import { BLOCK_WEEKS, blockRir, blockSetCount } from '../periodization';
 import { buildStarterPlan } from '../starterPlan';
+import { resolveActivePlan } from '../trainingPlans';
 import { MUSCLE_BUILDING_PLAN, buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../muscleBuildingProgram';
 import { BLOCK_PHASE_LABEL } from '../periodization';
 import { findLastCompletedExerciseSession } from '../progression';
@@ -435,6 +436,31 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     const after = getKnowledgeGraphCacheStats();
     const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
     assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
+
+  // 5c-iii. Derived sentences are graph attributes: the plan's verdict (the Program page's lead) is the
+  // graph's planGoalStory, and the coach's answer and its context say the same thing, on each use case.
+  {
+    const problems: string[] = [];
+    for (const id of ['mid-plan-normal', 'returning-cycle-2', 'imperial-lb', 'amber-shield'] as const) {
+      const st = buildScenarioState(id);
+      const graph = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, st.activities ?? []);
+      const story = graph.planGoalStory;
+      const g = globalThis as unknown as { window?: unknown };
+      const prevWindow = g.window;
+      g.window = undefined;
+      let answer = '';
+      try {
+        answer = (await processAssistantMessage({ userMessage: 'is my plan working?', knowledgeGraph: graph, profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', weeklyVolume: {} })).message.text;
+      } finally {
+        g.window = prevWindow;
+      }
+      const envelope = buildContextEnvelope({ profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', knowledgeGraph: graph } as Parameters<typeof buildContextEnvelope>[0]);
+      const verdict = JSON.stringify(envelope).includes(`${story.verdictLabel}. ${story.lines[1]}`.replace(/"/g, '\\"'));
+      if (!answer.startsWith(`${story.goalName}: ${story.verdictLabel.toLowerCase()}.`)) problems.push(`${id}: coach "${answer.slice(0, 60)}" vs graph "${story.goalName}: ${story.verdictLabel}"`);
+      if (resolveActivePlan(st.profile).followsBlock && !verdict) problems.push(`${id}: context lacks the graph's verdict`);
+    }
+    assert(problems.length === 0, `The plan's verdict is one graph value, said the same by the Program page, the coach and its context (problems: ${problems.join(' | ') || 'none'})`);
   }
 
   // 5c-ii. Offline answers read the graph: the coach's body answer gives the Progress figures, a scale's

@@ -2770,7 +2770,7 @@ async function processAssistantMessageCore(
     !isExplicitActionIntent &&
     asks('plan_working')
   ) {
-    answerText = answerPlanGoal(profile, workouts, biometrics, input.activities ?? [], hasMeasuredBw ? bodyweightEmaKg : undefined);
+    answerText = answerPlanGoal(profile, workouts, kg.planGoalStory, input.activities ?? []);
     // The main lift that has dropped most since the plan began, so "why is it down?" is one tap away.
     const pos = planPosition(profile, workouts, input.activities ?? []);
     const dropped = planLiftChanges({ plan: pos.plan, overview: pos.overview, workouts, bodyweightKg: hasMeasuredBw ? bodyweightEmaKg : undefined })

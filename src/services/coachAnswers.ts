@@ -39,7 +39,7 @@ import {
   activeGoals,
   AthleteGoal,
   GoalExpectationProfile,
-  buildPlanGoalStory,
+  PlanGoalStory,
   describeGoalExpectation,
   describeGoalStanding,
   effectiveExperience,
@@ -96,15 +96,9 @@ export function answerPlanPosition(profile: UserProfile, workouts: WorkoutSessio
  * Is the plan getting the athlete to their goal? The Program page's verdict card in words
  * (buildPlanGoalStory), then the road from here (buildPlanRoadmap).
  */
-export function answerPlanGoal(
-  profile: UserProfile,
-  workouts: WorkoutSession[],
-  biometrics: BiometricLog[],
-  activities: ActivityLog[] = [],
-  bodyweightKg?: number
-): string {
+export function answerPlanGoal(profile: UserProfile, workouts: WorkoutSession[], story: PlanGoalStory, activities: ActivityLog[] = []): string {
+  // The verdict is the graph's planGoalStory, the one the Program page leads with.
   const p = planPosition(profile, workouts, activities);
-  const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: p.plan, overview: p.overview });
   const ahead = buildPlanRoadmap(p.plan, p.overview, profile.goalPhase)
     .filter((s) => s.status !== 'done')
     .map((s) => `${s.span}: ${s.job.toLowerCase()} (${s.name.toLowerCase()})${s.status === 'current' ? ', where you are now' : ''}.`);

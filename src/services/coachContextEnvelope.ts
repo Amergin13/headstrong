@@ -34,7 +34,6 @@ import {
 import { localDateString, DAY_MS } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatWeight } from '../utils/units';
-import { buildPlanGoalStory } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import type { CoachContextSliceScope, CoachInteractionMode } from './coachPersonalization';
 import { isWorkingSet as isWorking, isDoneWorkingSet as isDoneWorking, setWeightKg, isStrengthSet } from '../engine/sets';
@@ -611,7 +610,7 @@ export function buildContextEnvelope(input: {
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
       ...(plan.followsBlock
         ? (() => {
-            const story = buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg: bodyweightEmaKg, plan, overview });
+            const story = kg.planGoalStory;
             return {
               goal_verdict: `${story.verdictLabel}. ${story.lines[1]}`,
               // What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation).
