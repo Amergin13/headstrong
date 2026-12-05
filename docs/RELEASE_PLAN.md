@@ -339,7 +339,8 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
 - [x] Runs in the iOS 27.2 simulator: scene life cycle (iOS 27 stops apps without it), page kept below the status bar, coach permission card, Apple Health permission and read round trip, backup export to the share sheet, data kept across relaunch.
 - [ ] Test on a real iPhone, then sign with your Apple Developer team (`ios/README.md`; needs you).
 - [ ] App Store Connect: record, privacy answers, age rating, support URL, screenshots, review notes (needs you).
-- [ ] Play Console data-safety form and the app name (needs you).
+- [x] App Store name: Treise.
+- [ ] Play Console data-safety form and the installed app name in the manifests (needs you).
 
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
 
