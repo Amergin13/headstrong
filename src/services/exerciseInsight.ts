@@ -13,7 +13,7 @@
  * the app's E1RM formula). Built only from completed sets.
  */
 import { calculateE1RM, getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import {
@@ -590,7 +590,7 @@ export function buildExerciseInsight(
   exercise: ExerciseSession,
   workouts: WorkoutSession[],
   readinessState: ReadinessState,
-  bodyweightKg = 80,
+  bodyweightKg = 0,
   maxSessions = 12,
   formatLoad: (kg: number) => string = (kg) => `${round1(kg)} kg`,
   biometrics?: BiometricLog[],
@@ -603,8 +603,7 @@ export function buildExerciseInsight(
     .filter((x): x is { w: WorkoutSession; ex: ExerciseSession } => Boolean(x.ex))
     .sort((a, b) => getWorkoutCompletedAt(a.w) - getWorkoutCompletedAt(b.w))
     .slice(-maxSessions);
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const bwForDate = (date: string) => (emaLookup ? emaLookup(date, 0) : bodyweightKg);
+  const bwForDate = bodyweightOnDate(biometrics, bodyweightKg);
   const isCalisthenic =
     exercise.equipment === 'bodyweight' ||
     exercise.equipment === 'weighted_bodyweight' ||

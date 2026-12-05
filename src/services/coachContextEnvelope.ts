@@ -10,7 +10,7 @@
 import { ActivityLog, activeDayDates, describeActivity } from '../engine/activeDays';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import { calculateE1RM, isTimedExercise } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { AthleteKnowledgeGraph, buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanShape, describePlanWeek, getNextProgramWorkoutNumber, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { activePlanWeekVolume } from './storage';
@@ -532,19 +532,19 @@ export function buildContextEnvelope(input: {
   const kg =
     input.knowledgeGraph ??
     buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume ?? {}, activities);
-  const emaLookup = buildBodyweightEmaLookup(biometrics);
+  const bwOn = bodyweightOnDate(biometrics, 0);
   const hasRealBw = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const completedWorkouts = workouts
     .filter((w) => w.completed)
     .sort((a, b) => getWorkoutCompletedAt(b) - getWorkoutCompletedAt(a));
 
-  const stallAnalysis = analyzeExerciseHistoryAndStalls(completedWorkouts, emaLookup, hasRealBw, bodyweightEmaKg);
+  const stallAnalysis = analyzeExerciseHistoryAndStalls(completedWorkouts, bwOn);
   const { trainingMaxesKg, tested1rmsKg, personalBests, recentPrs, stalledLifts, stalledIds } = stallAnalysis;
 
   const unit = profile.weightUnit || 'kg';
   const recentWorkouts: EpisodicWorkoutSummary[] = completedWorkouts.slice(0, 5).map((w) => {
     const doneSets = w.exercises.flatMap((ex) => ex.sets.filter(isDoneWorking));
-    const bwForDay = hasRealBw ? emaLookup(w.date, bodyweightEmaKg) : 0;
+    const bwForDay = bwOn(w.date);
     const totalVolumeKg = Math.round(calculateSessionTonnage(w, bwForDay).tonnageKg);
     const heaviest = w.exercises
       .filter((ex) => !isTimedExercise(ex))
@@ -824,9 +824,7 @@ export function buildContextEnvelope(input: {
 
 function analyzeExerciseHistoryAndStalls(
   completedWorkouts: WorkoutSession[],
-  emaLookup: (date: string, fallbackKg: number) => number,
-  hasRealBw: boolean,
-  bodyweightEmaKg: number
+  bwOn: (date: string) => number
 ) {
   const sessionsByEx = new Map<
     string,
@@ -834,7 +832,7 @@ function analyzeExerciseHistoryAndStalls(
   >();
 
   for (const w of completedWorkouts) {
-    const bw = hasRealBw ? emaLookup(w.date, bodyweightEmaKg) : 0;
+    const bw = bwOn(w.date);
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
       const sets = ex.sets.filter(isStrengthSet);
@@ -954,12 +952,12 @@ export function detectStalledExerciseIds(
   biometrics: BiometricLog[],
   bodyweightEmaKg: number
 ): Set<string> {
-  const emaLookup = buildBodyweightEmaLookup(biometrics);
+  const bwOn = bodyweightOnDate(biometrics, 0);
   const hasRealBw = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const completed = workouts
     .filter((w) => w.completed)
     .sort((a, b) => getWorkoutCompletedAt(b) - getWorkoutCompletedAt(a));
-  return analyzeExerciseHistoryAndStalls(completed, emaLookup, hasRealBw, bodyweightEmaKg).stalledIds;
+  return analyzeExerciseHistoryAndStalls(completed, bwOn).stalledIds;
 }
 
 export interface SerializeEnvelopeOptions {

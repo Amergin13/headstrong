@@ -5,7 +5,7 @@
  */
 import { calculateE1RM, getBodyweightLoadRatio, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import { calculateSessionTonnage } from '../engine/wci';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { getProgramWorkoutNumber } from '../engine/muscleBuildingProgram';
 import { getSessionPlanShape } from '../engine/trainingPlans';
@@ -127,9 +127,7 @@ export function buildSessionProgressReport(input: {
   if (!session) return null;
   const earlier = completed.slice(0, -1);
   const hasMeasuredBw = Boolean(input.bodyweightKg && input.bodyweightKg > 0);
-  const emaLookup = input.biometrics ? buildBodyweightEmaLookup(input.biometrics) : undefined;
-  const bwForDate = (date: string) =>
-    emaLookup ? emaLookup(date, hasMeasuredBw ? input.bodyweightKg! : 0) : hasMeasuredBw ? input.bodyweightKg! : 0;
+  const bwForDate = bodyweightOnDate(input.biometrics, hasMeasuredBw ? input.bodyweightKg! : 0);
   const sessionBw = bwForDate(session.date);
   const catalog = new Map(input.exerciseCatalog.map((e) => [e.id, e]));
   const trained = session.exercises.filter((ex) => ex.sets.some(isLoggedWorkingSet));

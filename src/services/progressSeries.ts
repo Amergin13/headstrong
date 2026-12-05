@@ -6,7 +6,7 @@
 import { bestSessionE1rmKg, HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { buildExerciseTrendModel, buildInspectExerciseSession, ExerciseSessionBestSet } from './exerciseDetails';
 import { buildExerciseBridgeBands } from '../engine/continuityEngine';
-import { buildBodyweightEmaLookup, calculateEmaSeries } from '../engine/ema';
+import { bodyweightOnDate, calculateEmaSeries } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
@@ -1009,7 +1009,7 @@ export function buildStrengthCharts(input: {
   fmt: ProgressFormatters;
 }): ProgressChart[] {
   const { profile, bodyweightKg, biometrics, fmt } = input;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   const done = input.workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
   const charts: ProgressChart[] = [];
 
@@ -1018,7 +1018,7 @@ export function buildStrengthCharts(input: {
     const byDate = new Map<string, number>();
     let usedBodyweight = false;
     for (const w of done) {
-      const sessionBw = emaLookup ? emaLookup(w.date, 0) : bodyweightKg;
+      const sessionBw = bwOn(w.date);
       for (const ex of w.exercises) {
         if (ex.pillar !== pillar || !isPillarBenchmarkExercise(ex)) continue;
         const usesBw =

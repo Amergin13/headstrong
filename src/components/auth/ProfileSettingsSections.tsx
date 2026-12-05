@@ -179,7 +179,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   const personalBests = useMemo(
     () =>
       workouts && workouts.length > 0
-        ? buildPersonalBests(workouts, bodyweightKg ?? latestBiometrics?.bodyweightKg ?? 80)
+        ? buildPersonalBests(workouts, bodyweightKg ?? latestBiometrics?.bodyweightKg ?? 0)
         : [],
     [workouts, bodyweightKg, latestBiometrics?.bodyweightKg]
   );

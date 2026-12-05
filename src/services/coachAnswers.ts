@@ -303,7 +303,7 @@ export function answerLiftTrend(
   const chart = buildExerciseProgressChart({
     exercise,
     workouts: data.workouts,
-    bodyweightKg: data.bodyweightKg || 80,
+    bodyweightKg: data.bodyweightKg || 0,
     biometrics: data.biometrics,
     exerciseCatalog: data.exerciseCatalog,
     fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => `${cm} cm` },

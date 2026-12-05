@@ -32,7 +32,7 @@ import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
 import { calculateEmaSeries } from '../engine/ema';
 import { PlanOverview, TrainingPlan, buildPlanOverview, buildPlanRoadmap, describePlanWeek, planMainLiftIds } from '../engine/muscleBuildingProgram';
 import { STRENGTH_SHOWS_IN } from '../engine/periodization';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate, seedBodyweightKg } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
@@ -384,11 +384,11 @@ interface BestSet {
 /** The set behind a movement's best estimated max (the same sets and formula as the strength levels). */
 function bestSetFor(workouts: WorkoutSession[], exerciseId: string | undefined, bodyweightKg: number, biometrics?: BiometricLog[]): BestSet | null {
   if (!exerciseId) return null;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   let best: BestSet | null = null;
   for (const w of workouts) {
     if (!w.completed) continue;
-    const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       if (ex.exerciseId !== exerciseId) continue;
       for (const s of ex.sets.filter(isDone)) {
@@ -417,9 +417,9 @@ function strengthLevelGoals(input: AthleteGoalsInput): AthleteGoal[] {
   const age = standardsAge(input.profile);
   const unit = input.profile.weightUnit || 'kg';
   const fmtLoad = (kg: number) => (unit === 'lb' ? formatWeight(kg, 'lb') : `${round1(kg)} kg`);
-  const emaLookup = buildBodyweightEmaLookup(input.biometrics);
+  const bwOn = bodyweightOnDate(input.biometrics, bodyweightKg);
   const report = buildMovementStandards({ workouts: input.workouts, biometrics: input.biometrics, bodyweightKg, gender: input.profile.gender, age });
-  const bests = calculateBestPillarDetails(input.workouts, bodyweightKg, { bodyweightOnDate: (d) => emaLookup(d, bodyweightKg) });
+  const bests = calculateBestPillarDetails(input.workouts, bodyweightKg, { bodyweightOnDate: bwOn });
   const goals: AthleteGoal[] = [];
   for (const level of report.levels) {
     if (!level.logged || level.source === 'none' || !level.next || level.step === undefined) continue;
@@ -506,7 +506,7 @@ function fatFreeMassOf(b: BiometricLog): number {
  * translating to roughly ±2.0 to ±4.9 kg for 60–95 kg lifters).
  */
 export function consumerBiaUncertaintyKg(bodyweightKg: number): number {
-  const bw = bodyweightKg > 0 ? bodyweightKg : 80;
+  const bw = seedBodyweightKg(bodyweightKg);
   return round1(Math.max(2.0, Math.min(4.9, bw * 0.043)));
 }
 
@@ -629,7 +629,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
   // 3. Tier-1 Size sign: optional waist circumference (and muscle tape sites when logged).
   // Consumer BIA fat-free mass is retired from Tier-1 goal gating (Siedler et al., 2023) and
   // demoted to a secondary 12+ week directional overlay with an explicit uncertainty band.
-  const biaOverlay = buildBiaDirectionalOverlay(input.biometrics, input.bodyweightKg ?? 80, fmtKg);
+  const biaOverlay = buildBiaDirectionalOverlay(input.biometrics, seedBodyweightKg(input.bodyweightKg), fmtKg);
   const muscleTape = tapeChange(input.biometrics, ['bicepRightCm', 'bicepLeftCm', 'chestCm', 'thighRightCm', 'thighLeftCm']);
   const waist = tapeChange(input.biometrics, ['waistCm']);
   let size: BodySign;
@@ -1270,7 +1270,7 @@ export function planLiftChanges(input: {
   const planSessions = input.overview.workouts.filter((w) => w.session && !w.isActive).map((w) => w.session as WorkoutSession);
   const startDate = planSessions.map((w) => w.date).sort()[0];
   if (!startDate) return [];
-  const bw = input.bodyweightKg || 80;
+  const bw = seedBodyweightKg(input.bodyweightKg);
   const done = input.workouts.filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
   const out: { exerciseId: string; name: string; change: number; fromKg: number; toKg: number; startDate: string }[] = [];
   for (const id of input.exerciseIds ?? planMainLiftIds(input.plan)) {

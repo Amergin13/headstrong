@@ -32,7 +32,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from '../engine/types';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { buildExerciseInsight, ExerciseInsight } from './exerciseInsight';
 import { calculateWeeklyMuscleVolumeBreakdown, PlanWeekVolume } from './storage';
 import { isLoggedWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
@@ -630,8 +630,7 @@ export function buildExerciseDetailModel(params: {
   const warmupSteps = exercise.useWarmupProtocol ? calculate5StepWarmupRamp(currentWeight) : [];
 
   // Reverse-chronological completed workouts containing this exercise
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const bwOnDate = (date: string) => (emaLookup ? emaLookup(date, bodyweightKg) : bodyweightKg);
+  const bwOnDate = bodyweightOnDate(biometrics, bodyweightKg);
 
   const loggedSessions: ExerciseLoggedSessionEntry[] = workouts
     .filter((w) => w.completed)

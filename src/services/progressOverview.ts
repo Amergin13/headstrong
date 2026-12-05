@@ -7,7 +7,7 @@
 import type { GoalExpectationProfile } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
 import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
@@ -64,10 +64,9 @@ export function buildPersonalBests(
 ): PersonalBest[] {
   const bests = new Map<string, PersonalBest>();
   const ordered = workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const fallbackBw = bodyweightKg ?? 0;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg ?? 0);
   for (const w of ordered) {
-    const sessionBw = emaLookup ? emaLookup(w.date, fallbackBw) : fallbackBw;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
       const sets = ex.sets.filter(isStrengthSet);
@@ -155,8 +154,7 @@ export function buildTrainingTotals(
   biometrics?: BiometricLog[]
 ): TrainingTotals {
   const since = days ? now - days * 24 * 60 * 60 * 1000 : -Infinity;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const bwLookup = (date: string) => (emaLookup ? emaLookup(date, bodyweightKg) : bodyweightKg);
+  const bwLookup = bodyweightOnDate(biometrics, bodyweightKg);
   const totals: TrainingTotals = { volumeKg: 0, reps: 0, workouts: 0 };
   for (const w of workouts) {
     if (!w.completed || getWorkoutCompletedAt(w) < since) continue;

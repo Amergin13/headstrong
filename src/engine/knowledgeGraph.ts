@@ -16,7 +16,7 @@ import {
 } from './types';
 import { localDateString, parseLocalDate } from '../utils/date';
 import { formatWeight } from '../utils/units';
-import { buildBodyweightEmaLookup, calculateEmaSeries, getLatestBodyweightEma } from './ema';
+import { bodyweightOnDate, calculateEmaSeries, getLatestBodyweightEma, seedBodyweightKg } from './ema';
 import { ActivityLog } from './activeDays';
 import { AthleteGoal, GoalExpectationProfile, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
@@ -2669,14 +2669,14 @@ export function buildAthleteKnowledgeGraph(
 
   // 2. Calculate 6-Week E1RM Velocity per Movement / Muscle
   const sortedWorkouts = [...workouts].filter((w) => w.completed).sort((a, b) => a.date.localeCompare(b.date));
-  const bwEmaAt = buildBodyweightEmaLookup(biometrics);
+  const bwEmaAt = bodyweightOnDate(biometrics, 0);
 
   const sixWeeksAgo = localDateString(new Date(now.getTime() - 42 * 24 * 60 * 60 * 1000));
   const strengthChangePctForMuscle = (muscleKey: string): number => {
     const byExercise = new Map<string, number[]>();
     for (const w of sortedWorkouts) {
       if (w.date < sixWeeksAgo) continue;
-      const sessionBw = bwEmaAt(w.date, 0);
+      const sessionBw = bwEmaAt(w.date);
       for (const ex of w.exercises) {
         const def = exMap.get(ex.exerciseId);
         if (!def || MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] !== muscleKey) continue;
@@ -3125,13 +3125,13 @@ export function buildAthleteKnowledgeGraph(
     return 'general';
   };
 
-  const emaForNotes = buildBodyweightEmaLookup(biometrics);
+  const emaForNotes = bodyweightOnDate(biometrics, 0);
   const completedChrono = [...workouts]
     .filter((w) => w.completed)
     .sort((a, b) => a.date.localeCompare(b.date));
   const exerciseNotesHistory: ExerciseNoteEntry[] = [];
   for (const w of completedChrono) {
-    const bwKg = emaForNotes(w.date, 0);
+    const bwKg = emaForNotes(w.date);
     for (const ex of w.exercises) {
       const note = ex.athleteNotes?.trim();
       if (!note) continue;
@@ -3155,7 +3155,7 @@ export function buildAthleteKnowledgeGraph(
             ex.equipment,
             ex.isRdl,
             ex.isWeightedCalisthenic,
-            bwKg > 0 ? bwKg : 80,
+            seedBodyweightKg(bwKg),
             ex.exerciseId,
             ex.pillar
           );

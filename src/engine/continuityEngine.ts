@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from './ema';
 import {
   ActiveSetPrescription,
   BridgeWeekClassification,
@@ -24,11 +25,12 @@ import {
 } from './types';
 import { formatSentenceCase } from '../utils/typography';
 import {
+  epleyOneRepMax,
+  epleyRepsAtLoad,
+  epleyRepsToReach,
   getBodyweightLoadRatio,
   HARD_SET_MAX_RIR,
-  HIGH_REP_RIR_DAMPEN_THRESHOLD,
   isUnilateralExercise,
-  MAX_E1RM_REPS_FROM_FAILURE,
   MAX_LOGGABLE_RIR,
   usesTwoDumbbells,
 } from './e1rm';
@@ -67,15 +69,10 @@ export function clampRir(rir: number): number {
 /**
  * Logged-weight Epley 1RM used consistently across ExerciseProgressionState writers
  * (per-hand for paired two-dumbbell exercises, total external load for barbell/single-DB/machine/cable).
- * Dampens RIR credit above 12 reps and caps reps-from-failure at 15 to match e1rm.ts.
+ * The Epley step is e1rm.ts's epleyOneRepMax (one formula everywhere).
  */
 function computeLoggedWeightEpley1rm(weightKg: number, reps: number, rir: number): number {
-  if (weightKg <= 0 || reps <= 0) return 0;
-  const clampedRir = clampRir(rir);
-  const effRir = reps > HIGH_REP_RIR_DAMPEN_THRESHOLD ? clampedRir * 0.5 : clampedRir;
-  const effReps = Math.min(MAX_E1RM_REPS_FROM_FAILURE, reps + effRir);
-  const raw = effReps <= 1 ? weightKg : weightKg * (1 + effReps / 30);
-  return Math.round(raw * 10) / 10;
+  return Math.round(epleyOneRepMax(weightKg, reps, clampRir(rir)) * 10) / 10;
 }
 
 /**
@@ -703,7 +700,7 @@ export function resolveSlotForOverlay(params: {
   anchorE1rmKg?: number | null;
   userBodyweightKg?: number;
 }): SlotResolutionResult {
-  const { slot, overlay, exerciseCatalog, anchorE1rmKg, userBodyweightKg = 80 } = params;
+  const { slot, overlay, exerciseCatalog, anchorE1rmKg, userBodyweightKg = SEED_BODYWEIGHT_KG } = params;
   const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
   const anchorDef =
     exMap.get(slot.anchorExerciseId) ??
@@ -775,7 +772,7 @@ export function resolveSlotForOverlay(params: {
   // 2) Bodyweight auto-selection (REQ-2C): pick leverage_tier putting predicted RTF closest to 8–18 reps
   const bwCandidates = pool.filter((e) => classifyEquipment(e.equipment) === 'BODYWEIGHT');
   if (bwCandidates.length > 0) {
-    const safeBw = userBodyweightKg > 0 ? userBodyweightKg : 80;
+    const safeBw = seedBodyweightKg(userBodyweightKg);
     const anchorE1rm = anchorE1rmKg && anchorE1rmKg > 0 ? anchorE1rmKg : 0;
 
     if (anchorE1rm > 0) {
@@ -783,7 +780,7 @@ export function resolveSlotForOverlay(params: {
         const meta = resolveExerciseMetadata(cand);
         const pct = meta.bodyweightLoadPct ?? getBodyweightLoadRatio(cand.id, cand.pillar);
         const effLoad = safeBw * pct;
-        const predRtf = effLoad > 0 && anchorE1rm > effLoad ? 30 * (anchorE1rm / effLoad - 1) : 6;
+        const predRtf = effLoad > 0 && anchorE1rm > effLoad ? epleyRepsAtLoad(anchorE1rm, effLoad) : 6;
         // Distance to the [8, 18] hypertrophy rep zone
         const zoneDistance = predRtf < 8 ? 8 - predRtf : predRtf > 18 ? predRtf - 18 : 0;
         const midDistance = Math.abs(predRtf - 13);
@@ -869,7 +866,7 @@ function solveFatigueDecayedReps(params: {
   const { e1rmFresh, weightKg, setIndexZeroBased, targetRir, decayRate, minFloor = 1, maxCap = 25 } = params;
   if (weightKg <= 0 || e1rmFresh <= 0) return minFloor;
   const e1rmK = e1rmFresh * Math.pow(1 - decayRate, setIndexZeroBased);
-  const raw = 30 * (e1rmK / weightKg - 1) - clampRir(targetRir);
+  const raw = epleyRepsAtLoad(e1rmK, weightKg) - clampRir(targetRir);
   return Math.max(minFloor, Math.min(maxCap, Math.round(raw)));
 }
 
@@ -891,7 +888,7 @@ export function prescribeSet1WithAnchorPrior(params: {
     targetState,
     anchorState,
     overlay,
-    userBodyweightKg = 80,
+    userBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
     unit = 'kg',
   } = params;
@@ -1011,7 +1008,7 @@ export function prescribeSet1WithAnchorPrior(params: {
     anchorState.estimated1rmKg > 0
   ) {
     const rTarget = (slot.targetRepMin + slot.targetRepMax) / 2;
-    const targetEpleyDivisor = 1 + Math.min(MAX_E1RM_REPS_FROM_FAILURE, rTarget + initialRir) / 30;
+    const targetEpleyDivisor = epleyOneRepMax(1, rTarget, initialRir);
     let rawPerHand: number;
     let perUnitPriorE1rm: number;
     if (isSameAsAnchor) {
@@ -1108,7 +1105,7 @@ export function prescribeSet1WithAnchorPrior(params: {
   // -------------------------------------------------------------------------
   if (meta.equipmentClass === 'BODYWEIGHT') {
     const bwPct = meta.bodyweightLoadPct ?? getBodyweightLoadRatio(targetDef.id, targetDef.pillar);
-    const safeBw = userBodyweightKg > 0 ? userBodyweightKg : 80;
+    const safeBw = seedBodyweightKg(userBodyweightKg);
     const effectiveLoad = safeBw * bwPct;
     const anchorE1rm = toBarbellEquivalentAnchorE1rm(anchorState, anchorDef);
     const isLightLoadTightened =
@@ -1121,7 +1118,7 @@ export function prescribeSet1WithAnchorPrior(params: {
       anchorE1rm > effectiveLoad && effectiveLoad > 0
         ? Math.max(
             slot.targetRepMin,
-            Math.min(MAX_COARSE_EXPANDED_REPS, Math.round(30 * (anchorE1rm / effectiveLoad - 1) - rirs[0]))
+            Math.min(MAX_COARSE_EXPANDED_REPS, Math.round(epleyRepsAtLoad(anchorE1rm, effectiveLoad) - rirs[0]))
           )
         : Math.max(slot.targetRepMin, 10);
 
@@ -1263,8 +1260,8 @@ export function evaluateCoarseJumpRepExpansion(params: {
   const jumpFraction = (candidateNext - currentWeightKg) / currentWeightKg;
   if (jumpFraction > COARSE_JUMP_THRESHOLD + 1e-9) {
     const safeRir = clampRir(targetRir);
-    const nextE1rm = candidateNext * (1 + (Math.max(1, currentRepMin) + safeRir) / 30);
-    const neededReps = Math.ceil(30 * (nextE1rm / currentWeightKg - 1) - safeRir);
+    const nextE1rm = epleyOneRepMax(candidateNext, Math.max(1, currentRepMin), safeRir);
+    const neededReps = epleyRepsToReach(nextE1rm, currentWeightKg, safeRir);
     const expandedRepMax = Math.min(
       MAX_COARSE_EXPANDED_REPS,
       Math.max(currentRepMax + 2, neededReps)
@@ -1374,7 +1371,7 @@ export function recalibrateSetsAfterSet1(params: {
     overlay,
     decayRate = targetDef.isIsolation ? DEFAULT_ISOLATION_DECAY_RATE : DEFAULT_COMPOUND_DECAY_RATE,
     exerciseCatalog = [],
-    userBodyweightKg = 80,
+    userBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
     unit = 'kg',
   } = params;
@@ -1389,8 +1386,8 @@ export function recalibrateSetsAfterSet1(params: {
   // -------------------------------------------------------------------------
   if (meta.equipmentClass === 'BODYWEIGHT') {
     const bwPct = meta.bodyweightLoadPct ?? getBodyweightLoadRatio(targetDef.id, targetDef.pillar);
-    const effLoad = (userBodyweightKg > 0 ? userBodyweightKg : 80) * bwPct;
-    const e1rmS1 = repsS1 > 0 && rirS1 < MAX_LOGGABLE_RIR ? effLoad * (1 + (repsS1 + rirS1) / 30) : 0;
+    const effLoad = seedBodyweightKg(userBodyweightKg) * bwPct;
+    const e1rmS1 = repsS1 > 0 && rirS1 < MAX_LOGGABLE_RIR ? epleyOneRepMax(effLoad, repsS1, rirS1) : 0;
 
     const leverageUpgradeNudge =
       repsS1 > BODYWEIGHT_LEVERAGE_UPGRADE_REP_THRESHOLD
@@ -1497,7 +1494,7 @@ export function recalibrateSetsAfterSet1(params: {
     set1Presc?.calibrationSource === 'EFFORT_ONLY';
 
   const shouldRecalibrate = wasPriorOrEffort || rtfDeviation >= 2;
-  const e1rmS1 = wS1 * (1 + (repsS1 + rirS1) / 30);
+  const e1rmS1 = epleyOneRepMax(wS1, repsS1, rirS1);
 
   const updatedProgressionState = updateExerciseProgressionStateDamped(
     previousTargetState ?? null,
@@ -1576,7 +1573,7 @@ export function recalibrateSetsAfterSet1(params: {
     const e1rmK = e1rmS1 * Math.pow(1 - decayRate, idx);
     let solvedReps = Math.max(
       4,
-      Math.min(MAX_COARSE_EXPANDED_REPS, Math.round(30 * (e1rmK / remainingWeight - 1) - rirK))
+      Math.min(MAX_COARSE_EXPANDED_REPS, Math.round(epleyRepsAtLoad(e1rmK, remainingWeight) - rirK))
     );
 
     // Enforce physiological honesty across fixed-load Sets 2..N:
@@ -2308,7 +2305,7 @@ export function deriveIsolatedProgressionStateFromHistory(
   exerciseId: string,
   workouts: WorkoutSession[],
   storedStates?: Record<string, ExerciseProgressionState>,
-  defaultBodyweightKg: number = 80
+  defaultBodyweightKg: number = SEED_BODYWEIGHT_KG
 ): ExerciseProgressionState | null {
   if (storedStates && storedStates[exerciseId]) {
     return storedStates[exerciseId];
@@ -2351,7 +2348,7 @@ export function deriveIsolatedProgressionStateFromHistory(
         const rir = clampRir(bestSet.actualRir ?? bestSet.targetRir ?? 2);
         const atMs = w.completedAt ? Date.parse(w.completedAt) : Date.parse(`${w.date}T12:00:00`);
         const effectiveWt = isBodyweight
-          ? (defaultBodyweightKg > 0 ? defaultBodyweightKg : 80) * getBodyweightLoadRatio(ex.exerciseId, ex.pillar)
+          ? seedBodyweightKg(defaultBodyweightKg) * getBodyweightLoadRatio(ex.exerciseId, ex.pillar)
           : wt;
         // Keep estimated1rmKg strictly in the same logged-weight Epley convention as
         // rebuildIsolatedProgressionStates & updateExerciseProgressionStateDamped.
@@ -2415,7 +2412,7 @@ export function applyEnvironmentOverlayToSession(params: {
     exerciseCatalog,
     historicalWorkouts,
     storedProgressionStates,
-    userBodyweightKg = 80,
+    userBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
     unit = 'kg',
   } = params;
@@ -2777,7 +2774,7 @@ export function applyEnvironmentOverlayToSession(params: {
  */
 export function rebuildIsolatedProgressionStates(
   workouts: WorkoutSession[],
-  defaultBodyweightKg: number = 80,
+  defaultBodyweightKg: number = SEED_BODYWEIGHT_KG,
   existingStates?: Record<string, ExerciseProgressionState>
 ): Record<string, ExerciseProgressionState> {
   const completedAsc = workouts
@@ -2812,7 +2809,7 @@ export function rebuildIsolatedProgressionStates(
           }
         } else {
           if (wt <= 0) continue;
-          const score = wt * (1 + (rp + Math.min(rir, 5)) / 30);
+          const score = epleyOneRepMax(wt, rp, rir);
           if (score > bestScore) {
             bestScore = score;
             bestSet = s;
@@ -2825,7 +2822,7 @@ export function rebuildIsolatedProgressionStates(
       const rp = bestSet.actualReps ?? bestSet.targetReps ?? 0;
       const rir = clampRir(bestSet.actualRir ?? bestSet.targetRir ?? 2);
       const wt = isBodyweight
-        ? (defaultBodyweightKg > 0 ? defaultBodyweightKg : 80) * getBodyweightLoadRatio(ex.exerciseId, ex.pillar)
+        ? seedBodyweightKg(defaultBodyweightKg) * getBodyweightLoadRatio(ex.exerciseId, ex.pillar)
         : setWeightKg(bestSet);
 
       const prev = states[ex.exerciseId] ?? null;
@@ -2975,7 +2972,7 @@ export function evaluateSingleExerciseContinuitySwap(params: {
     exerciseCatalog,
     storedProgressionStates,
     activeOverlay = null,
-    userBodyweightKg = 80,
+    userBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
     unit = 'kg',
     planId = 'default',

@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG } from './ema';
 import { EquipmentType, WorkoutSession } from './types';
 import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet, SetShape } from './sets';
 
@@ -370,7 +371,7 @@ export function calculateEffectiveLoad(
   equipment: EquipmentType,
   isRdl?: boolean,
   isWeightedCalisthenic?: boolean,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   exerciseId?: string,
   pillar?: string,
   exerciseName?: string
@@ -414,7 +415,7 @@ export function convertEffectiveToExternalLoad(
   targetEquipment: EquipmentType,
   targetIsRdl?: boolean,
   targetIsWeightedCalisthenic?: boolean,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   targetExerciseId?: string,
   targetPillar?: string,
   targetExerciseName?: string
@@ -484,7 +485,7 @@ export function translateWeightBetweenImplements(
     name?: string;
     pillar?: string;
   },
-  bodyweightEmaKg: number = 80
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG
 ): number {
   if (targetMeta.equipment === 'bodyweight' && !targetMeta.isWeightedCalisthenic) {
     return 0;
@@ -575,7 +576,7 @@ export interface HypertrophyBodyweightPrescription {
  */
 export function calculateHypertrophyBodyweightReps(
   pillarE1rmKg: number,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   exerciseId?: string,
   pillar?: string,
   minReps: number = 8,
@@ -635,6 +636,43 @@ export function calculateHypertrophyBodyweightReps(
 }
 
 /**
+ * The one Epley step every estimated max uses: reps in the tank count as reps that could have been
+ * done, with their credit halved above 12 reps and the total capped at MAX_E1RM_REPS_FROM_FAILURE
+ * (a true single at 0 in the tank equals the weight). No eligibility gate and no load conversion:
+ * `calculateE1RM` adds both. Unrounded, so callers that compare or invert it stay exact.
+ */
+export function epleyOneRepMax(
+  weightKg: number,
+  reps: number,
+  rir: number = 0,
+  denominator: number = DEFAULT_EPLEY_DENOMINATOR
+): number {
+  if (weightKg <= 0 || reps <= 0) return 0;
+  const repsFromFailure = epleyRepCredit(reps, rir);
+  return repsFromFailure <= 1 ? weightKg : weightKg * (1 + repsFromFailure / denominator);
+}
+
+/** Reps a set counts for in Epley: reps plus reps in the tank (half credit above 12 reps), capped at MAX_E1RM_REPS_FROM_FAILURE. */
+export function epleyRepCredit(reps: number, rir: number = 0): number {
+  const safeReps = Math.max(0, reps);
+  const clampedRir = Math.max(0, rir);
+  const effectiveRir = safeReps > HIGH_REP_RIR_DAMPEN_THRESHOLD ? clampedRir * 0.5 : clampedRir;
+  return Math.min(safeReps + effectiveRir, MAX_E1RM_REPS_FROM_FAILURE);
+}
+
+/** Epley inverted: the reps to failure at `weightKg` for a given estimated max (unrounded, 0 when the weight is the max or more). */
+export function epleyRepsAtLoad(oneRepMaxKg: number, weightKg: number): number {
+  if (weightKg <= 0 || oneRepMaxKg <= weightKg) return 0;
+  return DEFAULT_EPLEY_DENOMINATOR * (oneRepMaxKg / weightKg - 1);
+}
+
+/** The reps at `weightKg` (leaving `rir` in the tank) that reach `oneRepMaxKg` by the same Epley step, rounded up. */
+export function epleyRepsToReach(oneRepMaxKg: number, weightKg: number, rir: number = 0): number {
+  if (weightKg <= 0 || oneRepMaxKg <= weightKg) return 1;
+  return Math.ceil(epleyRepsAtLoad(oneRepMaxKg, weightKg) - Math.max(0, rir));
+}
+
+/**
  * RIR-Adjusted Estimated 1RM (E1RM):
  * Formula: E1RM = Weight * (1 + (Reps + EffectiveRIR) / 30)
  *
@@ -648,7 +686,7 @@ export function calculateE1RM(
   equipment: EquipmentType = 'barbell',
   isRdl?: boolean,
   isWeightedCalisthenic?: boolean,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   exerciseId?: string,
   pillar?: string,
   exerciseName?: string
@@ -666,15 +704,8 @@ export function calculateE1RM(
     exerciseName
   );
 
-  // Dampen RIR credit above 12 reps where RIR prediction error rises sharply (Halperin et al., 2022),
-  // and cap total reps-from-failure at MAX_E1RM_REPS_FROM_FAILURE so Epley never drifts high.
-  // Boundary condition (Epley, 1985): a true 1-rep max (1 rep @ 0 RIR) equals 1.00x effectiveWeight.
-  const clampedRir = Math.max(0, rir);
-  const effectiveRir = reps > HIGH_REP_RIR_DAMPEN_THRESHOLD ? clampedRir * 0.5 : clampedRir;
-  const repsFromFailure = Math.min(reps + effectiveRir, MAX_E1RM_REPS_FROM_FAILURE);
-  const e1rm =
-    repsFromFailure <= 1 ? effectiveWeight : effectiveWeight * (1 + repsFromFailure / 30);
-  return Math.round(e1rm * 10) / 10;
+  // Dampened, capped Epley (Halperin et al., 2022; Epley, 1985): epleyOneRepMax.
+  return Math.round(epleyOneRepMax(effectiveWeight, reps, rir) * 10) / 10;
 }
 
 /**
@@ -690,7 +721,7 @@ export function calculateRepsNeededForTargetE1RM(
   equipment: EquipmentType = 'barbell',
   isRdl?: boolean,
   isWeightedCalisthenic?: boolean,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   exerciseId?: string,
   pillar?: string,
   exerciseName?: string
@@ -725,7 +756,7 @@ export function calculateWeightNeededForTargetE1RM(
   equipment: EquipmentType = 'barbell',
   isRdl?: boolean,
   isWeightedCalisthenic?: boolean,
-  bodyweightEmaKg: number = 80,
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG,
   exerciseId?: string,
   pillar?: string,
   exerciseName?: string
@@ -766,7 +797,7 @@ export function solveTargetWeightForE1RM(
     isWeightedCalisthenic?: boolean;
     pillar?: string;
   },
-  bodyweightEmaKg: number = 80
+  bodyweightEmaKg: number = SEED_BODYWEIGHT_KG
 ): number {
   if (targetMeta.equipment === 'bodyweight' && !targetMeta.isWeightedCalisthenic) return 0;
   if (targetE1rmKg <= 0 || targetReps <= 0) return 0;

@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG } from '../engine/ema';
 import {
   EquipmentInventory,
   ExerciseDefinition,
@@ -151,7 +152,7 @@ export function buildSwappedSessionExercises(params: {
     unit,
     activeInventory,
     nowMs = Date.now(),
-    bodyweightKg = 80,
+    bodyweightKg = SEED_BODYWEIGHT_KG,
   } = params;
   const usedOwnHistory = rx.usedOwnHistory || continuity.prescription.calibrationSource === 'OWN_HISTORY';
   const meta = getExerciseBiomechanicalMeta(newDef);

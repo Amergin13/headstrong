@@ -1,3 +1,4 @@
+import { seedBodyweightKg } from '../engine/ema';
 import {
   AuthUser,
   BiometricLog,
@@ -503,7 +504,7 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
 
   // 4. Rebuild isolated ExerciseProgressionStates cleanly in unified logged-weight Epley convention
   const bwEma = getLatestBodyweightEma(biometrics);
-  const rebuiltStates = rebuildIsolatedProgressionStates(repairedWorkouts, bwEma > 0 ? bwEma : 80);
+  const rebuiltStates = rebuildIsolatedProgressionStates(repairedWorkouts, seedBodyweightKg(bwEma));
   const statesChanged =
     JSON.stringify(nextProfile.exerciseProgressionStates ?? {}) !== JSON.stringify(rebuiltStates);
   if (statesChanged) {

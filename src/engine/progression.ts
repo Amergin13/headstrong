@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG } from './ema';
 import { LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
 import {
   evaluateRepRangeDoubleProgression,
@@ -418,7 +419,7 @@ export function prescribeExerciseSwap(params: {
     workouts = [],
     readinessState = 'Normal',
     goalPhase = 'Lean Bulk',
-    bodyweightEmaKg = 80,
+    bodyweightEmaKg = SEED_BODYWEIGHT_KG,
     location = 'gym',
     unit = 'kg',
     fallbackTargetWeightKg,

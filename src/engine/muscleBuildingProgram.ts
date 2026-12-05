@@ -922,7 +922,7 @@ export const MUSCLE_BUILDING_PLAN: TrainingPlan = {
 };
 
 /** Hydrates a 6-Week Muscle Building Plan workout. */
-export function generate6WeekMuscleBuildingWorkout(workoutNumber: number, _bodyweightEmaKg: number = 80): WorkoutSession {
+export function generate6WeekMuscleBuildingWorkout(workoutNumber: number, _bodyweightEmaKg?: number): WorkoutSession {
   return generatePlanWorkout(MUSCLE_BUILDING_PLAN, workoutNumber);
 }
 

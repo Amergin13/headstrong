@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG } from '../engine/ema';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { rebuildIsolatedProgressionStates } from '../engine/continuityEngine';
 import { computeTrainingStreak } from '../engine/recovery';
@@ -42,7 +43,7 @@ export function updatePastWorkoutInHistory(params: {
     workouts,
     updatedWorkout,
     activities = [],
-    defaultBodyweightKg = 80,
+    defaultBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
   } = params;
 
@@ -83,7 +84,7 @@ export function deletePastWorkoutFromHistory(params: {
     workouts,
     workoutId,
     activities = [],
-    defaultBodyweightKg = 80,
+    defaultBodyweightKg = SEED_BODYWEIGHT_KG,
     nowMs = Date.now(),
   } = params;
 

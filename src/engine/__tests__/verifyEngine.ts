@@ -7399,6 +7399,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       id: `w${n++}`, date: at.slice(0, 10), name: 'Test', splitDay: 'Push', exercises, completed: true, completedAt: at, readinessState: 'Normal', readinessZScore: 0,
     });
     const bw = 80;
+    // The athlete weighed in: bodyweight on any date comes only from weigh-ins (ema.ts bodyweightOnDate).
+    const weighIns = [{ date: '2026-08-30', bodyweightKg: bw }] as BiometricLog[];
     const history = [
       workout('2026-09-01T18:00:00.000Z', [
         ex('ex-barbell-squat', 'Back Squat', 'Squat', 'barbell', [set(100, 5)]),
@@ -7412,7 +7414,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         ex('ex-bulgarian-split-squat', 'Bulgarian Split Squat', 'Squat', 'dumbbell', [set(16, 8, { actualRepsLeft: 6, actualRepsRight: 8, actualReps: 6 })]),
       ]),
     ];
-    const r = ms.buildMovementStandards({ workouts: history, biometrics: [], bodyweightKg: bw, gender: 'male' });
+    const r = ms.buildMovementStandards({ workouts: history, biometrics: weighIns, bodyweightKg: bw, gender: 'male' });
     const L = (p: string) => r.levels.find((l) => l.pillar === p)!;
     assert(r.tableLabel === 'men, 18–39', `Card names the table it uses (got ${r.tableLabel})`);
     assert(L('Squat').tested && !L('Hinge').tested, 'Tested = the standard lift for 5 reps or fewer; a dumbbell RDL is Estimated');
@@ -7422,7 +7424,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(!r.imbalances.some((i) => i.kind === 'pull-vs-push'), `Chin-up near 81% of bench is balanced (${r.imbalances.map((i) => i.message).join(' ')})`);
     const weakPull = ms.buildMovementStandards({
       workouts: [...history, workout('2026-10-22T18:00:00.000Z', [ex('ex-bench-press', 'Bench Press', 'Horizontal Push', 'barbell', [set(130, 3)])])],
-      biometrics: [], bodyweightKg: bw, gender: 'male',
+      biometrics: weighIns, bodyweightKg: bw, gender: 'male',
     });
     assert(weakPull.imbalances.some((i) => i.kind === 'pull-vs-push' && i.weaker === 'Vertical Pull'), 'Chin-up well under 81% of bench is flagged as pull behind push');
     assert(r.imbalances.some((i) => i.kind === 'level-gap' && i.weaker === 'Hinge'), `A lift a full level behind another on the same standards is flagged (${r.levels.map((l) => `${l.pillar} ${l.tier ?? '-'} ${l.subDivision ?? ''}`).join(', ')})`);

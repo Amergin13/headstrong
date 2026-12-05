@@ -13,7 +13,7 @@ import { kilgoreAgeGroup } from '../engine/kilgoreStandards';
 import { calculateBestPillarDetails, isTestedBest } from './storage';
 import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
 
 /**
@@ -138,8 +138,7 @@ export function buildMovementStandards(input: {
   age?: number;
 }): MovementStandardsReport {
   const { workouts, biometrics, bodyweightKg, gender, age } = input;
-  const bwLookup = buildBodyweightEmaLookup(biometrics);
-  const bwOnDate = (date: string) => bwLookup(date, bodyweightKg);
+  const bwOnDate = bodyweightOnDate(biometrics, bodyweightKg);
   const best = calculateBestPillarDetails(workouts, bodyweightKg, { bodyweightOnDate: bwOnDate });
   const sexLabel = gender === 'female' ? 'women' : 'men';
   const tableLabel = `${sexLabel}, ${kilgoreAgeGroup(age).replace('-', '–')}`;

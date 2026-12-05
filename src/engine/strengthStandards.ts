@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from './ema';
 import {
   Gender,
   StrengthPillar,
@@ -123,10 +124,10 @@ export function allometricAgeAdjustmentFactor(age?: number): number {
 export function getThresholds(
   pillar: StrengthPillar,
   gender: Gender = 'male',
-  bodyweightKg: number = 80,
+  bodyweightKg: number = SEED_BODYWEIGHT_KG,
   age?: number
 ): [number, number, number, number, number] | null {
-  const bw = bodyweightKg > 0 ? bodyweightKg : 80;
+  const bw = seedBodyweightKg(bodyweightKg);
   const sex = gender === 'female' ? 'female' : 'male';
   const lift = KILGORE_LIFT[pillar];
   if (lift) return kilgoreThresholdsKg(lift, sex, bw, age).map((kg) => kg / bw) as [number, number, number, number, number];

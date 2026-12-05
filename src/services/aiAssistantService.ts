@@ -74,7 +74,7 @@ import { formatPreciseWeight, formatWeight } from '../utils/units';
 import { calculateWarmupPrescription } from '../engine/warmup';
 import { PROGRESSION_RULES } from '../engine/progressionRules';
 import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import {
   runReadAloudQaGate,
   plainLanguageRewrite,
@@ -1306,12 +1306,12 @@ function buildEstimatedMaxAnswer(
     return 'Which lift do you mean? Ask me for your bench, squat or deadlift, for example.';
   }
   const spelled = lift.replace(' ', '-');
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   let best: { name: string; kg: number; includesBodyweight: boolean; bestReps: number; bestAddedKg: number } | null = null;
   let bestSingleKg = 0;
   let needsBodyweight = false;
   for (const w of workouts.filter((session) => session.completed)) {
-    const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       const name = ex.name.toLowerCase();
       if (!(namedId && ex.exerciseId === namedId) && !name.includes(lift) && !name.includes(spelled)) continue;

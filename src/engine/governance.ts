@@ -468,9 +468,20 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'E1RM, Equipment Multipliers & Calisthenic Load Scaling',
     kind: 'engine',
     canonicalFiles: ['src/engine/e1rm.ts'],
-    additiveRule: 'Extend calculateE1RM and equipment helpers in src/engine/e1rm.ts; never re-implement E1RM or dumbbell/RDL/assisted math elsewhere. A session\'s best estimate is bestSessionE1rmKg.',
-    ownedSymbols: ['calculateE1RM', 'bestSessionE1rmKg'],
+    additiveRule: 'Extend calculateE1RM and equipment helpers in src/engine/e1rm.ts; never re-implement E1RM (the Epley step is epleyOneRepMax) or dumbbell/RDL/assisted math elsewhere. A session\'s best estimate is bestSessionE1rmKg.',
+    ownedSymbols: ['calculateE1RM', 'bestSessionE1rmKg', 'epleyOneRepMax', 'epleyRepCredit', 'epleyRepsAtLoad', 'epleyRepsToReach'],
     retiredSymbols: ['bestE1rm'],
+    // Inline Epley (`w * (1 + (reps + rir) / 30)`) or its inverse anywhere but e1rm.ts.
+    forbiddenPatterns: ['\\* \\(1 \\+ [^\\n\'`]*/ ?30\\b', '30 \\* \\(\\w+ / \\w+ - 1\\)', '(?:[Rr]eps|[Rr]ir|RIR)\\w*\\)? / 30\\b'],
+  },
+  {
+    id: 'canon-bodyweight',
+    domain: 'Bodyweight on a Date & the Starting-Load Seed',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/ema.ts'],
+    additiveRule: 'Read what the athlete weighed on a day with bodyweightOnDate (weigh-ins are the only truth; none means 0, shown as "—"). The 80 kg seed is SEED_BODYWEIGHT_KG via seedBodyweightKg and only seeds starting loads; never write a bodyweight fallback literal.',
+    ownedSymbols: ['bodyweightOnDate', 'seedBodyweightKg', 'SEED_BODYWEIGHT_KG', 'buildBodyweightEmaLookup', 'calculateEmaSeries', 'hasMeasuredBodyweight'],
+    forbiddenPatterns: ['(?:[Bb]ody[Ww]eight\\w*|\\b[Bb]w\\w*)(?:: number)? *(?:=|\\|\\||\\?\\?) *80\\b', '[Bb](?:ody[Ww]eight|w)\\w* : 80\\b'],
   },
   {
     id: 'canon-progression-and-swaps',

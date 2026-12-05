@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { seedBodyweightKg } from '../../engine/ema';
 import { PageTopGradient } from '../common/PageTopGradient';
 import {
   ActiveSetPrescription,
@@ -403,7 +404,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               previousTargetState: profile.exerciseProgressionStates?.[ex.exerciseId] ?? null,
               overlay: activeEnv,
               exerciseCatalog,
-              userBodyweightKg: bodyweightEmaKg > 0 ? bodyweightEmaKg : 80,
+              userBodyweightKg: seedBodyweightKg(bodyweightEmaKg),
               unit: units.unit,
             });
 

@@ -8,6 +8,7 @@
  * 1RM sheets, and multi-week block spreadsheets — and maps them accurately into Treise's
  * 304-exercise catalog, Personal Knowledge Graph, progression states, and AI Coach context.
  */
+import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from '../engine/ema';
 import {
   EquipmentType,
   ExerciseDefinition,
@@ -1597,7 +1598,7 @@ function parseTrainHeroicJsonRows(
 export function computeImportedExerciseMaxes(
   workouts: WorkoutSession[],
   catalog: ExerciseDefinition[],
-  bodyweightKg: number = 80
+  bodyweightKg: number = SEED_BODYWEIGHT_KG
 ): ImportedExerciseMaxSummary[] {
   const catalogIds = new Set(catalog.map((c) => c.id));
   const byEx = new Map<
@@ -2500,7 +2501,7 @@ export function parseCompetitorCsv(
   const exerciseMaxes = computeImportedExerciseMaxes(
     workouts,
     fullCatalog,
-    options.bodyweightKg ?? 80
+    seedBodyweightKg(options.bodyweightKg)
   );
   const testedOneRepMaxCount = exerciseMaxes.filter(
     (m) => m.bestOneRepMaxKg !== null && m.bestOneRepMaxKg > 0
@@ -2965,7 +2966,7 @@ function parseSingleTrainingTextWithFallback(
         const exerciseMaxes = computeImportedExerciseMaxes(
           sheetResult.historicalWorkouts,
           fullCatalog,
-          options.bodyweightKg ?? 80
+          seedBodyweightKg(options.bodyweightKg)
         );
         const dates = sheetResult.historicalWorkouts.map((w) => w.date).sort();
         const testedOneRepMaxCount = exerciseMaxes.filter(
@@ -3018,7 +3019,7 @@ export async function parseTrainingImportArchiveOrText(
   if (typeof input === 'string') {
     const parsed = parseSingleTrainingTextWithFallback(input, options);
     return options.enableAiMapping
-      ? refineUnmatchedExercisesWithAi(parsed, catalog, options.bodyweightKg ?? 80)
+      ? refineUnmatchedExercisesWithAi(parsed, catalog, seedBodyweightKg(options.bodyweightKg))
       : parsed;
   }
 
@@ -3035,7 +3036,7 @@ export async function parseTrainingImportArchiveOrText(
     const text = new TextDecoder('utf-8').decode(bytes);
     const parsed = parseSingleTrainingTextWithFallback(text, options);
     return options.enableAiMapping
-      ? refineUnmatchedExercisesWithAi(parsed, catalog, options.bodyweightKg ?? 80)
+      ? refineUnmatchedExercisesWithAi(parsed, catalog, seedBodyweightKg(options.bodyweightKg))
       : parsed;
   }
 
@@ -3056,9 +3057,9 @@ export async function parseTrainingImportArchiveOrText(
   }
 
   const effectiveBwKg =
-    options.bodyweightKg && options.bodyweightKg > 0 && options.bodyweightKg !== 80
+    options.bodyweightKg && options.bodyweightKg > 0 && options.bodyweightKg !== SEED_BODYWEIGHT_KG
       ? options.bodyweightKg
-      : archiveBwSeedKg ?? options.bodyweightKg ?? 80;
+      : archiveBwSeedKg ?? seedBodyweightKg(options.bodyweightKg);
 
   const workoutFiles = allEntries.filter((e) => !NON_WORKOUT_ZIP_FILE_PATTERN.test(e.baseName));
   if (workoutFiles.length === 0) {
