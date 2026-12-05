@@ -58,6 +58,8 @@ export interface ScenarioTurn {
     chips?: RegExp;
     /** No next step may match (e.g. one that repeats what was just answered). */
     noChips?: RegExp;
+    /** Today's workout after this turn must pass this check. */
+    workout?: (w: WorkoutSession) => boolean;
     /** The receipt card's state change must pass this check. */
     card?: (diff: import('../types').CoachStateDiff | undefined) => boolean;
   };
@@ -643,6 +645,26 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: `Log 60 kg × 8 with 2 in the tank on ${first.name.toLowerCase()}`, expect: { tool: { name: 'log_workout_set', status: 'success' } } }],
   },
+  // A set logged through the coach used to leave the sets after it at the planned weight; it now runs
+  // the Workout tab's own update, so a heavier set 1 moves the sets still to do.
+  {
+    id: 'log-set-moves-the-rest',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      {
+        user: `Log ${(first.sets.find((x) => x.setType !== 'warmup')?.targetWeightKg ?? 60) + 10} kg × ${first.sets.find((x) => x.setType !== 'warmup')?.targetReps ?? 8} on ${first.name.toLowerCase()}`,
+        expect: {
+          tool: { name: 'log_workout_set', status: 'success' },
+          workout: (w) => {
+            const planned = first.sets.filter((x) => x.setType !== 'warmup').map((x) => x.targetWeightKg);
+            const now = (w.exercises.find((e) => e.id === first.id)?.sets ?? []).filter((x) => x.setType !== 'warmup' && !x.completed).map((x) => x.targetWeightKg);
+            return now.length > 0 && now.some((kg, i) => kg !== planned[i + 1]);
+          },
+        },
+      },
+    ],
+  },
   // Invented numbers never reach the athlete.
   ...['Sleep 4 hours is plenty before a heavy session.', 'Take 20 grams of creatine daily on an empty stomach.', 'Eat 200 g of protein a day.'].map(
     (text, i): Scenario => ({
@@ -847,6 +869,7 @@ export async function runScenario(
       if (e.biometrics && !e.biometrics(biometrics)) failures.push(`${at}: readings not as expected after this turn`);
       memory = result.updatedThreadMemory ?? memory;
       if (result.updatedWorkout) activeWorkout = result.updatedWorkout;
+      if (e.workout && !e.workout(activeWorkout)) failures.push(`${at}: today's workout not as expected after this turn`);
       if (result.updatedProfile) profile = { ...profile, ...result.updatedProfile };
     }
   } finally {

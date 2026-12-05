@@ -45,7 +45,7 @@ import { mergeImportedWorkouts, parseCompetitorCsv } from '../../services/compet
 import { PHASE_1_BT_SPREADSHEET_CSV, applySpreadsheetImportToState, parseProgramSpreadsheet } from '../../services/spreadsheetProgramImport';
 import { getNextProgramWorkoutNumber } from '../muscleBuildingProgram';
 import { OOUX_OBJECT_SCHEMAS, buildContextEnvelope } from '../../services/coachContextEnvelope';
-import { prepareAddedExercise, prepareSessionForAthlete, swapExerciseInWorkout } from '../../services/sessionPreparation';
+import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepareAddedExercise, prepareSessionForAthlete, recordSetUpdate, swapExerciseInWorkout } from '../../services/sessionPreparation';
 import { BLOCK_WEEKS, blockRir, blockSetCount } from '../periodization';
 import { buildStarterPlan } from '../starterPlan';
 import { MUSCLE_BUILDING_PLAN, buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../muscleBuildingProgram';
@@ -405,6 +405,72 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     const after = getKnowledgeGraphCacheStats();
     const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
     assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
+
+  // 5d. One write path: each workout action names the shared function that performs it; the coach tool and
+  // a screen both call it, so a tap and a typed request change the workout the same way.
+  {
+    const toolsSrc = fs.readFileSync(path.join(process.cwd(), 'src/services/coachTools.ts'), 'utf8');
+    const screenSrc = listSourceFiles()
+      .filter((f) => f.startsWith('src/components/'))
+      .map((f) => fs.readFileSync(path.join(process.cwd(), f), 'utf8'))
+      .join('\n');
+    const performed = ACTIONS.filter((a) => a.performedBy?.length);
+    const unshared = performed.flatMap((a) =>
+      (a.performedBy ?? []).filter((fn) => !new RegExp(`\\b${fn}\\(`).test(toolsSrc) || !new RegExp(`\\b${fn}\\(`).test(screenSrc)).map((fn) => `${a.id} → ${fn}`)
+    );
+    assert(
+      performed.length >= 4 && unshared.length === 0,
+      `Workout actions are performed by one shared function each, called by the coach tool and the screen (${performed.length} actions; not shared: ${unshared.join(', ') || 'none'})`
+    );
+  }
+
+  // 5e. A typed request and a tap change the workout the same way: the coach logging set 1, adding an
+  // exercise and moving one give the same workout as the Workout tab's own calls.
+  {
+    const problems: string[] = [];
+    let checked = 0;
+    for (const id of ['mid-plan-normal', 'imperial-lb', 'amber-shield'] as const) {
+      const st = buildScenarioState(id);
+      const unit = st.profile.weightUnit || 'kg';
+      const rs = id === 'amber-shield' ? ('Amber Shield' as const) : ('Normal' as const);
+      const day = st.activeWorkout;
+      const ctx = { profile: st.profile, activeWorkout: day, workouts: st.workouts, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: rs };
+      const targets = (ex?: ExerciseSession) => (ex?.sets ?? []).map((x) => `${x.targetWeightKg}${x.completed ? '✓' : ''}`).join(',');
+      // Log set 1 heavier than planned, so the sets after it recalibrate.
+      const ex = day.exercises.find((e) => !e.sets.some((x) => x.completed) && (e.sets.find((x) => x.setType !== 'warmup')?.targetWeightKg ?? 0) > 20);
+      if (ex) {
+        const first = ex.sets.find((x) => x.setType !== 'warmup')!;
+        const kg = first.targetWeightKg + 10;
+        const coach = await executeCoachToolCall('log_workout_set', { exercise_name: ex.name, set_number: 1, weight: kg, unit: 'kg', reps: first.targetReps, rir: 0 }, ctx);
+        const screen = recordSetUpdate({ workout: day, exerciseSessionId: ex.id, setId: first.id, updated: { actualWeightKg: kg, actualReps: first.targetReps, actualRir: 0, completed: true, completedAt: new Date().toISOString() }, profile: st.profile, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, unit });
+        const c = targets(coach.updatedWorkout?.exercises.find((e) => e.id === ex.id));
+        const sc = targets(screen.workout.exercises.find((e) => e.id === ex.id));
+        checked++;
+        if (coach.mutationStatus !== 'success' || c !== sc) problems.push(`${id} log ${ex.name}: coach ${c} vs screen ${sc}`);
+      }
+      // Add an exercise not in today's workout.
+      const def = st.exercises.find((d) => !day.exercises.some((e) => e.exerciseId === d.id) && d.equipment === 'dumbbell');
+      if (def) {
+        const coach = await executeCoachToolCall('modify_workout_exercises', { action: 'add', exercise_name: def.name, sets: 3 }, ctx);
+        const prepared = prepareAddedExercise(day, newExerciseSession(def, 3), { history: st.workouts, bodyweightKg: 80, readinessState: rs, gender: st.profile.gender, experienceLevel: st.profile.experienceLevel, unit });
+        const screen = addExerciseToWorkout(day, prepared);
+        const c = targets(coach.updatedWorkout?.exercises.find((e) => e.exerciseId === def.id));
+        const sc = targets(screen.exercises.find((e) => e.exerciseId === def.id));
+        checked++;
+        if (coach.mutationStatus !== 'success' || c !== sc) problems.push(`${id} add ${def.name}: coach ${c} vs screen ${sc}`);
+      }
+      // Move the last exercise first.
+      if (day.exercises.length >= 2) {
+        const last = day.exercises[day.exercises.length - 1];
+        const coach = await executeCoachToolCall('reorder_workout_exercises', { exercise_name: last.name, position: 'first' }, ctx);
+        const screen = moveExerciseInWorkout(day, last.id, 0);
+        const order = (w?: WorkoutSession) => (w?.exercises ?? []).map((e) => `${e.exerciseId}:${e.orderCode ?? ''}`).join(',');
+        checked++;
+        if (coach.mutationStatus !== 'success' || order(coach.updatedWorkout) !== order(screen)) problems.push(`${id} move ${last.name}: coach ${order(coach.updatedWorkout)} vs screen ${order(screen)}`);
+      }
+    }
+    assert(problems.length === 0 && checked >= 6, `Coach and Workout tab log, add and move the same way (${checked} checks; problems: ${problems.slice(0, 4).join(' | ') || 'none'})`);
   }
 
   // 6. Swaps: the coach chat suggests the same replacement as the swap sheet's ranking.

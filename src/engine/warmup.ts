@@ -1,11 +1,9 @@
 import {
   EquipmentType,
-  ExerciseSession,
   StrengthPillar,
   WorkoutSet,
 } from './types';
 import { toCombinedExternalLoadKg } from './e1rm';
-import { isWorkingSet } from './sets';
 
 /**
  * Treise Evidence-Based Warmup Set Protocol
@@ -331,55 +329,6 @@ export function isFirstCompoundForPillar(
   }
 
   return true;
-}
-
-/**
- * Adds appropriate pre-filled warmup sets to an ExerciseSession if it doesn't already have warmup sets.
- */
-export function ensureWarmupSetsOnExercise(
-  exercise: ExerciseSession,
-  isFirstCompound: boolean
-): ExerciseSession {
-  // If the exercise already has warmup sets, retain them
-  const hasExistingWarmups = exercise.sets.some(
-    (s) => !isWorkingSet(s)
-  );
-  if (hasExistingWarmups) {
-    return exercise;
-  }
-
-  // Find the primary working set weight to anchor the warmup loads
-  const firstWorkingSet =
-    exercise.sets.find((s) => isWorkingSet(s)) ??
-    exercise.sets[0];
-  const workingWeightKg =
-    firstWorkingSet?.actualWeightKg ?? firstWorkingSet?.targetWeightKg ?? 20;
-
-  const prescription = calculateWarmupPrescription(
-    exercise,
-    workingWeightKg,
-    isFirstCompound
-  );
-
-  if (prescription.count === 0) {
-    return exercise;
-  }
-
-  const warmupSets = generateWarmupSets(exercise.exerciseId, prescription);
-
-  // Preserve working sets with renumbered sequential indices
-  const workingSets = exercise.sets
-    .filter((s) => isWorkingSet(s))
-    .map((s, idx) => ({
-      ...s,
-      setNumber: idx + 1,
-      setType: s.setType || 'working',
-    }));
-
-  return {
-    ...exercise,
-    sets: [...warmupSets, ...workingSets],
-  };
 }
 
 /**

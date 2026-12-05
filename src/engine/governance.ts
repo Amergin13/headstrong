@@ -456,11 +456,11 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   },
   {
     id: 'canon-swap-action',
-    domain: 'Performing an Exercise Swap (Sheet, Coach Tool, Program Overrides)',
+    domain: 'Performing Workout Actions (Log a Set, Swap, Add, Remove, Move: Screen and Coach Tool)',
     kind: 'engine',
     canonicalFiles: ['src/services/sessionPreparation.ts'],
-    additiveRule: 'Every swap goes through swapExerciseInWorkout (prescription + continuity bridging + rebuilt session), so starting weights match wherever the swap is made.',
-    ownedSymbols: ['swapExerciseInWorkout', 'buildSwappedSessionExercises'],
+    additiveRule: 'Every change to today\'s workout goes through one shared function named in the action\'s performedBy (ACTIONS): recordSetUpdate, swapExerciseInWorkout, addExerciseToWorkout, removeExerciseFromWorkout, moveExerciseInWorkout. The Workout tab and the coach tool both call it, so a tap and a typed request change the workout the same way.',
+    ownedSymbols: ['swapExerciseInWorkout', 'buildSwappedSessionExercises', 'recordSetUpdate', 'newExerciseSession', 'addExerciseToWorkout', 'removeExerciseFromWorkout', 'moveExerciseInWorkout'],
     retiredSymbols: ['buildSwappedExerciseSession'],
   },
   {
@@ -494,7 +494,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/utils/units.ts', 'src/utils/typography.ts', 'api/_lib/http.ts'],
     additiveRule: 'A weight typed with its unit (WEIGHT_WITH_UNIT), rounding (round1), counts with nouns (plural), thousands separators (stripThousandsCommas) and serverless body parsing (parseBody) each have one home; import them. npm run audit:duplicates finds any new same-name, same-body or same-pattern copy.',
-    ownedSymbols: ['round1', 'plural', 'stripThousandsCommas', 'formatWeight', 'formatPreciseWeight', 'parseBody', 'getWhoopClientSecret', 'WEIGHT_WITH_UNIT'],
+    ownedSymbols: ['round1', 'plural', 'stripThousandsCommas', 'formatWeight', 'formatPreciseWeight', 'parseBody', 'getWhoopClientSecret', 'WEIGHT_WITH_UNIT', 'bodyFormatters'],
     forbiddenPatterns: ['\\(\\w+\\) => Math\\.round\\(\\w+ \\* 10\\) / 10;', '\\$\\{n === 1 \\? \'\' : \'s\'\\}'],
   },
   {
@@ -577,7 +577,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     domain: 'Personal Knowledge Graph & Exercise Science Knowledge Base',
     kind: 'engine',
     canonicalFiles: ['src/engine/knowledgeGraph.ts'],
-    additiveRule: 'Add science principles, joint load signals, and athlete insight nodes to knowledgeGraph.ts rather than creating a second graph.',
+    additiveRule: 'Add science principles, joint load signals, and athlete insight nodes to knowledgeGraph.ts rather than creating a second graph. App.tsx builds the one graph; screens, the coach and its services read derived facts (goals, goalExpectation, bodyComposition) from it and use knowledgeGraphFor only when none was passed. audit:duplicates allows the builders only in the files it lists.',
+    ownedSymbols: ['buildAthleteKnowledgeGraph', 'knowledgeGraphFor', 'buildBodyCompositionKnowledgeGraph'],
   },
   {
     id: 'canon-periodisation',

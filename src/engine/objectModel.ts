@@ -516,6 +516,12 @@ export interface ActionDefinition {
   /** What it changes: today's workout only, the whole program, the athlete's settings, or the log. */
   scope: 'today' | 'program' | 'profile' | 'log';
   confirmation: ActionConfirmation;
+  /**
+   * The shared functions (src/services/sessionPreparation.ts) that perform the action, called by both the
+   * coach tool and the screen, so a tap and a typed request change the workout the same way. Suite 85
+   * checks that coachTools.ts and a screen both call each one.
+   */
+  performedBy?: string[];
 }
 
 /**
@@ -524,13 +530,13 @@ export interface ActionDefinition {
  * asked for an action, never in answer to a question.
  */
 export const ACTIONS: ActionDefinition[] = [
-  { id: 'swap_exercise', object: 'Exercise', label: 'Swap exercise', scope: 'today', confirmation: 'undo' },
-  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo' },
+  { id: 'swap_exercise', object: 'Exercise', label: 'Swap exercise', scope: 'today', confirmation: 'undo', performedBy: ['swapExerciseInWorkout'] },
+  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo', performedBy: ['addExerciseToWorkout', 'removeExerciseFromWorkout'] },
   { id: 'adjust_workout_volume', object: 'Workout', label: 'Adjust sets', scope: 'today', confirmation: 'undo' },
-  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo' },
+  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo', performedBy: ['moveExerciseInWorkout'] },
   { id: 'switch_location', object: 'Workout', label: 'Change location', scope: 'today', confirmation: 'undo' },
   { id: 'override_recovery_gate', object: 'Workout', label: 'Train anyway', scope: 'today', confirmation: 'confirm' },
-  { id: 'log_workout_set', object: 'Set', label: 'Log a set', scope: 'log', confirmation: 'undo' },
+  { id: 'log_workout_set', object: 'Set', label: 'Log a set', scope: 'log', confirmation: 'undo', performedBy: ['recordSetUpdate'] },
   { id: 'update_exercise_note', object: 'ExerciseNote', label: 'Save a note', scope: 'log', confirmation: 'undo' },
   { id: 'log_rest_day', object: 'ActiveDay', label: 'Log a rest day', scope: 'log', confirmation: 'undo' },
   { id: 'log_entry', object: 'BiometricReading', label: 'Log a measurement', scope: 'log', confirmation: 'undo' },
