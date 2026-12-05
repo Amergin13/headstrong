@@ -4,6 +4,7 @@
  * measurement views. Every figure comes from the function the detail screens use, so the overview
  * and the drill-ins agree.
  */
+import { stripThousandsCommas } from '../utils/typography';
 import type { GoalExpectationProfile } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
@@ -753,7 +754,6 @@ export function buildStrengthSummary(input: {
 }
 
 const NUMBER = /\d+(?:\.\d+)?/g;
-const stripCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 
 /** The cleaned summary, or why it can't be shown (in words the model can act on in a second try). */
 export function checkGoalsSummary(answer: string | null, summary: Pick<GoalsSummary, 'facts'>): { text: string; problem?: undefined } | { text?: undefined; problem: string } {
@@ -775,8 +775,8 @@ export function checkGoalsSummary(answer: string | null, summary: Pick<GoalsSumm
   if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) return { problem: 'it used a size or hype word the facts do not support' };
   if (/\b(consistent\w*|dedicat\w*|progressing well|going well|great|excellent|impressive|solid|strong (work|effort|progress)|(good|nice) (work|job|session)|well done|keep it up|(on|staying on) (schedule|track))\b/i.test(text)) return { problem: 'it praised consistency or quality that the facts do not show; state the figures plainly' };
   if (/\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i.test(text)) return { problem: 'it said something cannot be assessed; say what to do next instead' };
-  const allowed = new Set(stripCommas(summary.facts.join(' ')).match(NUMBER) || []);
-  const strange = (stripCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
+  const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);
+  const strange = (stripThousandsCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
   if (strange) return { problem: `it used the number ${strange}, which is not in the facts` };
   const spelled = spelledNumberNotInFacts(text, summary.facts);
   if (spelled) return { problem: `it used the number "${spelled}", which is not in the facts` };

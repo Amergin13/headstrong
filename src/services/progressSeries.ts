@@ -3,6 +3,7 @@
  * workouts or measurements the athlete entered; one point shows that real starting value, and
  * charts with no points show an honest empty state instead of fabricated curves.
  */
+import { round1 } from '../utils/units';
 import { bestSessionE1rmKg, HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { buildExerciseTrendModel, buildInspectExerciseSession, ExerciseSessionBestSet } from './exerciseDetails';
 import { buildExerciseBridgeBands } from '../engine/continuityEngine';
@@ -638,7 +639,6 @@ export interface ProgressFormatters {
 }
 
 const shortDate = (date: string) => formatShortDate(date);
-const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** "now X, up Y since 13/10 (4 measurements)" for any measured series. */
 function changeSummary(label: string, points: ProgressPoint[], format: (v: number) => string, delta: (v: number) => string): string {

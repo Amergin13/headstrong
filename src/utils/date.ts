@@ -59,3 +59,13 @@ export function formatShortDate(dateStr: string, withYear: boolean | 'auto' = fa
   const showYear = withYear === 'auto' ? d.getFullYear() !== new Date().getFullYear() : withYear;
   return showYear ? `${day}, ${d.getFullYear()}` : day;
 }
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The one way a workout's day is written in its title: "Mon, Jun 7" (with the year when it isn't this year). */
+export function formatWorkoutDate(dateStr: string): string {
+  const parsed = parseLocalDate(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  const sameYear = dateStr.slice(0, 4) === localDateString().slice(0, 4);
+  return `${WEEKDAY_SHORT[parsed.getDay()]}, ${formatShortDate(dateStr, !sameYear)}`;
+}

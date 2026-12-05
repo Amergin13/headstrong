@@ -9,7 +9,7 @@
  * if every number comes from the facts and it passes the read-aloud gate, otherwise the fact-based
  * text stays. Nothing leaves the device.
  */
-import { listAnd } from '../utils/typography';
+import { listAnd, plural } from '../utils/typography';
 import { ActivityLog } from '../engine/activeDays';
 import { runReadAloudQaGate, supersetLabel } from '../engine/contentStrategy';
 import { buildAthleteKnowledgeGraph } from '../engine/knowledgeGraph';
@@ -81,7 +81,6 @@ export const WORKOUT_SUMMARY_SYSTEM_PROMPT =
   'Keep each figure tied to what its fact measures (a gain across several workouts is not a gain today). Do not use any number not in the facts. ' +
   buildSummaryVoiceGuidelines('workout_summary');
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * The workout's personal bests: for each exercise, the best of the sets that were celebrated when

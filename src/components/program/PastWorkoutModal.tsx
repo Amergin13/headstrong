@@ -1,3 +1,4 @@
+import { formatWorkoutDate } from '../../utils/date';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight, Pencil, Trash2, X } from 'lucide-react';
@@ -28,11 +29,6 @@ interface SetDraft {
   duration: string;
 }
 
-function formatSessionDate(date: string): string {
-  const [y, m, d] = date.split('-').map(Number);
-  if (!y || !m || !d) return date;
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-}
 
 /** Record of a completed workout with optional inline editing and 2-step delete. */
 export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
@@ -168,7 +164,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
         <div className="wk-sheet-body">
           <div className="flex items-center justify-between gap-3">
               <p className="wk-caption">
-                {formatSessionDate(session.date)}
+                {formatWorkoutDate(session.date)}
                 {session.durationMinutes ? `, ${session.durationMinutes} min` : ''}
               </p>
               {onSaveWorkout && !isEditing && exercises.length > 0 && (

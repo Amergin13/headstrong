@@ -1,9 +1,9 @@
+import { getWhoopClientSecret } from '../_lib/http.js';
 import { applyCors } from '../_lib/cors.js';
 import { emitServerMetric } from '../_lib/metrics.js';
 const WHOOP_CLIENT_ID = '8bcb0a0d-b6ff-42e0-82b7-c3508e18c9f8';
 // Must be configured as a Vercel environment variable. Never hardcode it.
 // Read per request so a newly set variable takes effect without a code change.
-const getWhoopClientSecret = (): string => process.env.WHOOP_CLIENT_SECRET || '';
 const WHOOP_REDIRECT_URI = 'https://treise.vercel.app/oauth/whoop/callback';
 
 // Vercel Serverless Function: Proxy Whoop OAuth Token Exchange to eliminate browser CORS barriers

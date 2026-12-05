@@ -12,10 +12,11 @@
  * The insight leads with the answer: line 2 reads the waist and the lifts itself and says what the
  * change means. It never asks the athlete to go and check something.
  */
+import { round1 } from '../utils/units';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../engine/types';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { listAnd } from '../utils/typography';
+import { listAnd, stripThousandsCommas } from '../utils/typography';
 import { daysBetweenLocalDates, formatShortDate, localDateString } from '../utils/date';
 import { calculateEmaSeries } from '../engine/ema';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
@@ -32,7 +33,6 @@ import {
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 export interface CompositionPoint {
   date: string; // YYYY-MM-DD
@@ -563,7 +563,6 @@ export function buildCompositionOverview(input: {
 }
 
 const NUMBER = /\d+(?:\.\d+)?/g;
-const stripCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 
 export function checkCompositionInsight(
   answer: string | null,
@@ -602,8 +601,8 @@ export function checkCompositionInsight(
     return { problem: 'it said data cannot be assessed instead of stating what is logged' };
   }
 
-  const allowed = new Set(stripCommas(summary.facts.join(' ')).match(NUMBER) || []);
-  const strange = (stripCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
+  const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);
+  const strange = (stripThousandsCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
   if (strange) return { problem: `it invented the number ${strange}, which is not in the facts` };
 
   const spelled = spelledNumberNotInFacts(text, summary.facts);

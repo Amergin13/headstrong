@@ -1,3 +1,4 @@
+import { parseBody } from '../_lib/http.js';
 import { applyCors, isTrustedOriginOrSameSite } from '../_lib/cors.js';
 import { emitServerMetric } from '../_lib/metrics.js';
 
@@ -122,19 +123,6 @@ interface IncomingTurn {
   content?: string;
 }
 
-function parseBody(raw: unknown): Record<string, unknown> {
-  if (!raw) return {};
-  if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
-  if (typeof raw === 'string') {
-    try {
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-  return {};
-}
 
 export default async function handler(req: any, res: any) {
   if (applyCors(req, res, 'GET,POST,OPTIONS')) return;

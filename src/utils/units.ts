@@ -5,6 +5,11 @@
 export type WeightUnit = 'kg' | 'lb';
 export type HeightUnit = 'cm' | 'ft_in';
 
+/** Rounds to one decimal place (the precision every kg, cm and % reading is shown at). */
+export function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
 export const LB_PER_KG = 2.2046226218;
 export const CM_PER_INCH = 2.54;
 export const INCHES_PER_FOOT = 12;

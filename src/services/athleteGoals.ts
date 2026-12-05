@@ -27,6 +27,7 @@
  * The knowledge graph carries these as `goals`; the Progress page draws them and the finish screen
  * compares them before and after a workout.
  */
+import { plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
 import { calculateEmaSeries } from '../engine/ema';
@@ -38,7 +39,7 @@ import { resolveActivePlan } from '../engine/trainingPlans';
 import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit } from '../utils/units';
+import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit, round1 } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
 import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
@@ -243,8 +244,6 @@ const WEEKS_SHOWN = 12;
 const MONTHS_SHOWN = 12;
 
 const clampPct = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
-const round1 = (n: number) => Math.round(n * 10) / 10;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /**
  * How many of the lifts done twice or more moved the goal's way, as a sentence without the full stop:
  * "All 5 lifts you have repeated are stronger…", "Only 9 of the 21…", "None of the 4…".

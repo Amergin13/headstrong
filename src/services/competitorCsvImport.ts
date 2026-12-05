@@ -38,7 +38,7 @@ import { VOICE_TONE_MATRIX, runReadAloudQaGate } from '../engine/contentStrategy
 import { buildSummaryVoiceGuidelines, checkSummaryVoiceGuidelines } from './coachPersonalization';
 import { promptFlashLite } from './geminiFlashLite';
 import { localDateString } from '../utils/date';
-import { LB_PER_KG } from '../utils/units';
+import { LB_PER_KG, round1 } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
 import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet } from '../engine/sets';
@@ -128,7 +128,6 @@ const FORMAT_LABELS: Record<CompetitorAppFormat, string> = {
   maxes_sheet: 'Training Log',
 };
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
 const roundHalf = (n: number) => Math.round(n * 2) / 2;
 const roundQuarter = (n: number) => Math.round(n * 4) / 4;
 

@@ -1,3 +1,4 @@
+import { round1 } from '../utils/units';
 import { createNativeScaleDevice, isNativeScaleAvailable } from './nativeScale';
 import { BiometricLog, BodyMeasurementSite } from '../engine/types';
 import { localDateString } from '../utils/date';
@@ -551,9 +552,6 @@ export interface RenphoAthleteContext {
   lastWeightKg?: number;
 }
 
-function round1(val: number): number {
-  return Math.round(val * 10) / 10;
-}
 
 function round2(val: number): number {
   return Math.round(val * 100) / 100;

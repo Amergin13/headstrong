@@ -12,6 +12,7 @@
  * 4. Concrete Absolute Load Over Abstract Percentages: use Δkg/Δlb and e1RM rounded to 0.1, never %.
  * 5. No Macro Volume Leakage: never output weekly muscle set counts (e.g., 7 of 13–19 hard sets).
  */
+import { round1 } from '../utils/units';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { buildExerciseBriefContractPrompt, runReadAloudQaGate } from '../engine/contentStrategy';
 import { isAssistedExercise, isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
@@ -72,7 +73,6 @@ export interface ExerciseNoteFacts {
 export const EXERCISE_NOTE_SYSTEM_PROMPT =
   buildExerciseBriefContractPrompt() + buildSummaryVoiceGuidelines('exercise_brief');
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function hash(text: string): string {
   let h = 5381;

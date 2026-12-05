@@ -4,7 +4,7 @@ import { BiometricLog, GoalPhase, WorkoutSession } from '../../engine/types';
 import { formatShortDate } from '../../utils/date';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
-import { formatLength } from '../../utils/units';
+import { formatLength, round1 } from '../../utils/units';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { CardDrillInButton } from '../common/Header';
 import { TrendChart } from '../common/TrendChart';
@@ -20,7 +20,6 @@ import {
 import { isOnDeviceModelReady } from '../../services/onDeviceModel';
 import { ChartTimeline, DEFAULT_CHART_TIMELINE } from '../../services/progressSeries';
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
 /** Height of each row's line: enough to read its shape beside the figure. */
 const ROW_CHART_HEIGHT = 56;
 

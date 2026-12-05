@@ -9,7 +9,7 @@
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
 import { evaluateHabitAnchor } from './sessionSchedule';
-import { formatSentenceCase, listAnd } from '../utils/typography';
+import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
@@ -55,7 +55,6 @@ import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Where the athlete is in their plan, exactly as the Program page shows it. */
 export function planPosition(profile: UserProfile, workouts: WorkoutSession[], activities: ActivityLog[] = []) {

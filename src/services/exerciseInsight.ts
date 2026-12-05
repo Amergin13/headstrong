@@ -12,6 +12,7 @@
  * Progress is tracked as the best set's estimated one-rep max per session (RIR-adjusted Epley,
  * the app's E1RM formula). Built only from completed sets.
  */
+import { round1 } from '../utils/units';
 import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
@@ -497,7 +498,6 @@ const durationOf = (ex: ExerciseSession, s: WorkoutSet) => {
 };
 const doneForExercise = (ex: ExerciseSession, s: WorkoutSet) =>
   done(s) || (s.completed && isWorking(s) && isTimedExercise(ex) && durationOf(ex, s) > 0);
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 
 function bestWorkingSet(ex: ExerciseSession): { weightKg: number; reps: number; rir?: number } | null {
