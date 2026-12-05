@@ -1,5 +1,4 @@
 import { BiometricLog, ReadinessState, WearableSyncProgress } from '../engine/types';
-import { generateCodeChallenge, generateRandomString } from './pkce';
 import { localDateString } from '../utils/date';
 import { getLatestWearableTokens, publishRefreshedTokens, serializeWhoopCall } from './wearableTokens';
 
@@ -169,46 +168,6 @@ export async function exchangeWhoopCodeForToken(
 }
 
 /**
- * Refreshes an expired Whoop access token using a refresh token (via the serverless proxy).
- */
-export async function refreshWhoopToken(
-  refreshToken: string,
-  clientId?: string,
-  _clientSecret?: string
-): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
-  const effectiveClientId =
-    clientId ||
-    (typeof localStorage !== 'undefined' && localStorage.getItem('whoop_client_id')) ||
-    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('whoop_client_id')) ||
-    WHOOP_CONFIG.CLIENT_ID;
-
-  const bodyParams = new URLSearchParams({
-    client_id: effectiveClientId,
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-  });
-
-  const proxyResponse = await fetch('/api/whoop/token', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-    },
-    body: bodyParams.toString(),
-  });
-
-  if (!proxyResponse.ok) {
-    throw new Error(`Whoop token refresh failed: HTTP ${proxyResponse.status}`);
-  }
-
-  const data = await proxyResponse.json();
-  return {
-    accessToken: data.access_token,
-    refreshToken: data.refresh_token,
-    expiresIn: data.expires_in,
-  };
-}
-
-/**
  * Fetches daily telemetry from Whoop Developer API (v1 / v2):
  * - Prioritizes /api/whoop/biometrics serverless aggregator (zero CORS, server-to-server)
  * - Falls back to direct browser fetch if serverless proxy is unreachable
@@ -246,6 +205,7 @@ export async function fetchWhoopDailyBiometrics(
         body: JSON.stringify({
           accessToken: currentAccessToken,
           refreshToken: effectiveRefreshToken,
+          localDate: date,
           workoutWindowStart: workoutWindow?.start,
           workoutWindowEnd: workoutWindow?.end,
         }),

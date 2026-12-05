@@ -1,5 +1,5 @@
 import { ExerciseDefinition, MuscleGroup, ReadinessState, WorkoutSession, WorkoutSet } from './types';
-import { daysBetweenLocalDates, localDateString } from '../utils/date';
+import { daysBetweenLocalDates, localDateString, DAY_MS } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet } from './sets';
 import { LOW_RECOVERY_LOAD_FRACTION, lowRecoveryWeightKg } from './progressionRules';
 import { isAssistedExercise } from './e1rm';
@@ -294,8 +294,6 @@ export const LOW_RECOVERY_OPTION_SENTENCE = `you can lift about ${LOW_RECOVERY_L
 export const LOW_RECOVERY_ADVICE_SHORT = `Weights and reps stay at last time's, with your usual sets. If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
 /** What the coach chip sends; routes to `adjust_workout_volume` with `deload_load`. */
 export const LOW_RECOVERY_COACH_PROMPT = `Lighter weight today: take about ${LOW_RECOVERY_LOAD_PERCENT}% off today's weights`;
-/** One-line advice for coach answers and summaries. */
-export const LOW_RECOVERY_ADVICE = `Recovery is low today, so nothing goes up: ${LOW_RECOVERY_DEFAULT_SENTENCE} If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
 
 /**
  * Applies the 1-tap opt-in low-recovery change to an active workout without blocking or hiding it:
@@ -420,7 +418,7 @@ export function computeTrainingStreak(
 ): number {
   const days = [...new Set([...workouts.filter((w) => w.completed).map((w) => w.date), ...activeDates])].sort().reverse();
   if (!days.length) return 0;
-  const dayMs = 24 * 60 * 60 * 1000;
+  const dayMs = DAY_MS;
   const toTime = (d: string) => {
     const [y, m, dd] = d.split('-').map(Number);
     return new Date(y, m - 1, dd).getTime();

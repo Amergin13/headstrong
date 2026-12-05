@@ -25,7 +25,7 @@ import { UnitsProvider } from '../utils/unitsContext';
 
 const fixtures = buildShowcaseFixtures('kg');
 const nothing = () => undefined;
-const formatWeight = (kg: number) => fixtures.fmt.weightPrecise?.(kg) ?? fixtures.fmt.weight(kg);
+const formatEmbedWeight = (kg: number) => fixtures.fmt.weightPrecise?.(kg) ?? fixtures.fmt.weight(kg);
 
 /** Today's exercise with nothing ticked yet, one step up from last time so finishing it moves the trend. */
 function freshExercise(): ExerciseSession {
@@ -92,7 +92,7 @@ const Workout: React.FC = () => {
           'Normal' as ReadinessState,
           fixtures.bodyweightKg,
           12,
-          formatWeight,
+          formatEmbedWeight,
           fixtures.biometrics,
           muscleLabel,
           fixtures.profile.goalPhase
@@ -116,7 +116,7 @@ const Strength: React.FC = () => {
     levels: report.levels,
     personalBests: fixtures.personalBests,
     balanceNote: report.imbalances[0]?.message,
-    formatWeight,
+    formatWeight: formatEmbedWeight,
     expectation: fixtures.knowledgeGraph.goalExpectation,
   }).fallback;
   const ref = useRef<HTMLDivElement>(null);

@@ -1,3 +1,4 @@
+import { seedBodyweightKg } from '../engine/ema';
 import {
   AuthUser,
   BiometricLog,
@@ -10,7 +11,6 @@ import {
 import {
   NEW_USER_PROFILE,
   SAMPLE_DEMO_PROFILE,
-  INITIAL_USER_PROFILE,
   SEED_EXERCISES,
   createTodaysActiveWorkout,
   generateSeedBiometrics,
@@ -26,7 +26,7 @@ import {
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { getLatestBodyweightEma } from '../engine/ema';
 import { HARD_SET_MAX_RIR } from '../engine/e1rm';
-import { localDateString } from '../utils/date';
+import { localDateString, DAY_MS, localDateOffset } from '../utils/date';
 import { ProgramWorkoutTemplate, buildPlanOverview, generatePlanWorkout, getSessionPlanId, isActiveSlot, withPlanWorkoutName } from '../engine/muscleBuildingProgram';
 import { getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import { blockPhaseForWeek } from '../engine/periodization';
@@ -38,9 +38,6 @@ import { rebuildIsolatedProgressionStates } from '../engine/continuityEngine';
 import { snapLoadKg, WeightUnit } from '../utils/units';
 import {
   clearDriveSessionCredentials,
-  decryptBackupPayload,
-  encryptBackupPayload,
-  isEncryptedBackupEnvelope,
 } from './encryptedBackup';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 
@@ -503,7 +500,7 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
 
   // 4. Rebuild isolated ExerciseProgressionStates cleanly in unified logged-weight Epley convention
   const bwEma = getLatestBodyweightEma(biometrics);
-  const rebuiltStates = rebuildIsolatedProgressionStates(repairedWorkouts, bwEma > 0 ? bwEma : 80);
+  const rebuiltStates = rebuildIsolatedProgressionStates(repairedWorkouts, seedBodyweightKg(bwEma));
   const statesChanged =
     JSON.stringify(nextProfile.exerciseProgressionStates ?? {}) !== JSON.stringify(rebuiltStates);
   if (statesChanged) {
@@ -1400,7 +1397,7 @@ export function sessionPlanWeekSets(
   if (!template) return undefined;
   const inWeek = new Set(plan.templates.filter((t) => t.week === template.week).map((t) => t.workoutNumber));
   const at = new Date(session.completedAt || session.date).getTime();
-  const span = PLAN_WEEK_SPAN_DAYS * 24 * 60 * 60 * 1000;
+  const span = PLAN_WEEK_SPAN_DAYS * DAY_MS;
   const sessions = [
     session,
     ...workouts.filter(
@@ -1489,7 +1486,7 @@ function planWeekSessions(
       ? new Date(cycleStart).getTime()
       : thisWeek.length > 0
       ? Math.min(...thisWeek) - 1
-      : now - 7 * 24 * 60 * 60 * 1000;
+      : now - 7 * DAY_MS;
   const finished = workouts.filter((w) => w.completed && at(w) > start);
   const live = activeWorkout && !activeWorkout.completed && !finished.some((w) => w.id === activeWorkout.id) ? [activeWorkout] : [];
   return { sessions: [...finished, ...live], anchored: earlierWeeks.length > 0 || Boolean(cycleStart) || thisWeek.length > 0 };
@@ -1573,9 +1570,7 @@ export function calculateWeeklyMuscleVolumeBreakdown(
   activeWorkout?: WorkoutSession,
   now: Date = new Date()
 ): Record<string, MuscleVolumeBreakdownEntry> {
-  const weekStart = new Date(now.getTime());
-  weekStart.setDate(weekStart.getDate() - 7);
-  const fromDate = localDateString(weekStart);
+  const fromDate = localDateOffset(-7, now);
   const sessionsToScan = activeWorkout
     ? [activeWorkout, ...workouts.filter((w) => w.id !== activeWorkout.id)]
     : workouts;
@@ -1613,12 +1608,11 @@ export function calculateWeeklyMuscleVolume(
   /** The moment "this week" is counted back from; defaults to now (tests pass a fixed time). */
   now: Date = new Date()
 ): Record<string, number> {
-  const weekStart = new Date(now.getTime());
-  weekStart.setDate(weekStart.getDate() - 7);
+  const sevenDaysAgo = localDateOffset(-7, now);
   const sessionsToScan = activeWorkout
     ? [activeWorkout, ...workouts.filter((w) => w.id !== activeWorkout.id)]
     : workouts;
-  return muscleSetsBetween(sessionsToScan, exerciseCatalog, localDateString(weekStart));
+  return muscleSetsBetween(sessionsToScan, exerciseCatalog, sevenDaysAgo);
 }
 
 export interface TreiseDataBackup {
@@ -1633,8 +1627,6 @@ export interface TreiseDataBackup {
   /** Added with active days; older backups don't have it. */
   activities?: ActivityLog[];
 }
-
-export type HeadStrongDataBackup = TreiseDataBackup;
 
 export function loadActivities(): ActivityLog[] {
   try {
@@ -1744,36 +1736,6 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
     exercises,
     activities,
   };
-}
-
-/**
- * Exports all user data encrypted client-side with AES-256-GCM (PBKDF2-SHA256)
- * for portable encrypted file backup or Google Drive appDataFolder upload.
- */
-export async function exportEncryptedUserDataJSON(passphrase: string): Promise<string> {
-  const rawJson = exportAllUserDataJSON();
-  const envelope = await encryptBackupPayload(rawJson, passphrase, {
-    schemaVersion: STORAGE_SCHEMA_VERSION,
-  });
-  return JSON.stringify(envelope, null, 2);
-}
-
-/**
- * Restores either a plain JSON Treise backup or an AES-256-GCM encrypted backup file.
- */
-export async function importEncryptedOrPlainUserDataJSON(
-  rawText: string,
-  passphrase?: string
-): Promise<TreiseDataBackup> {
-  const parsed = JSON.parse(rawText);
-  if (isEncryptedBackupEnvelope(parsed)) {
-    if (!passphrase) {
-      throw new Error('This backup is encrypted. Enter your backup passphrase to restore it.');
-    }
-    const decryptedJson = await decryptBackupPayload(parsed, passphrase);
-    return importUserDataJSON(decryptedJson);
-  }
-  return importUserDataJSON(rawText);
 }
 
 /**

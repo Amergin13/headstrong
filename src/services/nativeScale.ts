@@ -113,7 +113,8 @@ export function stopNativeScale(): void {
   sendAppMessage({ type: 'ble-stop' });
 }
 
-function toHex(payload: Uint8Array | BufferSource): string {
+/** Bytes as hex for scale protocol logs (`separator` ' ' for readable debug output). */
+export function toHex(payload: Uint8Array | ArrayBufferView | ArrayBuffer, separator = ''): string {
   const bytes =
     payload instanceof Uint8Array
       ? payload
@@ -122,7 +123,7 @@ function toHex(payload: Uint8Array | BufferSource): string {
       : new Uint8Array(payload as ArrayBuffer);
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+    .join(separator);
 }
 
 function hexToDataView(hex: string): DataView {

@@ -6,7 +6,6 @@
  */
 import { getPlanById } from '../trainingPlans';
 import { buildStarterPlan } from '../starterPlan';
-import { generatePlanWorkout } from '../muscleBuildingProgram';
 import { getExerciseBiomechanicalMeta } from '../knowledgeGraph';
 import { isTimedExercise } from '../e1rm';
 import { isWorkingSet } from '../sets';

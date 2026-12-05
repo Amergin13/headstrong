@@ -2,10 +2,11 @@
  * How many of the athlete's repeated lifts have a higher estimated max now than when first logged.
  * One function for the Program message, the goals and the Progress page, so they agree.
  */
+import { weekStart, localDateString } from '../utils/date';
 import { bestSessionE1rmKg } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
-import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, WorkoutSession } from '../engine/types';
 
 
 export interface StrengthTrend {
@@ -19,11 +20,11 @@ export interface StrengthTrend {
 
 /** Sessions are read oldest first, whatever order they are passed in. */
 export function strengthTrend(sessions: WorkoutSession[], bodyweightKg: number, biometrics?: BiometricLog[]): StrengthTrend {
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   const byExercise = new Map<string, number[]>();
   const ordered = sessions.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
   for (const w of ordered) {
-    const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       const usesBw =
         ex.equipment === 'bodyweight' || ex.equipment === 'weighted_bodyweight' || Boolean(ex.isWeightedCalisthenic);
@@ -50,18 +51,13 @@ const MAX_INDEX_REPS = 15;
  * Weeks start on Monday; `date` is that Monday.
  */
 export function strengthIndexSeries(sessions: WorkoutSession[], bodyweightKg: number, biometrics?: BiometricLog[]): { date: string; value: number }[] {
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const mondayOf = (ms: number) => {
-    const d = new Date(ms);
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
+  const mondayOf = (ms: number) => weekStart(localDateString(new Date(ms)));
   // Best estimated max per lift per week.
   const weeks = new Map<string, Map<string, number>>();
   for (const w of sessions) {
     if (!w.completed) continue;
-    const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
+    const sessionBw = bwOn(w.date);
     const week = mondayOf(getWorkoutCompletedAt(w));
     for (const ex of w.exercises) {
       const usesBw =

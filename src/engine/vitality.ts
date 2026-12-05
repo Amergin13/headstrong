@@ -1,4 +1,4 @@
-import { BiometricLog, PillarScore, StrengthPillar, RadarPillar } from './types';
+import { BiometricLog, PillarScore, StrengthPillar } from './types';
 import { evaluateStrengthStandard } from './strengthStandards';
 
 /**

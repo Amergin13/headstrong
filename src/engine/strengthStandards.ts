@@ -1,3 +1,4 @@
+import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from './ema';
 import {
   Gender,
   StrengthPillar,
@@ -10,16 +11,7 @@ import { calculateRepsNeededForTargetE1RM } from './e1rm';
 import { KilgoreLift, kilgoreThresholdsKg } from './kilgoreStandards';
 import { formatWeight, WeightUnit } from '../utils/units';
 
-export const TIERS: StrengthTier[] = ['Untrained', 'Novice', 'Intermediate', 'Advanced', 'Elite'];
 export const SUB_DIVISIONS: SubDivision[] = ['I', 'II', 'III', 'IV'];
-
-export interface TierThresholds {
-  Untrained: number;
-  Novice: number;
-  Intermediate: number;
-  Advanced: number;
-  Elite: number;
-}
 
 /**
  * Where each movement's levels come from (see kilgoreStandards.ts for the tables):
@@ -123,10 +115,10 @@ export function allometricAgeAdjustmentFactor(age?: number): number {
 export function getThresholds(
   pillar: StrengthPillar,
   gender: Gender = 'male',
-  bodyweightKg: number = 80,
+  bodyweightKg: number = SEED_BODYWEIGHT_KG,
   age?: number
 ): [number, number, number, number, number] | null {
-  const bw = bodyweightKg > 0 ? bodyweightKg : 80;
+  const bw = seedBodyweightKg(bodyweightKg);
   const sex = gender === 'female' ? 'female' : 'male';
   const lift = KILGORE_LIFT[pillar];
   if (lift) return kilgoreThresholdsKg(lift, sex, bw, age).map((kg) => kg / bw) as [number, number, number, number, number];

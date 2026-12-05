@@ -18,7 +18,6 @@ import { ProgressChartCard } from './ProgressChartCard';
 import { TimelineToggle } from './TimelineToggle';
 import { Check, Minus, Sparkles } from 'lucide-react';
 
-const dayMonth = (date: string) => formatShortDate(date, 'auto');
 
 const Big: React.FC<{ value: string; unit: string }> = ({ value, unit }) => (
   <p className="wk-display mt-3">
@@ -117,7 +116,7 @@ const FrequencyDetail: React.FC<{ goal: AthleteGoal; measure: FrequencyMeasure }
           ))}
         </div>
         <div className="flex justify-between wk-caption mt-2" aria-hidden="true">
-          <span>Week of {dayMonth(measure.weeks[0].start)}</span>
+          <span>Week of {formatShortDate(measure.weeks[0].start, 'auto')}</span>
           <span>This week</span>
         </div>
         <p className="wk-body mt-4 max-w-prose">
@@ -280,7 +279,7 @@ const TargetDetail: React.FC<{ goal: AthleteGoal }> = ({ goal }) => {
               : 'No steps recorded today yet. Connect Health Connect or sync your watch to track your daily steps.'}
           </p>
           <p className="wk-caption mt-3">
-            Set on {dayMonth(m.createdOn)}
+            Set on {formatShortDate(m.createdOn, 'auto')}
           </p>
         </section>
         <Method goal={goal} />
@@ -306,13 +305,13 @@ const TargetDetail: React.FC<{ goal: AthleteGoal }> = ({ goal }) => {
         )}
         <p className="wk-body mt-4 max-w-prose">
           {goal.achieved
-            ? `You've reached it: ${byWeight ? best : `${best} reps`}${m.bestOn ? ` on ${dayMonth(m.bestOn)}` : ''}. Set a new target below to keep building.`
+            ? `You've reached it: ${byWeight ? best : `${best} reps`}${m.bestOn ? ` on ${formatShortDate(m.bestOn, 'auto')}` : ''}. Set a new target below to keep building.`
             : m.best > 0
-            ? `Your best is ${byWeight ? best : `${best} reps`}${m.bestOn ? `, on ${dayMonth(m.bestOn)}` : ''}: ${left} to go.`
+            ? `Your best is ${byWeight ? best : `${best} reps`}${m.bestOn ? `, on ${formatShortDate(m.bestOn, 'auto')}` : ''}: ${left} to go.`
             : "You haven't logged this exercise yet. It starts counting with your first set."}
         </p>
         <p className="wk-caption mt-3">
-          Set on {dayMonth(m.createdOn)}
+          Set on {formatShortDate(m.createdOn, 'auto')}
         </p>
       </section>
       <Method goal={goal} />

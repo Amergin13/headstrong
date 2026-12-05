@@ -21,7 +21,7 @@ import {
   ownGoalName,
   sessionsPerWeekTarget,
 } from './athleteGoals';
-import { findExerciseNamed } from './coachAnswers';
+import { EVERYDAY_LIFT_NAMES, findExerciseNamed } from './coachAnswers';
 import { MOVEMENT_NAME } from './movementStandards';
 import { isDoneWorkingSet } from '../engine/sets';
 
@@ -35,16 +35,6 @@ export interface GoalChange {
 }
 
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
-
-/** The lifts people name in a word, and the exercise each one is counted on. */
-const LIFT_ALIASES: { re: RegExp; exerciseId: string; pillar?: StrengthPillar }[] = [
-  { re: /\b(?<!incline |flat dumbbell |flat db )bench( press)?\b/, exerciseId: 'ex-bench-press', pillar: 'Horizontal Push' },
-  { re: /\b(?<!split |goblet |single-leg |paused |bodyweight )(back )?squats?\b/, exerciseId: 'ex-barbell-squat', pillar: 'Squat' },
-  { re: /\b(?<!romanian |single-leg )deadlifts?\b/, exerciseId: 'ex-deadlift', pillar: 'Hinge' },
-  { re: /\b(overhead press|ohp|(?<!dumbbell |db |seated |seated db )shoulder press|military press)\b/, exerciseId: 'ex-ohp', pillar: 'Vertical Push' },
-  { re: /\b(chin[\s-]?ups?|pull[\s-]?ups?|chins)\b/, exerciseId: 'ex-chinup', pillar: 'Vertical Pull' },
-  { re: /\b(push[\s-]?ups?|press[\s-]?ups?)\b/, exerciseId: 'ex-pushup' },
-];
 
 const isQuestion = (msg: string) =>
   !/^(?:can|could|would|will)\s+you\b/i.test(msg) &&
@@ -68,8 +58,8 @@ function exerciseFor(msg: string, activeWorkout: WorkoutSession, catalog: Exerci
   const inFull = [...activeWorkout.exercises.map((e) => catalog.find((d) => d.id === e.exerciseId)), ...catalog]
     .filter((d): d is ExerciseDefinition => Boolean(d))
     .find((d) => msg.includes(d.name.toLowerCase()));
-  if (inFull) return { def: inFull, pillar: LIFT_ALIASES.find((a) => a.exerciseId === inFull.id)?.pillar };
-  const alias = LIFT_ALIASES.find((a) => a.re.test(msg));
+  if (inFull) return { def: inFull, pillar: EVERYDAY_LIFT_NAMES.find((a) => a.exerciseId === inFull.id)?.pillar };
+  const alias = EVERYDAY_LIFT_NAMES.find((a) => a.re.test(msg));
   const aliasDef = alias ? catalog.find((d) => d.id === alias.exerciseId) : undefined;
   if (aliasDef) return { def: aliasDef, pillar: alias!.pillar };
   const named = findExerciseNamed(msg, activeWorkout, catalog);

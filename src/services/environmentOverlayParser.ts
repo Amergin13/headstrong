@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import {
   EnvironmentOverlay,
   EnvironmentProfileType,
@@ -43,11 +44,11 @@ export function parseEnvironmentConstraintText(
   if (daysMatch) {
     const days = Math.max(1, Math.min(30, parseInt(daysMatch[1], 10)));
     scope = 'CUSTOM_UNTIL_DATE';
-    expiresAtEpochMs = nowMs + days * 24 * 60 * 60 * 1000;
+    expiresAtEpochMs = nowMs + days * DAY_MS;
   } else if (weeksMatch) {
     const weeks = Math.max(1, Math.min(6, parseInt(weeksMatch[1], 10)));
     scope = weeks === 1 ? 'WEEK_OVERRIDE' : 'CUSTOM_UNTIL_DATE';
-    expiresAtEpochMs = nowMs + weeks * 7 * 24 * 60 * 60 * 1000;
+    expiresAtEpochMs = nowMs + weeks * 7 * DAY_MS;
   } else if (untilWeekdayMatch) {
     const targetDay = WEEKDAY_NAMES.indexOf(untilWeekdayMatch[1]);
     const d = new Date(nowMs);
@@ -172,87 +173,3 @@ export function parseEnvironmentConstraintText(
   };
 }
 
-/**
- * Local-only constraint parser. Attempts strictly on-device Chrome `LanguageModel` (Gemini Nano)
- * structured JSON parsing when available locally (never calling any remote API), then validates
- * and normalizes with the deterministic parser so invalid model output can never break scheduling.
- */
-export async function parseEnvironmentConstraintLocally(
-  rawText: string,
-  options?: ParsedOverlayOptions
-): Promise<EnvironmentOverlay> {
-  const deterministic = parseEnvironmentConstraintText(rawText, options);
-  const nowMs = options?.nowMs ?? Date.now();
-
-  // Strictly local-only check: only use browser's built-in LanguageModel if available on-device.
-  if (typeof window === 'undefined') return deterministic;
-  const w = window as unknown as { LanguageModel?: { availability?: () => Promise<string>; create?: (opts: unknown) => Promise<{ prompt: (q: string) => Promise<string>; destroy?: () => void }> } };
-  const api = w.LanguageModel;
-  if (!api || typeof api.availability !== 'function' || typeof api.create !== 'function') {
-    return deterministic;
-  }
-
-  try {
-    const status = await api.availability();
-    if (status !== 'available') return deterministic;
-
-    const session = await api.create({
-      systemPrompt:
-        'Extract gym constraints as JSON only with keys: available_equipment (array of BARBELL, DUMBBELLS, BENCH, CABLE, MACHINE, PULLUP_BAR, TRX, BANDS, NONE), max_dumbbell_kg (number or null), max_session_minutes (number or null), duration_days (number or null). Never compute weights or 1RMs.',
-    });
-    try {
-      const raw = await session.prompt(rawText);
-      const match = raw.match(/\{[\s\S]*\}/);
-      if (!match) return deterministic;
-      const parsed = JSON.parse(match[0]) as {
-        available_equipment?: unknown;
-        max_dumbbell_kg?: unknown;
-        max_session_minutes?: unknown;
-        duration_days?: unknown;
-      };
-
-      const allowed = new Set<EquipmentAvailabilityToken>([
-        'BARBELL',
-        'DUMBBELLS',
-        'BENCH',
-        'CABLE',
-        'MACHINE',
-        'PULLUP_BAR',
-        'TRX',
-        'BANDS',
-        'NONE',
-      ]);
-      const parsedEquip = Array.isArray(parsed.available_equipment)
-        ? (parsed.available_equipment
-            .map((x) => String(x).toUpperCase())
-            .filter((x): x is EquipmentAvailabilityToken => allowed.has(x as EquipmentAvailabilityToken)))
-        : [];
-
-      const maxDb =
-        typeof parsed.max_dumbbell_kg === 'number' && Number.isFinite(parsed.max_dumbbell_kg) && parsed.max_dumbbell_kg > 0
-          ? Math.round(parsed.max_dumbbell_kg * 2) / 2
-          : deterministic.maxDumbbellKg;
-      const maxMin =
-        typeof parsed.max_session_minutes === 'number' && Number.isFinite(parsed.max_session_minutes) && parsed.max_session_minutes >= 10
-          ? Math.round(parsed.max_session_minutes)
-          : deterministic.maxSessionMinutes;
-      const days =
-        typeof parsed.duration_days === 'number' && Number.isFinite(parsed.duration_days) && parsed.duration_days >= 1
-          ? Math.min(30, Math.round(parsed.duration_days))
-          : null;
-
-      return {
-        ...deterministic,
-        availableEquipment: parsedEquip.length > 0 ? Array.from(new Set([...parsedEquip, 'NONE'])) : deterministic.availableEquipment,
-        maxDumbbellKg: maxDb,
-        maxSessionMinutes: maxMin,
-        scope: days ? 'CUSTOM_UNTIL_DATE' : deterministic.scope,
-        expiresAtEpochMs: days ? nowMs + days * 24 * 60 * 60 * 1000 : deterministic.expiresAtEpochMs,
-      };
-    } finally {
-      session.destroy?.();
-    }
-  } catch {
-    return deterministic;
-  }
-}

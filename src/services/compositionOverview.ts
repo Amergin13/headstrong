@@ -12,10 +12,11 @@
  * The insight leads with the answer: line 2 reads the waist and the lifts itself and says what the
  * change means. It never asks the athlete to go and check something.
  */
+import { round1 } from '../utils/units';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { BiometricLog, GoalPhase, WorkoutSession } from '../engine/types';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
-import { listAnd } from '../utils/typography';
+import { listAnd, stripThousandsCommas } from '../utils/typography';
 import { daysBetweenLocalDates, formatShortDate, localDateString } from '../utils/date';
 import { calculateEmaSeries } from '../engine/ema';
 import { BIA_MIN_CHANGE, BIA_MIN_SPAN_DAYS } from '../engine/knowledgeGraph';
@@ -28,11 +29,11 @@ import { strengthIndexSeries } from './strengthTrend';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
 
-const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 export interface CompositionPoint {
   date: string; // YYYY-MM-DD
@@ -563,7 +564,6 @@ export function buildCompositionOverview(input: {
 }
 
 const NUMBER = /\d+(?:\.\d+)?/g;
-const stripCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 
 export function checkCompositionInsight(
   answer: string | null,
@@ -578,9 +578,8 @@ export function checkCompositionInsight(
   if (text.length < 36) return { problem: 'it was too short' };
   if (text.length > 260) return { problem: 'it exceeded 260 characters; keep it to two brief lines' };
   if ((text.match(/[.!?](\s|$)/g) || []).length > 3) return { problem: 'it used more than two sentences' };
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) {
-    return { problem: 'it referred to itself or the facts' };
-  }
+  const selfProblem = summaryClaimProblem(text, ['self_reference']);
+  if (selfProblem) return { problem: selfProblem };
   const qa = runReadAloudQaGate(text);
   if (!qa.passed) {
     return { problem: `it failed the coaching voice gate (${(qa.violations[0] || 'hype, clichés, or judgmental wording').toLowerCase()})` };
@@ -589,21 +588,14 @@ export function checkCompositionInsight(
   if (voiceProblem) {
     return { problem: voiceProblem };
   }
+  const claimProblem = summaryClaimProblem(text, ['felt', 'hype', 'cannot_assess']);
+  if (claimProblem) return { problem: claimProblem };
   if (/\b(check|compare|monitor|keep an eye|watch|read)\b/i.test(text)) {
     return { problem: 'it asked the athlete to check something instead of giving the answer' };
   }
-  if (/\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i.test(text)) {
-    return { problem: 'it claimed how the athlete felt' };
-  }
-  if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) {
-    return { problem: 'it used exaggerated words' };
-  }
-  if (/\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i.test(text)) {
-    return { problem: 'it said data cannot be assessed instead of stating what is logged' };
-  }
 
-  const allowed = new Set(stripCommas(summary.facts.join(' ')).match(NUMBER) || []);
-  const strange = (stripCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
+  const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);
+  const strange = (stripThousandsCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
   if (strange) return { problem: `it invented the number ${strange}, which is not in the facts` };
 
   const spelled = spelledNumberNotInFacts(text, summary.facts);

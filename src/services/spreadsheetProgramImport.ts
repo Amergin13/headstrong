@@ -1248,7 +1248,7 @@ export function parseProgramSpreadsheet(
       ...phaseBlocks.flatMap((b) => b.exercises.flatMap((e) => e.weeks.map((w) => w.week)))
     );
     const workoutsPerWeek = Math.max(1, phaseBlocks.length);
-    const weekStart = globalWeekOffset + 1;
+    const firstWeek = globalWeekOffset + 1;
     const weekEnd = globalWeekOffset + weeksInPhase;
 
     const splitSummary = phaseBlocks
@@ -1261,7 +1261,7 @@ export function parseProgramSpreadsheet(
       name: `Phase ${phaseNum}: ${splitSummary || 'Training Block'}`,
       shortName: `Phase ${phaseNum}`,
       planSummary: `${weeksInPhase} week${weeksInPhase === 1 ? '' : 's'}, ${workoutsPerWeek} workouts a week (${splitSummary}).`,
-      weeks: [weekStart, weekEnd],
+      weeks: [firstWeek, weekEnd],
       description: `Imported ${workoutsPerWeek}-day rotation across ${weeksInPhase} weeks.`,
       intensityFocus: 'Structured progression across programmed sets, reps, and tempo.',
     });

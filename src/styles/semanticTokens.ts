@@ -136,9 +136,3 @@ export const COLOUR_ROLES = [
   },
 ] as const;
 
-/** Resolves a CSS custom property (e.g. '--color-status-positive') for imperative Canvas 2D APIs. */
-export function resolveCssToken(tokenName: string, fallback = 'currentColor'): string {
-  if (typeof document === 'undefined') return fallback;
-  const val = getComputedStyle(document.documentElement).getPropertyValue(tokenName).trim();
-  return val || fallback;
-}

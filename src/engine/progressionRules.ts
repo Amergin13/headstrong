@@ -4,8 +4,7 @@ import { getInventoryStepKg, snapWeightToInventory } from './equipmentInventory'
 import { isMesocycleLoadHoldTransition } from './hypertrophyVolume';
 import {
   DEFAULT_EPLEY_DENOMINATOR,
-  HIGH_REP_RIR_DAMPEN_THRESHOLD,
-  MAX_E1RM_REPS_FROM_FAILURE,
+  epleyRepCredit,
 } from './e1rm';
 import { isWorkingSet, setWeightKg } from './sets';
 
@@ -309,12 +308,6 @@ export function computeEquipmentAwareRepCeiling(params: {
   };
 }
 
-function epleyRepsFromFailure(reps: number, rir: number): number {
-  const safeReps = Math.max(0, reps);
-  const safeRir = Math.max(0, rir);
-  const effectiveRir = safeReps > HIGH_REP_RIR_DAMPEN_THRESHOLD ? safeRir * 0.5 : safeRir;
-  return Math.min(MAX_E1RM_REPS_FROM_FAILURE, safeReps + effectiveRir);
-}
 
 /** Epley-based equivalent working weight for a new rep/RIR target from a completed set. */
 export function equivalentWeightForReps(
@@ -326,8 +319,8 @@ export function equivalentWeightForReps(
   epleyDenominator: number = DEFAULT_EPLEY_DENOMINATOR
 ): number {
   const denom = Math.max(20, Math.min(45, epleyDenominator));
-  const e1rm = prevWeight * (1 + epleyRepsFromFailure(prevReps, prevRir) / denom);
-  return e1rm / (1 + epleyRepsFromFailure(Math.max(1, newReps), newRir) / denom);
+  const e1rm = prevWeight * (1 + epleyRepCredit(prevReps, prevRir) / denom);
+  return e1rm / (1 + epleyRepCredit(Math.max(1, newReps), newRir) / denom);
 }
 
 /** Snaps a load to real equipment increments (or custom gym/home inventory) while enforcing the max session jump cap. */
@@ -505,7 +498,7 @@ export function evaluateRepRangeDoubleProgression(
     const r = repsOf(s);
     if (isPureBodyweight) return r;
     const w = weightOf(s) > 0 ? weightOf(s) : prevWeight;
-    return w * (1 + epleyRepsFromFailure(r, effectiveRirAt(idx)) / Math.max(20, Math.min(45, epleyDenominator)));
+    return w * (1 + epleyRepCredit(r, effectiveRirAt(idx)) / Math.max(20, Math.min(45, epleyDenominator)));
   };
   let bestSetIdx = 0;
   let bestScore = setStrengthScore(0);

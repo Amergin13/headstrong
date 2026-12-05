@@ -7,7 +7,6 @@ import {
   BiometricLog,
   ExerciseDefinition,
   ExerciseSession,
-  ExperienceLevel,
   GoalPhase,
   ProgressionPrescription,
   ReadinessState,
@@ -18,12 +17,11 @@ import { buildExerciseInsight, ExerciseInsight } from '../../services/exerciseIn
 import {
   buildExerciseDetailModel,
   ExerciseLoggedSessionEntry,
-  ExerciseWeeklyMuscleVolume,
 } from '../../services/exerciseDetails';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
-import { formatShortDate, localDateString, parseLocalDate } from '../../utils/date';
+import { formatWorkoutDate } from '../../utils/date';
 import { StatRow } from '../analytics/ProgressOverviewCards';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { buildExerciseProgressChart } from '../../services/progressSeries';
@@ -72,19 +70,12 @@ export interface ExerciseDetailModalProps {
   onClose: () => void;
 }
 
-function formatSessionDate(dateStr: string): string {
-  const parsed = parseLocalDate(dateStr);
-  if (Number.isNaN(parsed.getTime())) return dateStr;
-  const sameYear = dateStr.slice(0, 4) === localDateString().slice(0, 4);
-  return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][parsed.getDay()]}, ${formatShortDate(dateStr, !sameYear)}`;
-}
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exercise,
   exerciseDef,
   exerciseCatalog,
   workouts = [],
-  activeWorkout,
   biometrics,
   insight,
   bodyweightKg = 0,
@@ -776,12 +767,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   {detail.loggedSessions.slice(0, 8).map((entry) => (
                     <section
                       key={entry.workoutId}
-                      aria-label={`${formatSessionDate(entry.date)} session`}
+                      aria-label={`${formatWorkoutDate(entry.date)} session`}
                       className="border-t py-4 flex flex-col gap-2"
                       style={{ borderColor: 'var(--color-border-subtle)' }}
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="wk-subhead">{formatSessionDate(entry.date)}</h3>
+                        <h3 className="wk-subhead">{formatWorkoutDate(entry.date)}</h3>
                         {entry.bestE1rmKg > 0 && (
                           <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
                             {isTimed

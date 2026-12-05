@@ -1,12 +1,9 @@
+import { formatShortDate } from '../../utils/date';
 import React from 'react';
 import { TrendChart } from '../common/TrendChart';
 import { MuscleProgress, filterMuscleProgressByTimeline } from '../../services/muscleProgress';
 import { ChartTimeline } from '../../services/progressSeries';
 
-const dayMonth = (date: string) => {
-  const [, m, d] = date.split('-');
-  return `${d}/${m}`;
-};
 
 /** Weekly hard sets as bars (stacked by tool when mixed across Barbell, Dumbbell, Bodyweight & Machine, in the slate ramp: tools carry no verdict), with the personal target shaded behind them. Mint marks only a week that met its target. */
 const TOOL_SEGMENTS: { key: 'barbell' | 'dumbbell' | 'bodyweight' | 'machineCable'; label: string; color: string }[] = [
@@ -151,7 +148,7 @@ const WeeklySetsBars: React.FC<{ progress: MuscleProgress }> = ({ progress }) =>
         )}
       </div>
       <div className="wk-caption flex justify-between mt-2 tabular-nums" aria-hidden="true">
-        <span>{setsByWeek.length > 0 ? setsByWeek[0].label ?? dayMonth(setsByWeek[0].date) : '—'}</span>
+        <span>{setsByWeek.length > 0 ? setsByWeek[0].label ?? formatShortDate(setsByWeek[0].date, 'auto') : '—'}</span>
         <span>
           {planWeeks
             ? `${setsByWeek[setsByWeek.length - 1]?.label ?? 'This week'} · ${progress.weeklySets} of ${setsByWeek[setsByWeek.length - 1]?.planned ?? 0} planned`
@@ -203,7 +200,7 @@ export const MuscleProgressCard: React.FC<{
         <h2 className="wk-h1">{view.label}</h2>
       </div>
       <p className="wk-caption">
-        {view.lastTrained ? `Last trained ${dayMonth(view.lastTrained)}` : 'Not trained yet'}
+        {view.lastTrained ? `Last trained ${formatShortDate(view.lastTrained, 'auto')}` : 'Not trained yet'}
       </p>
 
       <h3 className="wk-subhead mt-5 mb-2">

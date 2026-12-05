@@ -4,18 +4,20 @@
  * measurement views. Every figure comes from the function the detail screens use, so the overview
  * and the drill-ins agree.
  */
+import { stripThousandsCommas } from '../utils/typography';
 import type { GoalExpectationProfile } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { calculateSessionTonnage } from '../engine/wci';
-import { BiometricLog, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, WorkoutSession } from '../engine/types';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, activeGoals, repsAt } from './athleteGoals';
 import { promptOnDeviceModel } from './onDeviceModel';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
@@ -23,10 +25,9 @@ import { mislabelledFigure, mismatchedWeightUnit, markPromptRejected, spelledNum
 import { ProgressChart } from './progressSeries';
 import { STANDARD_TEST_EXERCISE } from './storage';
 import { LIFT_SHORT_NAME, type MovementLevel } from './movementStandards';
-import { formatShortDate, localDateString } from '../utils/date';
-import { isLoggedWorkingSet as done, setWeightKg as weightOf, isTimedSet, isStrengthSet } from '../engine/sets';
+import { formatShortDate, localDateString, DAY_MS, workoutDay } from '../utils/date';
+import { isLoggedWorkingSet as done, setWeightKg as weightOf, isStrengthSet } from '../engine/sets';
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---------------------------------------------------------------------------------------------
 // Personal bests
@@ -64,10 +65,9 @@ export function buildPersonalBests(
 ): PersonalBest[] {
   const bests = new Map<string, PersonalBest>();
   const ordered = workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const fallbackBw = bodyweightKg ?? 0;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg ?? 0);
   for (const w of ordered) {
-    const sessionBw = emaLookup ? emaLookup(w.date, fallbackBw) : fallbackBw;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       if (isTimedExercise(ex)) continue;
       const sets = ex.sets.filter(isStrengthSet);
@@ -90,7 +90,7 @@ export function buildPersonalBests(
       for (const s of sets) {
         const kg = weightOf(s);
         const reps = s.actualReps ?? 0;
-        const setDate = w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;
+        const setDate = workoutDay(w);
         if (kg > entry.weightKg || (kg === entry.weightKg && reps > entry.reps)) {
           entry.weightKg = kg;
           entry.reps = reps;
@@ -154,9 +154,8 @@ export function buildTrainingTotals(
   bodyweightKg: number = 0,
   biometrics?: BiometricLog[]
 ): TrainingTotals {
-  const since = days ? now - days * 24 * 60 * 60 * 1000 : -Infinity;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const bwLookup = (date: string) => (emaLookup ? emaLookup(date, bodyweightKg) : bodyweightKg);
+  const since = days ? now - days * DAY_MS : -Infinity;
+  const bwLookup = bodyweightOnDate(biometrics, bodyweightKg);
   const totals: TrainingTotals = { volumeKg: 0, reps: 0, workouts: 0 };
   for (const w of workouts) {
     if (!w.completed || getWorkoutCompletedAt(w) < since) continue;
@@ -347,7 +346,6 @@ export const SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT =
   'No hype, greetings, lists, percentages, or technical jargon. Never praise, judge, or say how the athlete felt. Do not use any number that is not in the facts. ' +
   buildSummaryVoiceGuidelines('goals_summary');
 
-const capFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** Focused coaching facts and deterministic summary for a single goal slide in the Progress carousel. */
 export function buildSingleGoalSummary(
@@ -757,7 +755,6 @@ export function buildStrengthSummary(input: {
 }
 
 const NUMBER = /\d+(?:\.\d+)?/g;
-const stripCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 
 /** The cleaned summary, or why it can't be shown (in words the model can act on in a second try). */
 export function checkGoalsSummary(answer: string | null, summary: Pick<GoalsSummary, 'facts'>): { text: string; problem?: undefined } | { text?: undefined; problem: string } {
@@ -768,19 +765,18 @@ export function checkGoalsSummary(answer: string | null, summary: Pick<GoalsSumm
   if (text.length < 40) return { problem: 'it was too short' };
   if (text.length > 250) return { problem: 'it was too long; write two concise sentences under 250 characters' };
   if ((text.match(/[.!?](\s|$)/g) || []).length > 3) return { problem: 'it had too many sentences; write two' };
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) return { problem: 'it talked about itself or "the facts"' };
+  const selfProblem = summaryClaimProblem(text, ['self_reference']);
+  if (selfProblem) return { problem: selfProblem };
   const qa = runReadAloudQaGate(text);
   if (!qa.passed) {
     return { problem: `it failed the coaching voice gate (${(qa.violations[0] || 'hype, cliché, or judgmental wording').toLowerCase()})` };
   }
   const voiceProblem = checkSummaryVoiceGuidelines(text);
   if (voiceProblem) return { problem: voiceProblem };
-  if (/\b(felt|feel|feeling|enjoy(ed)?|loved)\b/i.test(text)) return { problem: 'it said how the athlete felt, which is not known' };
-  if (/\b(significant\w*|dramatic\w*|huge|massive|incredibl\w*|amazing|awesome)\b/i.test(text)) return { problem: 'it used a size or hype word the facts do not support' };
-  if (/\b(consistent\w*|dedicat\w*|progressing well|going well|great|excellent|impressive|solid|strong (work|effort|progress)|(good|nice) (work|job|session)|well done|keep it up|(on|staying on) (schedule|track))\b/i.test(text)) return { problem: 'it praised consistency or quality that the facts do not show; state the figures plainly' };
-  if (/\b(cannot be|can't be|unable to) (assessed|measured|determined|evaluated)\b|\binsufficient\b|\bno data\b/i.test(text)) return { problem: 'it said something cannot be assessed; say what to do next instead' };
-  const allowed = new Set(stripCommas(summary.facts.join(' ')).match(NUMBER) || []);
-  const strange = (stripCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
+  const claimProblem = summaryClaimProblem(text, ['felt', 'hype', 'unearned_praise', 'cannot_assess']);
+  if (claimProblem) return { problem: claimProblem };
+  const allowed = new Set(stripThousandsCommas(summary.facts.join(' ')).match(NUMBER) || []);
+  const strange = (stripThousandsCommas(text).match(NUMBER) || []).find((n) => !allowed.has(n));
   if (strange) return { problem: `it used the number ${strange}, which is not in the facts` };
   const spelled = spelledNumberNotInFacts(text, summary.facts);
   if (spelled) return { problem: `it used the number "${spelled}", which is not in the facts` };

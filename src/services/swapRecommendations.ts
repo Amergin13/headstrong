@@ -31,7 +31,7 @@ import {
 } from '../engine/continuityEngine';
 
 export type SingleExerciseContinuitySwapResult = ReturnType<typeof evaluateSingleExerciseContinuitySwap>;
-import { calculateE1RM, isTimedExercise, isUnilateralExercise, usesTwoDumbbells } from '../engine/e1rm';
+import { calculateE1RM, epleyOneRepMax, isTimedExercise, isUnilateralExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import {
   canPerformExerciseInLocation,
@@ -920,7 +920,7 @@ function setEstimate(ex: LoadShape, weightKg: number, reps: number, rir: number,
   if (lower) {
     const external = weightKg * (ex.equipment === 'dumbbell' && usesTwoDumbbells(ex) ? 2 : 1);
     const perLeg = (external + bodyweightKg * lower.bodyweightShare) * lower.legShare;
-    return perLeg * (1 + Math.min(reps + rir, 15) / 30);
+    return epleyOneRepMax(perLeg, reps, rir);
   }
   return calculateE1RM(weightKg, reps, rir, ex.equipment, ex.isRdl, ex.isWeightedCalisthenic, bodyweightKg, ex.exerciseId, ex.pillar, ex.name);
 }

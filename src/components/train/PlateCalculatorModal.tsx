@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Disc, Sliders } from 'lucide-react';
+import { X, Sliders } from 'lucide-react';
 import { EquipmentInventory, TrainingLocation } from '../../engine/types';
 import {
   STANDARD_BARS_BY_UNIT,

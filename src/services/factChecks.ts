@@ -3,9 +3,10 @@
  * the wrong thing on them ("11 of 21 lifts" becomes "21 repetitions"), which a number check alone
  * can't see.
  */
+import { stripThousandsCommas } from '../utils/typography';
+import { WEIGHT_WITH_UNIT } from '../utils/units';
 
 const COUNTED = '(lifts?|sets?|reps?|repetitions?|sessions?|workouts?|personal bests?|exercises?|days?|weeks?|steps?)';
-const stripThousandsCommas = (s: string) => s.replace(/(\d),(?=\d{3}\b)/g, '$1');
 const stem = (noun: string) =>
   noun
     .toLowerCase()
@@ -36,7 +37,7 @@ export function mislabelledFigure(text: string, facts: string[]): string | undef
  */
 export function mismatchedWeightUnit(text: string, facts: string[]): string | undefined {
   const joined = stripThousandsCommas(facts.join(' '));
-  for (const match of stripThousandsCommas(text).matchAll(/(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/gi)) {
+  for (const match of stripThousandsCommas(text).matchAll(new RegExp(WEIGHT_WITH_UNIT.source, 'gi'))) {
     const [, value, rawUnit] = match;
     const unit = rawUnit.toLowerCase().startsWith('k') ? 'kg' : 'lb';
     const unitPattern = unit === 'kg' ? '(?:kg|kilos?)' : '(?:lbs?|pounds?)';

@@ -101,3 +101,13 @@ export function sentenceCaseNamesInProse(text: string, names: string[]): string 
   }
   return out;
 }
+
+/** "1 workout", "3 workouts": a count with its noun in the right number. */
+export function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** Drops thousands separators ("1,250" -> "1250") so read-aloud checks and the model see plain numbers. */
+export function stripThousandsCommas(s: string): string {
+  return s.replace(/(\d),(?=\d{3}\b)/g, '$1');
+}

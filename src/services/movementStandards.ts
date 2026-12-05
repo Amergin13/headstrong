@@ -11,9 +11,9 @@ import {
 } from '../engine/strengthStandards';
 import { kilgoreAgeGroup } from '../engine/kilgoreStandards';
 import { calculateBestPillarDetails, isTestedBest } from './storage';
-import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate, DAY_MS } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
 
 /**
@@ -46,10 +46,6 @@ const SUBS: SubDivision[] = ['I', 'II', 'III', 'IV'];
 /** 0–19: tier × 4 + sub-division, so levels can be compared and averaged. */
 export function levelStep(tier: StrengthTier, sub: SubDivision): number {
   return LEVELS.indexOf(tier) * 4 + SUBS.indexOf(sub);
-}
-export function levelLabel(step: number): string {
-  const s = Math.max(0, Math.min(19, Math.round(step)));
-  return `${LEVELS[Math.floor(s / 4)]} ${SUBS[s % 4]}`;
 }
 
 export interface MovementLevel {
@@ -138,8 +134,7 @@ export function buildMovementStandards(input: {
   age?: number;
 }): MovementStandardsReport {
   const { workouts, biometrics, bodyweightKg, gender, age } = input;
-  const bwLookup = buildBodyweightEmaLookup(biometrics);
-  const bwOnDate = (date: string) => bwLookup(date, bodyweightKg);
+  const bwOnDate = bodyweightOnDate(biometrics, bodyweightKg);
   const best = calculateBestPillarDetails(workouts, bodyweightKg, { bodyweightOnDate: bwOnDate });
   const sexLabel = gender === 'female' ? 'women' : 'men';
   const tableLabel = `${sexLabel}, ${kilgoreAgeGroup(age).replace('-', '–')}`;
@@ -189,7 +184,7 @@ export function buildMovementStandards(input: {
       .sort();
     if (dated.length) {
       const firstDay = dated[0].includes('T') ? localDateString(new Date(dated[0])) : dated[0].slice(0, 10);
-      const weekLaterDate = localDateString(new Date(parseLocalDate(firstDay).getTime() + 7 * 86400000));
+      const weekLaterDate = localDateString(new Date(parseLocalDate(firstDay).getTime() + 7 * DAY_MS));
       const bwThen = bwOnDate(firstDay);
       const early = calculateBestPillarDetails(workouts, bwThen, { before: weekLaterDate, bodyweightOnDate: bwOnDate })[pillar];
       if (early.e1rmKg > 0) {

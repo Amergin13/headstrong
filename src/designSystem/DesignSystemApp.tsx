@@ -318,7 +318,6 @@ export const DesignSystemContent: React.FC<{
   const [previewWidth, setPreviewWidth] = useState<'448' | '375'>('448');
   const [activeNavTab, setActiveNavTab] = useState<TabId>('train');
   const [timeline, setTimeline] = useState<ChartTimeline>('1M');
-  const [goalPhase, setGoalPhase] = useState<'Lean Bulk' | 'Cut / Recomp' | 'Maingain'>('Lean Bulk');
   const [demoInterventions, setDemoInterventions] = useState<CoachIntervention[]>([
     {
       id: 'ds-imbalance-pull',

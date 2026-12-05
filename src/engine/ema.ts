@@ -71,6 +71,32 @@ export function buildBodyweightEmaLookup(
   };
 }
 
+/**
+ * The one rule for "what did the athlete weigh on this day": the smoothed 7-day EMA from their weigh-ins
+ * (their earliest one before the first). When the logs are given they are the only truth: no weigh-in
+ * means 0, so no history number rests on an assumed bodyweight. `fallbackKg` applies only when the
+ * caller has no logs at all (a single profile weight).
+ */
+export function bodyweightOnDate(
+  logs: { date: string; bodyweightKg: number }[] | undefined,
+  fallbackKg: number = 0
+): (date: string) => number {
+  if (!logs) return () => fallbackKg;
+  const lookup = buildBodyweightEmaLookup(logs);
+  return (date: string) => lookup(date, 0);
+}
+
+/**
+ * Bodyweight used only to seed starting loads before the first weigh-in (AGENTS.md rule 9). Never shown,
+ * never used for a number about the athlete's history: those read bodyweightOnDate and show "—" without one.
+ */
+export const SEED_BODYWEIGHT_KG = 80;
+
+/** A measured bodyweight, or the seed for starting loads when there is none. */
+export function seedBodyweightKg(bodyweightKg: number | undefined): number {
+  return bodyweightKg && bodyweightKg > 0 ? bodyweightKg : SEED_BODYWEIGHT_KG;
+}
+
 /** Most recent logged weigh-in by calendar date (tie-broken by latest array position). */
 export function latestBodyweightLog(logs: BiometricLog[]): BiometricLog | undefined {
   let best: BiometricLog | undefined;
@@ -89,7 +115,7 @@ export function hasMeasuredBodyweight(logs: BiometricLog[]): boolean {
 /**
  * Returns latest 7-Day EMA bodyweight from a list of logs
  */
-export function getLatestBodyweightEma(logs: BiometricLog[], fallbackKg: number = 80): number {
+export function getLatestBodyweightEma(logs: BiometricLog[], fallbackKg: number = SEED_BODYWEIGHT_KG): number {
   if (!logs || logs.length === 0) return fallbackKg;
   const series = calculateEmaSeries(logs);
   return series[series.length - 1]?.ema ?? fallbackKg;

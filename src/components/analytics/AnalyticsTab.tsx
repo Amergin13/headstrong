@@ -10,7 +10,7 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { buildMovementStandards } from '../../services/movementStandards';
 import { planWeekHistory } from '../../services/storage';
 import { standardsAge } from '../../engine/strengthStandards';
-import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
+import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { LogModalMode, MeasurementEntry, WeightLogModal } from './WeightLogModal';
 import { ProgressChartCard } from './ProgressChartCard';
 import { MuscleProgressCard } from './MuscleProgressCard';
@@ -26,7 +26,6 @@ import {
   ChartTimeline,
   DEFAULT_CHART_TIMELINE,
   getTimelineMeta,
-  ProgressChart,
   ProgressFormatters,
 } from '../../services/progressSeries';
 import { TimelineToggle } from './TimelineToggle';
@@ -44,8 +43,7 @@ import {
   measurementHighlights,
   trophyCase,
 } from '../../services/progressOverview';
-import { weightPace } from '../../services/progressSeries';
-import { formatShortDate, parseLocalDate } from '../../utils/date';
+import { formatShortDate, parseLocalDate, DAY_MS } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { DetailHeader, GoalsHero, OverviewCard, Sparkline, StatRow, StrengthOverviewCard, useGoalSummaryText } from './ProgressOverviewCards';
 import { CoachSummaryText } from '../common/CoachSummaryText';
@@ -96,6 +94,8 @@ interface AnalyticsTabProps {
   weeklyVolume: Record<string, number>;
   /** Active days (rides, runs…), which count toward the weekly sessions goal. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   /** Saves a change to the athlete's goals. */
   onUpdateProfile: (update: Partial<UserProfile>) => void;
   /** Changes the main goal (Build Muscle, Lose Fat, Stay Lean), which also reshapes the plan. */
@@ -151,17 +151,16 @@ const DETAIL_TITLE: Record<ProgressDetail, string> = {
 /** A lift's name without its kit, for the three-across card: "Barbell Bench Press" → "Bench Press". */
 
 /** "Jun 7", with the year when it isn't this one: the app's one short date. */
-const shortDate = (date: string) => formatShortDate(date, 'auto');
 
 export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   workouts,
   biometrics,
   profile,
   bodyweightEmaKg,
-  latestBiometrics,
   exerciseCatalog,
   weeklyVolume,
   activities = [],
+  knowledgeGraph: knowledgeGraphProp,
   onUpdateProfile,
   onUpdateGoalPhase,
   onContextChange,
@@ -220,8 +219,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const compositionCharts = useMemo(() => buildCompositionCharts({ biometrics, profile, fmt }), [biometrics, profile, fmt]);
   const knowledgeGraph = useMemo(
-    () => buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
-    [workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
+    () => knowledgeGraphProp ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+    [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(
     () =>
@@ -260,7 +259,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       // All time: one bar per week since the first workout.
       weeks: Number.isFinite(timelineMeta.weeks)
         ? timelineMeta.weeks
-        : Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...workouts.map((w) => parseLocalDate(w.date).getTime()))) / (7 * 24 * 60 * 60 * 1000))),
+        : Math.max(1, Math.ceil((Date.now() - Math.min(Date.now(), ...workouts.map((w) => parseLocalDate(w.date).getTime()))) / (7 * DAY_MS))),
       // On a plan, muscle history reads in plan weeks (Program → Phase → Week).
       planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
     });
@@ -330,12 +329,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const bwForTotals = hasBodyweight ? bodyweightEmaKg : 0;
   const lifetime = useMemo(() => buildTrainingTotals(workouts, undefined, undefined, bwForTotals, biometrics), [workouts, bwForTotals, biometrics]);
   const recent = useMemo(() => buildTrainingTotals(workouts, RECENT_DAYS, undefined, bwForTotals, biometrics), [workouts, bwForTotals, biometrics]);
-  const recentWindow = useMemo(
-    () => buildTrainingTotals(workouts, timelineMeta.days, undefined, bwForTotals, biometrics),
-    [workouts, timelineMeta.days, bwForTotals, biometrics]
-  );
-  const pace = useMemo(() => weightPace(biometrics, profile.goalPhase), [biometrics, profile.goalPhase]);
-  const weightChart = compositionCharts.find((c) => c.id === 'bodyweight');
   const stepsChart = useMemo(() => buildStepsChart(biometrics), [biometrics]);
   const whoopCharts = useMemo(
     () => (whoopConfigured ? buildWhoopCharts({ biometrics, workouts }) : []),
@@ -345,7 +338,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     () => (whoopConfigured ? buildWhoopSnapshot(biometrics, workouts) : {}),
     [whoopConfigured, biometrics, workouts]
   );
-  const whoopRecoveryChart = whoopCharts.find((c) => c.id === 'whoop-recovery');
   const todaySteps = stepsOnDate(biometrics);
   const avgSteps7d = useMemo(() => averageRecentSteps(biometrics, 7), [biometrics]);
   const latestStepsEntry = stepsChart.points[stepsChart.points.length - 1];
@@ -527,7 +519,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           <div className="min-w-0">
             <p className="wk-subhead">{formatSentenceCase(b.exerciseName)}</p>
             <p className="wk-caption mt-1">
-              {shortDate(b.date)}
+              {formatShortDate(b.date, 'auto')}
               {hasTested1Rm ? ` • best 1RM ${units.formatPrecise(b.bestOneRepMaxKg!)}` : ''}
               {showSeparateEst ? ` • estimated max ${units.formatPrecise(b.e1rmKg)}${b.includesBodyweight ? ' with bodyweight' : ''}` : ''}
             </p>
@@ -567,7 +559,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               <StatRow
                 stats={[
                   {
-                    label: todaySteps > 0 ? 'Today' : latestStepsEntry ? shortDate(latestStepsEntry.date) : 'Today',
+                    label: todaySteps > 0 ? 'Today' : latestStepsEntry ? formatShortDate(latestStepsEntry.date, 'auto') : 'Today',
                     value: (todaySteps > 0 ? todaySteps : latestStepsEntry?.value ?? 0) > 0
                       ? Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()
                       : '—',
@@ -611,7 +603,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       className="flex items-center justify-between gap-3 py-3 border-t"
                       style={{ borderColor: 'var(--color-border-subtle)' }}
                     >
-                      <span className="wk-body">{shortDate(pt.date)}</span>
+                      <span className="wk-body">{formatShortDate(pt.date, 'auto')}</span>
                       <span className="wk-subhead tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                         {Math.round(pt.value).toLocaleString()}
                       </span>
@@ -628,7 +620,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             <section className="wk-card" aria-label="Whoop metrics summary">
               <div className="wk-card-header">
                 <h2 className="wk-title">Latest Whoop metrics</h2>
-                {whoopSnapshot.latestDate && <span className="wk-pill">{shortDate(whoopSnapshot.latestDate)}</span>}
+                {whoopSnapshot.latestDate && <span className="wk-pill">{formatShortDate(whoopSnapshot.latestDate, 'auto')}</span>}
               </div>
               <StatRow
                 stats={[
@@ -1207,7 +1199,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               <div className="flex items-end justify-between gap-3 mt-4">
                 <div className="min-w-0">
                   <p className="wk-caption">
-                    Steps {todaySteps > 0 ? 'today' : `(${shortDate(latestStepsEntry!.date)})`}
+                    Steps {todaySteps > 0 ? 'today' : `(${formatShortDate(latestStepsEntry!.date, 'auto')})`}
                   </p>
                   <p className="wk-display mt-1">
                     {Math.round(todaySteps > 0 ? todaySteps : latestStepsEntry!.value).toLocaleString()}

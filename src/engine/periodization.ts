@@ -17,7 +17,7 @@
  */
 import type { BlockPhase, GoalPhase, WorkoutSession } from './types';
 import { isDoneWorkingSet, isWorkingSet } from './sets';
-import { parseLocalDate } from '../utils/date';
+import { daysBetweenLocalDates } from '../utils/date';
 
 export type { BlockPhase };
 
@@ -303,7 +303,7 @@ export function daysSinceLastWorkout(history: WorkoutSession[], date: string): n
     .sort()
     .pop();
   if (!last) return undefined;
-  return Math.round((parseLocalDate(date).getTime() - parseLocalDate(last).getTime()) / 86_400_000);
+  return daysBetweenLocalDates(last, date);
 }
 
 /**

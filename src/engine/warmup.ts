@@ -1,6 +1,5 @@
 import {
   EquipmentType,
-  ExerciseDefinition,
   ExerciseSession,
   StrengthPillar,
   WorkoutSet,

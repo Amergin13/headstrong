@@ -50,7 +50,7 @@ const PAD_BOTTOM = 28;
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** "Jun 7", with the year when the chart runs across more than one year: the app's one short date. */
-const dayMonth = (date: string, points: { date: string }[]) => {
+const axisDate = (date: string, points: { date: string }[]) => {
   const spansYears = points[0]?.date.slice(0, 4) !== points[points.length - 1]?.date.slice(0, 4);
   return formatShortDate(date, spansYears);
 };
@@ -632,9 +632,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         {/* Sparkline footer: where it starts, and the point being read (the latest until scrubbed). */}
         {scrubbing && (
           <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
-            <span>{dayMonth(points[0].date, points)}</span>
+            <span>{axisDate(points[0].date, points)}</span>
             <span>
-              {dayMonth(points[focusIndex].date, points)} · {points[focusIndex].detailLabel ?? format(points[focusIndex].value)}
+              {axisDate(points[focusIndex].date, points)} · {points[focusIndex].detailLabel ?? format(points[focusIndex].value)}
             </span>
           </div>
         )}
@@ -645,7 +645,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         {!isMinimal && single && (
           <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
             <span>Starting point</span>
-            <span>{dayMonth(points[0].date, points)}</span>
+            <span>{axisDate(points[0].date, points)}</span>
           </div>
         )}
 
@@ -680,9 +680,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
 
         {!isMinimal && !single && calendarDays.length <= 1 && (
           <div className="wk-chart-fade wk-caption tabular-nums flex justify-between mt-2" aria-hidden="true">
-            <span>{dayMonth(points[0].date, points)}</span>
+            <span>{axisDate(points[0].date, points)}</span>
             <span>
-              {dayMonth(points[points.length - 1].date, points)} · {points[points.length - 1].detailLabel ?? format(points[points.length - 1].value)}
+              {axisDate(points[points.length - 1].date, points)} · {points[points.length - 1].detailLabel ?? format(points[points.length - 1].value)}
             </span>
           </div>
         )}

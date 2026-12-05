@@ -3,15 +3,16 @@
  * workouts or measurements the athlete entered; one point shows that real starting value, and
  * charts with no points show an honest empty state instead of fabricated curves.
  */
+import { round1 } from '../utils/units';
 import { bestSessionE1rmKg, HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { buildExerciseTrendModel, buildInspectExerciseSession, ExerciseSessionBestSet } from './exerciseDetails';
 import { buildExerciseBridgeBands } from '../engine/continuityEngine';
-import { buildBodyweightEmaLookup, calculateEmaSeries } from '../engine/ema';
+import { bodyweightOnDate, calculateEmaSeries } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
 import { calculateWci } from '../engine/wci';
-import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate, DAY_MS, weekStart } from '../utils/date';
 import { isLoggedWorkingSet } from '../engine/sets';
 
 export interface ProgressPoint {
@@ -125,9 +126,6 @@ export const CHART_TIMELINES: readonly ChartTimelineOption[] = [
   { id: 'ALL', label: 'All', ariaLabel: 'All time', days: Infinity, weeks: Infinity, windowText: 'your whole history', periodNoun: 'history' },
 ];
 
-/** True for the all-time range, which has no fixed length. */
-export const isAllTime = (timeline: ChartTimeline): boolean => !Number.isFinite(getTimelineMeta(timeline).days);
-
 export function getTimelineMeta(timeline: ChartTimeline): ChartTimelineOption {
   return CHART_TIMELINES.find((t) => t.id === timeline) ?? CHART_TIMELINES[3];
 }
@@ -184,7 +182,7 @@ export function computeTypicalRange(
 ): ChartTypicalRange | undefined {
   if (allPoints.length < 7) return undefined;
   const endMs = parseLocalDate(endDate).getTime();
-  const cutoff28 = endMs - 27 * 24 * 60 * 60 * 1000;
+  const cutoff28 = endMs - 27 * DAY_MS;
   const trailing = allPoints.filter((p) => {
     const t = parseLocalDate(p.date).getTime();
     return t <= endMs && t >= cutoff28;
@@ -277,7 +275,7 @@ function buildDeltaBadge(
 /** How often entries came, which the line doesn't show: "about once a week", "about every 3 days". */
 function cadenceText(points: ProgressPoint[]): string {
   if (points.length < 2) return '';
-  const span = (parseLocalDate(points[points.length - 1].date).getTime() - parseLocalDate(points[0].date).getTime()) / 86_400_000;
+  const span = (parseLocalDate(points[points.length - 1].date).getTime() - parseLocalDate(points[0].date).getTime()) / DAY_MS;
   const gap = span / (points.length - 1);
   if (gap < 1.5) return 'about daily';
   if (gap < 6) return `about every ${Math.round(gap)} days`;
@@ -301,7 +299,7 @@ interface LiftBlock {
 function liftBlocks(chart: ProgressChart, today: string): LiftBlock[] {
   const pts = chart.points;
   if (pts.length < 6) return [];
-  const day = 86_400_000;
+  const day = DAY_MS;
   const t0 = parseLocalDate(pts[0].date).getTime();
   const todayMs = parseLocalDate(today).getTime();
   const indexOf = (date: string) => Math.floor((parseLocalDate(date).getTime() - t0) / day / LIFT_PATTERN_BLOCK_DAYS);
@@ -423,10 +421,10 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
   }
 
   const first = points[0];
-  const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / 86_400_000 : 0;
+  const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / DAY_MS : 0;
   let line1: string;
   if (points.length === 1) {
-    line1 = `One session in this period, on ${shortDate(last.date)}.`;
+    line1 = `One session in this period, on ${formatShortDate(last.date, 'auto')}.`;
   } else if (spanDays >= LIFT_PATTERN_BLOCK_DAYS) {
     const per4Weeks = ((last.value - first.value) / spanDays) * LIFT_PATTERN_BLOCK_DAYS;
     const minMove = Math.max(last.value * 0.005, 0.25);
@@ -550,10 +548,10 @@ export function filterChartByTimeline(
       const priorVal = priorPoints.reduce((sum, p) => sum + p.value, 0) / priorPoints.length;
       delta = buildDeltaBadge(headlineVal, priorVal, chart, meta, true, higherIsBetter);
     } else if (!useWindowAverage && points.length >= 2) {
-      delta = buildDeltaBadge(latestPoint.value, points[0].value, chart, meta, false, higherIsBetter, `since ${shortDate(points[0].date)}`, true);
+      delta = buildDeltaBadge(latestPoint.value, points[0].value, chart, meta, false, higherIsBetter, `since ${formatShortDate(points[0].date, 'auto')}`, true);
     } else if (!useWindowAverage && earlier.length > 0) {
       const prev = earlier[earlier.length - 1];
-      delta = buildDeltaBadge(latestPoint.value, prev.value, chart, meta, false, higherIsBetter, `since ${shortDate(prev.date)}`);
+      delta = buildDeltaBadge(latestPoint.value, prev.value, chart, meta, false, higherIsBetter, `since ${formatShortDate(prev.date, 'auto')}`);
     }
   }
 
@@ -579,7 +577,7 @@ export function filterChartByTimeline(
     const lastBefore = before[before.length - 1];
     const noun = chart.exercise ? 'sessions' : 'entries';
     summary =
-      (safeOffset === 0 ? `No ${noun} in ${meta.windowText}.` : `No ${noun} between ${shortDate(start)} and ${shortDate(end)}.`) +
+      (safeOffset === 0 ? `No ${noun} in ${meta.windowText}.` : `No ${noun} between ${formatShortDate(start, 'auto')} and ${formatShortDate(end, 'auto')}.`) +
       (lastBefore ? ` The last was on ${formatShortDate(lastBefore.date, true)}.` : '');
   } else if (chart.exercise) {
     summary = exerciseWindowSummary(chart, points);
@@ -597,7 +595,7 @@ export function filterChartByTimeline(
     const period = allTime ? 'across your whole history' : `during this ${meta.days}-day period`;
     summary = `Your average ${chart.title.toLowerCase()} ${period} (${chart.format(roundedAvg)}) was ${position} its typical range (${rangeLowTxt}–${rangeHighTxt}).`;
   } else if (points.length === 1) {
-    summary = `One entry in this period, on ${shortDate(points[0].date)}.`;
+    summary = `One entry in this period, on ${formatShortDate(points[0].date, 'auto')}.`;
   } else {
     const first = points[0];
     const last = points[points.length - 1];
@@ -640,18 +638,16 @@ export interface ProgressFormatters {
   length: (cm: number) => string;
 }
 
-const shortDate = (date: string) => formatShortDate(date);
-const round1 = (v: number) => Math.round(v * 10) / 10;
 
 /** "now X, up Y since 13/10 (4 measurements)" for any measured series. */
 function changeSummary(label: string, points: ProgressPoint[], format: (v: number) => string, delta: (v: number) => string): string {
   if (points.length === 0) return '';
   const last = points[points.length - 1];
-  if (points.length === 1) return `${label} starts at ${format(last.value)}, measured ${shortDate(last.date)}.`;
+  if (points.length === 1) return `${label} starts at ${format(last.value)}, measured ${formatShortDate(last.date, 'auto')}.`;
   const first = points[0];
   const diff = last.value - first.value;
   const direction = Math.abs(diff) < 1e-9 ? 'unchanged' : diff > 0 ? `up ${delta(diff)}` : `down ${delta(-diff)}`;
-  return `${label} is ${format(last.value)}, ${direction} since ${shortDate(first.date)} across ${points.length} measurements.`;
+  return `${label} is ${format(last.value)}, ${direction} since ${formatShortDate(first.date, 'auto')} across ${points.length} measurements.`;
 }
 
 const measured = (logs: BiometricLog[], pick: (l: BiometricLog) => number | undefined): ProgressPoint[] => {
@@ -755,7 +751,7 @@ export function buildCompositionCharts(input: {
   const emaPoints = ema.map((e) => ({ date: e.date, value: e.ema }));
   let weightSummary = 'Log your weight each morning, after the toilet and before eating, to start this chart.';
   if (emaPoints.length === 1) {
-    weightSummary = `Your first weigh-in is ${fmt.weight(emaPoints[0].value)}, on ${shortDate(emaPoints[0].date)}.`;
+    weightSummary = `Your first weigh-in is ${fmt.weight(emaPoints[0].value)}, on ${formatShortDate(emaPoints[0].date, 'auto')}.`;
   } else if (emaPoints.length >= 2 && daysBetweenLocalDates(emaPoints[0].date, emaPoints[emaPoints.length - 1].date) < 7) {
     // A weekly pace from less than a week of weigh-ins is noise (water, food, timing).
     const last = emaPoints[emaPoints.length - 1];
@@ -994,12 +990,6 @@ const PILLARS: { pillar: StrengthPillar; title: string }[] = [
   { pillar: 'Vertical Pull', title: 'Pulling strength' },
 ];
 
-/** Monday of the week containing a date. */
-function weekStart(date: string): string {
-  const d = parseLocalDate(date);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return localDateString(d);
-}
 
 export function buildStrengthCharts(input: {
   workouts: WorkoutSession[];
@@ -1009,7 +999,7 @@ export function buildStrengthCharts(input: {
   fmt: ProgressFormatters;
 }): ProgressChart[] {
   const { profile, bodyweightKg, biometrics, fmt } = input;
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   const done = input.workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
   const charts: ProgressChart[] = [];
 
@@ -1018,7 +1008,7 @@ export function buildStrengthCharts(input: {
     const byDate = new Map<string, number>();
     let usedBodyweight = false;
     for (const w of done) {
-      const sessionBw = emaLookup ? emaLookup(w.date, 0) : bodyweightKg;
+      const sessionBw = bwOn(w.date);
       for (const ex of w.exercises) {
         if (ex.pillar !== pillar || !isPillarBenchmarkExercise(ex)) continue;
         const usesBw =
@@ -1047,8 +1037,8 @@ export function buildStrengthCharts(input: {
         points.length === 1
           ? `Your ${maxLabel} is ${fmt.weight(last.value)}. This is your starting point.`
           : change === 0
-          ? `Your ${maxLabel} is ${fmt.weight(last.value)}, unchanged since ${shortDate(first.date)} across ${points.length} sessions.`
-          : `Your ${maxLabel} is ${fmt.weight(last.value)}, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${shortDate(first.date)} across ${points.length} sessions.`,
+          ? `Your ${maxLabel} is ${fmt.weight(last.value)}, unchanged since ${formatShortDate(first.date, 'auto')} across ${points.length} sessions.`
+          : `Your ${maxLabel} is ${fmt.weight(last.value)}, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${formatShortDate(first.date, 'auto')} across ${points.length} sessions.`,
       format: fmt.weight,
     });
   }
@@ -1068,7 +1058,7 @@ export function buildStrengthCharts(input: {
     lastUpdated: lastWeek?.date,
     summary: !lastWeek
       ? 'Finish a workout to start tracking how many hard sets you do each week, the main driver of muscle growth.'
-      : `${lastWeek.value} hard sets in the week of ${shortDate(lastWeek.date)}. Your plan raises this gradually, then eases off so you can recover.`,
+      : `${lastWeek.value} hard sets in the week of ${formatShortDate(lastWeek.date, 'auto')}. Your plan raises this gradually, then eases off so you can recover.`,
     format: (v) => `${Math.round(v)}`,
   });
 
@@ -1160,7 +1150,7 @@ export function buildExerciseProgressChart(input: {
 
 /** Average daily step count across logged days in the last `days` calendar days (or all logged if within window). */
 export function averageRecentSteps(biometrics: BiometricLog[], days = 7, today: string = localDateString()): number | null {
-  const cutoffMs = parseLocalDate(today).getTime() - (days - 1) * 24 * 60 * 60 * 1000;
+  const cutoffMs = parseLocalDate(today).getTime() - (days - 1) * DAY_MS;
   const recent = biometrics.filter((b) => (b.steps || 0) > 0 && parseLocalDate(b.date).getTime() >= cutoffMs && b.date <= today);
   if (!recent.length) return null;
   const total = recent.reduce((sum, b) => sum + b.steps, 0);
@@ -1182,8 +1172,8 @@ export function buildStepsChart(biometrics: BiometricLog[], today: string = loca
       points.length === 0
         ? 'No step counts recorded yet. Connect Health Connect in Settings or sync your watch to see your daily steps.'
         : points.length === 1
-        ? `${Math.round(last.value).toLocaleString()} steps recorded on ${shortDate(last.date)}.`
-        : `${Math.round(last.value).toLocaleString()} steps on ${shortDate(last.date)}${avg7 !== null ? ` • 7-day average ${avg7.toLocaleString()} steps` : ''}.`,
+        ? `${Math.round(last.value).toLocaleString()} steps recorded on ${formatShortDate(last.date, 'auto')}.`
+        : `${Math.round(last.value).toLocaleString()} steps on ${formatShortDate(last.date, 'auto')}${avg7 !== null ? ` • 7-day average ${avg7.toLocaleString()} steps` : ''}.`,
     format: formatSteps,
   };
 }

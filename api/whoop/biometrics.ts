@@ -1,9 +1,10 @@
+import { getWhoopClientSecret } from '../_lib/http.js';
+import { DAY_MS } from '../../src/utils/date.js';
 import { applyCors } from '../_lib/cors.js';
 import { emitServerMetric } from '../_lib/metrics.js';
 const WHOOP_CLIENT_ID = '8bcb0a0d-b6ff-42e0-82b7-c3508e18c9f8';
 // Must be configured as a Vercel environment variable. Never hardcode it.
 // Read per request so a newly set variable takes effect without a code change.
-const getWhoopClientSecret = (): string => process.env.WHOOP_CLIENT_SECRET || '';
 
 /**
  * Vercel Serverless Function: Whoop Biometrics Aggregator & Proxy
@@ -132,7 +133,7 @@ export default async function handler(req: any, res: any) {
   // Active days: the athlete's recent Whoop workouts (any sport), for the app to count rides,
   // runs and classes. Nothing is stored here; the list goes straight back to the athlete's phone.
   if (body.mode === 'sessions') {
-    const since = body.since ? new Date(body.since) : new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const since = body.since ? new Date(body.since) : new Date(Date.now() - 14 * DAY_MS);
     const url = `https://api.prod.whoop.com/developer/v2/activity/workout?limit=25&start=${encodeURIComponent(since.toISOString())}`;
     try {
       let result = await fetchWithFallback(currentToken, url);
@@ -234,7 +235,8 @@ export default async function handler(req: any, res: any) {
       ),
     ]);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    // The athlete's local day comes from the app (the server only knows UTC); the app stamps it again on arrival.
+    const todayStr = typeof body.localDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.localDate) ? body.localDate : undefined;
     const biometrics: Record<string, any> = {
       date: todayStr,
       source: 'whoop',

@@ -1,5 +1,4 @@
 import {
-  ProgramSplitType,
   ReadinessState,
   StrengthPillar,
   UserProfile,

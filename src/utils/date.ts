@@ -5,6 +5,9 @@
  * evening workouts west of UTC. Every user-facing day boundary must use the device's local date.
  */
 
+/** Milliseconds in a day: the one constant for day arithmetic on timestamps. */
+export const DAY_MS = 86_400_000;
+
 /** YYYY-MM-DD in the device's local time zone. */
 export function localDateString(date: Date = new Date()): string {
   const y = date.getFullYear();
@@ -29,7 +32,19 @@ export function parseLocalDate(dateStr: string): Date {
 /** Whole calendar days between two local dates (b - a). */
 export function daysBetweenLocalDates(a: string, b: string): number {
   const ms = parseLocalDate(b).getTime() - parseLocalDate(a).getTime();
-  return Math.round(ms / (1000 * 60 * 60 * 24));
+  return Math.round(ms / DAY_MS);
+}
+
+/** The Monday of the week a local date falls in. */
+export function weekStart(date: string): string {
+  const d = parseLocalDate(date);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDateString(d);
+}
+
+/** The local day a workout happened: the day it was finished, else the day it was planned for. */
+export function workoutDay(w: { date: string; completedAt?: string }): string {
+  return w.completedAt ? localDateString(new Date(w.completedAt)) : w.date;
 }
 
 const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -43,4 +58,14 @@ export function formatShortDate(dateStr: string, withYear: boolean | 'auto' = fa
   const day = `${MONTH_ABBR[d.getMonth()]} ${d.getDate()}`;
   const showYear = withYear === 'auto' ? d.getFullYear() !== new Date().getFullYear() : withYear;
   return showYear ? `${day}, ${d.getFullYear()}` : day;
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The one way a workout's day is written in its title: "Mon, Jun 7" (with the year when it isn't this year). */
+export function formatWorkoutDate(dateStr: string): string {
+  const parsed = parseLocalDate(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  const sameYear = dateStr.slice(0, 4) === localDateString().slice(0, 4);
+  return `${WEEKDAY_SHORT[parsed.getDay()]}, ${formatShortDate(dateStr, !sameYear)}`;
 }

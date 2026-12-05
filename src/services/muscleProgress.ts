@@ -13,17 +13,17 @@
  * 3. Outcome: tape measurements for the muscle (arm, chest, thigh, calf, hips, shoulders), when the
  *    athlete has logged them.
  */
-import { calculateE1RM, HARD_SET_MAX_RIR, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
+import { HARD_SET_MAX_RIR, isTimedExercise, bestSessionE1rmKg } from '../engine/e1rm';
 import {
   calculateFractionalVolumeByEquipment,
   classifyTravelBridgeWeeks,
   EquipmentToolBucket,
 } from '../engine/continuityEngine';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
-import { BiometricLog, ExerciseDefinition, MuscleGroup, WorkoutSession, WorkoutSet } from '../engine/types';
-import { localDateString } from '../utils/date';
+import { BiometricLog, ExerciseDefinition, MuscleGroup, WorkoutSession } from '../engine/types';
+import { localDateString, DAY_MS } from '../utils/date';
 import { listAnd } from '../utils/typography';
 import {
   ChartTimeline,
@@ -32,7 +32,6 @@ import {
   timelineCutoffDate,
 } from './progressSeries';
 import { muscleSetsBetween, PlanWeekHistoryEntry } from './storage';
-import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 
 /** A dated value on a chart. */
 export interface TrendPoint {
@@ -40,7 +39,6 @@ export interface TrendPoint {
   value: number;
 }
 
-const DAY = 24 * 60 * 60 * 1000;
 const MAX_STRENGTH_REPS = 15;
 
 /** Muscles shown, in head-to-toe order, as knowledge-graph keys. */
@@ -167,13 +165,12 @@ export function buildMuscleProgress(input: {
   const formatLength = input.formatLength ?? ((cm: number) => `${cm} cm`);
   const done = input.workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
   const catalog = new Map(input.exerciseCatalog.map((e) => [e.id, e]));
-  const bwLookup = buildBodyweightEmaLookup(input.biometrics);
-  const bwForDate = (date: string) => (input.biometrics.length > 0 ? bwLookup(date, 0) : input.bodyweightKg);
+  const bwForDate = bodyweightOnDate(input.biometrics, input.bodyweightKg);
 
   // 7-day windows ending today, matching the weekly count used everywhere else.
   const windows = Array.from({ length: weeks }, (_, i) => {
-    const end = now - (weeks - 1 - i) * 7 * DAY;
-    return { from: localDateString(new Date(end - 7 * DAY)), to: localDateString(new Date(end)) };
+    const end = now - (weeks - 1 - i) * 7 * DAY_MS;
+    return { from: localDateString(new Date(end - 7 * DAY_MS)), to: localDateString(new Date(end)) };
   });
   const setsPerWindow = windows.map((w) => muscleSetsBetween(done, input.exerciseCatalog, w.from, w.to));
   const toolVolPerWindow = windows.map((w) =>
@@ -222,15 +219,15 @@ export function buildMuscleProgress(input: {
 
     // Strength index, chain-linked week to week (non-overlapping 7-day windows over all history).
     const firstAt = done.length ? getWorkoutCompletedAt(done[0]) : now;
-    const windowCount = Math.max(1, Math.ceil((now - firstAt) / (7 * DAY)) + 1);
+    const windowCount = Math.max(1, Math.ceil((now - firstAt) / (7 * DAY_MS)) + 1);
     const latest = new Map<string, number>();
     const used = new Map<string, number>();
     const strengthIndex: TrendPoint[] = [];
     let index = 100;
     let lastTrained: string | undefined;
     for (let i = windowCount - 1; i >= 0; i--) {
-      const end = now - i * 7 * DAY;
-      const start = end - 7 * DAY;
+      const end = now - i * 7 * DAY_MS;
+      const start = end - 7 * DAY_MS;
       const inWindow = done.filter((w) => {
         const t = getWorkoutCompletedAt(w);
         return t > start && t <= end;

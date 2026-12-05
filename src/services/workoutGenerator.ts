@@ -32,7 +32,7 @@ import {
   generateWarmupSets,
   isFirstCompoundForPillar,
 } from '../engine/warmup';
-import { localDateString } from '../utils/date';
+import { localDateString, daysBetweenLocalDates } from '../utils/date';
 import { snapLoadKg } from '../utils/units';
 import { SEED_EXERCISES } from './seedData';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
@@ -454,19 +454,6 @@ export function getFirstSplitDayForProgram(programType?: ProgramSplitType): Spli
   }
 }
 
-export const FEATURED_PROGRAM_OPTIONS: ProgramSplitOption[] = [
-  {
-    id: 'muscle_building_6wk',
-    title: '6-Week Muscle Building Plan',
-    badge: 'High-Volume & High-Intensity',
-    frequency: '4 sessions / week • 3 progressive 2-week phases',
-    rotation: 'Chest & Back → Delts & Arms → Chest & Back → Legs (10-set squats)',
-    detail:
-      'An intensive 24-workout program structured into three 2-week meso-cycles: Phase 1 antagonist supersets, Phase 2 rest-pause & drop-sets, Phase 3 giant sets & tri-sets.',
-    firstSession: 'Chest & Back (Antagonist Supersets)',
-  },
-];
-
 export interface ProgramSplitOption {
   id: ProgramSplitType;
   title: string;
@@ -587,14 +574,10 @@ export function getHypertrophyQueueRecommendation(
     ? new Date(`${referenceDateStr}T12:00:00Z`)
     : new Date();
 
-  let daysSinceLastWorkoutOverall = 1;
-  if (lastOverall?.date) {
-    const lastDate = new Date(`${lastOverall.date}T12:00:00Z`);
-    const diffDays = Math.round(
-      (refDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24)
-    );
-    daysSinceLastWorkoutOverall = Math.max(1, diffDays);
-  }
+  // Whole local days, the same count periodization.daysSinceLastWorkout uses.
+  const daysSinceLastWorkoutOverall = lastOverall?.date
+    ? Math.max(1, daysBetweenLocalDates(lastOverall.date, referenceDateStr ?? localDateString()))
+    : 1;
 
   const lastSameSplit = completed.find((w) => w.splitDay === activeSplit);
   let hoursSinceLastTargetStimulus = meta.recoveryWindowHours + 12;

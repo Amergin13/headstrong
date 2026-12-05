@@ -8,14 +8,16 @@
  * - weekly sets and targets: the knowledge graph's muscle profiles (exercise cards, Progress)
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
-import { formatSentenceCase, listAnd } from '../utils/typography';
+import { StrengthPillar } from '../engine/types';
+import { coachIntentMatches, CoachIntentId } from './coachIntents';
+import { evaluateHabitAnchor } from './sessionSchedule';
+import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
-import { findLastCompletedExerciseSession } from '../engine/progression';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { resolveActivePlan } from '../engine/trainingPlans';
@@ -28,11 +30,10 @@ import {
   ReadinessState,
   UserProfile,
   WorkoutSession,
-  WorkoutSet,
   isWhoopConfigured,
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
-import { formatShortDate, localDateString, parseLocalDate } from '../utils/date';
+import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
 import { formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
@@ -45,7 +46,6 @@ import {
   goalExpectations,
   planLiftChanges,
   STEPS_GOAL_EXERCISE_ID,
-  stepsOnDate,
 } from './athleteGoals';
 import type { CoachPlace } from './coachContext';
 import { buildExerciseProgressChart, buildWhoopSnapshot, DEFAULT_CHART_TIMELINE, filterChartByTimeline, weightPace } from './progressSeries';
@@ -57,7 +57,6 @@ import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Where the athlete is in their plan, exactly as the Program page shows it. */
 export function planPosition(profile: UserProfile, workouts: WorkoutSession[], activities: ActivityLog[] = []) {
@@ -303,7 +302,7 @@ export function answerLiftTrend(
   const chart = buildExerciseProgressChart({
     exercise,
     workouts: data.workouts,
-    bodyweightKg: data.bodyweightKg || 80,
+    bodyweightKg: data.bodyweightKg || 0,
     biometrics: data.biometrics,
     exerciseCatalog: data.exerciseCatalog,
     fmt: { weight: fmt, weightPrecise: fmt, length: (cm) => `${cm} cm` },
@@ -352,7 +351,7 @@ export function answerLiftTrend(
     reasons.push(`You're losing about ${fmt(Math.abs(Math.round(pace.perWeekKg * 10) / 10))} a week, and strength usually holds or dips a little while you lose weight.`);
   }
   const todayStr = data.today ?? localDateString();
-  const daysAgo = (date: string) => Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(date).getTime()) / 86_400_000);
+  const daysAgo = (date: string) => Math.round((parseLocalDate(todayStr).getTime() - parseLocalDate(date).getTime()) / DAY_MS);
   const recent = pts.filter((pt) => daysAgo(pt.date) <= 28).length;
   const before = pts.filter((pt) => daysAgo(pt.date) > 28 && daysAgo(pt.date) <= 56).length;
   if (before >= 2 && recent < before) {
@@ -537,6 +536,17 @@ export function exerciseNamedIn(text: string, name: string): boolean {
   const last = singular(words[words.length - 1]).replace(/[^a-z]/g, '');
   return last.length >= 3 && new RegExp(`\\b${last}(es|s)?\\b`).test(text);
 }
+
+/** The lifts people name in a word ("bench", "rdl"), and the exercise each one is counted on. */
+export const EVERYDAY_LIFT_NAMES: { re: RegExp; exerciseId: string; pillar?: StrengthPillar }[] = [
+  { re: /\b(?<!incline |flat dumbbell |flat db |seated cable )bench(?: press)?\b/i, exerciseId: 'ex-bench-press', pillar: 'Horizontal Push' },
+  { re: /\b(?<!split |goblet |single-leg |paused |bodyweight )(?:back )?squats?\b/i, exerciseId: 'ex-barbell-squat', pillar: 'Squat' },
+  { re: /\b(?<!romanian |single-leg )deadlifts?\b/i, exerciseId: 'ex-deadlift', pillar: 'Hinge' },
+  { re: /\b(?:overhead press|ohp|(?<!dumbbell |db |seated |seated db )shoulder press|military press)\b/i, exerciseId: 'ex-ohp', pillar: 'Vertical Push' },
+  { re: /\b(?:chin[\s-]?ups?|pull[\s-]?ups?|chins)\b/i, exerciseId: 'ex-chinup', pillar: 'Vertical Pull' },
+  { re: /\b(?:romanian deadlifts?|rdls?)\b/i, exerciseId: 'ex-rdl' },
+  { re: /\b(?:push[\s-]?ups?|press[\s-]?ups?)\b/i, exerciseId: 'ex-pushup' },
+];
 
 /**
  * The exercise a message names: one of today's first, else the library exercise whose name
@@ -948,7 +958,6 @@ export function buildWhoopCoachingSummary(
   return `Your latest Whoop telemetry${suffix}: ${parts.join(' · ')}. I use your recovery, HRV, resting heart rate and sleep to decide whether to push or hold back today.`;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const friendly = (m: string) => (MUSCLE_FRIENDLY_NAMES[m as keyof typeof MUSCLE_FRIENDLY_NAMES] ?? m).toLowerCase();
 const daysAgoText = (days: number) => (days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
 
@@ -975,8 +984,10 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const activities = ctx.activities ?? [];
   const now = ctx.now ?? Date.now();
   const unit = profile.weightUnit || 'kg';
+  // Intents are declared once, in router order, in coachIntents.ts (suite 85 checks them for collisions).
+  const is = (id: CoachIntentId) => coachIntentMatches(id, msg);
   // Formula and research questions belong to the science cards.
-  if (/\b(formula|citation|research|stud(y|ies)|multiplier|calculat\w*|worked out)\b/.test(msg)) return null;
+  if (is('science')) return null;
   const today = activeWorkout.exercises;
   // The Workout page's own check, without its leading "Yes." / "Not yet." so it reads on after another sentence.
   const shouldTrain = () => answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState, now).replace(/^(Yes|Not yet)\. /, '');
@@ -985,31 +996,31 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const words = msg.split(/\s+/).length;
 
   // Thanks.
-  if (/^(thanks|thank you|thankyou|thx|cheers|ta|ok thanks|great thanks|perfect|awesome|nice one|got it|ok|okay|cool)\b/.test(msg) && words <= 4) {
+  if (is('thanks') && words <= 4) {
     return `Any time. Next up is ${activeWorkout.name}.`;
   }
 
   // How hard to push: reps in reserve and failure, from today's plan.
-  if (/\b(to failure|till failure|until failure|failure|rir|reps? in reserve|reps? to spare|reps? in the tank|left in the tank|how hard (should|do) i)\b/.test(msg) && !/\be?1rm\b/.test(msg)) {
+  if (is('effort')) {
     return `Reps in the tank (RIR, reps in reserve) are the good reps you could still do when you stop a set. Today, stop with ${effortToday(activeWorkout, readinessState)}. Stopping a rep or two early builds muscle about as well as going to failure, and you recover faster for your next workout.`;
   }
 
   // More than the plan: twice a day, every day.
   // "I missed two workouts" is about missing them, not doubling up (answered by the missed-workout reply below).
-  if (!/\b(missed|miss(ing)?|skip(ped|ping)?)\b/.test(msg) && (/\b(twice|two (workouts|sessions)|2 (workouts|sessions)|double session|(another|second|extra) (workout|session))\b/.test(msg) || /\b(train|lift|work ?out)\w* (every ?day|daily|7 days)\b/.test(msg))) {
+  if (is('two_a_day')) {
     const plan = resolveActivePlan(profile);
     return `Stick to one workout a day. Muscle is built while you recover, so a second session on the same day takes away from your next one instead of adding to it. Your plan is ${plan.workoutsPerWeek} sessions a week. If you want to do more today, an easy walk, ride or swim of 20 minutes or more counts as an active day.`;
   }
 
   // Short on time.
-  if (/\b(short on time|in a (rush|hurry)|not much time|pressed for time|running late|limited time|quick (workout|session)|shorter (workout|session))\b/.test(msg) || (/\b\d+ ?(min|mins|minutes)\b/.test(msg) && /\b(only|just|have|got)\b/.test(msg) && !/\brest\b/.test(msg))) {
+  if (is('short_on_time')) {
     const first = today.slice(0, 3).map((e) => e.name);
     if (!first.length) return "There's nothing planned in today's workout to shorten.";
     return `Short on time: do today's exercises in order and stop when your time is up. The ones to keep are the first in the list: ${listAnd(first)}. Keep the planned rest on those so the weight and reps hold. Every set you log counts, and your plan carries on from what you logged. ${COACH_OFFERS.trim_sets}`;
   }
 
   // How long the workout takes: only from measured times.
-  if (/\bhow long\b.*\b(take|workout|session|today|last)\b|\bhow much time\b/.test(msg) && !/\brest\b/.test(msg)) {
+  if (is('workout_length')) {
     const working = today.reduce((n, e) => n + e.sets.filter(isWorking).length, 0);
     const timed = done.filter((w) => (w.durationMinutes ?? 0) > 0);
     const same = timed.filter((w) => w.name === activeWorkout.name).slice(-3);
@@ -1025,45 +1036,42 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // Missed sessions and restarting (explicit reset-to-day-1 requests are handled as a plan action in aiAssistantService).
-  const isProgramResetRequest =
-    /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(1|one)|workout\s*1|week\s*1|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(1|one)|workout\s*1|week\s*1|(the\s+)?(beginning|start|scratch)))\b/.test(msg);
-  if (
-    !isProgramResetRequest &&
-    /\b(missed|miss(ing)?|fell off|off track|haven'?t (trained|been)|been away|been (ill|sick)|took (a|some) (week|weeks|time|break)|time off|start(ing)? again|restart\w*|get(ting)? back (into|to)|skip(ped|ping)?)\b/.test(msg)
-  ) {
+  if (!is('plan_reset') && is('missed')) {
     const p = planPosition(profile, workouts, activities);
     const last = done[done.length - 1];
-    const gap = last ? Math.floor((now - new Date(last.completedAt || last.date).getTime()) / DAY_MS) : 0;
+    const gap = last ? daysBetweenLocalDates(workoutDay(last), localDateString(new Date(now))) : 0;
+    // The athlete's own training days (set in onboarding): a missed one rolls to today, "never miss twice".
+    const habit = evaluateHabitAnchor(profile.habitAnchor, workouts, [], now);
     const next = p.nextLabel ? `Your next session is still ${p.nextLabel} (${p.nextNumber} of ${p.total})` : `Your next session is ${activeWorkout.name}`;
     if (/\bskip\b/.test(msg) && !/\b(skipped|missed)\b/.test(msg)) {
       return `You can leave a workout for another day and it waits for you, but the plan doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
     }
-    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''} Restarting is the skill that matters most.`;
+    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''}${habit.rolledOverFromMissedDay && habit.detail ? ` ${habit.detail}` : ''} Restarting is the skill that matters most.`;
   }
 
   // Normal muscle soreness (pain goes to the safety reply before this runs).
-  if (/\b(sore|soreness|doms|stiff|aching|achy)\b/.test(msg)) {
+  if (is('soreness')) {
     return `Muscle soreness for a day or two after training is common, especially with new exercises, and it isn't a measure of a good workout. ${shouldTrain()} Sharp pain or pain in a joint is different: stop that movement and get it checked by a doctor or physiotherapist.`;
   }
 
   // Bad night, or feeling good.
-  if (/\b(slept|sleep) (badly|bad|poorly|terribly|awful)\b|\bbad(ly)? (night|sleep)\b|\b(didn'?t|did not|hardly|barely|couldn'?t) sleep\b|\bno sleep\b|\bup all night\b/.test(msg)) {
+  if (is('bad_sleep')) {
     return readyToTrain()
       ? `One bad night rarely spoils a workout. ${shouldTrain()} If you feel off once you start, keep the planned weight and stop each set with an extra rep or two in the tank; your plan adjusts from what you log.`
       : `${shouldTrain()} So rest is the right call after a bad night anyway.`;
   }
-  if (/\bhow (much|many hours( of)?) sleep\b/.test(msg)) {
+  if (is('sleep_need')) {
     const latest = [...biometrics].reverse().find((b) => b.sleepHours > 0);
     return `Most adults need 7–9 hours a night, and sleep is when most recovery from training happens.${latest ? ` Your latest recorded night was ${latest.sleepHours} hours.` : ''} A regular bedtime helps more than catching up at the weekend.`;
   }
-  if (/\b(feel|feeling)s? (great|good|strong|amazing|fresh|energi[sz]ed|fantastic)\b/.test(msg)) {
+  if (is('feeling_good')) {
     return readyToTrain()
       ? `Good. ${shouldTrain()} Use it to reach the top of today's rep targets with clean reps; the weight goes up by itself once every set gets there.`
       : `Good to hear. ${shouldTrain()}`;
   }
 
   // What counts toward the weekly sessions goal.
-  if (/\bwhat counts\b|\bcounts? as (a|an) (session|active day|workout)\b|\bdoes (a |an |my )?[a-z ]+ count\b/.test(msg)) {
+  if (is('what_counts')) {
     return 'A session is a day with a finished workout, or an active day: 20 minutes or more of something you set out to do, like a ride, run, walk, swim, class or sport. Two workouts on one day count once, and steps on their own don\'t count. Weeks run Monday to Sunday.';
   }
 
@@ -1075,25 +1083,12 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
           ctx.knowledgeGraph?.goals.some((g) => g.id === ctx.place?.goalId && g.measure.type === 'target' && g.measure.metric === 'steps'))
     );
   const onWhoopScreen = ctx.place?.detail === 'whoop';
-  const asksAboutStepsCardioFit =
-    /\bsteps\b/.test(msg) &&
-    /\b(count|active day|workout|cardio|fit|instead)\b/.test(msg) &&
-    !/\b(goal|target|trend|progress|improv\w*|increas\w*|raise|hit|reach|more steps|average|avg)\b/.test(msg);
+  const asksAboutStepsCardioFit = is('steps_cardio_fit');
 
   // Steps: today's count, progress over time, trend, goal standing & how to improve
   // (also handles open follow-ups like "how am I doing?" or "how can I improve?" when viewing the Steps screen or a Steps goal).
-  const asksStepsDirectly =
-    /\bsteps?\b/.test(msg) &&
-    !asksAboutStepsCardioFit &&
-    (/\b(how many|what('?s| are) my|step count|steps today|today'?s steps|average|avg|trend\w*|progress\w*|over time|improv\w*|increas\w*|raise|boost|hit|reach|more|better|tips?|advice|help|doing|going)\b/.test(
-      msg
-    ) ||
-      words <= 3);
-  const asksContextualSteps =
-    onStepsScreen &&
-    /\b(how am i (doing|getting on|going)|how'?s (it|my|this)|trend\w*|progress\w*|over time|improv\w*|increas\w*|raise|boost|hit|reach|more|better|tips?|advice|help)\b/.test(
-      msg
-    );
+  const asksStepsDirectly = is('mentions_steps') && !asksAboutStepsCardioFit && (is('steps') || words <= 3);
+  const asksContextualSteps = onStepsScreen && is('steps_followup');
   if (asksStepsDirectly || asksContextualSteps) {
     const stepsInfo = buildStepsCoachingSummary(biometrics, profile, now);
     const wantsImprove = /\b(improv\w*|increas\w*|raise|boost|more|better|tips?|advice|help|hit|reach)\b/.test(msg);
@@ -1114,8 +1109,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Contextual open follow-ups when viewing Whoop metrics screen (specific recovery/strain queries continue to KG citations).
   if (
-    onWhoopScreen &&
-    /\b(how am i (doing|looking)|how'?s (my|it)|improv\w*|tips?|advice|what do these|mean|explain)\b/.test(msg)
+    onWhoopScreen && is('whoop_followup')
   ) {
     const whoopSummary = buildWhoopCoachingSummary(biometrics, workouts, profile);
     const tip =
@@ -1128,7 +1122,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // Cardio and active days.
-  if (/\b(cardio|running|runs?|ran|jog\w*|cycling|cycled?|rode|bike|swim\w*|swam|walk(s|ed|ing)?|hik(e|ed|ing)|hiit|conditioning|steps|active days?)\b/.test(msg) && !/\b(lunge|carry|treadmill desk)\b/.test(msg)) {
+  if (is('cardio')) {
     // Reporting a session already done: how it gets counted.
     if (/\b(i|we) (just )?(walked|ran|rode|cycled|swam|hiked|did|went)\b/.test(msg) && !/\b(should|can|could)\b/.test(msg)) {
       return `Nice. A session you set out to do of 20 minutes or more counts as an active day and keeps your streak. If your watch recorded it, it's added by itself; otherwise add it on the Workout tab with "Log active day".`;
@@ -1142,20 +1136,20 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // Growing a particular muscle: this week's sets for it against its target.
-  if (ctx.weeklySets && musclesNamed(msg).length > 0 && /\b(bigger|grow\w*|build|size|lagging|bring up|more muscle|fill out)\b/.test(msg)) {
+  if (ctx.weeklySets && musclesNamed(msg).length > 0 && is('grow_muscle')) {
     return `A muscle grows from enough hard sets each week, taken close to failure, with reps or weight going up over time. Your plan sets all three; here is where you are this week.\n\n${ctx.weeklySets(msg)}`;
   }
 
   // An easier week.
-  if (/\bdeload\w*\b|\b(easy|easier|light|lighter|recovery) week\b|\bweek off\b/.test(msg)) {
+  if (is('deload')) {
     const plan = resolveActivePlan(profile);
     if (!plan.id.startsWith('starter')) return null;
     return `Week 6 of your plan is realisation, a deload: about half the sets at the same weights, leaving 3–4 reps in the tank, so fatigue clears before the next block. Weeks 1–4 are accumulation (sets and effort build) and week 5 is intensification (heavier loads, about 2 fewer reps). On a low-recovery day your weights also hold and you stop each set earlier. If you feel run down for several days, take the rest you need: your next workout waits for you.`;
   }
 
   // What an exercise trains, and how to do it.
-  const asksMuscles = /\b(what|which) muscles?\b|\bwhat (does|do)\b.*\b(work|train|target|hit)\b|\bwhat (is|are)\b.*\bgood for\b/.test(msg) && !/\b(weight|reps?|sets?|today)\b.*\btarget\b|\btarget (weight|reps?)\b/.test(msg);
-  const asksHow = /\bhow (do|should|can) (i|you|we) (do|perform|set up)\b|\bhow to (do|perform)\b|\b(form|technique) (for|on)\b|\b(properly|correctly|right way)\b/.test(msg);
+  const asksMuscles = is('exercise_muscles');
+  const asksHow = is('exercise_how');
   if (asksMuscles || asksHow) {
     const named = findExerciseNamed(msg, activeWorkout, exerciseCatalog);
     if (named?.def) {
@@ -1186,7 +1180,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // Disliking an exercise.
-  if (/\b(hate|don'?t like|dislike|can'?t stand|not a fan of|boring|don'?t enjoy)\b/.test(msg)) {
+  if (is('dislike_exercise')) {
     const named = findExerciseNamed(msg, activeWorkout, exerciseCatalog);
     if (named?.session) return answerSwap(msg, activeWorkout, exerciseCatalog);
     if (named?.def) return `${named.def.name} isn't in today's workout. When it comes up, tap the swap button on it and pick another exercise that trains the same muscles (${friendly(named.def.primaryMuscle)}); your plan carries on with the one you choose.`;
@@ -1196,10 +1190,10 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // The last workout, from the log.
-  if (!/\bwhy\b/.test(msg) && /\bwhat did i do\b|\b(my|the) (last|previous) (workout|session)\b|\blast workout\b|\byesterday'?s (workout|session)\b/.test(msg)) {
+  if (is('last_workout')) {
     const last = done[done.length - 1];
     if (!last) return "You haven't finished a workout yet. Your first one is ready on the Workout tab.";
-    const days = Math.floor((now - new Date(last.completedAt || last.date).getTime()) / DAY_MS);
+    const days = daysBetweenLocalDates(workoutDay(last), localDateString(new Date(now)));
     const lines = last.exercises
       .map((ex) => {
         const sets = ex.sets.filter((s) => s.completed && isWorking(s));
@@ -1219,30 +1213,25 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // How many workouts so far.
-  if (/\bhow many (workouts|sessions)\b.*\b(done|finished|completed|logged|so far|did)\b|\b(workouts|sessions) (have i|i'?ve) (done|finished|completed)\b/.test(msg)) {
+  if (is('workout_count')) {
     const p = planPosition(profile, workouts, activities);
     return `You've finished ${plural(done.length, 'workout')} in total. In your ${p.plan.name}, ${p.overview.completedCount} of ${p.total} sessions are done and ${p.remaining} ${p.remaining === 1 ? 'is' : 'are'} left.`;
   }
 
   // Strongest and weakest lifts, from the strength levels.
-  if (/\b(weakest|strongest|best|worst) (lift|lifts|exercise|movement)\b|\bweak points?\b/.test(msg)) {
+  if (is('weakest_strongest')) {
     return ctx.strengthLevels();
   }
 
   // How am I doing.
-  if (/\bhow am i (doing|getting on|going)\b|\bhow'?s (it|my training) going\b/.test(msg)) {
+  if (is('how_am_i_doing')) {
     if (!done.length) return `You're just getting started: your first workout, ${activeWorkout.name}, is ready on the Workout tab. Once you've logged it, I'll track every lift and show you how it's moving.`;
     const p = planPosition(profile, workouts, activities);
     return `${p.overview.completedCount} of ${p.total} sessions done in your ${p.plan.name} (week ${p.week} of ${p.totalWeeks}). ${answerStreak(workouts, activities, now)}\n\n${ctx.progressSummary()}`;
   }
 
   // What to focus on (situational lifestyle/schedule/topic constraints go to the conversational model).
-  if (
-    /\b(focus on|priorit\w*|most important|concentrate on|work on most)\b/.test(msg) &&
-    !/\b(work|hectic|busy|stress|travel|sleep|motivat\w*|habit|diet|food|mindset|plateau|technique|form|mobility|recover\w*)\b/.test(
-      msg
-    )
-  ) {
+  if (is('focus')) {
     const p = planPosition(profile, workouts, activities);
     const recovery = readinessState === 'Amber Shield' ? ' Your recovery is low today, so sleep and an easier session come first.' : '';
     return `Two things move you forward, in this order:\n1. Turning up. ${p.overview.completedCount} of ${p.total} sessions are done${p.nextLabel ? `; next is ${p.nextLabel}` : ''}.\n2. Beating last time by one rep on your first sets, with clean form. The weight goes up by itself once every set reaches the top of its range.${recovery}`;
@@ -1250,8 +1239,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Bodyweight and its trend: only from weigh-ins the athlete logged.
   const weighIns = biometrics.filter((b) => (b.bodyweightKg || 0) > 0).sort((a, b) => a.date.localeCompare(b.date));
-  const asksOwnWeight = /\b(what'?s|what is|how much is)\b.*\b(my (body ?weight|weight|7[- ]?day average|ema|bodyweight ema)|7[- ]?day weight)\b|\b(do i|i) weigh\b/.test(msg) && !/\b(for|on|lift|bench|squat|press|curl|row)\b/.test(msg);
-  const asksTrend = /\b(losing|lose|lost|gaining|gain|gained|putting on|dropping)\b.*\b(fat|weight|muscle|mass|size)\b/.test(msg) && !/\b(scale|recomp\w*|measure\w*)\b/.test(msg);
+  const asksOwnWeight = is('own_weight');
+  const asksTrend = is('weight_trend');
   if (asksOwnWeight || asksTrend) {
     if (!weighIns.length) {
       return `You haven't logged a weigh-in yet, so I can't tell you. Log your weight in Progress → Body weight, ideally each morning; after a week I can show you which way it's moving.`;
@@ -1278,7 +1267,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // Calories and supplements: fixed guidance, no invented figures.
-  if (/\b(calories?|kcal|macros?|deficit|surplus|how much (should|do) i eat)\b/.test(msg)) {
+  if (is('calories')) {
     const goal =
       profile.goalPhase === 'Cut / Recomp'
         ? 'To lose fat, eat a little less than you burn and keep protein high so you hold on to muscle.'
@@ -1287,7 +1276,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
         : 'To build muscle, eat a little more than you burn, with enough protein.';
     return `I don't track food, so I can't give you a calorie number. ${goal} Your weekly average weight is the check: log it in Progress → Body weight and adjust your portions by how it moves over two or three weeks. Ask me about protein for a daily target.`;
   }
-  if (/\b(creatine|supplements?|bcaas?|pre-?workout (powder|drink|supplement))\b/.test(msg)) {
+  if (is('supplements')) {
     return `Creatine monohydrate is the one supplement with strong evidence for strength and muscle: 3–5 g a day, at any time, every day. It's considered safe for healthy adults; check with your doctor first if you have a kidney condition or take regular medication. Everything else matters far less than training, protein and sleep.`;
   }
 

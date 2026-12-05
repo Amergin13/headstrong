@@ -10,7 +10,6 @@ import {
   buildSwapWhyThisWorksForExercise,
   createOverlayForTrainingLocation,
   createPresetOverlay,
-  evaluateSingleExerciseContinuitySwap,
   overlayToTrainingLocation,
   resolveActiveOverlay,
 } from '../engine/continuityEngine';
@@ -34,7 +33,6 @@ import {
   getMovementFamilyLabel,
   getMovementVectorId,
   prescribeDoubleProgression,
-  prescribeExerciseSwap,
 } from '../engine/progression';
 import { reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
@@ -72,7 +70,7 @@ import {
 } from '../engine/types';
 import { ensureWarmupSetsOnExercise, isCompoundMovement, isFirstCompoundForPillar } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
-import { localDateOffset, localDateString } from '../utils/date';
+import { localDateOffset, localDateString, DAY_MS } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 import type { CoachTurnSubject } from './coachPersonalization';
 import { liftName } from './athleteGoals';
@@ -93,7 +91,7 @@ import { detectProgressWidgetChange } from './progressWidgets';
 import { BODY_MEASUREMENT_SITES, BodySiteDefinition } from './renphoBluetooth';
 import { prepareSessionForAthlete, startingWeightForNewExercise, swapExerciseInWorkout } from './sessionPreparation';
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
-import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
+import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';
@@ -1595,11 +1593,12 @@ export async function executeAdjustWorkoutVolume(
   }
 
   // Parse explicit target set count, set delta, or load percentage from args or details text.
+  const targetSetsMatch = detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i);
   const explicitTargetSets =
     typeof rawArgs.target_sets === 'number'
       ? Math.max(1, Math.min(10, Math.round(rawArgs.target_sets)))
-      : detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i)
-        ? Math.max(1, Math.min(10, Number(detailText.match(/\b(?:to|at)\s+(\d+)\s*(?:working\s*)?sets?\b/i)![1])))
+      : targetSetsMatch
+        ? Math.max(1, Math.min(10, Number(targetSetsMatch[1])))
         : undefined;
   const parsedDeltaMatch = detailText.match(/(?:^|\s)[+-]?(\d+)\s*(?:more|extra|working)?\s*sets?\b/i);
   const deltaStep =
@@ -2150,7 +2149,7 @@ export async function executeSwitchLocation(
         : 'TODAY_ONLY';
     const expiresAtEpochMs =
       typeof rawArgs.duration_days === 'number' && rawArgs.duration_days > 0
-        ? nowMs + Math.round(rawArgs.duration_days) * 24 * 60 * 60 * 1000
+        ? nowMs + Math.round(rawArgs.duration_days) * DAY_MS
         : undefined;
     const profileType =
       typeof rawArgs.max_dumbbell_kg === 'number'

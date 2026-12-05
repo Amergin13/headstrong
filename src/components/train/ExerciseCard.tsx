@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import {
   ExerciseDefinition,
   ExerciseSession,
@@ -67,7 +67,6 @@ interface ExerciseCardProps {
 }
 
 export const ExerciseCard: React.FC<ExerciseCardProps> = ({
-  exerciseIndex,
   exercise,
   exerciseDef,
   exerciseCatalog = [],

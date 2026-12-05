@@ -1,5 +1,5 @@
 import { CoreProgressWidgetId, ExerciseDefinition, ProgressWidgetId, UserProfile, WorkoutSession, isWhoopConfigured } from '../engine/types';
-import { findExerciseNamed } from './coachAnswers';
+import { EVERYDAY_LIFT_NAMES, findExerciseNamed } from './coachAnswers';
 
 export interface ProgressWidgetDefinition {
   id: CoreProgressWidgetId;
@@ -329,15 +329,6 @@ const CHART_ALIAS_ENTRIES: { ids: ProgressWidgetId[]; alias: string; re: RegExp 
   ),
 ].sort((a, b) => b.alias.length - a.alias.length);
 
-const EVERYDAY_LIFT_WIDGET_ALIASES: { re: RegExp; exerciseId: string }[] = [
-  { re: /\b(?<!incline |flat dumbbell |flat db |seated cable )bench(?: press)?\b/i, exerciseId: 'ex-bench-press' },
-  { re: /\b(?<!split |goblet |single-leg |paused |bodyweight )(?:back )?squats?\b/i, exerciseId: 'ex-barbell-squat' },
-  { re: /\b(?<!romanian |single-leg )deadlifts?\b/i, exerciseId: 'ex-deadlift' },
-  { re: /\b(?:overhead press|ohp|(?<!dumbbell |db |seated |seated db )shoulder press|military press)\b/i, exerciseId: 'ex-ohp' },
-  { re: /\b(?:chin[\s-]?ups?|pull[\s-]?ups?|chins)\b/i, exerciseId: 'ex-chinup' },
-  { re: /\b(?:romanian deadlifts?|rdls?)\b/i, exerciseId: 'ex-rdl' },
-];
-
 const ADD_VERB_RE = /\b(add|show|enable|turn on|put back|put|display|include|track|pin|bring back|restore|keep)\b/;
 const REMOVE_VERB_RE = /\b(remove|hide|disable|turn off|take off|drop|unpin|clear|stop showing|don'?t show|do not show|without)\b/;
 const WIDGET_ANCHOR_RE =
@@ -382,7 +373,7 @@ export function findWidgetsInText(
   }
 
   // 3. Everyday lift names ("bench press", "squat", "rdl") when they map directly to a lift in catalog.
-  for (const alias of EVERYDAY_LIFT_WIDGET_ALIASES) {
+  for (const alias of EVERYDAY_LIFT_NAMES) {
     const m = alias.re.exec(working);
     if (m && exerciseCatalog.some((d) => d.id === alias.exerciseId)) {
       pushId(exerciseWidgetId(alias.exerciseId));

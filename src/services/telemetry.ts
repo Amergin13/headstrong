@@ -72,7 +72,7 @@ function hasLocalStorage(): boolean {
   }
 }
 
-function loadStore(): TelemetryStoreState {
+function loadTelemetryStore(): TelemetryStoreState {
   if (!hasLocalStorage()) return memoryStore;
   try {
     const raw = localStorage.getItem(TELEMETRY_STORAGE_KEY);
@@ -167,11 +167,11 @@ function scheduleTelemetryFlush(delayMs = FLUSH_DEBOUNCE_MS): void {
 }
 
 export function isTelemetryEnabled(): boolean {
-  return !loadStore().optOut;
+  return !loadTelemetryStore().optOut;
 }
 
 export function setTelemetryOptOut(optOut: boolean): void {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.optOut === optOut) return;
   store.optOut = optOut;
   if (optOut) {
@@ -193,7 +193,7 @@ export function trackMetric(
   value = 1,
   rawTags?: Record<string, string | number | boolean | undefined | null>
 ): TelemetrySample | null {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.optOut) return null;
 
   const mergedTags = {
@@ -244,7 +244,7 @@ export function trackMetric(
  */
 export function seedAlreadyStartedWorkout(workoutId: string): void {
   if (!workoutId) return;
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.startedWorkoutIds.includes(workoutId)) return;
   store.startedWorkoutIds = [...store.startedWorkoutIds, workoutId].slice(-MAX_STARTED_WORKOUT_IDS);
   saveStore(store);
@@ -263,7 +263,7 @@ export function markWorkoutStartedIfFirstSet(params: {
   isFirstEverWorkout: boolean;
 }): boolean {
   if (!params.workoutId) return false;
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.optOut) return false;
   if (store.startedWorkoutIds.includes(params.workoutId)) return false;
 
@@ -299,7 +299,7 @@ export function trackWorkoutCompletedMetrics(params: {
   completedWeek?: number;
   isBlockCompleted?: boolean;
 }): void {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.optOut) return;
 
   // Ensure workout.started was counted even if sets were batch-completed before finish
@@ -395,7 +395,7 @@ export async function flushTelemetryQueue(options?: {
   fetchImpl?: typeof fetch;
   useBeacon?: boolean;
 }): Promise<{ sent: number; remaining: number }> {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   if (store.optOut || store.pendingQueue.length === 0) {
     return { sent: 0, remaining: 0 };
   }
@@ -436,7 +436,7 @@ export async function flushTelemetryQueue(options?: {
         new Blob([payload], { type: 'application/json' })
       );
       if (ok) {
-        const latest = loadStore();
+        const latest = loadTelemetryStore();
         latest.pendingQueue = latest.pendingQueue.slice(chunkRaw.length);
         saveStore(latest);
         return { sent: batch.length, remaining: latest.pendingQueue.length };
@@ -459,7 +459,7 @@ export async function flushTelemetryQueue(options?: {
       keepalive: true,
     });
     if (res && res.ok) {
-      const latest = loadStore();
+      const latest = loadTelemetryStore();
       latest.pendingQueue = latest.pendingQueue.slice(chunkRaw.length);
       saveStore(latest);
       return { sent: batch.length, remaining: latest.pendingQueue.length };
@@ -473,11 +473,11 @@ export async function flushTelemetryQueue(options?: {
 }
 
 export function getTelemetryStoreSnapshot(): TelemetryStoreState {
-  return loadStore();
+  return loadTelemetryStore();
 }
 
 export function getTelemetryGoalsSummary(): TelemetryGoalsSummary {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   return computeTelemetryGoalsSummary({
     counters: store.counters,
     histograms: store.histograms,
@@ -486,7 +486,7 @@ export function getTelemetryGoalsSummary(): TelemetryGoalsSummary {
 }
 
 export function exportTelemetryReportJSON(): string {
-  const store = loadStore();
+  const store = loadTelemetryStore();
   const summary = getTelemetryGoalsSummary();
   return JSON.stringify(
     {
@@ -505,7 +505,7 @@ export function exportTelemetryReportJSON(): string {
 }
 
 export function clearTelemetryData(preserveOptOut = false): void {
-  const prevOptOut = preserveOptOut ? loadStore().optOut : false;
+  const prevOptOut = preserveOptOut ? loadTelemetryStore().optOut : false;
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;

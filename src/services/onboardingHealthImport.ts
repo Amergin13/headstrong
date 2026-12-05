@@ -1,3 +1,4 @@
+import { DAY_MS } from '../utils/date';
 import { DetectedActivity } from '../engine/activeDays';
 import { BiometricLog } from '../engine/types';
 import { formatHeight, formatPreciseWeight, HeightUnit, WeightUnit } from '../utils/units';
@@ -106,7 +107,7 @@ export async function importFromHealthConnectBridge(
   lookbackDays = DEFAULT_LOOKBACK_DAYS
 ): Promise<OnboardingHealthImportResult> {
   const status = getHealthConnectStatus();
-  const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
+  const since = new Date(Date.now() - lookbackDays * DAY_MS);
 
   const [bioRes, stepsRes, sessRes] = await Promise.allSettled([
     status.biometricsGranted || status.heightGranted
@@ -173,20 +174,6 @@ export function importFromAppleHealthXml(
     source: 'apple_health_export',
     ...summarizeExtractedMetrics(parsed.biometrics, activities, parsed.demographics),
   };
-}
-
-/**
- * Auto-detects and parses either an Apple Health XML export (`export.xml`) or a Health Connect JSON export.
- */
-export function importFromHealthExportFile(
-  rawText: string,
-  referenceDate: Date = new Date()
-): OnboardingHealthImportResult {
-  const trimmed = rawText.trim();
-  if (trimmed.startsWith('<')) {
-    return importFromAppleHealthXml(trimmed, referenceDate);
-  }
-  return importFromHealthConnectJson(trimmed, referenceDate);
 }
 
 /** Concise, truthful 1-line summary of what Health Connect or Apple Health actually imported. */

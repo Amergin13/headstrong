@@ -1,5 +1,4 @@
 import {
-  PROGRESSION_RULES,
   capAndSnapWeight as capAndSnapEquipmentWeight,
   equivalentWeightForReps,
   evaluateRepRangeDoubleProgression,

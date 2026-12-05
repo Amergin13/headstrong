@@ -3,7 +3,7 @@ import { Check, ChevronRight, CircleDashed, Clock, Minus, X } from 'lucide-react
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { buildAthleteKnowledgeGraph, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
@@ -69,6 +69,8 @@ interface ProgramPlanViewProps {
   trainingPlan: TrainingPlan;
   /** Active days, for plans with a weekly active day. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   onLogActivity?: () => void;
   workouts: WorkoutSession[];
   biometrics: BiometricLog[];
@@ -111,6 +113,7 @@ interface ProgramPlanViewProps {
 export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   trainingPlan,
   activities = [],
+  knowledgeGraph: knowledgeGraphProp,
   onLogActivity,
   workouts,
   biometrics,
@@ -166,6 +169,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
+      knowledgeGraphProp ??
       buildAthleteKnowledgeGraph(
         workouts,
         biometrics,
@@ -174,7 +178,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         weeklyVolume,
         activities
       ),
-    [workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
+    [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(
     () =>

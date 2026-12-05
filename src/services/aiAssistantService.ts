@@ -1,3 +1,7 @@
+import { WEIGHT_WITH_UNIT } from '../utils/units';
+import { soundsLikeSurveillance } from './coachPersonalization';
+import { coachIntentMatches } from './coachIntents';
+import { DAY_MS } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import {
@@ -66,7 +70,6 @@ import {
 import { forgetOnDeviceExchange, getOnDeviceModelStatus, isOnDeviceModelReady, promptOnDeviceModel } from './onDeviceModel';
 import {
   canUseMusclePlan,
-  isPlanProgram,
   resolveActivePlan,
 } from '../engine/trainingPlans';
 import { planWorkoutLabel } from '../engine/muscleBuildingProgram';
@@ -74,7 +77,7 @@ import { formatPreciseWeight, formatWeight } from '../utils/units';
 import { calculateWarmupPrescription } from '../engine/warmup';
 import { PROGRESSION_RULES } from '../engine/progressionRules';
 import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { bodyweightOnDate } from '../engine/ema';
 import {
   runReadAloudQaGate,
   plainLanguageRewrite,
@@ -114,7 +117,6 @@ import {
   answerRestTimes,
   answerShouldTrain,
   answerStreak,
-  answerSwap,
   answerSwapWithOptions,
   answerWeeklySchedule,
   answerWeeklySets,
@@ -155,7 +157,12 @@ import {
   promptFlashLiteStructured,
   recordFlashLiteExchange,
 } from './geminiFlashLite';
-import { isDoneWorkingSet, isTimedSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
+import { isDoneWorkingSet, isWorkingSet, setWeightKg, isStrengthSet } from '../engine/sets';
+
+
+/** "swap X with Y" (both named) and "swap X" (pick a replacement): one shape for today's workout and the program. */
+const TWO_SIDED_SWAP_RE = /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i;
+const ONE_SIDED_SWAP_RE = /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i;
 
 export { exerciseNamedIn };
 
@@ -1092,7 +1099,7 @@ export function buildProgressSummary(workouts: WorkoutSession[], unit: 'kg' | 'l
   if (completed.length === 0) {
     return "You haven't finished a workout yet. Once you do, I'll track every lift and show you how it's moving.";
   }
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const weekAgo = Date.now() - 7 * DAY_MS;
   const lastWeek = completed.filter((w) => new Date(w.completedAt || w.date).getTime() >= weekAgo).length;
 
   // Best working set per exercise per session, in time order.
@@ -1205,11 +1212,6 @@ function detectEquipmentChanges(
   return results;
 }
 
-function detectEquipmentChange(
-  lowerMsg: string
-): { equipment: (typeof EQUIPMENT_KEYWORDS)[number]; action: 'add' | 'remove' } | null {
-  return detectEquipmentChanges(lowerMsg)[0] ?? null;
-}
 
 /**
  * A small model invents numbers, so a chat answer is only shown if every weight, percentage or larger
@@ -1306,12 +1308,12 @@ function buildEstimatedMaxAnswer(
     return 'Which lift do you mean? Ask me for your bench, squat or deadlift, for example.';
   }
   const spelled = lift.replace(' ', '-');
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
+  const bwOn = bodyweightOnDate(biometrics, bodyweightKg);
   let best: { name: string; kg: number; includesBodyweight: boolean; bestReps: number; bestAddedKg: number } | null = null;
   let bestSingleKg = 0;
   let needsBodyweight = false;
   for (const w of workouts.filter((session) => session.completed)) {
-    const sessionBw = emaLookup ? emaLookup(w.date, bodyweightKg) : bodyweightKg;
+    const sessionBw = bwOn(w.date);
     for (const ex of w.exercises) {
       const name = ex.name.toLowerCase();
       if (!(namedId && ex.exerciseId === namedId) && !name.includes(lift) && !name.includes(spelled)) continue;
@@ -1588,9 +1590,7 @@ async function processAssistantMessageCore(
   // 0. INTENT: CUSTOMISE PROGRESS WIDGETS / CHANGE GOALS / OOUX ACTIONS
   // ============================================================================
   const resetProgramIntent =
-    /\b(reset|restart|re-start|start\s+over|go\s+back|back\s+to)\b.*\b(program|plan|cycle|day\s*(?:\d+|one)|workout\s*\d+|week\s*\d+|the\s+beginning|scratch)\b|\b(start|begin)\b.*\b(from\s+(day\s*(?:\d+|one)|workout\s*\d+|week\s*\d+|(the\s+)?(beginning|start|scratch)))\b/i.test(
-      lowerMsg
-    ) &&
+    coachIntentMatches('plan_reset', lowerMsg) &&
     !/\b(weight|load|barbell|timer|streak|app|data|account|factory|everything)\b/i.test(lowerMsg);
   const isResetQuestionOnly =
     resetProgramIntent &&
@@ -1764,7 +1764,7 @@ async function processAssistantMessageCore(
     const wtRepsM =
       /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)?\s*(?:x|×|for)\s*(\d+)\s*(?:reps?)?\b/i.exec(cleanPromptForCmd);
     const repsOnlyM = !wtRepsM && !lrM ? /\b(\d+)\s*reps?\b/i.exec(cleanPromptForCmd) : null;
-    const wtOnlyM = !wtRepsM ? /(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b/i.exec(cleanPromptForCmd) : null;
+    const wtOnlyM = !wtRepsM ? WEIGHT_WITH_UNIT.exec(cleanPromptForCmd) : null;
 
     if (!wtRepsM && !lrM && !durM && !repsOnlyM && !setNumM) return null;
 
@@ -1801,7 +1801,7 @@ async function processAssistantMessageCore(
 
   const twoSidedSwapMatch =
     !isAdvisoryQuestion
-      ? /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i.exec(
+      ? TWO_SIDED_SWAP_RE.exec(
           cleanPromptForCmd
         )
       : null;
@@ -1827,7 +1827,7 @@ async function processAssistantMessageCore(
 
   const oneSidedSwapMatch =
     !isAdvisoryQuestion && !twoSidedSwapCandidate
-      ? /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i.exec(cleanPromptForCmd)
+      ? ONE_SIDED_SWAP_RE.exec(cleanPromptForCmd)
       : null;
   const oneSidedSwapExercise = (() => {
     if (!oneSidedSwapMatch) return null;
@@ -2033,13 +2033,13 @@ async function processAssistantMessageCore(
 
   const programSwapTwoMatch =
     !isAdvisoryQuestion && isProgramScope
-      ? /^(?:swap|replace|substitute|switch|change)\s+(?:out\s+)?(.+?)\s+(?:with|for|to|instead\s+of|->|→)\s+(.+)$/i.exec(
+      ? TWO_SIDED_SWAP_RE.exec(
           cleanProgramScopedCmd
         )
       : null;
   const programSwapOneMatch =
     !isAdvisoryQuestion && isProgramScope && !programSwapTwoMatch
-      ? /^(?:swap|replace|substitute)(?:\s+out)?\s+(.+)$/i.exec(cleanProgramScopedCmd)
+      ? ONE_SIDED_SWAP_RE.exec(cleanProgramScopedCmd)
       : null;
   const programAddMatch =
     !isAdvisoryQuestion && isProgramScope && !programSwapTwoMatch && !programSwapOneMatch
@@ -2712,7 +2712,7 @@ async function processAssistantMessageCore(
   // 6. INTENT: LOG REST DAY / SHIFT WORKOUT (e.g. "I can't train today", "take a rest day")
   // ============================================================================
   else if (
-    /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(lowerMsg) &&
+    coachIntentMatches('rest_day', lowerMsg) &&
     (/\?\s*$/.test(lowerMsg) || /^(should|can|could|do|does|is|would|what|when|how|why)\b/.test(lowerMsg)) &&
     !(/\b(log|take|make|give\s+me|schedule|i\s+need|i\s+want|i'?m\s+taking)\b/.test(lowerMsg) &&
       (isPoliteCommandPrefix || !/^(should|can\s+i|could\s+i)\b/.test(lowerMsg)))
@@ -2722,7 +2722,7 @@ async function processAssistantMessageCore(
     const lead = /^Not yet\. /.test(check) ? 'Yes, rest today. ' : /^Yes\. /.test(check) ? "You don't need to. " : '';
     answerText = `${lead}${check.replace(/^(Not yet|Yes)\. /, '')} ${lead.startsWith('Yes') ? 'Say' : "If you'd rather rest, say"} "take a rest day" and ${activeWorkout.name} moves to tomorrow; missing a day doesn't set your plan back.`;
   } else if (
-    /\b(rest\s*day|can['’]?t\s*train|skip\s*today|shift\s*(workout|session|today)|day\s*off)\b/i.test(lowerMsg)
+    coachIntentMatches('rest_day', lowerMsg)
   ) {
     const outcome = await executeCoachToolCall('log_rest_day', {}, toolCtx);
     applyToolOutcome(outcome);
@@ -3060,7 +3060,7 @@ async function processAssistantMessageCore(
             lowerMsg
           ));
       // "How is my progress?" is about the athlete's own data, not a science card.
-      const isOwnProgressQuestion = /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(lowerMsg);
+      const isOwnProgressQuestion = coachIntentMatches('mentions_progress', lowerMsg);
 
       // Levels, balance and left/right questions about the athlete's own lifts: answered from their
       // data (movement standards), never by the model. "Why / how is it worked out" still gets the card.
@@ -3409,7 +3409,7 @@ async function processAssistantMessageCore(
           /\b((?:am i|how(?:'?s| is| are)|check|show|summarize|tell me about)\s+(?:my\s+|i\s+)?(?:progress\w*|improv\w*|getting\s+(?:stronger|better)|gains?|prs?|personal\s+(?:best|record)s?)|(?:my|recent)\s+(?:prs?|personal\s+(?:best|record)s?|progress|gains?))\b/i.test(
             lowerMsg
           ) || /^(?:progress|prs?|personal\s+(?:best|record)s?)\??$/i.test(lowerMsg.trim());
-        const isLooseProgressQuery = /\b(progress|progressing|improv\w*|stronger|getting better|gains?|prs?|personal (best|record)s?)\b/i.test(lowerMsg);
+        const isLooseProgressQuery = coachIntentMatches('mentions_progress', lowerMsg);
         const isProgressQuery =
           !isExplicitActionIntent &&
           (isExplicitOwnProgressQuery || (isLooseProgressQuery && !(await anyModelReady())));
@@ -3458,11 +3458,7 @@ async function processAssistantMessageCore(
             if (!qa.passed) {
               return `it failed the coaching voice gate (${(qa.violations[0] || 'hype, cliché, or judgmental wording').toLowerCase()}); write like a pragmatic coach`;
             }
-            if (
-              /\b(?:i\s+noticed|i\s+see\s+(?:that\s+)?you|according\s+to\s+your\s+(?:profile|data|records|log)|based\s+on\s+your\s+(?:data|history|profile|records)|looking\s+at\s+your\s+(?:data|profile|history))\b/i.test(
-                answer
-              )
-            ) {
+            if (soundsLikeSurveillance(answer)) {
               return 'it sounded like surveillance ("I noticed" / "based on your data"); state the coaching insight directly';
             }
             if (/\bTreise\s+(?:thinks|recommends|suggests|believes|wants|says|tailors)\b/i.test(answer)) {

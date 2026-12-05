@@ -12,11 +12,12 @@
  * 4. Concrete Absolute Load Over Abstract Percentages: use Δkg/Δlb and e1RM rounded to 0.1, never %.
  * 5. No Macro Volume Leakage: never output weekly muscle set counts (e.g., 7 of 13–19 hard sets).
  */
+import { round1 } from '../utils/units';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { buildExerciseBriefContractPrompt, runReadAloudQaGate } from '../engine/contentStrategy';
 import { isAssistedExercise, isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { getWorkoutCompletedAt } from '../engine/recovery';
-import { ExerciseSession, GoalPhase, ReadinessState, WorkoutSession, WorkoutSet } from '../engine/types';
+import { ExerciseSession, GoalPhase, ReadinessState, WorkoutSession } from '../engine/types';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import {
   buildGoalDrivenLine1,
@@ -33,6 +34,7 @@ import { promptOnDeviceModel } from './onDeviceModel';
 import {
   buildSummaryVoiceGuidelines,
   checkSummaryVoiceGuidelines,
+  summaryClaimProblem,
   normalizeSummaryVoice,
 } from './coachPersonalization';
 import { coalesceAiGeneration, readCachedAiText, writeCachedAiText } from './aiGenerationCache';
@@ -72,7 +74,6 @@ export interface ExerciseNoteFacts {
 export const EXERCISE_NOTE_SYSTEM_PROMPT =
   buildExerciseBriefContractPrompt() + buildSummaryVoiceGuidelines('exercise_brief');
 
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 function hash(text: string): string {
   let h = 5381;
@@ -316,9 +317,8 @@ export function checkExerciseNote(
 
   const text = `${rawLines[0]}\n${rawLines[1]}`;
 
-  if (/\b(as an ai|language model|the facts|facts provided|i am an?|i'm an?)\b/i.test(text)) {
-    return { problem: 'it talked about itself or the facts' };
-  }
+  const claimProblem = summaryClaimProblem(text, ['self_reference']);
+  if (claimProblem) return { problem: claimProblem };
 
   // Rule 2: Zero Table/Grid Duplication (no set counts, single-set rep counts, weight×rep notation, or target weight/sets/RIR).
   // Allow the exact prescribed rep range (e.g., "8–12 reps") when it appears in the facts so it can live naturally in Line 2 instead of a badge.

@@ -21,7 +21,7 @@ import {
   RankedSwapCandidate,
   rankSwapRecommendations,
 } from '../../services/swapRecommendations';
-import { X, ArrowRightLeft, ChevronDown, ChevronUp, Sparkles, Search } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, Sparkles, Search } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';

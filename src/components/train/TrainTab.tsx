@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { seedBodyweightKg } from '../../engine/ema';
 import { PageTopGradient } from '../common/PageTopGradient';
 import {
   ActiveSetPrescription,
@@ -22,12 +23,11 @@ import {
   isWhoopConfigured,
 } from '../../engine/types';
 import {
-  evaluateSingleExerciseContinuitySwap,
   recalibrateSetsAfterSet1,
   resolveActiveOverlay,
   resolveMovementPattern,
 } from '../../engine/continuityEngine';
-import { getActiveEquipmentInventory, snapWeightToInventory } from '../../engine/equipmentInventory';
+import { getActiveEquipmentInventory } from '../../engine/equipmentInventory';
 import { ReadinessEvaluation, evaluateSet1RirConfirmation } from '../../engine/readiness';
 import { ExerciseCard } from './ExerciseCard';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
@@ -56,7 +56,6 @@ import { formatSentenceCase } from '../../utils/typography';
 import { stepsOnDate } from '../../services/athleteGoals';
 import { ActiveDayCard } from './ActiveDayCard';
 import {
-  buildSwappedSessionExercises,
   prepareAddedExercise,
   startingWeightForNewExercise,
   swapExerciseInWorkout,
@@ -66,8 +65,6 @@ import {
   prescribeDoubleProgression,
   getMovementFamilyLabel,
   getMovementVectorId,
-  getSessionProgressNarrative,
-  prescribeExerciseSwap,
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
@@ -77,7 +74,7 @@ import {
   calculateE1RM,
   isTimedExercise,
 } from '../../engine/e1rm';
-import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
+import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -99,27 +96,17 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import '../../services/deviceModels';
-import {
-  generateWarmupSets,
-  isFirstCompoundForPillar,
-} from '../../engine/warmup';
 import { addSetToExercise, carryLoggedSetForward } from '../../engine/loadPersonalization';
 import {
   getSplitDaysForProgram,
   SplitDayType,
 } from '../../services/workoutGenerator';
 import {
-  CheckCircle2,
   Check,
-  ChevronDown,
-  ChevronUp,
-  TrendingUp,
   Calendar,
   History,
   ChevronRight,
   Footprints,
-  Moon,
-  BedDouble,
   SlidersHorizontal,
   Sparkles,
   Plus,
@@ -166,6 +153,8 @@ interface TrainTabProps {
   onUpdateProfile?: (update: Partial<UserProfile>) => void;
   /** Active days (rides, runs, walks, classes), kept alongside lifting workouts. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   /** Opens the manual activity logger (running, cycling, walking, swimming, etc.). */
   onLogActivity?: () => void;
   /** Opens the Activity apps connections modal (Strava, Health Connect, Watch). */
@@ -206,6 +195,7 @@ const PROGRAM_TITLES: Record<string, string> = {
 export const TrainTab: React.FC<TrainTabProps> = ({
   trainingPlan,
   activities = [],
+  knowledgeGraph: knowledgeGraphProp,
   activeWorkout,
   workouts,
   readiness,
@@ -403,7 +393,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               previousTargetState: profile.exerciseProgressionStates?.[ex.exerciseId] ?? null,
               overlay: activeEnv,
               exerciseCatalog,
-              userBodyweightKg: bodyweightEmaKg > 0 ? bodyweightEmaKg : 80,
+              userBodyweightKg: seedBodyweightKg(bodyweightEmaKg),
               unit: units.unit,
             });
 
@@ -734,15 +724,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   });
 
   const mesoWeek = profile.mesocycleWeek || 1;
-  const sessionNarrative = useMemo(
-    () =>
-      getSessionProgressNarrative(
-        mesoWeek,
-        profile.goalPhase || 'Lean Bulk',
-        readiness.state
-      ),
-    [mesoWeek, profile.goalPhase, readiness.state]
-  );
 
   const activeWorkoutRef = useRef(activeWorkout);
   activeWorkoutRef.current = activeWorkout;
@@ -891,9 +872,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const planWeek = planWorkoutNumber ? Math.ceil(planWorkoutNumber / trainingPlan.workoutsPerWeek) : undefined;
   // The week's phase, described the same way as on the Program page (calibration for a new lifter's week 1).
   const planWeekInfo = planWeek ? describePlanWeek(trainingPlan, planWeek, activeWorkout.blockPhase === 'calibration') : undefined;
-  const weekPillLabel = planWeek
-    ? `Week ${planWeek} of 6 • ${planWeekInfo?.label ?? ''}`
-    : `Week ${mesoWeek} of 6 • ${phaseMeta.name}`;
 
   const HOME_GEAR_LABELS: Record<string, string> = {
     dumbbells: 'Dumbbells',
@@ -972,8 +950,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
+      knowledgeGraphProp ??
       buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
-    [workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
+    [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
   const programLabel = planWorkoutNumber
     ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.label ?? ''})`

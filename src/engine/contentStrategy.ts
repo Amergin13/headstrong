@@ -9,7 +9,7 @@
  * 5. UI Microcopy, Action-Oriented Controls, Poka-Yoke Input Validation & Graceful Empty States
  * 6. Colleen Jones's Content Lifespiral Evaluation Matrix, Erika Hall's Read-Aloud QA Gate & ROT Audit
  */
-import { ExerciseSession, Gender, ReadinessState, StrengthPillar, WorkoutSession, WorkoutSet } from './types';
+import { ExerciseSession, ReadinessState, StrengthPillar } from './types';
 import { formatWeight, kgToUnit, roundDisplayWeight, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from './sets';
 import { objectRelationships } from './objectModel';
@@ -707,41 +707,6 @@ export interface CopeGoalChunk {
   Session_Count: number;
   Historical_Delta_kg: number;
   Label?: string;
-}
-
-export interface CopeAthleteChunk {
-  Bodyweight_kg: number;
-  Experience_Tier: 'beginner' | 'intermediate' | 'advanced';
-  Unit_Preference: WeightUnit;
-  Watch_Sync_State: 'connected' | 'disconnected';
-  Gender?: Gender;
-  Age?: number;
-  Goal_Phase?: string;
-  Active_Location?: 'gym' | 'home' | 'travel';
-  Wearable_Source?: string;
-}
-
-export interface CopeMuscleChunk {
-  Muscle_Name: string;
-  Weekly_Hard_Sets: number;
-  Target_Range: [number, number];
-  Status: 'below target' | 'on target' | 'above target';
-  Velocity_Pct: number;
-}
-
-export interface CopeJointChunk {
-  Joint_Name: string;
-  Strain_Score: number;
-  Status: string;
-  Top_Contributors: string[];
-}
-
-export interface CopeStrengthStandardChunk {
-  Movement_Pattern: string;
-  Tier_Label: string;
-  Source_Framework: 'Kilgore (ExRx)' | 'Poliquin (81% bench)' | 'None';
-  Is_Tested: boolean;
-  E1RM_kg: number;
 }
 
 export interface MobileWorkoutCardView {

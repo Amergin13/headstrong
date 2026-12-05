@@ -12,8 +12,9 @@
  * Progress is tracked as the best set's estimated one-rep max per session (RIR-adjusted Epley,
  * the app's E1RM formula). Built only from completed sets.
  */
-import { calculateE1RM, getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
-import { buildBodyweightEmaLookup } from '../engine/ema';
+import { round1 } from '../utils/units';
+import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
+import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import {
@@ -57,24 +58,6 @@ export function cleanLeverageSetupCue(setupLabel?: string | null): string | unde
     .toLowerCase();
   if (!stripped || stripped === 'standard') return undefined;
   return stripped;
-}
-
-/** Plain-English movement-pattern word used in goal/progression sentences (e.g. "push", "pull", "squat", "hinge"). */
-export function patternLabelForPillar(pillar?: StrengthPillar): string {
-  switch (pillar) {
-    case 'Horizontal Push':
-    case 'Vertical Push':
-      return 'push';
-    case 'Horizontal Pull':
-    case 'Vertical Pull':
-      return 'pull';
-    case 'Squat':
-      return 'squat';
-    case 'Hinge':
-      return 'hinge';
-    default:
-      return 'strength';
-  }
 }
 
 export interface AnchorLiftProgress {
@@ -515,7 +498,6 @@ const durationOf = (ex: ExerciseSession, s: WorkoutSet) => {
 };
 const doneForExercise = (ex: ExerciseSession, s: WorkoutSet) =>
   done(s) || (s.completed && isWorking(s) && isTimedExercise(ex) && durationOf(ex, s) > 0);
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 
 function bestWorkingSet(ex: ExerciseSession): { weightKg: number; reps: number; rir?: number } | null {
@@ -590,7 +572,7 @@ export function buildExerciseInsight(
   exercise: ExerciseSession,
   workouts: WorkoutSession[],
   readinessState: ReadinessState,
-  bodyweightKg = 80,
+  bodyweightKg = 0,
   maxSessions = 12,
   formatLoad: (kg: number) => string = (kg) => `${round1(kg)} kg`,
   biometrics?: BiometricLog[],
@@ -603,8 +585,7 @@ export function buildExerciseInsight(
     .filter((x): x is { w: WorkoutSession; ex: ExerciseSession } => Boolean(x.ex))
     .sort((a, b) => getWorkoutCompletedAt(a.w) - getWorkoutCompletedAt(b.w))
     .slice(-maxSessions);
-  const emaLookup = biometrics ? buildBodyweightEmaLookup(biometrics) : undefined;
-  const bwForDate = (date: string) => (emaLookup ? emaLookup(date, 0) : bodyweightKg);
+  const bwForDate = bodyweightOnDate(biometrics, bodyweightKg);
   const isCalisthenic =
     exercise.equipment === 'bodyweight' ||
     exercise.equipment === 'weighted_bodyweight' ||

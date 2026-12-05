@@ -1,3 +1,4 @@
+import { localDateString } from '../../utils/date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import {
@@ -179,7 +180,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   const personalBests = useMemo(
     () =>
       workouts && workouts.length > 0
-        ? buildPersonalBests(workouts, bodyweightKg ?? latestBiometrics?.bodyweightKg ?? 80)
+        ? buildPersonalBests(workouts, bodyweightKg ?? latestBiometrics?.bodyweightKg ?? 0)
         : [],
     [workouts, bodyweightKg, latestBiometrics?.bodyweightKg]
   );
@@ -1350,7 +1351,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement('a');
                             a.href = url;
-                            a.download = `treise-telemetry-${new Date().toISOString().slice(0, 10)}.json`;
+                            a.download = `treise-telemetry-${localDateString()}.json`;
                             document.body.appendChild(a);
                             a.click();
                             document.body.removeChild(a);

@@ -8,7 +8,7 @@ import {
   WorkoutSession,
   WorkoutSet,
 } from './types';
-import { localDateString } from '../utils/date';
+import { localDateString, daysBetweenLocalDates, weekStart } from '../utils/date';
 import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
@@ -922,7 +922,7 @@ export const MUSCLE_BUILDING_PLAN: TrainingPlan = {
 };
 
 /** Hydrates a 6-Week Muscle Building Plan workout. */
-export function generate6WeekMuscleBuildingWorkout(workoutNumber: number, _bodyweightEmaKg: number = 80): WorkoutSession {
+export function generate6WeekMuscleBuildingWorkout(workoutNumber: number, _bodyweightEmaKg?: number): WorkoutSession {
   return generatePlanWorkout(MUSCLE_BUILDING_PLAN, workoutNumber);
 }
 
@@ -1213,17 +1213,12 @@ export interface PlanWeekOverview {
 export function planWeekCarryOver(week: PlanWeekOverview, today: Date = new Date()): string | undefined {
   const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done');
   if (week.status !== 'current' || left.length === 0) return undefined;
-  const daysLeft = 7 - ((today.getDay() + 6) % 7);
+  const todayStr = localDateString(today);
+  const daysLeft = 7 - daysBetweenLocalDates(weekStart(todayStr), todayStr);
   if (left.length <= daysLeft) return undefined;
   const moving = left.slice(daysLeft).map((w) => formatSentenceCase(w.label));
   const names = moving.length === 1 ? moving[0] : `${moving.slice(0, -1).join(', ')} and ${moving[moving.length - 1]}`;
   return `${names} ${moving.length === 1 ? 'moves' : 'move'} into next week. The plan waits for you, and ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`;
-}
-
-/** Lifting workouts and active days in one week of the plan. */
-export function planWeekShape(plan: TrainingPlan): { lifts: number; activeDays: number } {
-  const first = plan.templates.filter((t) => t.week === (plan.templates[0]?.week ?? 1));
-  return { lifts: first.filter((t) => !isActiveSlot(t)).length, activeDays: first.filter(isActiveSlot).length };
 }
 
 /**
