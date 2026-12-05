@@ -366,13 +366,11 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
     }
 
     private static func isAsleepValue(_ raw: Int) -> Bool {
-        if #available(iOS 16.0, *) {
-            return raw == HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue ||
-                raw == HKCategoryValueSleepAnalysis.asleepCore.rawValue ||
-                raw == HKCategoryValueSleepAnalysis.asleepDeep.rawValue ||
-                raw == HKCategoryValueSleepAnalysis.asleepREM.rawValue
-        }
-        return raw == HKCategoryValueSleepAnalysis.asleep.rawValue
+        // iOS 16 is the minimum, so the sleep stages always exist.
+        return raw == HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue ||
+            raw == HKCategoryValueSleepAnalysis.asleepCore.rawValue ||
+            raw == HKCategoryValueSleepAnalysis.asleepDeep.rawValue ||
+            raw == HKCategoryValueSleepAnalysis.asleepREM.rawValue
     }
 
     private static func localDateFormatter() -> DateFormatter {

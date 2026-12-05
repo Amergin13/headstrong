@@ -12,7 +12,7 @@ through `HealthKitBridge.swift`. The web app is the same one Android and the bro
 | `Treise/Treise.entitlements` | HealthKit. |
 | `Treise/PrivacyInfo.xcprivacy` | Privacy manifest; matches `public/privacy.html`. |
 | `Treise/Assets.xcassets` | App icon (1024 px, from `public/pwa-512x512.png`, upscaled: replace with a 1024 px original) and the launch colour. |
-| `project.yml` | XcodeGen project definition. |
+| `Treise.xcodeproj` | The Xcode project (one target; the `Treise` folder is synced, so new files join it). |
 
 ## What the web app does differently inside this shell
 
@@ -26,8 +26,8 @@ through `HealthKitBridge.swift`. The web app is the same one Android and the bro
 
 ## To release (needs a Mac with Xcode and an Apple Developer account)
 
-1. Install Xcode, then `brew install xcodegen` and `cd ios && xcodegen generate`.
-2. Set your team in `project.yml` (`DEVELOPMENT_TEAM`) or in Xcode, and confirm the bundle ID
+1. Open `ios/Treise.xcodeproj` in Xcode. It builds as is for the simulator and, unsigned, for a device.
+2. Set your team in Xcode (Signing & Capabilities), and confirm the bundle ID
    (`com.headstrong.treise`). Register it in the developer portal with the HealthKit capability.
 3. Build and run on a simulator and an iPhone: Workout, Program, Progress, the coach (the permission
    card appears once), Settings → Apple Health connect and sync, Export backup (share sheet), and a
