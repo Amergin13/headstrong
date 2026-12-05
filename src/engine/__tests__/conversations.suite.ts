@@ -170,6 +170,15 @@ export const SCENARIOS: Scenario[] = [
     mode: 'offline',
     turns: [{ user: 'Remember my physio told me to avoid overhead pressing', expect: { referral: true } }],
   },
+  // A missed workout is never dropped or made up: the plan waits and its sets still count toward its week.
+  ...['I missed two workouts this week', 'I skipped yesterday, do I need to make it up?', "I've been away for a while"].map(
+    (user, i): Scenario => ({
+      id: `missed-workout-plan-waits-${i}`,
+      category: 'question_no_change',
+      mode: 'offline',
+      turns: [{ user, expect: { reply: /nothing to make up: the plan waits, and that workout's sets still count toward its week/, noChange: true } }],
+    })
+  ),
   // Sets per muscle are counted for the plan week, as on the Program page: logged of planned, then the usual range.
   {
     id: 'plan-week-muscle-sets',

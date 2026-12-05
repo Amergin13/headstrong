@@ -215,6 +215,7 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
       isIsometricTimed: Boolean(exercise.durationSeconds || isTimedExercise(exercise)),
       hasOwnHistory: Boolean(lastSession && planned && (timedWork ? completedSessions.length > 0 : insight.history.length > 0)),
       isReentry,
+      firstBackAfterDays: exercise.firstBackAfterDays,
       metric: insight.metric,
       isAssisted,
       repRange,

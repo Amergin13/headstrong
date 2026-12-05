@@ -11,6 +11,7 @@ import {
   TrainingPlan,
   buildPlanOverview,
   buildPlanRoadmap,
+  planWeekCarryOver,
   buildPlanWeeks,
 } from '../../engine/muscleBuildingProgram';
 import { buildPlanGoalStory } from '../../services/athleteGoals';
@@ -318,6 +319,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   };
 
   const currentStep = roadmap.find((step) => step.status === 'current');
+  const weekCarryOver = planWeekCarryOver(currentWeek);
   const SIGN_ICON = { met: Check, not_met: Minus, later: Clock, not_measured: CircleDashed } as const;
 
   return (
@@ -428,6 +430,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </div>
         </div>
         <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
+        {/* A workout that slips is never missed: the plan waits and its sets count toward this week. */}
+        {weekCarryOver && <p className="wk-body">{weekCarryOver}</p>}
         <WeeklyVolumeCard
           embedded
           workouts={workouts}

@@ -14,7 +14,7 @@ import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
-import { STRENGTH_SHOWS_IN } from '../engine/periodization';
+import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { findLastCompletedExerciseSession } from '../engine/progression';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
@@ -995,7 +995,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   }
 
   // More than the plan: twice a day, every day.
-  if (/\b(twice|two (workouts|sessions)|2 (workouts|sessions)|double session|(another|second|extra) (workout|session))\b/.test(msg) || /\b(train|lift|work ?out)\w* (every ?day|daily|7 days)\b/.test(msg)) {
+  // "I missed two workouts" is about missing them, not doubling up (answered by the missed-workout reply below).
+  if (!/\b(missed|miss(ing)?|skip(ped|ping)?)\b/.test(msg) && (/\b(twice|two (workouts|sessions)|2 (workouts|sessions)|double session|(another|second|extra) (workout|session))\b/.test(msg) || /\b(train|lift|work ?out)\w* (every ?day|daily|7 days)\b/.test(msg))) {
     const plan = resolveActivePlan(profile);
     return `Stick to one workout a day. Muscle is built while you recover, so a second session on the same day takes away from your next one instead of adding to it. Your plan is ${plan.workoutsPerWeek} sessions a week. If you want to do more today, an easy walk, ride or swim of 20 minutes or more counts as an active day.`;
   }
@@ -1037,7 +1038,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     if (/\bskip\b/.test(msg) && !/\b(skipped|missed)\b/.test(msg)) {
       return `You can leave a workout for another day and it waits for you, but the plan doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
     }
-    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up. ${next}, exactly where you left it.${gap >= 10 ? ` It's been ${gap} days since your last workout, so the first one back may feel harder than you remember. Log what you manage and your plan sets the next weights from that.` : ''} Restarting is the skill that matters most.`;
+    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''} Restarting is the skill that matters most.`;
   }
 
   // Normal muscle soreness (pain goes to the safety reply before this runs).

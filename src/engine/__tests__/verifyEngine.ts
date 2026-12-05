@@ -3916,6 +3916,77 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
   console.log('\n[36. Full 6-Week Plan Simulation (24 workouts, session 1 to graduation)]');
   {
+    // A missed workout is never lost, and the first workout back after a gap restarts gently
+    // (science rule periodisation-return-after-gap): same weights, one working set fewer.
+    const { markFirstWorkoutBack, daysSinceLastWorkout, RETURN_AFTER_GAP_DAYS } = await import('../periodization');
+    const { planWeekCarryOver } = await import('../muscleBuildingProgram');
+    const { explainExerciseLoad } = await import('../loadPersonalization');
+    const { runReadAloudQaGate } = await import('../contentStrategy');
+    const dayOffset = (base: string, d: number) => {
+      const x = new Date(`${base}T12:00:00`);
+      x.setDate(x.getDate() + d);
+      return localDateString(x);
+    };
+    const lastDate = '2026-11-02';
+    const done = generate6WeekMuscleBuildingWorkout(1, 80);
+    const last: WorkoutSession = {
+      ...done,
+      date: lastDate,
+      completed: true,
+      completedAt: `${lastDate}T18:00:00.000Z`,
+      exercises: done.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps, actualWeightKg: st.targetWeightKg })) })),
+    };
+    const prep = (date: string) =>
+      prepareSessionForAthlete({ ...generate6WeekMuscleBuildingWorkout(1, 80), date }, {
+        history: [last],
+        bodyweightKg: 80,
+        gender: 'male',
+        experienceLevel: 'intermediate',
+        readinessState: 'Normal',
+        unit: 'kg',
+        isProgramPlan: true,
+      });
+    const workingCount = (w: WorkoutSession) => w.exercises.map((ex) => ex.sets.filter((st) => !st.isWarmup && st.setType !== 'warmup').length);
+    const soon = prep(dayOffset(lastDate, 3));
+    const back = prep(dayOffset(lastDate, RETURN_AFTER_GAP_DAYS + 2));
+    const before = workingCount(soon);
+    const after = workingCount(back);
+    const loaded = back.exercises.find((ex) => ex.sets.some((st) => (st.targetWeightKg ?? 0) > 0));
+    const lastLoaded = loaded && last.exercises.find((ex) => ex.exerciseId === loaded.exerciseId);
+    const topKg = (ex: { sets: { targetWeightKg?: number; actualWeightKg?: number; isWarmup?: boolean; setType?: string }[] } | undefined, actual = false) =>
+      Math.max(0, ...(ex?.sets ?? []).filter((st) => !st.isWarmup && st.setType !== 'warmup').map((st) => (actual ? st.actualWeightKg : st.targetWeightKg) ?? 0));
+    const decision = loaded ? explainExerciseLoad(loaded, [last], 'Normal', 'kg') : null;
+    const unchangedAfterShortGap = markFirstWorkoutBack({ ...done, date: dayOffset(lastDate, 3) }, [last]).exercises.every((ex) => ex.firstBackAfterDays === undefined);
+    assert(
+      daysSinceLastWorkout([last], dayOffset(lastDate, 16)) === 16 &&
+        unchangedAfterShortGap &&
+        soon.exercises.every((ex) => ex.firstBackAfterDays === undefined) &&
+        back.exercises.every((ex) => ex.firstBackAfterDays === RETURN_AFTER_GAP_DAYS + 2) &&
+        after.every((n, i) => n === Math.max(1, before[i] - 1) || (before[i] === 1 && n === 1)) &&
+        Boolean(loaded && lastLoaded) &&
+        topKg(loaded) <= topKg(lastLoaded, true) + 0.01 &&
+        decision?.rule === 'first_back' &&
+        runReadAloudQaGate(decision.reason).passed,
+      `The first workout back after ${RETURN_AFTER_GAP_DAYS}+ days keeps last time's weights with one set fewer, and says so (${before.join(',')} → ${after.join(',')}; ${decision?.reason ?? 'no decision'})`
+    );
+
+    // The plan week never drops a workout: when the calendar week runs out, the rest move into next week.
+    const wk = (statuses: Array<'done' | 'next' | 'upcoming'>) => ({
+      week: 3, phaseNumber: 1, phaseLabel: '', description: '', status: 'current' as const, doneCount: 0, total: statuses.length,
+      workouts: statuses.map((status, i) => ({ workoutNumber: 9 + i, label: ['Upper Body A', 'Lower Body A', 'Upper Body B', 'Lower Body B'][i], status, isActive: false })),
+    }) as unknown as Parameters<typeof planWeekCarryOver>[0];
+    const sunday = new Date('2026-12-06T10:00:00');
+    const wednesday = new Date('2026-12-02T10:00:00');
+    const line = planWeekCarryOver(wk(['done', 'done', 'next', 'upcoming']), sunday);
+    assert(
+      line === 'Lower body B moves into next week. The plan waits for you, and its sets still count toward week 3.' &&
+        planWeekCarryOver(wk(['done', 'done', 'next', 'upcoming']), wednesday) === undefined &&
+        runReadAloudQaGate(line).passed,
+      `A plan week that outlasts the calendar week says what moves and that its sets still count (${line})`
+    );
+  }
+
+  {
     const HOUR = 60 * 60 * 1000;
     const issues: string[] = [];
     let profile6: UserProfile = { ...NEW_USER_PROFILE, programType: 'muscle_building_6wk', mesocycleWeek: 1, experienceLevel: 'intermediate', gender: 'male' } as UserProfile;
@@ -3931,7 +4002,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     for (let k = 1; k <= 24; k++) {
       const n = getNextProgramWorkoutNumber(history6);
       if (n !== k) issues.push(`expected plan workout ${k}, app queued ${n}`);
-      let session = prepareSessionForAthlete(generate6WeekMuscleBuildingWorkout(n, 80), {
+      let session = prepareSessionForAthlete({ ...generate6WeekMuscleBuildingWorkout(n, 80), date: localDateString(new Date(t)) }, {
         history: history6,
         bodyweightKg: 80,
         gender: 'male',
@@ -4088,7 +4159,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     for (let k = 1; k <= 24; k++) {
       const n = getNextProgramWorkoutNumber(hist);
       const amber = n === AMBER_WORKOUT;
-      let session = prepareSessionForAthlete(generate6WeekMuscleBuildingWorkout(n, 80), {
+      let session = prepareSessionForAthlete({ ...generate6WeekMuscleBuildingWorkout(n, 80), date: localDateString(new Date(t)) }, {
         history: hist,
         bodyweightKg: 80,
         gender: 'male',
@@ -5185,9 +5256,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       // accumulation; `newLifter` starts with no data, so week 1 is calibration.
       const earlierTraining = {
         id: 'earlier-training',
-        date: '2025-12-01',
+        date: '2026-01-01',
         completed: true,
-        completedAt: '2025-12-01T18:00:00.000Z',
+        completedAt: '2026-01-01T18:00:00.000Z',
         name: 'Earlier training',
         splitDay: 'Upper',
         readinessState: 'Normal',
@@ -5209,7 +5280,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const seen: { weight: number; targets: number[] }[] = [];
       let day = new Date(2026, 0, 5, 18).getTime();
       for (const tmpl of benchWorkouts.slice(0, opts.sessions ?? benchWorkouts.length)) {
-        const prepared = prepareSessionForAthlete(mbp.generatePlanWorkout(plan, tmpl.workoutNumber), {
+        const prepared = prepareSessionForAthlete({ ...mbp.generatePlanWorkout(plan, tmpl.workoutNumber), date: localDateString(new Date(day)) }, {
           history,
           bodyweightKg: 80,
           readinessState: opts.readiness?.(seen.length) ?? 'Normal',
