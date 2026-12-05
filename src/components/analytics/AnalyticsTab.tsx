@@ -10,7 +10,7 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { buildMovementStandards } from '../../services/movementStandards';
 import { planWeekHistory } from '../../services/storage';
 import { standardsAge } from '../../engine/strengthStandards';
-import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
+import { buildBodyCompositionKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { LogModalMode, MeasurementEntry, WeightLogModal } from './WeightLogModal';
 import { ProgressChartCard } from './ProgressChartCard';
 import { MuscleProgressCard } from './MuscleProgressCard';
@@ -94,6 +94,8 @@ interface AnalyticsTabProps {
   weeklyVolume: Record<string, number>;
   /** Active days (rides, runs…), which count toward the weekly sessions goal. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   /** Saves a change to the athlete's goals. */
   onUpdateProfile: (update: Partial<UserProfile>) => void;
   /** Changes the main goal (Build Muscle, Lose Fat, Stay Lean), which also reshapes the plan. */
@@ -159,6 +161,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   exerciseCatalog,
   weeklyVolume,
   activities = [],
+  knowledgeGraph: knowledgeGraphProp,
   onUpdateProfile,
   onUpdateGoalPhase,
   onContextChange,
@@ -217,8 +220,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const compositionCharts = useMemo(() => buildCompositionCharts({ biometrics, profile, fmt }), [biometrics, profile, fmt]);
   const knowledgeGraph = useMemo(
-    () => buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
-    [workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
+    () => knowledgeGraphProp ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+    [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities]
   );
   const coachInterventions = useMemo(
     () =>

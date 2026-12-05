@@ -74,7 +74,7 @@ import {
   calculateE1RM,
   isTimedExercise,
 } from '../../engine/e1rm';
-import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
+import { buildAthleteKnowledgeGraph, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -153,6 +153,8 @@ interface TrainTabProps {
   onUpdateProfile?: (update: Partial<UserProfile>) => void;
   /** Active days (rides, runs, walks, classes), kept alongside lifting workouts. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   /** Opens the manual activity logger (running, cycling, walking, swimming, etc.). */
   onLogActivity?: () => void;
   /** Opens the Activity apps connections modal (Strava, Health Connect, Watch). */
@@ -193,6 +195,7 @@ const PROGRAM_TITLES: Record<string, string> = {
 export const TrainTab: React.FC<TrainTabProps> = ({
   trainingPlan,
   activities = [],
+  knowledgeGraph: knowledgeGraphProp,
   activeWorkout,
   workouts,
   readiness,
@@ -947,8 +950,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const knowledgeGraph = useMemo(
     () =>
+      knowledgeGraphProp ??
       buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities),
-    [workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
+    [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
   const programLabel = planWorkoutNumber
     ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.label ?? ''})`

@@ -6,7 +6,7 @@ import {
   dismissCoachIntervention,
   removeProgramOverride,
 } from './services/coachInterventions';
-import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import {
   AssistantChatMessage,
   BiometricLog,
@@ -99,7 +99,7 @@ import {
 } from './services/workoutGenerator';
 import { WhoopWorkoutStrainSummary } from './services/whoopService';
 import { clearAiGenerationCaches } from './services/aiGenerationCache';
-import { clearKnowledgeGraphCache } from './engine/knowledgeGraph';
+import { clearKnowledgeGraphCache, buildAthleteKnowledgeGraph } from './engine/knowledgeGraph';
 import { mergeWhoopWorkoutTelemetryLog } from './services/wearableSyncService';
 import {
   generatePlanWorkout,
@@ -341,7 +341,12 @@ export const App: React.FC = () => {
   useDialogKeyboard();
 
   // Saved workouts only, so every page (cards, Program, Progress, Athlete, knowledge graph) shows the same count.
-  const weeklyVolume = calculateWeeklyMuscleVolume(workouts, exercises);
+  const weeklyVolume = useMemo(() => calculateWeeklyMuscleVolume(workouts, exercises), [workouts, exercises]);
+  // One knowledge graph per data change, shared by every tab and the coach (each used to build its own).
+  const knowledgeGraph = useMemo(
+    () => buildAthleteKnowledgeGraph(workouts, biometrics, exercises, profile, weeklyVolume, activities),
+    [workouts, biometrics, exercises, profile, weeklyVolume, activities]
+  );
 
   /** Celebrates a personal best, strength level up or finished week. */
   const celebrate = (m: Milestone) => setToast({ title: m.title, message: m.description, tag: m.tag, progress: true });
@@ -1949,6 +1954,7 @@ export const App: React.FC = () => {
         <ErrorBoundary key={activeTab} area={activeTab === 'train' ? 'Workout' : activeTab === 'analytics' ? 'Progress' : activeTab === 'program' ? 'Program' : 'Treise'}>
         {activeTab === 'train' && (
           <TrainTab
+            knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
             activeWorkout={activeWorkout}
             workouts={workouts}
@@ -2002,6 +2008,7 @@ export const App: React.FC = () => {
 
         {activeTab === 'analytics' && (
           <AnalyticsTab
+            knowledgeGraph={knowledgeGraph}
             workouts={workouts}
             biometrics={biometrics}
             profile={profile}
@@ -2046,6 +2053,7 @@ export const App: React.FC = () => {
 
         {activeTab === 'program' && (
           <ProgramTab
+            knowledgeGraph={knowledgeGraph}
             phaseChangeUndo={
               // Undo restores the workout from before the change, so it's offered only until a set is logged.
               phaseChangeUndo && !activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))
@@ -2127,6 +2135,7 @@ export const App: React.FC = () => {
       {aiCoachOpen && (
         <Suspense fallback={null}>
         <AICoachChatModal
+            knowledgeGraph={knowledgeGraph}
           profile={profile}
           activeWorkout={activeWorkout}
           workouts={workouts}

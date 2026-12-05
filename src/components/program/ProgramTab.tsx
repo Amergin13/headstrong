@@ -1,3 +1,4 @@
+import { AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import React, { useState } from 'react';
 import {
   BiometricLog,
@@ -27,6 +28,8 @@ interface ProgramTabProps {
   trainingPlan: TrainingPlan;
   /** Active days (rides, runs, walks, classes) for the plan's weekly active day. */
   activities?: ActivityLog[];
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   onLogActivity?: () => void;
   /** Completed and saved sessions, newest first. */
   workouts: WorkoutSession[];
@@ -71,6 +74,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   profile,
   trainingPlan,
   activities = [],
+  knowledgeGraph,
   onLogActivity,
   workouts,
   biometrics,
@@ -122,6 +126,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
     <div className="wk -mx-4 px-4 pb-28">
       {/* Every athlete is on a plan (older split programs move to the starter plan on load). */}
       <ProgramPlanView
+          knowledgeGraph={knowledgeGraph}
           trainingPlan={trainingPlan}
           activities={activities}
           onLogActivity={onLogActivity}

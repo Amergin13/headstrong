@@ -58,7 +58,7 @@ import { MuscleProgressCard } from '../analytics/MuscleProgressCard';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { StrengthLevelsCard } from '../analytics/StrengthLevelsCard';
 import { hasMeasuredBodyweight } from '../../engine/ema';
-import { buildAthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { buildAthleteKnowledgeGraph, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { standardsAge } from '../../engine/strengthStandards';
 import { buildMovementStandards } from '../../services/movementStandards';
 import { buildMuscleProgress } from '../../services/muscleProgress';
@@ -77,6 +77,8 @@ interface AICoachChatModalProps {
   readinessState: ReadinessState;
   weeklyVolume?: Record<string, number>;
   /** Logged active days, so the coach's plan position and streak match the app. */
+  /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
+  knowledgeGraph?: AthleteKnowledgeGraph;
   activities?: ActivityLog[];
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
@@ -127,7 +129,8 @@ const CoachVisualCards: React.FC<{
   bodyweightEmaKg: number;
   weeklyVolume?: Record<string, number>;
   activities?: ActivityLog[];
-}> = ({ visuals, profile, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, weeklyVolume = {}, activities = [] }) => {
+  knowledgeGraph?: AthleteKnowledgeGraph;
+}> = ({ visuals, profile, workouts, biometrics, exerciseCatalog, bodyweightEmaKg, weeklyVolume = {}, activities = [], knowledgeGraph }) => {
   const units = useUnits();
   const bodyweightKg = hasMeasuredBodyweight(biometrics) ? bodyweightEmaKg : 0;
   const fmt: ProgressFormatters = useMemo(
@@ -159,14 +162,14 @@ const CoachVisualCards: React.FC<{
             workouts,
             exerciseCatalog,
             biometrics,
-            knowledgeGraph: buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
+            knowledgeGraph: knowledgeGraph ?? buildAthleteKnowledgeGraph(workouts, biometrics, exerciseCatalog, profile, weeklyVolume, activities),
             bodyweightKg,
             formatLength: fmt.length,
             planWeeks: planWeekHistory(profile, workouts, exerciseCatalog, activities),
           })
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visuals, workouts, exerciseCatalog, biometrics, profile, weeklyVolume, activities, bodyweightKg, fmt]
+    [visuals, workouts, exerciseCatalog, biometrics, profile, weeklyVolume, activities, knowledgeGraph, bodyweightKg, fmt]
   );
 
   const cards = visuals.map((v, i) => {
@@ -310,6 +313,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   readinessState,
   weeklyVolume,
   activities,
+  knowledgeGraph,
   place,
   onClose,
   onApplyAction,
@@ -1676,6 +1680,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                         exerciseCatalog={exerciseCatalog}
                         bodyweightEmaKg={bodyweightEmaKg}
                         weeklyVolume={weeklyVolume}
+                        knowledgeGraph={knowledgeGraph}
                         activities={activities}
                       />
                     </div>
