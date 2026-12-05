@@ -14,6 +14,7 @@ import {
   buildPlanWeeks,
 } from '../../engine/muscleBuildingProgram';
 import { buildPlanGoalStory } from '../../services/athleteGoals';
+import { GOAL_TYPE_LABEL } from '../../services/progressOverview';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
@@ -339,7 +340,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
         <div className="wk-card-header">
           <div className="min-w-0">
-            <span className="wk-label block">Main goal</span>
+            <span className="wk-label block">{GOAL_TYPE_LABEL.main}</span>
             <h2 id="plan-goal-title" className="wk-title mt-1">
               {story.goalName}
             </h2>
