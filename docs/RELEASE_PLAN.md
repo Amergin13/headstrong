@@ -258,9 +258,12 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Screen 2: where you usually train (Gym, Home or both); home gear only when Home is picked; how long you have lifted. Bodyweight is a one-tap switch, not a place.
 - [x] Screen 3, native apps only: Apple Health or Health Connect, one cited finding (Knowles et al., 2018; Plews et al., 2013); weight, height, sex and age come from it. Not now finishes.
 - [x] Home with nothing ticked gives bodyweight sessions (`createOverlayForTrainingLocation`).
-- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does).
+- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does). Settings no longer loads sample data either.
+- [x] Home gear adds Barbell and rack, Kettlebells and Cable machine; one label per tag in `CONTROLLED_VOCABULARY.homeEquipment`.
+- [ ] Finalise the content: the headline, body and evidence line on each screen, read on a phone with the user.
+- [ ] Finalise the illustrations: three Forged Bronze images (`public/illustrations/onboarding/onboarding-lift`, `-setup`, `-recovery`; @2x/@3x WebP and PNG), each screen led by its image centred, then the content, then one primary or a primary and secondary action. Screen 1 still fits a 375×812 phone without scrolling.
 
-**Done when:** suite 85 checks pass (home gear, experience from history), the `fresh-onboarding` scenario renders screen 1, and `qa:screens` UC1 shows the three screens.
+**Done when:** suite 85 checks pass (home gear, experience from history), the `fresh-onboarding` scenario renders screen 1, `qa:screens` UC1 shows the three screens, and the user signs off the final content and illustrations.
 
 ### H1-04 All copy follows the guidelines
 
