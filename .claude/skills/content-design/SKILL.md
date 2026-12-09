@@ -110,6 +110,18 @@ The science library may define a term once ("reps in the tank (RIR)"). Everywher
    - Don't write new safety wording. Change it only in `MEDICAL_BOUNDARY` / `safetySignals.ts`.
 7. **The coach acts; it doesn't describe the interface.** Replies never narrate buttons ("tap Swap"). Suggested next steps follow the subject of the conversation. An action reply is one line plus its receipt card.
 
+## Section guide
+
+For what a specific part of the app says, line by line, read `references/sections.md` before writing. It covers:
+
+- the workout summary card (line 1 is the week, line 2 is this workout);
+- the exercise brief and the recovery advisory;
+- the workout finished screen;
+- the Program and Progress cards, goal rings and empty states;
+- AI coach replies, onboarding, buttons, confirmations and errors.
+
+Each entry gives the section's job, its structure, the code that writes it, its rules, examples that pass the checker, and what to say when there's no data. When you add a section to the app, add its entry there.
+
 ## How to work
 
 **Writing or editing copy:**
