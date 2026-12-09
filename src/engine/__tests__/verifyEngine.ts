@@ -9415,7 +9415,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         programPlanViewSrc.includes('headerAction') &&
         menuSrc.includes('<OverflowMenu') &&
         commonHeaderSrc48.includes('MoreHorizontal') &&
-        commonHeaderSrc48.includes('w-60 rounded-2xl bg-surface-card') &&
+        commonHeaderSrc48.includes('w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-card') &&
         menuSrc.includes('Import training program') &&
         menuSrc.includes('Import training history') &&
         menuSrc.includes('Change program') &&
@@ -12306,7 +12306,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: [], biometrics: [], plan: bulkPlan, overview: { ...buildPlanOverview([], bulkPlan), cycleNumber: 2, calibrating: false } }).lines[0]
         ),
         jobs: roadBulk.map((r) => r.job).join('|') === 'Build muscle|Turn new muscle into strength|See your new strength',
-        startsIn: roadBulk[0].status === 'current' && roadBulk[1].startsIn === 'Starts in 2 weeks' && roadBulk[2].startsIn === 'Starts in 3 weeks',
+        phaseStatus: roadBulk.map((r) => r.status).join() === 'current,upcoming,upcoming',
         cutJob: roadCut[0].job === 'Keep your muscle while you lose fat',
         voice: allLines.every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null && !/\b(RIR|E1RM|Amber Shield)\b/.test(l)),
       };
