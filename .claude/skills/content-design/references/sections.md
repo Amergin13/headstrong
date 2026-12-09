@@ -39,10 +39,10 @@ If a section's code doesn't follow its entry yet, the entry is the target. Note 
 | 8d | Recovered, no score | no wearable, or nothing synced today | Your chest and back have had their full rest since you last trained them, so today runs at your planned weights. |
 
 4. **Options:** when line 2 is case 3, 4 or 5, the briefing carries Lighter weight today (or Back to planned weights) and, when there is one, Switch to a recovered workout. The recovery advisory card then waits until the workout starts. In any other case the recovery card shows as usual, so recovery news is never lost (a calibration week with sore legs shows both).
-5. **First up** and **Start workout**.
+5. **Start workout.** No "First up" row: the first exercise card sits right below the briefing.
 
 **Rules:**
-- Line 1 is about the week and line 2 is about today. Neither repeats the other, the header or the exercise list (no sets × reps × weight in prose: First up shows them).
+- Line 1 is about the week and line 2 is about today. Neither repeats the other, the header or the exercise list (no sets × reps × weight in prose: the exercise cards show them).
 - Line 2 never contradicts line 1. A high recovery score never overrides a week that leaves 3 or more reps in the tank, or a deload. Never "push hard", "go hard" or "go all out".
 - Line 2 states only what the data shows. "Recovered" only when `evaluateSessionRecovery` is ready. A recovery score is mentioned only when a wearable measured one today; without one, say the claim rests on rest time ("have had their full rest since you last trained them"), never "you're fully recovered".
 - Low recovery is worded with the `LOW_RECOVERY_*` sentences in `src/engine/recovery.ts` (about 5% lighter, same sets and reps), never "drop a set".
