@@ -39,7 +39,6 @@ interface GoogleAuthModalProps {
   onUpdateProfile?: (updated: Partial<UserProfile>) => void;
   onOpenWatchSync?: () => void;
   onOpenActivityApps?: () => void;
-  onResetData?: () => void;
   onExportData?: () => void;
   onImportData?: (rawJson: string) => void;
   onOpenCompetitorImport?: () => void;
@@ -68,7 +67,6 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
   onUpdateProfile,
   onOpenWatchSync,
   onOpenActivityApps,
-  onResetData,
   onExportData,
   onImportData,
   onOpenCompetitorImport,
@@ -311,7 +309,6 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
               onUpdateProfile={onUpdateProfile}
               onOpenWatchSync={onOpenWatchSync}
               onOpenActivityApps={onOpenActivityApps}
-              onResetData={onResetData}
               onExportData={onExportData}
               onImportData={onImportData}
               onOpenCompetitorImport={onOpenCompetitorImport}

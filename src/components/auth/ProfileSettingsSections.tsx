@@ -1,3 +1,4 @@
+import { HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../../engine/contentStrategy';
 import { localDateString } from '../../utils/date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -48,7 +49,6 @@ export interface ProfileSettingsSectionsProps {
   onUpdateProfile: (updated: Partial<UserProfile>) => void;
   onOpenWatchSync?: () => void;
   onOpenActivityApps?: () => void;
-  onResetData?: () => void;
   onExportData?: () => void;
   onImportData?: (rawJson: string) => void;
   onOpenCompetitorImport?: () => void;
@@ -76,7 +76,6 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   onUpdateProfile,
   onOpenWatchSync,
   onOpenActivityApps,
-  onResetData,
   onExportData,
   onImportData,
   onOpenCompetitorImport,
@@ -615,15 +614,10 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               <div className="space-y-2">
                 <span className="wk-label block">Available home equipment</span>
                 <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      { id: 'dumbbells', label: 'Dumbbells' },
-                      { id: 'bench', label: 'Bench' },
-                      { id: 'pullup_bar', label: 'Pull-up bar' },
-                      { id: 'trx', label: 'TRX' },
-                      { id: 'bands', label: 'Bands' },
-                    ] as Array<{ id: HomeEquipmentTag; label: string }>
-                  ).map((item) => {
+                  {HOME_EQUIPMENT_TAGS.map((id): { id: HomeEquipmentTag; label: string } => ({
+                    id,
+                    label: homeEquipmentLabel(id),
+                  })).map((item) => {
                     const currentGear = profile.homeEquipment ?? [];
                     const selected = currentGear.includes(item.id);
                     return (
@@ -1403,26 +1397,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               })()}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {onResetData && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('medium');
-                    if (
-                      window.confirm(
-                        'Load sample data? This replaces your own workouts and history on this device. Export a backup first if you want to keep them.'
-                      )
-                    ) {
-                      onResetData();
-                    }
-                  }}
-                  className="wk-btn-secondary w-full"
-                >
-                  Load sample data
-                </button>
-              )}
-
+            <div>
               {onDeleteAllData && (
                 <button
                   type="button"

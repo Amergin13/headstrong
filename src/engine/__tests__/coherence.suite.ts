@@ -15,6 +15,10 @@ import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
 import { currentRecoveryLog } from '../readiness';
 import { ExerciseSession, UserProfile } from '../types';
 import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
+import { createOverlayForTrainingLocation, isExerciseCompatibleWithOverlay } from '../continuityEngine';
+import { canPerformExerciseInLocation } from '../progression';
+import { SEED_EXERCISES as HOME_GEAR_CATALOG } from '../../services/seedData';
+import { experienceFromHistory } from '../../services/athleteGoals';
 import { buildPrescriptionExamples } from '../prescriptionExamples';
 import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
 import { buildExerciseInsight } from '../../services/exerciseInsight';
@@ -1344,6 +1348,62 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       'planCycleStarts' in applied.previousProfileSnapshot &&
       'planStartWorkouts' in applied.previousProfileSnapshot,
     'Accepting a phase-timing change moves the plan to that week (week 6 starts next) and keeps what undo needs'
+  );
+
+  // Onboarding setup: Home with nothing ticked is bodyweight (the swap filter and the coach already read it
+  // that way); only a profile that never set its gear keeps the old bench-and-dumbbells guess.
+  const homeNothing = createOverlayForTrainingLocation('home', [], 0);
+  const homeLegacy = createOverlayForTrainingLocation('home', undefined, 0);
+  const homeDumbbells = createOverlayForTrainingLocation('home', ['dumbbells'], 0);
+  assert(
+    JSON.stringify(homeNothing?.availableEquipment) === JSON.stringify(['NONE']) &&
+      Boolean(homeLegacy?.availableEquipment.includes('DUMBBELLS')) &&
+      Boolean(homeDumbbells?.availableEquipment.includes('DUMBBELLS')) &&
+      !homeDumbbells?.availableEquipment.includes('BENCH'),
+    'Home with no gear ticked gives bodyweight sessions; ticked gear is all a home session uses'
+  );
+
+  // Home gear beyond dumbbells: a barbell and rack opens the standard barbell lifts (not specialty bars or
+  // Olympic lifts), kettlebell lifts need kettlebells, and a cable machine opens the cable lifts.
+  const gearLift = (name: string) => {
+    const def = HOME_GEAR_CATALOG.find((e) => e.name === name);
+    assert(!!def, `Home gear check: ${name} is in the catalog`);
+    return def!;
+  };
+  const canDoAtHome = (name: string, gear: Parameters<typeof canPerformExerciseInLocation>[2]) => {
+    const def = gearLift(name);
+    return (
+      canPerformExerciseInLocation(def, 'home', gear) &&
+      isExerciseCompatibleWithOverlay(def, createOverlayForTrainingLocation('home', gear, 0))
+    );
+  };
+  assert(
+    canDoAtHome('Barbell Back Squat', ['barbell']) &&
+      canDoAtHome('Barbell Bench Press', ['barbell', 'bench']) &&
+      !canDoAtHome('Barbell Bench Press', ['barbell']) &&
+      !canDoAtHome('Barbell Back Squat', ['dumbbells', 'bench']) &&
+      !canDoAtHome('Trap Bar Deadlift', ['barbell', 'bench']) &&
+      !canDoAtHome('Barbell Power Clean', ['barbell', 'bench']) &&
+      canDoAtHome('Kettlebell Goblet Squat', ['kettlebells']) &&
+      !canDoAtHome('Kettlebell Goblet Squat', ['dumbbells']) &&
+      canDoAtHome('Lat Pulldown', ['cable']) &&
+      !canDoAtHome('Lat Pulldown', ['dumbbells', 'bench', 'pullup_bar']),
+    'Home gear decides home lifts: barbell and rack, kettlebells and cable machine each open only their own lifts'
+  );
+  assert(
+    canPerformExerciseInLocation(gearLift('Trap Bar Deadlift'), 'gym') &&
+      isExerciseCompatibleWithOverlay(gearLift('Kettlebell Goblet Squat'), null),
+    'The gym still has every lift'
+  );
+
+  // An import on onboarding screen 1 skips the setup screen, so its own dates say how long the athlete has lifted.
+  const onboardNow = new Date(2026, 11, 9, 12).getTime();
+  assert(
+    experienceFromHistory([], onboardNow) === 'new' &&
+      experienceFromHistory(['2026-11-01'], onboardNow) === 'new' &&
+      experienceFromHistory(['2026-11-01', '2025-10-01'], onboardNow) === 'intermediate' &&
+      experienceFromHistory(['2023-06-01', '2026-11-01'], onboardNow) === 'experienced',
+    'Experience from imported history: under 26 weeks is new, 26 weeks to 3 years is 1–3 years, 3+ years is experienced'
   );
 
   // Imported training data (onboarding or later) means no calibration week: week 1 is accumulation

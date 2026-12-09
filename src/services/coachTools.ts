@@ -89,7 +89,7 @@ import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, 
 import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
-import { trainingLocationLabel, MEDICAL_BOUNDARY } from '../engine/contentStrategy';
+import { trainingLocationLabel, MEDICAL_BOUNDARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../engine/contentStrategy';
 
 // ============================================================================
 // 1. Gemini Function Calling / Tool Declarations (Strict JSON Schema)
@@ -311,7 +311,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
           type: 'array',
           items: {
             type: 'string',
-            enum: ['pullup_bar', 'dumbbells', 'bench', 'trx', 'bands'],
+            enum: [...HOME_EQUIPMENT_TAGS],
           },
           description: 'Equipment tags to add or remove.',
         },
@@ -1972,13 +1972,6 @@ export async function executeSwitchLocation(
 ): Promise<CoachToolOutcome> {
   const targetLoc: TrainingLocation =
     rawArgs.location === 'home' || rawArgs.location === 'travel' ? rawArgs.location : 'gym';
-  const equipNames: Record<HomeEquipmentTag, string> = {
-    pullup_bar: 'Pull-Up Bar',
-    dumbbells: 'Dumbbells',
-    bench: 'Exercise Bench',
-    trx: 'TRX Suspension Trainer',
-    bands: 'Resistance Bands',
-  };
   const nowMs = Date.now();
   const unit = context.profile.weightUnit || 'kg';
 
@@ -2164,7 +2157,7 @@ export async function executeSwitchLocation(
       resolvedLoc === 'travel'
         ? `Switched today's workout to bodyweight. Every exercise now needs no equipment, with reps matched to your strength.`
         : resolvedLoc === 'home'
-        ? `Switched today's workout to home. It now uses ${(context.profile.homeEquipment || []).map((t) => equipNames[t] || t).join(', ') || 'your bodyweight'}.`
+        ? `Switched today's workout to home. It now uses ${(context.profile.homeEquipment || []).map(homeEquipmentLabel).join(', ') || 'your bodyweight'}.`
         : `Switched today's workout back to the gym, with barbells, cables and machines available again.`;
   }
 
@@ -2213,20 +2206,13 @@ export async function executeUpdateHomeEquipment(
   rawArgs: UpdateHomeEquipmentArgs,
   context: CoachToolExecutionContext
 ): Promise<CoachToolOutcome> {
-  const equipNames: Record<HomeEquipmentTag, string> = {
-    pullup_bar: 'Pull-Up Bar',
-    dumbbells: 'Dumbbells',
-    bench: 'Exercise Bench',
-    trx: 'TRX Suspension Trainer',
-    bands: 'Resistance Bands',
-  };
-  const validTags = (rawArgs.equipment || []).filter((t): t is HomeEquipmentTag => t in equipNames);
+  const validTags = (rawArgs.equipment || []).filter((t): t is HomeEquipmentTag => (HOME_EQUIPMENT_TAGS as string[]).includes(t));
   if (validTags.length === 0) {
     return {
       toolName: 'update_home_equipment',
       actionType: 'UPDATE_EQUIPMENT',
       mutationStatus: 'error',
-      summaryText: 'No recognized home equipment items were named (supported: Pull-Up Bar, Dumbbells, Bench, TRX, Resistance Bands).',
+      summaryText: `No recognized home equipment items were named (supported: ${HOME_EQUIPMENT_TAGS.map(homeEquipmentLabel).join(', ')}).`,
       errorMessage: 'No recognized equipment tags.',
     };
   }
@@ -2238,7 +2224,7 @@ export async function executeUpdateHomeEquipment(
     else nextSet.add(tag);
   }
   const nextEquip = Array.from(nextSet);
-  const changedLabels = validTags.map((t) => equipNames[t]).join(', ');
+  const changedLabels = validTags.map(homeEquipmentLabel).join(', ');
 
   let updatedWorkout: WorkoutSession | undefined;
   if (context.activeWorkout.location === 'home') {
@@ -2287,8 +2273,8 @@ export async function executeUpdateHomeEquipment(
       object_type: 'Athlete',
       object_id: 'home-equipment',
       label: 'Equipment Updated',
-      previous_state: { display: prevList.map((t) => equipNames[t]).join(', ') || 'None' },
-      new_state: { display: nextEquip.map((t) => equipNames[t]).join(', ') || 'None' },
+      previous_state: { display: prevList.map(homeEquipmentLabel).join(', ') || 'None' },
+      new_state: { display: nextEquip.map(homeEquipmentLabel).join(', ') || 'None' },
     },
     summaryText: reply,
     navigateTarget: updatedWorkout ? 'train' : undefined,

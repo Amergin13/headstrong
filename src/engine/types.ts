@@ -175,7 +175,10 @@ export type HomeEquipmentTag =
   | 'dumbbells'
   | 'trx'
   | 'pullup_bar'
-  | 'bands';
+  | 'bands'
+  | 'barbell'
+  | 'kettlebells'
+  | 'cable';
 
 // ============================================================================
 // Seamless Cross-Environment Exercise Swapping & Continuity Domain Contracts
@@ -220,6 +223,9 @@ export type EquipmentAvailabilityToken =
   | 'PULLUP_BAR'
   | 'TRX'
   | 'BANDS'
+  | 'KETTLEBELLS'
+  /** Kit only a gym has (specialty bars, landmines, machines-only setups): never in a home or travel overlay. */
+  | 'GYM_ONLY'
   | 'NONE';
 
 export interface ExerciseMetadata {
