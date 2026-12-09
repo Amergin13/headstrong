@@ -213,6 +213,8 @@ export const App: React.FC = () => {
   const [restTimerContext, setRestTimerContext] = useState<RestTimerContext | undefined>(undefined);
   const [watchModalOpen, setWatchModalOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
+  // Workout focus mode (Start workout or the first logged set): the tab bar steps away until Finish or Pause.
+  const [workoutFocus, setWorkoutFocus] = useState(false);
   const [coachMessages, setCoachMessages] = useState<AssistantChatMessage[]>([]);
   const [coachRevertedIds, setCoachRevertedIds] = useState<Record<string, boolean>>({});
   const [coachLaunchRequest, setCoachLaunchRequest] = useState<{
@@ -1974,6 +1976,7 @@ export const App: React.FC = () => {
         <ErrorBoundary key={activeTab} area={activeTab === 'train' ? 'Workout' : activeTab === 'analytics' ? 'Progress' : activeTab === 'program' ? 'Program' : 'Treise'}>
         {activeTab === 'train' && (
           <TrainTab
+            onFocusChange={setWorkoutFocus}
             knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
             activeWorkout={activeWorkout}
@@ -2316,6 +2319,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Bottom 4-tab navigation with dedicated chat */}
+      {!(activeTab === 'train' && workoutFocus) && (
       <NavigationBar
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -2340,6 +2344,7 @@ export const App: React.FC = () => {
           setAiCoachOpen((prev) => !prev);
         }}
       />
+      )}
 
       {import.meta.env.VITE_LOCAL_TEST_COPY === 'true' && LocalTestDrawer && (
         <Suspense fallback={null}>
