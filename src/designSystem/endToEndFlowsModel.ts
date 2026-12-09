@@ -235,23 +235,6 @@ export const FLOW_NODES: FlowNodeSpec[] = [
     width: NODE_WIDTH,
     height: NODE_HEIGHT,
   },
-  {
-    id: 'n-1-demo',
-    laneId: 'onboarding',
-    stepCode: '1.6',
-    title: 'Opt-in demo sandbox',
-    summary: 'Loads clearly labelled sample athlete data only when explicitly requested; 1-tap banner exits cleanly.',
-    surfaceTag: 'Demo Mode',
-    sourceModule: 'src/services/seedData.ts (SAMPLE_DEMO_PROFILE)',
-    engineRule: 'Rule #1: Sample history never mixes with real athlete storage and clears completely on exit.',
-    telemetryEvents: ['onboarding.demo_loaded'],
-    preview: 'launch',
-    tone: 'amber',
-    x: 2120,
-    y: 176,
-    width: NODE_WIDTH,
-    height: NODE_HEIGHT,
-  },
 
   // ================= FLOW 02: DAILY WORKOUT =================
   {
@@ -763,7 +746,6 @@ export const FLOW_EDGES: FlowEdgeSpec[] = [
   { id: 'e-1-2', from: 'n-1-goal', to: 'n-1-place', fromPort: 'right', toPort: 'left', laneId: 'onboarding', tone: 'info', label: 'Goal + unit' },
   { id: 'e-1-3', from: 'n-1-place', to: 'n-1-sync', fromPort: 'right', toPort: 'left', laneId: 'onboarding', tone: 'info', label: 'Gear saved' },
   { id: 'e-1-4', from: 'n-1-sync', to: 'n-1-queued', fromPort: 'right', toPort: 'left', laneId: 'onboarding', tone: 'mint', label: 'Scale loads' },
-  { id: 'e-1-5', from: 'n-1-queued', to: 'n-1-demo', fromPort: 'right', toPort: 'left', laneId: 'onboarding', tone: 'amber', label: 'Optional demo', dashed: true },
 
   // Cross-lane: Onboarding -> Workout
   { id: 'e-cross-1-2', from: 'n-1-queued', to: 'n-2-queue', fromPort: 'bottom', toPort: 'top', laneId: 'workout', tone: 'mint', label: 'Opens Workout 1', dashed: true },

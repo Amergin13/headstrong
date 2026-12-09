@@ -102,7 +102,6 @@ export interface OnboardingModalProps {
     ownGoal?: { exerciseId: string; metric: CustomGoal['metric']; target: number };
   }) => void;
   onClose: () => void;
-  onExploreDemo?: () => void;
   onNotify?: (toast: { tag: string; message: string; title?: string }) => void;
   /** Render inline inside a Design System showcase specimen frame instead of a full-screen dialog. */
   inline?: boolean;
@@ -179,7 +178,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   initialStep = 1,
   onCompleteOnboarding,
   onClose,
-  onExploreDemo,
   onNotify,
   inline = false,
   forceHealthStep = false,
@@ -508,11 +506,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <p className="wk-caption">Your first week starts from your own numbers.</p>
         </div>
       )}
-      {!returning && onExploreDemo &&
-        quietButton('See a demo with sample data', () => {
-          triggerHaptic('light');
-          onExploreDemo();
-        })}
     </>
   );
 

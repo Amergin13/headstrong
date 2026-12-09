@@ -2237,23 +2237,6 @@ export const App: React.FC = () => {
               setOnboardingOpen(false);
               setOnboardingInitialStep(1);
             }}
-            onExploreDemo={() => {
-              const reset = resetAllToSeedData();
-              commit('explore_demo', 'profile', reset.profile);
-              commit('explore_demo', 'biometrics', reset.biometrics);
-              commit('explore_demo', 'workouts', reset.workouts);
-              commit('explore_demo', 'activeWorkout', reset.activeWorkout);
-              setExercises(reset.exercises);
-              commit('explore_demo', 'activities', []);
-              resetCoachSession();
-              clearAiGenerationCaches();
-              clearKnowledgeGraphCache();
-              setOnboardingOpen(false);
-              setToast({
-                message: 'Sample 6-week workout and biometric history loaded.',
-                tag: 'Demo Mode',
-              });
-            }}
           />
         </Suspense>
       )}

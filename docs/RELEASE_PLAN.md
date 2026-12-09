@@ -258,7 +258,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Screen 2: where you usually train (Gym, Home or both); home gear only when Home is picked; how long you have lifted. Bodyweight is a one-tap switch, not a place.
 - [x] Screen 3, native apps only: Apple Health or Health Connect, one cited finding (Knowles et al., 2018; Plews et al., 2013); weight, height, sex and age come from it. Not now finishes.
 - [x] Home with nothing ticked gives bodyweight sessions (`createOverlayForTrainingLocation`).
-- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary.
+- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does).
 
 **Done when:** suite 85 checks pass (home gear, experience from history), the `fresh-onboarding` scenario renders screen 1, and `qa:screens` UC1 shows the three screens.
 

@@ -1398,7 +1398,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       typography: 'Screen titles use .wk-page-title (32px/700); the editing sheet heading uses 20px/600; cited findings use .wk-caption in --color-text-muted (--color-text-primary); body 16px/400 (var(--wk-body), 65ch max); fieldset legends 12px/500 (--color-text-muted); option rows 16px/500 with 12px detail',
       colors: 'Step progress bar & active selection ring use var(--wk-accent) over --color-status-positive-soft; primary Continue/Start CTA uses --color-action-primary-bg / --color-action-primary-fg; inline validation alert uses --color-status-danger-fill; unselected choices sit on --wk-card + --color-border-subtle',
       states: {
-        step1: 'What Treise does (one cited finding) + goal + Build my plan; Import my plan or log skips screen 2; demo launcher',
+        step1: 'What Treise does (one cited finding) + goal + Build my plan; Import my plan or log skips screen 2',
         step2: 'Your setup: where you usually train (Gym, Home or both, multi-select), home gear only when Home is picked (none = bodyweight), how long you have lifted',
         step3: 'Train to how you recovered: Apple Health or Health Connect (one cited finding, read only), inside the native apps only; Not now finishes',
         editing: 'Returning athlete "Where you train" sheet: screen 2 alone with Close and Escape; keeps today\'s place when it is still a usual place or bodyweight',
@@ -1413,7 +1413,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Usual places are multi-select (Gym, Home); bodyweight is not a place. Home equipment pills default to empty for new athletes, appear only when Home is picked, and none ticked means bodyweight sessions at home.',
       ],
       variants: {
-        firstRun: 'Screens 1-3 (2 in a browser) with demo entry on screen 1',
+        firstRun: 'Screens 1-3 (2 in a browser)',
         editPlace: 'Returning athlete screen 2 ("Where you train") launched from Workout menu or Settings',
       },
       accessibility: 'progressbar announces the step of 2 or 3, heading receives focus on step change, an empty place choice announces its error via role=alert and aria-describedby',

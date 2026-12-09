@@ -582,7 +582,6 @@ export const SCREEN_ACTIONS = {
   restore_cloud_backup: 'Restore from Drive backup',
   set_health_connect: 'Turn Health Connect activities on or off',
   update_settings: 'Change a setting',
-  explore_demo: 'Explore with the demo athlete',
   reset_data: 'Start again',
   delete_all_data: 'Delete all data',
   coach_change: 'A change the coach made at the athlete\'s request',

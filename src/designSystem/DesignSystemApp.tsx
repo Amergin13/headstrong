@@ -1680,13 +1680,12 @@ export const DesignSystemContent: React.FC<{
                 title="Screen 1 · What Treise does and your goal"
                 source="src/components/onboarding/OnboardingModal.tsx"
                 dsId="ds-onboarding-flow"
-                description="The value with one cited finding, the goal, Build my plan, Import my plan or log (skips screen 2) and the demo."
+                description="The value with one cited finding, the goal, Build my plan, and Import my plan or log, which skips screen 2."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal
                   inline
                   initialStep={1}
-                  onExploreDemo={() => setShowToast(true)}
                   profile={fixtures.onboardingNewProfile}
                   onCompleteOnboarding={() => setShowToast(true)}
                   onClose={() => undefined}
@@ -3267,10 +3266,6 @@ export const DesignSystemContent: React.FC<{
           initialStep={1}
           profile={fixtures.onboardingNewProfile}
           onCompleteOnboarding={() => {
-            setOpenModal(null);
-            setShowToast(true);
-          }}
-          onExploreDemo={() => {
             setOpenModal(null);
             setShowToast(true);
           }}
