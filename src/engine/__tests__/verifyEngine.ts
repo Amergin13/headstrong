@@ -1043,18 +1043,17 @@ const onboardingModalSrc = fs.readFileSync(
 );
 
 assert(
-  onboardingModalSrc.includes("title: 'Identity'") &&
-    onboardingModalSrc.includes('title: `${total} sessions`') &&
-    onboardingModalSrc.includes("title: 'Your superpower is restarting'") &&
-    onboardingModalSrc.includes("What's your goal?") &&
-    !onboardingModalSrc.includes('Other programs') &&
-    onboardingModalSrc.includes('Where will you train?') &&
+  onboardingModalSrc.includes("heading('Know exactly what to lift today')") &&
+    onboardingModalSrc.includes("'Your setup'") &&
+    onboardingModalSrc.includes("heading('Train to how you recovered')") &&
+    onboardingModalSrc.includes('Where do you usually train?') &&
     onboardingModalSrc.includes('What do you have at home?') &&
-    onboardingModalSrc.includes("title: 'Connect Health Connect'") &&
-    onboardingModalSrc.includes("title: 'Your baseline stats'") &&
+    onboardingModalSrc.includes('Import my plan or log') &&
     onboardingModalSrc.includes('Start my first workout') &&
-    onboardingModalSrc.includes('aria-valuemax={ONBOARDING_TOTAL_STEPS}'),
-  `Onboarding is 5 illustrated screens (identity, the plan's sessions, Health Connect, skippable baseline stats, restarting/place); then delivers workout 1`
+    onboardingModalSrc.includes('aria-valuemax={totalSteps}') &&
+    !onboardingModalSrc.includes('Your baseline stats') &&
+    !onboardingModalSrc.includes('Other programs'),
+  `Onboarding is 3 screens (what Treise does + goal, your setup, recovery in the native apps); then delivers workout 1`
 );
 
 const appSrc = fs.readFileSync(
@@ -11111,7 +11110,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         exCardSrc53.includes("isTimed ? 'TIME' : 'REPS'") &&
         setRowSrc53.includes('duration in seconds') &&
         obModalSrc53.includes('wk-page-title') &&
-        obModalSrc53.includes("ownInvalid ? 'alert'") &&
+        obModalSrc53.includes('role="alert"') &&
         !dsAppSrc53.includes('18 sessions'),
       'UI components ship empty-state charts without Example curve, live block completion insights, open session notes, seconds UI, steps guard, future preview, and onboarding Shift Nudge fixes'
     );
@@ -15376,9 +15375,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const onboardSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/onboarding/OnboardingModal.tsx'), 'utf8');
     assert(
       setRowSrc67.includes('SET_TABLE_COLUMNS_NO_RIR') &&
-        onboardSrc67.includes('Track reps in the tank (RIR) on sets') &&
-        onboardSrc67.includes('Optional habit anchor'),
-      'SetRow supports RIR-hidden layout and OnboardingModal exposes progressive RIR disclosure + optional habit anchors'
+        onboardSrc67.includes("showRirTracking: editing ? profile.workoutDisplay?.showRirTracking : resolvedExperience !== 'new'"),
+      'SetRow supports RIR-hidden layout and onboarding turns the reps-in-the-tank column on for anyone already lifting'
     );
 
     // --- 2. Plate & Dumbbell Inventory, 1-Tap Swap Scope, Lock-Screen Rest Alerts, Offline Form Clips ---
@@ -16372,53 +16370,33 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       path70.join(process.cwd(), 'src/components/onboarding/OnboardingModal.tsx'),
       'utf8'
     );
-    const step1SectionIdx = onboardingSrc70.indexOf('{step === 1 && !editing && (');
-    const step2SectionIdx = onboardingSrc70.indexOf('{step === 2 && !editing && (');
-    const step3SectionIdx = onboardingSrc70.indexOf('{step === 3 && !editing && (');
-    const step4SectionIdx = onboardingSrc70.indexOf('{step === 4 && !editing && (');
-    const step5SectionIdx = onboardingSrc70.indexOf('{step === 5 && !editing && (');
-    const step6SectionIdx = onboardingSrc70.indexOf('{isLast && (');
-    const step1Slice = onboardingSrc70.slice(step1SectionIdx, step2SectionIdx);
-    const step2Slice = onboardingSrc70.slice(step2SectionIdx, step3SectionIdx);
-    const step3Slice = onboardingSrc70.slice(step3SectionIdx, step4SectionIdx);
-    const step4Slice = onboardingSrc70.slice(step4SectionIdx, step5SectionIdx);
-    const step5Slice = onboardingSrc70.slice(step5SectionIdx, step6SectionIdx);
-    const step6Slice = onboardingSrc70.slice(step6SectionIdx);
+    const screen1 = onboardingSrc70.slice(onboardingSrc70.indexOf('const screenOne = ('), onboardingSrc70.indexOf('const screenOneFooter = ('));
+    const screen1Footer = onboardingSrc70.slice(onboardingSrc70.indexOf('const screenOneFooter = ('), onboardingSrc70.indexOf('const screenTwo = ('));
+    const screen2 = onboardingSrc70.slice(onboardingSrc70.indexOf('const screenTwo = ('), onboardingSrc70.indexOf('const screenThree = ('));
+    const screen3 = onboardingSrc70.slice(onboardingSrc70.indexOf('const screenThree = ('), onboardingSrc70.indexOf('const screenTwoFooter = '));
 
     assert(
-      step1SectionIdx > 0 &&
-        step2SectionIdx > step1SectionIdx &&
-        step3SectionIdx > step2SectionIdx &&
-        step4SectionIdx > step3SectionIdx &&
-        step5SectionIdx > step4SectionIdx &&
-        step6SectionIdx > step5SectionIdx &&
-        step1Slice.includes("What's your goal?") &&
-        step2Slice.includes('Import existing program') &&
-        step2Slice.includes('Import workout history') &&
-        step3Slice.includes('How do you want to fit in 4 sessions a week?') &&
-        step3Slice.includes('Optional habit anchor') &&
-        step3Slice.includes('aria-expanded={showHabitAnchorDrawer}') &&
-        step4Slice.includes('Health Connect') &&
-        step5Slice.includes('Sex (optional') &&
-        onboardingSrc70.includes('const [showHabitAnchorDrawer, setShowHabitAnchorDrawer] = useState<boolean>(false);') &&
-        onboardingSrc70.includes('const [showFineTuneDrawer, setShowFineTuneDrawer] = useState<boolean>(false);'),
-      'Onboarding distributes essential choices cleanly across Steps 1–6 (Goal, Import Program/History, Rhythm, Health Connect, Skippable Baseline Stats, Place/Launch) and defaults optional drawers to collapsed'
+      screen1.includes('Your goal') &&
+        screen1Footer.includes('Import my plan or log') &&
+        screen1Footer.includes("primaryButton('Build my plan', () => goTo(2))") &&
+        screen2.includes('Where do you usually train?') &&
+        screen2.includes('How long have you lifted?') &&
+        screen3.includes('Read only. Stays on your phone.') &&
+        !onboardingSrc70.includes('Optional habit anchor') &&
+        !onboardingSrc70.includes('Fine-tune setup') &&
+        !onboardingSrc70.includes('Ready to launch') &&
+        onboardingSrc70.includes('if (hasHealthStep) goTo(3);'),
+      'Onboarding is three screens (goal with an import that skips setup, setup, health in the native apps) with no optional drawers or launch summary'
     );
 
     assert(
-      step6Slice.includes('Where will you train?') &&
-        step6Slice.includes("{(location === 'home' || (editing && showHomeGearFallback)) && (") &&
-        step6Slice.includes('What do you have at home?') &&
-        !step1Slice.includes('What do you have at home?') &&
-        !step2Slice.includes('What do you have at home?') &&
-        !step3Slice.includes('What do you have at home?') &&
-        !step4Slice.includes('What do you have at home?') &&
-        !step5Slice.includes('What do you have at home?') &&
-        onboardingSrc70.includes("location === 'home' || (editing && showHomeGearFallback) ? homeEquipment : editing ? profile.homeEquipment || [] : []") &&
-        step6Slice.includes('Fine-tune setup (optional)') &&
-        step6Slice.includes('aria-expanded={showFineTuneDrawer}') &&
-        step6Slice.includes('Ready to launch'),
-      'Home equipment is strictly gated on selecting Home (never persisted for Gym/Bodyweight new signups) and Step 6 tucks secondary options under Fine-tune setup with a launch summary'
+      screen2.includes("{places.includes('home') && (") &&
+        screen2.includes('What do you have at home?') &&
+        !screen1.includes('What do you have at home?') &&
+        !screen3.includes('What do you have at home?') &&
+        onboardingSrc70.includes("const resolvedHomeEquipment = usual.includes('home') ? homeEquipment : editing ? profile.homeEquipment || [] : [];") &&
+        onboardingSrc70.includes("const availableLocations: TrainingLocation[] = [...usual, 'travel'];"),
+      'Home gear is asked only when Home is a usual place (never saved for gym-only signups), and bodyweight stays available to everyone'
     );
   }
 
@@ -17169,14 +17147,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const hcKt74 = fs74.readFileSync(path74.join(process.cwd(), 'app/src/main/java/com/headstrong/app/HealthConnectBridge.kt'), 'utf8');
     const manifest74 = fs74.readFileSync(path74.join(process.cwd(), 'app/src/main/AndroidManifest.xml'), 'utf8');
     assert(
-      obSrc74.includes("title: 'Connect Health Connect'") &&
-        obSrc74.includes("title: 'Your baseline stats'") &&
+      obSrc74.includes("heading('Train to how you recovered')") &&
         obSrc74.includes('requestHealthConnectPermission()') &&
         obSrc74.includes('importFromHealthConnectBridge()') &&
-        obSrc74.includes('importFromHealthConnectJson(') &&
-        obSrc74.includes("useState<Gender | null>(returning && profile.sexEntered ? profile.gender : null)") &&
-        obSrc74.includes("Skip for now") &&
-        obSrc74.includes("Enter stats manually") &&
+        obSrc74.includes("quietButton('Not now', finish)") &&
+        obSrc74.includes('healthImport?.latestHeightCm') &&
+        !obSrc74.includes('Your baseline stats') &&
         !obSrc74.includes('Resting HR') &&
         !obSrc74.includes('Avg sleep') &&
         appSrc74.includes('ONBOARDING_LOCATION_STEP') &&
@@ -17195,7 +17171,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         hcKt74.includes('TimeRangeFilter.after(earliest)') &&
         hcKt74.includes('reply.put("profile"') &&
         manifest74.includes('android.permission.health.READ_HEIGHT'),
-      'Dedicated Health Connect onboarding step, background sync, WatchSyncModal import, native full-window READ_HEIGHT + profile payload, and App persistence are wired cleanly end-to-end'
+      'Onboarding health screen (native apps), background sync, WatchSyncModal import, native full-window READ_HEIGHT + profile payload, and App persistence are wired cleanly end-to-end'
     );
 
     // 3. Weight (kg/lb) & Height (cm/ft_in) unit switching across Onboarding, Settings, UnitsProvider, and WeightLogModal.
@@ -17225,9 +17201,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         resolveHeightUnit74({ weightUnit: 'lb', heightUnit: 'cm' }) === 'cm' &&
         summaryImperial74.includes('140.7 lb') &&
         summaryImperial74.includes(`5'6"`) &&
-        obSrc74.includes('aria-label="Weight unit"') &&
-        obSrc74.includes('aria-label="Height unit"') &&
-        obSrc74.includes('switchHeightUnit') &&
+        obSrc74.includes('defaultUnit()') &&
         obSrc74.includes('heightUnit') &&
         settingsSrc74.includes('aria-label="Weight units"') &&
         settingsSrc74.includes('aria-label="Height units"') &&
@@ -17244,16 +17218,15 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const progTabSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ProgramTab.tsx'), 'utf8');
     const importModalSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ImportProgramModal.tsx'), 'utf8');
     assert(
-      obSrc74.includes("title: 'Import your program & history?'") &&
-        obSrc74.includes('Import existing program') &&
-        obSrc74.includes('Import workout history') &&
-        obSrc74.includes('Program screen') &&
+      obSrc74.includes('Import my plan or log') &&
+        obSrc74.includes("importRow('spreadsheet'") &&
+        obSrc74.includes("importRow('history'") &&
         obSrc74.includes('<ImportProgramModal') &&
         obSrc74.includes('importedSpreadsheet') &&
         obSrc74.includes('importedCompetitorHistory') &&
-        obSrc74.includes('ONBOARDING_TOTAL_STEPS = 6') &&
-        obSrc74.includes('ONBOARDING_LOCATION_STEP: OnboardingStep = 6') &&
-        appSrc74.includes('ONBOARDING_LOCATION_STEP: OnboardingStep = 6') &&
+        obSrc74.includes('ONBOARDING_TOTAL_STEPS = 3') &&
+        obSrc74.includes('ONBOARDING_LOCATION_STEP: OnboardingStep = 2') &&
+        appSrc74.includes('ONBOARDING_LOCATION_STEP: OnboardingStep = 2') &&
         appSrc74.includes('setup.importedSpreadsheet') &&
         appSrc74.includes('setup.importedCompetitorHistory') &&
         appSrc74.includes('rebuildIsolatedProgressionStates(') &&
@@ -17262,7 +17235,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         progTabSrc74.includes('onImport={onImportProgram}') &&
         progTabSrc74.includes('onImportHistory={onImportHistory}') &&
         importModalSrc74.includes('z-[60]'),
-      'Onboarding asks to import existing program & historical data via ImportProgramModal, applies both atomically with Day 1 calibration, and preserves Program screen import'
+      'Onboarding screen 1 imports a plan or log via ImportProgramModal (skipping setup), applies both atomically, and preserves Program screen import'
     );
 
     // 5. Workout days-of-the-week strip never surfaces Health Connect steps or non-program activities

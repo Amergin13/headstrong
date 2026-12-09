@@ -709,7 +709,16 @@ export function rankSwapRecommendations(
     };
   });
 
+  // A swap that breaks a blocking fit rule never outranks one that breaks none, however it scores.
+  const breaksBlockingRule = new Map(
+    ranked.map((r) => [
+      r.exercise.id,
+      !!currentDef && swapMovementFitIssues(currentDef, r.exercise, location, homeEquipment).some((i) => i.severity === 'block'),
+    ])
+  );
   ranked.sort((a, b) => {
+    const blockDiff = Number(breaksBlockingRule.get(a.exercise.id)) - Number(breaksBlockingRule.get(b.exercise.id));
+    if (blockDiff !== 0) return blockDiff;
     if (b.score !== a.score) return b.score - a.score;
     return a.exercise.name.localeCompare(b.exercise.name);
   });

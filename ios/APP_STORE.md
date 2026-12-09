@@ -5,11 +5,11 @@ Change it when the code changes.
 
 ## App information
 
-- **Name:** Treise (H1-08 still has to settle the full name; the manifests say "Treise: Hypertrophy & Strength Tracker", which is over Apple's 30-character limit).
+- **Name:** Treise (decided 2026-12-05; the iPhone home screen shows the same name).
 - **Subtitle (30 max):** Strength training that adapts
 - **Category:** Health & Fitness
 - **Privacy policy URL:** https://treise.vercel.app/privacy
-- **Support URL:** needs you (a page or email address that answers).
+- **Support URL:** https://treise.app/support (contact hello@treise.app; live once the website publishes it).
 - **Age rating:** no objectionable content in any category → 4+. If the questionnaire asks, the app gives no medical treatment advice; pain and injury questions get a fixed reply that recommends a doctor or physiotherapist.
 
 ## Description

@@ -307,6 +307,12 @@ function mapHomeTagToToken(tag: HomeEquipmentTag): EquipmentAvailabilityToken {
       return 'PULLUP_BAR';
     case 'bands':
       return 'BANDS';
+    case 'barbell':
+      return 'BARBELL';
+    case 'kettlebells':
+      return 'KETTLEBELLS';
+    case 'cable':
+      return 'CABLE';
   }
 }
 
@@ -320,32 +326,36 @@ export function resolveExerciseMetadata(def: ExerciseDefinition): ExerciseMetada
   });
 
   const requiredSet = new Set<EquipmentAvailabilityToken>();
+  // A lift whose catalog entry lists neither home nor travel needs kit only a gym has
+  // (a specialty bar, a landmine, a platform), even where a barbell or cable is to hand.
+  const gymOnly =
+    !!def.environments && def.environments.length > 0 && !def.environments.includes('home') && !def.environments.includes('travel');
   if (def.equipment === 'barbell') {
     requiredSet.add('BARBELL');
     if (def.id === 'ex-bench-press' || def.id === 'ex-guillotine-press') {
       requiredSet.add('BENCH');
     }
+    for (const tag of def.requiredHomeEquipment ?? []) {
+      requiredSet.add(mapHomeTagToToken(tag));
+    }
+    if (gymOnly) requiredSet.add('GYM_ONLY');
   } else if (def.equipment === 'dumbbell') {
-    requiredSet.add('DUMBBELLS');
+    // Kettlebell lifts are logged like dumbbells but need kettlebells, not dumbbells.
+    if (!/kettlebell/i.test(def.implementLabel ?? '')) requiredSet.add('DUMBBELLS');
     for (const tag of def.requiredHomeEquipment ?? []) {
       requiredSet.add(mapHomeTagToToken(tag));
     }
   } else if (def.equipment === 'cable') {
     requiredSet.add('CABLE');
+    if (gymOnly) requiredSet.add('GYM_ONLY');
   } else if (def.equipment === 'machine') {
     requiredSet.add('MACHINE');
   } else {
     for (const tag of def.requiredHomeEquipment ?? []) {
       requiredSet.add(mapHomeTagToToken(tag));
     }
-    if (
-      def.equipment === 'weighted_bodyweight' ||
-      (def.environments &&
-        def.environments.length > 0 &&
-        !def.environments.includes('travel') &&
-        !def.environments.includes('home'))
-    ) {
-      requiredSet.add('BARBELL');
+    if (def.equipment === 'weighted_bodyweight' || gymOnly) {
+      requiredSet.add('GYM_ONLY');
     }
     if (requiredSet.size === 0) {
       requiredSet.add('NONE');
@@ -470,6 +480,8 @@ export function createPresetOverlay(
         'PULLUP_BAR',
         'TRX',
         'BANDS',
+        'KETTLEBELLS',
+        'GYM_ONLY',
         'NONE',
       ],
       maxDumbbellKg: null,
@@ -534,6 +546,8 @@ export function createPresetOverlay(
         'PULLUP_BAR',
         'TRX',
         'BANDS',
+        'KETTLEBELLS',
+        'GYM_ONLY',
         'NONE',
       ],
       maxDumbbellKg: options?.maxDumbbellKg ?? null,
@@ -616,8 +630,9 @@ export function createOverlayForTrainingLocation(
       label: trainingLocationLabel('travel'),
     });
   }
-  const tags =
-    homeEquipment && homeEquipment.length > 0 ? homeEquipment : (['bench', 'dumbbells'] as HomeEquipmentTag[]);
+  // Nothing ticked means nothing at home: bodyweight sessions, as the swap filter and the coach already
+  // read it. Only a profile that never set its gear (undefined) keeps the old bench-and-dumbbells guess.
+  const tags = homeEquipment ?? (['bench', 'dumbbells'] as HomeEquipmentTag[]);
   return createPresetOverlay('CUSTOM', scope, {
     nowMs,
     expiresAtEpochMs,

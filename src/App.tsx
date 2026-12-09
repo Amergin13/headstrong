@@ -56,7 +56,6 @@ import {
   loadProfile,
   loadWorkouts,
   permanentlyEraseAllUserData,
-  resetAllToSeedData,
   saveActiveWorkout,
   saveAuthUser,
   saveBiometrics,
@@ -148,7 +147,7 @@ import { mergeDetectedActivities } from './engine/activeDays';
 import { loadDismissedActivityIds } from './services/storage';
 import { localDateString } from './utils/date';
 
-const ONBOARDING_LOCATION_STEP: OnboardingStep = 6;
+const ONBOARDING_LOCATION_STEP: OnboardingStep = 2;
 
 // Secondary tabs and heavy modals load on demand, keeping the initial entry bundle lean.
 import type { MeasurementEntry } from './components/analytics/WeightLogModal';
@@ -1659,23 +1658,6 @@ export const App: React.FC = () => {
     });
   };
 
-  // Handler: Reset demo seed data
-  const handleResetData = () => {
-    const reset = resetAllToSeedData();
-    commit('reset_data', 'profile', reset.profile);
-    commit('reset_data', 'biometrics', reset.biometrics);
-    commit('reset_data', 'workouts', reset.workouts);
-    commit('reset_data', 'activeWorkout', reset.activeWorkout);
-    setExercises(reset.exercises);
-    commit('reset_data', 'activities', []);
-    resetCoachSession();
-    clearAiGenerationCaches();
-    clearKnowledgeGraphCache();
-    setToast({ message: 'Restored 6-week sample workout and biometric history.',
-      tag: 'Demo Loaded',
-    });
-  };
-
   // Handler: Export JSON Backup (Google Play Data Portability)
   const handleExportData = () => {
     trackMetric('backup.executed', 1, { kind: 'json_export', outcome: 'success' });
@@ -2240,23 +2222,6 @@ export const App: React.FC = () => {
               setOnboardingOpen(false);
               setOnboardingInitialStep(1);
             }}
-            onExploreDemo={() => {
-              const reset = resetAllToSeedData();
-              commit('explore_demo', 'profile', reset.profile);
-              commit('explore_demo', 'biometrics', reset.biometrics);
-              commit('explore_demo', 'workouts', reset.workouts);
-              commit('explore_demo', 'activeWorkout', reset.activeWorkout);
-              setExercises(reset.exercises);
-              commit('explore_demo', 'activities', []);
-              resetCoachSession();
-              clearAiGenerationCaches();
-              clearKnowledgeGraphCache();
-              setOnboardingOpen(false);
-              setToast({
-                message: 'Sample 6-week workout and biometric history loaded.',
-                tag: 'Demo Mode',
-              });
-            }}
           />
         </Suspense>
       )}
@@ -2290,7 +2255,6 @@ export const App: React.FC = () => {
             onUpdateProfile={handleUpdateProfile}
             onOpenWatchSync={() => setWatchModalOpen(true)}
             onOpenActivityApps={() => setActivityAppsOpen(true)}
-            onResetData={handleResetData}
             onExportData={handleExportData}
             onImportData={handleImportData}
             onOpenCompetitorImport={() => {

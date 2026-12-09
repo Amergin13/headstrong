@@ -787,6 +787,15 @@ export interface GoalExpectation {
  * The athlete's training age: what they told us, moved up from 'new' once their own logged (or
  * imported) history spans NEW_LIFTER_WEEKS, because an imported year of training isn't a beginner's.
  */
+/** Training age from the earliest imported workout date: 3+ years is experienced, NEW_LIFTER_WEEKS or more is intermediate, else new. */
+export function experienceFromHistory(dates: string[], now: number = Date.now()): ExperienceLevel {
+  const first = dates.filter(Boolean).sort()[0];
+  if (!first) return 'new';
+  const days = daysBetweenLocalDates(first, localDateString(new Date(now)));
+  if (days >= 3 * 365) return 'experienced';
+  return days >= NEW_LIFTER_WEEKS * 7 ? 'intermediate' : 'new';
+}
+
 export function effectiveExperience(profile: UserProfile, workouts: WorkoutSession[], now: number = Date.now()): ExperienceLevel {
   const level = profile.experienceLevel ?? 'intermediate';
   if (level !== 'new') return level;
