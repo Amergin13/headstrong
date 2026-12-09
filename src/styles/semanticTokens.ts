@@ -103,8 +103,8 @@ export const COLOUR_ROLES = [
     role: 'The wrong way, or take care',
     token: '--color-status-warning',
     hex: '#F5B94A',
-    use: 'Unfavourable change on a badge, behind target, imbalance, a flagged swap, confirmations.',
-    never: 'Never a label that already says what it is (a W warm-up badge, an optional lighter weight) or a whole line, card fill or paragraph.',
+    use: 'Unfavourable change on a badge, a trend line going the wrong way for the goal (a falling estimated max or best set), behind target, imbalance, a flagged swap, confirmations.',
+    never: 'Never a label that already says what it is (a W warm-up badge, an optional lighter weight) or a whole line of text, card fill or paragraph.',
   },
   {
     role: 'Stop or error',
@@ -131,7 +131,7 @@ export const COLOUR_ROLES = [
     role: 'Neutral data',
     token: '--color-text-primary / --color-status-neutral / --color-border-strong',
     hex: '#F5F8FB / #BCC3C8 / #4B5156',
-    use: 'Lines off goal or with no verdict, breakdown series (equipment), Example shapes, tracks.',
+    use: 'Flat lines or lines with no verdict, breakdown series (equipment), Example shapes, tracks.',
     never: 'Never a status hue for a series that is only an identity.',
   },
 ] as const;

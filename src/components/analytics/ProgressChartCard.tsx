@@ -184,7 +184,7 @@ export const ProgressChartCard: React.FC<{
           secondary={visibleChart.secondary}
           format={visibleChart.format}
           tone={visibleChart.chartTone}
-          positiveProgress={delta ? delta.polarity === 'positive' : undefined}
+          polarity={delta?.polarity}
           typicalRange={visibleChart.typicalRange}
           windowRange={visibleChart.windowRange}
           bridgeBands={visibleChart.bridgeBands}
