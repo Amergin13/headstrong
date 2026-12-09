@@ -1,6 +1,6 @@
 # Swap audit
 
-Generated 2026-12-05 by `npm run audit:swaps`. Every library exercise (304) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 912 swaps.
+Generated 2026-12-09 by `npm run audit:swaps`. Every library exercise (304) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 912 swaps.
 
 Each swap is the app's recommended replacement, with the starting load the app would prescribe for a demo athlete (82 kg, intermediate, with demo training history). It is checked against the same rules the app uses:
 
@@ -12,12 +12,12 @@ Each swap is the app's recommended replacement, with the starting load the app w
 
 | Check | Blocking | Warnings |
 |---|---|---|
-| adds_joint | 0 | 108 |
-| different_muscle | 6 | 13 |
+| adds_joint | 0 | 107 |
+| different_muscle | 6 | 12 |
 | load_too_low | 0 | 1 |
 | more_spinal_load | 0 | 3 |
-| muscle_secondary_only | 0 | 16 |
-| role_change | 0 | 33 |
+| muscle_secondary_only | 0 | 18 |
+| role_change | 0 | 34 |
 
 Plan swaps (exercises in the built-in 6-week plans): **105**, with **0** blocking issues. Whole library: **6** blocking.
 
@@ -52,7 +52,7 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | high | 6 | home | Dumbbell Bulgarian Split Squat | 25 kg × 8 | Deficit Dumbbell Reverse Lunge | 20 kg × 8 | ANCHOR_PRIOR | none |
 | high | 6 | travel | Dumbbell Bulgarian Split Squat | 25 kg × 8 | Slow-Tempo Bulgarian Split Squat | bodyweight or first-set calibration × 20 | ANCHOR_PRIOR | none |
 | high | 6 | gym | Dumbbell Romanian Deadlift | 54 kg × 8 | Romanian Deadlift (RDL) | 127.5 kg × 10 | OWN_HISTORY | none |
-| high | 6 | home | Dumbbell Romanian Deadlift | 54 kg × 8 | Double Kettlebell Romanian Deadlift | 50 kg × 8 | ANCHOR_PRIOR | none |
+| high | 6 | home | Dumbbell Romanian Deadlift | 54 kg × 8 | Kickstand Dumbbell Romanian Deadlift | 36 kg × 8 | ANCHOR_PRIOR | none |
 | high | 6 | travel | Dumbbell Romanian Deadlift | 54 kg × 8 | Bodyweight Good Morning / Hip Hinge | bodyweight or first-set calibration × 20 | ANCHOR_PRIOR | none |
 | normal | 21 | gym | Seated Leg Curl | 55 kg × 13 | Unilateral Seated / Standing Single-Leg Curl | bodyweight or first-set calibration × 10 | EFFORT_ONLY | none |
 | normal | 21 | home | Seated Leg Curl | 55 kg × 13 | Dumbbell Lying Leg Curl | 42 kg × 10 | ANCHOR_PRIOR | none |
@@ -121,13 +121,13 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | normal | 6 | home | Cable Lateral Raise | 10 kg × 16 | Single-Arm Side-Lying Incline Lateral Raise | 4 kg × 12 | ANCHOR_PRIOR | none |
 | normal | 6 | travel | Cable Lateral Raise | 10 kg × 16 | Side-Plank Shoulder Abduction Raise | bodyweight or first-set calibration × 12 | ANCHOR_PRIOR | adds_joint (also loads Elbow Tendons) |
 | normal | 6 | gym | Chest-Supported Dumbbell Row | 32 kg × 8 | Seated Cable Row | 70 kg × 12 | OWN_HISTORY | none |
-| normal | 6 | home | Chest-Supported Dumbbell Row | 32 kg × 8 | Double Kettlebell Gorilla Row | 28 kg × 8 | ANCHOR_PRIOR | none |
+| normal | 6 | home | Chest-Supported Dumbbell Row | 32 kg × 8 | Helms Prone Incline Dumbbell Row | 28 kg × 8 | ANCHOR_PRIOR | none |
 | normal | 6 | travel | Chest-Supported Dumbbell Row | 32 kg × 8 | Bar / Table Inverted Row | bodyweight or first-set calibration × 20 | ANCHOR_PRIOR | none |
 | normal | 6 | gym | Decline gym ball plank | bodyweight or first-set calibration × 1 | Cable High-to-Low Woodchopper | bodyweight or first-set calibration × 10 | EFFORT_ONLY | adds_joint (also loads Elbow Tendons) |
 | normal | 6 | home | Decline gym ball plank | bodyweight or first-set calibration × 1 | Weighted gym ball crunch | bodyweight or first-set calibration × 12 | EFFORT_ONLY | adds_joint (also loads Knee / Patellar) |
 | normal | 6 | travel | Decline gym ball plank | bodyweight or first-set calibration × 1 | Side Plank Hold | 45s hold |  | none |
 | normal | 6 | gym | High-intensity interval sprints | bodyweight or first-set calibration × 1 | Assault / Echo AirBike Intervals | 30s hold |  | none |
-| normal | 6 | home | High-intensity interval sprints | bodyweight or first-set calibration × 1 | Kettlebell Turkish Get-Up | bodyweight or first-set calibration × 2 | EFFORT_ONLY | muscle_secondary_only (Quads is only a secondary muscle of Kettlebell Turkish Get-Up); adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
+| normal | 6 | home | High-intensity interval sprints | bodyweight or first-set calibration × 1 | Hardstyle RKC Plank Hold | 30s hold |  | muscle_secondary_only (Quads is only a secondary muscle of Hardstyle RKC Plank Hold); role_change (compound → isolation); adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
 | normal | 6 | travel | High-intensity interval sprints | bodyweight or first-set calibration × 1 | Hardstyle RKC Plank Hold | 30s hold |  | muscle_secondary_only (Quads is only a secondary muscle of Hardstyle RKC Plank Hold); role_change (compound → isolation); adds_joint (also loads Shoulder Capsule, Elbow Tendons) |
 | normal | 6 | gym | Seated Cable Chest Press | 100 kg × 10 | Barbell Bench Press | 92.5 kg × 10 | OWN_HISTORY | none |
 | normal | 6 | home | Seated Cable Chest Press | 100 kg × 10 | Incline Dumbbell Press | 39 kg × 10 | OWN_HISTORY | none |
@@ -138,10 +138,10 @@ Exercise joints are inferred from names and movement patterns for all exercises;
 | Where | Exercise | Swap to | Issue |
 |---|---|---|---|
 | gym | Couch Hip-Flexor & Quad Mobilization | Kettlebell Halo | different_muscle (Kettlebell Halo trains Shoulders, not Quads) |
-| home | Couch Hip-Flexor & Quad Mobilization | Kettlebell Halo | different_muscle (Kettlebell Halo trains Shoulders, not Quads) |
+| home | Couch Hip-Flexor & Quad Mobilization | Single-Arm Side-Lying Dumbbell External Rotation | different_muscle (Single-Arm Side-Lying Dumbbell External Rotation trains Rear Delts, not Quads) |
 | travel | Couch Hip-Flexor & Quad Mobilization | Knee-to-Wall Ankle Dorsiflexion Mobilization | different_muscle (Knee-to-Wall Ankle Dorsiflexion Mobilization trains Calves, not Quads) |
 | gym | Knee-to-Wall Ankle Dorsiflexion Mobilization | Kettlebell Halo | different_muscle (Kettlebell Halo trains Shoulders, not Calves) |
-| home | Knee-to-Wall Ankle Dorsiflexion Mobilization | Kettlebell Halo | different_muscle (Kettlebell Halo trains Shoulders, not Calves) |
+| home | Knee-to-Wall Ankle Dorsiflexion Mobilization | Single-Arm Side-Lying Dumbbell External Rotation | different_muscle (Single-Arm Side-Lying Dumbbell External Rotation trains Rear Delts, not Calves) |
 | travel | Knee-to-Wall Ankle Dorsiflexion Mobilization | Couch Hip-Flexor & Quad Mobilization | different_muscle (Couch Hip-Flexor & Quad Mobilization trains Quads, not Calves) |
 
 ## How to review

@@ -1,3 +1,4 @@
+import { HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../../engine/contentStrategy';
 import { localDateString } from '../../utils/date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
@@ -613,15 +614,10 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               <div className="space-y-2">
                 <span className="wk-label block">Available home equipment</span>
                 <div className="flex flex-wrap gap-2">
-                  {(
-                    [
-                      { id: 'dumbbells', label: 'Dumbbells' },
-                      { id: 'bench', label: 'Bench' },
-                      { id: 'pullup_bar', label: 'Pull-up bar' },
-                      { id: 'trx', label: 'TRX' },
-                      { id: 'bands', label: 'Bands' },
-                    ] as Array<{ id: HomeEquipmentTag; label: string }>
-                  ).map((item) => {
+                  {HOME_EQUIPMENT_TAGS.map((id): { id: HomeEquipmentTag; label: string } => ({
+                    id,
+                    label: homeEquipmentLabel(id),
+                  })).map((item) => {
                     const currentGear = profile.homeEquipment ?? [];
                     const selected = currentGear.includes(item.id);
                     return (

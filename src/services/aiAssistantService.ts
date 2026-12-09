@@ -86,6 +86,8 @@ import {
   trainingLocationLabel,
   MEDICAL_BOUNDARY,
   recoveryLevelLabel,
+  HOME_EQUIPMENT_TAGS,
+  homeEquipmentLabel,
 } from '../engine/contentStrategy';
 import { buildExerciseInsight } from './exerciseInsight';
 import { spelledNumberNotInFacts, clinicalAdviceIn } from './factChecks';
@@ -260,13 +262,7 @@ function actionTypeForOutcome(outcome: CoachToolOutcome): AssistantActionType {
 /**
  * Maps home equipment tags to natural user-facing names
  */
-const EQUIPMENT_NAMES: Record<HomeEquipmentTag, string> = {
-  pullup_bar: 'Pull-Up Bar',
-  dumbbells: 'Dumbbells',
-  bench: 'Exercise Bench',
-  trx: 'TRX Suspension Trainer',
-  bands: 'Resistance Bands',
-};
+
 
 /** Any tape site in the athlete's words (BiometricReading terms in OBJECT_MODEL), as one capture group. */
 const TAPE_SITE_PATTERN = `(${termsPattern([...new Set(TAPE_READINGS.flatMap(readingTerms))])})`;
@@ -809,7 +805,7 @@ export function buildCoachSystemPrompt(
   const athleteAge = standardsAge(profile);
   const homeGearList =
     (profile.homeEquipment || []).length > 0
-      ? (profile.homeEquipment || []).map((t) => EQUIPMENT_NAMES[t] || t).join(', ')
+      ? (profile.homeEquipment || []).map(homeEquipmentLabel).join(', ')
       : 'none listed';
   const availablePlanNames = [
     ...(profile.customPlans ?? []).map((p) => `${p.name} (${p.id})`),
@@ -1151,13 +1147,21 @@ export function buildProgressSummary(workouts: WorkoutSession[], unit: 'kg' | 'l
     : `${sessions} Each exercise has only been done once so far, so there's nothing to compare yet. Your next sessions will show your gains here and on the Progress tab.`;
 }
 
-const EQUIPMENT_KEYWORDS: { tag: HomeEquipmentTag; pattern: string; name: string }[] = [
-  { tag: 'pullup_bar', pattern: 'pull[\\s-]?up\\s*bar|chin[\\s-]?up\\s*bar', name: 'Pull-Up Bar' },
-  { tag: 'dumbbells', pattern: 'dumbbells?|dbs?', name: 'Dumbbells' },
-  { tag: 'bench', pattern: 'bench', name: 'Exercise Bench' },
-  { tag: 'trx', pattern: 'trx|suspension\\s*trainer|(?:gymnastic\\s*)?rings', name: 'TRX Suspension Trainer' },
-  { tag: 'bands', pattern: '(?:resistance\\s*)?bands?', name: 'Resistance Bands' },
-];
+const EQUIPMENT_KEYWORD_PATTERNS: Record<HomeEquipmentTag, string> = {
+  pullup_bar: 'pull[\\s-]?up\\s*bar|chin[\\s-]?up\\s*bar',
+  dumbbells: 'dumbbells?|dbs?',
+  bench: 'bench',
+  barbell: '(?:barbell|olympic\\s*bar)(?:\\s*(?:and|&)\\s*(?:a\\s*)?(?:squat\\s*|power\\s*)?rack)?|(?:squat|power)\\s*rack',
+  kettlebells: 'kettlebells?|kbs?',
+  cable: 'cable\\s*(?:machine|station|tower|stack)|functional\\s*trainer|pulley',
+  trx: 'trx|suspension\\s*trainer|(?:gymnastic\\s*)?rings',
+  bands: '(?:resistance\\s*)?bands?',
+};
+const EQUIPMENT_KEYWORDS: { tag: HomeEquipmentTag; pattern: string; name: string }[] = HOME_EQUIPMENT_TAGS.map((tag) => ({
+  tag,
+  pattern: EQUIPMENT_KEYWORD_PATTERNS[tag],
+  name: homeEquipmentLabel(tag),
+}));
 /** Only these words may sit between the verb and the gear, so "got 8 reps on bench" isn't a purchase. */
 const EQUIPMENT_FILLER =
   '(?:\\s+(?:a|an|some|new|the|my|me|myself|our|this|that|adjustable|flat|incline|exercise|weight|lifting|workout|home|pair|set|of|second|spare|old|own))*';
@@ -2538,7 +2542,7 @@ async function processAssistantMessageCore(
         citations.push({
           label: 'Home Equipment',
           metric: 'Available Tools',
-          value: nextEquip.map((t) => EQUIPMENT_NAMES[t] || t).join(', '),
+          value: nextEquip.map(homeEquipmentLabel).join(', '),
         });
       }
     }

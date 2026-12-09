@@ -9,7 +9,7 @@
  * 5. UI Microcopy, Action-Oriented Controls, Poka-Yoke Input Validation & Graceful Empty States
  * 6. Colleen Jones's Content Lifespiral Evaluation Matrix, Erika Hall's Read-Aloud QA Gate & ROT Audit
  */
-import { ExerciseSession, ReadinessState, StrengthPillar } from './types';
+import { ExerciseSession, HomeEquipmentTag, ReadinessState, StrengthPillar } from './types';
 import { formatWeight, kgToUnit, roundDisplayWeight, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from './sets';
 import { objectRelationships } from './objectModel';
@@ -328,6 +328,17 @@ export const CONTROLLED_VOCABULARY = {
     home: { label: 'Home', onboardingLabel: 'Home', detail: 'Your configured home setup' },
     travel: { label: 'Bodyweight / No equipment', onboardingLabel: 'Bodyweight / No equipment', detail: 'Zero-equipment variations' },
   },
+  /** Home gear, in the order every picker shows it; the one label for each tag in UI and coach replies. */
+  homeEquipment: {
+    dumbbells: 'Dumbbells',
+    bench: 'Bench',
+    pullup_bar: 'Pull-up bar',
+    barbell: 'Barbell and rack',
+    kettlebells: 'Kettlebells',
+    cable: 'Cable machine',
+    trx: 'TRX',
+    bands: 'Bands',
+  } satisfies Record<HomeEquipmentTag, string>,
   dayInstances: {
     workout: 'Workout',
     activeDay: 'Active day',
@@ -452,6 +463,14 @@ export function supersetLabel(orderCode?: string | null): string | null {
 export type TrainingLocationId = keyof typeof CONTROLLED_VOCABULARY.locations;
 
 /** The one label for a training location ("Gym", "Home", "Bodyweight / No equipment"). */
+/** Every home equipment tag, in picker order. */
+export const HOME_EQUIPMENT_TAGS = Object.keys(CONTROLLED_VOCABULARY.homeEquipment) as HomeEquipmentTag[];
+
+/** The athlete-facing name of a piece of home gear. */
+export function homeEquipmentLabel(tag: HomeEquipmentTag): string {
+  return CONTROLLED_VOCABULARY.homeEquipment[tag] ?? tag;
+}
+
 export function trainingLocationLabel(location: TrainingLocationId | undefined | null): string {
   return CONTROLLED_VOCABULARY.locations[location ?? 'gym']?.label ?? CONTROLLED_VOCABULARY.locations.gym.label;
 }

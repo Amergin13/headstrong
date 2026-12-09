@@ -15,7 +15,9 @@ import { classifySafetySignal, needsSafetyReply } from '../safetySignals';
 import { currentRecoveryLog } from '../readiness';
 import { ExerciseSession, UserProfile } from '../types';
 import { CANONICAL_ARCHITECTURE_REGISTRY } from '../governance';
-import { createOverlayForTrainingLocation } from '../continuityEngine';
+import { createOverlayForTrainingLocation, isExerciseCompatibleWithOverlay } from '../continuityEngine';
+import { canPerformExerciseInLocation } from '../progression';
+import { SEED_EXERCISES as HOME_GEAR_CATALOG } from '../../services/seedData';
 import { experienceFromHistory } from '../../services/athleteGoals';
 import { buildPrescriptionExamples } from '../prescriptionExamples';
 import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
@@ -1359,6 +1361,39 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       Boolean(homeDumbbells?.availableEquipment.includes('DUMBBELLS')) &&
       !homeDumbbells?.availableEquipment.includes('BENCH'),
     'Home with no gear ticked gives bodyweight sessions; ticked gear is all a home session uses'
+  );
+
+  // Home gear beyond dumbbells: a barbell and rack opens the standard barbell lifts (not specialty bars or
+  // Olympic lifts), kettlebell lifts need kettlebells, and a cable machine opens the cable lifts.
+  const gearLift = (name: string) => {
+    const def = HOME_GEAR_CATALOG.find((e) => e.name === name);
+    assert(!!def, `Home gear check: ${name} is in the catalog`);
+    return def!;
+  };
+  const canDoAtHome = (name: string, gear: Parameters<typeof canPerformExerciseInLocation>[2]) => {
+    const def = gearLift(name);
+    return (
+      canPerformExerciseInLocation(def, 'home', gear) &&
+      isExerciseCompatibleWithOverlay(def, createOverlayForTrainingLocation('home', gear, 0))
+    );
+  };
+  assert(
+    canDoAtHome('Barbell Back Squat', ['barbell']) &&
+      canDoAtHome('Barbell Bench Press', ['barbell', 'bench']) &&
+      !canDoAtHome('Barbell Bench Press', ['barbell']) &&
+      !canDoAtHome('Barbell Back Squat', ['dumbbells', 'bench']) &&
+      !canDoAtHome('Trap Bar Deadlift', ['barbell', 'bench']) &&
+      !canDoAtHome('Barbell Power Clean', ['barbell', 'bench']) &&
+      canDoAtHome('Kettlebell Goblet Squat', ['kettlebells']) &&
+      !canDoAtHome('Kettlebell Goblet Squat', ['dumbbells']) &&
+      canDoAtHome('Lat Pulldown', ['cable']) &&
+      !canDoAtHome('Lat Pulldown', ['dumbbells', 'bench', 'pullup_bar']),
+    'Home gear decides home lifts: barbell and rack, kettlebells and cable machine each open only their own lifts'
+  );
+  assert(
+    canPerformExerciseInLocation(gearLift('Trap Bar Deadlift'), 'gym') &&
+      isExerciseCompatibleWithOverlay(gearLift('Kettlebell Goblet Squat'), null),
+    'The gym still has every lift'
   );
 
   // An import on onboarding screen 1 skips the setup screen, so its own dates say how long the athlete has lifted.

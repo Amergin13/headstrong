@@ -27,7 +27,7 @@ import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
 import { WeightUnit } from '../../utils/units';
 import { isWorkingSet } from '../../engine/sets';
-import { trainingLocationLabel } from '../../engine/contentStrategy';
+import { homeEquipmentLabel, trainingLocationLabel } from '../../engine/contentStrategy';
 import { HeaderActionButton } from '../common/Header';
 
 export type ExerciseSwapScope = 'today' | 'permanent';
@@ -66,13 +66,6 @@ const EQUIPMENT_LABELS: Record<string, string> = {
   weighted_bodyweight: 'Weighted Bodyweight',
 };
 
-const HOME_TAG_LABELS: Record<HomeEquipmentTag, string> = {
-  bench: 'Bench',
-  dumbbells: 'Dumbbells',
-  trx: 'TRX',
-  pullup_bar: 'Pull-Up Bar',
-  bands: 'Bands',
-};
 
 export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
   currentExercise,
@@ -189,7 +182,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
     const equipLabel =
       alt.implementLabel ||
       (alt.requiredHomeEquipment && alt.requiredHomeEquipment.length > 0
-        ? alt.requiredHomeEquipment.map((t) => HOME_TAG_LABELS[t] || t).join(' + ')
+        ? alt.requiredHomeEquipment.map((t) => homeEquipmentLabel(t) || t).join(' + ')
         : EQUIPMENT_LABELS[alt.equipment] || alt.equipment);
     const isPureBw = prescription.isPureBodyweight;
     const targetLine = prescription.isTimed

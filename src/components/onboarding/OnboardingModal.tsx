@@ -37,7 +37,7 @@ import {
   resolveNativeHealthHubName,
 } from '../../services/onboardingHealthImport';
 import { HealthConnectIllustration, SessionsIllustration } from './OnboardingIllustrations';
-import { CONTROLLED_VOCABULARY } from '../../engine/contentStrategy';
+import { CONTROLLED_VOCABULARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../../engine/contentStrategy';
 import { HeaderActionButton } from '../common/Header';
 
 /**
@@ -123,13 +123,10 @@ const USUAL_PLACES: { id: UsualPlace; label: string }[] = [
   { id: 'home', label: CONTROLLED_VOCABULARY.locations.home.label },
 ];
 
-const HOME_EQUIPMENT_OPTIONS: { id: HomeEquipmentTag; label: string }[] = [
-  { id: 'dumbbells', label: 'Dumbbells' },
-  { id: 'bench', label: 'Bench' },
-  { id: 'pullup_bar', label: 'Pull-up bar' },
-  { id: 'trx', label: 'TRX' },
-  { id: 'bands', label: 'Bands' },
-];
+const HOME_EQUIPMENT_OPTIONS: { id: HomeEquipmentTag; label: string }[] = HOME_EQUIPMENT_TAGS.map((id) => ({
+  id,
+  label: homeEquipmentLabel(id),
+}));
 
 const EXPERIENCE_CHOICES: { id: ExperienceLevel; label: string }[] = [
   { id: 'new', label: 'New' },

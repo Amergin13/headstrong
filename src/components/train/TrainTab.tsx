@@ -109,7 +109,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet, isExerciseComplete, isWorkingSet } from '../../engine/sets';
-import { TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
+import { homeEquipmentLabel, TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
 
 interface TrainTabProps {
   /** The athlete's 6-week plan (see resolveActivePlan). */
@@ -676,16 +676,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   // The week's phase, described the same way as on the Program page (calibration for a new lifter's week 1).
   const planWeekInfo = planWeek ? describePlanWeek(trainingPlan, planWeek, activeWorkout.blockPhase === 'calibration') : undefined;
 
-  const HOME_GEAR_LABELS: Record<string, string> = {
-    dumbbells: 'Dumbbells',
-    bench: 'Bench',
-    pullup_bar: 'Pull-up bar',
-    trx: 'TRX',
-    bands: 'Bands',
-  };
   const homeGearDetail =
     profile.homeEquipment && profile.homeEquipment.length > 0
-      ? profile.homeEquipment.map((t) => HOME_GEAR_LABELS[t] || t).join(', ')
+      ? profile.homeEquipment.map(homeEquipmentLabel).join(', ')
       : 'Configured in Settings';
 
   const LOCATION_CONFIG: Array<{ id: TrainingLocation; label: string; detail: string }> = TRAINING_LOCATION_OPTIONS.map((o) =>
