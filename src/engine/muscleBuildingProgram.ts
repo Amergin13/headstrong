@@ -1284,8 +1284,6 @@ export interface PlanRoadmapStep {
   /** "Weeks 1–4" or "Week 5". */
   span: string;
   status: 'done' | 'current' | 'upcoming';
-  /** Upcoming phases: "Starts next week", "Starts in 3 weeks". */
-  startsIn?: string;
 }
 
 /**
@@ -1299,7 +1297,6 @@ export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goa
     const [first, last] = phase.weeks;
     const status: PlanRoadmapStep['status'] = week > last ? 'done' : week >= first ? 'current' : 'upcoming';
     const value = plan.followsBlock && phase.blockPhase ? BLOCK_PHASE_GOAL_VALUE[phase.blockPhase][goalPhase] : undefined;
-    const away = first - week;
     return {
       phaseNumber: phase.phaseNumber,
       blockPhase: phase.blockPhase,
@@ -1309,7 +1306,6 @@ export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goa
       weeks: phase.weeks,
       span: first === last ? `Week ${first}` : `Weeks ${first}–${last}`,
       status,
-      startsIn: status !== 'upcoming' ? undefined : away === 1 ? 'Starts next week' : `Starts in ${away} weeks`,
     };
   });
 }
