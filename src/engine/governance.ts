@@ -225,8 +225,16 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/periodization.ts'],
     additiveRule: 'Week-by-week sets, reps in reserve, rep-range shifts and load rules come only from BLOCK_WEEKS (blockSetCount, blockRir, blockRepRange, blockHoldsLoad); phase names and descriptions from BLOCK_PHASE_LABEL / BLOCK_PHASE_DESCRIPTION (industry terms: calibration, accumulation, intensification, realisation); calibration from isCalibrationWeek; timing changes from assessBlockTiming. Screens describe a plan week only through describePlanWeek. Never write a week table or phase name in a plan, screen or prompt.',
-    ownedSymbols: ['BLOCK_WEEKS', 'RETURN_AFTER_GAP_DAYS', 'markFirstWorkoutBack', 'daysSinceLastWorkout', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'BLOCK_PHASE_GOAL_VALUE', 'STRENGTH_SHOWS_IN', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
+    ownedSymbols: ['BLOCK_WEEKS', 'RETURN_AFTER_GAP_DAYS', 'markFirstWorkoutBack', 'daysSinceLastWorkout', 'blockSetCount', 'blockRir', 'blockRepRange', 'GOAL_BLOCK_RULES', 'BLOCK_PHASE_LABEL', 'BLOCK_PHASE_DESCRIPTION', 'BLOCK_PHASE_PURPOSE', 'BLOCK_PHASE_GOAL_VALUE', 'blockWeekLine', 'STRENGTH_SHOWS_IN', 'isCalibrationWeek', 'assessBlockTiming', 'liftTrend'],
     retiredSymbols: ['getRecommendedSetsForWeek', 'MESO_WEEK_PHASE_NAMES', 'GOAL_PHASE3_SUMMARY'],
+  },
+  {
+    id: 'canon-workout-briefing',
+    domain: 'Workout Briefing: Week Line and Workout Line Before the First Set',
+    kind: 'engine',
+    canonicalFiles: ['src/services/workoutBriefing.ts'],
+    additiveRule: 'The briefing header is `Week {n}: {phase}`; line 1 (the week) comes only from describePlanWeek(...).weekLine / blockWeekLine, so it always matches BLOCK_WEEKS for the goal; line 2 (this workout) only from buildWorkoutBriefingLine, which picks one case in a fixed order (calibration, first workout back, lighter weights chosen, muscles recovering, low recovery score, changed exercises, first time, recovered) and words recovery with the LOW_RECOVERY_* sentences. Say "recovered" only when evaluateSessionRecovery is ready; without a wearable score say the claim rests on rest time; never let a high score override a week that leaves 3 or more reps in the tank.',
+    ownedSymbols: ['buildWorkoutBriefingLine'],
   },
   {
     id: 'canon-plan-goal-story',
