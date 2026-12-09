@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { formatShortDate, localDateOffset, parseLocalDate } from '../../utils/date';
 import { useBeforePaint } from '../../utils/motion';
-import type { ChartTone, ChartTypicalRange } from '../../services/progressSeries';
+import type { ChartTone, ChartTypicalRange, DeltaPolarity } from '../../services/progressSeries';
 
 
 export interface TrendPoint {
@@ -24,8 +24,11 @@ interface TrendChartProps {
   height?: number;
   /** Semantic accent color: cyan for telemetry biometrics, mint for positive progress. */
   tone?: ChartTone;
-  /** Explicit override: true when the series represents positive progress toward a goal, false when informational. */
-  positiveProgress?: boolean;
+  /**
+   * The line's verdict: 'positive' (agrees with the goal, mint), 'warning' (the wrong way, amber) or
+   * 'neutral' (no verdict). Omitted on a strength line, it comes from the first and last points.
+   */
+  polarity?: DeltaPolarity;
   /** Trailing 28-day typical range band (homeostatic daily biometrics only). */
   typicalRange?: ChartTypicalRange;
   /** Active calendar window for stepping & daily 1W X-axis ticks. */
@@ -123,7 +126,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   label,
   height = 300,
   tone = 'strength',
-  positiveProgress,
+  polarity,
   typicalRange,
   windowRange,
   bridgeBands,
@@ -284,13 +287,23 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     });
     setActiveIndex(nearest);
   };
-  const isPositiveTrend =
-    positiveProgress ??
-    (tone === 'strength' && main.length >= 2 && main[main.length - 1].raw > main[0].raw);
-  // The line's colour is its verdict: scrubbing moves a white point, never recolours the line.
-  const accentColor = isPositiveTrend
-    ? 'var(--color-status-positive)'
-    : tone === 'biometric'
+  const trendPolarity: DeltaPolarity =
+    polarity ??
+    (tone === 'strength' && main.length >= 2
+      ? main[main.length - 1].raw > main[0].raw
+        ? 'positive'
+        : main[main.length - 1].raw < main[0].raw
+        ? 'warning'
+        : 'neutral'
+      : 'neutral');
+  // The line's colour is its verdict (semanticTokens: Progress mint, The wrong way amber, Neutral data):
+  // scrubbing moves a white point, never recolours the line. A falling lift is amber, never red.
+  const accentColor =
+    trendPolarity === 'positive'
+      ? 'var(--color-status-positive)'
+      : trendPolarity === 'warning'
+      ? 'var(--color-status-warning)'
+      : tone === 'biometric'
     ? 'var(--color-status-info)'
     : 'var(--color-text-primary)';
 

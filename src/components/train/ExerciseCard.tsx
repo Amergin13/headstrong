@@ -274,7 +274,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             <TrendChart
               points={trendSpec.points}
               format={trendSpec.format}
-              positiveProgress={trendSpec.positiveProgress}
+              polarity={trendSpec.polarity}
               bridgeBands={bridgeBands.length > 0 ? bridgeBands : undefined}
               height={180}
               variant="minimal"

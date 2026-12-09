@@ -6,6 +6,7 @@
  * (zero fabricated metrics). Form guidance prefers `exercise.exerciseNotes` when supplied
  * by a program template and falls back cleanly to exercise-specific or movement-family cues.
  */
+import type { DeltaPolarity } from './progressSeries';
 import {
   calculateE1RM,
   getBodyweightLoadRatio,
@@ -318,8 +319,12 @@ export interface ExerciseTrendSpec {
   caption?: string;
   /** Optional right-aligned latest set summary paired with `caption`. */
   latestDisplay?: string;
-  /** Optional explicit positive-progress override (e.g. same weight with more reps on a best-set graph). */
-  positiveProgress?: boolean;
+  /**
+   * The best-set line's verdict when the plotted value alone can't say it (a heavier weight for fewer
+   * reps is progress): 'positive', 'warning' (lighter, or fewer reps at the same weight) or 'neutral'.
+   * E1RM lines leave it to TrendChart, which compares the first and last points.
+   */
+  polarity?: DeltaPolarity;
   /** 'best_set_reps' | 'best_set_load' when built from bestSetHistory for isolation lifts. */
   mode?: 'e1rm' | 'reps' | 'added_kg' | 'time' | 'best_set_reps' | 'best_set_load';
   emptyTitle: string;
@@ -377,7 +382,8 @@ export function buildExerciseTrendSpec(
     if (allBodyweight || constantWeight) {
       const wtLabel = constantWeight ? `${fmtWt(first.weightKg)}${dbSuffix}` : null;
       const caption = wtLabel ? `Best set · reps at ${wtLabel}` : 'Best set · reps';
-      const positiveProgress = bestSets.length >= 2 && last.reps > first.reps;
+      const polarity: DeltaPolarity =
+        bestSets.length < 2 || last.reps === first.reps ? 'neutral' : last.reps > first.reps ? 'positive' : 'warning';
       const label =
         bestSets.length >= 2
           ? `Best set over your last ${bestSets.length} sessions${wtLabel ? ` at ${wtLabel}` : ''}: ${first.reps} reps to ${last.reps} reps`
@@ -393,17 +399,22 @@ export function buildExerciseTrendSpec(
         label,
         caption,
         latestDisplay,
-        positiveProgress,
+        polarity,
         mode: 'best_set_reps',
         emptyTitle: 'No history yet',
         emptyMessage: 'Complete working sets to record your starting best set.',
       };
     }
 
-    const positiveProgress =
-      bestSets.length >= 2 &&
-      (last.weightKg > first.weightKg + 0.05 ||
-        (Math.abs(last.weightKg - first.weightKg) <= 0.05 && last.reps > first.reps));
+    const sameWeight = Math.abs(last.weightKg - first.weightKg) <= 0.05;
+    const polarity: DeltaPolarity =
+      bestSets.length < 2
+        ? 'neutral'
+        : last.weightKg > first.weightKg + 0.05 || (sameWeight && last.reps > first.reps)
+        ? 'positive'
+        : last.weightKg < first.weightKg - 0.05 || (sameWeight && last.reps < first.reps)
+        ? 'warning'
+        : 'neutral';
     const label =
       bestSets.length >= 2
         ? `Best set over your last ${bestSets.length} sessions: ${fmtFullSet(first.weightKg, first.reps)} to ${latestDisplay}`
@@ -420,7 +431,7 @@ export function buildExerciseTrendSpec(
       label,
       caption: 'Best set · load & reps',
       latestDisplay,
-      positiveProgress,
+      polarity,
       mode: 'best_set_load',
       emptyTitle: 'No history yet',
       emptyMessage: 'Complete working sets to record your starting best set.',

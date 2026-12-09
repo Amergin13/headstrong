@@ -235,7 +235,7 @@ export async function runSwapRecommendationAndBestSetTrendSuite(
     constantTrend.mode === 'best_set_reps' &&
       constantTrend.caption === 'Best set · reps at 10 kg/DB' &&
       constantTrend.latestDisplay === '10 kg/DB × 15' &&
-      constantTrend.positiveProgress === true &&
+      constantTrend.polarity === 'positive' &&
       constantTrend.points.map((p) => p.value).join(',') === '10,12,15',
     `Constant-weight isolation history renders clean Best Set reps trend (${constantTrend.caption}: ${constantTrend.points.map((p) => p.value).join(' -> ')})`
   );
@@ -258,10 +258,25 @@ export async function runSwapRecommendationAndBestSetTrendSuite(
     steppedTrend.mode === 'best_set_load' &&
       steppedTrend.caption === 'Best set · load & reps' &&
       steppedTrend.latestDisplay === '12 kg/DB × 12' &&
-      steppedTrend.positiveProgress === true &&
+      steppedTrend.polarity === 'positive' &&
       steppedTrend.points.map((p) => p.value).join(',') === '10,10,12,12' &&
       steppedTrend.points.map((p) => p.pointLabel).join(',') === '10×12,10×15,12×10,12×12',
     `Weight-stepped isolation history renders clean Best Set load trend without sawtooth regression (${steppedTrend.points.map((p) => p.pointLabel).join(' -> ')})`
+  );
+
+  // A best set going the wrong way is amber (semanticTokens "The wrong way"), never neutral grey.
+  const trendFor = (ws: ReturnType<typeof makeIsoWorkout>[]) =>
+    buildExerciseTrendSpec(buildExerciseInsight(latRaiseActive, ws, 'Normal', 82), false, (kg) => `${kg} kg`, localDateString, {
+      isIsolation: true,
+      isTwoDumbbell: true,
+      formatWeight: (kg) => `${kg} kg`,
+    });
+  const fewerReps = trendFor([makeIsoWorkout('iso-d1', '2026-11-01', 10, 15), makeIsoWorkout('iso-d2', '2026-11-08', 10, 11)]);
+  const lighter = trendFor([makeIsoWorkout('iso-l1', '2026-11-01', 12, 12), makeIsoWorkout('iso-l2', '2026-11-08', 10, 12)]);
+  const flat = trendFor([makeIsoWorkout('iso-f1', '2026-11-01', 10, 12), makeIsoWorkout('iso-f2', '2026-11-08', 10, 12)]);
+  assert(
+    fewerReps.polarity === 'warning' && lighter.polarity === 'warning' && flat.polarity === 'neutral',
+    `A falling best set is the wrong way (fewer reps: ${fewerReps.polarity}, lighter: ${lighter.polarity}), a flat one has no verdict (${flat.polarity})`
   );
 
   const emptyIsoInsight = buildExerciseInsight(latRaiseActive, [], 'Normal', 82);
