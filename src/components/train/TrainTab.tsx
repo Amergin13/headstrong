@@ -1007,9 +1007,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     return () => { void lock?.release(); };
   }, [inFocus, onFocusChange]);
   useEffect(() => () => onFocusChange?.(false), [onFocusChange]);
-  const firstUp = activeWorkout.exercises.find((ex) => ex.sets.some((st) => isWorkingSet(st)));
-  const firstUpSet = firstUp?.sets.find((st) => isWorkingSet(st));
-  const firstUpSets = firstUp ? firstUp.sets.filter((st) => isWorkingSet(st)).length : 0;
 
   // Never surface step count while an active workout is shown or when inspecting past/future days from the week strip.
   const overviewStepDay =
@@ -1129,7 +1126,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           </>
         );
       })() : canFocus && !inFocus ? (
-        /* Briefing: the week's rule, the first lift, and Start. Logging a set from the list below starts too. */
+        /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
         <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
           <div className="wk-card-header">
             <h2 className="wk-subhead">{formatSentenceCase(programCard.title)}</h2>
@@ -1167,18 +1164,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   Switch to {recoveredAlternative} instead
                 </button>
               )}
-            </div>
-          )}
-          {firstUp && firstUpSet && (
-            <div className="flex items-end justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-              <div className="min-w-0">
-                <span className="wk-label">First up</span>
-                <p className="wk-subhead truncate">{formatSentenceCase(firstUp.name)}</p>
-              </div>
-              <span className="wk-subhead tabular-nums shrink-0" style={{ color: 'var(--color-text-secondary)' }}>
-                {firstUpSets} × {firstUpSet.targetReps}
-                {firstUpSet.targetWeightKg > 0 ? ` at ${units.formatPrecise(firstUpSet.targetWeightKg)}` : ''}
-              </span>
             </div>
           )}
           <button
