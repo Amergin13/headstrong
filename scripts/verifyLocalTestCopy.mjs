@@ -85,8 +85,9 @@ function verifyAllScenariosInChrome() {
     ['starter-day1-calibrated', ['6-week starter plan', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
     ['returning-cycle-2', ['Cycle 2', '6-Week Starter Plan', 'Open Local Test Lab']],
+    // A calibration week leads the briefing, so the recovery card still shows (workoutBriefing.ts).
     ['recovery-gate-blocked', ['Muscles still recovering', 'Lighter weight today']],
-    ['amber-shield', ['One low day', 'Lighter weight today', 'Open Local Test Lab']],
+    ['amber-shield', ['recovery score', 'Lighter weight today', 'Open Local Test Lab']],
     // A good recovery day changes nothing, so no recovery card shows (H1-11: recovery is in context only).
     ['primed-progression', ['Barbell Back Squat'], ["You're ready to push it", 'Recovery advisory', 'Lighter weight today']],
     ['today-finished', ['Completed', 'sets', 'Open Local Test Lab']],
