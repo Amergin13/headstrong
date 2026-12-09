@@ -21,38 +21,48 @@ If a section's code doesn't follow its entry yet, the entry is the target. Note 
 
 **Structure:**
 1. **Header:** `Week {n}: {phase}`, such as "Week 3: Accumulation", from `describePlanWeek` (`label`). Use a colon, sentence case, and no plan name (the page caption already has it).
-2. **Line 1, the week:** what changes this week and why, in one sentence. It must match the week's real rule in `BLOCK_WEEKS` (`src/engine/periodization.ts`): sets, reps in the tank, rep shift and weights.
-3. **Line 2, this workout:** one sentence personalised to today, from the athlete's data. The first match in this order decides it:
-   1. **Calibration (week 1, new lifter):** how to find today's starting weights.
-   2. **Recovery** (`evaluateSessionRecovery` in `src/engine/recovery.ts`; say it with `recoveryLevelLabel`):
-      - recovered;
-      - named muscles still recovering;
-      - low recovery today.
-   3. **Changed workout:** a swap, a new location or a lighter-weight choice already applied.
-   4. **First time on this workout in the plan:** what to aim for on the first lift.
-   5. **Otherwise:** the one target worth chasing today, from the first lift's prescription.
-4. **Action:** Start workout.
+2. **Line 1, the week:** what changes this week and why, in one sentence. **Built by** `blockWeekLine` (`src/engine/periodization.ts`), read through `describePlanWeek(...).weekLine`. It must match the week's rule in `BLOCK_WEEKS` for the athlete's goal (`blockRir`, `GOAL_BLOCK_RULES`): staying lean never leaves only 1 rep in the tank, only building muscle gets the extra small-muscle set, and "harder effort" appears only when the reps in the tank drop.
+3. **Line 2, this workout:** one sentence from the athlete's data. **Built by** `buildWorkoutBriefingLine` (`src/services/workoutBriefing.ts`). The first case that applies decides it:
+
+| # | Case | When | Line 2 |
+|---|---|---|---|
+| 1 | Calibration | a new lifter's week 1 | Start light on each exercise and add weight each set until about 3 reps are left in the tank. |
+| 2 | First workout back | 14 or more days off (`markFirstWorkoutBack`) | Your first workout in 18 days: weights stay at last time's with one set fewer, so you restart comfortably. |
+| 3 | Lighter weights chosen | the athlete tapped Lighter weight today | You chose lighter weights today, with your usual sets and reps. |
+| 4 | Muscles recovering | `evaluateSessionRecovery` is `recovering` (rest time; stretched 1.2× on a low-score day) | Your quads recover fully tomorrow at 6:00 PM, so you can lift about 5% lighter and keep your sets and reps. (Adds "and your recovery score is low today" with a wearable.) |
+| 5 | Low recovery score | wearable only, `systemic_low` | One-day dip: Your recovery score dipped today: if your first set feels on target, keep your planned weights; if not, lift about 5% lighter. Several days: Your recovery score has been low for 4 days, so you can lift about 5% lighter and keep your sets and reps. |
+| 6 | Changed exercises | a swap or location change with `anchorExerciseId` | Incline dumbbell press replaces barbell bench press today, and your progress on barbell bench press carries over. |
+| 7 | First time | no earlier workout with this name | First time on this workout: its weights come from your other lifts, so adjust after the first set if it feels too light or heavy. |
+| 8a | Recovered, wearable, high | score high, week leaves 2 or fewer reps in the tank | Your recovery score is high and your chest and back are recovered, so today is a good day to hit every planned rep. |
+| 8b | Recovered, wearable, high, easy week | score high, week 1, deload or calibration (3+ reps in the tank) | Your recovery score is high today, and this week still leaves about 3 reps in the tank, so keep to your planned weights. |
+| 8c | Recovered, wearable, normal | score normal | Your recovery score is normal and your chest and back are recovered, so today runs at your planned weights. |
+| 8d | Recovered, no score | no wearable, or nothing synced today | Your chest and back have had their full rest since you last trained them, so today runs at your planned weights. |
+
+4. **Options:** when line 2 is case 3, 4 or 5, the briefing carries Lighter weight today (or Back to planned weights) and, when there is one, Switch to a recovered workout. The recovery advisory card then waits until the workout starts. In any other case the recovery card shows as usual, so recovery news is never lost (a calibration week with sore legs shows both).
+5. **First up** and **Start workout**.
 
 **Rules:**
-- Line 1 is about the week and line 2 is about today. Neither repeats the other, the header or the exercise list.
-- Line 2 never contradicts line 1. In a week that leaves 3 reps in the tank, or in a deload, never say "push hard" or "go all out".
-- Line 2 states only what the data shows. Say "recovered" only when `evaluateSessionRecovery` is ready and recovery isn't low. With no wearable, recovery comes from the muscles' rest since they were last trained, so say "your chest and back are recovered", not "you're fully recovered".
-- Effort words come from the week's rule ("leave about 1 rep in the tank"), not from hype ("go hard", "smash it").
+- Line 1 is about the week and line 2 is about today. Neither repeats the other, the header or the exercise list (no sets × reps × weight in prose: First up shows them).
+- Line 2 never contradicts line 1. A high recovery score never overrides a week that leaves 3 or more reps in the tank, or a deload. Never "push hard", "go hard" or "go all out".
+- Line 2 states only what the data shows. "Recovered" only when `evaluateSessionRecovery` is ready. A recovery score is mentioned only when a wearable measured one today; without one, say the claim rests on rest time ("have had their full rest since you last trained them"), never "you're fully recovered".
+- Low recovery is worded with the `LOW_RECOVERY_*` sentences in `src/engine/recovery.ts` (about 5% lighter, same sets and reps), never "drop a set".
+- Suite 87 (`src/engine/__tests__/workoutBriefing.suite.ts`) checks every case and runs each line through the voice gates.
 
-**Examples:**
+**Examples (line 1):**
 
-| Header | Line 1 (the week) | Line 2 (this workout) |
+| Header | Line 1, building muscle | Line 1, staying lean |
 |---|---|---|
-| Week 1: Calibration | This week finds your starting weights, and from week 2 your weights are set from what you log. | Start light on each exercise and add weight until about 2 reps are left in the tank. |
-| Week 2: Accumulation | Every exercise gets its full sets this week, leaving about 2 reps in the tank, to build muscle. | Your chest and back are recovered, so today runs at your planned weights. |
-| Week 3: Accumulation | Same sets, harder effort: the last set of each exercise leaves about 1 rep in the tank. | Your legs are still recovering until tomorrow morning, so weights and reps stay at last time's. |
-| Week 5: Intensification | Weights go up for about 2 fewer reps, so strength catches up with the muscle you have built. | Low recovery today: you can lift about 5% lighter and keep your sets and reps. |
-| Week 6: Realisation | A deload: about half the sets at last week's weights, so tiredness drops before the next block. | Your incline dumbbell press is the first lift, at 26 kg for 9 reps. |
+| Week 1: Calibration | This week finds your starting weights, so from week 2 every weight comes from what you log. | (same) |
+| Week 2: Accumulation | Every exercise gets its full sets, leaving about 2 reps in the tank, to build muscle. | …to build muscle at a steady pace. |
+| Week 3: Accumulation | Same sets, harder effort: the last set of each exercise leaves about 1 rep in the tank, to build muscle. | Same sets and effort as last week, about 2 reps in the tank on the last set, to build muscle at a steady pace. |
+| Week 4: Accumulation | The most sets of the block, with an extra set on smaller muscles and about 1 rep in the tank on the last set, to build muscle. | Same sets and effort as last week… |
+| Week 5: Intensification | Heavier weights for about 2 fewer reps, with the same sets, so the muscle you built lifts more. | (same) |
+| Week 6: Realisation | A deload: about half the sets at last week's weights, with easy effort, so fatigue drops before the next block. | (same) |
 
 **No data:**
-- With no plan, the header is the training block week.
-- With no history on the first lift, use the calibration line.
-- Never invent a recovery state.
+- With no plan, the header and line 1 come from the training block week.
+- With no history on the workout's muscles, the first-time line says the next sets follow what the athlete logs.
+- Never invent a recovery state or a score.
 
 ### Exercise brief (two lines on each exercise card)
 
