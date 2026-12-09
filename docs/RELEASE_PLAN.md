@@ -273,6 +273,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
     - *Vague state words are banned at the guidance level: `CONTROLLED_VOCABULARY.vagueTerms` / `vagueTermIn` ("holding steady", "lifts held", "next run", "Run 2", "roadmap") fail `runReadAloudQaGate` and the model prompt names them. Every athlete-facing use now says the concrete thing ("unchanged since May", "the same or stronger", "After week 6 the plan starts again at week 1, from the weights you finish on").*
     - *Program sections read eyebrow = type, title = name: Main goal / Build Muscle (verdict leads the two lines, no pill), This week / Week 3 of 6, Phases / Phase 1 of 3. The week is its own card; the Start button is gone.*
     - *Phases say what the athlete gets and why (`BLOCK_PHASE_GOAL_VALUE`): "Build muscle: sets and effort go up each week, because more hard sets is what makes muscle grow."*
+  - *Program page order (2026-12-09, `claude/program-phase-first`): Main goal, then Phases, then This week, the object hierarchy top-down (Program → Phase → Week → Workout); the week reads inside the phase above it.*
 
 **Done when:** the component-copy check passes and a full sweep review finds nothing.
 

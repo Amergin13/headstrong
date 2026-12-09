@@ -406,32 +406,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </section>
       )}
 
-      {/* 2. This week (its own level: Program → Phase → Week → Workout): the week's rule, its workouts
-          and sets per muscle against the plan week. No start button; the Workout tab starts workouts. */}
-      <section aria-labelledby="plan-week-title" className="wk-card mt-4 flex flex-col gap-3 text-left">
-        <div className="wk-card-header">
-          <div className="min-w-0">
-            <span className="wk-label block">This week</span>
-            <h2 id="plan-week-title" className="wk-title mt-1">
-              Week {currentWeek.week} of {totalWeeks}
-            </h2>
-            {currentWeek.rule && <p className="wk-caption mt-1">{currentWeek.rule}</p>}
-          </div>
-        </div>
-        <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
-        {/* A workout that slips is never missed: the plan waits and its sets count toward this week. */}
-        {weekCarryOver && <p className="wk-body">{weekCarryOver}</p>}
-        <WeeklyVolumeCard
-          embedded
-          workouts={workouts}
-          exerciseCatalog={exerciseCatalog}
-          goalPhase={profile.goalPhase}
-          experienceLevel={profile.experienceLevel}
-          planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
-        />
-      </section>
-
-      {/* 3. Phases: each phase as what it gives the athlete and why (buildPlanRoadmap); the title says
+      {/* 2. Phases (Program → Phase → Week → Workout): each phase as what it gives the athlete and why (buildPlanRoadmap); the title says
           where they are. Tap another phase for its weeks. */}
       <section aria-labelledby="plan-phases-title" className="wk-card mt-4 flex flex-col gap-4 text-left">
         <div className="wk-card-header">
@@ -527,7 +502,32 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </ol>
       </section>
 
-      {/* 3. Adjustments: the most important suggestion, the rest on request, then the changes accepted. */}
+      {/* 3. This week, inside the phase above: the week's rule, its workouts
+          and sets per muscle against the plan week. No start button; the Workout tab starts workouts. */}
+      <section aria-labelledby="plan-week-title" className="wk-card mt-4 flex flex-col gap-3 text-left">
+        <div className="wk-card-header">
+          <div className="min-w-0">
+            <span className="wk-label block">This week</span>
+            <h2 id="plan-week-title" className="wk-title mt-1">
+              Week {currentWeek.week} of {totalWeeks}
+            </h2>
+            {currentWeek.rule && <p className="wk-caption mt-1">{currentWeek.rule}</p>}
+          </div>
+        </div>
+        <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
+        {/* A workout that slips is never missed: the plan waits and its sets count toward this week. */}
+        {weekCarryOver && <p className="wk-body">{weekCarryOver}</p>}
+        <WeeklyVolumeCard
+          embedded
+          workouts={workouts}
+          exerciseCatalog={exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
+        />
+      </section>
+
+      {/* 4. Adjustments: the most important suggestion, the rest on request, then the changes accepted. */}
       {onAcceptIntervention && onDismissIntervention && coachInterventions.length > 0 && (
         <>
           <ProgramAdaptationCarousel
