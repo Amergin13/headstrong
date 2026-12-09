@@ -320,6 +320,7 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 **Outcome:** the most repeated job (see the target, lift, log, rest, next) needs the fewest taps and no thinking.
 
 - [ ] Write a tap budget, e.g. log a set as prescribed in one tap, change the weight in two, and measure the current flow against it.
+- [x] Workout briefing and focus mode (2026-12-09, `claude/h1-06-workout-briefing`): before the first set, one card holds the week's rule, the first lift and Start workout. Start, or logging any set, enters focus mode: the tab bar and week strip step away and the screen stays awake. Pause workout (in the ••• menu) brings the tabs back. Workout time still runs from the first logged set.
 - [ ] Fix the gaps; add the budget to the UC2 walk-through.
 
 **Done when:** the budget is met on a phone in UC2 and UC3.

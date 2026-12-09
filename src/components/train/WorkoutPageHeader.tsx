@@ -79,6 +79,7 @@ export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, cap
         )}
       </div>
 
+      {days.length > 0 && (
       <ol
         className="grid grid-cols-7 mx-auto w-full mt-6"
         style={{ maxWidth: 460 }}
@@ -152,6 +153,7 @@ export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, cap
           );
         })}
       </ol>
+      )}
     </header>
   );
 };

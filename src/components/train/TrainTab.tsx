@@ -69,7 +69,7 @@ import { blockWeek } from '../../engine/periodization';
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
-import { HeaderActionButton } from '../common/Header';
+import { HeaderActionButton, CardDrillInButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
 import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } from './FinishedWorkoutCards';
@@ -142,6 +142,8 @@ interface TrainTabProps {
   onOpenWatchSync?: () => void;
   /** Opens the Program tab (plan overview, weeks, splits). */
   onOpenProgram?: () => void;
+  /** Focus mode: true from Start workout (or the first logged set) until Finish or Pause, so the app can hide the tab bar. */
+  onFocusChange?: (focused: boolean) => void;
   /** Swap today's queued session for another split day (standard splits only). */
   onSwitchSplitDay?: (split: SplitDayType) => void;
   /** Saves personal defaults (e.g. Workout page layout settings) to the athlete's profile. */
@@ -188,6 +190,7 @@ const PROGRAM_TITLES: Record<string, string> = {
 
 
 export const TrainTab: React.FC<TrainTabProps> = ({
+  onFocusChange,
   trainingPlan,
   activities = [],
   knowledgeGraph: knowledgeGraphProp,
@@ -977,6 +980,31 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     : isNonTrainingToday;
   const showActiveExercises = !isNonTrainingView && (!inspectedDay || inspectedDay.isToday) && !todayFinished;
 
+  // Focus mode: Start workout opens it, and so does logging a set (Start is a shortcut, never a gate).
+  // Workout time still runs from the first logged set, so an idle start never counts as training.
+  const [focusStarted, setFocusStarted] = useState(false);
+  const canFocus = showActiveExercises && !isNextSession && !isRestDayToday;
+  const inFocus = canFocus && focusStarted;
+  const prevCompletedSetsRef = useRef(completedSets);
+  useEffect(() => {
+    if (prevCompletedSetsRef.current === 0 && completedSets > 0) setFocusStarted(true);
+    prevCompletedSetsRef.current = completedSets;
+  }, [completedSets]);
+  useEffect(() => {
+    onFocusChange?.(inFocus);
+    if (!inFocus || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let lock: { release: () => Promise<void> } | undefined;
+    (navigator as Navigator & { wakeLock: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
+      .request('screen')
+      .then((l) => { lock = l; })
+      .catch(() => undefined);
+    return () => { void lock?.release(); };
+  }, [inFocus, onFocusChange]);
+  useEffect(() => () => onFocusChange?.(false), [onFocusChange]);
+  const firstUp = activeWorkout.exercises.find((ex) => ex.sets.some((st) => isWorkingSet(st)));
+  const firstUpSet = firstUp?.sets.find((st) => isWorkingSet(st));
+  const firstUpSets = firstUp ? firstUp.sets.filter((st) => isWorkingSet(st)).length : 0;
+
   // Never surface step count while an active workout is shown or when inspecting past/future days from the week strip.
   const overviewStepDay =
     !showActiveExercises && !isFutureInspected && !isPastInspected && isNonTrainingToday
@@ -1023,7 +1051,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       <WorkoutPageHeader
         title={isNonTrainingToday && !inspectedDay ? 'Rest day' : rawSessionName}
         caption={pageCaption}
-        days={stripDays}
+        days={inFocus ? [] : stripDays}
         selectedDate={inspectedDay?.date ?? null}
         onSelectDay={(day) => {
           if (day.isToday) {
@@ -1032,7 +1060,22 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           }
           setSelectedStripDate((prev) => (prev === day.date ? null : day.date));
         }}
-        menuItems={workoutMenuItems}
+        menuItems={
+          inFocus
+            ? [
+                {
+                  id: 'pause-workout',
+                  label: 'Pause workout',
+                  detail: 'Shows the tabs again; your sets stay logged',
+                  onSelect: () => {
+                    triggerHaptic('light');
+                    setFocusStarted(false);
+                  },
+                },
+                ...workoutMenuItems.map((item, i) => (i === 0 ? { ...item, sectionBorderTop: true } : item)),
+              ]
+            : workoutMenuItems
+        }
       />
 
       <div ref={cardsTopRef} className="flex flex-col gap-3 mt-6">
@@ -1079,10 +1122,44 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             ))}
           </>
         );
-      })() : !isNonTrainingView && !isPastInspected ? (
+      })() : canFocus && !inFocus ? (
+        /* Briefing: the week's rule, the first lift, and Start. Logging a set from the list below starts too. */
+        <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
+          <div className="wk-card-header">
+            <h2 className="wk-subhead">{formatSentenceCase(programCard.title)}</h2>
+            {onOpenProgram && (
+              <CardDrillInButton onClick={onOpenProgram} label={`Open program (${formatSentenceCase(programCard.title)})`} />
+            )}
+          </div>
+          <p className="wk-body -mt-2 max-w-prose">{programCard.description}</p>
+          {firstUp && firstUpSet && (
+            <div className="flex items-end justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+              <div className="min-w-0">
+                <span className="wk-label">First up</span>
+                <p className="wk-subhead truncate">{formatSentenceCase(firstUp.name)}</p>
+              </div>
+              <span className="wk-subhead tabular-nums shrink-0" style={{ color: 'var(--color-text-secondary)' }}>
+                {firstUpSets} × {firstUpSet.targetReps}
+                {firstUpSet.targetWeightKg > 0 ? ` at ${units.formatPrecise(firstUpSet.targetWeightKg)}` : ''}
+              </span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('medium');
+              setFocusStarted(true);
+            }}
+            className="wk-button transition-transform active:scale-[0.98]"
+            style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+          >
+            Start workout
+          </button>
+        </section>
+      ) : !isNonTrainingView && !isPastInspected ? (
         <>
           {/* A calibration session always shows how to find starting weights, whatever the display settings. */}
-          {(workoutDisplay.showProgramCard || activeWorkout.blockPhase === 'calibration') && (
+          {!inFocus && (workoutDisplay.showProgramCard || activeWorkout.blockPhase === 'calibration') && (
             <ProgramProgressCard
               title={programCard.title}
               description={programCard.description}
