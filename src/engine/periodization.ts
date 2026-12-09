@@ -245,6 +245,31 @@ export function blockRir(week: number, goalPhase: GoalPhase = 'Lean Bulk'): { fi
   return { finalRir, maxRir: Math.max(rule.maxRir, finalRir) };
 }
 
+/**
+ * The briefing's first line: what this block week asks for and why, for the athlete's goal, in one
+ * sentence. Built from BLOCK_WEEKS and blockRir (so a goal that never goes near failure is never
+ * told "about 1 rep in the tank") and BLOCK_PHASE_GOAL_VALUE (the reason). A calibration week says
+ * how starting weights are found instead.
+ */
+export function blockWeekLine(week: number, goalPhase: GoalPhase = 'Lean Bulk', calibrating = false): string {
+  if (calibrating) return 'This week finds your starting weights, so from week 2 every weight comes from what you log.';
+  const rule = blockWeek(week);
+  const goal = GOAL_BLOCK_RULES[goalPhase] ? goalPhase : 'Lean Bulk';
+  const { finalRir } = blockRir(rule.week, goal);
+  const reps = (n: number) => `about ${n} ${n === 1 ? 'rep' : 'reps'} in the tank`;
+  const job = BLOCK_PHASE_GOAL_VALUE.accumulation[goal].job;
+  const toJob = `to ${job.charAt(0).toLowerCase()}${job.slice(1)}`;
+  if (rule.phase === 'intensification') return BLOCK_PHASE_GOAL_VALUE.intensification[goal].line;
+  if (rule.phase === 'realisation') return rule.description;
+  if (rule.week === 1) return `A comfortable start: one set fewer on each exercise, leaving ${reps(finalRir)}, while you settle into the lifts.`;
+  if (rule.week === 2) return `Every exercise gets its full sets, leaving ${reps(finalRir)}, ${toJob}.`;
+  const lastWeekRir = blockRir(rule.week - 1, goal).finalRir;
+  const extraSets = rule.sets === 'base_plus_small' && GOAL_BLOCK_RULES[goal].smallMuscleBonusSets > 0;
+  if (extraSets) return `The most sets of the block, with an extra set on smaller muscles and ${reps(finalRir)} on the last set, ${toJob}.`;
+  if (finalRir < lastWeekRir) return `Same sets, harder effort: the last set of each exercise leaves ${reps(finalRir)}, ${toJob}.`;
+  return `Same sets and effort as last week, ${reps(finalRir)} on the last set, ${toJob}.`;
+}
+
 /** A rep range shifted for the week (heavier and realisation weeks take ~2 reps off). */
 export function blockRepRange(range: [number, number], week: number): [number, number] {
   const shift = blockWeek(week).repShift;

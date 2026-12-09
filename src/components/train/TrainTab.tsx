@@ -65,7 +65,8 @@ import {
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
-import { blockWeek } from '../../engine/periodization';
+import { blockWeek, blockWeekLine } from '../../engine/periodization';
+import { buildWorkoutBriefingLine } from '../../services/workoutBriefing';
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
@@ -677,7 +678,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     getSessionPlanId(activeWorkout) === trainingPlan.id ? activeWorkout.programWorkoutNumber : undefined;
   const planWeek = planWorkoutNumber ? Math.ceil(planWorkoutNumber / trainingPlan.workoutsPerWeek) : undefined;
   // The week's phase, described the same way as on the Program page (calibration for a new lifter's week 1).
-  const planWeekInfo = planWeek ? describePlanWeek(trainingPlan, planWeek, activeWorkout.blockPhase === 'calibration') : undefined;
+  const planWeekInfo = planWeek ? describePlanWeek(trainingPlan, planWeek, activeWorkout.blockPhase === 'calibration', profile.goalPhase) : undefined;
 
   const homeGearDetail =
     profile.homeEquipment && profile.homeEquipment.length > 0
@@ -712,18 +713,30 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const programCard = planWorkoutNumber
     ? {
         title: `Week ${planWeek}: ${planWeekInfo?.label ?? ''}`,
-        description: [planWeekInfo?.description, planWeekInfo?.rule ? `This week: ${planWeekInfo.rule}.` : ''].filter(Boolean).join(' '),
+        description: planWeekInfo?.weekLine ?? '',
         sessionLabel,
         current: sessionSetsCurrent,
         total: sessionSetsTotal,
       }
     : {
         title: `Week ${mesoWeek}: ${phaseMeta.name}`,
-        description: phaseMeta.description,
+        description: blockWeekLine(mesoWeek, profile.goalPhase, activeWorkout.blockPhase === 'calibration'),
         sessionLabel,
         current: sessionSetsCurrent,
         total: sessionSetsTotal,
       };
+  // Briefing line 2: today's workout, from the athlete's data (services/workoutBriefing.ts).
+  const briefingLine = buildWorkoutBriefingLine({
+    session: activeWorkout,
+    workouts,
+    exerciseCatalog,
+    readiness,
+    gate: recoveryGate,
+    week: planWeek ?? mesoWeek,
+    goalPhase: profile.goalPhase,
+    calibrating: activeWorkout.blockPhase === 'calibration',
+    usualLocation: 'gym',
+  });
   // Title: the workout the page is about. Caption: where it sits in the plan.
   const programName = planWorkoutNumber ? trainingPlan.name : PROGRAM_TITLES[profile.programType || 'starter_6wk'] || 'Your program';
   const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
@@ -994,9 +1007,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     return () => { void lock?.release(); };
   }, [inFocus, onFocusChange]);
   useEffect(() => () => onFocusChange?.(false), [onFocusChange]);
-  const firstUp = activeWorkout.exercises.find((ex) => ex.sets.some((st) => isWorkingSet(st)));
-  const firstUpSet = firstUp?.sets.find((st) => isWorkingSet(st));
-  const firstUpSets = firstUp ? firstUp.sets.filter((st) => isWorkingSet(st)).length : 0;
 
   // Never surface step count while an active workout is shown or when inspecting past/future days from the week strip.
   const overviewStepDay =
@@ -1116,7 +1126,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           </>
         );
       })() : canFocus && !inFocus ? (
-        /* Briefing: the week's rule, the first lift, and Start. Logging a set from the list below starts too. */
+        /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
         <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
           <div className="wk-card-header">
             <h2 className="wk-subhead">{formatSentenceCase(programCard.title)}</h2>
@@ -1124,17 +1134,36 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               <CardDrillInButton onClick={onOpenProgram} label={`Open program (${formatSentenceCase(programCard.title)})`} />
             )}
           </div>
-          <p className="wk-body -mt-2 max-w-prose">{programCard.description}</p>
-          {firstUp && firstUpSet && (
-            <div className="flex items-end justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-              <div className="min-w-0">
-                <span className="wk-label">First up</span>
-                <p className="wk-subhead truncate">{formatSentenceCase(firstUp.name)}</p>
-              </div>
-              <span className="wk-subhead tabular-nums shrink-0" style={{ color: 'var(--color-text-secondary)' }}>
-                {firstUpSets} × {firstUpSet.targetReps}
-                {firstUpSet.targetWeightKg > 0 ? ` at ${units.formatPrecise(firstUpSet.targetWeightKg)}` : ''}
-              </span>
+          <div className="-mt-2 flex flex-col gap-1 max-w-prose">
+            {programCard.description && <p className="wk-body">{programCard.description}</p>}
+            <p className="wk-body" style={{ color: 'var(--color-text-secondary)' }}>{briefingLine.text}</p>
+          </div>
+          {briefingLine.offersLighterWeight && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                aria-pressed={Boolean(activeWorkout.recoveryModulation)}
+                onClick={() => {
+                  triggerHaptic('light');
+                  if (activeWorkout.recoveryModulation) handleRestoreModulation();
+                  else handleModulateSession();
+                }}
+                className="wk-btn-secondary w-full min-h-[44px] justify-center"
+              >
+                {activeWorkout.recoveryModulation ? 'Back to planned weights' : LOW_RECOVERY_OPTION_LABEL}
+              </button>
+              {recoveredAlternative && onSwitchSplitDay && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('medium');
+                    onSwitchSplitDay(recoveredAlternative);
+                  }}
+                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
+                >
+                  Switch to {recoveredAlternative} instead
+                </button>
+              )}
             </div>
           )}
           <button
@@ -1384,7 +1413,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
       {/* Recovery shows only here, and only when it changes today's workout (UI_EXPOSURE_TOPICS 'recovery'):
           one advisory with the optional 1-tap lighter weight. Never blocking, no score or per-muscle bars. */}
-      {showActiveExercises &&
+      {/* Before Start, when the briefing's second line is about recovery it carries the lighter-weight
+          option, so this card waits until the workout starts. Otherwise (calibration, first workout back)
+          it shows as usual, so recovery news is never lost. */}
+      {showActiveExercises && !(canFocus && !inFocus && !todayFinished && briefingLine.offersLighterWeight) &&
         hasRecoveryAdvisory && (
           <section aria-label="Recovery advisory" className="wk-card flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">

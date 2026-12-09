@@ -67,13 +67,13 @@ export const ProgramHeaderMenu: React.FC<ProgramHeaderMenuProps> = ({
     });
   }
 
+  // Sits in the header row like the Workout page's menu: no positioned or transformed wrapper, which
+  // would put the open menu in its own layer under the cards below.
   return (
-    <div className="absolute right-0 top-1/2 -translate-y-1/2">
-      <OverflowMenu
-        triggerAriaLabel="Program options: import training program, import training history, and change program"
-        menuAriaLabel="Program options"
-        items={items}
-      />
-    </div>
+    <OverflowMenu
+      triggerAriaLabel={`Program options: ${items.map((i) => i.label.toLowerCase()).join(', ')}`}
+      menuAriaLabel="Program options"
+      items={items}
+    />
   );
 };

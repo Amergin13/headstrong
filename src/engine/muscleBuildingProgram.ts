@@ -12,7 +12,7 @@ import { localDateString, daysBetweenLocalDates, weekStart } from '../utils/date
 import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
-import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, isCalibrationWeek } from './periodization';
+import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, blockWeekLine, isCalibrationWeek } from './periodization';
 
 export const WARMUP_PROTOCOL: WarmupProtocol = {
   description:
@@ -1136,10 +1136,12 @@ export interface PlanWeekPhase {
   purpose?: string;
   /** What the week asks for, in one line ("All planned sets · Leave about 1 rep in the tank on the last set"). */
   rule?: string;
+  /** The briefing's first line: what this week asks for and why, for the athlete's goal (blockWeekLine). */
+  weekLine: string;
 }
 
 /** The one description of a plan week used by the Program page, the Workout tab and the coach. */
-export function describePlanWeek(plan: TrainingPlan, week: number, calibrating = false): PlanWeekPhase {
+export function describePlanWeek(plan: TrainingPlan, week: number, calibrating = false, goalPhase?: GoalPhase): PlanWeekPhase {
   const phase = plan.phases.find((p) => week >= p.weeks[0] && week <= p.weeks[1]);
   if (plan.followsBlock && calibrating && week === 1) {
     return {
@@ -1148,6 +1150,7 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
       description: BLOCK_PHASE_DESCRIPTION.calibration,
       purpose: BLOCK_PHASE_PURPOSE.calibration,
       rule: CALIBRATION_RULE,
+      weekLine: blockWeekLine(week, goalPhase, true),
     };
   }
   if (plan.followsBlock && phase?.blockPhase) {
@@ -1157,6 +1160,7 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
       description: BLOCK_PHASE_DESCRIPTION[phase.blockPhase],
       purpose: BLOCK_PHASE_PURPOSE[phase.blockPhase],
       rule: blockWeek(week).rule,
+      weekLine: blockWeekLine(week, goalPhase),
     };
   }
   return {
@@ -1164,6 +1168,7 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
     label: phase?.shortName ?? `Phase ${phase?.phaseNumber ?? 1}`,
     description: phase?.planSummary ?? '',
     purpose: phase?.intensityFocus ? phase.intensityFocus.replace(/\.$/, '').toLowerCase() : undefined,
+    weekLine: phase?.planSummary ?? '',
   };
 }
 
@@ -1279,8 +1284,6 @@ export interface PlanRoadmapStep {
   /** "Weeks 1–4" or "Week 5". */
   span: string;
   status: 'done' | 'current' | 'upcoming';
-  /** Upcoming phases: "Starts next week", "Starts in 3 weeks". */
-  startsIn?: string;
 }
 
 /**
@@ -1294,7 +1297,6 @@ export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goa
     const [first, last] = phase.weeks;
     const status: PlanRoadmapStep['status'] = week > last ? 'done' : week >= first ? 'current' : 'upcoming';
     const value = plan.followsBlock && phase.blockPhase ? BLOCK_PHASE_GOAL_VALUE[phase.blockPhase][goalPhase] : undefined;
-    const away = first - week;
     return {
       phaseNumber: phase.phaseNumber,
       blockPhase: phase.blockPhase,
@@ -1304,7 +1306,6 @@ export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goa
       weeks: phase.weeks,
       span: first === last ? `Week ${first}` : `Weeks ${first}–${last}`,
       status,
-      startsIn: status !== 'upcoming' ? undefined : away === 1 ? 'Starts next week' : `Starts in ${away} weeks`,
     };
   });
 }

@@ -115,7 +115,7 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
             <div
               role="menu"
               aria-label={menuAriaLabel}
-              className="w-60 rounded-2xl bg-surface-card border shadow-2xl p-2 space-y-1 text-left"
+              className="w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-card border shadow-2xl p-2 space-y-1 text-left"
               style={{ borderColor: 'var(--color-border-subtle)' }}
             >
               {items.map((item) => {

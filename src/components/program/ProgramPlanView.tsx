@@ -319,7 +319,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           {plan.completedCount} of {TOTAL} workouts done
           {isFirstRun ? '' : ` · ${ordinalTime(plan.cycleNumber)} time through`}
         </p>
-        <div className="relative flex items-center justify-start pr-12 mt-1">
+        <div className="flex items-center justify-between gap-3 mt-1">
           {/* Program layer: the plan the page is about; the caption says how far through it you are. */}
           <h1 className="wk-page-title">{formatSentenceCase(trainingPlan.name)}</h1>
           {headerAction}
@@ -423,19 +423,15 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             const open = current || openPhases.includes(step.phaseNumber);
             const weeks = planWeeks.filter((w) => w.phaseNumber === step.phaseNumber);
             const dotFilled = step.status !== 'upcoming';
-            const when = current ? 'now' : step.status === 'done' ? 'done' : step.startsIn;
-            const subline = step.blockPhase
-              ? when
-                ? `${when.charAt(0).toUpperCase()}${when.slice(1)}`
-                : ''
-              : `${step.name}${when ? ` · ${when}` : ''}`;
+            // The weeks on the right and the filled dot already say where each phase sits, so no "Now" or
+            // "Starts in 4 weeks". Block plans: the job is the plain name, so the science name stays off screen.
+            const subline = step.blockPhase ? '' : step.name;
             const heading = (
               <>
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="wk-subhead">{step.job}</span>
                   <span className="wk-caption shrink-0">{step.span}</span>
                 </span>
-                {/* Block plans: the job above is the plain name, so the block's science name stays off screen. */}
                 {subline && <span className="wk-caption block mt-1">{subline}</span>}
               </>
             );
@@ -465,7 +461,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                         setOpenPhases((o) => (o.includes(step.phaseNumber) ? o.filter((n) => n !== step.phaseNumber) : [...o, step.phaseNumber]));
                       }}
                       aria-expanded={open}
-                      aria-label={`${step.job}, ${step.span}${when ? `, ${when}` : ''}. ${open ? 'Hide' : 'Show'} its workouts`}
+                      aria-label={`${step.job}, ${step.span}${step.status === 'done' ? ', done' : ''}. ${open ? 'Hide' : 'Show'} its workouts`}
                       className="wk-hit w-full text-left"
                     >
                       {heading}

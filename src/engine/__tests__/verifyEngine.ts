@@ -9415,7 +9415,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         programPlanViewSrc.includes('headerAction') &&
         menuSrc.includes('<OverflowMenu') &&
         commonHeaderSrc48.includes('MoreHorizontal') &&
-        commonHeaderSrc48.includes('w-60 rounded-2xl bg-surface-card') &&
+        commonHeaderSrc48.includes('w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-surface-card') &&
         menuSrc.includes('Import training program') &&
         menuSrc.includes('Import training history') &&
         menuSrc.includes('Change program') &&
@@ -12306,7 +12306,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: [], biometrics: [], plan: bulkPlan, overview: { ...buildPlanOverview([], bulkPlan), cycleNumber: 2, calibrating: false } }).lines[0]
         ),
         jobs: roadBulk.map((r) => r.job).join('|') === 'Build muscle|Turn new muscle into strength|See your new strength',
-        startsIn: roadBulk[0].status === 'current' && roadBulk[1].startsIn === 'Starts in 2 weeks' && roadBulk[2].startsIn === 'Starts in 3 weeks',
+        phaseStatus: roadBulk.map((r) => r.status).join() === 'current,upcoming,upcoming',
         cutJob: roadCut[0].job === 'Keep your muscle while you lose fat',
         voice: allLines.every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null && !/\b(RIR|E1RM|Amber Shield)\b/.test(l)),
       };
@@ -17367,6 +17367,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
   {
     const { runConversationsSuite } = await import('./conversations.suite');
     await runConversationsSuite(assert);
+  }
+
+  // =========================================================================
+  // 87. Workout briefing: the week line and the workout line
+  // =========================================================================
+  {
+    const { runWorkoutBriefingSuite } = await import('./workoutBriefing.suite');
+    runWorkoutBriefingSuite(assert);
   }
 
   console.log('\nALL 80 ENGINE, GOVERNANCE, DESIGN SYSTEM, TYPOGRAPHY, WEARABLES, WHOOP STRAIN, GOOGLE AUTH, ONBOARDING CONTEXT, 6-WEEK PROGRAM, SPREADSHEET IMPORT, AI COACH ACTIONS, GEMINI FLASH + KG, OOUX, AGENTIC COACH, PRODUCT UPGRADES, INFO EXPERIENCE, CONTENT DESIGN, GOAL CAROUSEL, SHIFT NUDGE COLOR POLISH, EXERCISE DRILL-IN MODAL, COMPOSITION WIDGET, MEASUREMENT UX, AI-NATIVE ACTIONS, PERMANENT PROGRAM ADAPTATION, HITL INTERVENTION, REP-RANGE DOUBLE PROGRESSION, TWO-DUMBBELL PER-HAND LOGGING, AI-NATIVE CONVERSATIONAL DESIGN, P0 CLOSED-BETA READINESS, P1 GYM-FLOOR ACTIVATION, MACROFACTOR EXERCISE SCIENCE, AI PERSONALISATION/MEMORY, LEAN PROGRESSIVE ONBOARDING, CROSS-SURFACE AI ECONOMY, EXERCISE CARD DECLUTTERING, ADAPTATION CAROUSEL, HEALTH CONNECT ONBOARDING, SEAMLESS CROSS-ENVIRONMENT SWAPPING, PRE-ANDROID COMPLETENESS, DUMBBELL INTEGRITY, SMART SWAP / BEST-SET TREND, CROSS-SURFACE AI CONTENT GUIDELINES & ADDITIVE-FIRST SINGLE-ENGINE / CANONICAL UI SUITES PASSED SUCCESSFULLY! 🎯');
