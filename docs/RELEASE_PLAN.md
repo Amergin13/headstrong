@@ -98,6 +98,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-15 | One source for every rule, and nothing solo | Must | Review | all |
 | H1-16 | One graph, one write path, one router | Must | Review | all |
 | H1-17 | Onboarding in three screens | Must | Review | UC1 |
+| H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -290,8 +291,28 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
     - *Vague state words are banned at the guidance level: `CONTROLLED_VOCABULARY.vagueTerms` / `vagueTermIn` ("holding steady", "lifts held", "next run", "Run 2", "roadmap") fail `runReadAloudQaGate` and the model prompt names them. Every athlete-facing use now says the concrete thing ("unchanged since May", "the same or stronger", "After week 6 the plan starts again at week 1, from the weights you finish on").*
     - *Program sections read eyebrow = type, title = name: Main goal / Build Muscle (verdict leads the two lines, no pill), This week / Week 3 of 6, Phases / Phase 1 of 3. The week is its own card; the Start button is gone.*
     - *Phases say what the athlete gets and why (`BLOCK_PHASE_GOAL_VALUE`): "Build muscle: sets and effort go up each week, because more hard sets is what makes muscle grow."*
+  - *Program page order (2026-12-09, `claude/program-phase-first`): Main goal, then Phases, then This week, the object hierarchy top-down (Program → Phase → Week → Workout); the week reads inside the phase above it.*
 
 **Done when:** the component-copy check passes and a full sweep review finds nothing.
+
+### H1-18 Illustrations in Forged Bronze
+
+**Outcome:** every illustration in the app is drawn in the one agreed style, Forged Bronze (solid cast bronze on cool Treise slate; style DNA and anchor sheet in `src/designSystem/illustrationStyleOptions.ts`), and each one shows the moment it sits on rather than decorating it. Antigravity generates the images; Claude wires them in.
+
+**Evidence now (2026-12-09):** the only illustration is the legacy cartoon star medal (`public/illustrations/workout-medal.png`, critiqued in `LEGACY_MEDAL_ASSET`). Goal rings with nothing to show yet are a dash or a zero count on a grey ring. Onboarding screens 1 and 3 use animated line drawings and screen 2 has none. The Progress Body and Strength cards show text-only empty states. The Forged Bronze direction (`illustrationStyleOptions.ts`, `IllustrationStylesBoard.tsx`, `src/designSystem/assets/illustrations/`) is uncommitted in the main checkout.
+
+- [ ] Commit the Forged Bronze direction to the design system (the new board component needs your approval for `APPROVED_COMPONENT_FILES`).
+- [ ] Onboarding: three images, each leading its screen centred (`onboarding-lift`, `onboarding-setup`, `onboarding-recovery` in `public/illustrations/onboarding/`). Tracked with the content in H1-17.
+- [ ] Workout complete medal: a Forged Bronze image replaces the cartoon star on `WorkoutFinishScreen.tsx` (the style's "workout complete" study, an upright bronze plate on a basalt plinth, is the starting point).
+- [ ] Progress empty states: one image for the Body card with nothing logged (`CompositionCard.tsx`, "No composition logs yet") and one for the Strength card before a main lift or weigh-in is logged (`StrengthOverviewCard` in `ProgressOverviewCards.tsx`). The style's empty-state rule: raw dark basalt with only faint bronze edges.
+- [ ] Goal empty states: one image per goal type, shown on its goal card and goal screen until there is progress to show, in the same empty-state rule. Goal types (`athleteGoals.ts`, rings in `buildGoalRings`):
+  - Workouts a week (`WEEKLY_GOAL_ID`), before the first session.
+  - Next strength level (`strength-*`, or the `strength-none` placeholder), before a weigh-in and a standard lift.
+  - Main goal, one each for Build Muscle, Lose Fat and Stay Lean, while nothing is measured (`signsMeasured === 0`).
+  - Own lift goal (a weight or reps target on one lift, `CustomGoal`), before that lift is logged.
+  - Daily steps goal, before any steps come in.
+
+**Done when:** every image is a transparent WebP at @2x and @3x (at most 42 KB each) with a PNG fallback, has alt text that says what it shows, renders on its design-system specimen, is checked on a phone at 375×812, and is signed off by you.
 
 ### H1-05 The object model and the AI act as one
 
@@ -357,7 +378,8 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
 - [x] Runs in the iOS 27.2 simulator: scene life cycle (iOS 27 stops apps without it), page kept below the status bar, coach permission card, Apple Health permission and read round trip, backup export to the share sheet, data kept across relaunch.
 - [ ] Test on a real iPhone, then sign with your Apple Developer team (`ios/README.md`; needs you).
 - [ ] App Store Connect: record, privacy answers, age rating, support URL, screenshots, review notes (needs you).
-- [ ] Play Console data-safety form and the app name (needs you).
+- [x] App Store name: Treise.
+- [ ] Play Console data-safety form and the installed app name in the manifests (needs you).
 
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
 
