@@ -122,6 +122,8 @@ For what a specific part of the app says, line by line, read `references/section
 
 Each entry gives the section's job, its structure, the code that writes it, its rules, examples that pass the checker, and what to say when there's no data. When you add a section to the app, add its entry there.
 
+For the AI coach, `references/coach-use-cases.md` maps the 100 most likely conversations by object: what the athlete says, how the coach routes it, the reply with and without data, the action it runs, and the next steps that lead to another case. Edit `references/coach-use-cases.json`, then run `node .claude/skills/content-design/scripts/check-use-cases.mjs`: it checks every case against `OBJECT_MODEL`, `ACTIONS`, `messageAllowsActions`, `classifySafetySignal`, `COACH_OFFERS` and the voice gates, and rewrites the markdown.
+
 ## How to work
 
 **Writing or editing copy:**

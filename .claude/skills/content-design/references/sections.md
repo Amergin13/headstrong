@@ -179,6 +179,8 @@ The page runs in this order: Main goal, then Phases, then This week, then Adjust
 
 **Graded by:** `helpfulnessOf` (suite 86). Add a scenario to `conversations.suite.ts` for every fix.
 
+**The 100 conversations:** `coach-use-cases.md` (from `coach-use-cases.json`, checked by `scripts/check-use-cases.mjs`). Write a new reply or chip against the case it belongs to, and keep its next steps leading to a case that exists. A case with a "Gap in the app today" is a coach bug to fix with a suite 86 scenario.
+
 ---
 
 ## Onboarding
