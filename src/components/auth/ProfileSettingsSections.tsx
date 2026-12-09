@@ -48,7 +48,6 @@ export interface ProfileSettingsSectionsProps {
   onUpdateProfile: (updated: Partial<UserProfile>) => void;
   onOpenWatchSync?: () => void;
   onOpenActivityApps?: () => void;
-  onResetData?: () => void;
   onExportData?: () => void;
   onImportData?: (rawJson: string) => void;
   onOpenCompetitorImport?: () => void;
@@ -76,7 +75,6 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   onUpdateProfile,
   onOpenWatchSync,
   onOpenActivityApps,
-  onResetData,
   onExportData,
   onImportData,
   onOpenCompetitorImport,
@@ -1403,26 +1401,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               })()}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {onResetData && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('medium');
-                    if (
-                      window.confirm(
-                        'Load sample data? This replaces your own workouts and history on this device. Export a backup first if you want to keep them.'
-                      )
-                    ) {
-                      onResetData();
-                    }
-                  }}
-                  className="wk-btn-secondary w-full"
-                >
-                  Load sample data
-                </button>
-              )}
-
+            <div>
               {onDeleteAllData && (
                 <button
                   type="button"

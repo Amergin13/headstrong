@@ -56,7 +56,6 @@ import {
   loadProfile,
   loadWorkouts,
   permanentlyEraseAllUserData,
-  resetAllToSeedData,
   saveActiveWorkout,
   saveAuthUser,
   saveBiometrics,
@@ -1657,23 +1656,6 @@ export const App: React.FC = () => {
     });
   };
 
-  // Handler: Reset demo seed data
-  const handleResetData = () => {
-    const reset = resetAllToSeedData();
-    commit('reset_data', 'profile', reset.profile);
-    commit('reset_data', 'biometrics', reset.biometrics);
-    commit('reset_data', 'workouts', reset.workouts);
-    commit('reset_data', 'activeWorkout', reset.activeWorkout);
-    setExercises(reset.exercises);
-    commit('reset_data', 'activities', []);
-    resetCoachSession();
-    clearAiGenerationCaches();
-    clearKnowledgeGraphCache();
-    setToast({ message: 'Restored 6-week sample workout and biometric history.',
-      tag: 'Demo Loaded',
-    });
-  };
-
   // Handler: Export JSON Backup (Google Play Data Portability)
   const handleExportData = () => {
     trackMetric('backup.executed', 1, { kind: 'json_export', outcome: 'success' });
@@ -2270,7 +2252,6 @@ export const App: React.FC = () => {
             onUpdateProfile={handleUpdateProfile}
             onOpenWatchSync={() => setWatchModalOpen(true)}
             onOpenActivityApps={() => setActivityAppsOpen(true)}
-            onResetData={handleResetData}
             onExportData={handleExportData}
             onImportData={handleImportData}
             onOpenCompetitorImport={() => {
