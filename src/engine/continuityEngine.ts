@@ -616,8 +616,9 @@ export function createOverlayForTrainingLocation(
       label: trainingLocationLabel('travel'),
     });
   }
-  const tags =
-    homeEquipment && homeEquipment.length > 0 ? homeEquipment : (['bench', 'dumbbells'] as HomeEquipmentTag[]);
+  // Nothing ticked means nothing at home: bodyweight sessions, as the swap filter and the coach already
+  // read it. Only a profile that never set its gear (undefined) keeps the old bench-and-dumbbells guess.
+  const tags = homeEquipment ?? (['bench', 'dumbbells'] as HomeEquipmentTag[]);
   return createPresetOverlay('CUSTOM', scope, {
     nowMs,
     expiresAtEpochMs,

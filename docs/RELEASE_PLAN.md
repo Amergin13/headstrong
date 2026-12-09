@@ -97,6 +97,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-14 | A missed workout never costs the athlete | Must | Done | UC1, UC6 |
 | H1-15 | One source for every rule, and nothing solo | Must | Review | all |
 | H1-16 | One graph, one write path, one router | Must | Review | all |
+| H1-17 | Onboarding in three screens | Must | Review | UC1 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -246,6 +247,20 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] One way to change saved data: all 112 writes in `App.tsx` go through `commit(by, …)`, which names an `ACTIONS` tool, a `SCREEN_ACTIONS` tap or a `SYSTEM_EVENTS` event; the Workout tab and the coach pass theirs. `audit:duplicates` check 8 fails on a setter called anywhere else; suite 85 checks every declared change is distinct and used.
 
 **Done when:** `npm run qa` passes and a new copy of a graph fact, a workout change or a question pattern fails it.
+
+### H1-17 Onboarding in three screens
+
+**Outcome:** a new athlete reaches workout 1 in three screens (two in a browser), each led by what Treise does for them, and gives only what the plan needs. One owner: `OnboardingModal.tsx` (spec `ds-onboarding-flow`).
+
+**Evidence now (2026-12-09 review):** six screens, the four answers the plan needs split between the first and the last, titles that did not name the screen ("Identity", "Your superpower is restarting"), a Health screen that showed Android export imports in a browser, a stats form before it changed anything (week 1 is calibration), and Home with nothing ticked planned with dumbbells and a bench.
+
+- [x] Screen 1: what Treise does, one cited finding (Helms et al., 2018), the goal; Import my plan or log skips screen 2, and the import's own dates set experience (`experienceFromHistory`).
+- [x] Screen 2: where you usually train (Gym, Home or both); home gear only when Home is picked; how long you have lifted. Bodyweight is a one-tap switch, not a place.
+- [x] Screen 3, native apps only: Apple Health or Health Connect, one cited finding (Knowles et al., 2018; Plews et al., 2013); weight, height, sex and age come from it. Not now finishes.
+- [x] Home with nothing ticked gives bodyweight sessions (`createOverlayForTrainingLocation`).
+- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary.
+
+**Done when:** suite 85 checks pass (home gear, experience from history), the `fresh-onboarding` scenario renders screen 1, and `qa:screens` UC1 shows the three screens.
 
 ### H1-04 All copy follows the guidelines
 

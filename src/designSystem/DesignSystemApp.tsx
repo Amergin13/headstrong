@@ -1668,35 +1668,34 @@ export const DesignSystemContent: React.FC<{
             <span className="wk-label">
               05 · Onboarding Flow
             </span>
-            <h2 className="wk-title mt-1">6-step onboarding, program import, habit framing &amp; location setup</h2>
+            <h2 className="wk-title mt-1">3-screen onboarding: what Treise does, your setup, your recovery</h2>
             <p className="wk-body mt-1 max-w-prose">
-              Rendered from the live <code>OnboardingModal</code> component using lean progressive disclosure across Step 1 (Identity + Goal), Step 2 (Import existing program &amp; history), Step 3 (Weekly rhythm &amp; optional habit anchor), Step 4 (Dedicated Health Connect prompt), Step 5 (Skippable lean baseline stats), and Step 6 (Place, experience &amp; launch), plus the returning athlete &quot;Where you train&quot; editor.
+              Rendered from the live <code>OnboardingModal</code>. Screen 1 states what Treise does with one cited finding and asks the goal; importing a plan or log there skips screen 2. Screen 2 asks where you usually train (gym, home or both), home gear when Home is picked, and how long you have lifted. Screen 3 connects Apple Health or Health Connect, inside the native apps only. The returning athlete opens screen 2 alone from Settings.
             </p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6 items-start">
             <PhoneStage className="space-y-5">
               <StageHeader
-                title="Step 1 of 6 · Identity &amp; goal"
+                title="Screen 1 · What Treise does and your goal"
                 source="src/components/onboarding/OnboardingModal.tsx"
                 dsId="ds-onboarding-flow"
-                description="Value-first identity framing paired with one essential goal decision, Skip action, Continue CTA, and demo launcher."
+                description="The value with one cited finding, the goal, Build my plan, Import my plan or log (skips screen 2) and the demo."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal
                   inline
                   initialStep={1}
+                  onExploreDemo={() => setShowToast(true)}
                   profile={fixtures.onboardingNewProfile}
                   onCompleteOnboarding={() => setShowToast(true)}
-                  onExploreDemo={() => setShowToast(true)}
                   onClose={() => undefined}
                 />
               </div>
-
               <StageHeader
-                title="Step 2 of 6 · Import program &amp; history"
+                title="Screen 2 · Your setup"
                 source="src/components/onboarding/OnboardingModal.tsx"
-                description="Asks whether to bring an existing spreadsheet program or workout history (Hevy, Strong, FitNotes) on Day 1, or start fresh with a Treise plan."
+                description="Where you usually train (gym, home or both), home gear when Home is picked (nothing ticked means bodyweight), and how long you have lifted."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal
@@ -1707,63 +1706,19 @@ export const DesignSystemContent: React.FC<{
                   onClose={() => undefined}
                 />
               </div>
+            </PhoneStage>
 
+            <PhoneStage className="space-y-5">
               <StageHeader
-                title="Step 3 of 6 · 24 sessions &amp; weekly rhythm"
+                title="Screen 3 · Train to how you recovered"
                 source="src/components/onboarding/OnboardingModal.tsx"
-                description="6-week consistency science paired with cadence choice and collapsed-by-default optional habit anchor."
+                description="Apple Health or Health Connect, read only, with one cited finding. Shown inside the iPhone and Android apps only."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal
                   inline
                   initialStep={3}
-                  profile={fixtures.onboardingNewProfile}
-                  onCompleteOnboarding={() => setShowToast(true)}
-                  onClose={() => undefined}
-                />
-              </div>
-
-              <StageHeader
-                title="Step 4 of 6 · Connect Health Connect"
-                source="src/components/onboarding/OnboardingModal.tsx"
-                description="Dedicated prompt to pull in weight, height, sleep, recovery, steps &amp; workout history on Android (or import JSON on web), with a direct path to manual stats or skip."
-              />
-              <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <OnboardingModal
-                  inline
-                  initialStep={4}
-                  profile={fixtures.onboardingNewProfile}
-                  onCompleteOnboarding={() => setShowToast(true)}
-                  onClose={() => undefined}
-                />
-              </div>
-            </PhoneStage>
-
-            <PhoneStage className="space-y-5">
-              <StageHeader
-                title="Step 5 of 6 · Lean baseline stats (skippable)"
-                source="src/components/onboarding/OnboardingModal.tsx"
-                description="Optional sex, weight (kg/lb), height (cm/ft-in) &amp; age fallback when Health Connect isn't connected — 100% skippable with zero fabricated defaults."
-              />
-              <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <OnboardingModal
-                  inline
-                  initialStep={5}
-                  profile={fixtures.onboardingNewProfile}
-                  onCompleteOnboarding={() => setShowToast(true)}
-                  onClose={() => undefined}
-                />
-              </div>
-
-              <StageHeader
-                title="Step 6 of 6 · Place, experience &amp; launch"
-                source="src/components/onboarding/OnboardingModal.tsx"
-                description="Lean setup with conditional Home gear (revealed only when Home is selected), experience calibration, collapsed fine-tune drawer, and ready-to-launch summary."
-              />
-              <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                <OnboardingModal
-                  inline
-                  initialStep={6}
+                  forceHealthStep
                   profile={fixtures.onboardingNewProfile}
                   onCompleteOnboarding={() => setShowToast(true)}
                   onClose={() => undefined}
@@ -1773,7 +1728,7 @@ export const DesignSystemContent: React.FC<{
               <StageHeader
                 title="Returning athlete · Where you train"
                 source="src/components/onboarding/OnboardingModal.tsx"
-                description="Quick location and home-equipment editor launched later from Settings or Workout menu."
+                description="Screen 2 alone, opened later from Settings or the Workout menu."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal

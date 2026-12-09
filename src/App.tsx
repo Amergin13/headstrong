@@ -148,7 +148,7 @@ import { mergeDetectedActivities } from './engine/activeDays';
 import { loadDismissedActivityIds } from './services/storage';
 import { localDateString } from './utils/date';
 
-const ONBOARDING_LOCATION_STEP: OnboardingStep = 6;
+const ONBOARDING_LOCATION_STEP: OnboardingStep = 2;
 
 // Secondary tabs and heavy modals load on demand, keeping the initial entry bundle lean.
 import type { MeasurementEntry } from './components/analytics/WeightLogModal';

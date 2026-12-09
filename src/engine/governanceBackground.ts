@@ -157,7 +157,7 @@ export const INITIAL_GOVERNANCE_ITEMS: GovernanceChangeItem[] = [
     rationale:
       'Users often have a gym membership, a home setup (Bench, Dumbbells, TRX, Pull-Up Bar), and travel days (Bodyweight). Switching locations in 1 tap adapts the session without losing progression.',
     whatWorkedWell:
-      '1-tap switcher on the Workout tab and 3-step Onboarding wizard let users configure exact home equipment and adapt any workout immediately.',
+      '1-tap switcher on the Workout tab and the onboarding setup screen (usual places, multi-select; home gear only when Home is picked, none meaning bodyweight) adapt any workout immediately.',
     critiqueAndRisks:
       'Bodyweight and TRX movements need rep-target progression rather than external weight increments when external load is 0 kg.',
     lockedInvariant:
@@ -224,14 +224,14 @@ export const INITIAL_GOVERNANCE_ITEMS: GovernanceChangeItem[] = [
   },
   {
     id: 'gov-onboarding-first-time-to-value',
-    title: '4-Step Onboarding & Immediate First-Time-To-Value Delivery',
+    title: '3-Screen Onboarding & Immediate First-Time-To-Value Delivery',
     category: 'UX & Information Architecture',
     status: 'locked',
     versionIntroduced: 'v1.6',
     rationale:
       'New users must be introduced to the app, understand how it works (Asynchronous Hypertrophy Queue & Double Progression), declare their primary goal, pick their program split, and configure their equipment before immediately landing on their Day 1 session.',
     whatWorkedWell:
-      'Combines a 4-step wizard with smart defaults so users can complete onboarding in under 60 seconds and immediately see Day 1 loaded with target weights ready to train in 1 tap.',
+      'Three screens with every choice preselected (two in a browser), so a new athlete reaches Day 1 in three taps; an import skips the setup screen.',
     critiqueAndRisks:
       'Earlier iterations hid onboarding behind the Character tab and never introduced the app value proposition or allowed program split selection on first launch.',
     lockedInvariant:
