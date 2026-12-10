@@ -32,6 +32,13 @@ import {
 } from '../../utils/units';
 import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
+import {
+  getRestNotificationStatus,
+  isRestChimeMuted,
+  requestRestNotificationPermission,
+  RestNotificationStatus,
+  setRestChimeMuted,
+} from '../../services/restAlerts';
 
 
 /** Starting values until the athlete enters their own (used only with measured heart-rate data). */
@@ -150,6 +157,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
       onUpdateProfile({ measuredHeightCm: cm, heightCm: cm });
     }
   };
+  const [restChimeOn, setRestChimeOn] = useState(() => !isRestChimeMuted());
+  const [restAlertStatus, setRestAlertStatus] = useState<RestNotificationStatus>(() => getRestNotificationStatus());
   const rirEnabled = resolveRirTrackingEnabled(profile);
   const activeInv: EquipmentInventory =
     profile.equipmentInventories?.[inventoryLoc]?.plateUnit === unit
@@ -514,6 +523,57 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                 {rirEnabled ? 'On' : 'Off'}
               </button>
             </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="wk-meta-title block">Rest chime</span>
+                <span className="wk-caption block">
+                  {restChimeOn
+                    ? 'A short chime when rest ends. Your music keeps playing.'
+                    : 'Off. The phone still vibrates when rest ends.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={restChimeOn}
+                onClick={() => {
+                  triggerHaptic('light');
+                  setRestChimeMuted(restChimeOn);
+                  setRestChimeOn(!restChimeOn);
+                }}
+                className="wk-btn-secondary min-h-[44px] shrink-0"
+              >
+                {restChimeOn ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            {restAlertStatus !== 'unsupported' && (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="wk-meta-title block">Rest alerts on a locked screen</span>
+                  <span className="wk-caption block">
+                    {restAlertStatus === 'granted'
+                      ? 'On. You get a notification when rest ends, even with the phone locked.'
+                      : restAlertStatus === 'denied'
+                        ? 'Blocked in your phone’s settings for this app.'
+                        : 'Get a notification when rest ends, even with the phone locked.'}
+                  </span>
+                </div>
+                {restAlertStatus === 'default' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      triggerHaptic('light');
+                      setRestAlertStatus(await requestRestNotificationPermission());
+                    }}
+                    className="wk-btn-secondary min-h-[44px] shrink-0"
+                  >
+                    Allow
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="max-hr-input" className="wk-meta-title">

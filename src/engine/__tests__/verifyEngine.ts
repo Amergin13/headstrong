@@ -15429,6 +15429,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     const swapSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/train/ExerciseSwapModal.tsx'), 'utf8');
     const restSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/common/RestTimerModal.tsx'), 'utf8');
+    const settingsSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/auth/ProfileSettingsSections.tsx'), 'utf8');
     const detailSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     setRestChimeMuted(true);
     const mutedTrue67 = isRestChimeMuted();
@@ -15439,10 +15440,19 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         swapSrc67.includes('Swap permanently in plan') &&
         restSrc67.includes('visibilitychange') &&
         restSrc67.includes('fireRestCompleteAlerts') &&
+        // The program sets the rest: the timer has no add-time, pause or sound controls; the chime
+        // and lock-screen alerts are set once in Settings.
+        !restSrc67.includes('Add 30 seconds') &&
+        !restSrc67.includes('Pause rest timer') &&
+        !restSrc67.includes('setRestChimeMuted') &&
+        !restSrc67.includes('requestRestNotificationPermission') &&
+        restSrc67.includes('Skip rest') &&
+        settingsSrc67.includes('Rest chime') &&
+        settingsSrc67.includes('requestRestNotificationPermission') &&
         mutedTrue67 === true &&
         mutedFalse67 === false &&
         typeof getRestNotificationStatus() === 'string',
-      'ExerciseSwapModal offers 1-tap today vs permanent swap; RestTimerModal delivers lock-screen/haptic/music-safe alerts'
+      'ExerciseSwapModal offers 1-tap today vs permanent swap; the rest timer runs the program\'s rest with no time controls, and its chime and lock-screen alerts are set in Settings'
     );
 
     // The details screen links out to a YouTube demo instead of embedding one: nothing loads or is sent until the tap.
