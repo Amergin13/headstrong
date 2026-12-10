@@ -34,7 +34,7 @@ These exist because earlier sessions broke them. A change that violates one is w
 1. **One tool per branch.** Work on a branch named for the tool (`claude/…`, `gemini/…`). Never edit `main` while another tool is working.
 2. **Read `docs/RELEASE_PLAN.md`**, work on one unit of work (branch and PR title name its ID), and tick it off in the same change.
 3. **Find the owner** in `CANONICAL_ARCHITECTURE_REGISTRY` before editing; extend it rather than creating a file. Before writing a helper, search for its job (`grep` the formula or the words), not only its name: dates live in `src/utils/date.ts`, rounding and words in `src/utils/units.ts` / `typography.ts`, bodyweight on a date in `src/engine/ema.ts`, Epley in `src/engine/e1rm.ts`.
-4. **UI work:** follow rule 13. **AI or copy work:** follow rule 14.
+4. **UI work:** follow rule 13. **AI or copy work:** follow rule 14 and the `content-design` skill.
 5. **Verify** with the checks in rule 11 (`npm run qa` runs them) and review `npm run qa:screens` for the use cases you touched. Keep this file under 15,000 bytes by pointing to code.
 
 ### Canonical Architecture Registry
