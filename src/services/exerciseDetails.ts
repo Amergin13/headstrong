@@ -72,20 +72,27 @@ const JOINT_DISPLAY: Record<string, string> = {
  * the label names the parts of the rep that take time and the value gives their seconds, e.g. 3110 →
  * "Lower · pause · lift" / "3 · 1 · 1 s". Tempo is a control cue only; it never feeds load or progression.
  */
-export function tempoFigure(tempo: string): { label: string; value: string; unit?: string } {
-  const names = ['lower', 'pause', 'lift', 'squeeze'];
-  const parts = tempo
-    .split('')
-    .map((d, i) => ({ name: names[i], d }))
-    .filter((part, i) => i === 2 || part.d !== '0');
-  const fast = parts.some((part) => /x/i.test(part.d));
-  return {
-    label: (([first, ...rest]) => [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' · '))(
-      parts.map((part) => part.name)
-    ),
-    value: parts.map((part) => (/x/i.test(part.d) ? 'fast' : part.d)).join(' · '),
-    ...(fast ? {} : { unit: 's' }),
-  };
+/** A 4-digit tempo in words: "3110" → "Lower for 3 s, pause 1 s"; "31X0" → "Lower for 3 s, pause 1 s, lift fast".
+ * The lift is named only when it is fast or slower than 1 s; a squeeze only when it is held. */
+export function tempoInWords(tempo: string): string {
+  const [lower, pause, lift, squeeze] = tempo.split('');
+  const secs = (d: string) => (/x/i.test(d) ? 'fast' : `${d} s`);
+  const parts = [
+    lower !== '0' ? `lower for ${secs(lower)}` : null,
+    pause !== '0' ? `pause ${secs(pause)}` : null,
+    /x/i.test(lift) ? 'lift fast' : Number(lift) > 1 ? `lift for ${lift} s` : null,
+    squeeze !== '0' ? `squeeze ${secs(squeeze)}` : null,
+  ].filter((p): p is string => Boolean(p));
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Today's prescription: "3 sets of 8–12 reps" as the heading, then the weight, reps in the tank and rest as
+ * figures (the number leads, its unit follows in small type), then the tempo in words for the sentence below. */
+export interface ExerciseTodayPlan {
+  title: string;
+  figures: { label: string; value: string; unit?: string }[];
+  tempo?: string;
 }
 
 export interface FormMistake {
@@ -383,7 +390,7 @@ export interface ExerciseDetailModel {
   formMistakes: FormMistake[];
   formStepsSource: 'program' | 'library' | 'pattern';
   /** Today's prescription as four figures under the briefing: weight, reps in the tank, rest, tempo. */
-  todayFigures: { label: string; value: string; unit?: string }[];
+  todayPlan: ExerciseTodayPlan | null;
   tempoBreakdown: string | null;
   restLabel: string | null;
   targetSummary: string;
@@ -863,18 +870,21 @@ export function buildExerciseDetailModel(params: {
     setStat('last', bestOf(lastSession?.sets ?? [])),
   ];
 
-  /** Weight, effort, rest and tempo as figures: the number leads, its unit follows in small type. */
-  const buildTodayFigures = (): ExerciseDetailModel['todayFigures'] => {
-    const figures: ExerciseDetailModel['todayFigures'] = [];
+  /** Today: the sets and reps head it; weight, reps in the tank and rest are the figures; tempo is a cue in words. */
+  const buildTodayPlan = (): ExerciseTodayPlan => {
     const load = loadStr && !isBwZero ? formatWeight(firstWorking?.targetWeightKg ?? 0).match(/^([\d.,]+) (\S+)$/) : null;
+    const rest = restLabel?.match(/^([\d.]+)\s*(.+)$/);
+    const n = workingSets.length;
+    const figures: ExerciseTodayPlan['figures'] = [];
     if (load) figures.push({ label: 'Weight', value: load[1], unit: isTwoDb ? `${load[2]} each` : load[2] });
     else if (isBwZero) figures.push({ label: 'Weight', value: 'Bodyweight' });
     if (rirVal !== undefined) figures.push({ label: 'In the tank', value: `${rirVal}`, unit: rirVal === 1 ? 'rep' : 'reps' });
-    const rest = restLabel?.match(/^([\d.]+)\s*(.+)$/);
     if (rest) figures.push({ label: 'Rest', value: rest[1], unit: rest[2] });
-    if (hasTempoCode && exercise.tempo) figures.push(tempoFigure(exercise.tempo));
-    else if (exercise.tempo) figures.push({ label: 'Tempo', value: exercise.tempo });
-    return figures;
+    return {
+      title: `${n} ${n === 1 ? 'set' : 'sets'} of ${repStr}`,
+      figures,
+      tempo: hasTempoCode && exercise.tempo ? tempoInWords(exercise.tempo) : undefined,
+    };
   };
 
   return {
@@ -890,7 +900,7 @@ export function buildExerciseDetailModel(params: {
     formSteps,
     formMistakes: FORM_MISTAKES_BY_FAMILY[getMovementVectorId(exerciseDef ?? exercise)] ?? [],
     formStepsSource,
-    todayFigures: workingSets.length > 0 ? buildTodayFigures() : [],
+    todayPlan: workingSets.length > 0 ? buildTodayPlan() : null,
     tempoBreakdown,
     restLabel,
     targetSummary,

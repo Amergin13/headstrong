@@ -5,7 +5,7 @@ import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { ExerciseSession, WorkoutSession } from '../../engine/types';
 import { clampRir } from '../../engine/continuityEngine';
 import { bestSessionE1rmKg, isTimedExercise } from '../../engine/e1rm';
-import { ExerciseRow, ObjectRowList } from '../common/ObjectRow';
+import { ExerciseRow, ObjectRowList, LoggedSetRow, joinMeta } from '../common/ObjectRow';
 import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
@@ -165,8 +165,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
         <div className="wk-sheet-body">
           <div className="flex items-center justify-between gap-3">
               <p className="wk-caption">
-                {formatWorkoutDate(session.date)}
-                {session.durationMinutes ? `, ${session.durationMinutes} min` : ''}
+                {joinMeta([formatWorkoutDate(session.date), session.durationMinutes ? `${session.durationMinutes} min` : undefined])}
               </p>
               {onSaveWorkout && !isEditing && exercises.length > 0 && (
                 <button
@@ -214,9 +213,9 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                       }}
                     >
                       <span>Set</span>
-                      {!isPureBw && <span>{units.unit.toUpperCase()}</span>}
+                      {!isPureBw && <span>{units.unit}</span>}
                       <span>{timed ? 'Sec' : 'Reps'}</span>
-                      <span>RIR</span>
+                      <span>In tank</span>
                     </div>
                     {sets.map((st, i) => {
                       const draft = setDrafts[st.id] ?? { weight: '0', reps: '0', rir: '2', duration: '' };
@@ -271,7 +270,7 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                             inputMode="numeric"
                             min="0"
                             max="6"
-                            aria-label={`${ex.name} set ${i + 1} RIR`}
+                            aria-label={`${ex.name} set ${i + 1} reps in the tank`}
                             value={draft.rir}
                             onChange={(e) =>
                               setSetDrafts((prev) => ({
@@ -297,28 +296,19 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
                   </div>
                 ) : (
                   <>
-                    <ol className="flex flex-col mt-2 gap-1">
-                      {sets.map((st, i) => {
-                        const kg = setWeightKg(st);
-                        const reps = st.actualReps ?? st.targetReps;
-                        const secs = st.actualDurationSeconds ?? st.targetDurationSeconds;
-                        return (
-                          <li key={st.id} className="wk-body flex justify-between gap-2">
-                            <span style={{ color: 'var(--wk-muted)' }}>Set {i + 1}</span>
-                            <span className="tabular-numbers" style={{ color: 'var(--color-text-primary)' }}>
-                              {secs && secs > 0
-                                ? kg > 0
-                                  ? `${units.format(kg)} × ${secs}s`
-                                  : `${secs}s hold`
-                                : kg > 0
-                                ? `${units.format(kg)} × ${reps}`
-                                : `${reps} reps`}
-                              {st.actualRir !== undefined ? ` • ${st.actualRir} RIR` : ''}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ol>
+                    {/* The Set row (ObjectRow.tsx), the same row the exercise's history shows. */}
+                    <ObjectRowList ariaLabel={`${formatSentenceCase(ex.name)} sets`}>
+                      {sets.map((st, i) => (
+                        <LoggedSetRow
+                          key={st.id}
+                          number={i + 1}
+                          weightKg={setWeightKg(st)}
+                          reps={st.actualReps ?? st.targetReps}
+                          rir={st.actualRir}
+                          durationSeconds={st.actualDurationSeconds ?? st.targetDurationSeconds}
+                        />
+                      ))}
+                    </ObjectRowList>
                     {ex.athleteNotes?.trim() && (
                       <p className="wk-caption mt-2" style={{ color: 'var(--color-text-secondary)' }}>
                         Note: {ex.athleteNotes.trim()}

@@ -1,8 +1,10 @@
 import { formatLength } from '../../utils/units';
+import { StatRow } from '../analytics/ProgressOverviewCards';
+import { ObjectRowList, SessionRow, LoggedSetRow } from '../common/ObjectRow';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExternalLink, PlayCircle, Sparkles, X } from 'lucide-react';
-import { InterventionActionBar } from '../common/Header';
+import { ExternalLink, PlayCircle, X } from 'lucide-react';
+import { Suggestion, suggestionChange } from '../common/Header';
 import type { CoachIntervention } from '../../services/coachInterventions';
 import {
   BiometricLog,
@@ -17,14 +19,11 @@ import { isTimedExercise } from '../../engine/e1rm';
 import { buildExerciseInsight, ExerciseInsight } from '../../services/exerciseInsight';
 import {
   buildExerciseDetailModel,
-  ExerciseLoggedSessionEntry,
 } from '../../services/exerciseDetails';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import { formatWorkoutDate } from '../../utils/date';
-import { CoachSummaryText } from '../common/CoachSummaryText';
-import { StatRow } from '../analytics/ProgressOverviewCards';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { buildExerciseProgressChart } from '../../services/progressSeries';
 import { HeaderActionButton } from '../common/Header';
@@ -228,32 +227,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
 
   /** One set's load and reps, the numbers in primary ink and the units and × muted. */
-  const setLoad = (st: ExerciseLoggedSessionEntry['sets'][number]) => {
-    const muted = { color: 'var(--color-text-muted)' };
-    const reps =
-      st.durationSeconds && st.durationSeconds > 0
-        ? `${st.durationSeconds}s`
-        : st.perSide && st.repsLeft !== undefined && st.repsRight !== undefined
-        ? `${st.repsLeft}/${st.repsRight}`
-        : `${st.reps}`;
-    if (st.weightKg > 0) {
-      return (
-        <>
-          {units.format(st.weightKg, false)}
-          <span style={muted}> {units.unit} × </span>
-          {reps}
-        </>
-      );
-    }
-    const countsReps = !(st.durationSeconds && st.durationSeconds > 0) && !st.perSide;
-    return (
-      <>
-        {reps}
-        {countsReps && <span style={muted}> reps</span>}
-      </>
-    );
-  };
-
   const secondaryButton =
     'wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform';
 
@@ -333,87 +306,51 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             >
               {displayIntervention && (onAcceptIntervention || onAskCoachToAdapt) && (
                 <section
-                  aria-label="Suggested coaching adjustment"
-                  className={`wk-raised flex flex-col gap-3 border transition-all duration-200 ${
-                    isInterventionFading ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'
-                  }`}
-                  style={{
-                    borderColor: isInterventionAccepted
-                      ? 'rgb(var(--color-accent-primary-rgb) / 0.5)'
-                      : 'var(--color-border-strong)',
-                  }}
+                  aria-label="Suggested change"
+                  className={`wk-raised transition-all duration-200 ${isInterventionFading ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
                 >
-                  <div className="flex items-start gap-2">
-                    <Sparkles
-                      className="w-4 h-4 shrink-0 mt-1"
-                      style={{
-                        color: isInterventionAccepted ? 'var(--wk-accent)' : 'var(--color-coach-accent)',
-                      }}
-                      strokeWidth={2.2}
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0">
-                      <div
-                        className="wk-subhead"
-                        style={{ color: 'var(--color-text-primary)' }}
-                      >
-                        {formatSentenceCase(displayIntervention.title)}
-                      </div>
-                      <p className="wk-caption mt-1 max-w-prose">
-                        {displayIntervention.rationale}
-                      </p>
-                    </div>
-                  </div>
-                  {onAcceptIntervention && onDismissIntervention ? (
-                    <InterventionActionBar
-                      applied={isInterventionAccepted}
-                      onAccept={() => handleAcceptDetailIntervention(displayIntervention)}
-                      onDismiss={() => handleDismissDetailIntervention(displayIntervention)}
-                      disabled={Boolean(resolvingIntervention)}
-                      acceptLabel="Accept"
-                      dismissLabel="Dismiss"
-                      appliedLabel="Applied to your plan"
-                    />
-                  ) : (
-                    onAskCoachToAdapt && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onClose();
-                          onAskCoachToAdapt(displayIntervention.coachPrompt, exercise.exerciseId);
-                        }}
-                      >
-                        <Sparkles
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: 'var(--color-coach-accent)' }}
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                        />
-                        <span>{displayIntervention.ctaLabel}</span>
-                      </button>
-                    )
-                  )}
+                  <Suggestion
+                    {...suggestionChange(displayIntervention)}
+                    why={displayIntervention.rationale}
+                    applied={isInterventionAccepted}
+                    onAccept={onAcceptIntervention && onDismissIntervention ? () => handleAcceptDetailIntervention(displayIntervention) : undefined}
+                    onDismiss={onAcceptIntervention && onDismissIntervention ? () => handleDismissDetailIntervention(displayIntervention) : undefined}
+                    disabled={Boolean(resolvingIntervention)}
+                    secondaryAction={
+                      onAskCoachToAdapt && (
+                        <button
+                          type="button"
+                          className={secondaryButton}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            onClose();
+                            onAskCoachToAdapt(displayIntervention.coachPrompt, exercise.exerciseId);
+                          }}
+                        >
+                          <span>{displayIntervention.ctaLabel}</span>
+                        </button>
+                      )
+                    }
+                  />
                 </section>
               )}
 
               {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
-              {/* Today: only from a workout card. The card's own two-line briefing, then today's four figures (weight,
-                  reps in the tank, rest, tempo), then why the weight and the warm-up in plain sentences. */}
-              {fromWorkout && detail.todayFigures.length > 0 && (
+              {/* Today: only from a workout card. The sets and reps head it; weight, reps in the tank and rest are
+                  figures to read mid-set; then one sentence with the tempo and why the weight. The estimated max's
+                  trend is History's job, so it isn't repeated here. */}
+              {fromWorkout && detail.todayPlan && (
                 <section aria-label="Today" className="wk-raised flex flex-col gap-4">
-                  <span className="wk-label">Today</span>
-                  {resolvedInsight?.summary && <CoachSummaryText text={resolvedInsight.summary} splitBy="lines" />}
-                  {/* The four numbers to lift by, two to a row, in the same figure style as the History chart. */}
-                  <div className="flex flex-col gap-4">
-                    {[detail.todayFigures.slice(0, 2), detail.todayFigures.slice(2, 4)]
-                      .filter((row) => row.length > 0)
-                      .map((row) => (
-                        <StatRow key={row[0].label} flush stats={row} />
-                      ))}
+                  <div className="flex flex-col gap-1">
+                    <span className="wk-label">Today</span>
+                    <h3 className="wk-title">{detail.todayPlan.title}</h3>
                   </div>
-                  {[prescription?.reason, detail.readinessNote,
+                  {detail.todayPlan.figures.length > 0 && <StatRow flush sentenceLabels stats={detail.todayPlan.figures} />}
+                  {[
+                    [detail.todayPlan.tempo && `${detail.todayPlan.tempo}.`, prescription?.reason || resolvedInsight?.lines?.[1]]
+                      .filter(Boolean)
+                      .join(' '),
+                    detail.readinessNote,
                     detail.intensityProtocol ? `${detail.intensityProtocol.name}: ${detail.intensityProtocol.instruction}` : '',
                     detail.warmupSteps.length > 0
                       ? `Warm up with ${detail.warmupSteps.map((st) => `${units.format(st.targetWeightKg)} × ${st.reps}`).join(', ')}.`
@@ -526,47 +463,34 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </p>
               ) : (
                 <div className="flex flex-col">
+                  {/* Each session is the Session row, its sets the Set row (ObjectRow.tsx): the same rows
+                      the saved-workout sheet shows. */}
                   {detail.loggedSessions.slice(0, 8).map((entry) => (
                     <section
                       key={entry.workoutId}
                       aria-label={`${formatWorkoutDate(entry.date)} session`}
-                      className="border-t py-4 flex flex-col gap-2"
+                      className="border-t pb-2"
                       style={{ borderColor: 'var(--color-border-subtle)' }}
                     >
-                      <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="wk-subhead">{formatWorkoutDate(entry.date)}</h3>
-                        {entry.bestE1rmKg > 0 && (
-                          <span className="wk-caption tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-                            {isTimed
-                              ? `${Math.round(entry.bestE1rmKg)}s top`
-                              : `${units.formatPrecise(entry.bestE1rmKg)} estimated max`}
-                          </span>
-                        )}
-                      </div>
-                      {/* One row per set, in the same columns as the workout logger: set, load × reps, reps in the tank. */}
-                      <ol className="flex flex-col">
+                      <ObjectRowList>
+                        <SessionRow
+                          date={entry.date}
+                          workoutName={entry.workoutName}
+                          e1rmKg={isTimed ? undefined : entry.bestE1rmKg}
+                        />
                         {entry.sets.map((st, idx) => (
-                          <li
+                          <LoggedSetRow
                             key={idx}
-                            className="grid items-baseline gap-3 py-1 tabular-nums"
-                            style={{ gridTemplateColumns: '24px minmax(0, 1fr) auto' }}
-                          >
-                            <span className="wk-caption" style={{ color: 'var(--color-text-muted)' }}>
-                              {idx + 1}
-                            </span>
-                            <span className="wk-body" style={{ color: 'var(--color-text-primary)', maxWidth: 'none' }}>
-                              {setLoad(st)}
-                            </span>
-                            <span
-                              className="wk-caption text-right"
-                              style={{ color: 'var(--color-text-muted)' }}
-                              title={st.rir !== undefined ? `${st.rir} reps in the tank` : undefined}
-                            >
-                              {st.rir !== undefined ? `@${st.rir}R` : ''}
-                            </span>
-                          </li>
+                            number={idx + 1}
+                            weightKg={st.weightKg}
+                            reps={st.reps}
+                            rir={st.rir}
+                            durationSeconds={st.durationSeconds}
+                            repsLeft={st.perSide ? st.repsLeft : undefined}
+                            repsRight={st.perSide ? st.repsRight : undefined}
+                          />
                         ))}
-                      </ol>
+                      </ObjectRowList>
                       {entry.athleteNote && (
                         <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
                           &ldquo;{entry.athleteNote}&rdquo;

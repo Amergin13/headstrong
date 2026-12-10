@@ -3,6 +3,9 @@ import { Check, ChevronRight } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { useUnits } from '../../utils/unitsContext';
+import { formatWorkoutDate } from '../../utils/date';
+import { repsInTankLabel } from '../../engine/contentStrategy';
+import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 
 /**
  * One row per object (ds-object-rows). Every object in OBJECT_MODEL draws its rows from the same
@@ -53,8 +56,12 @@ const StatusMark: React.FC<{ status: RowStatus }> = ({ status }) =>
     <span className="wk-row-current">{status.label}</span>
   );
 
-export const RowFigureText: React.FC<{ figure: RowFigure; muted?: boolean }> = ({ figure, muted }) => (
-  <span className="wk-number shrink-0 whitespace-nowrap" style={muted ? { color: 'var(--color-text-muted)' } : undefined}>
+/** The row's figure: 20px for an object's own number; 16px under a nested row, so a set never outranks its exercise. */
+export const RowFigureText: React.FC<{ figure: RowFigure; muted?: boolean; nested?: boolean }> = ({ figure, muted, nested }) => (
+  <span
+    className={`${nested ? 'wk-body tabular-nums' : 'wk-number'} shrink-0 whitespace-nowrap`}
+    style={{ color: muted ? 'var(--color-text-muted)' : 'var(--color-text-primary)', maxWidth: 'none' }}
+  >
     {figure.value}
     {figure.unit && <span className="wk-caption ml-1">{figure.unit}</span>}
     {figure.tail}
@@ -81,12 +88,12 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
           </span>
         )}
       </span>
-      {figure && <RowFigureText figure={figure} muted={figureMuted} />}
+      {figure && <RowFigureText figure={figure} muted={figureMuted} nested={nested} />}
       {onOpen && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
     </>
   );
   return (
-    <li className={raised ? 'is-raised' : undefined}>
+    <li className={[raised && 'is-raised', nested && 'is-nested'].filter(Boolean).join(' ') || undefined}>
       {onOpen ? (
         <button
           type="button"
@@ -180,3 +187,69 @@ export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, day, detai
     ariaLabel={ariaLabel}
   />
 );
+
+export interface LoggedSetRowProps {
+  /** 1-based position in its exercise. */
+  number: number;
+  /** Per dumbbell for paired dumbbells, as logged. */
+  weightKg: number;
+  reps: number;
+  rir?: number;
+  durationSeconds?: number;
+  /** Single-side work logged per side. */
+  repsLeft?: number;
+  repsRight?: number;
+}
+
+
+/** The Set row: "Set 2" · [reps in the tank] → load × reps. Nested under its exercise; it never opens. */
+export const LoggedSetRow: React.FC<LoggedSetRowProps> = ({ number, weightKg, reps, rir, durationSeconds, repsLeft, repsRight }) => {
+  const units = useUnits();
+  const timed = Boolean(durationSeconds && durationSeconds > 0);
+  const perSide = repsLeft !== undefined && repsRight !== undefined;
+  const count = timed ? `${durationSeconds}s` : perSide ? `${repsLeft}/${repsRight}` : `${reps}`;
+  const figure: RowFigure =
+    weightKg > 0
+      ? { value: units.format(weightKg, false), unit: units.unit, tail: ` × ${count}` }
+      : timed
+        ? { value: `${durationSeconds}`, unit: 's hold' }
+        : perSide
+          ? { value: count, unit: 'reps' }
+          : { value: `${reps}`, unit: reps === 1 ? 'rep' : 'reps' };
+  return (
+    <ObjectRow
+      nested
+      title={`Set ${number}`}
+      meta={[perSide ? 'Left / right' : undefined, rir !== undefined ? repsInTankLabel(rir) : undefined]}
+      figure={figure}
+    />
+  );
+};
+
+export interface SessionRowProps {
+  /** YYYY-MM-DD, written "Thu, Dec 10". */
+  date: string;
+  workoutName?: string;
+  /** The exercise's best estimated max that day, when the list is about one exercise. */
+  e1rmKg?: number;
+  durationMinutes?: number;
+  onOpen?: () => void;
+}
+
+/** The Session row: a saved workout named by its date · [workout · estimated max · time]. */
+export const SessionRow: React.FC<SessionRowProps> = ({ date, workoutName, e1rmKg, durationMinutes, onOpen }) => {
+  const units = useUnits();
+  const title = formatWorkoutDate(date);
+  return (
+    <ObjectRow
+      title={title}
+      meta={[
+        workoutName ? formatSentenceCase(planWorkoutLabel(workoutName)) : undefined,
+        e1rmKg && e1rmKg > 0 ? `Estimated max ${units.formatPrecise(e1rmKg)}` : undefined,
+        durationMinutes && durationMinutes > 0 ? `${durationMinutes} min` : undefined,
+      ]}
+      onOpen={onOpen}
+      ariaLabel={onOpen ? `Open the workout on ${title}` : undefined}
+    />
+  );
+};

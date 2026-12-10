@@ -1,5 +1,5 @@
 import { COLOUR_ROLES } from '../styles/semanticTokens';
-import { ExerciseRow, ObjectRowList, WorkoutRow } from '../components/common/ObjectRow';
+import { ExerciseRow, ObjectRowList, SessionRow, LoggedSetRow, WorkoutRow } from '../components/common/ObjectRow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -1305,6 +1305,15 @@ export const DesignSystemContent: React.FC<{
                   <WorkoutRow name="Upper body B" status="done" day="Thu, Dec 10" detail="Barbell bench press + 4 more" onOpen={() => undefined} />
                   <WorkoutRow name="Lower body B" status="next" detail="Barbell back squat + 3 more" onOpen={() => undefined} />
                   <WorkoutRow name="Full body" status="upcoming" detail="Deadlift + 4 more" />
+                </ObjectRowList>
+              </div>
+              <div className="wk-card min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>
+                <div className="wk-label">Session and set</div>
+                <ObjectRowList>
+                  <SessionRow date="2026-12-10" workoutName="Upper body B" e1rmKg={91} />
+                  <LoggedSetRow number={1} weightKg={70} reps={8} rir={2} />
+                  <LoggedSetRow number={2} weightKg={70} reps={7} rir={0} />
+                  <LoggedSetRow number={3} weightKg={0} reps={0} durationSeconds={45} />
                 </ObjectRowList>
               </div>
             </div>

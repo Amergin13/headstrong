@@ -28,13 +28,6 @@ import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 
-/** "2nd" for the second time through the plan, so the caption says what happened, not an internal run number. */
-function ordinalTime(n: number): string {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
-  return `${n}${suffix}`;
-}
-
 function describeProgramOverride(
   ov: NonNullable<UserProfile['programOverrides']>[number],
   exerciseNameById: Map<string, string>
@@ -142,7 +135,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     () => buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts),
     [workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts]
   );
-  const TOTAL = trainingPlan.templates.length;
   const [viewing, setViewing] = useState<PlanWorkoutOverview | null>(null);
   const [inspectedExerciseId, setInspectedExerciseId] = useState<string | null>(null);
   const inspectedExercise = useMemo(() => {
@@ -275,12 +267,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     <>
       <PageTopGradient markerRef={progressRef} fallbackRef={progressRef} deps={[isFirstRun]} />
       <header className="relative pt-2">
-        <p className="wk-caption">
-          {plan.completedCount} of {TOTAL} workouts done
-          {isFirstRun ? '' : ` · ${ordinalTime(plan.cycleNumber)} time through`}
-        </p>
-        <div className="flex items-center justify-between gap-3 mt-1">
-          {/* Program layer: the plan the page is about; the caption says how far through it you are. */}
+        <div className="flex items-center justify-between gap-3">
+          {/* Program layer: the plan the page is about. Page titles carry no eyebrow. */}
           <h1 className="wk-page-title">{formatSentenceCase(trainingPlan.name)}</h1>
           {headerAction}
         </div>

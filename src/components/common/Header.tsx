@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatSentenceCase } from '../../utils/typography';
 import { Check, ChevronRight, Flame, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { UserProfile, ReadinessState } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
@@ -273,6 +274,79 @@ export const InterventionActionBar: React.FC<InterventionActionBarProps> = ({
       >
         {dismissLabel}
       </button>
+    </div>
+  );
+};
+
+/** A coach suggestion's words, from its intervention: the change is the title (one proposed change, said as it
+ * happens), else the suggestion's own title with every change listed under it. */
+export const suggestionChange = (item: {
+  title: string;
+  proposedChanges: { humanSummary: string }[];
+}): { change: string; moreChanges: string[] } =>
+  item.proposedChanges.length === 1
+    ? { change: item.proposedChanges[0].humanSummary, moreChanges: [] }
+    : { change: formatSentenceCase(item.title), moreChanges: item.proposedChanges.map((c) => c.humanSummary) };
+
+export interface SuggestionProps {
+  /** What changes, in plain words: "Romanian deadlift moves to the start of the workout". */
+  change: string;
+  /** Where it comes from and what it touches, joined with " · ": "Balance · Changes 3 workouts". */
+  meta?: (string | undefined | null | false)[];
+  /** One sentence of why. Leave it out where the card around it has already given the finding. */
+  why?: string;
+  /** Further changes when there is more than one. */
+  moreChanges?: string[];
+  applied: boolean;
+  onAccept?: () => void;
+  onDismiss?: () => void;
+  disabled?: boolean;
+  /** Instead of Accept / Dismiss: one button that hands the change to the coach. */
+  secondaryAction?: React.ReactNode;
+}
+
+/** The Suggestion: one archetype for every coach suggestion (Program, Balance, exercise details). The change is the
+ * title, then where it comes from and what it touches, one sentence of why, and the shared Accept / Dismiss bar.
+ * No pills, sparkles, quote bars or nested boxes (ds-suggestion). */
+export const Suggestion: React.FC<SuggestionProps> = ({
+  change,
+  meta,
+  why,
+  moreChanges = [],
+  applied,
+  onAccept,
+  onDismiss,
+  disabled,
+  secondaryAction,
+}) => {
+  const metaText = (meta ?? []).filter((m): m is string => typeof m === 'string' && m.trim().length > 0).join(' · ');
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
+          {change}
+        </h3>
+        {metaText && <p className="wk-caption">{metaText}</p>}
+      </div>
+      {why && (
+        <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+          {why}
+        </p>
+      )}
+      {moreChanges.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {moreChanges.map((c) => (
+            <li key={c} className="wk-body max-w-prose" style={{ color: 'var(--color-text-primary)' }}>
+              {c}
+            </li>
+          ))}
+        </ul>
+      )}
+      {onAccept && onDismiss ? (
+        <InterventionActionBar applied={applied} onAccept={onAccept} onDismiss={onDismiss} disabled={disabled} />
+      ) : (
+        secondaryAction
+      )}
     </div>
   );
 };

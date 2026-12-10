@@ -958,6 +958,10 @@ export function formatRestActionLabel(restSeconds: number): string {
 /**
  * Graceful Empty & Fallback State for when an athlete logs an exercise for the first time (n < 2 sessions).
  */
+/** Reps in reserve in plain words: "2 reps in the tank", "Nothing in the tank"; never "RIR" or "@2R". */
+export const repsInTankLabel = (rir: number): string =>
+  rir <= 0 ? 'Nothing in the tank' : `${rir} ${rir === 1 ? 'rep' : 'reps'} in the tank`;
+
 export function buildGracefulBaselineBrief(targetRir = 2): [string, string] {
   const line1 = CONTENT_SCHEMA_DICTIONARY.emptyStateBaseline.line1;
   const line2 =

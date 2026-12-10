@@ -72,7 +72,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     canonicalFiles: ['src/engine/contentStrategy.ts'],
     additiveRule:
       'Take location, day-type and action labels from CONTROLLED_VOCABULARY (trainingLocationLabel, TRAINING_LOCATION_OPTIONS); never type them in a screen or prompt. Prose says the plain word in CONTROLLED_VOCABULARY.plainTerms ("estimated max", "reps in the tank", "low recovery", "muscle growth"); readiness states reach prose only through recoveryLevelLabel, and the model prompt gets the same words from plainLanguagePromptRule. runReadAloudQaGate rejects the jargon and the vague words in CONTROLLED_VOCABULARY.vagueTerms (state words such as hold and land, next run, roadmap; vagueTermIn), so model text that uses them falls back.',
-    ownedSymbols: ['CONTROLLED_VOCABULARY', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn', 'vagueTermIn'],
+    ownedSymbols: ['CONTROLLED_VOCABULARY', 'repsInTankLabel', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn', 'vagueTermIn'],
     forbiddenPatterns: ["'Bodyweight / No equipment'"],
   },
   {
@@ -331,12 +331,21 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   },
   {
     id: 'canon-object-rows',
-    domain: 'One Row per Object (Exercise, Workout; then Session, Set, Muscle, Phase, Body part)',
+    domain: 'One Row per Object (Exercise, Workout, Session, Set; then Muscle, Phase, Body part)',
     kind: 'ui_surface',
     canonicalFiles: ['src/components/common/ObjectRow.tsx'],
     additiveRule:
       'Draw every list row of an OBJECT_MODEL object with ObjectRow or its object wrapper (ExerciseRow, WorkoutRow): name, one metadata line in the object\'s fixed order joined with " · ", one figure on the right, a chevron when it opens. Statuses: done tick, the one filled pill for the current one, upcoming as its date. Spec: ds-object-rows.',
-    ownedSymbols: ['ObjectRow', 'ObjectRowList', 'ExerciseRow', 'WorkoutRow', 'joinMeta', 'useSetFigure'],
+    ownedSymbols: ['ObjectRow', 'ObjectRowList', 'ExerciseRow', 'WorkoutRow', 'SessionRow', 'LoggedSetRow', 'joinMeta', 'useSetFigure'],
+  },
+  {
+    id: 'canon-suggestion',
+    domain: 'Coach Suggestion Archetype (Program, Balance, exercise details)',
+    kind: 'ui_surface',
+    canonicalFiles: ['src/components/common/Header.tsx'],
+    additiveRule:
+      'Show every coach suggestion with Suggestion: the change is the title (suggestionChange), then where it comes from and what it touches joined with " · ", one sentence of why (left out where the card has already given the finding), then InterventionActionBar. No pills, sparkles, quote bars or nested boxes. Spec: ds-suggestion.',
+    ownedSymbols: ['Suggestion', 'suggestionChange'],
   },
   {
     id: 'canon-product-telemetry',

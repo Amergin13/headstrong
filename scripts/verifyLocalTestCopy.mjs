@@ -82,9 +82,9 @@ function verifyAllScenariosInChrome() {
 
   const expectations = [
     ['fresh-onboarding', ['Know exactly what to lift today', 'role="dialog"', 'Local Test Lab']],
-    ['starter-day1-calibrated', ['6-week starter plan', 'Barbell Back Squat', 'Open Local Test Lab']],
+    ['starter-day1-calibrated', ['Week 1: Calibration', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
-    ['returning-cycle-2', ['Cycle 2', '6-Week Starter Plan', 'Open Local Test Lab']],
+    ['returning-cycle-2', ['Cycle 2', '6-week starter plan', 'Open Local Test Lab']],
     // A calibration week leads the briefing, so the recovery card still shows (workoutBriefing.ts).
     ['recovery-gate-blocked', ['Muscles still recovering', 'Lighter weight today']],
     ['amber-shield', ['recovery score', 'Lighter weight today', 'Open Local Test Lab']],
