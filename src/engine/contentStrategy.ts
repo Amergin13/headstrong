@@ -607,7 +607,7 @@ export const PRAGMATIC_VISIBILITY_MATRIX: PragmaticContextSpec[] = [
   {
     mode: 'active_workout',
     label: 'Active Set Logging (Today)',
-    shownSurfaces: ['Workout header card', 'Exercise cards (2-line brief, live chart, Set matrix, Exercise notes)', 'Finish workout CTA'],
+    shownSurfaces: ['Workout header card', 'Exercise cards (2-line brief, live chart, Set matrix, Exercise notes)', 'Finish workout CTA (from the first logged set)'],
     suppressedSurfaces: ['Today step count card', 'ActiveDay cardio prompt', 'Example fake chart data'],
     semioticNote: 'Pure bodyweight / timed zero-added-load sets display BW; completed blocks animate Starting point immediately.',
   },
