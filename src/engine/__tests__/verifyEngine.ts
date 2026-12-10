@@ -11804,7 +11804,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const exCardSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseCard.tsx'), 'utf8');
     const detailModalSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     const trainTabSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/TrainTab.tsx'), 'utf8');
-    const { buildExerciseDetailModel, buildExerciseTrendSpec, tempoFigure } = await import('../../services/exerciseDetails');
+    const { buildExerciseDetailModel, buildExerciseTrendSpec, tempoInWords } = await import('../../services/exerciseDetails');
     const { buildExerciseInsight } = await import('../../services/exerciseInsight');
     const storage58 = await import('../../services/storage');
 
@@ -11848,7 +11848,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !detailModalSrc58.includes('TempoPacer') &&
         detailModalSrc58.includes('<ProgressChartCard embedded') &&
         detailModalSrc58.includes('fromWorkout &&') &&
-        detailModalSrc58.includes('<StatRow') &&
+        detailModalSrc58.includes('{detail.todayPlan.title}') &&
+        detailModalSrc58.includes('<StatRow flush sentenceLabels stats={detail.todayPlan.figures}') &&
         !detailModalSrc58.includes('wk-pill tabular-nums') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
         pastWorkoutSrc58.includes('onSelectExercise'),
@@ -11917,15 +11918,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       formatWeight: (kg) => `${Math.round(kg)} kg`,
       formatPreciseWeight: (kg) => `${Math.round(kg * 10) / 10} kg`,
     });
-    const figure58 = (label: string) => todayModel58.todayFigures.find((f) => f.label === label);
+    const plan58 = todayModel58.todayPlan;
     assert(
-      figure58('Weight')?.value === '26' &&
-        figure58('In the tank')?.value === '2' &&
-        figure58('Rest')?.value === '2' &&
-        figure58('Lower · pause · lift')?.value === '3 · 1 · 1' &&
-        JSON.stringify(tempoFigure('31X0')) === JSON.stringify({ label: 'Lower · pause · lift', value: '3 · 1 · fast' }) &&
+      plan58?.title === '3 sets of 8–12 reps' &&
+        JSON.stringify(plan58.figures.map((f) => [f.label, f.value, f.unit])) ===
+          JSON.stringify([['Weight', '26', 'kg'], ['In the tank', '2', 'reps'], ['Rest', '2', 'min']]) &&
+        plan58.tempo === 'Lower for 3 s, pause 1 s' &&
+        tempoInWords('31X0') === 'Lower for 3 s, pause 1 s, lift fast' &&
+        tempoInWords('2010') === 'Lower for 2 s' &&
         todayModel58.formMistakes.length >= 2,
-      'Exercise details: Today shows the session\'s weight, reps in the tank, rest and tempo as figures, and lists common mistakes'
+      'Exercise details: Today heads with "3 sets of 8–12 reps", shows weight, reps in the tank and rest as figures and the tempo in words, and lists common mistakes'
     );
 
     // Last is the latest session's best set; Best set is the heaviest ever (the least help on an
@@ -16972,7 +16974,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         carouselSrc73.includes('snap-x snap-mandatory') &&
         carouselSrc73.includes('Accept') &&
         carouselSrc73.includes('Dismiss') &&
-        carouselSrc73.includes('Applied to your plan') &&
+        carouselSrc73.includes('<Suggestion') &&
+        fs73.readFileSync(path73.join(process.cwd(), 'src/components/common/Header.tsx'), 'utf8').includes("appliedLabel = 'Applied to your plan'") &&
         !carouselSrc73.includes('Undo') &&
         !carouselSrc73.includes('RotateCcw') &&
         !carouselSrc73.includes('Close confirmation') &&
@@ -16983,10 +16986,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         progTabSrc73.includes('<ProgramPlanView') &&
         detailSrc73.includes('onAcceptIntervention') &&
         detailSrc73.includes('onDismissIntervention') &&
-        detailSrc73.includes('Applied to your plan') &&
+        detailSrc73.includes('<Suggestion') &&
         balanceSrc73.includes('onAcceptIntervention') &&
         balanceSrc73.includes('onDismissIntervention') &&
-        balanceSrc73.includes('Applied to your plan') &&
+        balanceSrc73.includes('<Suggestion') &&
         appSrc73.includes('handleAcceptIntervention') &&
         appSrc73.includes('handleDismissIntervention') &&
         TREISE_DESIGN_SYSTEM.some((c) => c.id === 'ds-program-adaptation-carousel'),

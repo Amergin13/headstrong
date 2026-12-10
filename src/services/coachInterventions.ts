@@ -361,7 +361,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseId: pullPriorityTarget.exerciseId,
         targetExerciseName: pullPriorityTarget.name,
         reason: 'Poliquin pulling balance',
-        humanSummary: `${Lift(pullPriorityTarget.name)} first in the workout, while you're fresh`,
+        humanSummary: `${Lift(pullPriorityTarget.name)} moves to the start of the workout`,
       });
       changes.push({
         kind: 'adjust_sets',
@@ -504,7 +504,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         targetExerciseId: laterInWorkout.exerciseId,
         targetExerciseName: laterInWorkout.name,
         reason: `${MOVEMENT_NAME[gap.weaker]} behind ${MOVEMENT_NAME[gap.stronger].toLowerCase()}`,
-        humanSummary: `${Lift(laterInWorkout.name)} moves to the start of the workout, while you're fresh`,
+        humanSummary: `${Lift(laterInWorkout.name)} moves to the start of the workout`,
       });
     } else {
       changes.push({

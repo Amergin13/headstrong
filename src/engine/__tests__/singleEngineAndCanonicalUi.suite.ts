@@ -239,10 +239,11 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
       read('src/components/analytics/ProgressOverviewCards.tsx').includes('<CardDrillInButton') &&
       read('src/components/analytics/StrengthLevelsCard.tsx').includes('<StandardsRadar') &&
       !strengthLevelsSrc.includes('RadarChart') &&
-      read('src/components/program/ProgramAdaptationCarousel.tsx').includes('<InterventionActionBar') &&
-      balanceCardSrc.includes('<InterventionActionBar') &&
-      read('src/components/train/ExerciseDetailModal.tsx').includes('<InterventionActionBar'),
-    'All drill-in cards share explicit 44px CardDrillInButton, gauges/radars consolidate to CircularRing + StandardsRadar, and interventions share 48px InterventionActionBar'
+      read('src/components/program/ProgramAdaptationCarousel.tsx').includes('<Suggestion') &&
+      balanceCardSrc.includes('<Suggestion') &&
+      read('src/components/train/ExerciseDetailModal.tsx').includes('<Suggestion') &&
+      /export const Suggestion[\s\S]*?<InterventionActionBar/.test(read('src/components/common/Header.tsx')),
+    'All drill-in cards share explicit 44px CardDrillInButton, gauges/radars consolidate to CircularRing + StandardsRadar, and interventions share the Suggestion archetype with its 48px InterventionActionBar'
   );
 
   assert(

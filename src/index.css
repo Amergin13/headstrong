@@ -338,6 +338,14 @@ a:focus-visible {
   padding: var(--space-3) 0;
   text-align: left;
 }
+/* Nested rows (a set under its exercise or session) sit tighter, with no hairline above them: the group reads as one. */
+.wk-object-rows > li.is-nested > .wk-object-row {
+  min-height: 44px;
+  padding: var(--space-1) 0;
+}
+.wk-object-rows > li + li.is-nested {
+  border-top-color: transparent;
+}
 .wk-object-rows > li.is-raised > .wk-object-row {
   background: var(--wk-raised);
   border-radius: var(--radius-control);

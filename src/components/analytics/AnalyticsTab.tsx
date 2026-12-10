@@ -486,8 +486,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   }, [detail]);
   const catalogById = useMemo(() => new Map(exerciseCatalog.map((d) => [d.id, d])), [exerciseCatalog]);
 
-  /** One personal best as the Exercise row: when · estimated max · best 1RM → heaviest set. Opens the lift. */
-  const renderBestRow = (b: (typeof personalBests)[number]) => {
+  /** One personal best as the Exercise row: when · estimated max · best 1RM, then the heaviest set as the figure.
+   * Under a strength standard there is no figure: the level bar gives the verdict and the estimated max that sets it
+   * is already in the metadata, so the row's job is only to open the lift. */
+  const renderBestRow = (b: (typeof personalBests)[number], withSet = true) => {
     const hasTested1Rm = b.bestOneRepMaxKg !== undefined && b.bestOneRepMaxKg > 0;
     const showSeparateEst = b.e1rmKg > 0 && (!hasTested1Rm || b.e1rmKg > (b.bestOneRepMaxKg ?? 0) + 0.2);
     return (
@@ -498,7 +500,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         e1rmKg={showSeparateEst ? b.e1rmKg : undefined}
         e1rmWithBodyweight={b.includesBodyweight}
         extra={hasTested1Rm ? `Best 1-rep max ${units.formatPrecise(b.bestOneRepMaxKg!)}` : undefined}
-        figure={setFigure(b.weightKg, b.reps, b.isBodyweight)}
+        figure={withSet ? setFigure(b.weightKg, b.reps, b.isBodyweight) : undefined}
         onOpen={() => setInspectedExerciseId(b.exerciseId)}
       />
     );
@@ -734,7 +736,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                           return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
                         })
                         .sort((a, b) => b.e1rmKg - a.e1rmKg);
-                      return lifts.length > 0 ? lifts.map(renderBestRow) : null;
+                      return lifts.length > 0 ? lifts.map((b) => renderBestRow(b, false)) : null;
                     }}
                     insight={calibrating ? undefined : strengthInsight}
                   />
@@ -787,7 +789,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                         return !q || b.exerciseName.toLowerCase().includes(q);
                       })
                       .sort((a, b) => a.exerciseName.localeCompare(b.exerciseName, undefined, { sensitivity: 'base' }))
-                      .map(renderBestRow)}
+                      .map((b) => renderBestRow(b))}
                   </ul>
                 </section>
               ) : (
@@ -1069,8 +1071,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   const overview = (
     <>
       <header className="relative pt-2">
-        <p className="wk-caption">Your progress</p>
-        <div className="flex items-center justify-between gap-3 mt-1">
+        <div className="flex items-center justify-between gap-3">
           {/* The goal the progress is toward. */}
           <h1 className="wk-page-title">{GOAL_DISPLAY_NAME[profile.goalPhase || 'Lean Bulk']}</h1>
           <OverflowMenu

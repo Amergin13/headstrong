@@ -4,7 +4,7 @@ import type { CoachIntervention } from '../../services/coachInterventions';
 import { MovementStandardsReport, SYMMETRY_FLAG_PCT } from '../../services/movementStandards';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
-import { InterventionActionBar } from '../common/Header';
+import { Suggestion, suggestionChange } from '../common/Header';
 
 export interface BalanceCardProps {
   report: MovementStandardsReport;
@@ -84,18 +84,6 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
         <h2 id="balance-title" className="wk-h1">
           Balance
         </h2>
-        {loggedCount >= 2 && (
-          <span
-            className="wk-pill shrink-0"
-            style={
-              findings === 0
-                ? { background: 'var(--color-status-positive-soft)', color: 'var(--wk-accent)' }
-                : { background: 'var(--color-status-warning-soft)', color: 'var(--color-status-warning)' }
-            }
-          >
-            {findings === 0 ? 'Balanced' : `${findings} to work on`}
-          </span>
-        )}
       </div>
 
       {loggedCount < 2 && sideDifferences.length === 0 ? (
@@ -179,41 +167,21 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
 
       {findings > 0 && displayIntervention && onAcceptIntervention && onDismissIntervention && (
         <div
-          className={`wk-raised mt-3 flex flex-col gap-3 border transition-all duration-200 ${
-            isFadingOut ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'
-          }`}
-          style={{
-            borderColor: isAccepted
-              ? 'rgb(var(--color-accent-primary-rgb) / 0.5)'
-              : 'var(--color-border-strong)',
-          }}
+          className={`mt-4 pt-4 border-t transition-all duration-200 ${isFadingOut ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
+          style={{ borderColor: 'var(--color-border-subtle)' }}
         >
-          <div className="flex items-start gap-2">
-            <Sparkles
-              className="w-4 h-4 shrink-0 mt-1"
-              style={{ color: isAccepted ? 'var(--wk-accent)' : 'var(--color-coach-accent)' }}
-              strokeWidth={2.2}
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <div className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
-                {formatSentenceCase(displayIntervention.title)}
-              </div>
-              {displayIntervention.proposedChanges.length > 0 && (
-                <p className="wk-caption mt-1 max-w-prose">
-                  {displayIntervention.proposedChanges.map((c) => c.humanSummary).join(' · ')}
-                </p>
-              )}
-            </div>
-          </div>
-          <InterventionActionBar
+          {/* The finding is said above; the Suggestion here says only the change and what it touches. */}
+          <Suggestion
+            {...suggestionChange(displayIntervention)}
+            meta={[
+              `Changes ${displayIntervention.remainingAffectedCount || displayIntervention.totalAffectedCount} ${
+                (displayIntervention.remainingAffectedCount || displayIntervention.totalAffectedCount) === 1 ? 'workout' : 'workouts'
+              }`,
+            ]}
             applied={isAccepted}
             onAccept={() => handleAccept(displayIntervention)}
             onDismiss={() => handleDismiss(displayIntervention)}
             disabled={Boolean(resolving)}
-            acceptLabel="Accept"
-            dismissLabel="Dismiss"
-            appliedLabel="Applied to your plan"
           />
         </div>
       )}
@@ -251,10 +219,6 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           );
         })()}
 
-      <p className="wk-caption mt-4 max-w-prose">
-        Pulling is compared with pressing using Charles Poliquin&apos;s strength ratios. Sides are flagged under {SYMMETRY_FLAG_PCT}%, the
-        symmetry line used in sports medicine.
-      </p>
     </section>
   );
 };

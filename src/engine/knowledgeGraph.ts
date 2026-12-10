@@ -861,6 +861,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Maximum 4 distinct font sizes allowed across the entire application: text-xs (12px), text-base (16px), text-xl (20px), and text-3xl (32px) — spanning 2.67x on the 4px grid.',
         'Strict 12px (text-xs) minimum floor across all metadata/caption surfaces; interactive buttons (.wk-button, .wk-btn-secondary), body prose (.wk-body with 65ch measure cap), nested row titles (.wk-subhead), and form inputs enforce >= 16px.',
         'Apple HIG 4-weight polarity: 700 is reserved exclusively for Tier 4 32px Display hero numerals (.wk-display) and top-level Large Titles (.wk-page-title); 600 anchors Tier 3 20px card headers (.wk-h1/.wk-title), centered drill-in .wk-nav-title, KPI .wk-number/.wk-input, and primary .wk-button CTAs; 500 carries Tier 2 16px .wk-subhead rows, .wk-btn-secondary, .wk-field, and Tier 1 .wk-label/.wk-meta-title/.wk-pill/active .wk-segment; 400 carries .wk-body prose, .wk-caption footnotes/units/dates, chart intermediate ticks, and inactive controls.',
+        'A page title stands alone: no eyebrow or caption above it (the plan, week and progress live in the cards below).',
         'Top-level tabs use left-aligned 32px/700 .wk-page-title Large Titles; drill-in screens with back navigation center at 20px/600 .wk-nav-title; nested row/subsection headings inside cards use .wk-subhead (16px/500 --color-text-primary).',
         '3 measured ink tiers keep contrast clear without flattening: --color-text-primary (1.00), --color-text-secondary (0.78 for sentence-case meta titles, pills, date ranges, .wk-body), and --color-text-muted (0.60 for eyebrows, units, footnotes, inactive tabs — all >= 4.5:1 AA on Slate raised surfaces). Semantic accents stay rationed to trend lines, delta pills, and completion checks.',
         'Strict Case Discipline: Sentence case is the default across titles, cards, goals, Trophy case lift names, .wk-pill tags, form field labels (.wk-meta-title), weekdays (Sun..Sat), and date steppers (Oct 17 – Nov 15, 2026); uppercase (.wk-label, 500 +0.06em) is quarantined strictly to 1–3 word eyebrows and column headers.',
@@ -1091,6 +1092,40 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     rationale: 'Every surface is either a single-signal component or one of three card archetypes, each with a fixed slot order, built only from existing tokens and text styles, so any screen reads the same way: what it is, the answer, the evidence.',
   },
   {
+    id: 'ds-suggestion',
+    name: 'Suggestion',
+    category: 'card',
+    anatomy: {
+      container: 'Sits in the card it belongs to: its own wk-card on Program, below a hairline in the Balance card, in the exercise sheet\'s raised section. Never a box inside a box.',
+      typography:
+        'Change: wk-subhead in primary ink. Metadata: wk-caption, parts joined with " · ". Why: wk-body in secondary ink, one sentence. Actions: InterventionActionBar (48px Accept, Dismiss).',
+      colors:
+        'Change --color-text-primary; metadata --color-text-muted; why --color-text-secondary; Accept --color-action-primary-bg; once applied, the bar becomes the positive "Applied to your plan" strip.',
+      states: {
+        open: 'Open: the change, its reach and Accept / Dismiss.',
+        applied: 'Applied: "Applied to your plan" replaces the buttons, then the suggestion leaves.',
+        dismissed: 'Dismissed: the suggestion fades out.',
+      },
+      touchTarget: 'Accept and Dismiss are 48px tall.',
+    },
+    logic: {
+      rules: [
+        'The title is the change itself ("Romanian deadlift moves to the start of the workout"), not the goal behind it.',
+        'Metadata says where it comes from and what it touches: "Balance · Changes 3 workouts".',
+        'The why is one sentence, and is left out when the card around it has already stated the finding.',
+        'No pills, sparkle icons, quote bars or nested boxes; the method behind a finding lives in the science library.',
+      ],
+      variants: {
+        program: 'Program · Suggested changes: own card, with why',
+        balance: 'Progress · Balance: below the finding, without why',
+        exercise: 'Exercise details: raised section, with why',
+      },
+      accessibility: 'The change is a heading (h3); Accept and Dismiss are buttons with visible labels; the applied strip is role="status".',
+    },
+    tailwindTokens: 'wk-subhead wk-caption wk-body wk-card wk-raised --color-border-subtle',
+    rationale: 'A suggestion reads the same wherever it appears, so the athlete learns once where the change, its reach and the reason are.',
+  },
+  {
     id: 'ds-object-rows',
     name: 'One row per object',
     category: 'card',
@@ -1113,12 +1148,16 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Every object shown in a list draws its row from ObjectRow, so the same object looks the same on every screen. Slots, in order: name, one metadata line, one figure, chevron.',
         'Exercise (ExerciseRow): metadata is the context first (the day last done, "Dec 10", or the plan\'s "3 sets of 8–12 reps"), then "Estimated max 112 kg"; the figure is what the card measures (heaviest set, today\'s target, level). It opens the exercise details.',
         'Workout (WorkoutRow): metadata is status, day ("Thu, Dec 10"), then what it holds; chevron when it opens. Raised only when it is up next.',
+        'Session (SessionRow): a saved workout named by its date ("Thu, Dec 10"); metadata is the workout, the estimated max when the list is about one exercise, then the time.',
+        'Set (LoggedSetRow): nested under its exercise or session, "Set 2" in body ink; metadata is the reps in the tank in words ("2 reps in the tank", "Nothing in the tank"), never RIR or "@2R"; the figure is load × reps ("70 kg × 8", "45 s hold"). It never opens. The saved-workout sheet and the exercise history show the same Set row.',
         'A row drops any metadata its card already says (a session sheet\'s rows don\'t repeat its date).',
         'Never instructions in a row or header ("Tap one to log"), never "•" or brackets as separators, and dates only as formatShortDate ("Dec 10") or, in lists by day, formatWorkoutDate ("Thu, Dec 10").',
       ],
       variants: {
         exercise: 'Exercise row · Strength standards, Personal bests, planned workout, saved workout',
         workout: 'Workout row · Program this week and every plan week',
+        session: 'Session row · Exercise history',
+        set: 'Set row · Exercise history, saved-workout sheet',
       },
       accessibility: 'Rows that open are buttons with a spoken label ("Open details for Barbell back squat"); status is text, never colour alone.',
     },

@@ -1,4 +1,5 @@
 import { BiometricLog, Gender, StrengthPillar, StrengthTier, SubDivision, WorkoutSession } from '../engine/types';
+import { formatSentenceCase } from '../utils/typography';
 import {
   POLIQUIN_CHIN_UP_TO_BENCH,
   POLIQUIN_CHIN_UP_TO_BENCH_FEMALE,
@@ -243,10 +244,12 @@ export function buildMovementStandards(input: {
           kind: 'level-gap',
           weaker: l.pillar,
           stronger: strongest.pillar,
-          message: `${l.name} (${l.tier} ${l.subDivision}${!l.tested && l.bestFrom ? `, estimated from ${l.bestFrom}` : ''}) is a full level behind ${strongest.name.toLowerCase()} (${strongest.tier} ${strongest.subDivision}).`,
+          message: `Your ${l.name.toLowerCase()} is a full level behind your ${strongest.name.toLowerCase()}: ${l.tier} ${l.subDivision} against ${strongest.tier} ${strongest.subDivision}.`,
           advice: l.tested
             ? `Give ${l.name.toLowerCase()} your freshest sets: train it first in the workout until the gap closes.`
-            : `This is an estimate from a lighter lift. A few heavy sets of the standard lift will show where you really are; if the gap stays, train it first in the workout.`,
+            : `That's estimated from ${
+                l.bestFrom ? formatSentenceCase(l.bestFrom.replace(/\s*\([^)]*\)\s*$/, '')) : 'a lighter lift'
+              }, a lighter lift, so the real gap may be smaller. A few heavy sets of the standard lift will show where you are.`,
         });
       }
     }

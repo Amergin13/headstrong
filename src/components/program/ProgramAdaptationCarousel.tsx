@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import type { CoachIntervention } from '../../services/coachInterventions';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
-import { InterventionActionBar } from '../common/Header';
+import { Suggestion, suggestionChange } from '../common/Header';
 
 type ResolvingPhase = 'accepted' | 'exiting' | 'dismissing';
 
@@ -177,17 +176,9 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
       onKeyDown={handleKeyDown}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Sparkles
-            className="w-4 h-4 shrink-0"
-            style={{ color: 'var(--color-coach-accent)' }}
-            strokeWidth={2.2}
-            aria-hidden="true"
-          />
-          <h2 className="wk-label" style={{ color: 'var(--color-text-secondary)' }}>
-            Suggested changes
-          </h2>
-        </div>
+        <h2 className="wk-label" style={{ color: 'var(--color-text-secondary)' }}>
+          Suggested changes
+        </h2>
 
         {isMulti && (
           <span
@@ -225,59 +216,14 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
                   : 'var(--color-border-strong)',
               }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="wk-pill"
-                  style={
-                    isAccepted
-                      ? {
-                          background: 'var(--color-status-positive-soft)',
-                          color: 'var(--wk-accent)',
-                        }
-                      : undefined
-                  }
-                >
-                  {isAccepted ? 'Applied' : item.badgeLabel}
-                </span>
-                <span className="wk-caption shrink-0 tabular-nums">
-                  Changes {affectedCount} {affectedCount === 1 ? 'workout' : 'workouts'}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <h3 className="wk-h1">{formatSentenceCase(item.title)}</h3>
-                {!compact && <p className="wk-body max-w-prose">{item.rationale}</p>}
-              </div>
-
-              {item.proposedChanges.length > 0 && (
-                <ul
-                  className="flex flex-col gap-1 pl-3 border-l-2"
-                  style={{
-                    borderColor: isAccepted
-                      ? 'var(--wk-accent)'
-                      : 'var(--color-border-strong)',
-                  }}
-                >
-                  {item.proposedChanges.map((change, cIdx) => (
-                    <li
-                      key={`${item.id}-chg-${cIdx}`}
-                      className="wk-caption max-w-prose"
-                      style={{ color: 'var(--color-text-primary)' }}
-                    >
-                      {change.humanSummary}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <InterventionActionBar
+              <Suggestion
+                {...suggestionChange(item)}
+                meta={[item.badgeLabel, `Changes ${affectedCount} ${affectedCount === 1 ? 'workout' : 'workouts'}`]}
+                why={compact ? undefined : item.rationale}
                 applied={isAccepted}
                 onAccept={() => handleAccept(item, idx)}
                 onDismiss={() => handleDismiss(item, idx)}
                 disabled={Boolean(phase)}
-                acceptLabel="Accept"
-                dismissLabel="Dismiss"
-                appliedLabel="Applied to your plan"
               />
             </article>
           );

@@ -183,13 +183,6 @@ const SPLIT_TARGET_MUSCLES: Record<SplitDayType, MuscleGroup[]> = {
   Upper: ['Chest', 'Back', 'Side Delts', 'Biceps'],
 };
 
-const PROGRAM_TITLES: Record<string, string> = {
-  ppl_upper: 'Push / Pull / Legs + Upper',
-  ppl: 'Push / Pull / Legs',
-  upper_lower: 'Upper / Lower',
-  full_body: 'Full Body',
-};
-
 
 export const TrainTab: React.FC<TrainTabProps> = ({
   onFocusChange,
@@ -739,9 +732,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     usualLocation: 'gym',
   });
   // Title: the workout the page is about. Caption: where it sits in the plan.
-  const programName = planWorkoutNumber ? trainingPlan.name : PROGRAM_TITLES[profile.programType || 'starter_6wk'] || 'Your program';
   const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
-  const pageCaption = `${formatSentenceCase(programName)} · Week ${planWeek ?? mesoWeek} of ${planWorkoutNumber ? planTotalWeeks : 6}`;
 
   const stripDays = useMemo(
     () =>
@@ -1060,7 +1051,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       )}
       <WorkoutPageHeader
         title={isNonTrainingToday && !inspectedDay ? 'Rest day' : rawSessionName}
-        caption={pageCaption}
         days={inFocus ? [] : stripDays}
         selectedDate={inspectedDay?.date ?? null}
         onSelectDay={(day) => {

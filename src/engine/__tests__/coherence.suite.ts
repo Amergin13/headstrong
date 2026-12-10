@@ -898,6 +898,9 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     ['src/components/analytics/AnalyticsTab.tsx', '<ExerciseRow'],
     ['src/components/train/TrainTab.tsx', '<ExerciseRow'],
     ['src/components/program/PastWorkoutModal.tsx', '<ExerciseRow'],
+    ['src/components/program/PastWorkoutModal.tsx', '<LoggedSetRow'],
+    ['src/components/train/ExerciseDetailModal.tsx', '<SessionRow'],
+    ['src/components/train/ExerciseDetailModal.tsx', '<LoggedSetRow'],
   ];
   const offTemplate = objectRowUsers
     .filter(([f, tag]) => !fs.readFileSync(path.join(process.cwd(), f), 'utf8').includes(tag))
@@ -908,6 +911,25 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const rowFiles85 = objectRowUsers.map(([f]) => f).concat('src/components/common/ObjectRow.tsx');
   const bulletRows = rowFiles85.filter((f) => /<ExerciseRow[^>]*•|<WorkoutRow[^>]*•/s.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
   assert(bulletRows.length === 0, `Object rows join metadata with " · ", never "•" (in: ${bulletRows.join(', ') || 'none'})`);
+  // Page titles stand alone: no eyebrow above the Workout, Program or Progress title.
+  const eyebrowed = ['src/components/train/WorkoutPageHeader.tsx', 'src/components/program/ProgramPlanView.tsx', 'src/components/analytics/AnalyticsTab.tsx'].filter((f) =>
+    /<p className="wk-caption">[^<]*(?:<[^h][^>]*>[^<]*)*\n?\s*(?:\{[^}]*\}\s*)*<\/p>\s*<div className="flex items-center justify-between gap-3[^"]*">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<h1 className="wk-page-title"/.test(
+      fs.readFileSync(path.join(process.cwd(), f), 'utf8')
+    ) || /caption\?: string/.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8'))
+  );
+  assert(eyebrowed.length === 0, `Page titles carry no eyebrow (in: ${eyebrowed.join(', ') || 'none'})`);
+  // Every coach suggestion uses the Suggestion archetype; none draws its own pill, sparkle or quote bar.
+  const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/train/ExerciseDetailModal.tsx'];
+  const ownSuggestion = suggestionFiles.filter((f) => {
+    const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
+    return !src.includes('<Suggestion') || src.includes('<InterventionActionBar') || src.includes('item.badgeLabel}\n');
+  });
+  assert(ownSuggestion.length === 0, `Coach suggestions use the Suggestion archetype (own layout in: ${ownSuggestion.join(', ') || 'none'})`);
+  // Reps in the tank are words on every logged set, never "RIR" or "@2R" (CONTROLLED_VOCABULARY plainTerms).
+  const rirShorthand = ['src/components/program/PastWorkoutModal.tsx', 'src/components/train/ExerciseDetailModal.tsx', 'src/components/common/ObjectRow.tsx'].filter((f) =>
+    /@\$\{[^}]*\}R|} RIR`|\d RIR|>\s*RIR\s*</.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8'))
+  );
+  assert(rirShorthand.length === 0, `Logged sets say reps in the tank in words (shorthand in: ${rirShorthand.join(', ') || 'none'})`);
   // Strength screen: a Standards | Exercises segment under the title; each standard lists its exercises,
   // so there is no separate "By lift" list, and the card carries no method detail (index, tested/estimated).
   const analyticsSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
