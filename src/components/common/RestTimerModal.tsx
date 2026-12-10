@@ -1,16 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, X, Plus, CheckCircle2, Timer, Bell, Volume2, VolumeX } from 'lucide-react';
+import { X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import type { RestTimerContext } from '../../services/setCompletion';
-import {
-  fireRestCompleteAlerts,
-  getRestNotificationStatus,
-  isRestChimeMuted,
-  requestRestNotificationPermission,
-  RestNotificationStatus,
-  setRestChimeMuted,
-} from '../../services/restAlerts';
+import { fireRestCompleteAlerts, isRestChimeMuted } from '../../services/restAlerts';
 import { HeaderActionButton } from './Header';
+import { formatSentenceCase } from '../../utils/typography';
 
 export type { RestTimerContext };
 
@@ -21,8 +15,10 @@ interface RestTimerModalProps {
 }
 
 /**
- * Rest timer between sets. It is labelled with the exercise and the next set so the athlete
- * always knows what the countdown is for. It uses wall-clock time (`endsAt`) + visibility
+ * Rest timer between sets: the countdown, what comes next, and a close button. The rest length
+ * is the program's (`planRestAfterSet`), so there is nothing to add, take away or pause; closing
+ * it skips the rest. The chime and lock-screen alerts are set once in Settings. It is labelled
+ * with the exercise and the next set so the athlete always knows what the countdown is for. It uses wall-clock time (`endsAt`) + visibility
  * resync + Service Worker lock-screen notifications + haptics + a brief Web Audio chime that
  * closes its AudioContext immediately so background gym music keeps playing uninterrupted.
  */
@@ -31,24 +27,18 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
   context,
   onDismiss,
 }) => {
-  const [endsAt, setEndsAt] = useState(() => Date.now() + initialSeconds * 1000);
-  const [pausedRemaining, setPausedRemaining] = useState<number | null>(null);
+  const [endsAt] = useState(() => Date.now() + initialSeconds * 1000);
   const [now, setNow] = useState(Date.now());
-  const [chimeMuted, setChimeMuted] = useState(() => isRestChimeMuted());
-  const [notifStatus, setNotifStatus] = useState<RestNotificationStatus>(() => getRestNotificationStatus());
   const [leverageApplied, setLeverageApplied] = useState(false);
   const hasTriggeredDoneAlerts = useRef(false);
 
-  const isRunning = pausedRemaining === null;
-  const secondsRemaining = isRunning
-    ? Math.max(0, Math.ceil((endsAt - now) / 1000))
-    : pausedRemaining;
+  const secondsRemaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
   const isDone = secondsRemaining === 0;
 
   useEffect(() => {
-    if (!isRunning || isDone) return;
+    if (isDone) return;
     const interval = setInterval(() => setNow(Date.now()), 250);
-    // Schedule an exact deadline timeout + resync immediately when unlocking the phone
+    // An exact deadline timeout, and a resync as soon as the phone is unlocked.
     const remainingMs = Math.max(0, endsAt - Date.now());
     const deadlineTimer = setTimeout(() => setNow(Date.now()), remainingMs + 50);
     const onVisibility = () => {
@@ -66,7 +56,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
-  }, [isRunning, isDone, endsAt]);
+  }, [isDone, endsAt]);
 
   useEffect(() => {
     if (isDone && !hasTriggeredDoneAlerts.current) {
@@ -74,10 +64,10 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
       void fireRestCompleteAlerts({
         exerciseName: context?.exerciseName,
         nextLabel: context?.nextLabel,
-        muted: chimeMuted,
+        muted: isRestChimeMuted(),
       });
     }
-  }, [isDone, context?.exerciseName, context?.nextLabel, chimeMuted]);
+  }, [isDone, context?.exerciseName, context?.nextLabel]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -85,40 +75,12 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const handleAdd30s = () => {
-    triggerHaptic('light');
-    hasTriggeredDoneAlerts.current = false;
-    if (isRunning) {
-      setEndsAt((t) => Math.max(t, Date.now()) + 30_000);
-      setNow(Date.now());
-    } else {
-      setPausedRemaining((s) => (s ?? 0) + 30);
-    }
-  };
-
-  const handleTogglePause = () => {
-    triggerHaptic('light');
-    if (isRunning) {
-      setPausedRemaining(secondsRemaining);
-    } else {
-      setEndsAt(Date.now() + (pausedRemaining ?? 0) * 1000);
-      setNow(Date.now());
-      setPausedRemaining(null);
-    }
-  };
-
-  const handleToggleMute = () => {
-    triggerHaptic('light');
-    const next = !chimeMuted;
-    setChimeMuted(next);
-    setRestChimeMuted(next);
-  };
-
-  const handleEnableLockScreenAlerts = async () => {
-    triggerHaptic('light');
-    const result = await requestRestNotificationPermission();
-    setNotifStatus(result);
-  };
+  /** The next set names its exercise ("Bench press, set 2 of 3"); a next exercise names itself. */
+  const nextText = context
+    ? /^(set \d|next warm-up)/.test(context.nextLabel)
+      ? `${formatSentenceCase(context.exerciseName)}, ${context.nextLabel}`
+      : formatSentenceCase(context.nextLabel)
+    : '';
 
   return (
     <aside
@@ -133,94 +95,25 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
           ...(isDone ? { outline: '2px solid var(--color-state-selected)' } : {}),
         }}
       >
-        {context && (
-          <div className="flex items-center justify-between gap-2 wk-caption mb-2 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <Timer className="w-4 h-4 stroke-[2] shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                Rest after <strong style={{ color: 'var(--color-text-primary)' }}>{context.exerciseName}</strong>
-                {context.restReason ? ` • ${context.restReason}` : ''}
-              </span>
-            </div>
-            {notifStatus === 'granted' && (
-              <span className="wk-caption shrink-0">
-                Lock-screen on
-              </span>
-            )}
-          </div>
-        )}
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              aria-label={isRunning ? 'Pause rest timer' : 'Resume rest timer'}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl active:scale-95 flex items-center justify-center transition-all shrink-0"
-              style={{ background: 'var(--wk-raised)', color: 'var(--color-text-primary)' }}
-            >
-              {isRunning ? (
-                <Pause className="w-4 h-4 fill-current" />
-              ) : (
-                <Play className="w-4 h-4 fill-current translate-x-[1px]" />
-              )}
-            </button>
-
-            <div className="min-w-0">
-              <div
-                className="wk-number"
-                aria-live="off"
-              >
-                {formatTime(secondsRemaining)}
-              </div>
-              <div className="wk-caption mt-1 truncate" aria-live="polite">
-                {isDone ? (
-                  <span className="wk-meta-title" style={{ color: 'var(--color-text-primary)' }}>
-                    Ready{context ? ` for ${context.nextLabel}` : ''}
-                  </span>
-                ) : (
-                  <span>
-                    {context ? `Next: ${context.nextLabel}` : 'Resting'}
-                  </span>
-                )}
-              </div>
+          <div className="min-w-0">
+            <div className="wk-number" aria-live="off">
+              {formatTime(secondsRemaining)}
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              aria-label={chimeMuted ? 'Unmute rest chime (haptics only)' : 'Mute rest chime (keeps music playing)'}
-              aria-pressed={chimeMuted}
-              title={chimeMuted ? 'Chime muted (haptics on)' : 'Gentle chime on (never pauses music)'}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--color-border-strong)] transition-colors"
-              style={{ background: 'var(--wk-raised)', color: chimeMuted ? 'var(--color-text-muted)' : 'var(--color-text-primary)' }}
-            >
-              {chimeMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            {isDone ? (
-              <span
-                className="wk-pill gap-2"
-                style={{ background: 'var(--color-state-selected)', color: 'var(--color-state-selected-fg)' }}
-              >
-                <CheckCircle2 className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-                <span>Go</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleAdd30s}
-                aria-label="Add 30 seconds"
-                className="wk-btn-secondary min-h-[44px] gap-1 active:scale-95 transition-transform"
-              >
-                <Plus className="w-3 h-3" aria-hidden="true" />
-                <span>30s</span>
-              </button>
+            {nextText && (
+              <div className="wk-caption mt-1 truncate" aria-live="polite">
+                Next: {nextText}
+              </div>
             )}
-
-            <HeaderActionButton icon={X} label="Close rest timer" onClick={() => onDismiss()} />
           </div>
+          <HeaderActionButton
+            icon={X}
+            label={isDone ? 'Close rest timer' : 'Skip rest'}
+            onClick={() => {
+              triggerHaptic('light');
+              onDismiss();
+            }}
+          />
         </div>
 
         {context?.leverageUpgradeNudge && (
@@ -267,22 +160,6 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
           </div>
         )}
 
-        {notifStatus === 'default' && !isDone && (
-          <div
-            className="mt-3 pt-2 flex items-center justify-between gap-2 border-t"
-            style={{ borderColor: 'var(--color-border-subtle)' }}
-          >
-            <span className="wk-caption">Alert on locked screen without pausing music</span>
-            <button
-              type="button"
-              onClick={handleEnableLockScreenAlerts}
-              className="wk-btn-secondary min-h-[44px] gap-1 shrink-0"
-            >
-              <Bell className="w-4 h-4 stroke-[2]" aria-hidden="true" />
-              <span>Allow alerts</span>
-            </button>
-          </div>
-        )}
       </div>
     </aside>
   );

@@ -3017,7 +3017,7 @@ export const DesignSystemContent: React.FC<{
                 <h3 className="wk-title">RestTimerModal</h3>
                 <span className="wk-pill">ds-modal-dialog</span>
               </div>
-              <p className="wk-body">Wall-clock countdown timer between sets with +15s / pause controls.</p>
+              <p className="wk-body">Countdown between sets, from the program's rest, with what comes next and a close button that skips the rest.</p>
               <button type="button" onClick={() => setOpenModal('rest')} className="wk-btn-secondary w-full min-h-[44px]">
                 Open Rest Timer
               </button>
@@ -3199,8 +3199,8 @@ export const DesignSystemContent: React.FC<{
           initialSeconds={90}
           context={{
             exerciseName: fixtures.squatExercise.name,
-            nextLabel: `Set 3 of 4 · ${fixtures.fmt.weight(92.5)} × 8 · 2 RIR`,
-            restReason: 'Compound squat pattern recovery',
+            nextLabel: 'set 3 of 4',
+            restReason: 'planned rest',
           }}
           onDismiss={() => setOpenModal(null)}
         />
