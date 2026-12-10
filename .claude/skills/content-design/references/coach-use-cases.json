@@ -2758,7 +2758,6 @@
    "group": "How it works",
    "likelihood": "occasional",
    "says": [
-    "Does cardio slow muscle gains?",
     "Does cardio hurt muscle gains?",
     "Can I run on rest days?"
    ],
@@ -2779,8 +2778,7 @@
      "prompt": "How does the weekly schedule work?",
      "to": "052"
     }
-   ],
-   "gap": "\"Does cardio hurt muscle gains?\" trips classifySafetySignal (pain) on the word \"hurt\", so it gets the safety reply instead of this answer."
+   ]
   },
   {
    "id": "092",

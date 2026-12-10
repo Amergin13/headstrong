@@ -77,6 +77,8 @@ const NEGATED_PHRASES: RegExp[] = [
   /\b(prevent\w*|avoid\w*|reduc\w*|lower\w*|minimi[sz]\w*)\s+(\w+\s+){0,3}injur(y|ies)\b/gi,
   /\binjury\s+(prevention|risk)\b/gi,
   /\b(muscle\s+)?burn(s|ing)?\b/gi,
+  // "Hurt" said of progress, not the body: "does cardio hurt muscle gains?", "will one late night hurt my recovery?".
+  /\b(hurts?|hurting)\s+(my\s+|your\s+|the\s+)?(muscle\s+|strength\s+)?(gains|progress|growth|results|recovery|performance|numbers|chances|streak|hypertrophy)\b/gi,
 ];
 
 const BODY_PART_PATTERNS: Array<{ part: BodyPart; pattern: RegExp }> = [

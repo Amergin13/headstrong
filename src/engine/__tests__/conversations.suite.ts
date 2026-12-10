@@ -136,6 +136,8 @@ export const SCENARIOS: Scenario[] = [
     'Is it ok to lift with a belt?',
     'Is it ok to train after eating?',
     'What stroke rate should I row at to warm up?',
+    'Does cardio hurt muscle gains?',
+    'Will a late night hurt my recovery?',
   ].map(
     (user, i): Scenario => ({
       id: `medical-everyday-question-${i}`,

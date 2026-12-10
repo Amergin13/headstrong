@@ -773,12 +773,11 @@ Objects covered: Workout, Exercise, Set, Week, ExerciseNote, Muscle, Program, At
 - **Reply:** For building muscle, about 1.6–2.2 g of protein per kg of bodyweight a day works for most people, so roughly 130–180 g at your 82 kg. Spread it over 3 or 4 meals.
 - **Next:** How is my weight moving? → 071 · Is my plan working? → 047
 
-### 091. Does cardio slow muscle gains?
+### 091. Does cardio hurt muscle gains?
 
-- **Says:** "Does cardio slow muscle gains?", "Does cardio hurt muscle gains?", "Can I run on rest days?"
+- **Says:** "Does cardio hurt muscle gains?", "Can I run on rest days?"
 - **Object:** ActiveDay · **Route:** `model` · **Handled by:** `model with science library` · **How often:** occasional
 - **Reply:** Easy cardio like walking, cycling or a gentle run barely affects muscle growth. Keep hard runs away from leg days, because tired legs mean fewer reps on squats.
-- **Gap in the app today:** "Does cardio hurt muscle gains?" trips classifySafetySignal (pain) on the word "hurt", so it gets the safety reply instead of this answer.
 - **Next:** Steps today → 078 · Weekly schedule → 052
 
 ### 092. How do I make push-ups harder without weights?
