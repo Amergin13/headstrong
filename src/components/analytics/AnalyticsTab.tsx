@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Scale, Ruler, ChevronRight, Search, SlidersHorizontal, Sparkles, Target } from 'lucide-react';
+import { ExerciseRow, useSetFigure } from '../common/ObjectRow';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { CoachPlace } from '../../services/coachContext';
@@ -334,8 +335,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
     () => measurementHighlights(compositionCharts.filter((c) => c.id !== 'waist'), 3),
     [compositionCharts]
   );
-  const bestValue = (b: (typeof personalBests)[number]) =>
-    b.isBodyweight ? { value: `${b.reps}`, unit: 'reps' } : { value: units.format(b.weightKg, false), unit: `${units.unit} × ${b.reps}` };
+  const setFigure = useSetFigure();
   const whole = (kg: number) => Math.round(units.toDisplay(kg)).toLocaleString();
   // A new lifter's calibration week (periodization.ts): weights are deliberately easy while they find
   // their starting loads, so the strength trend and levels wait until it is over.
@@ -486,39 +486,21 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   }, [detail]);
   const catalogById = useMemo(() => new Map(exerciseCatalog.map((d) => [d.id, d])), [exerciseCatalog]);
 
-  /** One personal best: the exercise, when, its best 1RM or estimated max, and its heaviest set. Opens the lift. */
+  /** One personal best as the Exercise row: when · estimated max · best 1RM → heaviest set. Opens the lift. */
   const renderBestRow = (b: (typeof personalBests)[number]) => {
-    const shown = bestValue(b);
     const hasTested1Rm = b.bestOneRepMaxKg !== undefined && b.bestOneRepMaxKg > 0;
     const showSeparateEst = b.e1rmKg > 0 && (!hasTested1Rm || b.e1rmKg > (b.bestOneRepMaxKg ?? 0) + 0.2);
     return (
-      <li key={b.exerciseId} className="border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            setInspectedExerciseId(b.exerciseId);
-          }}
-          aria-label={`Open details for ${formatSentenceCase(b.exerciseName)}`}
-          className="w-full text-left flex items-center justify-between gap-3 py-3 min-h-[44px]"
-        >
-          <div className="min-w-0">
-            <p className="wk-subhead">{formatSentenceCase(b.exerciseName)}</p>
-            <p className="wk-caption mt-1">
-              {formatShortDate(b.date, 'auto')}
-              {hasTested1Rm ? ` • best 1RM ${units.formatPrecise(b.bestOneRepMaxKg!)}` : ''}
-              {showSeparateEst ? ` • estimated max ${units.formatPrecise(b.e1rmKg)}${b.includesBodyweight ? ' with bodyweight' : ''}` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <p className="wk-subhead tabular-nums text-right" style={{ color: 'var(--color-text-primary)' }}>
-              {shown.value}
-              <span className="wk-caption ml-1">{shown.unit}</span>
-            </p>
-            <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />
-          </div>
-        </button>
-      </li>
+      <ExerciseRow
+        key={b.exerciseId}
+        name={b.exerciseName}
+        context={formatShortDate(b.date, 'auto')}
+        e1rmKg={showSeparateEst ? b.e1rmKg : undefined}
+        e1rmWithBodyweight={b.includesBodyweight}
+        extra={hasTested1Rm ? `Best 1-rep max ${units.formatPrecise(b.bestOneRepMaxKg!)}` : undefined}
+        figure={setFigure(b.weightKg, b.reps, b.isBodyweight)}
+        onOpen={() => setInspectedExerciseId(b.exerciseId)}
+      />
     );
   };
   const cardsTopRef = useRef<HTMLDivElement>(null);
@@ -798,7 +780,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                       />
                     </div>
                   )}
-                  <ul className="flex flex-col mt-3">
+                  <ul className="wk-object-rows mt-3" aria-label="Personal bests">
                     {[...personalBests]
                       .filter((b) => {
                         const q = bestsSearchQuery.trim().toLowerCase();

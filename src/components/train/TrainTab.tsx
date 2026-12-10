@@ -44,7 +44,9 @@ import {
   READY_THRESHOLD, getWorkoutCompletedAt } from '../../engine/recovery';
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { ActivityLog, qualifiesAsActiveDay } from '../../engine/activeDays';
-import { formatShortDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
+import { formatShortDate, formatWorkoutDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
+import { ExerciseRow, ObjectRowList, joinMeta } from '../common/ObjectRow';
+import { buildPersonalBests } from '../../services/progressOverview';
 import { formatSentenceCase } from '../../utils/typography';
 import { stepsOnDate } from '../../engine/wearableReadings';
 import { ActiveDayCard } from './ActiveDayCard';
@@ -100,7 +102,6 @@ import {
   Check,
   Calendar,
   History,
-  ChevronRight,
   Footprints,
   SlidersHorizontal,
   Sparkles,
@@ -1032,6 +1033,12 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     [activities, sevenDaysAgoStr]
   );
   const formatDayShort = (date: string) => formatShortDate(date);
+  // Each exercise's estimated max, from the same personal bests Progress lists (one source per number).
+  const plannedE1rmById = useMemo(
+    () => new Map(buildPersonalBests(workouts, bwForTonnage, biometrics).map((b) => [b.exerciseId, b.e1rmKg])),
+    [workouts, bwForTonnage, biometrics]
+  );
+  const plannedE1rmKg = (exerciseId: string) => plannedE1rmById.get(exerciseId);
 
   return (
     <div className="wk -mx-4 px-4 pb-28">
@@ -1287,19 +1294,17 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           <section aria-label="Upcoming training day" className="wk-card">
             <div className="wk-card-header">
               <div>
-                <div className="flex items-center flex-wrap gap-2">
-                  <h2 className="wk-h1">
-                    {formatSentenceCase(inspectedDay.plannedSession.name)}
-                  </h2>
-                  <span className="wk-pill">
-                    Upcoming
-                  </span>
-                </div>
+                <h2 className="wk-h1">
+                  {formatSentenceCase(inspectedDay.plannedSession.name)}
+                </h2>
                 <p className="wk-caption mt-1">
-                  {inspectedDay.label} ({formatDayShort(inspectedDay.date)}) • Upcoming training day
-                  {inspectedDay.plannedSession.programWorkoutNumber && inspectedDay.plannedSession.totalProgramWorkouts
-                    ? ` • Workout ${inspectedDay.plannedSession.programWorkoutNumber} of ${inspectedDay.plannedSession.totalProgramWorkouts}`
-                    : ''}
+                  {joinMeta([
+                    formatWorkoutDate(inspectedDay.date),
+                    inspectedDay.plannedSession.programWorkoutNumber && inspectedDay.plannedSession.totalProgramWorkouts
+                      ? `Workout ${inspectedDay.plannedSession.programWorkoutNumber} of ${inspectedDay.plannedSession.totalProgramWorkouts}`
+                      : undefined,
+                    `${inspectedDay.plannedSession.exercises.length} exercises`,
+                  ])}
                 </p>
               </div>
               <button
@@ -1311,35 +1316,17 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               </button>
             </div>
 
-            <ul className="mt-4 space-y-2">
+            <ObjectRowList className="mt-2" ariaLabel="Exercises">
               {inspectedDay.plannedSession.exercises.map((ex, i) => (
-                <li
+                <ExerciseRow
                   key={`${ex.exerciseId}-${i}`}
-                  className="pt-2 border-t"
-                  style={{ borderColor: 'var(--color-border-subtle)' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      setDetailExerciseId(ex.exerciseId);
-                    }}
-                    aria-label={`Open details for ${formatSentenceCase(ex.name)}`}
-                    className="w-full min-h-[44px] flex items-center justify-between gap-3 text-left"
-                  >
-                    <span className="wk-subhead min-w-0 truncate">
-                      {formatSentenceCase(ex.name)}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="wk-caption tabular-nums">
-                        {ex.setsCount} × {ex.targetLabel}
-                      </span>
-                      <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />
-                    </div>
-                  </button>
-                </li>
+                  name={ex.name}
+                  context={`${ex.setsCount} sets of ${ex.targetLabel}`}
+                  e1rmKg={plannedE1rmKg(ex.exerciseId)}
+                  onOpen={() => setDetailExerciseId(ex.exerciseId)}
+                />
               ))}
-            </ul>
+            </ObjectRowList>
           </section>
         ) : (
           <section aria-label="Planned rest day" className="wk-card">

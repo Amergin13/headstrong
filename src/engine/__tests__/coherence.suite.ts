@@ -891,6 +891,23 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   ];
   const misplaced = diagnosticOrder.filter(([f, e, sm]) => !summaryAfter(f, e, sm)).map(([f]) => f);
   assert(misplaced.length === 0, `Diagnostic cards put the summary under their numbers (misplaced: ${misplaced.join(', ') || 'none'})`);
+  // One row per object (ds-object-rows): Exercise and Workout rows come from ObjectRow.tsx on every
+  // screen that lists them, and no other component draws its own "Up next" pill or a "•" in a row.
+  const objectRowUsers: Array<[string, string]> = [
+    ['src/components/program/ProgramPlanView.tsx', '<WorkoutRow'],
+    ['src/components/analytics/AnalyticsTab.tsx', '<ExerciseRow'],
+    ['src/components/train/TrainTab.tsx', '<ExerciseRow'],
+    ['src/components/program/PastWorkoutModal.tsx', '<ExerciseRow'],
+  ];
+  const offTemplate = objectRowUsers
+    .filter(([f, tag]) => !fs.readFileSync(path.join(process.cwd(), f), 'utf8').includes(tag))
+    .map(([f]) => f);
+  assert(offTemplate.length === 0, `Exercise and Workout rows use the object row template (not: ${offTemplate.join(', ') || 'none'})`);
+  const ownUpNext = tsx.filter((f) => !f.endsWith('ObjectRow.tsx') && /wk-pill[^>]*>\s*Up next/.test(fs.readFileSync(f, 'utf8'))).map(rel);
+  assert(ownUpNext.length === 0, `Only the object row draws the current-status pill (also: ${ownUpNext.join(', ') || 'none'})`);
+  const rowFiles85 = objectRowUsers.map(([f]) => f).concat('src/components/common/ObjectRow.tsx');
+  const bulletRows = rowFiles85.filter((f) => /<ExerciseRow[^>]*•|<WorkoutRow[^>]*•/s.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8')));
+  assert(bulletRows.length === 0, `Object rows join metadata with " · ", never "•" (in: ${bulletRows.join(', ') || 'none'})`);
   // Strength screen: a Standards | Exercises segment under the title; each standard lists its exercises,
   // so there is no separate "By lift" list, and the card carries no method detail (index, tested/estimated).
   const analyticsSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');

@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, CircleDashed, Clock, Minus, X } from 'lucide-react';
+import { Check, CircleDashed, Clock, Minus, X } from 'lucide-react';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
@@ -21,6 +21,8 @@ import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { PastWorkoutModal } from './PastWorkoutModal';
+import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
+import { formatWorkoutDate, workoutDay } from '../../utils/date';
 import { WeeklyVolumeCard } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
@@ -225,7 +227,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const [openPhases, setOpenPhases] = useState<number[]>([]);
 
   const openWorkout = (w: PlanWorkoutOverview) => {
-    triggerHaptic('light');
     if (w.isActive) {
       if (w.status === 'due') onLogActivity?.();
       return;
@@ -238,17 +239,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     }
   };
 
-  const rowStyle: React.CSSProperties = {
-    minHeight: 56,
-    borderRadius: 12,
-    paddingLeft: 16,
-    paddingRight: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
-    gap: 12,
-  };
-
-  /** One workout (or active day) in a week: what it is, how big, and its status. */
+  /** One workout (or active day) in a week, as the Workout row (ObjectRow.tsx): status · day · what it holds. */
   const renderWorkoutRow = (w: PlanWorkoutOverview) => {
     const done = w.status === 'done';
     const isNext = w.status === 'next';
@@ -260,50 +251,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         : '20+ minutes of anything active'
       : mainLifts(w) || `${w.exerciseCount} exercises · ${w.setCount} sets`;
     const tappable = (done && !w.isActive) || isNext || isDue;
-    const content = (
-      <>
-        <span className="min-w-0 flex-1">
-          <span className="wk-subhead block truncate">{name}</span>
-          <span className="wk-caption block truncate mt-1">{detail}</span>
-        </span>
-        {done && (
-          <span className="wk-pill shrink-0 inline-flex items-center gap-1" style={{ color: 'var(--color-status-positive)' }}>
-            <Check className="w-4 h-4" strokeWidth={2.4} aria-hidden="true" />
-            Done
-          </span>
-        )}
-        {isNext && (
-          <span className="wk-pill shrink-0" style={{ color: 'var(--color-text-primary)' }}>
-            Up next
-          </span>
-        )}
-        {isDue && <span className="wk-pill shrink-0">Log it</span>}
-        {tappable && (
-          <ChevronRight className="wk-chevron shrink-0" style={{ color: 'var(--color-text-primary)' }} strokeWidth={2} aria-hidden="true" />
-        )}
-      </>
-    );
-    const background = isNext ? 'var(--color-action-secondary-bg)' : 'var(--wk-raised)';
+    const doneDay = w.session ? workoutDay(w.session) : w.activity?.date;
     return (
-      <li key={w.workoutNumber}>
-        {tappable ? (
-          <button
-            type="button"
-            onClick={() => openWorkout(w)}
-            aria-label={
-              isDue ? `${name}, this week. Log an active session` : done ? `${name}, completed. View workout` : `${name}, up next. Open workout`
-            }
-            className="wk-hit w-full flex items-center text-left"
-            style={{ ...rowStyle, background, border: isNext ? '1px solid var(--color-border-strong)' : undefined }}
-          >
-            {content}
-          </button>
-        ) : (
-          <div className="flex items-center" style={{ ...rowStyle, background }}>
-            {content}
-          </div>
-        )}
-      </li>
+      <WorkoutRow
+        key={w.workoutNumber}
+        name={name}
+        status={done ? 'done' : isNext ? 'next' : 'upcoming'}
+        day={done && doneDay ? formatWorkoutDate(doneDay) : undefined}
+        detail={detail}
+        onOpen={tappable ? () => openWorkout(w) : undefined}
+        ariaLabel={
+          isDue ? `${name}, this week. Log an active session` : done ? `${name}, completed. View workout` : `${name}, up next. Open workout`
+        }
+      />
     );
   };
 
@@ -477,7 +437,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                             Week {w.week}
                             {w.rule ? ` · ${w.rule}` : ''}
                           </p>
-                          <ol className="flex flex-col gap-2">{w.workouts.map(renderWorkoutRow)}</ol>
+                          <ObjectRowList>{w.workouts.map(renderWorkoutRow)}</ObjectRowList>
                         </div>
                       ))}
                     </div>
@@ -510,7 +470,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             {currentWeek.rule && <p className="wk-caption mt-1">{currentWeek.rule}</p>}
           </div>
         </div>
-        <ol className="flex flex-col gap-2">{currentWeek.workouts.map(renderWorkoutRow)}</ol>
+        <ObjectRowList>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
         {/* A workout that slips is never missed: the plan waits and its sets count toward this week. */}
         {weekCarryOver && <p className="wk-body">{weekCarryOver}</p>}
         <WeeklyVolumeCard

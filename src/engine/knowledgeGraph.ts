@@ -1091,6 +1091,41 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     rationale: 'Every surface is either a single-signal component or one of three card archetypes, each with a fixed slot order, built only from existing tokens and text styles, so any screen reads the same way: what it is, the answer, the evidence.',
   },
   {
+    id: 'ds-object-rows',
+    name: 'One row per object',
+    category: 'card',
+    anatomy: {
+      container:
+        '.wk-object-rows list: rows at least 64px tall, 12px between slots, a --color-border-subtle hairline between rows. The one row the athlete can start sits raised (--wk-raised, --radius-control 12px, 12px side padding) with no hairlines around it.',
+      typography:
+        'Name .wk-subhead (16px/500, sentence case) | Metadata .wk-caption (12px/400 muted), one line, parts joined with " · " | Figure .wk-number (20px/600 tabular) with its unit in .wk-caption | A row nested under another (a set) names itself in .wk-body',
+      colors:
+        'Name and figure --color-text-primary; metadata --color-text-muted; done tick --color-status-positive beside "Done" in --color-text-secondary; the current pill --color-state-selected with --color-state-selected-fg.',
+      states: {
+        done: 'Done: a mint tick and "Done" at the start of the metadata line, no fill.',
+        current: 'Current: the only filled pill, "Up next" on a workout, "Now" on a phase. The row is raised when it can be started.',
+        upcoming: 'Upcoming: no pill; the metadata line carries its date.',
+      },
+      touchTarget: 'A row that opens something is one button of at least 64px with a chevron; a row that does not open has no chevron.',
+    },
+    logic: {
+      rules: [
+        'Every object shown in a list draws its row from ObjectRow, so the same object looks the same on every screen. Slots, in order: name, one metadata line, one figure, chevron.',
+        'Exercise (ExerciseRow): metadata is the context first (the day last done, "Dec 10", or the plan\'s "3 sets of 8–12 reps"), then "Estimated max 112 kg"; the figure is what the card measures (heaviest set, today\'s target, level). It opens the exercise details.',
+        'Workout (WorkoutRow): metadata is status, day ("Thu, Dec 10"), then what it holds; chevron when it opens. Raised only when it is up next.',
+        'A row drops any metadata its card already says (a session sheet\'s rows don\'t repeat its date).',
+        'Never instructions in a row or header ("Tap one to log"), never "•" or brackets as separators, and dates only as formatShortDate ("Dec 10") or, in lists by day, formatWorkoutDate ("Thu, Dec 10").',
+      ],
+      variants: {
+        exercise: 'Exercise row · Strength standards, Personal bests, planned workout, saved workout',
+        workout: 'Workout row · Program this week and every plan week',
+      },
+      accessibility: 'Rows that open are buttons with a spoken label ("Open details for Barbell back squat"); status is text, never colour alone.',
+    },
+    tailwindTokens: 'wk-object-rows wk-object-row wk-row-done wk-row-current wk-subhead wk-caption wk-number wk-chevron --wk-raised --radius-control --color-border-subtle --color-state-selected',
+    rationale: 'Consistency follows the object, not the screen: an exercise or a workout reads the same wherever it appears.',
+  },
+  {
     id: 'ds-badge-status',
     name: 'Semantic Status Badge / Indicator (.wk-pill)',
     category: 'badge',
