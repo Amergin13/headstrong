@@ -1680,26 +1680,21 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         })}
       </div>
 
-      {/* Finish (primary action CTA) */}
-      <button
-        type="button"
-        onClick={handleFinishWorkoutClick}
-        disabled={completedSets === 0}
-        className="wk-button transition-transform active:scale-[0.98]"
-        style={
-          completedSets > 0
-            ? { background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }
-            : { background: 'var(--color-action-disabled-bg)', color: 'var(--color-action-disabled-fg)', cursor: 'not-allowed' }
-        }
-      >
-        Finish workout
-        {completedSets > 0 && (
+      {/* Finish (primary action CTA): only once the workout has started, so it never shows before the first set. */}
+      {completedSets > 0 && (
+        <button
+          type="button"
+          onClick={handleFinishWorkoutClick}
+          className="wk-button transition-transform active:scale-[0.98]"
+          style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+        >
+          Finish workout
           <span className="wk-caption block tabular-nums" style={{ opacity: 0.75 }}>
             {completedSets} of {totalSets} sets logged
             {liveTonnageKg > 0 ? ` • ${Math.round(units.toDisplay(liveTonnageKg)).toLocaleString()} ${units.unit}` : ''}
           </span>
-        )}
-      </button>
+        </button>
+      )}
       </>)}
       </div>
 
