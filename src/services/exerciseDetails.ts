@@ -67,178 +67,272 @@ const JOINT_DISPLAY: Record<string, string> = {
  * Concise, biomechanically accurate 3-step form fundamentals for core exercises
  * whose template omits multi-step `exerciseNotes`.
  */
+/**
+ * A 4-digit tempo code (lower, pause at the bottom, lift, squeeze at the top; X = as fast as you can) as one figure:
+ * the label names the parts of the rep that take time and the value gives their seconds, e.g. 3110 →
+ * "Lower · pause · lift" / "3 · 1 · 1 s". Tempo is a control cue only; it never feeds load or progression.
+ */
+export function tempoFigure(tempo: string): { label: string; value: string; unit?: string } {
+  const names = ['lower', 'pause', 'lift', 'squeeze'];
+  const parts = tempo
+    .split('')
+    .map((d, i) => ({ name: names[i], d }))
+    .filter((part, i) => i === 2 || part.d !== '0');
+  const fast = parts.some((part) => /x/i.test(part.d));
+  return {
+    label: (([first, ...rest]) => [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' · '))(
+      parts.map((part) => part.name)
+    ),
+    value: parts.map((part) => (/x/i.test(part.d) ? 'fast' : part.d)).join(' · '),
+    ...(fast ? {} : { unit: 's' }),
+  };
+}
+
+export interface FormMistake {
+  mistake: string;
+  fix: string;
+}
+
 const FORM_STEPS_BY_ID: Record<string, string[]> = {
   'ex-barbell-squat': [
-    'Set feet shoulder-width with toes turned slightly out, brace your ribs down before descending.',
-    'Sit hips down and back so knees track in line with toes until crease of hip passes top of thigh.',
-    'Drive evenly through mid-foot and keep chest angled together with your hips back to lockout.',
+    'Stand with feet shoulder-width apart, toes turned out a little, and brace your stomach before you go down.',
+    'Sit down and back, knees following your toes, until your hips drop just below your knees.',
+    'Push through the middle of your feet and stand up, chest and hips rising together.',
   ],
   'ex-leg-press': [
-    'Place feet around shoulder-width on the sled and press lower back and hips flat against the pad.',
-    'Lower the sled smoothly until your knees are deeply bent, without lifting your tailbone off the seat.',
-    'Press through heels and mid-foot to just shy of hard knee lockout.',
+    'Put your feet shoulder-width apart on the platform and keep your lower back flat on the pad.',
+    'Lower the platform slowly until your knees are well bent, without your hips lifting off the seat.',
+    'Push through your heels and stop just before your knees lock.',
   ],
   'ex-bench-press': [
-    'Set shoulder blades tucked back and down into the bench with feet planted firmly on the floor.',
-    'Lower the bar under control to your lower sternum with forearms vertical and elbows ~45° from sides.',
-    'Touch lightly without bouncing and press up and slightly back toward shoulder line.',
+    'Pull your shoulder blades back and down into the bench and plant your feet.',
+    'Lower the bar slowly to the bottom of your chest, elbows about 45° from your sides.',
+    'Touch lightly, without bouncing, and press up and slightly back over your shoulders.',
   ],
   'ex-db-bench-press': [
-    'Set the bench at 20–30° incline, retract shoulder blades, and plant feet firmly.',
-    'Lower the dumbbells outside your upper chest until you feel a clean stretch with wrists stacked over elbows.',
-    'Press smoothly upward along a slight inward arc without clanking bells together.',
+    'Set the bench to about 30°, pull your shoulder blades back and down, and plant your feet.',
+    'Lower the dumbbells to the sides of your upper chest, wrists over elbows, until you feel a stretch.',
+    'Press up and slightly in, stopping just before the dumbbells touch.',
   ],
   'ex-flat-db-press': [
-    'Pull shoulder blades down and together into the flat bench with feet planted solidly.',
-    'Lower both dumbbells beside your mid-chest under 2–3s control until a full pec stretch.',
-    'Press up while keeping your shoulders pinned to the bench.',
+    'Lie flat, pull your shoulder blades back and down, and plant your feet.',
+    'Lower the dumbbells to the sides of your chest over 2–3 seconds, until you feel a stretch.',
+    'Press up, keeping your shoulders down on the bench.',
   ],
   'ex-lat-pulldown': [
-    'Grip the bar just outside shoulder width and lock thighs snugly under the pad.',
-    'Initiate by depressing shoulder blades down, then drive elbows toward your hips to bring bar to upper chest.',
-    'Bring it back overhead slowly until your lats are fully stretched.',
+    'Hold the bar a little wider than your shoulders and tuck your thighs under the pad.',
+    'Pull your shoulders down first, then bring your elbows toward your hips until the bar reaches your upper chest.',
+    'Let the bar back up slowly until your arms are straight.',
   ],
   'ex-weighted-pullup': [
-    'Start from a dead hang with shoulders active (pulled away from ears) and ribs braced.',
-    'Drive elbows down and back until your chin clears the bar without swinging the legs.',
-    'Lower under control all the way to full arm extension on every rep.',
+    'Hang with straight arms, shoulders pulled away from your ears, and your stomach braced.',
+    'Pull your elbows down and back until your chin is over the bar, without swinging your legs.',
+    'Lower slowly all the way to straight arms on every rep.',
   ],
   'ex-chinup': [
-    'Take an underhand shoulder-width grip from a controlled hang with core braced.',
-    'Pull chest toward the bar while driving elbows down beside your ribs.',
-    'Lower steadily for 2–3 seconds down to straight arms.',
+    'Hang from the bar, palms facing you and hands shoulder-width apart, with your stomach braced.',
+    'Pull your chest toward the bar, elbows coming down beside your ribs.',
+    'Lower over 2–3 seconds until your arms are straight.',
   ],
   'ex-rdl': [
-    'Unlock knees slightly at the top, keep lats tight, and shave the bar smoothly down your thighs.',
-    'Push hips straight back while keeping spine neutral until hamstrings hit peak tension around mid-shin.',
-    'Drive hips forward powerfully with glutes without over-arching at lockout.',
+    'Stand tall with soft knees, the bar against your thighs and your back flat.',
+    'Push your hips back, sliding the bar down your legs, until you feel a strong stretch in your hamstrings.',
+    'Squeeze your glutes to bring your hips forward and stand tall, without leaning back.',
   ],
   'ex-deadlift': [
-    'Set bar over mid-foot, take the slack out of the bar, and flatten your back before lifting.',
-    'Push the floor away smoothly with legs while keeping the bar tight against shins and thighs.',
-    'Lock hips and knees together upright, then hinge back first before bending knees on the descent.',
+    'Stand with the bar over the middle of your feet, grip it, and flatten your back before you lift.',
+    'Push the floor away with your legs, keeping the bar close to your shins and thighs.',
+    'Stand fully upright, then push your hips back first to lower it.',
   ],
   'ex-db-rdl': [
-    'Hold dumbbells in front of thighs with shoulders packed down and a soft bend in the knees.',
-    'Push your hips back with the weights close to your legs until you feel a deep stretch in your hamstrings.',
-    'Squeeze glutes to bring hips back through to tall standing.',
+    'Hold the dumbbells in front of your thighs with soft knees and your shoulders down.',
+    'Push your hips back, keeping the weights close to your legs, until you feel a stretch in your hamstrings.',
+    'Squeeze your glutes to stand back up tall.',
   ],
   'ex-db-lateral-raise': [
-    'Hinge slightly forward with dumbbells just ahead of thighs and elbows slightly bent.',
-    'Raise your arms out to shoulder height, slightly forward of your sides (about 30°), leading with your elbows.',
-    'Lower slowly without letting weights drop or torso heave.',
+    'Stand with a slight lean forward, dumbbells in front of your thighs and elbows slightly bent.',
+    'Raise your arms out to shoulder height, a little in front of your sides, leading with your elbows.',
+    'Lower slowly, without swinging your body.',
   ],
   'ex-tricep-pushdown': [
-    'Pin upper arms comfortably beside your ribs with torso angled slightly toward the cable stack.',
-    'Straighten your elbows fully while keeping your shoulders still.',
-    'Control the handle up past 90° elbow bend for a full triceps stretch without elbows flaring.',
+    'Keep your upper arms against your sides and lean slightly toward the machine.',
+    'Push the handle down until your arms are straight, keeping your shoulders still.',
+    'Let the handle come back up until your elbows are well bent, without your elbows drifting out.',
   ],
   'ex-db-shoulder-press': [
-    'Set bench upright or high-incline, brace core against back pad, and keep wrists stacked over forearms.',
-    'Lower dumbbells smoothly until handles reach ear/chin level with elbows slightly forward of torso.',
-    'Drive straight overhead to smooth lockout without shrugging shoulders toward ears.',
+    'Sit upright against the back pad, brace your stomach, and keep your wrists over your elbows.',
+    'Lower the dumbbells until the handles are level with your chin, elbows slightly in front of you.',
+    'Press straight up without shrugging your shoulders toward your ears.',
   ],
   'ex-ohp': [
-    'Grip just outside shoulder width, squeeze glutes and brace abs hard before pressing.',
-    'Tuck chin slightly back as bar travels straight overhead, then push torso slightly under at lockout.',
-    'Lower under control straight back to upper chest with elbows stacked underneath.',
+    'Hold the bar just wider than your shoulders and squeeze your glutes and stomach.',
+    'Move your head back slightly as the bar passes your face, then push it straight overhead.',
+    'Lower slowly back to your upper chest.',
   ],
   'ex-cable-row': [
-    'Sit tall with knees softly bent, torso vertical, and arms fully extended into a clean mid-back stretch.',
-    'Pull handle toward your navel while drawing shoulder blades smoothly together and keeping traps down.',
-    'Hold briefly at the torso, then allow arms and shoulder blades to glide forward under control.',
+    'Sit tall with soft knees and straight arms, feeling a stretch across your upper back.',
+    'Pull the handle to your belly button, squeezing your shoulder blades together without shrugging.',
+    'Pause, then let your arms and shoulders reach forward slowly.',
   ],
   'ex-leg-curl': [
-    'Align knee joint with machine pivot point and anchor hips down firmly against the seat.',
-    'Curl smoothly through full range toward the seat until hamstrings contract hard.',
-    'Lower slowly without letting the stack slam.',
+    'Line your knees up with the machine’s pivot and keep your hips pressed down.',
+    'Curl the pad all the way in until your hamstrings are fully squeezed.',
+    'Lower slowly, without letting the weights crash.',
   ],
   'ex-bicep-curl': [
-    'Set bench to ~45–60° incline, let upper arms hang straight down perpendicular to the floor.',
-    'Curl both dumbbells up while pinning elbows behind torso without swinging shoulders forward.',
-    'Lower until your arms are straight to work the biceps in the stretch.',
+    'Set the bench to about 45–60° and let your arms hang straight down.',
+    'Curl the dumbbells up, keeping your elbows back and your shoulders still.',
+    'Lower until your arms are straight, to stretch your biceps.',
   ],
   'ex-forearm-plank': [
-    'Stack elbows directly under shoulders with forearms parallel and feet hip-width apart.',
-    'Tuck pelvis slightly under, squeeze glutes and brace abs so lower back stays flat.',
-    'Breathe steadily through tension without letting hips sag or pike upward.',
+    'Put your elbows under your shoulders, forearms parallel, and feet hip-width apart.',
+    'Tuck your hips slightly, squeeze your glutes and brace your stomach so your lower back stays flat.',
+    'Breathe steadily and keep your hips from sagging or lifting.',
   ],
   'ex-side-plank': [
-    'Stack elbow directly under bottom shoulder and align ears, hips, and ankles in one straight line.',
-    'Lift your bottom hip off the floor by squeezing your side abs and glutes.',
-    'Hold steady without torso twisting forward.',
+    'Put your elbow under your shoulder, with your head, hips and ankles in one line.',
+    'Lift your bottom hip off the floor by squeezing your side and glutes.',
+    'Hold still, without twisting forward.',
   ],
   'ex-dead-hang': [
-    'Grip the bar shoulder-width with straight arms and let your body stretch out while you keep breathing.',
+    'Hold the bar shoulder-width with straight arms and let your body hang while you keep breathing.',
     'Let your shoulders stretch, or pull them slightly down, whichever feels better.',
-    'Step down gently rather than dropping off a fatigued grip.',
+    'Step down gently rather than dropping when your grip tires.',
+  ],
+};
+
+/**
+ * The 2–3 mistakes people most often make on each movement family, each with its fix, for the
+ * Form tab. Plain words only: say the body part and the move (content design skill).
+ */
+const FORM_MISTAKES_BY_FAMILY: Record<string, FormMistake[]> = {
+  'vector-pillar-horizontal-push': [
+    { mistake: 'Elbows flared out wide', fix: 'Keep them about 45° from your sides, like an arrow, not a T.' },
+    { mistake: 'Shoulders rolling forward at the top', fix: 'Keep your shoulder blades pinned back on the bench for every rep.' },
+    { mistake: 'Bouncing out of the bottom', fix: 'Pause for a moment at the stretch, then press.' },
+  ],
+  'vector-pillar-vertical-push': [
+    { mistake: 'Leaning back to finish the rep', fix: 'Squeeze your glutes and keep your ribs down.' },
+    { mistake: 'Pressing forward, not up', fix: 'Move your head back slightly so the weight travels straight up.' },
+  ],
+  'vector-pillar-horizontal-pull': [
+    { mistake: 'Pulling with your arms only', fix: 'Lead with your elbows and drive them toward your hips.' },
+    { mistake: 'Swinging your body to move the weight', fix: 'Keep your chest still; lighten the weight if you have to swing.' },
+    { mistake: 'Cutting the stretch short', fix: 'Let your arms reach all the way forward before the next rep.' },
+  ],
+  'vector-pillar-vertical-pull': [
+    { mistake: 'Shrugging your shoulders to your ears', fix: 'Pull your shoulders down first, then bend your elbows.' },
+    { mistake: 'Leaning far back', fix: 'Stay nearly upright with your chest lifted toward the bar.' },
+    { mistake: 'Half reps at the top', fix: 'Straighten your arms fully between reps.' },
+  ],
+  'vector-pillar-squat': [
+    { mistake: 'Knees caving in', fix: 'Push your knees out in line with your toes as you stand.' },
+    { mistake: 'Heels lifting', fix: 'Keep your weight over the middle of your foot.' },
+    { mistake: 'Chest dropping out of the bottom', fix: 'Brace before each rep and drive your upper back up first.' },
+  ],
+  'vector-pillar-hinge': [
+    { mistake: 'Rounding your lower back', fix: 'Stop the lowering where your back starts to round.' },
+    { mistake: 'Squatting the weight down', fix: 'Push your hips back; your shins stay nearly upright.' },
+    { mistake: 'Leaning back at the top', fix: 'Finish by squeezing your glutes, standing tall.' },
+  ],
+  'vector-iso-sidedelts': [
+    { mistake: 'Shrugging the weight up', fix: 'Keep your shoulders down and lead with your elbows.' },
+    { mistake: 'Swinging', fix: 'Use a weight you can lower slowly.' },
+  ],
+  'vector-iso-reardelts': [
+    { mistake: 'Squeezing your shoulder blades together', fix: 'Keep them relaxed and move your arms out wide.' },
+    { mistake: 'Pulling with your hands', fix: 'Lead with the backs of your elbows.' },
+  ],
+  'vector-iso-triceps': [
+    { mistake: 'Elbows drifting forward', fix: 'Keep your upper arms still at your sides.' },
+    { mistake: 'Stopping short of straight', fix: 'Straighten your arms fully on every rep.' },
+  ],
+  'vector-iso-biceps': [
+    { mistake: 'Swinging your body', fix: 'Keep your elbows still and your back against the bench or wall.' },
+    { mistake: 'Dropping the weight', fix: 'Take 2 seconds to lower it.' },
+  ],
+  'vector-iso-hamstrings': [
+    { mistake: 'Hips lifting off the pad', fix: 'Press your hips down for the whole rep.' },
+    { mistake: 'Rushing the lowering', fix: 'Take 2–3 seconds on the way back.' },
+  ],
+  'vector-iso-quads': [
+    { mistake: 'Kicking the weight up', fix: 'Lift smoothly and pause at the top.' },
+    { mistake: 'Short range at the bottom', fix: 'Let your knees bend all the way back before the next rep.' },
+  ],
+  'vector-iso-calves': [
+    { mistake: 'Bouncing at the bottom', fix: 'Pause for a second at the deepest stretch.' },
+    { mistake: 'Half reps', fix: 'Rise all the way onto the balls of your feet.' },
+  ],
+  'vector-iso-core': [
+    { mistake: 'Hips sagging', fix: 'Squeeze your glutes and keep a straight line from head to heels.' },
+    { mistake: 'Holding your breath', fix: 'Breathe slowly while you keep your stomach braced.' },
   ],
 };
 
 const FORM_STEPS_BY_FAMILY: Record<string, string[]> = {
   'vector-pillar-horizontal-push': [
-    'Anchor shoulder blades down and back against the bench or floor so your chest leads every rep.',
-    'Lower under 2–3s control until a clear stretch across the chest with elbows ~45° from torso.',
-    'Press up without losing your shoulder position or bouncing out of the bottom.',
+    'Pull your shoulder blades back and down so your chest leads every rep.',
+    'Lower over 2–3 seconds until you feel a stretch across your chest, elbows about 45° from your sides.',
+    'Press up without your shoulders rolling forward or bouncing at the bottom.',
   ],
   'vector-pillar-vertical-push': [
-    'Stack wrists over elbows, brace glutes and abs, and keep ribs tucked down.',
-    'Press overhead without leaning back too far or shrugging.',
-    'Lower slowly under control back to shoulder/chin level.',
+    'Keep your wrists over your elbows and squeeze your glutes and stomach.',
+    'Press overhead without leaning back or shrugging.',
+    'Lower slowly back to chin height.',
   ],
   'vector-pillar-horizontal-pull': [
-    'Start each rep by letting your shoulder blades move forward, without rounding your lower back.',
-    'Lead with elbows back toward hips/ribs rather than curling excessively with biceps.',
-    'Control the return back to full mid-back stretch.',
+    'Start each rep with your arms straight and your shoulders reaching forward, without rounding your lower back.',
+    'Pull your elbows back toward your hips rather than curling with your arms.',
+    'Let the weight back slowly until you feel a stretch across your upper back.',
   ],
   'vector-pillar-vertical-pull': [
-    'Begin from full overhead arm extension with shoulders pulled away from ears.',
-    'Drive elbows down toward your sides while lifting chest slightly toward the bar/handle.',
-    'Pause briefly at peak squeeze, then stretch all the way back overhead.',
+    'Start with straight arms overhead and your shoulders pulled away from your ears.',
+    'Pull your elbows down to your sides, lifting your chest toward the bar or handle.',
+    'Pause briefly, then let your arms go all the way back up.',
   ],
   'vector-pillar-squat': [
-    'Keep pressure spread evenly across heel, big toe, and little toe throughout the rep.',
-    'Brace torso before descending and let knees track smoothly over toes to full comfortable depth.',
-    'Stand smoothly out of the bottom while maintaining trunk angle.',
+    'Keep your weight spread across your whole foot through every rep.',
+    'Brace your stomach before you go down and let your knees follow your toes.',
+    'Stand back up smoothly, keeping your chest at the same angle.',
   ],
   'vector-pillar-hinge': [
-    'Keep a flat spine and brace core before pushing hips straight backward.',
-    'Feel the stretch in your hamstrings and glutes without rounding your lower back.',
-    'Drive hips forward into standing lockout by squeezing glutes.',
+    'Brace your stomach and keep your back flat, then push your hips straight back.',
+    'Go down until you feel a stretch in your hamstrings, without rounding your lower back.',
+    'Squeeze your glutes to push your hips forward and stand tall.',
   ],
   'vector-iso-sidedelts': [
-    'Keep a soft bend in your elbows and raise the weights slightly forward of your sides.',
-    'Stop near shoulder level rather than shrugging traps upward.',
-    'Control the lowering phase all the way down.',
+    'Keep your elbows slightly bent and raise the weights a little in front of your sides.',
+    'Stop at shoulder height, without shrugging.',
+    'Lower slowly all the way down.',
   ],
   'vector-iso-reardelts': [
-    'Keep torso braced and shoulder blades relaxed so rear shoulders do the work instead of mid-traps.',
+    'Brace your stomach and keep your shoulders relaxed, so the backs of your shoulders do the work.',
     'Sweep your elbows out to the sides without resting at the bottom.',
-    'Pause briefly at full contraction and resist gravity on the return.',
+    'Pause at the top and lower slowly.',
   ],
   'vector-iso-triceps': [
-    'Keep upper arms steady beside torso or overhead without swinging from the shoulders.',
-    'Move strictly through elbow extension to full contraction, then flex deep on the return.',
+    'Keep your upper arms still, at your sides or overhead, without swinging.',
+    'Straighten your elbows fully, then bend them well on the way back.',
   ],
   'vector-iso-biceps': [
-    'Pin upper arms calmly at your sides without heaving torso backward.',
-    'Curl all the way up smoothly and lower all the way down to straight arms.',
+    'Keep your upper arms at your sides without leaning back.',
+    'Curl all the way up, then lower all the way to straight arms.',
   ],
   'vector-iso-hamstrings': [
-    'Keep your hips pressed down flat so your lower back stays still.',
-    'Flex knees smoothly and control the slow return to near-full stretch.',
+    'Keep your hips pressed down so your lower back stays still.',
+    'Bend your knees smoothly, then lower slowly back to almost straight.',
   ],
   'vector-iso-quads': [
-    'Anchor back and hips into the seat pad before extending.',
-    'Control the lowering phase deeply rather than kicking up with momentum.',
+    'Sit back into the seat before you start.',
+    'Lower slowly all the way, rather than kicking the weight up.',
   ],
   'vector-iso-calves': [
-    'Pause for 1–2 seconds in the full bottom stretch on every rep to remove Achilles bounce.',
-    'Rise high onto the balls of your feet and squeeze briefly at the top.',
+    'Pause for 1–2 seconds at the bottom stretch on every rep, without bouncing.',
+    'Rise high onto the balls of your feet and squeeze at the top.',
   ],
   'vector-iso-core': [
-    'Brace ribs down toward pelvis before moving and avoid cranking the lower back.',
-    'Control every rep or hold with steady breathing instead of momentum.',
+    'Brace your stomach before you move and keep your lower back from arching.',
+    'Move or hold slowly, breathing steadily, without swinging.',
   ],
 };
 
@@ -285,9 +379,11 @@ export interface ExerciseDetailModel {
   overviewText?: string;
   biomechanicalCue?: string;
   formSteps: string[];
+  /** Common mistakes for the movement, each with its fix (Form tab). */
+  formMistakes: FormMistake[];
   formStepsSource: 'program' | 'library' | 'pattern';
-  hasTempoPacer: boolean;
-  customTempoText: string | null;
+  /** Today's prescription as four figures under the briefing: weight, reps in the tank, rest, tempo. */
+  todayFigures: { label: string; value: string; unit?: string }[];
   tempoBreakdown: string | null;
   restLabel: string | null;
   targetSummary: string;
@@ -556,9 +652,9 @@ export function buildExerciseDetailModel(params: {
   const formSteps = hasProgramSteps
     ? exercise.exerciseNotes!
     : idSteps ?? familySteps ?? [
-        'Establish a stable stance or brace before lifting the weight.',
-        'Lower under steady 2–3s control through full comfortable range of motion.',
-        'Stop each set with clean technique rather than sacrificing form on the last rep.',
+        'Get set and brace your stomach before you lift.',
+        'Lower over 2–3 seconds through a full, comfortable range.',
+        'End the set when your form starts to slip, not after.',
       ];
   const formStepsSource: 'program' | 'library' | 'pattern' = hasProgramSteps
     ? 'program'
@@ -571,8 +667,7 @@ export function buildExerciseDetailModel(params: {
     exerciseDef?.whyItWorks ||
     (!hasProgramSteps && exercise.notes ? exercise.notes : undefined);
 
-  const hasTempoPacer = Boolean(exercise.tempo && /^[\dXx]{4}$/.test(exercise.tempo));
-  const customTempoText = !hasTempoPacer && exercise.tempo ? exercise.tempo : null;
+  const hasTempoCode = Boolean(exercise.tempo && /^[\dXx]{4}$/.test(exercise.tempo));
   const tempoBreakdown = formatTempoCode(exercise.tempo);
   const restLabel = formatRestDuration(exercise.restSeconds);
 
@@ -597,7 +692,7 @@ export function buildExerciseDetailModel(params: {
   const targetParts = [
     `${workingSets.length} ${workingSets.length === 1 ? 'working set' : 'working sets'}`,
     loadStr ? `${loadStr} × ${repStr}` : repStr,
-    rirVal !== undefined ? `${rirVal} RIR` : undefined,
+    rirVal !== undefined ? `about ${rirVal} ${rirVal === 1 ? 'rep' : 'reps'} in the tank` : undefined,
   ].filter(Boolean);
   const targetSummary = targetParts.join(' · ');
 
@@ -768,6 +863,20 @@ export function buildExerciseDetailModel(params: {
     setStat('last', bestOf(lastSession?.sets ?? [])),
   ];
 
+  /** Weight, effort, rest and tempo as figures: the number leads, its unit follows in small type. */
+  const buildTodayFigures = (): ExerciseDetailModel['todayFigures'] => {
+    const figures: ExerciseDetailModel['todayFigures'] = [];
+    const load = loadStr && !isBwZero ? formatWeight(firstWorking?.targetWeightKg ?? 0).match(/^([\d.,]+) (\S+)$/) : null;
+    if (load) figures.push({ label: 'Weight', value: load[1], unit: isTwoDb ? `${load[2]} each` : load[2] });
+    else if (isBwZero) figures.push({ label: 'Weight', value: 'Bodyweight' });
+    if (rirVal !== undefined) figures.push({ label: 'In the tank', value: `${rirVal}`, unit: rirVal === 1 ? 'rep' : 'reps' });
+    const rest = restLabel?.match(/^([\d.]+)\s*(.+)$/);
+    if (rest) figures.push({ label: 'Rest', value: rest[1], unit: rest[2] });
+    if (hasTempoCode && exercise.tempo) figures.push(tempoFigure(exercise.tempo));
+    else if (exercise.tempo) figures.push({ label: 'Tempo', value: exercise.tempo });
+    return figures;
+  };
+
   return {
     title: exercise.name,
     primaryMuscle,
@@ -779,9 +888,9 @@ export function buildExerciseDetailModel(params: {
     overviewText,
     biomechanicalCue: exerciseDef?.biomechanicalCue,
     formSteps,
+    formMistakes: FORM_MISTAKES_BY_FAMILY[getMovementVectorId(exerciseDef ?? exercise)] ?? [],
     formStepsSource,
-    hasTempoPacer,
-    customTempoText,
+    todayFigures: workingSets.length > 0 ? buildTodayFigures() : [],
     tempoBreakdown,
     restLabel,
     targetSummary,

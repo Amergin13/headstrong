@@ -744,12 +744,12 @@ Rest between sets depends on the exercise's role: longest for the main lift of t
 
 ### execution-tempo
 
-Exercises can carry a 4-digit tempo: seconds lowering, pause at the bottom, lifting (X = as fast as possible), pause at the top, e.g. 3110. The tempo pacer counts it out. Tempo is a technique and control cue; it is not used to calculate load or progress.
+Exercises can carry a 4-digit tempo: seconds lowering, pause at the bottom, lifting (X = as fast as possible), pause at the top, e.g. 3110. The exercise details show it as one figure, the seconds for each part of the rep. Tempo is a technique and control cue; it is not used to calculate load or progress.
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
 - **Sources:** Schoenfeld, Ogborn & Krieger (2015), rep duration 0.5–8 s gives similar hypertrophy; Wilk, Zajac & Tufano (2021), tempo review
 - **Poliquin:** Taken from Poliquin. The tempo notation is Poliquin's. Treise keeps it as a control cue but does not tie rep speed or time under tension to specific adaptations, which later research does not support.
-- **Code:** [`buildTempoPhases`](../src/components/train/TempoPacer.tsx)
+- **Code:** [`tempoFigure`](../src/services/exerciseDetails.ts)
 - **Review:** unreviewed
 
 ## Training-load metrics

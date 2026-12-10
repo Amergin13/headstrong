@@ -563,7 +563,6 @@ import {
   calculateBarbellPlatesForInventory,
   snapWeightToInventory,
 } from '../equipmentInventory';
-import { getExerciseFormClip, resolveFormClipPattern } from '../../services/exerciseFormClips';
 import {
   isRestChimeMuted,
   setRestChimeMuted,
@@ -11805,7 +11804,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const exCardSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseCard.tsx'), 'utf8');
     const detailModalSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     const trainTabSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/TrainTab.tsx'), 'utf8');
-    const { buildExerciseDetailModel, buildExerciseTrendSpec } = await import('../../services/exerciseDetails');
+    const { buildExerciseDetailModel, buildExerciseTrendSpec, tempoFigure } = await import('../../services/exerciseDetails');
     const { buildExerciseInsight } = await import('../../services/exerciseInsight');
     const storage58 = await import('../../services/storage');
 
@@ -11821,7 +11820,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         commonHeaderSrc58.includes('role="menu"') &&
         exCardSrc58.includes('onOpenDetail') &&
         exCardSrc58.includes('<ExerciseDetailModal') &&
-        exCardSrc58.includes('Open exercise details, form and history') &&
+        exCardSrc58.includes('Open details and history for') &&
         exCardSrc58.includes("hasSavedNote ? 'Edit note' : 'Add note'") &&
         exCardSrc58.includes('variant="minimal"'),
       'ExerciseCard 3-dot menu houses Exercise details, Swap exercise, and Add/Edit note while inline TrendChart renders minimal trend-line mode'
@@ -11843,18 +11842,17 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailModalSrc58.includes('role="tablist"') &&
         detailModalSrc58.includes('role="tabpanel"') &&
         detailModalSrc58.includes("{ id: 'overview', label: 'Overview' }") &&
-        detailModalSrc58.includes("{ id: 'form', label: 'Form' }") &&
         detailModalSrc58.includes("{ id: 'history', label: 'History' }") &&
+        !detailModalSrc58.includes("label: 'Form'") &&
         detailModalSrc58.includes('useUnits()') &&
-        detailModalSrc58.includes('<TempoPacer') &&
+        !detailModalSrc58.includes('TempoPacer') &&
         detailModalSrc58.includes('<ProgressChartCard embedded') &&
-        detailModalSrc58.includes('Form &amp; execution') &&
-        !detailModalSrc58.includes('History &amp; performance') &&
+        detailModalSrc58.includes('fromWorkout &&') &&
         detailModalSrc58.includes('<StatRow') &&
         !detailModalSrc58.includes('wk-pill tabular-nums') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
         pastWorkoutSrc58.includes('onSelectExercise'),
-      'ExerciseDetailModal exposes a consistent 3-tab canonical view (Overview, Form, History) wired across Workout, Progress and Past Workouts'
+      'ExerciseDetailModal exposes a consistent 2-tab canonical view (Overview, History) wired across Workout, Progress and Past Workouts'
     );
 
     const demo58 = storage58.resetAllToSeedData();
@@ -11899,6 +11897,35 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         emptyModel.loggedSessions.length === 0 &&
         emptyModel.headlineStats.map((s) => `${s.label} ${s.value}`).join('|') === 'Estimated max —|Best set —|Last —',
       'buildExerciseDetailModel accurately builds muscles, form steps, real workout history, Amber Shield cue, and empty states without fabricated metrics'
+    );
+
+    // Today's figures come from the session's own targets (weight, reps in the tank, rest, tempo), never
+    // invented; the tempo reads as the parts of a rep and their seconds; every pattern has common mistakes.
+    const todayEx58 = {
+      ...sampleEx,
+      restSeconds: 120,
+      tempo: '3110',
+      sets: sampleEx.sets.map((st) => ({ ...st, isCompleted: false, targetWeightKg: 26, targetRir: 2 })),
+    };
+    const todayModel58 = buildExerciseDetailModel({
+      exercise: todayEx58,
+      exerciseDef: benchDef,
+      workouts: demo58.workouts,
+      biometrics: [],
+      bodyweightKg: 80,
+      readinessState: 'Normal',
+      formatWeight: (kg) => `${Math.round(kg)} kg`,
+      formatPreciseWeight: (kg) => `${Math.round(kg * 10) / 10} kg`,
+    });
+    const figure58 = (label: string) => todayModel58.todayFigures.find((f) => f.label === label);
+    assert(
+      figure58('Weight')?.value === '26' &&
+        figure58('In the tank')?.value === '2' &&
+        figure58('Rest')?.value === '2' &&
+        figure58('Lower · pause · lift')?.value === '3 · 1 · 1' &&
+        JSON.stringify(tempoFigure('31X0')) === JSON.stringify({ label: 'Lower · pause · lift', value: '3 · 1 · fast' }) &&
+        todayModel58.formMistakes.length >= 2,
+      'Exercise details: Today shows the session\'s weight, reps in the tank, rest and tempo as figures, and lists common mistakes'
     );
 
     // Last is the latest session's best set; Best set is the heaviest ever (the least help on an
@@ -13338,7 +13365,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       balanceCardSrc.includes('onFixImbalanceWithCoach') &&
-        exDetailSrc.includes('Swap in program') &&
         exDetailSrc.includes('onAskCoachToAdapt') &&
         progPlanSrc.includes('Changes to your plan') &&
         progPlanSrc.includes('Reset all') &&
@@ -15404,7 +15430,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const swapSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/train/ExerciseSwapModal.tsx'), 'utf8');
     const restSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/common/RestTimerModal.tsx'), 'utf8');
     const detailSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
-    const clipPlayerSrc67 = fs67.readFileSync(path67.join(process.cwd(), 'src/components/train/ExerciseFormClipPlayer.tsx'), 'utf8');
     setRestChimeMuted(true);
     const mutedTrue67 = isRestChimeMuted();
     setRestChimeMuted(false);
@@ -15420,17 +15445,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'ExerciseSwapModal offers 1-tap today vs permanent swap; RestTimerModal delivers lock-screen/haptic/music-safe alerts'
     );
 
-    const everyCatalogHasClip67 = SEED_EXERCISES.every((ex) => {
-      const clip = getExerciseFormClip(ex);
-      return clip.muted === true && clip.loop === true && clip.offlineCached === true && clip.phases.length === 3;
-    });
+    // The details screen links out to a YouTube demo instead of embedding one: nothing loads or is sent until the tap.
     assert(
-      everyCatalogHasClip67 &&
-        resolveFormClipPattern({ id: 'ex-assisted-chinup', name: 'Assisted Chin-Up', pillar: 'Vertical Pull' }) === 'vertical_pull' &&
-        detailSrc67.includes('ExerciseFormClipPlayer') &&
-        !/youtube\.com|youtu\.be|<iframe/i.test(detailSrc67) &&
-        !/youtube\.com|youtu\.be|<iframe/i.test(clipPlayerSrc67),
-      `All ${SEED_EXERCISES.length} catalog exercises map to offline-cached, muted, looping form clips with zero external YouTube embeds`
+      !/<iframe/i.test(detailSrc67) &&
+        detailSrc67.includes('https://www.youtube.com/results?search_query=') &&
+        detailSrc67.includes('rel="noopener noreferrer"'),
+      'Exercise details link out to a YouTube demo (no embedded player or iframe)'
     );
 
     // --- 3. Optional Habit Anchors, Active-Day Cooldown Merge, and Pro-Rated Monthly Targets ---
@@ -16731,7 +16751,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       pillMatches72.length === 0 &&
         exCardSrc72.indexOf('{superset && <span className="wk-label block mb-1">{superset}</span>}') <
-          exCardSrc72.indexOf('<h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>') &&
+          exCardSrc72.indexOf('<h3 className="wk-h1">') &&
         !exCardSrc72.includes('bodyweight counted') &&
         !exCardSrc72.includes('weeklyMuscleVolume') &&
         !exCardSrc72.includes('this week') &&
