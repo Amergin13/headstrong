@@ -164,7 +164,7 @@ export const CompositionCard: React.FC<CompositionCardProps> = ({
                       const f = figure(row, v);
                       return row.unit === '%' ? `${f.value}%` : `${f.value} ${f.unit}`;
                     }}
-                    positiveProgress={row.onGoal}
+                    polarity={row.onGoal ? 'positive' : 'neutral'}
                     label={`${row.label}: ${changeText(row).toLowerCase()}${overview.since ? ` since ${formatShortDate(overview.since, 'auto')}` : ''}`}
                   />
                 </li>
