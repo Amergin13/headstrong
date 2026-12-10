@@ -145,7 +145,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
     {
       id: 'details',
       label: 'Exercise details',
-      ariaLabel: `Open exercise details, form and history for ${exercise.name}`,
+      ariaLabel: `Open details and history for ${exercise.name}`,
       icon: <Info className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
       onSelect: () => {
         triggerHaptic('light');
@@ -249,7 +249,21 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       <div className="wk-card-header">
         <div className="min-w-0">
           {superset && <span className="wk-label block mb-1">{superset}</span>}
-          <h3 className="wk-h1">{formatSentenceCase(exercise.name)}</h3>
+          {/* The name opens the exercise details, as in the established lifting logs. */}
+          <h3 className="wk-h1">
+            <button
+              type="button"
+              className="text-left"
+              aria-label={`Open details and history for ${exercise.name}`}
+              onClick={() => {
+                triggerHaptic('light');
+                if (onOpenDetail) onOpenDetail();
+                else setDetailOpen(true);
+              }}
+            >
+              {formatSentenceCase(exercise.name)}
+            </button>
+          </h3>
         </div>
         <OverflowMenu
           triggerAriaLabel={`More options for ${exercise.name}`}
@@ -420,6 +434,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           exercise={exercise}
           exerciseDef={exerciseDef}
           workouts={workouts}
+          fromWorkout
           insight={insight}
           bodyweightKg={bodyweightKg}
           muscleLabel={muscleLabel}

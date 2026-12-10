@@ -1,7 +1,7 @@
 import { formatLength } from '../../utils/units';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightLeft, Disc, Plus, Sparkles, X } from 'lucide-react';
+import { ExternalLink, PlayCircle, Sparkles, X } from 'lucide-react';
 import { InterventionActionBar } from '../common/Header';
 import type { CoachIntervention } from '../../services/coachInterventions';
 import {
@@ -23,20 +23,17 @@ import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import { formatWorkoutDate } from '../../utils/date';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 import { StatRow } from '../analytics/ProgressOverviewCards';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { buildExerciseProgressChart } from '../../services/progressSeries';
 import { HeaderActionButton } from '../common/Header';
-import { TempoPacer } from './TempoPacer';
-import { getExerciseFormClip } from '../../services/exerciseFormClips';
-import { ExerciseFormClipPlayer } from './ExerciseFormClipPlayer';
-import { isWorkingSet } from '../../engine/sets';
 
-export type ExerciseDetailTab = 'overview' | 'form' | 'history';
+export type ExerciseDetailTab = 'overview' | 'history';
 
+/** The exercise itself, then its progress and sessions: the same two tabs from every entry point. */
 const TABS: { id: ExerciseDetailTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'form', label: 'Form' },
   { id: 'history', label: 'History' },
 ];
 
@@ -53,6 +50,8 @@ export interface ExerciseDetailModalProps {
   goalPhase?: GoalPhase;
   prescription?: ProgressionPrescription;
   readinessState?: ReadinessState;
+  /** Opened from an exercise card in today's workout: adds the Today section with the target, tempo and warm-up. */
+  fromWorkout?: boolean;
   /** Optional starting tab; defaults to Overview for a consistent view from every entry point. */
   initialTab?: ExerciseDetailTab;
   onAddSet?: (isWarmup?: boolean) => void;
@@ -84,15 +83,12 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   goalPhase = 'Lean Bulk',
   prescription,
   readinessState = 'Normal',
+  fromWorkout = false,
   initialTab = 'overview',
-  onAddSet,
-  onOpenSwap,
-  onOpenPlateCalc,
   intervention,
   onAcceptIntervention,
   onDismissIntervention,
   onAskCoachToAdapt,
-  onAskCoach,
   onClose,
 }) => {
   const units = useUnits();
@@ -100,7 +96,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const pressedBackdrop = useRef(false);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<ExerciseDetailTab>(initialTab);
-  const [setAddedNotice, setSetAddedNotice] = useState<string | null>(null);
   const [resolvingIntervention, setResolvingIntervention] = useState<{
     item: CoachIntervention;
     phase: 'accepted' | 'exiting' | 'dismissing';
@@ -148,7 +143,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
   useEffect(() => {
     setActiveTab(initialTab);
-    setSetAddedNotice(null);
   }, [exercise.exerciseId, initialTab]);
 
   useEffect(() => {
@@ -166,14 +160,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const workingSets = exercise.sets.filter((s) => isWorkingSet(s));
-  const hasActiveTarget = workingSets.length > 0;
-  const firstWorkingSet = workingSets[0];
-  const currentWeight = firstWorkingSet?.targetWeightKg ?? exercise.sets[0]?.targetWeightKg ?? 20;
-  const plannedWeightKg = firstWorkingSet?.targetWeightKg ?? 0;
-  const isBodyweightOnly =
-    exercise.equipment === 'bodyweight' && (!exercise.isWeightedCalisthenic || plannedWeightKg === 0);
-  const isCompleted = hasActiveTarget && workingSets.every((s) => s.completed);
 
   const resolvedInsight = useMemo(() => {
     if (insight) return insight;
@@ -239,30 +225,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     [exerciseDef, exercise, workouts, bodyweightKg, biometrics, exerciseCatalog, units]
   );
 
-  const formClip = useMemo(
-    () => getExerciseFormClip(exerciseDef ?? exercise),
-    [exerciseDef, exercise]
-  );
 
-
-  /** Last, Best set and Est. max as one borderless row (the same one the Strength card uses), shown
-   * the same way on the Overview and History tabs. Est. max is in the accent colour that keys the
-   * sparkline on History. */
-  const headlineFigures = () => (
-    <StatRow
-      flush
-      stats={detail.headlineStats.map((stat) => {
-        const parts = stat.value.match(/^([\d.,]+) (kg|lb|reps)$/);
-        return {
-          label: stat.label,
-          value: parts ? parts[1] : stat.value,
-          ...(parts ? { unit: parts[2] } : {}),
-          // A line is kept under every figure, so the three sit level.
-          note: stat.note ?? '\u00a0',
-        };
-      })}
-    />
-  );
 
   /** One set's load and reps, the numbers in primary ink and the units and × muted. */
   const setLoad = (st: ExerciseLoggedSessionEntry['sets'][number]) => {
@@ -294,9 +257,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const secondaryButton =
     'wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform';
 
-  const hasQuickActions = Boolean(
-    onAddSet || onOpenPlateCalc || onOpenSwap || onAskCoach || (!isCompleted && onAskCoachToAdapt)
-  );
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -334,7 +294,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
           <div
             role="tablist"
             aria-label="Exercise sections"
-            className="wk-segments grid-cols-3"
+            className="wk-segments grid-cols-2"
           >
             {TABS.map((tab, idx) => {
               const selected = activeTab === tab.id;
@@ -363,7 +323,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
         {/* Tab Panel Scroll Body */}
         <div ref={scrollBodyRef} className="wk-sheet-body">
-          {/* TAB 1: OVERVIEW — Immediate target, progression, quick workout tools & anatomy */}
+          {/* TAB 1: OVERVIEW — today's context (from a workout card only), what it trains, how to do it, common mistakes */}
           {activeTab === 'overview' && (
             <div
               id={`${uid}-panel-overview`}
@@ -438,255 +398,63 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </section>
               )}
 
-              <span className="wk-caption block" style={{ color: 'var(--color-text-secondary)' }}>
-                {detail.equipmentLabel} · {detail.primaryMuscle}
-              </span>
-
-              {/* Primary Focus Card: Today's Target (in workout) OR Performance Snapshot (outside workout) */}
-              <section aria-label="Exercise overview and target" className="wk-raised flex flex-col gap-3">
-                {hasActiveTarget ? (
-                  <div>
-                    <span className="wk-label block">Today&apos;s target</span>
-                    <p className="wk-subhead tabular-nums mt-1" style={{ color: 'var(--color-text-primary)' }}>
-                      {detail.targetSummary}
-                      {detail.restLabel ? ` · ${detail.restLabel} rest` : ''}
-                    </p>
-                    {prescription?.reason && (
-                      <p className="wk-caption mt-1 max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
-                        {prescription.reason}
+              {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
+              {/* Today: only from a workout card. The card's own two-line briefing, then today's four figures (weight,
+                  reps in the tank, rest, tempo), then why the weight and the warm-up in plain sentences. */}
+              {fromWorkout && detail.todayFigures.length > 0 && (
+                <section aria-label="Today" className="wk-raised flex flex-col gap-4">
+                  <span className="wk-label">Today</span>
+                  {resolvedInsight?.summary && <CoachSummaryText text={resolvedInsight.summary} splitBy="lines" />}
+                  {/* The four numbers to lift by, two to a row, in the same figure style as the History chart. */}
+                  <div className="flex flex-col gap-4">
+                    {[detail.todayFigures.slice(0, 2), detail.todayFigures.slice(2, 4)]
+                      .filter((row) => row.length > 0)
+                      .map((row) => (
+                        <StatRow key={row[0].label} flush stats={row} />
+                      ))}
+                  </div>
+                  {[prescription?.reason, detail.readinessNote,
+                    detail.intensityProtocol ? `${detail.intensityProtocol.name}: ${detail.intensityProtocol.instruction}` : '',
+                    detail.warmupSteps.length > 0
+                      ? `Warm up with ${detail.warmupSteps.map((st) => `${units.format(st.targetWeightKg)} × ${st.reps}`).join(', ')}.`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .map((line) => (
+                      <p key={line} className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+                        {line}
                       </p>
-                    )}
-                  </div>
-                ) : (
-                  headlineFigures()
-                )}
-
-                {detail.loadExplanation && (
-                  <p
-                    className="wk-caption pt-2 border-t max-w-prose"
-                    style={{
-                      borderColor: 'var(--color-border-subtle)',
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {detail.loadExplanation}
-                  </p>
-                )}
-
-                {detail.intensityProtocol && (
-                  <p
-                    className="wk-caption pt-2 border-t max-w-prose"
-                    style={{
-                      borderColor: 'var(--color-border-subtle)',
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    <span className="wk-meta-title" style={{ color: 'var(--color-text-primary)' }}>
-                      {detail.intensityProtocol.name}:
-                    </span>{' '}
-                    {detail.intensityProtocol.instruction}
-                  </p>
-                )}
-
-                {detail.readinessNote && (
-                  <p
-                    className="wk-caption pt-2 border-t"
-                    style={{
-                      borderColor: 'var(--color-border-subtle)',
-                    }}
-                  >
-                    {detail.readinessNote}
-                  </p>
-                )}
-
-                {detail.overviewText && (
-                  <p
-                    className="wk-body max-w-prose pt-2 border-t"
-                    style={{
-                      borderColor: 'var(--color-border-subtle)',
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    {detail.overviewText}
-                  </p>
-                )}
-              </section>
-
-              {/* Quick Actions */}
-              {hasQuickActions && (
-                <section aria-label="Quick actions" className="flex flex-col gap-2">
-                  <h3 className="wk-label">Quick actions</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {onAskCoach && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onClose();
-                          onAskCoach(exercise.exerciseId);
-                        }}
-                      >
-                        <Sparkles
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: 'var(--color-coach-accent)' }}
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                        />
-                        <span>Ask Treise</span>
-                      </button>
-                    )}
-                    {onOpenSwap && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onClose();
-                          onOpenSwap();
-                        }}
-                      >
-                        <ArrowRightLeft className="w-4 h-4" aria-hidden="true" />
-                        <span>Swap exercise</span>
-                      </button>
-                    )}
-                    {!isCompleted && onAskCoachToAdapt && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onClose();
-                          onAskCoachToAdapt(
-                            `Swap ${exercise.name} across my whole program`,
-                            exercise.exerciseId
-                          );
-                        }}
-                      >
-                        <Sparkles
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: 'var(--color-coach-accent)' }}
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                        />
-                        <span>Swap in program</span>
-                      </button>
-                    )}
-                    {onOpenPlateCalc && exercise.equipment === 'barbell' && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onClose();
-                          onOpenPlateCalc(currentWeight);
-                        }}
-                      >
-                        <Disc className="w-4 h-4" aria-hidden="true" />
-                        <span>Plates</span>
-                      </button>
-                    )}
-                    {onAddSet && !isBodyweightOnly && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onAddSet(true);
-                          setSetAddedNotice('Warm-up set added to today’s table.');
-                        }}
-                      >
-                        <Plus className="w-4 h-4" aria-hidden="true" />
-                        <span>Warm-up set</span>
-                      </button>
-                    )}
-                    {onAddSet && (
-                      <button
-                        type="button"
-                        className={secondaryButton}
-                        onClick={() => {
-                          triggerHaptic('light');
-                          onAddSet(false);
-                          setSetAddedNotice('Working set added to today’s table.');
-                        }}
-                      >
-                        <Plus className="w-4 h-4" aria-hidden="true" />
-                        <span>Add set</span>
-                      </button>
-                    )}
-                  </div>
-                  {setAddedNotice && (
-                    <p
-                      role="status"
-                      className="wk-caption"
-                      style={{ color: 'var(--color-status-positive)' }}
-                    >
-                      {setAddedNotice}
-                    </p>
-                  )}
+                    ))}
                 </section>
               )}
 
-              {/* Anatomy & Mechanics */}
-              <section aria-label="Muscles and mechanics" className="wk-raised">
-                <dl className="grid grid-cols-2 gap-3">
-                  <div>
-                    <dt className="wk-label">Muscles worked</dt>
-                    <dd className="wk-body mt-1" style={{ color: 'var(--color-text-primary)' }}>
-                      {detail.primaryMuscle}
-                      {detail.secondaryMuscles.length > 0 && (
-                        <span style={{ color: 'var(--color-text-secondary)' }}>
-                          {` · ${detail.secondaryMuscles.join(', ')}`}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="wk-label">Movement</dt>
-                    <dd className="wk-body mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-                      {detail.movementPattern}
-                      {detail.resistanceLabel ? ` · ${detail.resistanceLabel}` : ''}
-                    </dd>
-                  </div>
-                  {detail.joints.length > 0 && (
-                    <div>
-                      <dt className="wk-label">Joint focus</dt>
-                      <dd className="wk-body mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-                        {detail.joints.join(', ')}
-                      </dd>
-                    </div>
+              {/* What it trains: the muscles in one line, then why this exercise. */}
+              <section aria-label="What it trains" className="wk-raised flex flex-col gap-2">
+                <span className="wk-label">What it trains</span>
+                <p className="wk-body" style={{ color: 'var(--color-text-primary)' }}>
+                  {detail.primaryMuscle}
+                  {detail.secondaryMuscles.length > 0 && (
+                    <span style={{ color: 'var(--color-text-secondary)' }}>
+                      {`, with your ${detail.secondaryMuscles.map((m) => m.toLowerCase()).join(' and ')} helping`}
+                    </span>
                   )}
-                  {detail.tempoBreakdown && (
-                    <div>
-                      <dt className="wk-label">Tempo</dt>
-                      <dd className="wk-body mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-                        {detail.tempoBreakdown}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              </section>
-            </div>
-          )}
-
-          {/* TAB 2: FORM — Demonstration clip, execution cues, pacing & warm-up prep */}
-          {activeTab === 'form' && (
-            <div
-              id={`${uid}-panel-form`}
-              role="tabpanel"
-              aria-labelledby={`${uid}-tab-form`}
-              className="flex flex-col gap-4"
-            >
-              <ExerciseFormClipPlayer clip={formClip} />
-
-              <section aria-label="Form and execution" className="wk-raised flex flex-col gap-3">
-                <h3 className="wk-label">Form &amp; execution</h3>
-                {detail.biomechanicalCue && (
-                  <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-primary)' }}>
-                    {detail.biomechanicalCue}
+                </p>
+                {detail.overviewText && (
+                  <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+                    {detail.overviewText}
                   </p>
                 )}
-                <ol className="flex flex-col gap-2">
+                {detail.loadExplanation && (
+                  <p className="wk-caption max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+                    {detail.loadExplanation}
+                  </p>
+                )}
+              </section>
+
+              {/* How to do it: the cues, numbered, in plain words. */}
+              <section aria-label="How to do it" className="wk-raised flex flex-col gap-3">
+                <span className="wk-label">How to do it</span>
+                <ol className="flex flex-col gap-3">
                   {detail.formSteps.map((step, idx) => (
                     <li key={idx} className="wk-body flex items-start gap-3">
                       <span
@@ -701,43 +469,38 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                       >
                         {idx + 1}
                       </span>
-                      <span className="max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+                      <span className="max-w-prose" style={{ color: 'var(--color-text-primary)' }}>
                         {step}
                       </span>
                     </li>
                   ))}
                 </ol>
+                {/* A demo on YouTube, opened in YouTube itself: nothing loads or is sent until the athlete taps.
+                    A search for now; one chosen video per exercise replaces it once the videos are picked. */}
+                <a
+                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise.name} form`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform"
+                  onClick={() => triggerHaptic('light')}
+                >
+                  <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Find a demo on YouTube</span>
+                  <ExternalLink className="w-4 h-4 shrink-0" style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
+                </a>
               </section>
-
-              {detail.intensityProtocol && (
-                <section aria-label="Intensity protocol" className="wk-raised">
-                  <span className="wk-label block mb-1">{detail.intensityProtocol.name}</span>
-                  <p className="wk-body max-w-prose">{detail.intensityProtocol.instruction}</p>
-                </section>
-              )}
-
-              {detail.hasTempoPacer && exercise.tempo && <TempoPacer tempo={exercise.tempo} />}
-
-              {!detail.hasTempoPacer && detail.customTempoText && (
-                <p className="wk-caption" style={{ color: 'var(--color-text-secondary)' }}>
-                  Tempo / duration target: {detail.customTempoText}
-                </p>
-              )}
-
-              {detail.warmupSteps.length > 0 && (
-                <section aria-label="Warm-up ramp" className="wk-raised flex flex-col gap-2">
-                  <span className="wk-label block">Warm-up ramp</span>
-                  <ul className="flex flex-col gap-1">
-                    {detail.warmupSteps.map((step) => (
-                      <li
-                        key={step.setNumber}
-                        className="wk-body flex items-center justify-between gap-2 tabular-nums"
-                      >
-                        <span style={{ color: 'var(--color-text-primary)' }}>
-                          {units.format(step.targetWeightKg)} × {step.reps}
+              {/* Common mistakes: what people get wrong on this movement, each with its fix. */}
+              {detail.formMistakes.length > 0 && (
+                <section aria-label="Common mistakes" className="wk-raised flex flex-col gap-3">
+                  <span className="wk-label">Common mistakes</span>
+                  <ul className="flex flex-col gap-3">
+                    {detail.formMistakes.map((m) => (
+                      <li key={m.mistake} className="flex flex-col gap-1">
+                        <span className="wk-body" style={{ color: 'var(--color-text-primary)' }}>
+                          {m.mistake}
                         </span>
-                        <span className="wk-caption">
-                          {step.percentage}% · {step.restLabel}
+                        <span className="wk-caption max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+                          {m.fix}
                         </span>
                       </li>
                     ))}
@@ -747,7 +510,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: HISTORY — the exercise trend card & logged sessions */}
+          {/* TAB 2: HISTORY — progress over time, then every logged session */}
           {activeTab === 'history' && (
             <div
               id={`${uid}-panel-history`}
@@ -755,9 +518,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               aria-labelledby={`${uid}-tab-history`}
               className="flex flex-col gap-4"
             >
-              {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
               <ProgressChartCard embedded defaultTimeline="ALL" chart={historyChart} />
-
 
               {detail.loggedSessions.length === 0 ? (
                 <p className="wk-body">
@@ -823,3 +584,4 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
     document.body
   );
 };
+

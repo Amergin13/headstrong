@@ -407,7 +407,7 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
       importModalSrc.includes('parseTrainingImportArchiveOrText') &&
       importModalSrc.includes('.zip') &&
       analyticsSrc.includes('bestOneRepMaxKg') &&
-      detailModalSrc.includes('headlineStats') &&
+      detailModalSrc.includes('<ProgressChartCard embedded') &&
       appSrc.includes("tag: 'Training history imported'") &&
       appSrc.includes("tag: 'Program imported'") &&
       appSrc.includes("setProgressDetailRequest({ detail: 'bests'"),

@@ -1854,6 +1854,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           return (
             <ExerciseDetailModal
               exercise={detailEx}
+              fromWorkout
               exerciseDef={detailDef}
               exerciseCatalog={exerciseCatalog}
               workouts={detailInsightWorkouts}

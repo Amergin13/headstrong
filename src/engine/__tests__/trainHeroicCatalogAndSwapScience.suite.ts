@@ -3,7 +3,6 @@ import { getExerciseBiomechanicalMeta } from '../knowledgeGraph';
 import { getMovementVectorId, getVectorImplementOptions } from '../progression';
 import { isTimedExercise, toCombinedExternalLoadKg, usesOneDumbbell, usesTwoDumbbells } from '../e1rm';
 import { rankSwapRecommendations, resolvePlaneAngle } from '../../services/swapRecommendations';
-import { getExerciseFormClip } from '../../services/exerciseFormClips';
 import { parseCompetitorCsv } from '../../services/competitorCsvImport';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { ExerciseSession, TrainHeroicCategory } from '../types';
@@ -90,14 +89,6 @@ export async function runTrainHeroicCatalogAndSwapScienceSuite(
     `All 14 specialty real-world implements represented (${presentImplements.size} distinct implement labels)`
   );
 
-  const allClipsValid = SEED_EXERCISES.every((def) => {
-    const clip = getExerciseFormClip(def);
-    return clip.muted && clip.loop && clip.offlineCached && clip.phases.length >= 2;
-  });
-  assert(
-    allClipsValid,
-    `All ${SEED_EXERCISES.length} exercises resolve to offline-cached, muted, looping biomechanical form clips`
-  );
 
   // 2. Movement-Family Cleanliness & Strict Compound <-> Isolation Separation
   const dbFlySwap = rankSwapRecommendations({
