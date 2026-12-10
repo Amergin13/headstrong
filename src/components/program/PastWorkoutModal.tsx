@@ -1,10 +1,11 @@
 import { formatWorkoutDate } from '../../utils/date';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight, Pencil, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { ExerciseSession, WorkoutSession } from '../../engine/types';
 import { clampRir } from '../../engine/continuityEngine';
-import { isTimedExercise } from '../../engine/e1rm';
+import { bestSessionE1rmKg, isTimedExercise } from '../../engine/e1rm';
+import { ExerciseRow, ObjectRowList } from '../common/ObjectRow';
 import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { useUnits } from '../../utils/unitsContext';
 import { triggerHaptic } from '../../utils/haptics';
@@ -189,25 +190,17 @@ export const PastWorkoutModal: React.FC<PastWorkoutModalProps> = ({
             return (
               <div
                 key={ex.id}
-                className="pt-3"
                 style={{ borderTop: '1px solid var(--color-border-subtle)' }}
               >
-                {onSelectExercise && !isEditing ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onSelectExercise(ex);
-                    }}
-                    aria-label={`Open details for ${formatSentenceCase(ex.name)}`}
-                    className="w-full text-left flex items-center justify-between gap-2 min-h-[44px]"
-                  >
-                    <span className="wk-subhead">{formatSentenceCase(ex.name)}</span>
-                    <ChevronRight className="wk-chevron shrink-0" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                ) : (
-                  <div className="wk-subhead">{formatSentenceCase(ex.name)}</div>
-                )}
+                {/* The Exercise row (ObjectRow.tsx); the sheet already says the date, so the row doesn't. */}
+                <ObjectRowList>
+                  <ExerciseRow
+                    name={ex.name}
+                    context={`${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`}
+                    e1rmKg={isPureBw || ex.isWeightedCalisthenic || timed ? undefined : bestSessionE1rmKg(ex, 0)}
+                    onOpen={onSelectExercise && !isEditing ? () => onSelectExercise(ex) : undefined}
+                  />
+                </ObjectRowList>
 
                 {isEditing ? (
                   <div className="flex flex-col gap-2 mt-2">

@@ -330,6 +330,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     additiveRule: 'Reuse TrendChart (+ buildExerciseTrendSpec), CoachSummaryText, and ExerciseCard across tabs rather than building lookalike card or chart clones.',
   },
   {
+    id: 'canon-object-rows',
+    domain: 'One Row per Object (Exercise, Workout; then Session, Set, Muscle, Phase, Body part)',
+    kind: 'ui_surface',
+    canonicalFiles: ['src/components/common/ObjectRow.tsx'],
+    additiveRule:
+      'Draw every list row of an OBJECT_MODEL object with ObjectRow or its object wrapper (ExerciseRow, WorkoutRow): name, one metadata line in the object\'s fixed order joined with " · ", one figure on the right, a chevron when it opens. Statuses: done tick, the one filled pill for the current one, upcoming as its date. Spec: ds-object-rows.',
+    ownedSymbols: ['ObjectRow', 'ObjectRowList', 'ExerciseRow', 'WorkoutRow', 'joinMeta', 'useSetFigure'],
+  },
+  {
     id: 'canon-product-telemetry',
     domain: 'Product Usage Telemetry & Goals-Signals-Metrics (GSM) Pipeline',
     kind: 'engine',
@@ -394,6 +403,7 @@ export const APPROVED_COMPONENT_FILES: readonly string[] = [
   'src/components/common/ErrorBoundary.tsx',
   'src/components/common/Header.tsx',
   'src/components/common/NavigationBar.tsx',
+  'src/components/common/ObjectRow.tsx',
   'src/components/common/PageTopGradient.tsx',
   'src/components/common/RestTimerModal.tsx',
   'src/components/common/Toast.tsx',

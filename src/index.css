@@ -317,6 +317,54 @@ a:focus-visible {
   color: var(--wk-muted);
   flex-shrink: 0;
 }
+/* One row per object (ObjectRow.tsx, ds-object-rows): name, one metadata line, one figure, chevron. */
+.wk-object-rows {
+  display: flex;
+  flex-direction: column;
+}
+.wk-object-rows > li + li {
+  border-top: 1px solid var(--color-border-subtle);
+}
+.wk-object-rows > li.is-raised,
+.wk-object-rows > li.is-raised + li {
+  border-top-color: transparent;
+}
+.wk-object-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) 0;
+  text-align: left;
+}
+.wk-object-rows > li.is-raised > .wk-object-row {
+  background: var(--wk-raised);
+  border-radius: var(--radius-control);
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+}
+.wk-row-done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+.wk-row-done svg {
+  color: var(--color-status-positive);
+}
+.wk-row-current {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--space-5);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-state-selected);
+  color: var(--color-state-selected-fg);
+  font-weight: 600;
+}
 .wk-input {
   background: var(--wk-raised);
   border-radius: var(--radius-inset);

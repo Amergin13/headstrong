@@ -1,4 +1,5 @@
 import { COLOUR_ROLES } from '../styles/semanticTokens';
+import { ExerciseRow, ObjectRowList, WorkoutRow } from '../components/common/ObjectRow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -1286,6 +1287,34 @@ export const DesignSystemContent: React.FC<{
                 </>
               );
             })()}
+          </div>
+          {/* One row per object: rendered from ds-object-rows with the real ObjectRow components. */}
+          <div className="wk-card space-y-4 min-w-0">
+            <StageHeader title="One row per object" source="src/components/common/ObjectRow.tsx" dsId="ds-object-rows" />
+            <div className="grid md:grid-cols-2 gap-3 min-w-0">
+              <div className="wk-card min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>
+                <div className="wk-label">Exercise</div>
+                <ObjectRowList>
+                  <ExerciseRow name="Barbell back squat" context="Dec 8" e1rmKg={112} figure={{ value: '100', unit: 'kg', tail: ' × 6' }} onOpen={() => undefined} />
+                  <ExerciseRow name="Romanian deadlift" context="3 sets of 8–10 reps" e1rmKg={118} figure={{ value: '80', unit: 'kg' }} onOpen={() => undefined} />
+                </ObjectRowList>
+              </div>
+              <div className="wk-card min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>
+                <div className="wk-label">Workout</div>
+                <ObjectRowList>
+                  <WorkoutRow name="Upper body B" status="done" day="Thu, Dec 10" detail="Barbell bench press + 4 more" onOpen={() => undefined} />
+                  <WorkoutRow name="Lower body B" status="next" detail="Barbell back squat + 3 more" onOpen={() => undefined} />
+                  <WorkoutRow name="Full body" status="upcoming" detail="Deadlift + 4 more" />
+                </ObjectRowList>
+              </div>
+            </div>
+            <ol className="space-y-2 list-decimal pl-5">
+              {(TREISE_DESIGN_SYSTEM.find((c) => c.id === 'ds-object-rows')?.logic.rules ?? []).map((rule) => (
+                <li key={rule} className="wk-body">
+                  {rule}
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 

@@ -95,7 +95,7 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
                 </>
               )}
               {exercises && (
-                <ul className="flex flex-col mt-2" aria-label={`${formatSentenceCase(l.name)} exercises`}>
+                <ul className="wk-object-rows mt-2" aria-label={`${formatSentenceCase(l.name)} exercises`}>
                   {exercises}
                 </ul>
               )}
