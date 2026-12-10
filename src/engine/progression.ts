@@ -26,7 +26,7 @@ import {
   usesOneDumbbell,
 } from './e1rm';
 import { formatWeight, snapLoadKg, WeightUnit } from '../utils/units';
-import { daysBetweenLocalDates } from '../utils/date';
+import { daysBetweenLocalDates, formatShortDate } from '../utils/date';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 
 const MOVEMENT_FAMILY_LABELS: Record<string, string> = {
@@ -1249,7 +1249,7 @@ export function prescribeDoubleProgression(
         ? `${transferPrefix}${evaluation.repCeilingExplanation}`
         : goalPhase === 'Cut / Recomp'
         ? `${transferPrefix}Every set reached ${minReps} reps, so the weight stays at ${formatWeight(currentWeight, unit)}: add a rep toward ${targetCeiling} to keep your muscle while cutting.`
-        : `${transferPrefix}Every set reached ${minReps} reps${lastSessionDate ? ` (${lastSessionDate})` : ''}, so the weight stays at ${formatWeight(currentWeight, unit)} until every set reaches ${targetCeiling}.`;
+        : `${transferPrefix}Every set reached ${minReps} reps${lastSessionDate ? ` on ${formatShortDate(lastSessionDate, 'auto')}` : ''}, so the weight stays at ${formatWeight(currentWeight, unit)} until every set reaches ${targetCeiling}.`;
 
     return {
       exerciseId: session.exerciseId,

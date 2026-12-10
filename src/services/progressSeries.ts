@@ -280,7 +280,7 @@ function cadenceText(points: ProgressPoint[]): string {
   const gap = span / (points.length - 1);
   if (gap < 1.5) return 'about daily';
   if (gap < 6) return `about every ${Math.round(gap)} days`;
-  if (gap < 9) return 'about once a week';
+  if (gap < 10.5) return 'about once a week';
   if (gap < 28) return `about every ${Math.round(gap / 7)} weeks`;
   return `about every ${Math.round(gap / 30)} ${Math.round(gap / 30) === 1 ? 'month' : 'months'}`;
 }
