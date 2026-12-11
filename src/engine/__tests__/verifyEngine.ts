@@ -7432,7 +7432,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const L = (p: string) => r.levels.find((l) => l.pillar === p)!;
     assert(r.tableLabel === 'men, 18–39', `Card names the table it uses (got ${r.tableLabel})`);
     assert(L('Squat').tested && !L('Hinge').tested, 'Tested = the standard lift for 5 reps or fewer; 8 reps is Estimated');
-    // Each standard is benchmarked on its own lift: a heavy RDL or Bulgarian split squat never sets the level.
+    // Each standard is benchmarked on its own lift; until it is logged, the next best lift in the movement stands in.
     const variationsOnly = ms.buildMovementStandards({
       workouts: [workout('2026-10-20T18:00:00.000Z', [
         ex('ex-db-rdl', 'DB Romanian Deadlift', 'Hinge', 'dumbbell', [set(60, 8)]),
@@ -7443,9 +7443,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     });
     const V = (p: string) => variationsOnly.levels.find((l) => l.pillar === p)!;
     assert(
-      !V('Hinge').logged && !V('Squat').logged && V('Hinge').standardLift === 'Conventional deadlift' && V('Squat').standardLift === 'Barbell back squat' &&
-        L('Hinge').bestFromExerciseId === 'ex-deadlift' && V('Horizontal Pull').logged && V('Horizontal Pull').standardLift === undefined,
-      `Standards benchmark the named lift only (back squat, deadlift…); variations are listed beside it; rows keep their best row (Hinge from ${L('Hinge').bestFrom})`
+      V('Hinge').logged && V('Hinge').proxy === true && V('Hinge').bestFromExerciseId === 'ex-db-rdl' && V('Hinge').tier !== undefined &&
+        // Once the deadlift is logged it alone sets the level, even below a heavier RDL.
+        L('Hinge').bestFromExerciseId === 'ex-deadlift' && !L('Hinge').proxy &&
+        V('Hinge').standardName === 'Deadlift' && V('Squat').standardName === 'Squat' && V('Horizontal Pull').standardName === 'Row' &&
+        V('Horizontal Pull').standardLift === undefined && !V('Horizontal Pull').proxy,
+      `Standards are named for the movement and set by its own lift, with the next best lift standing in until it's logged (Hinge from ${L('Hinge').bestFrom}; proxy ${V('Hinge').bestFrom})`
     );
     assert(!L('Vertical Push').logged && L('Horizontal Pull').source === 'none', 'Unlogged movements have no level; rows have no published standard');
     assert(L('Squat').firstLevel !== undefined && L('Squat').firstLoggedOn === localDateString(new Date('2026-09-01T18:00:00.000Z')), `Level history: the squat's level when first logged is kept (${L('Squat').firstLevel} on ${L('Squat').firstLoggedOn})`);
