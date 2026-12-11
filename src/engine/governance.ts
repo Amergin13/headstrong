@@ -348,6 +348,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     ownedSymbols: ['Suggestion', 'suggestionChange'],
   },
   {
+    id: 'canon-exercise-identity',
+    domain: 'One Name per Exercise: Catalog Names, Aliases and Merged Duplicates',
+    kind: 'engine',
+    canonicalFiles: ['src/services/seedData.ts', 'src/services/storage.ts'],
+    additiveRule: 'Every exercise has one catalog entry with its full name (equipment spelled out: "Barbell Bench Press", never "BB Bench" or "DB Press"); shorthand and other spellings are aliases on that entry. A name from an import, a sheet or a message is matched with findCatalogExerciseByName (gym shorthand spelled out by expandExerciseAbbreviations) before anything new is created, and a variant (deficit, deadstop, seated) is its own exercise. A duplicate is retired by adding it to EXERCISE_ID_MERGES; consolidateExerciseRefs moves saved history across (storage v12, backup import). Suite 85 fails on a shared name, a shorthand name or a retired id still in the catalog.',
+    ownedSymbols: ['EXERCISE_ID_MERGES', 'expandExerciseAbbreviations', 'findCatalogExerciseByName', 'buildExerciseRemap', 'consolidateExerciseRefs', 'consolidateSavedExercises', 'migrateConsolidateExerciseNames'],
+    retiredSymbols: [],
+  },
+  {
     id: 'canon-product-telemetry',
     domain: 'Product Usage Telemetry & Goals-Signals-Metrics (GSM) Pipeline',
     kind: 'engine',

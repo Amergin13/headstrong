@@ -63,7 +63,7 @@ Computed by the app's own code (`src/engine/prescriptionExamples.ts`); suite 85 
 | Swap to an exercise with its own history: its own last session wins | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 30 kg × 11 (range 8–12), 2 in the tank | swaps-starting-load |
 | The same swap on a low-recovery day | Barbell Bench Press: 100 kg × 8 | Flat Dumbbell Bench Press: 42 kg × 8 (range 8–12), 2 in the tank | swaps-starting-load |
 | Travelling with no kit: bench press becomes push-ups | Barbell Bench Press: 100 kg × 8 | Standard Floor Push-Up: bodyweight, 20 reps (range 12–20), 2 in the tank | swaps-starting-load |
-| Training at home: back squat becomes a dumbbell goblet squat | Barbell Back Squat: 100 kg × 8 | Heels-Elevated DB Goblet Squat: 40 kg × 10 (range 10–15), 2 in the tank | swaps-starting-load |
+| Training at home: back squat becomes a dumbbell goblet squat | Barbell Back Squat: 100 kg × 8 | Heels-Elevated Dumbbell Goblet Squat: 40 kg × 10 (range 10–15), 2 in the tank | swaps-starting-load |
 | First big lift for these muscles, heavy | Working weight 100 kg | 50 kg × 8, then 72.5 kg × 4 | warmup-ramp |
 | First big lift for these muscles, moderate weight | Working weight 35 kg | 20 kg × 6 | warmup-ramp |
 | A second big lift for muscles already warm | Working weight 24 kg | 14 kg × 5 | warmup-ramp |

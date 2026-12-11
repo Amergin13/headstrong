@@ -579,9 +579,9 @@ export async function runSettingsTrainingImportAndMaxesSuite(assert: AssertFn): 
     kg84.exerciseNotesHistory.some((n) => n.category === 'fatigue_heavy') &&
       (env84.semantic_memory.athlete_attributes.training_maxes_kg['ex-rdl'] ?? 0) > 125 &&
       envText84.includes('All-time bests:') &&
-      envText84.includes('Romanian Deadlift (RDL) 110 kg×5') &&
+      envText84.includes('Barbell Romanian Deadlift 110 kg×5') &&
       sysPrompt84.includes('Documented personal bests:') &&
-      /romanian deadlift \(rdl\)/i.test(coachReply84.message.text) &&
+      /barbell romanian deadlift/i.test(coachReply84.message.text) &&
       coachReply84.message.text.includes('110 kg'),
     'Imported TrainHeroic history maps directly into AthleteKnowledgeGraph, ContextEnvelope, AI Coach system prompt, and personal-bests Q&A'
   );

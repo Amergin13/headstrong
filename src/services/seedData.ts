@@ -6,6 +6,111 @@ import {
 } from '../engine/types';
 import { localDateString } from '../utils/date';
 
+/**
+ * One name per exercise. Catalog ids that were folded into another entry (a duplicate in the catalog, or a
+ * spreadsheet import's copy of a catalog lift), mapped to the id that now stands for them. Saved data is moved
+ * across by consolidateExerciseRefs (storage v12 and backup import); loadExercises drops the retired entries.
+ */
+export const EXERCISE_ID_MERGES: Readonly<Record<string, string>> = {
+  'ex-incline-db-curl': 'ex-bicep-curl',
+  'ex-incline-bb-bench': 'ex-incline-barbell-bench',
+  'ex-one-arm-db-row': 'ex-single-arm-db-row',
+  'ex-back-extension': 'ex-45-back-extension',
+  'ex-lying-ez-extension': 'ex-ez-skullcrusher',
+  'ex-underhand-pulldown': 'ex-underhand-lat-pulldown',
+  'ex-glute-ham-raise': 'ex-ghr',
+  'ex-seated-bb-shoulder-press': 'ex-seated-barbell-ohp',
+};
+
+/** An exercise name with gym shorthand spelled out, lower case, for matching: "DB Press" → "dumbbell press". */
+export function expandExerciseAbbreviations(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\bbb\b/g, 'barbell')
+    .replace(/\bdb\b/g, 'dumbbell')
+    .replace(/\bkb\b/g, 'kettlebell')
+    .replace(/\bsa\b/g, 'single arm')
+    .replace(/\bda\b/g, 'double arm')
+    .replace(/\bsl\b/g, 'single leg')
+    .replace(/\bng\b/g, 'neutral grip')
+    .replace(/\bhk\b/g, 'half kneeling')
+    .replace(/\bffe\b/g, 'front foot elevated')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The catalog exercise a name stands for, by its full name or an alias with shorthand spelled out (and the same
+ * equipment, when known). Exact only: a variant (deficit, deadstop, seated) never matches its parent lift. */
+export function findCatalogExerciseByName(
+  name: string,
+  catalog: ExerciseDefinition[] = SEED_EXERCISES,
+  equipment?: ExerciseDefinition['equipment']
+): ExerciseDefinition | null {
+  const key = expandExerciseAbbreviations(name);
+  if (!key) return null;
+  return (
+    catalog.find(
+      (e) =>
+        (!equipment || e.equipment === equipment) &&
+        (expandExerciseAbbreviations(e.name) === key || (e.aliases ?? []).some((a) => expandExerciseAbbreviations(a) === key))
+    ) ?? null
+  );
+}
+
+/** Ids in saved data that should read as a catalog exercise: the fixed merges, plus any imported or custom
+ * exercise whose name is a catalog exercise's name or alias (same equipment). */
+export function buildExerciseRemap(savedExercises: ExerciseDefinition[], savedData: unknown[]): Record<string, string> {
+  const catalogIds = new Set(SEED_EXERCISES.map((e) => e.id));
+  const remap: Record<string, string> = { ...EXERCISE_ID_MERGES };
+  const consider = (id: unknown, name: unknown, equipment: unknown) => {
+    if (typeof id !== 'string' || typeof name !== 'string' || catalogIds.has(id) || remap[id]) return;
+    const match = findCatalogExerciseByName(name, SEED_EXERCISES, typeof equipment === 'string' ? (equipment as ExerciseDefinition['equipment']) : undefined);
+    if (match) remap[id] = match.id;
+  };
+  for (const d of savedExercises) consider(d?.id, d?.name, d?.equipment);
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== 'object') return;
+    const o = v as Record<string, unknown>;
+    if (typeof o.exerciseId === 'string') consider(o.exerciseId, o.name ?? o.exerciseName, o.equipment);
+    Object.values(o).forEach(walk);
+  };
+  savedData.forEach(walk);
+  return remap;
+}
+
+/**
+ * Saved data with every exercise reference on its one catalog id and full name: exerciseId fields and id strings
+ * are remapped, records keyed by a retired id move to the new key (an existing entry there wins), and an
+ * exercise reference's name / exerciseName becomes the catalog name.
+ */
+export function consolidateExerciseRefs<T>(value: T, remap: Record<string, string>, catalog: ExerciseDefinition[] = SEED_EXERCISES): T {
+  const byId = new Map(catalog.map((e) => [e.id, e]));
+  const visit = (v: unknown): unknown => {
+    if (typeof v === 'string') return remap[v] ?? v;
+    if (Array.isArray(v)) return v.map(visit);
+    if (!v || typeof v !== 'object') return v;
+    const o = v as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, child] of Object.entries(o)) {
+      const key = remap[k] && !(remap[k] in o) ? remap[k] : k;
+      if (key in out && key !== k) continue;
+      out[key] = visit(child);
+    }
+    if (typeof out.exerciseId === 'string') {
+      const def = byId.get(out.exerciseId);
+      if (def) {
+        if (typeof out.name === 'string') out.name = def.name;
+        if (typeof out.exerciseName === 'string') out.exerciseName = def.name;
+      }
+    }
+    return out;
+  };
+  return visit(value) as T;
+}
+
 export const SEED_EXERCISES: ExerciseDefinition[] = [
   // ============================================================================
   // 1. HORIZONTAL CHEST PRESS (vector-pillar-horizontal-push)
@@ -54,6 +159,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['bench', 'dumbbells'],
     whyItWorks: 'A home or gym swap for the barbell bench press: a bench and dumbbells give a full chest stretch.',
     defaultRepRange: [8, 12],
+    aliases: ['Dumbbell Bench Press', 'DB Bench Press', 'Dumbbell Press', 'DB Press'],
   },
   {
     id: 'ex-cable-chest-press',
@@ -135,7 +241,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   // ============================================================================
   {
     id: 'ex-ohp',
-    name: 'Overhead Press (OHP)',
+    name: 'Barbell Overhead Press',
     pillar: 'Vertical Push',
     primaryMuscle: 'Shoulders',
     secondaryMuscles: ['Triceps'],
@@ -147,10 +253,11 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['barbell'],
     whyItWorks: 'The main standing press for strong shoulders and upper chest.',
     defaultRepRange: [6, 10],
+    aliases: ['Overhead Press (OHP)', 'Overhead Press', 'OHP'],
   },
   {
     id: 'ex-db-shoulder-press',
-    name: 'Seated DB Shoulder Press',
+    name: 'Seated Dumbbell Shoulder Press',
     pillar: 'Vertical Push',
     primaryMuscle: 'Shoulders',
     secondaryMuscles: ['Triceps'],
@@ -162,6 +269,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['dumbbells'],
     whyItWorks: 'The overhead press with dumbbells, so your wrists can sit in a comfortable grip.',
     defaultRepRange: [8, 12],
+    aliases: ['Seated DB Shoulder Press'],
   },
   {
     id: 'ex-pike-pushup',
@@ -447,7 +555,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   },
   {
     id: 'ex-goblet-squat',
-    name: 'Heels-Elevated DB Goblet Squat',
+    name: 'Heels-Elevated Dumbbell Goblet Squat',
     pillar: 'Squat',
     primaryMuscle: 'Quads',
     secondaryMuscles: ['Glutes'],
@@ -459,6 +567,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['dumbbells'],
     whyItWorks: 'Raising your heels lets you squat upright and deep to work the quads with a dumbbell.',
     defaultRepRange: [10, 15],
+    aliases: ['Heels-Elevated DB Goblet Squat'],
   },
   {
     id: 'ex-trx-pistol-squat',
@@ -526,7 +635,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   },
   {
     id: 'ex-rdl',
-    name: 'Romanian Deadlift (RDL)',
+    name: 'Barbell Romanian Deadlift',
     pillar: 'Hinge',
     primaryMuscle: 'Hamstrings',
     secondaryMuscles: ['Glutes'],
@@ -539,6 +648,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['barbell'],
     whyItWorks: 'Bending at the hips without resting the bar on the floor gives the hamstrings their biggest loaded stretch.',
     defaultRepRange: [8, 12],
+    aliases: ['Romanian Deadlift (RDL)', 'Romanian Deadlift', 'RDL'],
   },
   {
     id: 'ex-db-rdl',
@@ -593,7 +703,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   // ============================================================================
   {
     id: 'ex-db-lateral-raise',
-    name: 'DB Lateral Raise',
+    name: 'Dumbbell Lateral Raise',
     pillar: 'Vertical Push',
     primaryMuscle: 'Side Delts',
     equipment: 'dumbbell',
@@ -604,6 +714,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['dumbbells'],
     whyItWorks: 'Works the side shoulders on their own for wider shoulders, with no strain on your lower back.',
     defaultRepRange: [12, 20],
+    aliases: ['DB Lateral Raise'],
   },
   {
     id: 'ex-cable-lateral-raise',
@@ -682,7 +793,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   },
   {
     id: 'ex-rear-delt-db-fly',
-    name: 'Chest-Supported Rear Delt DB Fly',
+    name: 'Chest-Supported Rear Delt Dumbbell Fly',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Rear Delts',
     secondaryMuscles: ['Shoulders'],
@@ -694,6 +805,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['dumbbells'],
     whyItWorks: 'Sweeping the dumbbells out wide works your rear shoulders at home or the gym.',
     defaultRepRange: [12, 20],
+    aliases: ['Chest-Supported Rear Delt DB Fly'],
   },
   {
     id: 'ex-trx-face-pull',
@@ -821,7 +933,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   // ============================================================================
   {
     id: 'ex-bicep-curl',
-    name: 'Dumbbell Incline Curl',
+    name: 'Incline Dumbbell Curl',
     pillar: 'Horizontal Pull',
     primaryMuscle: 'Biceps',
     equipment: 'dumbbell',
@@ -829,9 +941,10 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-iso-biceps',
     movementFamilyLabel: 'Biceps Curl',
     environments: ['gym', 'home'],
-    requiredHomeEquipment: ['dumbbells'],
+    requiredHomeEquipment: ['bench', 'dumbbells'],
     whyItWorks: 'Your arms hang behind your body, giving the biceps a full stretch at the bottom.',
     defaultRepRange: [10, 14],
+    aliases: ['Dumbbell Incline Curl', 'Incline dumbbell biceps curl'],
   },
   {
     id: 'ex-cable-curl',
@@ -1249,21 +1362,6 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     defaultRepRange: [10, 15],
   },
   {
-    id: 'ex-incline-db-curl',
-    name: 'Incline dumbbell biceps curl',
-    pillar: 'Horizontal Pull',
-    primaryMuscle: 'Biceps',
-    secondaryMuscles: [],
-    equipment: 'dumbbell',
-    isIsolation: true,
-    movementFamily: 'vector-iso-biceps',
-    movementFamilyLabel: 'Biceps Isolation',
-    environments: ['gym', 'home'],
-    requiredHomeEquipment: ['bench', 'dumbbells'],
-    whyItWorks: 'Your arm behind your body stretches the biceps, and working a muscle in the stretch helps it grow.',
-    defaultRepRange: [10, 12],
-  },
-  {
     id: 'ex-kneeling-overhead-tricep-ext',
     name: 'Kneeling overhead cable triceps extension',
     pillar: 'Horizontal Push',
@@ -1332,7 +1430,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   },
   {
     id: 'ex-single-leg-db-rdl',
-    name: 'Single-Leg Dumbbell RDL',
+    name: 'Single-Leg Dumbbell Romanian Deadlift',
     pillar: 'Hinge',
     primaryMuscle: 'Hamstrings',
     secondaryMuscles: ['Glutes'],
@@ -1345,6 +1443,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['dumbbells'],
     whyItWorks: 'Working one leg at a time puts the full weight on that hamstring and the side of your glute, so light dumbbells are enough.',
     defaultRepRange: [8, 12],
+    aliases: ['Single-Leg Dumbbell RDL'],
   },
   {
     id: 'ex-band-leg-curl',
@@ -1570,6 +1669,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     requiredHomeEquipment: ['bench', 'dumbbells'],
     whyItWorks: 'Bracing one hand on a bench keeps your back steady so you can row heavier with each arm.',
     defaultRepRange: [8, 12],
+    aliases: ['One Arm Dumbbell Row', 'One-Arm Dumbbell Row', 'One Arm DB Row'],
   },
   {
     id: 'ex-band-lat-pulldown',
@@ -1854,7 +1954,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Horizontal Chest Press',
     category: 'Strength',
     planeAngle: 'incline',
-    aliases: ['Incline BB Bench', 'Incline Bench Press (Barbell)'],
+    aliases: ['Incline BB Bench', 'Incline Bench Press (Barbell)', 'Incline BB Bench Press'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['barbell', 'bench'],
     whyItWorks: 'A 30–45 degree incline works the upper chest with heavy weight.',
@@ -2287,7 +2387,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Overhead Shoulder Press',
     category: 'Strength',
     planeAngle: 'overhead',
-    aliases: ['Seated Military Press'],
+    aliases: ['Seated Military Press', 'Seated BB Shoulder Press', 'Seated Barbell Shoulder Press'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['barbell', 'bench'],
     whyItWorks: 'The back support stops you swaying, so heavy presses go straight into your shoulders and triceps.',
@@ -2807,7 +2907,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-vertical-pull',
     movementFamilyLabel: 'Vertical Lats Pull',
     category: 'Strength',
-    aliases: ['Reverse-Grip Lat Pulldown'],
+    aliases: ['Reverse-Grip Lat Pulldown', 'Underhand Grip Pulldown', 'Underhand Pulldown'],
     environments: ['gym', 'home'],
     requiredHomeEquipment: ['cable'],
     whyItWorks: 'A shoulder-width underhand grip gives the lower lats a full stretch.',
@@ -2952,7 +3052,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
   },
   {
     id: 'ex-ssb-squat',
-    name: 'Safety Squat Bar (SSB) Squat',
+    name: 'Safety Squat Bar Squat',
     pillar: 'Squat',
     primaryMuscle: 'Quads',
     secondaryMuscles: ['Glutes', 'Back'],
@@ -2962,7 +3062,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Squat & Knee Flexion',
     category: 'Strength',
     implementLabel: 'Safety Squat Bar',
-    aliases: ['SSB Squat', 'Yoke Bar Squat'],
+    aliases: ['SSB Squat', 'Yoke Bar Squat', 'Safety Squat Bar (SSB) Squat'],
     environments: ['gym'],
     whyItWorks: 'Front handles are easier on your shoulders, and the curved bar works your quads and upper back.',
     defaultRepRange: [6, 10],
@@ -3421,14 +3521,14 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-hinge',
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     category: 'Strength',
-    aliases: ['Hyperextension', '45° Back Extension'],
+    aliases: ['Hyperextension', '45° Back Extension', 'Incline Back Extensions', 'Incline Back Extension'],
     environments: ['gym'],
     whyItWorks: 'Bending at the hips over the pad works your glutes and hamstrings from a deep stretch all the way up.',
     defaultRepRange: [10, 15],
   },
   {
     id: 'ex-ghr',
-    name: 'Glute-Ham Developer (GHD) Raise',
+    name: 'Glute-Ham Raise',
     pillar: 'Hinge',
     primaryMuscle: 'Hamstrings',
     secondaryMuscles: ['Glutes', 'Calves'],
@@ -3438,7 +3538,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamily: 'vector-pillar-hinge',
     movementFamilyLabel: 'Deadlift & Hip Hinge',
     category: 'Strength',
-    aliases: ['Glute-Ham Raise', 'GHR'],
+    aliases: ['Glute-Ham Raise', 'GHR', 'Glute-Ham Developer (GHD) Raise', 'Glute Ham Raises'],
     environments: ['gym'],
     whyItWorks: 'Straightening your hips while bending your knees works the hamstrings at both ends.',
     defaultRepRange: [6, 12],
@@ -4009,7 +4109,7 @@ export const SEED_EXERCISES: ExerciseDefinition[] = [
     movementFamilyLabel: 'Triceps Extension',
     category: 'Strength',
     implementLabel: 'EZ-Bar',
-    aliases: ['Lying Triceps Extension', 'Skullcrusher (EZ-Bar)'],
+    aliases: ['Lying Triceps Extension', 'Skullcrusher (EZ-Bar)', 'Lying EZ Extensions', 'Lying EZ-Bar Extension'],
     environments: ['gym'],
     whyItWorks: 'Angling your upper arms slightly back keeps the longest part of your triceps in a stretch.',
     defaultRepRange: [8, 12],
