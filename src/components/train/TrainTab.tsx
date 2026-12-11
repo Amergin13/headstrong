@@ -88,7 +88,7 @@ import {
   generateExerciseNote,
   getCachedExerciseNote,
 } from '../../services/exerciseCoachNote';
-import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
+import { CoachIntervention } from '../../services/coachInterventions';
 import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import '../../services/deviceModels';
@@ -733,22 +733,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     : `week ${mesoWeek} of 6 (${phaseMeta.name})`;
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const measuredBodyweightKg = hasWeighIn ? bodyweightEmaKg : 0;
-  const programInterventions = useMemo(
-    () =>
-      detectCoachInterventions({
-        profile,
-        activeWorkout,
-        workouts,
-        biometrics,
-        exerciseCatalog,
-        bodyweightEmaKg: measuredBodyweightKg,
-        readinessState: readiness.state,
-        activities,
-        knowledgeGraph,
-        trainingPlan,
-      }),
-    [profile, activeWorkout, workouts, biometrics, exerciseCatalog, measuredBodyweightKg, readiness.state, activities, knowledgeGraph, trainingPlan]
-  );
+
   const exerciseNotes = useMemo(
     () =>
       activeWorkout.exercises.map((ex) => {
@@ -1782,6 +1767,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             <ExerciseDetailModal
               exercise={detailEx}
               fromWorkout
+              athleteSex={profile.gender}
+              athleteAge={standardsAge(profile)}
               exerciseDef={detailDef}
               exerciseCatalog={exerciseCatalog}
               workouts={detailInsightWorkouts}
@@ -1805,18 +1792,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               readinessState={readiness.state}
               onOpenSwap={() => setSwappingExercise(detailEx)}
               onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
-              intervention={programInterventions.find((i) => i.exerciseId === detailEx.exerciseId)}
-              onAcceptIntervention={onAcceptIntervention}
-              onDismissIntervention={onDismissIntervention}
-              onAskCoachToAdapt={
-                onOpenCoachIntervention
-                  ? (prompt, exerciseId) =>
-                      onOpenCoachIntervention({
-                        prompt,
-                        exerciseId: exerciseId ?? detailEx.exerciseId,
-                      })
-                  : undefined
-              }
               onAskCoach={
                 onOpenCoach
                   ? (exerciseId) => onOpenCoach({ exerciseId })
@@ -1836,6 +1811,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         return (
           <ExerciseDetailModal
             exercise={inspected.exercise}
+            athleteSex={profile.gender}
+            athleteAge={standardsAge(profile)}
             exerciseDef={inspected.exerciseDef}
             exerciseCatalog={exerciseCatalog}
             workouts={workouts}
@@ -1847,18 +1824,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             goalPhase={profile.goalPhase}
             readinessState={readiness.state}
             onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
-            intervention={programInterventions.find((i) => i.exerciseId === inspected.exercise.exerciseId)}
-            onAcceptIntervention={onAcceptIntervention}
-            onDismissIntervention={onDismissIntervention}
-            onAskCoachToAdapt={
-              onOpenCoachIntervention
-                ? (prompt, exerciseId) =>
-                    onOpenCoachIntervention({
-                      prompt,
-                      exerciseId: exerciseId ?? inspected.exercise.exerciseId,
-                    })
-                : undefined
-            }
             onAskCoach={
               onOpenCoach
                 ? (exerciseId) => onOpenCoach({ exerciseId })

@@ -1121,7 +1121,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   );
   assert(eyebrowed.length === 0, `Page titles carry no eyebrow (in: ${eyebrowed.join(', ') || 'none'})`);
   // Every coach suggestion uses the Suggestion archetype; none draws its own pill, sparkle or quote bar.
-  const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/train/ExerciseDetailModal.tsx'];
+  // The exercise view shows none (H1-11); the plan week's ways to catch up are suggestions too.
+  const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/program/ProgramPlanView.tsx'];
   const ownSuggestion = suggestionFiles.filter((f) => {
     const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
     return !src.includes('<Suggestion') || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
@@ -1133,21 +1134,22 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   );
   assert(rirShorthand.length === 0, `Logged sets say reps in the tank in words (shorthand in: ${rirShorthand.join(', ') || 'none'})`);
   // Strength screen: a Standards | Exercises segment under the title. Standards is the profile shape and
-  // summary, then each movement in its own card with only the lift its level comes from (every exercise is
-  // on Exercises), and no method detail (index, tested/estimated).
+  // summary, then each movement in its own card: the level, the lift it comes from, the estimated max and what
+  // reaches the next level; opening it lists every lift that counts (H1-11). No method detail (index, tested/estimated).
   const analyticsSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
   const levelsCardSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/StrengthLevelsCard.tsx'), 'utf8');
   const standardsBlock = analyticsSrc85.slice(analyticsSrc85.indexOf("{detail === 'standards' && ("));
   assert(
     standardsBlock.indexOf('aria-label="Strength view"') < standardsBlock.indexOf('<StrengthLevelsCard') &&
-      standardsBlock.includes('liftFor=') &&
+      standardsBlock.includes('liftsFor=') &&
       standardsBlock.includes('level.bestFromExerciseId') &&
-      levelsCardSrc85.includes('liftFor?.(l)') &&
+      levelsCardSrc85.includes('liftsFor?.(l)') &&
+      levelsCardSrc85.includes('aria-expanded={open}') &&
       levelsCardSrc85.includes('{movementCards}') &&
       !analyticsSrc85.includes("'By lift'") &&
       analyticsSrc85.includes("'Standards' : 'Exercises'") &&
       !/allometricScore|l\.tested|l\.firstLevel|l\.caveat/.test(levelsCardSrc85),
-    'Strength opens on a Standards | Exercises segment; each movement has its own card with the lift its level comes from, with no method detail'
+    'Strength opens on a Standards | Exercises segment; each movement has its own card, opening to the lifts that count toward its level, with no method detail'
   );
   assert(
     analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),

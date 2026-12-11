@@ -242,7 +242,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
       !strengthLevelsSrc.includes('RadarChart') &&
       read('src/components/program/ProgramAdaptationCarousel.tsx').includes('<Suggestion') &&
       balanceCardSrc.includes('<Suggestion') &&
-      read('src/components/train/ExerciseDetailModal.tsx').includes('<Suggestion') &&
+      // The exercise view shows no suggestions (H1-11): they live on Program and Balance.
+      !read('src/components/train/ExerciseDetailModal.tsx').includes('<Suggestion') &&
       /export const Suggestion[\s\S]*?icon=\{X\}[\s\S]*?wk-btn-secondary/.test(read('src/components/common/Header.tsx')),
     'All drill-in cards share explicit 44px CardDrillInButton, gauges/radars consolidate to CircularRing + StandardsRadar, and interventions share the Suggestion archetype (an X to dismiss, a small secondary Apply)'
   );
@@ -257,8 +258,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     analyticsTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       analyticsTabSrc.includes('onSelectExercise={(id) => setInspectedExerciseId(id)}') &&
-      // Each strength standard shows the lift its level comes from with the same row (renderBestRow) that opens the sheet.
-      strengthLevelsSrc.includes('liftFor?: (level: MovementLevel) => React.ReactNode') &&
+      // Each strength standard opens to the lifts that count toward it, with the same row (renderBestRow) that opens the sheet.
+      strengthLevelsSrc.includes('liftsFor?: (level: MovementLevel) => React.ReactNode[]') &&
       analyticsTabSrc.includes('setInspectedExerciseId(b.exerciseId)') &&
       balanceCardSrc.includes('onSelectExercise?: (exerciseId: string) => void'),
     'Progress tab routes Trophy Case, pinned exercise charts, StrengthLevelsCard and BalanceCard to canonical ExerciseDetailModal'

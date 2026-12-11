@@ -4,12 +4,11 @@ import { ObjectRowList, SessionRow, LoggedSetRow } from '../common/ObjectRow';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock, Dumbbell, ExternalLink, Gauge, Metronome, PlayCircle, X } from 'lucide-react';
-import { Suggestion, suggestionChange } from '../common/Header';
-import type { CoachIntervention } from '../../services/coachInterventions';
 import {
   BiometricLog,
   ExerciseDefinition,
   ExerciseSession,
+  Gender,
   GoalPhase,
   ProgressionPrescription,
   ReadinessState,
@@ -27,6 +26,8 @@ import { formatWorkoutDate } from '../../utils/date';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { buildExerciseProgressChart } from '../../services/progressSeries';
 import { HeaderActionButton } from '../common/Header';
+import { buildMovementStandards } from '../../services/movementStandards';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 
 /** Today's figures read at a glance mid-set: a dumbbell for the weight, a gauge for effort, a clock for rest and
  * a metronome for the tempo code. */
@@ -64,14 +65,9 @@ export interface ExerciseDetailModalProps {
   initialTab?: ExerciseDetailTab;
   onOpenSwap?: () => void;
   onOpenPlateCalc?: (weightKg: number) => void;
-  /** Contextual OOUX HITL intervention surfaced for this movement, when applicable. */
-  intervention?: CoachIntervention;
-  /** Directly accepts the surfaced intervention and persists changes across the product. */
-  onAcceptIntervention?: (intervention: CoachIntervention) => void;
-  /** Directly dismisses the surfaced intervention and persists dismissal across the product. */
-  onDismissIntervention?: (intervention: CoachIntervention) => void;
-  /** Launches Treise coach with a contextual HITL adaptation prompt for this movement. */
-  onAskCoachToAdapt?: (prompt: string, exerciseId?: string) => void;
+  /** The athlete's sex and age (`standardsAge`), for the strength standard of this lift's movement. */
+  athleteSex?: Gender;
+  athleteAge?: number;
   /** Opens Treise coach focused on this exercise without auto-submitting a mutation. */
   onAskCoach?: (exerciseId: string) => void;
   onClose: () => void;
@@ -92,10 +88,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   readinessState = 'Normal',
   fromWorkout = false,
   initialTab = 'overview',
-  intervention,
-  onAcceptIntervention,
-  onDismissIntervention,
-  onAskCoachToAdapt,
+  athleteSex,
+  athleteAge,
   onClose,
 }) => {
   const units = useUnits();
@@ -103,50 +97,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   const pressedBackdrop = useRef(false);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<ExerciseDetailTab>(initialTab);
-  const [resolvingIntervention, setResolvingIntervention] = useState<{
-    item: CoachIntervention;
-    phase: 'accepted' | 'exiting' | 'dismissing';
-  } | null>(null);
-  const interventionTimersRef = useRef<number[]>([]);
   const isTimed = isTimedExercise(exercise);
 
-  useEffect(() => {
-    return () => {
-      interventionTimersRef.current.forEach((id) => window.clearTimeout(id));
-      interventionTimersRef.current = [];
-    };
-  }, []);
-
-  const scheduleIntervention = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(fn, ms);
-    interventionTimersRef.current.push(id);
-  };
-
-  const displayIntervention = resolvingIntervention?.item ?? intervention;
-  const isInterventionAccepted =
-    resolvingIntervention?.phase === 'accepted' || resolvingIntervention?.phase === 'exiting';
-  const isInterventionFading =
-    resolvingIntervention?.phase === 'exiting' || resolvingIntervention?.phase === 'dismissing';
-
-  const handleAcceptDetailIntervention = (item: CoachIntervention) => {
-    if (resolvingIntervention || !onAcceptIntervention) return;
-    triggerHaptic('success');
-    setResolvingIntervention({ item, phase: 'accepted' });
-    onAcceptIntervention(item);
-    scheduleIntervention(
-      () => setResolvingIntervention((prev) => (prev ? { ...prev, phase: 'exiting' } : null)),
-      900
-    );
-    scheduleIntervention(() => setResolvingIntervention(null), 1120);
-  };
-
-  const handleDismissDetailIntervention = (item: CoachIntervention) => {
-    if (resolvingIntervention || !onDismissIntervention) return;
-    triggerHaptic('light');
-    setResolvingIntervention({ item, phase: 'dismissing' });
-    onDismissIntervention(item);
-    scheduleIntervention(() => setResolvingIntervention(null), 180);
-  };
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -213,6 +165,18 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   );
 
 
+  // The strength standard of this lift's movement (H1-11), when it has one and it is logged.
+  const standard = useMemo(() => {
+    const pillar = exerciseDef?.pillar ?? exercise.pillar;
+    if (!athleteSex || bodyweightKg <= 0 || !pillar) return undefined;
+    const level = buildMovementStandards({ workouts, biometrics: biometrics ?? [], bodyweightKg, gender: athleteSex, age: athleteAge }).levels.find(
+      (l) => l.pillar === pillar
+    );
+    return level && level.source !== 'none' && level.logged && level.tier ? level : undefined;
+  }, [exerciseDef, exercise.pillar, athleteSex, athleteAge, bodyweightKg, workouts, biometrics]);
+  const setsTheStandard = standard?.bestFromExerciseId === exercise.exerciseId;
+
+  const hairline = { borderColor: 'var(--color-border-subtle)' };
   const historyChart = useMemo(
     () =>
       buildExerciseProgressChart({
@@ -228,15 +192,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
         biometrics,
         exerciseCatalog,
         fmt: { weight: (kg) => units.format(kg), weightPrecise: (kg) => units.formatPrecise(kg), length: (cm) => formatLength(cm, units.unit) },
+        ...(fromWorkout ? { plannedSession: exercise } : {}),
+        ...(standard && setsTheStandard
+          ? { standard: { level: `${standard.tier} ${standard.subDivision}`, ...(standard.next && standard.nextKg ? { next: standard.next, nextKg: standard.nextKg } : {}) } }
+          : {}),
       }),
-    [exerciseDef, exercise, workouts, bodyweightKg, biometrics, exerciseCatalog, units]
+    [exerciseDef, exercise, workouts, bodyweightKg, biometrics, exerciseCatalog, units, fromWorkout, standard, setsTheStandard]
   );
 
 
 
-  /** One set's load and reps, the numbers in primary ink and the units and × muted. */
-  const secondaryButton =
-    'wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform';
 
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
@@ -310,45 +275,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               id={`${uid}-panel-overview`}
               role="tabpanel"
               aria-labelledby={`${uid}-tab-overview`}
-              className="flex flex-col gap-4"
+              className="flex flex-col gap-4 [&>section+section]:border-t [&>section+section]:pt-4"
+              style={{ borderColor: 'var(--color-border-subtle)' }}
             >
-              {displayIntervention && (onAcceptIntervention || onAskCoachToAdapt) && (
-                <section
-                  aria-label="Suggested change"
-                  className={`wk-raised overflow-hidden transition-all duration-200 ${isInterventionFading ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
-                >
-                  <Suggestion
-                    {...suggestionChange(displayIntervention)}
-                    bleed="var(--space-3)"
-                    applied={isInterventionAccepted}
-                    onAccept={onAcceptIntervention && onDismissIntervention ? () => handleAcceptDetailIntervention(displayIntervention) : undefined}
-                    onDismiss={onAcceptIntervention && onDismissIntervention ? () => handleDismissDetailIntervention(displayIntervention) : undefined}
-                    disabled={Boolean(resolvingIntervention)}
-                    secondaryAction={
-                      onAskCoachToAdapt && (
-                        <button
-                          type="button"
-                          className={secondaryButton}
-                          onClick={() => {
-                            triggerHaptic('light');
-                            onClose();
-                            onAskCoachToAdapt(displayIntervention.coachPrompt, exercise.exerciseId);
-                          }}
-                        >
-                          <span>{displayIntervention.ctaLabel}</span>
-                        </button>
-                      )
-                    }
-                  />
-                </section>
-              )}
 
               {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
               {/* Today: only from a workout card. The sets and reps head it; weight, reps in the tank and rest are
                   figures to read mid-set; then one sentence with the tempo and why the weight. The estimated max's
                   trend is History's job, so it isn't repeated here. */}
               {fromWorkout && detail.todayPlan && (
-                <section aria-label="Today" className="wk-raised flex flex-col gap-4">
+                <section aria-label="Today" className="flex flex-col gap-4" style={hairline}>
                   <div className="flex flex-col gap-1">
                     <span className="wk-label">Today</span>
                     <h3 className="wk-title">{detail.todayPlan.title}</h3>
@@ -386,8 +322,31 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </section>
               )}
 
+              {/* Strength standard: this lift's movement level, as on Progress → Strength. When this lift sets the level,
+                  its estimated max and what reaches the next; otherwise the lift that sets it. */}
+              {standard && (
+                <section aria-label="Strength standard" className="flex flex-col gap-2" style={hairline}>
+                  <span className="wk-label">{`${formatSentenceCase(standard.name)} standard`}</span>
+                  <h3 className="wk-title">{`${standard.tier} ${standard.subDivision}`}</h3>
+                  <div className="wk-bar mt-1" aria-hidden="true">
+                    <div style={{ width: `${standard.next ? standard.progress ?? 0 : 100}%` }} />
+                  </div>
+                  <CoachSummaryText
+                    splitBy="lines"
+                    text={[
+                      setsTheStandard
+                        ? `Estimated max ${units.formatPrecise(standard.e1rmKg)}${standard.pillar === 'Vertical Pull' ? ' with bodyweight' : ''}.`
+                        : `Your level comes from ${formatSentenceCase(standard.bestFrom ?? 'another lift')}.`,
+                      standard.next && standard.nextKg
+                        ? `${units.format(standard.nextKg)}${setsTheStandard ? '' : ' on that lift'} reaches ${standard.next}, ${units.formatPrecise(Math.max(0, standard.nextKg - standard.e1rmKg))} more.`
+                        : 'Top of the standard.',
+                    ].join('\n')}
+                  />
+                </section>
+              )}
+
               {/* What it trains: the muscles in one line, then why this exercise. */}
-              <section aria-label="What it trains" className="wk-raised flex flex-col gap-2">
+              <section aria-label="What it trains" className="flex flex-col gap-2" style={hairline}>
                 <span className="wk-label">What it trains</span>
                 <p className="wk-body" style={{ color: 'var(--color-text-primary)' }}>
                   {detail.primaryMuscle}
@@ -410,7 +369,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               </section>
 
               {/* How to do it: the cues, numbered, in plain words. */}
-              <section aria-label="How to do it" className="wk-raised flex flex-col gap-3">
+              <section aria-label="How to do it" className="flex flex-col gap-3" style={hairline}>
                 <span className="wk-label">How to do it</span>
                 <ol className="flex flex-col gap-3">
                   {detail.formSteps.map((step, idx) => (
@@ -449,7 +408,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               </section>
               {/* Common mistakes: what people get wrong on this movement, each with its fix. */}
               {detail.formMistakes.length > 0 && (
-                <section aria-label="Common mistakes" className="wk-raised flex flex-col gap-3">
+                <section aria-label="Common mistakes" className="flex flex-col gap-3" style={hairline}>
                   <span className="wk-label">Common mistakes</span>
                   <ul className="flex flex-col gap-3">
                     {detail.formMistakes.map((m) => (

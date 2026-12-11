@@ -731,18 +731,16 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                   <StrengthLevelsCard
                     report={movementStandards}
                     athleteSex={profile.gender}
-                    liftFor={(level) => {
-                      // Only the lift the level comes from; every exercise is on the Exercises view.
-                      const best =
-                        personalBests.find((b) => b.exerciseId === level.bestFromExerciseId) ??
-                        personalBests
-                          .filter((b) => {
-                            const def = catalogById.get(b.exerciseId);
-                            return def?.pillar === level.pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
-                          })
-                          .sort((a, b) => b.e1rmKg - a.e1rmKg)[0];
-                      return best ? renderBestRow(best, false) : null;
-                    }}
+                    liftsFor={(level) =>
+                      // Every lift that counts toward the level: the one it comes from first, then the rest by estimated max.
+                      personalBests
+                        .filter((b) => {
+                          const def = catalogById.get(b.exerciseId);
+                          return def?.pillar === level.pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
+                        })
+                        .sort((a, b) => Number(b.exerciseId === level.bestFromExerciseId) - Number(a.exerciseId === level.bestFromExerciseId) || b.e1rmKg - a.e1rmKg)
+                        .map((b) => renderBestRow(b, false))
+                    }
                     insight={calibrating ? undefined : strengthInsight}
                   />
                   <BalanceCard
@@ -1397,6 +1395,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       {inspectedExercise && (
         <ExerciseDetailModal
           exercise={inspectedExercise.exercise}
+          athleteSex={profile.gender}
+          athleteAge={standardsAge(profile)}
           exerciseDef={inspectedExercise.exerciseDef}
           exerciseCatalog={exerciseCatalog}
           workouts={workouts}
@@ -1404,9 +1404,6 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           bodyweightKg={hasBodyweight ? bodyweightEmaKg : 0}
           goalPhase={profile.goalPhase}
           readinessState={readinessState}
-          intervention={coachInterventions.find((i) => i.exerciseId === inspectedExercise.exercise.exerciseId)}
-          onAcceptIntervention={onAcceptIntervention}
-          onDismissIntervention={onDismissIntervention}
           onAskCoach={
             onOpenCoach
               ? (exId) =>
