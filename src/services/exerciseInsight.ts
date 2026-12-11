@@ -12,6 +12,7 @@
  * Progress is tracked as the best set's estimated one-rep max per session (RIR-adjusted Epley,
  * the app's E1RM formula). Built only from completed sets.
  */
+import { EXERCISE_BRIEF_LINE_MAX_CHARS } from '../engine/contentStrategy';
 import { round1 } from '../utils/units';
 import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
@@ -99,6 +100,11 @@ export type SwapCalibrationMode =
   | 'MACHINE_CALIBRATED'
   | 'BODYWEIGHT';
 
+/** The first line that fits two lines on a phone (EXERCISE_BRIEF_LINE_MAX_CHARS); the last one otherwise. */
+export function fitBriefLine(...candidates: string[]): string {
+  return candidates.find((c) => c.length <= EXERCISE_BRIEF_LINE_MAX_CHARS) ?? candidates[candidates.length - 1];
+}
+
 /**
  * Single source of truth for swapped/replaced exercise 2-line briefs and AI note facts.
  * - Line 1 anchors to the replaced lift's empirical movement-pattern strength progress when logged,
@@ -177,10 +183,32 @@ export function buildSwappedExerciseCopy(params: {
     line2 = `Replaces ${anchorName} today${reps} ${outcome}.`;
   }
   const factLine1 = `${firstSessionLine1}${saved}`;
+  // On the card each line fits two lines: the setup cue, then the numbers, give way to the plain swap.
+  const plainReplaces = `Replaces ${anchorName} today`;
+  const anchorFact =
+    !hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 2 && anchorProgress.deltaKg > 0
+      ? `estimated max up ${formatLoad(anchorProgress.deltaKg)} to ${formatLoad(anchorProgress.latestE1rmKg)}`
+      : !hasOwnHistory && !isTimed && anchorProgress && anchorProgress.sessions >= 1
+      ? `estimated max ${formatLoad(anchorProgress.latestE1rmKg)}`
+      : undefined;
+  firstSessionLine1 = fitBriefLine(
+    firstSessionLine1,
+    firstSessionLine1.replace(replaces, plainReplaces),
+    ...(anchorFact ? [`Replaces ${anchorName} (${anchorFact}).`] : []),
+    `${plainReplaces}.`,
+    'Replaces another lift today.'
+  );
+  if (line2.length > EXERCISE_BRIEF_LINE_MAX_CHARS && muscle) {
+    line2 = buildSwappedExerciseCopy({ ...params, muscleLabel: undefined }).line2;
+  }
+  line2 = fitBriefLine(line2, `${plainReplaces}${reps}.`, `${plainReplaces}.`);
   const factLine2 = line2;
 
   return { firstSessionLine1, line2, factLine1, factLine2 };
 }
+
+/** Line 1 on an exercise's first time: the card already names it, so it says "this exercise". */
+export const FIRST_TIME_LINE1 = 'First time on this exercise.';
 
 /**
  * Single source of truth for non-swapped Line 1 (Overall Progress Against Goals),
@@ -194,13 +222,30 @@ export function buildGoalDrivenLine1(params: {
   firstValue?: number;
   latestValue?: number;
   swappedFirstSessionLine1?: string;
-  isAssisted?: boolean;
-  isTwoDb?: boolean;
-  isPureBodyweight?: boolean;
-  includesBodyweight?: boolean;
   bwQualifier?: string;
   formatLoad?: (kg: number) => string;
 }): { line1: string; factLine1: string } {
+  const full = buildGoalDrivenLine1Unfitted(params);
+  // A long bodyweight qualifier shortens, then gives way, when it would push line 1 past two lines (the fact
+  // line keeps it in full).
+  if (!params.bwQualifier || full.line1.length <= EXERCISE_BRIEF_LINE_MAX_CHARS) return full;
+  const { sessionCount, firstValue = 0, latestValue = firstValue, formatLoad = (kg: number) => `${round1(kg)} kg` } = params;
+  const delta = latestValue - firstValue;
+  const compact =
+    params.metric === 'e1rm' && sessionCount >= 2
+      ? `Your estimated max (with bodyweight) is ${formatLoad(latestValue)}${
+          delta > 0 ? `, up ${formatLoad(delta)}` : delta < 0 ? `, down ${formatLoad(Math.abs(delta))}` : ', steady'
+        }.`
+      : undefined;
+  const line1 = fitBriefLine(
+    buildGoalDrivenLine1Unfitted({ ...params, bwQualifier: ' (with bodyweight)' }).line1,
+    ...(compact ? [compact] : []),
+    buildGoalDrivenLine1Unfitted({ ...params, bwQualifier: '' }).line1
+  );
+  return { line1, factLine1: full.factLine1 };
+}
+
+function buildGoalDrivenLine1Unfitted(params: Parameters<typeof buildGoalDrivenLine1>[0]): { line1: string; factLine1: string } {
   const {
     exerciseName,
     metric,
@@ -208,21 +253,16 @@ export function buildGoalDrivenLine1(params: {
     firstValue,
     latestValue,
     swappedFirstSessionLine1,
-    isAssisted = false,
-    isTwoDb = false,
-    isPureBodyweight = false,
-    includesBodyweight = false,
     bwQualifier = '',
     formatLoad = (kg) => `${round1(kg)} kg`,
   } = params;
-
   // One plain sentence per state; the fact line says the same thing with the numbers spelled out.
   const sessions = `${sessionCount} sessions`;
   const say = (line1: string, factLine1 = line1) => ({ line1, factLine1 });
 
   if (metric === 'time') {
     if (sessionCount === 0) {
-      return say(swappedFirstSessionLine1 ?? `First time on ${exerciseName}: this sets your starting hold.`, 'This is the first time you have logged this exercise.');
+      return say(swappedFirstSessionLine1 ?? FIRST_TIME_LINE1, 'This is the first time you have logged this exercise.');
     }
     if (sessionCount === 1) {
       const startSec = firstValue && firstValue > 0 ? firstValue : undefined;
@@ -236,16 +276,8 @@ export function buildGoalDrivenLine1(params: {
   }
 
   if (sessionCount === 0) {
-    const line1 = swappedFirstSessionLine1
-      ? swappedFirstSessionLine1
-      : isAssisted
-      ? `First time on ${exerciseName}: this sets your starting point (less assistance is harder).`
-      : isTwoDb
-      ? `First time on ${exerciseName}: this sets your starting point (log the weight of one dumbbell).`
-      : isPureBodyweight && includesBodyweight
-      ? `First time on ${exerciseName}: this sets your starting point with your bodyweight.`
-      : `First time on ${exerciseName}: this sets your starting point.`;
-    return say(line1, 'This is the first time you have logged this exercise.');
+    // The card names the exercise; line 2 says what today's sets are for (one dumbbell's weight, assistance).
+    return say(swappedFirstSessionLine1 ?? FIRST_TIME_LINE1, 'This is the first time you have logged this exercise.');
   }
 
   if (metric === 'reps') {
@@ -292,6 +324,8 @@ export function buildGoalDrivenLine2(params: {
   firstBackAfterDays?: number;
   metric: 'e1rm' | 'reps' | 'added_kg' | 'time';
   isAssisted: boolean;
+  /** Paired dumbbells: the first time, line 2 asks for one dumbbell's weight. */
+  isTwoDb?: boolean;
   repRange: string | null;
   muscleLabel?: string;
   goalPhase?: GoalPhase;
@@ -302,6 +336,15 @@ export function buildGoalDrivenLine2(params: {
   maxReps: number;
   lastMaxReps?: number;
 }): { line2: string; factLine2: string } {
+  // Each line fits two lines on a phone: the muscle, then the rep range (the set table shows it), give way.
+  const full = buildGoalDrivenLine2Unfitted(params);
+  if (full.line2.length <= EXERCISE_BRIEF_LINE_MAX_CHARS) return full;
+  const noMuscle = buildGoalDrivenLine2Unfitted({ ...params, muscleLabel: undefined });
+  const line2 = fitBriefLine(noMuscle.line2, buildGoalDrivenLine2Unfitted({ ...params, muscleLabel: undefined, repRange: null }).line2);
+  return { line2, factLine2: full.factLine2 };
+}
+
+function buildGoalDrivenLine2Unfitted(params: Parameters<typeof buildGoalDrivenLine2>[0]): { line2: string; factLine2: string } {
   const {
     readinessState,
     isTimed,
@@ -311,6 +354,7 @@ export function buildGoalDrivenLine2(params: {
     firstBackAfterDays,
     metric,
     isAssisted,
+    isTwoDb = false,
     repRange,
     muscleLabel,
     goalPhase,
@@ -330,9 +374,10 @@ export function buildGoalDrivenLine2(params: {
   if (readinessState === 'Amber Shield') {
     if (isTimed) return say('Low recovery today: hold for the planned time.');
     if (!hasOwnHistory) return say(`Low recovery today: start light${reps} to set your next targets.`);
-    if (isReentry) return say(`Low recovery today: match your last gym weight${reps}; go lighter if it feels heavy.`);
+    if (isReentry)
+      return say(fitBriefLine(`Low recovery today: match your last gym weight${reps}; go lighter if it feels heavy.`, `Low recovery today: your last gym weight${reps}; go lighter if it feels heavy.`));
     if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}.`);
-    return say(`Low recovery today: same weight as last time${reps}; go lighter if it feels heavy.`);
+    return say(fitBriefLine(`Low recovery today: same weight as last time${reps}; go lighter if it feels heavy.`, `Low recovery today: last time's weight${reps}; go lighter if it feels heavy.`));
   }
 
   if (firstBackAfterDays !== undefined && hasOwnHistory && !isTimed) {
@@ -346,7 +391,10 @@ export function buildGoalDrivenLine2(params: {
   if (!hasOwnHistory) {
     // First time: find the starting point (the calibration idea in plain words), with no effort cue the set table already shows.
     if (metric === 'reps') return say(`Do ${repRange ?? 'your reps'} with good form to set your next targets.`);
-    if (isAssisted) return say(`Find the assistance that lets you finish ${repRange ?? 'your reps'} to set your next targets.`);
+    if (isAssisted)
+      return say(fitBriefLine(`Find the assistance that lets you finish ${repRange ?? 'your reps'}; less assistance is harder.`, `Find the assistance that lets you finish ${repRange ?? 'your reps'}; less is harder.`));
+    if (isTwoDb)
+      return say(`Find a weight per dumbbell for ${repRange ?? 'your reps'} to set your next targets.`);
     return say(`Find a weight you can lift for ${repRange ?? 'your reps'} to set your next targets.`);
   }
 
@@ -925,10 +973,6 @@ export function buildExerciseInsight(
       metric: 'e1rm',
       sessionCount: 0,
       swappedFirstSessionLine1: swappedMain?.firstSessionLine1,
-      isAssisted,
-      isTwoDb,
-      isPureBodyweight,
-      includesBodyweight: isCalisthenic,
       formatLoad: load,
     });
     const line2 = swappedMain
@@ -941,6 +985,7 @@ export function buildExerciseInsight(
           firstBackAfterDays: exercise.firstBackAfterDays,
           metric: 'e1rm',
           isAssisted,
+          isTwoDb,
           repRange,
           muscleLabel,
           goalPhase,

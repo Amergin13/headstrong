@@ -26,7 +26,7 @@ import {
   plainMuscleName,
   type SessionRecoveryGate,
 } from '../engine/recovery';
-import { CALIBRATION_RULE, blockWeek } from '../engine/periodization';
+import { CALIBRATION_RULE } from '../engine/periodization';
 import { recoveryLevelLabel, trainingLocationLabel } from '../engine/contentStrategy';
 import { isDoneWorkingSet, isWorkingSet } from '../engine/sets';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
@@ -280,14 +280,4 @@ export function measuredWorkoutMinutes(
 export function typicalWorkoutMinutes(session: Pick<WorkoutSession, 'name'>, workouts: WorkoutSession[]): number | null {
   const time = measuredWorkoutMinutes(session, workouts);
   return time ? Math.round((time.lo + time.hi) / 2) : null;
-}
-
-/** Which Forged Bronze image anchors the briefing: the plate on its plinth for training, the recovery plate when
- * the day or week is about recovering, the rings while starting weights are found. */
-export type BriefingIllustration = 'training' | 'recovery' | 'calibration';
-
-export function briefingIllustration(line: Pick<WorkoutBriefingLine, 'case'>, week: number): BriefingIllustration {
-  if (line.case === 'calibration') return 'calibration';
-  if (line.case === 'low_recovery' || line.case === 'recovering' || line.case === 'lighter_chosen' || line.case === 'first_back') return 'recovery';
-  return blockWeek(week).phase === 'realisation' ? 'recovery' : 'training';
 }

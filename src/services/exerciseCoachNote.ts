@@ -14,7 +14,7 @@
  */
 import { round1 } from '../utils/units';
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
-import { buildExerciseBriefContractPrompt, runReadAloudQaGate } from '../engine/contentStrategy';
+import { buildExerciseBriefContractPrompt, EXERCISE_BRIEF_LINE_MAX_CHARS, runReadAloudQaGate } from '../engine/contentStrategy';
 import { isAssistedExercise, isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { ExerciseSession, GoalPhase, ReadinessState, WorkoutSession } from '../engine/types';
@@ -60,6 +60,8 @@ export interface ExerciseNoteInput {
 
 export interface ExerciseNoteFacts {
   exerciseId: string;
+  /** The card's title; line 1 says "this exercise" rather than repeat it. */
+  exerciseName?: string;
   /** Changes whenever any fact changes; used to cache the generated note. */
   key: string;
   /** False on a first-ever session for this movement (uses the zero-cost baseline fallback). */
@@ -183,10 +185,6 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
           : val(insight.history[insight.history.length - 1])
         : undefined,
     swappedFirstSessionLine1: swappedCopy?.firstSessionLine1,
-    isAssisted,
-    isTwoDb,
-    isPureBodyweight,
-    includesBodyweight: insight.includesBodyweight,
     bwQualifier: bwFactsQualifier,
     formatLoad: load,
   });
@@ -219,6 +217,7 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
       firstBackAfterDays: exercise.firstBackAfterDays,
       metric: insight.metric,
       isAssisted,
+      isTwoDb,
       repRange,
       muscleLabel: input.muscleLabel,
       goalPhase: input.goalPhase,
@@ -245,6 +244,7 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
   const lines: [string, string] = [line1, line2];
   return {
     exerciseId: exercise.id,
+    exerciseName: exercise.name,
     key: hash(`${EXERCISE_NOTE_SYSTEM_PROMPT}\n${facts.join('\n')}`),
     hasHistory,
     facts,
@@ -313,6 +313,12 @@ export function checkExerciseNote(
     if (/^(?:progress|goal|summary|focus|line\s*\d+|history|trajectory|stimulus|directive|note)\s*[:\-–—]/i.test(line)) {
       return { problem: 'a line began with a label prefix' };
     }
+    if (line.length > EXERCISE_BRIEF_LINE_MAX_CHARS) {
+      return { problem: `each line must be ${EXERCISE_BRIEF_LINE_MAX_CHARS} characters or fewer, so it fits two lines on a phone` };
+    }
+  }
+  if (facts.exerciseName && rawLines[0].toLowerCase().includes(facts.exerciseName.toLowerCase())) {
+    return { problem: 'line 1 named the exercise; the card already shows its name, so say "this exercise"' };
   }
 
   const text = `${rawLines[0]}\n${rawLines[1]}`;
