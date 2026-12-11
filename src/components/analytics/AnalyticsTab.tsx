@@ -489,6 +489,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   /** One personal best as the Exercise row: when · estimated max · best 1RM, then the heaviest set as the figure.
    * Under a strength standard there is no figure: the level bar gives the verdict and the estimated max that sets it
    * is already in the metadata, so the row's job is only to open the lift. */
+  /** withSet: the Exercises list shows the record set and its date; standards rows show only the estimated max. */
   const renderBestRow = (b: (typeof personalBests)[number], withSet = true) => {
     const hasTested1Rm = b.bestOneRepMaxKg !== undefined && b.bestOneRepMaxKg > 0;
     const showSeparateEst = b.e1rmKg > 0 && (!hasTested1Rm || b.e1rmKg > (b.bestOneRepMaxKg ?? 0) + 0.2);
@@ -496,7 +497,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
       <ExerciseRow
         key={b.exerciseId}
         name={b.exerciseName}
-        context={formatShortDate(b.date, 'auto')}
+        context={withSet ? formatShortDate(b.date, 'auto') : undefined}
         e1rmKg={showSeparateEst ? b.e1rmKg : undefined}
         e1rmWithBodyweight={b.includesBodyweight}
         extra={hasTested1Rm ? `Best 1-rep max ${units.formatPrecise(b.bestOneRepMaxKg!)}` : undefined}

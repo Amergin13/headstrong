@@ -308,8 +308,6 @@ async function verifyWorkoutActionsMatchEngine() {
            await q.click(${JSON.stringify('Complete ' + want.edit.label.toLowerCase())})`,
           want.afterEdit
         );
-        await step('Add set', `await q.click('More options for ' + ${name}); await q.click('Add set')`, want.afterAddSet);
-        await step('Add warm-up set', `await q.click('More options for ' + ${name}); await q.click('Add warm-up set')`, want.afterAddWarmup);
         const added = await page.evaluate(`(async () => {
           const q = window.__q;
           await q.click('Workout options');
@@ -381,7 +379,7 @@ async function verifyWorkoutActionsMatchEngine() {
       } finally {
         await coachPage.close();
       }
-      console.log(`✓ Scenario "${id}": logging a heavier set, Add set, Add warm-up set, Add exercise, the swap sheet and the coach show the engine's numbers`);
+      console.log(`✓ Scenario "${id}": logging a heavier set, Add exercise, the swap sheet and the coach show the engine's numbers`);
     }
   } finally {
     browser.close();

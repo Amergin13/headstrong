@@ -522,6 +522,9 @@ export interface ActionDefinition {
    * checks that coachTools.ts and a screen both call each one.
    */
   performedBy?: string[];
+  /** Shared functions in performedBy that only the coach calls: the screen has no control for them (the exercise
+   * menu holds details, swap and note; the plan sets the order, and an unlogged exercise is simply not done). */
+  coachOnly?: string[];
 }
 
 /**
@@ -531,9 +534,9 @@ export interface ActionDefinition {
  */
 export const ACTIONS: ActionDefinition[] = [
   { id: 'swap_exercise', object: 'Exercise', label: 'Swap exercise', scope: 'today', confirmation: 'undo', performedBy: ['swapExerciseInWorkout'] },
-  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo', performedBy: ['addExerciseToWorkout', 'removeExerciseFromWorkout'] },
+  { id: 'modify_workout_exercises', object: 'Workout', label: 'Add or remove exercises', scope: 'today', confirmation: 'undo', performedBy: ['addExerciseToWorkout', 'removeExerciseFromWorkout'], coachOnly: ['removeExerciseFromWorkout'] },
   { id: 'adjust_workout_volume', object: 'Workout', label: 'Adjust sets', scope: 'today', confirmation: 'undo' },
-  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo', performedBy: ['moveExerciseInWorkout'] },
+  { id: 'reorder_workout_exercises', object: 'Workout', label: 'Reorder exercises', scope: 'today', confirmation: 'undo', performedBy: ['moveExerciseInWorkout'], coachOnly: ['moveExerciseInWorkout'] },
   { id: 'switch_location', object: 'Workout', label: 'Change location', scope: 'today', confirmation: 'undo' },
   { id: 'override_recovery_gate', object: 'Workout', label: 'Train anyway', scope: 'today', confirmation: 'confirm' },
   { id: 'log_workout_set', object: 'Set', label: 'Log a set', scope: 'log', confirmation: 'undo', performedBy: ['recordSetUpdate'] },

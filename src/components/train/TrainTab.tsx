@@ -53,10 +53,8 @@ import { ActiveDayCard } from './ActiveDayCard';
 import {
   prepareAddedExercise,
   addExerciseToWorkout,
-  moveExerciseInWorkout,
   newExerciseSession,
   recordSetUpdate,
-  removeExerciseFromWorkout,
   startingWeightForNewExercise,
   swapExerciseInWorkout,
 } from '../../services/sessionPreparation';
@@ -93,7 +91,6 @@ import { CoachIntervention, detectCoachInterventions } from '../../services/coac
 import { getActiveModelTier } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
 import '../../services/deviceModels';
-import { addSetToExercise } from '../../engine/loadPersonalization';
 import {
   getSplitDaysForProgram,
   SplitDayType,
@@ -342,57 +339,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       ex.id === exerciseId ? { ...ex, athleteNotes } : ex
     );
     onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'update_exercise_note');
-  };
-
-  const handleAddSet = (exerciseId: string, isWarmup = false) => {
-    const nextExercises = activeWorkout.exercises.map((ex) => {
-      if (ex.id !== exerciseId) return ex;
-      return addSetToExercise(ex, isWarmup, `set-${isWarmup ? 'warmup-' : ''}${Date.now()}-${Math.random().toString(36).substring(2, 6)}`, units.unit);
-    });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
-    trackMetric('workout.set_added', 1, {
-      program_type: profile.programType,
-      set_kind: isWarmup ? 'warmup' : 'working',
-    });
-  };
-
-  const handleRemoveSet = (exerciseId: string) => {
-    let didRemove = false;
-    const nextExercises = activeWorkout.exercises.map((ex) => {
-      if (ex.id !== exerciseId || ex.sets.length <= 1) return ex;
-      let removeIndex = -1;
-      for (let i = ex.sets.length - 1; i >= 0; i--) {
-        if (!ex.sets[i].completed) {
-          removeIndex = i;
-          break;
-        }
-      }
-      if (removeIndex === -1) return ex;
-      didRemove = true;
-      const remaining = ex.sets
-        .filter((_, idx) => idx !== removeIndex)
-        .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
-      return { ...ex, sets: remaining };
-    });
-    onUpdateWorkout({ ...activeWorkout, exercises: nextExercises }, 'adjust_workout_volume');
-    if (didRemove) {
-      trackMetric('workout.set_removed', 1, { program_type: profile.programType });
-    }
-  };
-
-  const handleMoveExerciseDown = (exerciseId: string) => {
-    const idx = activeWorkout.exercises.findIndex((ex) => ex.id === exerciseId);
-    if (idx < 0 || idx >= activeWorkout.exercises.length - 1) return;
-    onUpdateWorkout(moveExerciseInWorkout(activeWorkout, exerciseId, idx + 1), 'reorder_workout_exercises');
-    trackMetric('workout.exercise_reordered', 1, { program_type: profile.programType });
-  };
-
-  const handleSkipExerciseToday = (exerciseId: string) => {
-    if (activeWorkout.exercises.length <= 1) return;
-    const target = activeWorkout.exercises.find((ex) => ex.id === exerciseId);
-    if (!target || target.sets.some((s) => s.completed)) return;
-    onUpdateWorkout(removeExerciseFromWorkout(activeWorkout, exerciseId), 'modify_workout_exercises');
-    trackMetric('workout.exercise_skipped', 1, { program_type: profile.programType });
   };
 
   const resolveNewExerciseFallbackWeight = (def: ExerciseDefinition): number | undefined => {
@@ -1619,22 +1565,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                     : undefined
                 );
               }}
-              onAddSet={(isWarmup) => handleAddSet(ex.id, isWarmup)}
-              onRemoveSet={
-                ex.sets.length > 1 && ex.sets.some((s) => !s.completed)
-                  ? () => handleRemoveSet(ex.id)
-                  : undefined
-              }
-              onMoveExerciseDown={
-                !isBlockCompleted && index < activeWorkout.exercises.length - 1
-                  ? () => handleMoveExerciseDown(ex.id)
-                  : undefined
-              }
-              onSkipExerciseToday={
-                activeWorkout.exercises.length > 1 && !ex.sets.some((s) => s.completed)
-                  ? () => handleSkipExerciseToday(ex.id)
-                  : undefined
-              }
               onOpenDetail={() => setDetailExerciseId(ex.id)}
               onOpenSwap={() => setSwappingExercise(ex)}
               onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
@@ -1848,7 +1778,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               goalPhase={profile.goalPhase}
               prescription={entry.prescription}
               readinessState={readiness.state}
-              onAddSet={(isWarmup) => handleAddSet(detailEx.id, isWarmup)}
               onOpenSwap={() => setSwappingExercise(detailEx)}
               onOpenPlateCalc={(kg) => setPlateCalcWeight(kg)}
               intervention={programInterventions.find((i) => i.exerciseId === detailEx.exerciseId)}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronLeft, Minus } from 'lucide-react';
+import { Check, ChevronLeft, Minus, type LucideIcon } from 'lucide-react';
 import { MovementStandardsReport, LIFT_SHORT_NAME } from '../../services/movementStandards';
 import {
   GoalRing,
@@ -386,6 +386,9 @@ interface StatFigure {
 
 interface Stat extends StatFigure {
   label: string;
+  /** A well-known symbol that stands in for the label on screen (dumbbell for weight, clock for rest); the label is
+   * still read aloud. Only for figures whose meaning the icon carries on its own. */
+  icon?: LucideIcon;
   /** A change flag that belongs to this figure, shown right under it. */
   flag?: React.ReactNode;
   /** A second figure a tap turns the first over to, with what each side says aloud. */
@@ -406,20 +409,29 @@ export const StatRow: React.FC<{
   sentenceLabels?: boolean;
   /** Without the usual space above, when the row sits in a container that spaces its own children. */
   flush?: boolean;
-}> = ({ stats, sentenceLabels = false, flush = false }) => {
+  /** A fixed column count, so a short row lines up with a full one above it. */
+  columns?: number;
+}> = ({ stats, sentenceLabels = false, flush = false, columns }) => {
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   // A flag under one figure makes its column taller; the figures then line up from the top, not the bottom.
   const valueTop = stats.some((s) => s.flag) ? 'pt-1' : 'mt-auto pt-1';
   return (
     <dl
       className={`grid gap-3 ${flush ? '' : 'mt-4'}`}
-      style={{ gridTemplateColumns: `repeat(${Math.min(3, Math.max(1, stats.length))}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${columns ?? Math.min(3, Math.max(1, stats.length))}, minmax(0, 1fr))` }}
     >
       {stats.map((s) => (
         <div key={s.label} className="relative min-w-0 flex flex-col">
-          <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
-            {s.label}
-          </dt>
+          {s.icon ? (
+            <dt>
+              <s.icon className="w-5 h-5" strokeWidth={2} style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
+              <span className="sr-only">{s.label}</span>
+            </dt>
+          ) : (
+            <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
+              {s.label}
+            </dt>
+          )}
           {/* Value and note sit together at the bottom, so a wrapped label never knocks a column out of line. */}
           {s.flip ? (
             <dd className="mt-auto pt-1">
