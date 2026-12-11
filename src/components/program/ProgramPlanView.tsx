@@ -216,7 +216,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     const first = formatSentenceCase(names[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim());
     return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
   };
-  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
   const [openPhases, setOpenPhases] = useState<number[]>([]);
 
   const openWorkout = (w: PlanWorkoutOverview) => {
@@ -474,31 +473,15 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         />
       </section>
 
-      {/* 4. Adjustments: the most important suggestion, the rest on request, then the changes accepted. */}
+      {/* 4. Adjustments: every suggestion, most important first (swiped when there is more than one), then the
+          changes accepted. */}
       {onAcceptIntervention && onDismissIntervention && coachInterventions.length > 0 && (
-        <>
-          <ProgramAdaptationCarousel
-            interventions={showAllSuggestions ? coachInterventions : coachInterventions.slice(0, 1)}
-            onAccept={onAcceptIntervention}
-            onDismiss={onDismissIntervention}
-            className="mt-4"
-          />
-          {coachInterventions.length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                setShowAllSuggestions((v) => !v);
-              }}
-              className="wk-meta-title min-h-[44px] w-full mt-1 inline-flex items-center justify-center"
-              style={{ color: 'var(--color-text-secondary)' }}
-            >
-              {showAllSuggestions
-                ? 'Show one suggestion'
-                : `${coachInterventions.length - 1} more ${coachInterventions.length === 2 ? 'suggestion' : 'suggestions'}`}
-            </button>
-          )}
-        </>
+        <ProgramAdaptationCarousel
+          interventions={coachInterventions}
+          onAccept={onAcceptIntervention}
+          onDismiss={onDismissIntervention}
+          className="mt-4"
+        />
       )}
 
       {activeOverrides.length > 0 && (

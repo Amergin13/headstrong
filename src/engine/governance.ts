@@ -344,7 +344,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ui_surface',
     canonicalFiles: ['src/components/common/Header.tsx'],
     additiveRule:
-      'Show every coach suggestion with Suggestion, fed by suggestionChange: two lines from the intervention (headline: the change as an instruction in a few words; reason: why in one short sentence that names any further change, built by changeHeadline / changeReason in coachInterventions.ts), an X to dismiss and a small secondary Apply that names its reach. Never a primary button, badge, metadata line, pills, sparkles or nested boxes. Spec: ds-suggestion.',
+      'Show every coach suggestion with Suggestion, fed by suggestionChange: two lines from the intervention (headline: the change as an instruction in a few words; reason: why in one short sentence that names any further change, built by changeHeadline / changeReason in coachInterventions.ts), an X to dismiss and a small secondary Accept. Never a primary button, badge, metadata line, pills, sparkles or nested boxes. Spec: ds-suggestion.',
     ownedSymbols: ['Suggestion', 'suggestionChange'],
     retiredSymbols: ['InterventionActionBar'],
   },

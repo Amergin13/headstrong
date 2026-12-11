@@ -1112,22 +1112,22 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     anatomy: {
       container: 'Sits in the card it belongs to: its own wk-card in the Program carousel (dots below when there is more than one), below a hairline in the Balance card, in the exercise sheet\'s raised section. Never a box inside a box.',
       typography:
-        'Line 1, the change: wk-subhead in primary ink. Line 2, why: wk-body in secondary ink. Dismiss: an X HeaderActionButton in the top right. Apply: a small wk-btn-secondary under the lines, never a primary button.',
+        'Line 1, the change: wk-subhead in primary ink. Line 2, why: wk-body in secondary ink. Dismiss: an X HeaderActionButton in the top right. Accept: a small wk-btn-secondary under the lines, never a primary button.',
       colors:
-        'Line 1 --color-text-primary; line 2 --color-text-secondary; Apply --color-action-secondary-bg; once applied, a positive "Applied to your plan" line replaces Apply.',
+        'Line 1 --color-text-primary; line 2 --color-text-secondary; Accept --color-action-secondary-bg; once accepted, a positive "Applied to your plan" line replaces Accept.',
       states: {
-        open: 'Open: two lines, the X and Apply.',
-        applied: 'Applied: "Applied to your plan" (role="status") replaces Apply and the X, then the suggestion leaves.',
+        open: 'Open: two lines, the X and Accept.',
+        applied: 'Applied: "Applied to your plan" (role="status") replaces Accept and the X, then the suggestion leaves.',
         dismissed: 'Dismissed (X): the suggestion fades out.',
       },
-      touchTarget: 'The X and Apply are 44px targets.',
+      touchTarget: 'The X and Accept are 44px targets.',
     },
     logic: {
       rules: [
         'Two lines only, from the intervention (coachInterventions.ts headline / reason). Line 1 is the change as an instruction, in a few words: "Start with Romanian deadlift". At most SUGGESTION_HEADLINE_MAX_CHARS, no full stop.',
-        'Line 2 is why, in one short sentence: "Train it first to balance your strength profile." At most SUGGESTION_REASON_MAX_CHARS. It names any further change the suggestion makes ("with one more set"), so Apply never does something the card did not say.',
-        'Apply names its reach ("Apply to 4 workouts"). It is a small secondary button: accepting a suggestion is never the screen\'s main action.',
-        'Every suggestion shows a Forged Bronze study on the right, edge to edge and faded into the card on the left and bottom, with the two lines kept to the left; the surface clips it. The study is female or male by the athlete\'s sex. Until a kind of change has its own (SUGGESTION_ILLUSTRATION in Header.tsx), it shows the default split-squat statue.',
+        'Line 2 is why, in one short sentence: "Train it first to balance your strength profile." At most SUGGESTION_REASON_MAX_CHARS. It names any further change the suggestion makes ("with one more set"), so Accept never does something the card did not say.',
+        'The button says Accept. It is a small secondary button: accepting a suggestion is never the screen\'s main action.',
+        'Every suggestion shows a Forged Bronze study on the right, edge to edge and faded into the card on the left and bottom, with the two lines kept to the left; the surface clips it. The study is female or male by the athlete\'s sex. A swap onto dumbbells or a barbell shows a standing figure holding that equipment (SUGGESTION_ILLUSTRATION_BY_EQUIPMENT). Until a kind of change has its own (SUGGESTION_ILLUSTRATION in Header.tsx), it shows the default split-squat statue.',
         'Dismiss is the X in the corner. No badge, source label, metadata line, pills, sparkle icons, quote bars or nested boxes; the full reasoning stays with the coach (rationale) and the science library.',
       ],
       variants: {
@@ -1135,7 +1135,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         balance: 'Progress · Balance: below the finding',
         exercise: 'Exercise details: raised section',
       },
-      accessibility: 'Line 1 is a heading (h3); the X is labelled "Dismiss: <line 1>" and Apply "Apply: <line 1>"; the applied line is role="status".',
+      accessibility: 'Line 1 is a heading (h3); the X is labelled "Dismiss: <line 1>" and Accept "Accept: <line 1>"; the applied line is role="status".',
     },
     tailwindTokens: 'wk-subhead wk-body wk-btn-secondary wk-icon-button wk-card wk-raised --color-border-subtle',
     rationale: 'A suggestion reads the same wherever it appears: what changes and why, at a glance, with the choice to take it or close it, so it feels like an offer rather than a task.',

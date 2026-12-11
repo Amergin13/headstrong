@@ -214,24 +214,32 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
 
 /** The Forged Bronze study shown faded on a suggestion's right (H1-18), in a male and a female version so it shows
  * someone like the athlete. Every kind of change uses the default pair until it has its own study. */
+type SuggestionStudy = { male: string; female?: string };
 const SUGGESTION_ILLUSTRATION_DEFAULT = { male: '/illustrations/suggestions/swap.jpg', female: '/illustrations/suggestions/swap-female.jpg' };
-const SUGGESTION_ILLUSTRATION: Partial<Record<string, { male: string; female: string }>> = {};
+/** A swap onto dumbbells or a barbell: a standing figure holding the new equipment. */
+const SUGGESTION_ILLUSTRATION_BY_EQUIPMENT: Partial<Record<string, SuggestionStudy>> = {
+  dumbbell: { male: '/illustrations/suggestions/dumbbells.jpg', female: '/illustrations/suggestions/dumbbells-female.jpg' },
+  barbell: { male: '/illustrations/suggestions/barbell.jpg', female: '/illustrations/suggestions/barbell-female.jpg' },
+};
+const SUGGESTION_ILLUSTRATION: Partial<Record<string, SuggestionStudy>> = {};
+const suggestionStudy = (change?: { kind: string; replacementEquipment?: string }): SuggestionStudy =>
+  (change?.kind === 'swap_exercise' ? SUGGESTION_ILLUSTRATION_BY_EQUIPMENT[change.replacementEquipment ?? ''] : undefined) ??
+  SUGGESTION_ILLUSTRATION[change?.kind ?? ''] ??
+  SUGGESTION_ILLUSTRATION_DEFAULT;
 
-/** A coach suggestion's two lines, reach and image, from its intervention (coachInterventions.ts headline / reason). */
+/** A coach suggestion's two lines and image, from its intervention (coachInterventions.ts headline / reason). */
 export const suggestionChange = (item: {
   headline: string;
   reason: string;
-  remainingAffectedCount?: number;
-  totalAffectedCount?: number;
-  proposedChanges?: { kind: string }[];
+  proposedChanges?: { kind: string; replacementEquipment?: string }[];
   athleteSex?: 'male' | 'female';
-}): { headline: string; reason: string; workouts: number; illustration?: string } => ({
+}): { headline: string; reason: string; illustration?: string } => ({
   headline: item.headline,
   reason: item.reason,
-  workouts: item.remainingAffectedCount || item.totalAffectedCount || 0,
-  illustration: (SUGGESTION_ILLUSTRATION[item.proposedChanges?.[0]?.kind ?? ''] ?? SUGGESTION_ILLUSTRATION_DEFAULT)[
-    item.athleteSex === 'female' ? 'female' : 'male'
-  ],
+  illustration:
+    item.athleteSex === 'female'
+      ? suggestionStudy(item.proposedChanges?.[0]).female ?? SUGGESTION_ILLUSTRATION_DEFAULT.female
+      : suggestionStudy(item.proposedChanges?.[0]).male,
 });
 
 export interface SuggestionProps {
@@ -239,13 +247,11 @@ export interface SuggestionProps {
   headline: string;
   /** Line 2: why, in one short sentence: "Train it first to balance your strength profile." */
   reason: string;
-  /** How many workouts the change touches; the Apply button names it. */
-  workouts?: number;
   applied: boolean;
   onAccept?: () => void;
   onDismiss?: () => void;
   disabled?: boolean;
-  /** Instead of Apply: one button that hands the change to the coach. */
+  /** Instead of Accept: one button that hands the change to the coach. */
   secondaryAction?: React.ReactNode;
   /** A bronze study for this kind of change, faded in on the right (suggestionChange picks it). */
   illustration?: string;
@@ -255,12 +261,11 @@ export interface SuggestionProps {
 }
 
 /** The Suggestion: one archetype for every coach suggestion (Program, Balance, exercise details). Two lines (the
- * change, then why), an X in the corner to dismiss, and a small secondary Apply that names its reach. Never a
+ * change, then why), an X in the corner to dismiss, and a small secondary Accept. Never a
  * primary button, a badge, pills, sparkles or nested boxes (ds-suggestion). */
 export const Suggestion: React.FC<SuggestionProps> = ({
   headline,
   reason,
-  workouts = 0,
   applied,
   onAccept,
   onDismiss,
@@ -320,10 +325,10 @@ export const Suggestion: React.FC<SuggestionProps> = ({
           onAccept();
         }}
         disabled={disabled}
-        aria-label={`Apply: ${headline}`}
+        aria-label={`Accept: ${headline}`}
         className="wk-btn-secondary self-start transition-all active:scale-[0.98] disabled:opacity-45"
       >
-        {workouts > 0 ? `Apply to ${workouts} ${workouts === 1 ? 'workout' : 'workouts'}` : 'Apply'}
+        Accept
       </button>
     ) : (
       secondaryAction
