@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatSentenceCase } from '../../utils/typography';
-import { Check, ChevronRight, Flame, MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, Flame, MoreHorizontal, X, type LucideIcon } from 'lucide-react';
 import { UserProfile, ReadinessState } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
 
@@ -40,6 +39,23 @@ export const HeaderActionButton = React.forwardRef<HTMLButtonElement, HeaderActi
   )
 );
 HeaderActionButton.displayName = 'HeaderActionButton';
+
+/**
+ * A card's Forged Bronze study, behind its text (H1-18): anchored to the top-right corner, partly past the card's
+ * edge, and faded out toward the left and before the card's actions, so the text keeps the card's full width.
+ * The card sets `relative isolate overflow-hidden`; the img sets `absolute pointer-events-none` and this style.
+ */
+export const CARD_BACKDROP_ILLUSTRATION_STYLE: React.CSSProperties = {
+  zIndex: -1,
+  top: '-32px',
+  right: '-22%',
+  width: '84%',
+  opacity: 0.75,
+  WebkitMaskImage: 'linear-gradient(to left, black 35%, transparent), linear-gradient(to top, transparent 22%, black 60%)',
+  WebkitMaskComposite: 'source-in',
+  maskImage: 'linear-gradient(to left, black 35%, transparent), linear-gradient(to top, transparent 22%, black 60%)',
+  maskComposite: 'intersect',
+};
 
 export interface CardDrillInButtonProps {
   onClick: () => void;
@@ -196,55 +212,106 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
   );
 };
 
-export interface InterventionActionBarProps {
+/** Each kind of change's Forged Bronze study (H1-18), shown faded on the card's right, in a male and a female
+ * version so it shows someone like the athlete. Kinds without one show none. */
+const SUGGESTION_ILLUSTRATION: Partial<Record<string, { male: string; female: string }>> = {
+  swap_exercise: { male: '/illustrations/suggestions/swap.jpg', female: '/illustrations/suggestions/swap-female.jpg' },
+};
+
+/** A coach suggestion's two lines, reach and image, from its intervention (coachInterventions.ts headline / reason). */
+export const suggestionChange = (item: {
+  headline: string;
+  reason: string;
+  remainingAffectedCount?: number;
+  totalAffectedCount?: number;
+  proposedChanges?: { kind: string }[];
+  athleteSex?: 'male' | 'female';
+}): { headline: string; reason: string; workouts: number; illustration?: string } => ({
+  headline: item.headline,
+  reason: item.reason,
+  workouts: item.remainingAffectedCount || item.totalAffectedCount || 0,
+  illustration: SUGGESTION_ILLUSTRATION[item.proposedChanges?.[0]?.kind ?? '']?.[item.athleteSex === 'female' ? 'female' : 'male'],
+});
+
+export interface SuggestionProps {
+  /** Line 1: the change as an instruction, in a few words: "Start with Romanian deadlift". */
+  headline: string;
+  /** Line 2: why, in one short sentence: "Train it first to balance your strength profile." */
+  reason: string;
+  /** How many workouts the change touches; the Apply button names it. */
+  workouts?: number;
   applied: boolean;
-  onAccept: () => void;
-  onDismiss: () => void;
+  onAccept?: () => void;
+  onDismiss?: () => void;
   disabled?: boolean;
-  appliedLabel?: string;
-  acceptLabel?: string;
-  dismissLabel?: string;
-  acceptAriaLabel?: string;
-  dismissAriaLabel?: string;
+  /** Instead of Apply: one button that hands the change to the coach. */
+  secondaryAction?: React.ReactNode;
+  /** A bronze study for this kind of change, faded in on the right (suggestionChange picks it). */
+  illustration?: string;
+  /** The padding of the surface the suggestion sits in, so the image reaches its edges (a wk-card's by default;
+   * the surface clips it with overflow-hidden). */
+  bleed?: string;
 }
 
-/** Shared 48px Accept / Dismiss CTA pair and "Applied to your plan" receipt strip. */
-export const InterventionActionBar: React.FC<InterventionActionBarProps> = ({
+/** The Suggestion: one archetype for every coach suggestion (Program, Balance, exercise details). Two lines (the
+ * change, then why), an X in the corner to dismiss, and a small secondary Apply that names its reach. Never a
+ * primary button, a badge, pills, sparkles or nested boxes (ds-suggestion). */
+export const Suggestion: React.FC<SuggestionProps> = ({
+  headline,
+  reason,
+  workouts = 0,
   applied,
   onAccept,
   onDismiss,
-  disabled = false,
-  appliedLabel = 'Applied to your plan',
-  acceptLabel = 'Accept',
-  dismissLabel = 'Dismiss',
-  acceptAriaLabel,
-  dismissAriaLabel,
-}) => {
-  if (applied) {
-    return (
-      <div
-        className="wk-raised flex items-center gap-2 border"
+  disabled,
+  secondaryAction,
+  illustration,
+  bleed = 'var(--space-4)',
+}) => (
+  <div className={`flex flex-col gap-3 ${illustration ? 'relative isolate' : ''}`}>
+    {illustration && (
+      /* Visual interest only: the study fills the right of the surface, edge to edge, and fades into it on the
+         left, so the two lines keep their place on the grid. */
+      <img
+        src={illustration}
+        alt=""
+        aria-hidden="true"
+        className="absolute object-cover pointer-events-none"
         style={{
-          background: 'var(--color-status-positive-soft)',
-          borderColor: 'var(--color-border-accent)',
+          zIndex: -1,
+          top: `calc(-1 * ${bleed})`,
+          right: `calc(-1 * ${bleed})`,
+          height: `calc(100% + 2 * ${bleed})`,
+          width: '44%',
+          objectPosition: '40% 30%',
+          WebkitMaskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
+          WebkitMaskComposite: 'source-in',
+          maskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
+          maskComposite: 'intersect',
         }}
-        role="status"
-      >
-        <Check
-          className="w-4 h-4 shrink-0"
-          style={{ color: 'var(--color-status-positive)' }}
-          strokeWidth={2.5}
-          aria-hidden="true"
-        />
-        <span className="wk-subhead" style={{ color: 'var(--color-status-positive)' }}>
-          {appliedLabel}
-        </span>
+      />
+    )}
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1 flex flex-col gap-1" style={illustration ? { maxWidth: '64%' } : undefined}>
+        <h3 className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
+          {headline}
+        </h3>
+        <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+          {reason}
+        </p>
       </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2">
+      {onDismiss && !applied && (
+        <HeaderActionButton
+          style={illustration ? { marginLeft: 'auto' } : undefined}
+          icon={X} label={`Dismiss: ${headline}`} onClick={onDismiss} disabled={disabled} className="-mt-1 -mr-1 shrink-0" />
+      )}
+    </div>
+    {applied ? (
+      <p role="status" className="wk-subhead flex items-center gap-2" style={{ color: 'var(--color-status-positive)' }}>
+        <Check className="w-4 h-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+        Applied to your plan
+      </p>
+    ) : onAccept ? (
       <button
         type="button"
         onClick={() => {
@@ -252,104 +319,16 @@ export const InterventionActionBar: React.FC<InterventionActionBarProps> = ({
           onAccept();
         }}
         disabled={disabled}
-        aria-label={acceptAriaLabel}
-        className="wk-button flex-1 transition-all active:scale-[0.98] disabled:opacity-45"
-        style={{
-          background: 'var(--color-action-primary-bg)',
-          color: 'var(--color-action-primary-fg)',
-        }}
+        aria-label={`Apply: ${headline}`}
+        className="wk-btn-secondary self-start transition-all active:scale-[0.98] disabled:opacity-45"
       >
-        <Check className="w-4 h-4 shrink-0 mr-2" strokeWidth={2.5} aria-hidden="true" />
-        <span>{acceptLabel}</span>
+        {workouts > 0 ? `Apply to ${workouts} ${workouts === 1 ? 'workout' : 'workouts'}` : 'Apply'}
       </button>
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic('light');
-          onDismiss();
-        }}
-        aria-label={dismissAriaLabel}
-        className="wk-btn-secondary px-4 shrink-0 transition-all active:scale-[0.98]"
-        style={{ minHeight: 48, height: 48 }}
-      >
-        {dismissLabel}
-      </button>
-    </div>
-  );
-};
-
-/** A coach suggestion's words, from its intervention: the change is the title (one proposed change, said as it
- * happens), else the suggestion's own title with every change listed under it. */
-export const suggestionChange = (item: {
-  title: string;
-  proposedChanges: { humanSummary: string }[];
-}): { change: string; moreChanges: string[] } =>
-  item.proposedChanges.length === 1
-    ? { change: item.proposedChanges[0].humanSummary, moreChanges: [] }
-    : { change: formatSentenceCase(item.title), moreChanges: item.proposedChanges.map((c) => c.humanSummary) };
-
-export interface SuggestionProps {
-  /** What changes, in plain words: "Romanian deadlift moves to the start of the workout". */
-  change: string;
-  /** Where it comes from and what it touches, joined with " · ": "Balance · Changes 3 workouts". */
-  meta?: (string | undefined | null | false)[];
-  /** One sentence of why. Leave it out where the card around it has already given the finding. */
-  why?: string;
-  /** Further changes when there is more than one. */
-  moreChanges?: string[];
-  applied: boolean;
-  onAccept?: () => void;
-  onDismiss?: () => void;
-  disabled?: boolean;
-  /** Instead of Accept / Dismiss: one button that hands the change to the coach. */
-  secondaryAction?: React.ReactNode;
-}
-
-/** The Suggestion: one archetype for every coach suggestion (Program, Balance, exercise details). The change is the
- * title, then where it comes from and what it touches, one sentence of why, and the shared Accept / Dismiss bar.
- * No pills, sparkles, quote bars or nested boxes (ds-suggestion). */
-export const Suggestion: React.FC<SuggestionProps> = ({
-  change,
-  meta,
-  why,
-  moreChanges = [],
-  applied,
-  onAccept,
-  onDismiss,
-  disabled,
-  secondaryAction,
-}) => {
-  const metaText = (meta ?? []).filter((m): m is string => typeof m === 'string' && m.trim().length > 0).join(' · ');
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h3 className="wk-subhead" style={{ color: 'var(--color-text-primary)' }}>
-          {change}
-        </h3>
-        {metaText && <p className="wk-caption">{metaText}</p>}
-      </div>
-      {why && (
-        <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
-          {why}
-        </p>
-      )}
-      {moreChanges.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {moreChanges.map((c) => (
-            <li key={c} className="wk-body max-w-prose" style={{ color: 'var(--color-text-primary)' }}>
-              {c}
-            </li>
-          ))}
-        </ul>
-      )}
-      {onAccept && onDismiss ? (
-        <InterventionActionBar applied={applied} onAccept={onAccept} onDismiss={onDismiss} disabled={disabled} />
-      ) : (
-        secondaryAction
-      )}
-    </div>
-  );
-};
+    ) : (
+      secondaryAction
+    )}
+  </div>
+);
 
 interface HeaderProps {
   profile: UserProfile;

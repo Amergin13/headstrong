@@ -5,7 +5,7 @@
  * and the drill-ins agree.
  */
 import { stripThousandsCommas } from '../utils/typography';
-import type { GoalExpectationProfile } from './athleteGoals';
+import type { GoalExpectationProfile, PlanGoalStory } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
@@ -351,7 +351,8 @@ export const SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT =
 export function buildSingleGoalSummary(
   goal: AthleteGoal | undefined,
   ring: GoalRing,
-  formatWeight: (kg: number) => string
+  formatWeight: (kg: number) => string,
+  planStory?: PlanGoalStory
 ): SingleGoalSummary {
   if (!goal || ring.id === 'strength-none') {
     const facts = ['Strength levels compare your lifts with your bodyweight; no bodyweight has been logged yet.'];
@@ -501,7 +502,28 @@ export function buildSingleGoalSummary(
     };
   }
 
-  // Chosen outcome goal ('Build Muscle', 'Lose Fat', 'Stay Lean')
+  // Chosen outcome goal ('Build Muscle', 'Get Lean', 'Stay Lean')
+  // On a plan, the takeaway is the plan's own verdict and first line (buildPlanGoalStory, the Program goal card's
+  // words: one window, the plan's main lifts, strength not held against the plan before it is meant to show),
+  // then what is realistic. So the two goal cards never disagree.
+  if (planStory) {
+    const STATE = { met: 'on', not_met: 'off', later: 'unknown', not_measured: 'unknown' } as const;
+    const lead = `${planStory.verdictLabel}. ${planStory.lines[0]}`;
+    return {
+      goalId: goal.id,
+      categoryLabel: GOAL_TYPE_LABEL.main,
+      signStatuses: planStory.signs.map((s) => ({ label: s.label, state: STATE[s.state] })),
+      facts: [
+        `${goal.title}, judged on the current plan: ${planStory.verdictLabel}.`,
+        ...planStory.facts,
+        `What is realistic: ${m.expectation}`,
+      ],
+      fallback: [lead, m.expectation].filter(Boolean).join('\n'),
+      sparse: planStory.verdict === 'too_early' && m.signsMeasured === 0,
+      systemPrompt: SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT,
+    };
+  }
+
   const signStatuses = m.signs.map((s) => ({
     label: s.id === 'strength' ? 'Strength' : s.id === 'weight' ? 'Weight' : 'Size',
     state: (s.met === true ? 'on' : s.met === false ? 'off' : 'unknown') as 'on' | 'off' | 'unknown',
@@ -549,10 +571,14 @@ export function buildSingleGoalSummary(
 export function buildGoalCardSummaries(
   goals: AthleteGoal[],
   rings: GoalRing[],
-  formatWeight: (kg: number) => string = (kg) => `${kg} kg`
+  formatWeight: (kg: number) => string = (kg) => `${kg} kg`,
+  /** The active plan's verdict (AthleteKnowledgeGraph.planGoalStory): the chosen goal's takeaway reads it. */
+  planStory?: PlanGoalStory
 ): SingleGoalSummary[] {
   const byId = new Map(activeGoals(goals).map((g) => [g.id, g]));
-  return rings.map((ring) => buildSingleGoalSummary(byId.get(ring.id), ring, formatWeight));
+  return rings.map((ring) =>
+    buildSingleGoalSummary(byId.get(ring.id), ring, formatWeight, ring.id === CHOSEN_GOAL_ID ? planStory : undefined)
+  );
 }
 
 /** Where the goals stand, synthesized cleanly rather than narrating every ring. */

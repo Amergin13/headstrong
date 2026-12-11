@@ -172,7 +172,7 @@ export const FLOW_NODES: FlowNodeSpec[] = [
     laneId: 'onboarding',
     stepCode: '1.2',
     title: 'What Treise does & goal',
-    summary: 'States how Treise sets every weight, asks Build Muscle, Lose Fat or Stay Lean, or imports a plan or log (skips setup). Unit from the phone language.',
+    summary: 'States how Treise sets every weight, asks Build Muscle, Get Lean or Stay Lean, or imports a plan or log (skips setup). Unit from the phone language.',
     surfaceTag: 'OnboardingModal',
     sourceModule: 'src/components/onboarding/OnboardingModal.tsx',
     engineRule: 'Rule #7 & #9: Stores kg internally, displays athlete unit, and maps internal phases via GOAL_DISPLAY_NAME.',

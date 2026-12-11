@@ -628,7 +628,7 @@ export function buildCoachSystemPrompt(
       ? profile.name.split(' ')[0]
       : '';
   const goalLabel =
-    profile.goalPhase === 'Cut / Recomp' ? 'lose fat, keep muscle' : profile.goalPhase === 'Maingain' ? 'stay lean' : 'build muscle';
+    profile.goalPhase === 'Cut / Recomp' ? 'get lean (lose fat, keep or build muscle)' : profile.goalPhase === 'Maingain' ? 'stay lean' : 'build muscle';
   const recovery = recoveryLevelLabel(readinessState);
   // Bodyweight is only given once the athlete has logged one (never the starting-load placeholder).
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
@@ -2677,7 +2677,7 @@ async function processAssistantMessageCore(
   // ============================================================================
   else if (
     !isAdvisoryQuestion &&
-    /\b(cut|cutting|recomp|lose\s*fat|fat\s*loss|lean\s*bulk|bulk|bulking|build\s*muscle|muscle\s*gain|gain\s*muscle|maingain|stay\s*lean)\b/i.test(
+    /\b(cut|cutting|recomp|lose\s*fat|fat\s*loss|get\s*lean|getting\s*lean|lean\s*bulk|bulk|bulking|build\s*muscle|muscle\s*gain|gain\s*muscle|maingain|stay\s*lean)\b/i.test(
       lowerMsg
     ) &&
     /\b(goal|phase|switch|change|want\s*to|start|set)\b/i.test(lowerMsg)

@@ -197,7 +197,6 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
       >
         {slides.map(({ item, phase }, idx) => {
-          const affectedCount = item.remainingAffectedCount || item.totalAffectedCount;
           const isAccepted = phase === 'accepted' || phase === 'exiting';
           const isFadingOut = phase === 'exiting' || phase === 'dismissing';
 
@@ -207,7 +206,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
               role="group"
               aria-roledescription="slide"
               aria-label={`Suggestion ${idx + 1} of ${slides.length}: ${formatSentenceCase(item.title)}`}
-              className={`wk-card shrink-0 snap-start flex flex-col gap-3 transition-all duration-200 ${
+              className={`wk-card overflow-hidden shrink-0 snap-start flex flex-col gap-3 transition-all duration-200 ${
                 isMulti ? 'w-[92%]' : 'w-full'
               } ${isFadingOut ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
               style={{
@@ -218,8 +217,6 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
             >
               <Suggestion
                 {...suggestionChange(item)}
-                meta={[item.badgeLabel, `Changes ${affectedCount} ${affectedCount === 1 ? 'workout' : 'workouts'}`]}
-                why={compact ? undefined : item.rationale}
                 applied={isAccepted}
                 onAccept={() => handleAccept(item, idx)}
                 onDismiss={() => handleDismiss(item, idx)}

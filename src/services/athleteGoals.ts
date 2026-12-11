@@ -16,7 +16,7 @@
  *   reps at bodyweight), against the reps they did. Never a percentage. When that would take more
  *   than 20 reps the weight is the wrong one to chase reps on, so the goal is given as the estimated
  *   max to reach instead. These need a logged bodyweight (a level compares the lift with it).
- * - The goal the athlete chose (Build Muscle, Lose Fat, Stay Lean). There is no single number for
+ * - The goal the athlete chose (Build Muscle, Get Lean, Stay Lean). There is no single number for
  *   these, so the goal is judged on three signs, each from the best evidence logged:
  *     1. strength (repeated lifts stronger, or held when losing fat),
  *     2. bodyweight moving at the pace that suits the goal (needs a week of weigh-ins),
@@ -466,7 +466,7 @@ function strengthLevelGoals(input: AthleteGoalsInput): AthleteGoal[] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Outcome: the chosen goal (Build Muscle, Lose Fat, Stay Lean)
+// Outcome: the chosen goal (Build Muscle, Get Lean, Stay Lean)
 // ---------------------------------------------------------------------------------------------
 
 /** A tape reading must be this far from the first one before a change in it means anything. */
@@ -945,7 +945,7 @@ export function checkGoalExpectation(
         state === 'ahead'
           ? 'your weight is falling faster than expected, which risks muscle'
           : state === 'wrong_way'
-          ? 'your weight is rising, the wrong way for losing fat'
+          ? 'your weight is rising, the wrong way for getting lean'
           : `your weight is behind the ${shown} loss expected by now`;
     }
     out.push({ id: 'weight', state, actual: a, expected: exp, clause });
@@ -1404,7 +1404,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   } else if (nowPhase === 'accumulation' && strengthWeek !== undefined) {
     line2 =
       phase === 'Cut / Recomp'
-        ? `Keeping your lifts where they are is the aim while you lose fat. Week ${strengthWeek} goes heavier to keep your strength.`
+        ? `Keeping your lifts where they are is the aim while you get lean. Week ${strengthWeek} goes heavier to keep your strength.`
         : liftsMove === 'up'
         ? `Your lifts are rising even as sets climb. Week ${strengthWeek} goes heavier to push them further.`
         : liftsMove === 'mixed'
@@ -1501,7 +1501,7 @@ export function buildGoalExpectationProfile(input: AthleteGoalsInput & { plan?: 
   const tracking = describeExpectationChecks(checks);
   const liftsShort =
     phase === 'Cut / Recomp'
-      ? `Realistic over ${plural(weeks, 'week')}: main lifts as strong as now while you lose fat.`
+      ? `Realistic over ${plural(weeks, 'week')}: main lifts as strong as now while you get lean.`
       : `Realistic over ${plural(weeks, 'week')}: main lifts up about ${Math.round(expectation.strengthPct.min)}–${Math.round(expectation.strengthPct.max)}%.`;
   return {
     expectation,

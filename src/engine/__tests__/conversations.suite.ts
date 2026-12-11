@@ -221,7 +221,7 @@ export const SCENARIOS: Scenario[] = [
       id: `plan-goal-verdict-${i}`,
       category: 'offline',
       mode: 'offline',
-      turns: [{ user, expect: { reply: /^(Build Muscle|Lose Fat|Stay Lean): (on track|partly on track|not on track yet|too early to tell)\.[\s\S]*The road from here:/, noChange: true } }],
+      turns: [{ user, expect: { reply: /^(Build Muscle|Get Lean|Stay Lean): (on track|partly on track|not on track yet|too early to tell)\.[\s\S]*The road from here:/, noChange: true } }],
     })
   ),
   // The plan's deload: the coach describes the shared training block in its industry terms, never "no easy week".

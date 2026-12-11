@@ -438,7 +438,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     topic: 'Plans',
     title: 'The 6-week starter plan: 4 sessions a week, set for your goal',
     formula:
-      `24 sessions = 6 weeks x 4. Default: 3 full-body workouts (A and B alternating) + 1 active day (any ride, run, walk, swim or class of 20+ minutes). Or: 4 upper/lower workouts with the same weekly sets per muscle. Weeks follow the training block: ${BLOCK_WEEKS.map((w) => `week ${w.week} ${w.name.toLowerCase()} (${w.rule.toLowerCase()})`).join('; ')}. Reps: big lifts 6-10 (Lose Fat 5-8), other compounds 8-12 (Lose Fat 6-10), isolation 10-15, small muscles 12-20.`,
+      `24 sessions = 6 weeks x 4. Default: 3 full-body workouts (A and B alternating) + 1 active day (any ride, run, walk, swim or class of 20+ minutes). Or: 4 upper/lower workouts with the same weekly sets per muscle. Weeks follow the training block: ${BLOCK_WEEKS.map((w) => `week ${w.week} ${w.name.toLowerCase()} (${w.rule.toLowerCase()})`).join('; ')}. Reps: big lifts 6-10 (Get Lean 5-8), other compounds 8-12 (Get Lean 6-10), isolation 10-15, small muscles 12-20.`,
     scientificRationale:
       'In new gym members, exercising at least 4 times a week for 6 weeks was the minimum linked to forming an exercise habit, and any exercise counted. Muscle growth depends on hard sets per muscle and training each muscle about twice a week, which 3 full-body days provide; spreading the same weekly sets over 4 days gives similar growth. New lifters progress well on 2-3 lifting days. Loads from about 6 to 20 reps build muscle when sets finish close to failure. When losing fat, keeping the weights heavy without adding volume holds on to strength and muscle while eating less.',
     academicCitation:
@@ -1110,34 +1110,35 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     name: 'Suggestion',
     category: 'card',
     anatomy: {
-      container: 'Sits in the card it belongs to: its own wk-card on Program, below a hairline in the Balance card, in the exercise sheet\'s raised section. Never a box inside a box.',
+      container: 'Sits in the card it belongs to: its own wk-card in the Program carousel (dots below when there is more than one), below a hairline in the Balance card, in the exercise sheet\'s raised section. Never a box inside a box.',
       typography:
-        'Change: wk-subhead in primary ink. Metadata: wk-caption, parts joined with " · ". Why: wk-body in secondary ink, one sentence. Actions: InterventionActionBar (48px Accept, Dismiss).',
+        'Line 1, the change: wk-subhead in primary ink. Line 2, why: wk-body in secondary ink. Dismiss: an X HeaderActionButton in the top right. Apply: a small wk-btn-secondary under the lines, never a primary button.',
       colors:
-        'Change --color-text-primary; metadata --color-text-muted; why --color-text-secondary; Accept --color-action-primary-bg; once applied, the bar becomes the positive "Applied to your plan" strip.',
+        'Line 1 --color-text-primary; line 2 --color-text-secondary; Apply --color-action-secondary-bg; once applied, a positive "Applied to your plan" line replaces Apply.',
       states: {
-        open: 'Open: the change, its reach and Accept / Dismiss.',
-        applied: 'Applied: "Applied to your plan" replaces the buttons, then the suggestion leaves.',
-        dismissed: 'Dismissed: the suggestion fades out.',
+        open: 'Open: two lines, the X and Apply.',
+        applied: 'Applied: "Applied to your plan" (role="status") replaces Apply and the X, then the suggestion leaves.',
+        dismissed: 'Dismissed (X): the suggestion fades out.',
       },
-      touchTarget: 'Accept and Dismiss are 48px tall.',
+      touchTarget: 'The X and Apply are 44px targets.',
     },
     logic: {
       rules: [
-        'The title is the change itself ("Romanian deadlift moves to the start of the workout"), not the goal behind it.',
-        'Metadata says where it comes from and what it touches: "Balance · Changes 3 workouts".',
-        'The why is one sentence, and is left out when the card around it has already stated the finding.',
-        'No pills, sparkle icons, quote bars or nested boxes; the method behind a finding lives in the science library.',
+        'Two lines only, from the intervention (coachInterventions.ts headline / reason). Line 1 is the change as an instruction, in a few words: "Start with Romanian deadlift". At most SUGGESTION_HEADLINE_MAX_CHARS, no full stop.',
+        'Line 2 is why, in one short sentence: "Train it first to balance your strength profile." At most SUGGESTION_REASON_MAX_CHARS. It names any further change the suggestion makes ("with one more set"), so Apply never does something the card did not say.',
+        'Apply names its reach ("Apply to 4 workouts"). It is a small secondary button: accepting a suggestion is never the screen\'s main action.',
+        'A kind of change with its own Forged Bronze study (SUGGESTION_ILLUSTRATION in Header.tsx: swaps show the split-squat statue) shows it on the right, edge to edge and faded into the card on the left and bottom, with the two lines kept to the left; the surface clips it. Kinds without a study show none, never a borrowed image.',
+        'Dismiss is the X in the corner. No badge, source label, metadata line, pills, sparkle icons, quote bars or nested boxes; the full reasoning stays with the coach (rationale) and the science library.',
       ],
       variants: {
-        program: 'Program · Suggested changes: own card, with why',
-        balance: 'Progress · Balance: below the finding, without why',
-        exercise: 'Exercise details: raised section, with why',
+        program: 'Program · Suggested changes: own card, swiped when there is more than one',
+        balance: 'Progress · Balance: below the finding',
+        exercise: 'Exercise details: raised section',
       },
-      accessibility: 'The change is a heading (h3); Accept and Dismiss are buttons with visible labels; the applied strip is role="status".',
+      accessibility: 'Line 1 is a heading (h3); the X is labelled "Dismiss: <line 1>" and Apply "Apply: <line 1>"; the applied line is role="status".',
     },
-    tailwindTokens: 'wk-subhead wk-caption wk-body wk-card wk-raised --color-border-subtle',
-    rationale: 'A suggestion reads the same wherever it appears, so the athlete learns once where the change, its reach and the reason are.',
+    tailwindTokens: 'wk-subhead wk-body wk-btn-secondary wk-icon-button wk-card wk-raised --color-border-subtle',
+    rationale: 'A suggestion reads the same wherever it appears: what changes and why, at a glance, with the choice to take it or close it, so it feels like an offer rather than a task.',
   },
   {
     id: 'ds-object-rows',
@@ -1497,7 +1498,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       rules: [
         'Full-screen overlay keeps solid backgroundColor: var(--color-bg-canvas) beneath the top gradient so underlying tabs never bleed through.',
         'Screens 1 and 3 pair an animated canvas-safe SVG illustration with one value sentence and one cited finding; Escape closes the editor; focus outlines stay visible.',
-        'Goal choices always map to GOAL_DISPLAY_NAME (Build Muscle, Lose Fat, Stay Lean) and never expose internal phase names.',
+        'Goal choices always map to GOAL_DISPLAY_NAME (Build Muscle, Get Lean, Stay Lean) and never expose internal phase names.',
         'Usual places are multi-select (Gym, Home); bodyweight is not a place. Home equipment pills default to empty for new athletes, appear only when Home is picked, and none ticked means bodyweight sessions at home.',
       ],
       variants: {

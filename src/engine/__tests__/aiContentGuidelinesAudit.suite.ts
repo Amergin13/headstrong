@@ -358,7 +358,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   assert(
     sameWtBulk.lines[0] === 'Your estimated max is up 19 kg over 2 sessions, to 114 kg.' &&
       sameWtBulk.lines[1] === 'Same weight as last time (8–12 reps) to grow your chest.' &&
-      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep muscle on your chest while you lose fat.' &&
+      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep muscle on your chest while you get lean.' &&
       sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to build strength in your chest.' &&
       sameWtBulk.summary === sameWtFacts.fallback &&
       checkExerciseNote(sameWtFacts.fallback, sameWtFacts).problem === undefined &&
@@ -367,7 +367,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   );
 
   // Every set says what it is for, matched to the goal: grow (Build Muscle), keep muscle while losing
-  // fat (Lose Fat) or get stronger (Stay Lean, and heavy sets of 6 or fewer reps on Build Muscle).
+  // fat (Get Lean) or get stronger (Stay Lean, and heavy sets of 6 or fewer reps on Build Muscle).
   assert(
     setIntent('Lean Bulk', 12) === 'grow' &&
       setIntent('Lean Bulk', 6) === 'strength' &&
@@ -376,7 +376,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       ['Chest', 'Side shoulders', 'Hamstrings', 'Back'].every((m) =>
         (['grow', 'keep', 'strength'] as const).every((i) => {
           const phrase = setIntentPhrase(i, m.toLowerCase());
-          return /^to (grow your|keep muscle on your|build strength in your) [a-z ]+( while you lose fat)?$/.test(phrase) && !/\b\w+s muscle\b/.test(phrase);
+          return /^to (grow your|keep muscle on your|build strength in your) [a-z ]+( while you get lean)?$/.test(phrase) && !/\b\w+s muscle\b/.test(phrase);
         })
       ),
     'Each set states one intent matched to the goal: grow, keep muscle while losing fat, or build strength'

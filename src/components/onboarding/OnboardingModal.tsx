@@ -112,7 +112,7 @@ export interface OnboardingModalProps {
 /** The goal shapes the plan's sets, reps and effort (see starterPlan.ts). Names match GOAL_DISPLAY_NAME. */
 const GOALS: { id: GoalPhase; label: string; detail: string }[] = [
   { id: 'Lean Bulk', label: 'Build Muscle', detail: 'Add size and strength' },
-  { id: 'Cut / Recomp', label: 'Lose Fat', detail: 'Keep your muscle while you lean out' },
+  { id: 'Cut / Recomp', label: 'Get Lean', detail: 'Lose fat while you keep or build muscle' },
   { id: 'Maingain', label: 'Stay Lean', detail: 'Get stronger at the weight you are' },
 ];
 

@@ -315,11 +315,11 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               {displayIntervention && (onAcceptIntervention || onAskCoachToAdapt) && (
                 <section
                   aria-label="Suggested change"
-                  className={`wk-raised transition-all duration-200 ${isInterventionFading ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
+                  className={`wk-raised overflow-hidden transition-all duration-200 ${isInterventionFading ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
                 >
                   <Suggestion
                     {...suggestionChange(displayIntervention)}
-                    why={displayIntervention.rationale}
+                    bleed="var(--space-3)"
                     applied={isInterventionAccepted}
                     onAccept={onAcceptIntervention && onDismissIntervention ? () => handleAcceptDetailIntervention(displayIntervention) : undefined}
                     onDismiss={onAcceptIntervention && onDismissIntervention ? () => handleDismissDetailIntervention(displayIntervention) : undefined}

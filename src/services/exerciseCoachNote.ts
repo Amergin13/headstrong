@@ -52,7 +52,7 @@ export interface ExerciseNoteInput {
   muscleLabel?: string;
   /** e.g. "Phase 1 (Building foundations), week 1 of 6". */
   programLabel?: string;
-  /** Athlete's active goal phase (Build Muscle / Lose Fat / Stay Lean). */
+  /** Athlete's active goal phase (Build Muscle / Get Lean / Stay Lean). */
   goalPhase?: GoalPhase;
   /** Formats kilograms in the athlete's unit, e.g. "10 kg". */
   formatWeight: (kg: number) => string;
