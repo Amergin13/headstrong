@@ -5277,7 +5277,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
             {
               id: `exs-${day}-2`,
               exerciseId: 'ex-ohp',
-              name: 'Overhead Press (OHP)',
+              name: 'Barbell Overhead Press',
               pillar: 'Vertical Push',
               equipment: 'barbell',
               minReps: 6,
@@ -5304,7 +5304,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
             {
               id: `exs-${day}-lat`,
               exerciseId: 'ex-db-lateral-raise',
-              name: 'DB Lateral Raise',
+              name: 'Dumbbell Lateral Raise',
               pillar: 'Vertical Push',
               equipment: 'dumbbell',
               minReps: 12,
@@ -5392,7 +5392,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
             {
               id: `exs-${day}-bic`,
               exerciseId: 'ex-bicep-curl',
-              name: 'Dumbbell Incline Curl',
+              name: 'Incline Dumbbell Curl',
               pillar: 'Horizontal Pull',
               equipment: 'dumbbell',
               minReps: 10,
@@ -5435,7 +5435,7 @@ export function generateSeedWorkouts(): WorkoutSession[] {
             {
               id: `exs-${day}-7`,
               exerciseId: 'ex-rdl',
-              name: 'Romanian Deadlift (RDL)',
+              name: 'Barbell Romanian Deadlift',
               pillar: 'Hinge',
               equipment: 'barbell',
               isRdl: true,
@@ -5639,7 +5639,7 @@ export function createTodaysActiveWorkout(): WorkoutSession {
       {
         id: 'active-ex-2',
         exerciseId: 'ex-ohp',
-        name: 'Overhead Press (OHP)',
+        name: 'Barbell Overhead Press',
         pillar: 'Vertical Push',
         equipment: 'barbell',
         minReps: 6,
@@ -5734,7 +5734,7 @@ export function createTodaysActiveWorkout(): WorkoutSession {
       {
         id: 'active-ex-4',
         exerciseId: 'ex-db-lateral-raise',
-        name: 'DB Lateral Raise',
+        name: 'Dumbbell Lateral Raise',
         pillar: 'Vertical Push',
         equipment: 'dumbbell',
         minReps: 12,

@@ -697,6 +697,13 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     const { findCatalogExerciseByName } = await import('../../services/seedData');
     const sheet = parseProgramSpreadsheet(PHASE_1_BT_SPREADSHEET_CSV, { exerciseCatalog: CAT });
     const sheetCopies = sheet.newExercises.filter((e) => EXERCISE_ID_MERGES[e.id] || findCatalogExerciseByName(e.name, CAT));
+    // Sample and starter workouts carry the catalog name of each exercise, so a fresh demo never shows an old one.
+    const { generateSeedWorkouts, createTodaysActiveWorkout } = await import('../../services/seedData');
+    const offName = [...generateSeedWorkouts(), createTodaysActiveWorkout()]
+      .flatMap((w) => w.exercises)
+      .filter((e) => { const def = CAT.find((c) => c.id === e.exerciseId); return def && def.name !== e.name; })
+      .map((e) => `${e.name} (${e.exerciseId})`);
+    assert(offName.length === 0, `Sample and starter workouts use each exercise's catalog name (off: ${[...new Set(offName)].join(', ') || 'none'})`);
     assert(sheetCopies.length === 0, `The training sheet adds no copy of a catalog lift (copies: ${sheetCopies.map((e) => e.name).join(', ') || 'none'})`);
   }
 
