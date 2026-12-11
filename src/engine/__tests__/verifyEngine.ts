@@ -3948,6 +3948,29 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       `The first workout back after ${RETURN_AFTER_GAP_DAYS}+ days keeps last time's weights with one set fewer, and says so (${before.join(',')} → ${after.join(',')}; ${decision?.reason ?? 'no decision'})`
     );
 
+    // H1-11: sets per muscle lead with the answer: the usual range for the goal, then the muscle with most to go.
+    {
+      const { weeklyMuscleSummary } = await import('../../services/exerciseDetails');
+      const m = (muscleName: string, total: number, planned: number | undefined, targetMin: number, targetMax: number) =>
+        ({ muscleKey: muscleName, muscleName, total, direct: total, fractional: 0, targetMin, targetMax, goalLabel: '', ...(planned !== undefined ? { planned } : {}) });
+      const inRange = weeklyMuscleSummary([m('Chest', 4, 12, 10, 16), m('Quads', 12, 12, 10, 16)]);
+      const short = weeklyMuscleSummary([m('Chest', 0, 12, 10, 16), m('Calves', 0, 6, 16, 24)]);
+      const twoShort = weeklyMuscleSummary([m('Chest', 3, 8, 10, 16), m('Calves', 3, 6, 16, 24)]);
+      const allDone = weeklyMuscleSummary([m('Chest', 12, 12, 10, 16)]);
+      const offPlan = weeklyMuscleSummary([m('Chest', 12, undefined, 10, 16), m('Calves', 4, undefined, 16, 24)]);
+      const lighter = weeklyMuscleSummary([m('Chest', 0, 6, 10, 16)], { lighterWeek: true });
+      const all = [inRange, short, twoShort, allDone, offPlan, lighter].flat();
+      assert(
+        inRange.join(' / ') === 'Every muscle gets its usual range this week. / Most to go: chest, 8 of 12 sets.' &&
+          short[0] === 'Calves: 6 sets planned, under the usual 16–24.' &&
+          twoShort[0] === '2 muscles are planned under their usual range, calves most (6 of 16–24).' &&
+          allDone[1] === 'Every planned set is done.' &&
+          offPlan.join(' / ') === '1 of 2 muscles are in their usual range this week. / Furthest under: calves, 4 of 16–24 sets.' &&
+          lighter[0].startsWith('A lighter week') &&
+          all.every((l) => runReadAloudQaGate(l).passed),
+        `Sets per muscle: the usual range first, then the muscle with most to go (${all.join(' | ')})`
+      );
+    }
     // H1-11: the week is judged on main-lift sets against the days left. On track says how many workouts and
     // days; behind offers ways to keep the main lifts, and the plan never drops a workout: the rest move into
     // next week and their sets still count.
@@ -16233,7 +16256,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         setRowSrc68.includes('MAX_LOGGABLE_RIR') &&
         // Direct vs helper (half-credit) weekly sets show on the Program sets-per-muscle rows, in plain words.
         weeklyVolSrc68.includes('direct +') &&
-        weeklyVolSrc68.includes('count half') &&
+        weeklyVolSrc68.includes('half credit') &&
         recCardSrc68.includes('One low day') &&
         // The allometric index and method are coach-only; the Strength standards card shows levels only.
         !strCardSrc68.includes('allometricScore'),
