@@ -212,11 +212,10 @@ export const OverflowMenu: React.FC<OverflowMenuProps> = ({
   );
 };
 
-/** Each kind of change's Forged Bronze study (H1-18), shown faded on the card's right, in a male and a female
- * version so it shows someone like the athlete. Kinds without one show none. */
-const SUGGESTION_ILLUSTRATION: Partial<Record<string, { male: string; female: string }>> = {
-  swap_exercise: { male: '/illustrations/suggestions/swap.jpg', female: '/illustrations/suggestions/swap-female.jpg' },
-};
+/** The Forged Bronze study shown faded on a suggestion's right (H1-18), in a male and a female version so it shows
+ * someone like the athlete. Every kind of change uses the default pair until it has its own study. */
+const SUGGESTION_ILLUSTRATION_DEFAULT = { male: '/illustrations/suggestions/swap.jpg', female: '/illustrations/suggestions/swap-female.jpg' };
+const SUGGESTION_ILLUSTRATION: Partial<Record<string, { male: string; female: string }>> = {};
 
 /** A coach suggestion's two lines, reach and image, from its intervention (coachInterventions.ts headline / reason). */
 export const suggestionChange = (item: {
@@ -230,7 +229,9 @@ export const suggestionChange = (item: {
   headline: item.headline,
   reason: item.reason,
   workouts: item.remainingAffectedCount || item.totalAffectedCount || 0,
-  illustration: SUGGESTION_ILLUSTRATION[item.proposedChanges?.[0]?.kind ?? '']?.[item.athleteSex === 'female' ? 'female' : 'male'],
+  illustration: (SUGGESTION_ILLUSTRATION[item.proposedChanges?.[0]?.kind ?? ''] ?? SUGGESTION_ILLUSTRATION_DEFAULT)[
+    item.athleteSex === 'female' ? 'female' : 'male'
+  ],
 });
 
 export interface SuggestionProps {

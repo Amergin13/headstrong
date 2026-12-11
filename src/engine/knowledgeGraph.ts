@@ -1127,7 +1127,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Two lines only, from the intervention (coachInterventions.ts headline / reason). Line 1 is the change as an instruction, in a few words: "Start with Romanian deadlift". At most SUGGESTION_HEADLINE_MAX_CHARS, no full stop.',
         'Line 2 is why, in one short sentence: "Train it first to balance your strength profile." At most SUGGESTION_REASON_MAX_CHARS. It names any further change the suggestion makes ("with one more set"), so Apply never does something the card did not say.',
         'Apply names its reach ("Apply to 4 workouts"). It is a small secondary button: accepting a suggestion is never the screen\'s main action.',
-        'A kind of change with its own Forged Bronze study (SUGGESTION_ILLUSTRATION in Header.tsx: swaps show the split-squat statue) shows it on the right, edge to edge and faded into the card on the left and bottom, with the two lines kept to the left; the surface clips it. Kinds without a study show none, never a borrowed image.',
+        'Every suggestion shows a Forged Bronze study on the right, edge to edge and faded into the card on the left and bottom, with the two lines kept to the left; the surface clips it. The study is female or male by the athlete\'s sex. Until a kind of change has its own (SUGGESTION_ILLUSTRATION in Header.tsx), it shows the default split-squat statue.',
         'Dismiss is the X in the corner. No badge, source label, metadata line, pills, sparkle icons, quote bars or nested boxes; the full reasoning stays with the coach (rationale) and the science library.',
       ],
       variants: {
