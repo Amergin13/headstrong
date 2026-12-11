@@ -610,6 +610,59 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     );
   }
 
+  // 5c-iv. Workout structure: primary (compound) lifts come before secondary lifts in every built-in plan workout,
+  // every generated session, and after adding, swapping, moving or a coach suggestion (exerciseOrder.ts).
+  {
+    const { followsPrimaryFirst, isPrimaryLift, allowedMoveIndex } = await import('../exerciseOrder');
+    const { getPlanById } = await import('../trainingPlans');
+    const { generatePlanWorkout } = await import('../muscleBuildingProgram');
+    const { generateSmartWorkoutSession } = await import('../../services/workoutGenerator');
+    const { addExerciseToWorkout, moveExerciseInWorkout } = await import('../../services/sessionPreparation');
+    const { applyProgramOverridesToPlan } = await import('../programOverrides');
+    const { SEED_EXERCISES: CAT } = await import('../../services/seedData');
+    const broken: string[] = [];
+    for (const id of ['starter_6wk', 'starter_4day', 'muscle_building_6wk'] as const) {
+      for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
+        const plan = getPlanById(id, goal);
+        for (const tmpl of plan.templates) {
+          if (!followsPrimaryFirst(tmpl.exercises)) broken.push(`${id}/${goal} template ${tmpl.workoutNumber}`);
+          const w = generatePlanWorkout(plan, tmpl.workoutNumber);
+          if (!followsPrimaryFirst(w.exercises)) broken.push(`${id}/${goal} workout ${tmpl.workoutNumber}`);
+        }
+      }
+    }
+    for (const day of ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body'] as const) {
+      const w = generateSmartWorkoutSession(day as never, [], CAT);
+      if (!followsPrimaryFirst(w.exercises, CAT)) broken.push(`generated ${day}`);
+    }
+    // The 6-week plan's Shoulders and Arms day was written with the lateral raise first: it now follows the rule,
+    // with its supersets kept together under fresh letters.
+    const mb = getPlanById('muscle_building_6wk');
+    const armsDay = mb.templates.find((t) => t.exercises.some((e) => /lateral raise/i.test(e.name)) && t.exercises.some((e) => /curl/i.test(e.name)));
+    const codes = armsDay?.exercises.map((e) => e.order).join(' ') ?? '';
+    assert(Boolean(armsDay) && /^A B C D E F1 F2$/.test(codes), `The arms day keeps its superset after reordering (codes: ${codes})`);
+
+    // Adding, moving and suggesting keep the rule.
+    const plan = getPlanById('starter_6wk');
+    const w = generatePlanWorkout(plan, 1);
+    const curlDef = CAT.find((d) => d.id === 'ex-bicep-curl')!;
+    const squatDef = CAT.find((d) => d.id === 'ex-back-squat') ?? CAT.find((d) => !d.isIsolation && !d.isTimed && d.primaryMuscle !== 'Core' && !w.exercises.some((e) => e.exerciseId === d.id))!;
+    const asSession = (d: typeof curlDef, id: string) => ({ ...w.exercises[0], id, exerciseId: d.id, name: d.name, isIsolation: d.isIsolation, orderCode: undefined });
+    const withCurl = addExerciseToWorkout(w, asSession(curlDef, 'added-curl'));
+    const withBoth = addExerciseToWorkout(withCurl, asSession(squatDef, 'added-main'));
+    if (!followsPrimaryFirst(withBoth.exercises)) broken.push('add a main lift after a curl');
+    const curlIdx = withBoth.exercises.findIndex((e) => e.id === 'added-curl');
+    const movedFirst = moveExerciseInWorkout(withBoth, 'added-curl', 0);
+    if (!followsPrimaryFirst(movedFirst.exercises)) broken.push('move a curl to the top');
+    const lastMainIdx = withBoth.exercises.map((e) => isPrimaryLift(e)).lastIndexOf(true);
+    if (allowedMoveIndex(withBoth.exercises, curlIdx, 0) < lastMainIdx) broken.push('a curl may move ahead of a main lift');
+    const promoted = applyProgramOverridesToPlan(plan, [
+      { id: 'o1', planId: plan.id, kind: 'prioritize_first', targetExerciseId: plan.templates[0].exercises.find((e) => !isPrimaryLift(e))?.exerciseId, createdAt: new Date().toISOString() } as never,
+    ]);
+    if (promoted.templates.some((t) => !followsPrimaryFirst(t.exercises))) broken.push('a "do it first" suggestion for a smaller lift');
+    assert(broken.length === 0, `Primary lifts come first everywhere (broken: ${broken.join(', ') || 'none'})`);
+  }
+
   // 5c-ii. One name per exercise: no catalog entry is a shorthand or second copy of another, saved history moves
   // onto the full name (storage v12 and backup import), and a sheet import never adds a copy of a catalog lift.
   {

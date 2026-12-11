@@ -3211,9 +3211,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
   // Workout Generation: Phase 2 Wave Reps & Intensity Protocols
   const genW10 = generate6WeekMuscleBuildingWorkout(10, 80);
-  assert(genW10.exercises[0].sets.length === 2, 'Phase 2 lateral raise has 2 working sets');
-  assert(genW10.exercises[0].sets[0].targetReps === 12 && genW10.exercises[0].sets[1].targetReps === 8, 'Phase 2 lateral raise applies 12/8 wave rep progression');
-  assert(genW10.exercises[0].intensityProtocol !== undefined, 'Phase 2 lateral raise specifies attached intensity protocol');
+  // The lateral raise is a smaller lift, so it follows the presses (primary lifts first, exerciseOrder.ts).
+  const w10Raise = genW10.exercises.find((e) => /lateral raise/i.test(e.name))!;
+  assert(genW10.exercises.indexOf(w10Raise) > 0, 'Phase 2 lateral raise comes after the main lifts');
+  assert(w10Raise.sets.length === 2, 'Phase 2 lateral raise has 2 working sets');
+  assert(w10Raise.sets[0].targetReps === 12 && w10Raise.sets[1].targetReps === 8, 'Phase 2 lateral raise applies 12/8 wave rep progression');
+  assert(w10Raise.intensityProtocol !== undefined, 'Phase 2 lateral raise specifies attached intensity protocol');
 
   // Workout Generation: Phase 3 Giant Sets
   const genW17 = generate6WeekMuscleBuildingWorkout(17, 80);
@@ -3673,7 +3676,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     };
     const history = [done(2, 14 * 24, -2), done(2, 3 * 24, -1)];
     const today = generate6WeekMuscleBuildingWorkout(2, 80);
-    const lateral = today.exercises[0];
+    const lateral = today.exercises.find((e) => /lateral raise/i.test(e.name))!;
     const kgForNotes = buildAthleteKnowledgeGraph(history, [], SEED_EXERCISES, NEW_USER_PROFILE, calculateWeeklyMuscleVolume(history, SEED_EXERCISES));
     const lateralInsight = buildExerciseInsight(lateral, history, 'Normal');
     const facts = buildExerciseNoteFacts({

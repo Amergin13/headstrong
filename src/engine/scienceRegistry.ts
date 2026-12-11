@@ -744,6 +744,17 @@ export const SCIENCE_RULES: ScienceRule[] = [
     poliquin: { relation: 'from_poliquin', note: 'The tempo notation is Poliquin\'s. Treise keeps it as a control cue but does not tie rep speed or time under tension to specific adaptations, which later research does not support.' },
     review: unreviewed,
   },
+  {
+    id: 'exercise-order',
+    area: 'Plans',
+    rule: 'Every workout runs its primary lifts (compound movements: squats, presses, deadlifts, rows, pull-ups, lunges) before any secondary lift (isolation work such as curls, extensions, raises and flyes, plus core, carries and conditioning). Plans, generated sessions, added and swapped exercises, moves and coach suggestions all keep that order; a secondary lift can be moved only among the secondary lifts. The screens show only the order; the coach explains it.',
+    values: {},
+    code: ['src/engine/exerciseOrder.ts#orderPrimaryLiftsFirst', 'src/engine/exerciseOrder.ts#allowedMoveIndex'],
+    evidence: 'established',
+    sources: ['Simão et al. (2012), exercise order in resistance training, Sports Medicine', 'Nunes et al. (2021), exercise order meta-analysis: strength gains favour lifts done first; hypertrophy similar either way'],
+    poliquin: { relation: 'updated_since', note: 'Poliquin used pre-exhaustion at times (a small lift before a big one for the same muscle). Treise does not: the evidence does not show extra growth from it, and it costs load on the main lift.' },
+    review: unreviewed,
+  },
   // ---------------------------------------------------------------------------
   {
     id: 'load-joint-points',

@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**46 rules.** 11 established, 23 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
+**47 rules.** 12 established, 23 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -750,6 +750,16 @@ Exercises can carry a 4-digit tempo: seconds lowering, pause at the bottom, lift
 - **Sources:** Schoenfeld, Ogborn & Krieger (2015), rep duration 0.5–8 s gives similar hypertrophy; Wilk, Zajac & Tufano (2021), tempo review
 - **Poliquin:** Taken from Poliquin. The tempo notation is Poliquin's. Treise keeps it as a control cue but does not tie rep speed or time under tension to specific adaptations, which later research does not support.
 - **Code:** [`tempoAsFigure`](../src/services/exerciseDetails.ts)
+- **Review:** unreviewed
+
+### exercise-order
+
+Every workout runs its primary lifts (compound movements: squats, presses, deadlifts, rows, pull-ups, lunges) before any secondary lift (isolation work such as curls, extensions, raises and flyes, plus core, carries and conditioning). Plans, generated sessions, added and swapped exercises, moves and coach suggestions all keep that order; a secondary lift can be moved only among the secondary lifts. The screens show only the order; the coach explains it.
+
+- **Evidence:** Established research or standard formula
+- **Sources:** Simão et al. (2012), exercise order in resistance training, Sports Medicine; Nunes et al. (2021), exercise order meta-analysis: strength gains favour lifts done first; hypertrophy similar either way
+- **Poliquin:** Poliquin covered this; later research changed it. Poliquin used pre-exhaustion at times (a small lift before a big one for the same muscle). Treise does not: the evidence does not show extra growth from it, and it costs load on the main lift.
+- **Code:** [`orderPrimaryLiftsFirst`](../src/engine/exerciseOrder.ts), [`allowedMoveIndex`](../src/engine/exerciseOrder.ts)
 - **Review:** unreviewed
 
 ## Training-load metrics

@@ -53,6 +53,7 @@ import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
+import { isPrimaryLift, PRIMARY_FIRST_REASON } from '../engine/exerciseOrder';
 import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
@@ -358,6 +359,22 @@ export function answerLiftTrend(
 }
 
 const formatShortDay = (date: string) => formatShortDate(date, 'auto');
+
+/** Can a lift go first? Main lifts lead every workout and smaller lifts follow (exerciseOrder.ts). */
+export function answerExerciseOrder(lowerMsg: string, activeWorkout: WorkoutSession | undefined, catalog: ExerciseDefinition[]): string {
+  const found = activeWorkout ? findExerciseNamed(lowerMsg, activeWorkout, catalog) : null;
+  const named = found?.session ?? (found?.def ? { exerciseId: found.def.id, name: found.def.name } : undefined);
+  const exercises = activeWorkout?.exercises ?? [];
+  const mains = exercises.filter((e) => isPrimaryLift(e, catalog)).map((e) => e.name);
+  const isMain = named ? isPrimaryLift(named, catalog) : undefined;
+  const lead =
+    isMain === false
+      ? `${formatSentenceCase(named!.name)} stays after your main lifts${mains.length ? ` (${listAnd(mains)})` : ''}, but you can do it first among the smaller lifts.`
+      : isMain === true
+        ? `Yes, ${named!.name} is a main lift, so it can go first: ask me to move it and it goes to the top.`
+        : 'Main lifts like squats, presses, deadlifts, rows and pull-ups always come first, and smaller lifts like curls, raises and extensions come after them.';
+  return `${lead} ${PRIMARY_FIRST_REASON}`;
+}
 
 /** Rest times for today's exercises, exactly what the rest timer will count. */
 export function answerRestTimes(activeWorkout: WorkoutSession): string {

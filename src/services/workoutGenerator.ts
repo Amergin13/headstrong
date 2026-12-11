@@ -9,6 +9,7 @@ import {
   WorkoutSet,
   GoalPhase,
 } from '../engine/types';
+import { withPrimaryLiftsFirstSession } from '../engine/exerciseOrder';
 import {
   canPerformExerciseInLocation,
   getMovementFamilyLabel,
@@ -1144,16 +1145,19 @@ export function generateSmartWorkoutSession(
       : location;
 
   if (effectiveLocation !== 'gym') {
-    return adaptWorkoutSessionToLocation(
-      baseSession,
-      effectiveLocation,
-      homeEquipment,
-      exerciseCatalog,
-      historicalWorkouts,
-      readinessState,
-      bodyweightEmaKg
+    return withPrimaryLiftsFirstSession(
+      adaptWorkoutSessionToLocation(
+        baseSession,
+        effectiveLocation,
+        homeEquipment,
+        exerciseCatalog,
+        historicalWorkouts,
+        readinessState,
+        bodyweightEmaKg
+      ),
+      exerciseCatalog
     );
   }
 
-  return baseSession;
+  return withPrimaryLiftsFirstSession(baseSession, exerciseCatalog);
 }

@@ -283,6 +283,19 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     keywords: ['what is realistic for my goal', 'realistic progress', 'realistic rate of weight loss', 'realistic rate of weight gain', 'how fast should i lose weight', 'how fast should i gain weight', 'how much muscle in 6 weeks'],
   },
   {
+    id: 'sp-exercise-order',
+    topic: 'Exercise order',
+    title: 'Why main lifts come first and smaller lifts come last',
+    formula:
+      'Primary lifts (compound: squats, presses, deadlifts, rows, pull-ups, lunges) first; secondary lifts (curls, extensions, raises, flyes, core, carries) after. A smaller lift never moves ahead of a main lift.',
+    scientificRationale:
+      'Lifts done early in a session, while you are fresh, gain more strength than the same lifts done late (Simão et al., 2012; Nunes et al., 2021). Muscle growth is similar whichever order you use, so smaller lifts lose nothing by going last, while a main lift done tired moves less weight and needs more care with technique.',
+    academicCitation: 'Simão et al. (2012); Nunes et al. (2021)',
+    practicalApplication:
+      'Every Treise workout starts with its main lifts and ends with the smaller ones, in every plan and after every swap, added exercise or suggestion. You can ask the coach to reorder exercises within each group, and to put a smaller lift first among the smaller lifts.',
+    keywords: ['exercise order', 'order of exercises', 'why is this first', 'why are curls last', 'curls first', 'arms first', 'isolation first', 'compound first', 'main lifts first', 'pre-exhaust', 'pre exhaust', 'which exercise first', 'move curls', 'primary lifts', 'secondary lifts'],
+  },
+  {
     id: 'sp-swap-rules',
     topic: 'Swaps',
     title: 'How swaps and their starting weights are chosen',

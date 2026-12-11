@@ -357,6 +357,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     retiredSymbols: [],
   },
   {
+    id: 'canon-exercise-order',
+    domain: 'Workout Structure: Primary Lifts First, Secondary Lifts After',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/exerciseOrder.ts'],
+    additiveRule: 'Every workout runs its primary lifts (compound: squats, presses, deadlifts, rows, pull-ups, lunges) before any secondary lift (isolation, core, carries, conditioning); isPrimaryLift decides which is which from the catalog. Plans pass through withPrimaryLiftsFirst (applyProgramOverridesToPlan and generatePlanWorkout), sessions through withPrimaryLiftsFirstSession (prepareSessionForAthlete and generateSmartWorkoutSession), and adding, swapping, moving and "do it first" suggestions keep the order (orderPrimaryLiftsFirst, allowedMoveIndex). The screens show only the order; the coach explains it with PRIMARY_FIRST_REASON and the "Exercise order" library entry. Suite 85 fails if any plan, generated session or edit breaks the order.',
+    ownedSymbols: ['isPrimaryLift', 'followsPrimaryFirst', 'orderPrimaryLiftsFirst', 'allowedMoveIndex', 'withPrimaryLiftsFirst', 'withPrimaryLiftsFirstSession', 'PRIMARY_FIRST_REASON'],
+    retiredSymbols: [],
+  },
+  {
     id: 'canon-product-telemetry',
     domain: 'Product Usage Telemetry & Goals-Signals-Metrics (GSM) Pipeline',
     kind: 'engine',

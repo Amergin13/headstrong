@@ -185,6 +185,29 @@ export const SCENARIOS: Scenario[] = [
       turns: [{ user, expect: { reply: /nothing to make up: the plan waits, and that workout's sets still count toward its week/, noChange: true } }],
     })
   ),
+  // Workout structure: main lifts first, smaller lifts after. A request to put a smaller lift first keeps it after
+  // the main lifts and says why; a question about the order is answered, never acted on.
+  {
+    id: 'exercise-order-curl-stays-after-main-lifts',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      {
+        user: 'Move the cable tricep pushdown to the start of the workout',
+        expect: {
+          tool: { name: 'reorder_workout_exercises', status: 'success' },
+          reply: /smaller lift, so it stays after the main lifts/,
+          workout: (w) => w.exercises.findIndex((e) => e.exerciseId === 'ex-tricep-pushdown') > w.exercises.findIndex((e) => e.exerciseId === 'ex-db-bench-press'),
+        },
+      },
+    ],
+  },
+  {
+    id: 'exercise-order-question-answered',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [{ user: 'Can I do lateral raises first?', expect: { reply: /stays after your main lifts.*the lifts you do first gain the most strength/s, noChange: true } }],
+  },
   // Sets per muscle are counted for the plan week, as on the Program page: logged of planned, then the usual range.
   {
     id: 'plan-week-muscle-sets',
