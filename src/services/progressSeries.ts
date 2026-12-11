@@ -11,10 +11,11 @@ import { buildExerciseBridgeBands } from '../engine/continuityEngine';
 import { bodyweightOnDate, calculateEmaSeries } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
-import { BiometricLog, ExerciseDefinition, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
+import { BiometricLog, ExerciseDefinition, ExerciseSession, GoalPhase, StrengthPillar, UserProfile, WorkoutSession } from '../engine/types';
 import { calculateWci } from '../engine/wci';
 import { daysBetweenLocalDates, formatShortDate, localDateString, parseLocalDate, DAY_MS, weekStart } from '../utils/date';
-import { isLoggedWorkingSet } from '../engine/sets';
+import { isLoggedWorkingSet, isTimedSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { prescribeDoubleProgression } from '../engine/progression';
 
 export interface ProgressPoint {
   date: string; // YYYY-MM-DD
@@ -92,9 +93,38 @@ export interface ProgressChart {
     bestSets: ExerciseSessionBestSet[];
     formatLoad: (kg: number) => string;
     isAssisted?: boolean;
+    /** The last session, whether the progression engine moves the weight up from it, and the next
+     * session's targets when the workout has planned them (H1-11). */
+    nextStep?: ExerciseNextStep;
+    standard?: ExerciseStandardStep;
   };
   /** The KPI strip for the window (exercise charts): metric, best set, last session. */
   stats?: ChartStat[];
+}
+
+export interface ExerciseNextStep {
+  /** The planned session's top working weight and its reps: the workout card's own targets, so the two
+   * never disagree. Absent when no session is planned (opened from Progress or the coach). */
+  planned?: { weightKg: number; reps: number };
+  /** `prescribeDoubleProgression` from the last session moves the weight up (every working set reached
+   * the top of the rep range). */
+  weightUp: boolean;
+  repRange: [number, number];
+  lastWeightKg: number;
+  /** Reps of each working set at the last session's top weight. */
+  lastReps: number[];
+  lastDate: string;
+  /** The day the next step was worked out (today), for the days since the last session. */
+  asOf: string;
+  /** Every working set of the last session, in order, with each side's reps when logged per side. */
+  lastSets: { weightKg: number; reps: number; left?: number; right?: number }[];
+}
+
+/** The strength standard this lift sets (it is the movement's best lift): its level and the next (H1-11). */
+export interface ExerciseStandardStep {
+  level: string;
+  next?: string;
+  nextKg?: number;
 }
 
 export interface ChartStat {
@@ -384,11 +414,161 @@ export function learnedLiftPattern(chart: ProgressChart, today: string = localDa
   return pattern;
 }
 
+/** A load as said in a line: "80 kg", "bodyweight", "bodyweight + 10 kg". */
+function liftLoad(ex: NonNullable<ProgressChart['exercise']>, kg: number): string {
+  if (kg <= 0) return 'bodyweight';
+  return ex.includesBodyweight ? `bodyweight + ${ex.formatLoad(kg)}` : ex.formatLoad(kg);
+}
+
 /**
- * The exercise trend in the athlete's terms: first what their own history says moves this lift most
- * (learnedLiftPattern), then how they are training it now against that, or the best so far. Without
- * enough history for a pattern, the pace of change and the best so far. The change and its start
- * date are the badge's, so they are not said again here.
+ * The strongest finding in the athlete's latest sessions of a lift (H1-11), as two lines: the finding,
+ * then what it means for the next session. `ready`: the weight goes up next session (every working set
+ * reached the top of the range). `progress`, which comes after the learned pattern: reps rising at one
+ * weight, a new best, then no new best for a while.
+ * Only for the window that ends at the latest session (the next session follows from it); undefined when
+ * none applies, so the pace and cadence lines take over. Assisted and timed lifts are left to those.
+ */
+/** "Next session: 82.5 kg for 8.", from the progression engine; only for the window ending at the latest session. */
+function exerciseNextLine(chart: ProgressChart, points: ProgressPoint[]): string {
+  const ex = chart.exercise;
+  const planned = ex?.nextStep?.planned;
+  const latest = chart.points[chart.points.length - 1];
+  if (!ex || !planned || ex.isAssisted || !latest || points[points.length - 1]?.date !== latest.date) return '';
+  return `Next session: ${liftLoad(ex, planned.weightKg)} for ${planned.reps}.`;
+}
+
+/** Days away from a lift before its next session leads with the gap (insight 8). */
+export const LONG_GAP_DAYS = 14;
+/** Reps lost from the first to the last set at one weight before the fall is the finding (insight 5). */
+export const REP_DROP_OFF = 3;
+/** A left and right gap, in reps on average, before it is the finding (insight 6). */
+export const SIDE_GAP_REPS = 2;
+/** Within this fraction of the next level, the standard leads over a stall (insight 7). */
+export const STANDARD_CLOSE_FRACTION = 0.05;
+
+export function exerciseProgressInsight(chart: ProgressChart, points: ProgressPoint[], stage: 'ready' | 'progress'): string | undefined {
+  const ex = chart.exercise;
+  const latest = chart.points[chart.points.length - 1];
+  if (!ex || ex.isAssisted || !latest || points[points.length - 1]?.date !== latest.date) return undefined;
+  const sets = ex.bestSets.filter((b) => !(b.durationSeconds ?? 0) && b.reps > 0);
+  const lastSet = sets[sets.length - 1];
+  if (!lastSet || lastSet.date !== latest.date) return undefined;
+  const loadBased = ex.metricTitle === 'Estimated max';
+  const next = ex.nextStep;
+  const nextLine = exerciseNextLine(chart, points);
+  const lines = (a: string, b: string) => (b ? `${a}\n${b}` : a);
+  const lastTime = next ? `Last time: ${liftLoad(ex, next.lastWeightKg)} for ${Math.max(...next.lastReps)}.` : '';
+
+  // 8. A long gap: the next session follows a break, so it leads (before any step up).
+  const away = next ? daysBetweenLocalDates(next.lastDate, next.asOf) : 0;
+  if (stage === 'ready' && next && away >= LONG_GAP_DAYS) {
+    const weeks = Math.round(away / 7);
+    return lines(
+      `Last trained ${away < 21 ? `${away} days` : `${weeks} weeks`} ago, on ${formatShortDate(next.lastDate, 'auto')}.`,
+      nextLine || lastTime
+    );
+  }
+
+  // 1. The weight goes up: every working set reached the top of the range last time.
+  if (stage === 'ready') {
+    if (!(next?.weightUp && next.lastWeightKg > 0 && next.lastReps.length > 0 && next.lastReps.every((r) => r >= next.repRange[1]))) return undefined;
+  }
+  if (next?.weightUp && next.lastWeightKg > 0 && next.lastReps.length > 0 && next.lastReps.every((r) => r >= next.repRange[1])) {
+    const n = next.lastReps.length;
+    const onSets = n === 1 ? 'your set' : n === 2 ? 'both sets' : `all ${n} sets`;
+    return lines(
+      `${liftLoad(ex, next.lastWeightKg)} for ${next.repRange[1]} on ${onSets} last time: the top of your ${next.repRange[0]}–${next.repRange[1]} range.`,
+      next.planned && nextLine
+        ? `Ready to add weight: ${liftLoad(ex, next.planned.weightKg)} for ${next.planned.reps} next session.`
+        : 'Ready to add weight next session.'
+    );
+  }
+
+  if (stage === 'ready') return undefined;
+  const sameWeight = (a: number, b: number) => Math.abs(a - b) <= 0.05;
+
+  // 6. One side behind: the sets count the weaker side, so it sets the pace.
+  const sided = (next?.lastSets ?? []).filter((s) => s.left !== undefined && s.right !== undefined);
+  if (sided.length > 0) {
+    const left = sided.reduce((a, s) => a + (s.left ?? 0), 0) / sided.length;
+    const right = sided.reduce((a, s) => a + (s.right ?? 0), 0) / sided.length;
+    if (Math.abs(left - right) >= SIDE_GAP_REPS) {
+      const weaker = left < right ? 'left' : 'right';
+      const gap = Math.round(Math.abs(left - right));
+      return lines(
+        `Your ${weaker} side did ${gap} fewer reps a set than your ${weaker === 'left' ? 'right' : 'left'} last time.`,
+        'Each set counts the weaker side, so it sets your progress.'
+      );
+    }
+  }
+  const addsWeight = next && !next.weightUp && next.lastWeightKg > 0 ? ` ${next.repRange[1]} reps on every set adds weight.` : '';
+
+  // 2. Reps rising at one weight, session after session.
+  let start = sets.length - 1;
+  while (start > 0 && sameWeight(sets[start - 1].weightKg, lastSet.weightKg)) start--;
+  const run = sets.slice(start);
+  if (run.length >= 2 && lastSet.reps > run[0].reps) {
+    return lines(
+      `At ${liftLoad(ex, lastSet.weightKg)} you've gone from ${run[0].reps} to ${lastSet.reps} reps in ${run.length} sessions.`,
+      `${nextLine}${addsWeight}`.trim()
+    );
+  }
+
+  // 3. A new best: the estimated max (or best set) above every earlier session, or the most reps yet at a weight.
+  const earlier = chart.points.slice(0, -1);
+  const prevBest = earlier.length ? Math.max(...earlier.map((p) => p.value)) : undefined;
+  const when = formatShortDate(latest.date, 'auto');
+  if (prevBest !== undefined && latest.value > prevBest + 0.05) {
+    const finding = loadBased
+      ? `New best on ${when}: ${liftLoad(ex, lastSet.weightKg)} for ${lastSet.reps}, estimated max up ${chart.format(latest.value - prevBest)} to ${chart.format(latest.value)}.`
+      : `New best on ${when}: ${chart.format(latest.value)}, up ${chart.format(latest.value - prevBest)}.`;
+    return lines(finding, nextLine);
+  }
+  const atWeight = sets.slice(0, -1).filter((b) => sameWeight(b.weightKg, lastSet.weightKg));
+  if (atWeight.length > 0 && lastSet.reps > Math.max(...atWeight.map((b) => b.reps))) {
+    return lines(`Most reps yet at ${liftLoad(ex, lastSet.weightKg)}: ${lastSet.reps}, on ${when}.`, nextLine);
+  }
+
+  // 7. Close to the next strength standard level (this lift sets it).
+  const std = ex.standard;
+  const standardLine =
+    std?.next && std.nextKg && loadBased && latest.value < std.nextKg
+      ? lines(`Your estimated max of ${chart.format(latest.value)} is ${std.level}.`, `${chart.format(std.nextKg)} reaches ${std.next}, ${chart.format(std.nextKg - latest.value)} more.`)
+      : undefined;
+  if (standardLine && std?.nextKg && latest.value >= std.nextKg * (1 - STANDARD_CLOSE_FRACTION)) return standardLine;
+
+  // 4. No new best for a while: when it was, and what moved it before (the learned pattern) or the next step.
+  const bestIndex = chart.points.reduce((bi, p, i) => (p.value >= chart.points[bi].value ? i : bi), 0);
+  const since = chart.points.length - 1 - bestIndex;
+  if (since >= STALLED_AFTER_SESSIONS) {
+    const best = chart.points[bestIndex];
+    return lines(
+      `No new best in ${since} sessions; ${loadBased ? 'your estimated max' : 'your best'} peaked at ${chart.format(best.value)} on ${formatShortDate(best.date, 'auto')}.`,
+      nextLine
+    );
+  }
+
+  // 5. Reps falling across the sets at one weight last time.
+  const atTop = (next?.lastSets ?? []).filter((s) => sameWeight(s.weightKg, next?.lastWeightKg ?? -1));
+  if (atTop.length >= 2 && atTop[0].reps - atTop[atTop.length - 1].reps >= REP_DROP_OFF) {
+    return lines(
+      `Last time your reps fell from ${atTop[0].reps} to ${atTop[atTop.length - 1].reps} across ${atTop.length} sets at ${liftLoad(ex, atTop[0].weightKg)}.`,
+      nextLine || 'More rest between sets keeps more reps.'
+    );
+  }
+
+  // 7. The next strength standard level, however far.
+  return standardLine;
+}
+
+/** Sessions without a new best before the trend says so (insight 4). */
+export const STALLED_AFTER_SESSIONS = 4;
+
+/**
+ * The exercise trend in the athlete's terms (H1-11): the weight going up next session, then what their own
+ * history says moves this lift most (learnedLiftPattern), then reps rising, a new best or a stall
+ * (exerciseProgressInsight); otherwise the pace of change, or where the lift stands and the next session.
+ * The change and its start date are the badge's, so they are not said again here.
  */
 export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoint[]): string {
   const metricTitle = chart.exercise?.metricTitle ?? 'Estimated max';
@@ -400,8 +580,11 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
     best.value > last.value + 0.05
       ? `${metricTitle === 'Best set reps' ? 'Your best set is' : `Your best ${metricTitle.toLowerCase()} is`} ${chart.format(best.value)}, from ${formatShortDate(best.date, !sameYear)}.`
       : points.length >= 2 || chart.points.length >= 2
-      ? 'This is your best yet.'
+      ? `${what} of ${chart.format(last.value)} is your best yet.`
       : '';
+
+  const ready = exerciseProgressInsight(chart, points, 'ready');
+  if (ready) return ready;
 
   const pattern = learnedLiftPattern(chart);
   if (pattern && points.length >= 2) {
@@ -412,14 +595,19 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
         ? `against ${chart.format(pattern.other.gain)} ${otherHow}`
         : `while it stayed flat or slipped ${otherHow}`;
     const line1 = `${what} rose fastest when ${how}: about ${chart.format(pattern.best.gain)} every 4 weeks, ${against}.`;
+    // After "Lately …", the best yet as a number only, so the line stays within two lines.
+    const bestAfter = best.value > last.value + 0.05 ? bestLine : `${chart.format(last.value)} is your best yet.`;
     const line2 =
       pattern.current === pattern.best.label
-        ? `That is how you have trained it lately. ${bestLine}`.trim()
+        ? `That is how you have trained it lately. ${bestAfter}`.trim()
         : pattern.current
-        ? `${pattern.kind === 'frequency' ? `Lately you have trained it ${pattern.current}.` : `Lately your best sets have been ${pattern.current}.`} ${bestLine}`.trim()
+        ? `${pattern.kind === 'frequency' ? `Lately you have trained it ${pattern.current}.` : `Lately your best sets have been ${pattern.current}.`} ${bestAfter}`.trim()
         : bestLine;
     return line2 ? `${line1}\n${line2}` : line1;
   }
+
+  const progress = exerciseProgressInsight(chart, points, 'progress');
+  if (progress) return progress;
 
   const first = points[0];
   const spanDays = points.length >= 2 ? (parseLocalDate(last.date).getTime() - parseLocalDate(first.date).getTime()) / DAY_MS : 0;
@@ -435,6 +623,16 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
         : `${what} has ${per4Weeks > 0 ? 'risen' : 'fallen'} about ${chart.format(Math.abs(per4Weeks))} every 4 weeks across ${points.length} sessions, ${cadenceText(points)}.`;
   } else {
     line1 = `${points.length} sessions, ${cadenceText(points)}.`;
+  }
+  // A short history with a next session planned: where the lift stands, then the next step (H1-11).
+  const nextLine = exerciseNextLine(chart, points);
+  if (nextLine && spanDays < LIFT_PATTERN_BLOCK_DAYS) {
+    const lastSet = chart.exercise?.bestSets.filter((b) => b.date === last.date && !(b.durationSeconds ?? 0)).pop();
+    const stands =
+      points.length === 1 && lastSet && lastSet.reps > 0 && chart.exercise
+        ? `One session in this period, on ${formatShortDate(last.date, 'auto')}: ${liftLoad(chart.exercise, lastSet.weightKg)} for ${lastSet.reps}.`
+        : bestLine || line1;
+    return `${stands}\n${nextLine}`;
   }
   return bestLine ? `${line1}\n${bestLine}` : line1;
 }
@@ -1078,6 +1276,48 @@ export function buildStrengthCharts(input: {
  * workout card read (`buildExerciseTrendModel`): estimated max for loaded and bodyweight lifts,
  * seconds for holds, best reps or added weight when body weight is unknown.
  */
+/** The next session's target for a lift and the last session it follows from (ExerciseNextStep). */
+function exerciseNextStep(
+  exerciseId: string,
+  done: WorkoutSession[],
+  bodyweightKg: number,
+  plannedSession?: ExerciseSession,
+  asOf: string = localDateString()
+): ExerciseNextStep | undefined {
+  const last = [...done]
+    .reverse()
+    .flatMap((w) => w.exercises.filter((e) => e.exerciseId === exerciseId).map((e) => ({ date: w.date, e })))
+    .find(({ e }) => e.sets.some((s) => isLoggedWorkingSet(s) && !isTimedSet(s)));
+  if (!last) return undefined;
+  const lastSession = last.e;
+  const working = lastSession.sets.filter((s) => isLoggedWorkingSet(s) && !isTimedSet(s));
+  const lastWeightKg = Math.max(...working.map((s) => setWeightKg(s)));
+  const lastReps = working.filter((s) => Math.abs(setWeightKg(s) - lastWeightKg) <= 0.05).map((s) => s.actualReps ?? 0);
+  // The next session is planned from the last one, as the workout generator does: its sets, not yet done.
+  const p = prescribeDoubleProgression({ ...lastSession, sets: lastSession.sets.map((s) => ({ ...s, completed: false })) }, 'Normal', done, bodyweightKg);
+  const plannedSets = (plannedSession?.sets ?? []).filter((s) => isWorkingSet(s) && !s.completed && (s.targetReps ?? 0) > 0);
+  const topPlanned = plannedSets.reduce<(typeof plannedSets)[number] | undefined>(
+    (top, s) => (!top || (s.targetWeightKg ?? 0) > (top.targetWeightKg ?? 0) ? s : top),
+    undefined
+  );
+  const minReps = lastSession.minReps || 8;
+  const maxReps = p.expandedRepCeiling ?? (lastSession.maxReps || 12);
+  return {
+    ...(topPlanned ? { planned: { weightKg: Math.round((topPlanned.targetWeightKg ?? 0) * 10) / 10, reps: topPlanned.targetReps ?? 0 } } : {}),
+    weightUp: p.nextWeightKg > lastWeightKg + 0.05,
+    repRange: [minReps, maxReps],
+    lastWeightKg: Math.round(lastWeightKg * 10) / 10,
+    lastReps,
+    lastDate: last.date,
+    asOf,
+    lastSets: working.map((s) => ({
+      weightKg: Math.round(setWeightKg(s) * 10) / 10,
+      reps: s.actualReps ?? 0,
+      ...(s.actualRepsLeft !== undefined && s.actualRepsRight !== undefined ? { left: s.actualRepsLeft, right: s.actualRepsRight } : {}),
+    })),
+  };
+}
+
 export function buildExerciseProgressChart(input: {
   exercise: Pick<ExerciseDefinition, 'id' | 'name' | 'equipment' | 'isRdl' | 'isWeightedCalisthenic'> &
     Partial<Pick<ExerciseDefinition, 'pillar' | 'isTimed' | 'defaultDurationSeconds' | 'isAssisted' | 'isIsolation'>>;
@@ -1086,6 +1326,13 @@ export function buildExerciseProgressChart(input: {
   biometrics?: BiometricLog[];
   exerciseCatalog?: ExerciseDefinition[];
   fmt: ProgressFormatters;
+  /** Today's session of this exercise in the workout (the drill-in opened from the Workout tab): its targets
+   * are the next session's numbers in the summary, the same the workout card shows. */
+  plannedSession?: ExerciseSession;
+  /** The strength standard, when this lift is its movement's best (it sets the level). */
+  standard?: ExerciseStandardStep;
+  /** Today (local date); tests pin it. */
+  today?: string;
 }): ProgressChart {
   const { exercise, workouts, bodyweightKg, biometrics, exerciseCatalog = [], fmt } = input;
   const done = workouts.filter((w) => w.completed).sort((a, b) => getWorkoutCompletedAt(a) - getWorkoutCompletedAt(b));
@@ -1115,6 +1362,7 @@ export function buildExerciseProgressChart(input: {
     formatWeight: fmt.weightPrecise ?? fmt.weight,
   });
   const bridgeBands = buildExerciseBridgeBands(exercise.id, done, exerciseCatalog);
+  const nextStep = model.points.length > 0 && !exercise.isTimed ? exerciseNextStep(session.exerciseId, done, bodyweightKg, input.plannedSession, input.today) : undefined;
   const chart: ProgressChart = {
     id: exercise.id,
     title: model.title,
@@ -1130,6 +1378,8 @@ export function buildExerciseProgressChart(input: {
       formatLoad: fmt.weightPrecise ?? fmt.weight,
       ...(model.isAssisted ? { isAssisted: true } : {}),
       ...(model.includesBodyweight ? { includesBodyweight: true } : {}),
+      ...(nextStep ? { nextStep } : {}),
+      ...(input.standard ? { standard: input.standard } : {}),
     },
   };
   chart.summary =

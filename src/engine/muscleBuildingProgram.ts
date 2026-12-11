@@ -13,6 +13,7 @@ import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
 import { orderPrimaryLiftsFirst } from './exerciseOrder';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
+import { isLoggedWorkingSet } from './sets';
 import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, blockWeekLine, isCalibrationWeek } from './periodization';
 
 export const WARMUP_PROTOCOL: WarmupProtocol = {
@@ -1214,20 +1215,119 @@ export interface PlanWeekOverview {
   workouts: PlanWorkoutOverview[];
 }
 
+/** One way to keep the week's main lifts when the workouts left don't fit the days left (PlanWeekForecast). */
+export interface PlanWeekOption {
+  kind: 'add_day' | 'main_lifts_only' | 'next_week';
+  /** Line 1: the change, in a few words. */
+  headline: string;
+  /** Line 2: what it does for the week. */
+  reason: string;
+  /** For the coach, who makes the change in the workout once it starts. */
+  coachPrompt?: string;
+}
+
 /**
- * When the calendar week has fewer days left than the plan week has workouts left, the line that
- * says so without blame: the plan waits, so the rest move into next week and their sets still count
- * toward this plan week (science register `periodisation-return-after-gap`). Undefined otherwise.
+ * Is the week on track (H1-11)? Main-lift working sets done this plan week and still to come in its workouts,
+ * against the days left to train: the athlete's preferred days when set (habit anchor), else the calendar days.
+ * Two lines (the verdict, then the main lifts), and when the workouts left don't fit, the ways to keep the
+ * week's main lifts: add a day, fold the next two workouts into one with main lifts only, or let one move into
+ * next week: the plan waits, and its sets still count toward the plan week (science register
+ * `periodisation-return-after-gap`). Undefined for a week that isn't current.
  */
-export function planWeekCarryOver(week: PlanWeekOverview, today: Date = new Date()): string | undefined {
-  const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done');
-  if (week.status !== 'current' || left.length === 0) return undefined;
+export interface PlanWeekForecast {
+  onTrack: boolean;
+  lines: [string, string];
+  mainSets: { done: number; left: number };
+  options: PlanWeekOption[];
+}
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAY_LONG: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
+export function planWeekForecast(input: {
+  week: PlanWeekOverview;
+  plan: TrainingPlan;
+  /** True for a main lift (not an isolation lift such as curls, raises or calf raises). */
+  isMainLift: (exerciseId: string) => boolean;
+  preferredDays?: string[];
+  today?: Date;
+}): PlanWeekForecast | undefined {
+  const { week, plan, isMainLift, preferredDays = [] } = input;
+  const today = input.today ?? new Date();
+  if (week.status !== 'current') return undefined;
+  const lifting = week.workouts.filter((w) => !w.isActive);
+  if (lifting.length === 0) return undefined;
   const todayStr = localDateString(today);
-  const daysLeft = 7 - daysBetweenLocalDates(weekStart(todayStr), todayStr);
-  if (left.length <= daysLeft) return undefined;
-  const moving = left.slice(daysLeft).map((w) => formatSentenceCase(w.label));
-  const names = moving.length === 1 ? moving[0] : `${moving.slice(0, -1).join(', ')} and ${moving[moving.length - 1]}`;
-  return `${names} ${moving.length === 1 ? 'moves' : 'move'} into next week. The plan waits for you, and ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`;
+  const template = (n: number) => plan.templates.find((tp) => tp.workoutNumber === n);
+  const plannedMain = (n: number) => (template(n)?.exercises ?? []).filter((ex) => isMainLift(ex.exerciseId)).reduce((a, ex) => a + ex.sets, 0);
+  const done = lifting.filter((w) => w.status === 'done');
+  const left = lifting.filter((w) => w.status !== 'done');
+  const doneSets = done.reduce(
+    (a, w) =>
+      a +
+      (w.session?.exercises ?? [])
+        .filter((ex) => isMainLift(ex.exerciseId))
+        .reduce((b, ex) => b + ex.sets.filter(isLoggedWorkingSet).length, 0),
+    0
+  );
+  const leftSets = left.reduce((a, w) => a + plannedMain(w.workoutNumber), 0);
+  const name = (w: PlanWorkoutOverview) => formatSentenceCase(w.label);
+  const and = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const trainedToday = done.some((w) => w.session?.date === todayStr);
+  // The days still open this week, today included unless already trained.
+  const offset = daysBetweenLocalDates(weekStart(todayStr), todayStr);
+  const openDays: string[] = [];
+  for (let i = trainedToday ? 1 : 0; offset + i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i);
+    openDays.push(WEEKDAY_SHORT[d.getDay()]);
+  }
+  const days = preferredDays.length > 0 ? openDays.filter((d) => preferredDays.includes(d)) : openDays;
+  const mainSets = { done: doneSets, left: leftSets };
+  const setsLine = `Main lifts: ${doneSets} of ${doneSets + leftSets} sets done this week.`;
+
+  if (left.length === 0) {
+    return { onTrack: true, lines: ['Week done: every workout logged.', `Main lifts: ${doneSets} sets this week.`], mainSets, options: [] };
+  }
+  const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const workoutWord = (n: number) => `${n} ${n === 1 ? 'workout' : 'workouts'}`;
+  if (left.length <= days.length) {
+    return { onTrack: true, lines: [`On track: ${workoutWord(left.length)} left, ${dayWord(days.length)} to train.`, setsLine], mainSets, options: [] };
+  }
+
+  const options: PlanWeekOption[] = [];
+  const spare = openDays.filter((d) => !days.includes(d));
+  const short = left.length - days.length;
+  if (spare.length >= short) {
+    const added = spare.slice(0, short).map((d) => WEEKDAY_LONG[d]);
+    options.push({
+      kind: 'add_day',
+      headline: `Add ${and(added)}`,
+      reason: `${short === 1 ? 'One more day fits' : `${short} more days fit`} every workout left this week.`,
+    });
+  }
+  if (left.length >= 2) {
+    const [first, second] = left;
+    const both = plannedMain(first.workoutNumber) + plannedMain(second.workoutNumber);
+    options.push({
+      kind: 'main_lifts_only',
+      headline: `Fold ${name(second)} into ${name(first)}`,
+      reason: `Both workouts' main lifts in one, ${both} sets, leaving out the secondary lifts.`,
+      coachPrompt: `Fold ${name(second)} into ${name(first)} this week: keep the main lifts of both and leave out the secondary lifts.`,
+    });
+  }
+  const moving = left.slice(days.length).map(name);
+  options.push({
+    kind: 'next_week',
+    headline: `Let ${and(moving)} move into next week`,
+    reason: `The plan waits; ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`,
+  });
+  return {
+    onTrack: false,
+    lines: [`Behind: ${workoutWord(left.length)} left, ${days.length === 0 ? 'no days' : dayWord(days.length)} to train.`, setsLine],
+    mainSets,
+    options,
+  };
 }
 
 /**

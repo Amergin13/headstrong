@@ -867,7 +867,7 @@ import {
   getSplitDaysForProgram,
   PROGRAM_OPTIONS,
 } from '../../services/workoutGenerator';
-import { TRAINING_LOCATION_OPTIONS } from '../contentStrategy';
+import { EXERCISE_BRIEF_LINE_MAX_CHARS, TRAINING_LOCATION_OPTIONS } from '../contentStrategy';
 import { setCloudCoachConsent } from '../../services/geminiFlashLite';
 // The suites stub the cloud model as an athlete who allowed it; suite 85 checks nothing is sent without that.
 setCloudCoachConsent(true);
@@ -3897,7 +3897,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     // A missed workout is never lost, and the first workout back after a gap restarts gently
     // (science rule periodisation-return-after-gap): same weights, one working set fewer.
     const { markFirstWorkoutBack, daysSinceLastWorkout, RETURN_AFTER_GAP_DAYS } = await import('../periodization');
-    const { planWeekCarryOver } = await import('../muscleBuildingProgram');
+    const { planWeekForecast } = await import('../muscleBuildingProgram');
     const { explainExerciseLoad } = await import('../loadPersonalization');
     const { runReadAloudQaGate } = await import('../contentStrategy');
     const dayOffset = (base: string, d: number) => {
@@ -3948,19 +3948,55 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       `The first workout back after ${RETURN_AFTER_GAP_DAYS}+ days keeps last time's weights with one set fewer, and says so (${before.join(',')} → ${after.join(',')}; ${decision?.reason ?? 'no decision'})`
     );
 
-    // The plan week never drops a workout: when the calendar week runs out, the rest move into next week.
+    // H1-11: the week is judged on main-lift sets against the days left. On track says how many workouts and
+    // days; behind offers ways to keep the main lifts, and the plan never drops a workout: the rest move into
+    // next week and their sets still count.
+    const labels = ['Upper Body A', 'Lower Body A', 'Upper Body B', 'Lower Body B'];
+    const mainIds = new Set(['ex-squat', 'ex-bench']);
+    const fplan = {
+      templates: labels.map((title, i) => ({
+        workoutNumber: 9 + i,
+        exercises: [
+          { exerciseId: i % 2 ? 'ex-squat' : 'ex-bench', sets: 3 },
+          { exerciseId: 'ex-curl', sets: 3 },
+        ],
+      })),
+    } as unknown as Parameters<typeof planWeekForecast>[0]['plan'];
     const wk = (statuses: Array<'done' | 'next' | 'upcoming'>) => ({
       week: 3, phaseNumber: 1, phaseLabel: '', description: '', status: 'current' as const, doneCount: 0, total: statuses.length,
-      workouts: statuses.map((status, i) => ({ workoutNumber: 9 + i, label: ['Upper Body A', 'Lower Body A', 'Upper Body B', 'Lower Body B'][i], status, isActive: false })),
-    }) as unknown as Parameters<typeof planWeekCarryOver>[0];
+      workouts: statuses.map((status, i) => ({
+        workoutNumber: 9 + i,
+        label: labels[i],
+        status,
+        isActive: false,
+        ...(status === 'done'
+          ? { session: { date: '2026-11-30', exercises: [{ exerciseId: i % 2 ? 'ex-squat' : 'ex-bench', sets: [1, 2, 3].map(() => ({ completed: true, actualReps: 8, actualWeightKg: 60 })) }, { exerciseId: 'ex-curl', sets: [{ completed: true, actualReps: 10, actualWeightKg: 10 }] }] } }
+          : {}),
+      })),
+    }) as unknown as Parameters<typeof planWeekForecast>[0]['week'];
+    const forecast = (statuses: Array<'done' | 'next' | 'upcoming'>, today: Date, preferredDays?: string[]) =>
+      planWeekForecast({ week: wk(statuses), plan: fplan, isMainLift: (id) => mainIds.has(id), today, ...(preferredDays ? { preferredDays } : {}) });
     const sunday = new Date('2026-12-06T10:00:00');
     const wednesday = new Date('2026-12-02T10:00:00');
-    const line = planWeekCarryOver(wk(['done', 'done', 'next', 'upcoming']), sunday);
+    const onTrack = forecast(['done', 'done', 'next', 'upcoming'], wednesday);
+    const behind = forecast(['done', 'done', 'next', 'upcoming'], sunday);
+    // Thursday with Saturday the only preferred day left: Thursday can be added.
+    const addDay = forecast(['done', 'done', 'next', 'upcoming'], new Date('2026-12-03T10:00:00'), ['Mon', 'Wed', 'Sat']);
+    const allLines = [onTrack, behind, addDay].flatMap((f) => [...(f?.lines ?? []), ...(f?.options ?? []).flatMap((o) => [o.headline, o.reason])]);
     assert(
-      line === 'Lower body B moves into next week. The plan waits for you, and its sets still count toward week 3.' &&
-        planWeekCarryOver(wk(['done', 'done', 'next', 'upcoming']), wednesday) === undefined &&
-        runReadAloudQaGate(line).passed,
-      `A plan week that outlasts the calendar week says what moves and that its sets still count (${line})`
+      onTrack?.onTrack === true &&
+        onTrack.lines[0] === 'On track: 2 workouts left, 5 days to train.' &&
+        onTrack.lines[1] === 'Main lifts: 6 of 12 sets done this week.' &&
+        behind?.onTrack === false &&
+        behind.lines[0] === 'Behind: 2 workouts left, 1 day to train.' &&
+        behind.options.map((o) => o.kind).join(',') === 'main_lifts_only,next_week' &&
+        behind.options[0].headline === 'Fold Lower body B into Upper body B' &&
+        behind.options[1].headline === 'Let Lower body B move into next week' &&
+        behind.options[1].reason === 'The plan waits; its sets still count toward week 3.' &&
+        addDay?.options[0]?.kind === 'add_day' &&
+        addDay.options[0].headline === 'Add Thursday' &&
+        allLines.every((l) => runReadAloudQaGate(l).passed),
+      `The plan week forecast: on track, or behind with ways to keep the main lifts, and nothing dropped (${allLines.join(' | ')})`
     );
   }
 
@@ -11986,6 +12022,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           workouts: sharedWorkouts,
           bodyweightKg: 80,
           fmt: { weight: fmtShared, length: (cm) => `${cm} cm` },
+          today: '2026-10-09',
         }),
         'ALL'
       );
@@ -12056,6 +12093,111 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           learnedLiftPattern(shortChart, '2026-12-01') === undefined &&
           !/rose fastest/.test(shortSummary),
         `Exercise History summary: the pattern learned from the athlete's own blocks leads, and is only stated with enough history ("${patternSummary.replace(/\n/g, ' / ')}" | "${shortSummary.replace(/\n/g, ' / ')}")`
+      );
+    }
+
+    // H1-11: the History summary leads with the strongest finding in the latest sessions, then what it means
+    // for the next session. Its numbers are the planned session's targets (the workout card's own), and are
+    // left out when nothing is planned (opened from Progress or the coach).
+    {
+      const fmtKg = (kg: number) => `${Math.round(kg * 10) / 10} kg`;
+      const day = (n: number) => localDateString(new Date(new Date('2026-10-01T12:00:00').getTime() + n * 7 * 86_400_000));
+      const logged = (n: number, sets: [number, number][]) => {
+        const date = day(n);
+        return {
+          ...completedSample,
+          id: `ins-${n}`,
+          date,
+          completed: true,
+          completedAt: `${date}T10:00:00`,
+          exercises: [
+            {
+              ...workingEx,
+              minReps: 8,
+              maxReps: 12,
+              sets: sets.map(([w, r], i) => ({
+                ...workingEx.sets[0],
+                id: `ins-${n}-${i}`,
+                completed: true,
+                isWarmup: false,
+                setType: undefined,
+                targetWeightKg: w,
+                targetReps: r,
+                actualWeightKg: w,
+                actualReps: r,
+                actualRir: 2,
+                actualDurationSeconds: undefined,
+                targetDurationSeconds: undefined,
+              })),
+            },
+          ],
+        };
+      };
+      const three = (w: number, r: number): [number, number][] => [[w, r], [w, r], [w, r]];
+      // Today is the day after the last session, so no case reads as a long gap unless it asks to.
+      const dayAfter = (ws: { date: string }[]) =>
+        localDateString(new Date(new Date(`${ws.map((w) => w.date).sort().slice(-1)[0]}T12:00:00`).getTime() + 86_400_000));
+      const planned = (weightKg: number, reps: number) =>
+        ({ ...workingEx, sets: [0, 1, 2].map((i) => ({ ...workingEx.sets[0], id: `plan-${i}`, completed: false, isWarmup: false, setType: undefined, targetWeightKg: weightKg, targetReps: reps, actualWeightKg: undefined, actualReps: undefined })) }) as unknown as ExerciseSession;
+      const summaryOf = (ws: ReturnType<typeof logged>[], plannedSession?: ExerciseSession) =>
+        buildExerciseProgressChart({
+          exercise: { id: workingEx.exerciseId, name: workingEx.name, equipment: workingEx.equipment },
+          workouts: ws as unknown as WorkoutSession[],
+          bodyweightKg: 80,
+          fmt: { weight: fmtKg, length: (cm) => `${cm} cm` },
+          ...(plannedSession ? { plannedSession } : {}),
+          today: dayAfter(ws),
+        }).summary;
+      const readyHistory = [logged(0, three(80, 10)), logged(1, three(80, 12))];
+      // The plan's own targets, even where the plan week asks for more than the double progression step.
+      const ready = summaryOf(readyHistory, planned(87.5, 6));
+      const readyUnplanned = summaryOf(readyHistory);
+      const rising = summaryOf([logged(0, three(80, 8)), logged(1, three(80, 9)), logged(2, three(80, 10))], planned(80, 11));
+      const newBest = summaryOf([logged(0, three(80, 8)), logged(1, three(85, 8))], planned(85, 9));
+      const stalled = summaryOf([logged(0, three(90, 8)), ...[1, 2, 3, 4, 5].map((n) => logged(n, three(80, 8)))], planned(80, 9));
+      const all = [ready, readyUnplanned, rising, newBest, stalled];
+      assert(
+        ready === '80 kg for 12 on all 3 sets last time: the top of your 8–12 range.\nReady to add weight: 87.5 kg for 6 next session.' &&
+          readyUnplanned === '80 kg for 12 on all 3 sets last time: the top of your 8–12 range.\nReady to add weight next session.' &&
+          rising === "At 80 kg you've gone from 8 to 10 reps in 3 sessions.\nNext session: 80 kg for 11. 12 reps on every set adds weight." &&
+          /^New best on [^:]+: 85 kg for 8, estimated max up [\d.]+ kg to [\d.]+ kg\.\nNext session: 85 kg for 9\.$/.test(newBest) &&
+          /^No new best in 5 sessions; your estimated max peaked at [\d.]+ kg on [^.]+\.\nNext session: 80 kg for 9\.$/.test(stalled) &&
+          all.every((s) => !/best yet|sessions, about/.test(s) && s.split('\n').every((l) => l.length <= EXERCISE_BRIEF_LINE_MAX_CHARS)),
+        `Exercise History insights: ready to add weight, reps rising, a new best, a stall, each with the planned next session (none when unplanned) and within two lines (${all.map((s) => `"${s.replace(/\n/g, ' / ')}"`).join(' | ')})`
+      );
+
+      // 5–8: reps falling across sets, one side behind, close to the next standard level, and a long gap.
+      const sidedHistory = [logged(0, three(20, 10)), logged(1, three(20, 10))];
+      sidedHistory[1].exercises[0].sets = sidedHistory[1].exercises[0].sets.map((s) => ({ ...s, actualReps: 8, actualRepsLeft: 8, actualRepsRight: 11 }));
+      const sides = summaryOf(sidedHistory as ReturnType<typeof logged>[]);
+      const dropOff = summaryOf([logged(0, [[80, 10], [80, 10], [80, 10]]), logged(1, [[80, 10], [80, 8], [80, 6]])]);
+      const chartWith = (ws: ReturnType<typeof logged>[], extra: Partial<Parameters<typeof buildExerciseProgressChart>[0]>) =>
+        buildExerciseProgressChart({
+          exercise: { id: workingEx.exerciseId, name: workingEx.name, equipment: workingEx.equipment },
+          workouts: ws as unknown as WorkoutSession[],
+          bodyweightKg: 80,
+          fmt: { weight: fmtKg, length: (cm) => `${cm} cm` },
+          today: dayAfter(ws),
+          ...extra,
+        }).summary;
+      const flatHistory = [logged(0, three(80, 8)), logged(1, three(80, 8))];
+      const flatMax = buildExerciseProgressChart({
+        exercise: { id: workingEx.exerciseId, name: workingEx.name, equipment: workingEx.equipment },
+        workouts: flatHistory as unknown as WorkoutSession[],
+        bodyweightKg: 80,
+        fmt: { weight: fmtKg, length: (cm) => `${cm} cm` },
+        today: dayAfter(flatHistory),
+      }).points.slice(-1)[0].value;
+      const nearStandard = chartWith(flatHistory, { standard: { level: 'Novice III', next: 'Novice IV', nextKg: Math.round((flatMax + 2) * 10) / 10 } });
+      const gap = chartWith([logged(0, three(80, 8)), logged(1, three(80, 9))], { today: day(5) });
+      const more = [sides, dropOff, nearStandard, gap];
+      assert(
+        /^Your (left|right) side did \d fewer reps a set than your (left|right) last time\.\nEach set counts the weaker side, so it sets your progress\.$/.test(sides) &&
+          /^Last time your reps fell from 10 to 6 across 3 sets at 80 kg\.\n/.test(dropOff) &&
+          /^Your estimated max of [\d.]+ kg is Novice III\.\n[\d.]+ kg reaches Novice IV, 2 kg more\.$/.test(nearStandard) &&
+          /^Last trained 4 weeks ago, on [^.]+\.\nLast time: 80 kg for 9\.$/.test(gap) &&
+          more.every((s) => s.split('\n').every((l) => l.length <= EXERCISE_BRIEF_LINE_MAX_CHARS)),
+        `Exercise History insights 5–8: reps falling, one side behind, close to the next level, a long gap (${more.map((s) => `"${s.replace(/\n/g, ' / ')}"`).join(' | ')})`
       );
     }
   }
@@ -13371,14 +13513,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       balanceCardSrc.includes('onFixImbalanceWithCoach') &&
-        exDetailSrc.includes('onAskCoachToAdapt') &&
+        !exDetailSrc.includes('onAskCoachToAdapt') &&
         progPlanSrc.includes('Changes to your plan') &&
         progPlanSrc.includes('Reset all') &&
         chatModalSrc.includes('initialPrompt') &&
         chatModalSrc.includes('Program adapted') &&
         appSrc.includes('openCoachWithIntervention') &&
         appSrc.includes('programOverrides'),
-      'OOUX HITL intervention entrypoints are wired across BalanceCard, ExerciseDetailModal, ProgramPlanView, AICoachChatModal, and App'
+      'OOUX HITL intervention entrypoints are wired across BalanceCard, ProgramPlanView, AICoachChatModal and App (the exercise view shows none)'
     );
   }
 
@@ -16988,16 +17130,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !progPlanSrc73.includes('Adapt with Treise') &&
         // Every athlete is on a plan, so the carousel renders through ProgramPlanView.
         progTabSrc73.includes('<ProgramPlanView') &&
-        detailSrc73.includes('onAcceptIntervention') &&
-        detailSrc73.includes('onDismissIntervention') &&
-        detailSrc73.includes('<Suggestion') &&
+        // The exercise view shows no suggestions (H1-11).
+        !detailSrc73.includes('onAcceptIntervention') &&
+        !detailSrc73.includes('<Suggestion') &&
         balanceSrc73.includes('onAcceptIntervention') &&
         balanceSrc73.includes('onDismissIntervention') &&
         balanceSrc73.includes('<Suggestion') &&
         appSrc73.includes('handleAcceptIntervention') &&
         appSrc73.includes('handleDismissIntervention') &&
         TREISE_DESIGN_SYSTEM.some((c) => c.id === 'ds-program-adaptation-carousel'),
-      'ProgramAdaptationCarousel, ExerciseDetailModal, and BalanceCard signal success in-card and auto-dismiss without creating separate undo/dismiss receipt components'
+      'ProgramAdaptationCarousel and BalanceCard signal success in-card and auto-dismiss without creating separate undo/dismiss receipt components (the exercise view shows no suggestions)'
     );
   }
 

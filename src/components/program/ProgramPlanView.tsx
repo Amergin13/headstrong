@@ -3,7 +3,7 @@ import { Check, CircleDashed, Clock, Minus, X } from 'lucide-react';
 import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
@@ -11,12 +11,13 @@ import {
   TrainingPlan,
   buildPlanOverview,
   buildPlanRoadmap,
-  planWeekCarryOver,
+  planWeekForecast,
   buildPlanWeeks,
 } from '../../engine/muscleBuildingProgram';
 import { buildPlanGoalStory } from '../../services/athleteGoals';
 import { GOAL_TYPE_LABEL } from '../../services/progressOverview';
 import { CoachSummaryText } from '../common/CoachSummaryText';
+import { Suggestion } from '../common/Header';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
@@ -27,6 +28,7 @@ import { WeeklyVolumeCard } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
+import { standardsAge } from '../../engine/strengthStandards';
 
 function describeProgramOverride(
   ov: NonNullable<UserProfile['programOverrides']>[number],
@@ -259,7 +261,19 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   };
 
   const currentStep = roadmap.find((step) => step.status === 'current');
-  const weekCarryOver = planWeekCarryOver(currentWeek);
+  // Is the week on track: main-lift sets done and to come against the days left, and the ways to catch up.
+  const weekForecast = useMemo(() => {
+    const byId = new Map(exerciseCatalog.map((d) => [d.id, d]));
+    return planWeekForecast({
+      week: currentWeek,
+      plan: trainingPlan,
+      isMainLift: (id) => {
+        const def = byId.get(id);
+        return Boolean(def) && !getExerciseBiomechanicalMeta(def!).isIsolation;
+      },
+      preferredDays: profile.habitAnchor?.preferredDays,
+    });
+  }, [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor]);
   const SIGN_ICON = { met: Check, not_met: Minus, later: Clock, not_measured: CircleDashed } as const;
 
   return (
@@ -458,8 +472,40 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </div>
         </div>
         <ObjectRowList>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
-        {/* A workout that slips is never missed: the plan waits and its sets count toward this week. */}
-        {weekCarryOver && <p className="wk-body">{weekCarryOver}</p>}
+        {/* Is the week on track (H1-11): the verdict, then the main lifts done and to come. When the workouts left
+            don't fit the days left, the ways to keep the main lifts; a workout that slips is never missed. */}
+        {weekForecast && (
+          <div className="flex flex-col gap-3">
+            <CoachSummaryText text={weekForecast.lines.join('\n')} splitBy="lines" swapKey={`week-${currentWeek.week}-${weekForecast.lines[0]}`} />
+            {weekForecast.options.length > 0 && (
+              <ul className="flex flex-col gap-3" aria-label="Ways to keep this week's main lifts">
+                {weekForecast.options.map((o) => (
+                  <li key={o.kind} className="pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+                    <Suggestion
+                      headline={o.headline}
+                      reason={o.reason}
+                      applied={false}
+                      secondaryAction={
+                        o.coachPrompt && onOpenCoachIntervention ? (
+                          <button
+                            type="button"
+                            className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
+                            onClick={() => {
+                              triggerHaptic('light');
+                              onOpenCoachIntervention(o.coachPrompt!);
+                            }}
+                          >
+                            Ask the coach
+                          </button>
+                        ) : undefined
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <WeeklyVolumeCard
           embedded
           workouts={workouts}
@@ -559,6 +605,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       {inspectedExercise && (
         <ExerciseDetailModal
           exercise={inspectedExercise.exercise}
+          athleteSex={profile.gender}
+          athleteAge={standardsAge(profile)}
           exerciseDef={inspectedExercise.exerciseDef}
           exerciseCatalog={exerciseCatalog}
           workouts={workouts}
@@ -566,9 +614,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           bodyweightKg={bodyweightKg}
           goalPhase={profile.goalPhase}
           readinessState={readinessState}
-          intervention={coachInterventions.find((i) => i.exerciseId === inspectedExercise.exercise.exerciseId)}
-          onAcceptIntervention={onAcceptIntervention}
-          onDismissIntervention={onDismissIntervention}
           onAskCoach={
             onOpenCoachIntervention
               ? () =>
