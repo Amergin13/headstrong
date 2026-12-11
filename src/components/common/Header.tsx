@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronRight, Flame, MoreHorizontal, X, type LucideIcon } from 'lucide-react';
-import { UserProfile, ReadinessState } from '../../engine/types';
+import { Gender, UserProfile, ReadinessState, StrengthPillar } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
 
 export interface HeaderActionButtonProps
@@ -39,6 +39,24 @@ export const HeaderActionButton = React.forwardRef<HTMLButtonElement, HeaderActi
   )
 );
 HeaderActionButton.displayName = 'HeaderActionButton';
+
+/**
+ * A Forged Bronze study faded into the right of a surface (H1-18): edge to edge through the surface's padding
+ * (`bleed`), fading out to the left and the bottom, behind the text. The parent sets `relative isolate`, and
+ * the surface clips it (`overflow-hidden`). Used by suggestions and the strength standard cards.
+ */
+export const fadedStudyStyle = (bleed: string, width = '44%'): React.CSSProperties => ({
+  zIndex: -1,
+  top: `calc(-1 * ${bleed})`,
+  right: `calc(-1 * ${bleed})`,
+  height: `calc(100% + 2 * ${bleed})`,
+  width,
+  objectPosition: '40% 30%',
+  WebkitMaskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
+  WebkitMaskComposite: 'source-in',
+  maskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
+  maskComposite: 'intersect',
+});
 
 export interface CardDrillInButtonProps {
   onClick: () => void;
@@ -210,20 +228,46 @@ const suggestionStudy = (change?: { kind: string; replacementEquipment?: string 
   SUGGESTION_ILLUSTRATION[change?.kind ?? ''] ??
   SUGGESTION_ILLUSTRATION_DEFAULT;
 
-/** A coach suggestion's two lines and image, from its intervention (coachInterventions.ts headline / reason). */
+/** Each strength standard movement's Forged Bronze statue (H1-18), female and male: the standard cards and the
+ * suggestions about a lift in that movement show it. Rows have no standard and no statue. */
+const STANDARD_STATUE: Partial<Record<StrengthPillar, string>> = {
+  Squat: 'squat',
+  Hinge: 'deadlift',
+  'Horizontal Push': 'bench',
+  'Vertical Push': 'press',
+  'Vertical Pull': 'chin-up',
+};
+export const standardStatue = (pillar: StrengthPillar | undefined, sex?: Gender): string | undefined => {
+  const name = pillar ? STANDARD_STATUE[pillar] : undefined;
+  return name ? `/illustrations/standards/${name}${sex === 'female' ? '-female' : ''}.jpg` : undefined;
+};
+
+/** Suggestions about the athlete's strength standards, which show that movement's statue. Others (volume, plateaus,
+ * swaps) can be about an isolation lift filed under a movement (a calf raise under squat), so they don't. */
+const STANDARD_SUGGESTION_KINDS = new Set(['strength_level_gap', 'pull_push_imbalance', 'unilateral_asymmetry']);
+
+/** A coach suggestion's two lines and image, from its intervention (coachInterventions.ts headline / reason).
+ * The image: a suggestion about a strength standard shows that movement's statue (STANDARD_SUGGESTION_KINDS);
+ * a swap onto dumbbells or a barbell shows a figure holding it; else the default study. Always female or male
+ * like the athlete. */
 export const suggestionChange = (item: {
   headline: string;
   reason: string;
+  kind?: string;
+  pillar?: StrengthPillar;
   proposedChanges?: { kind: string; replacementEquipment?: string }[];
-  athleteSex?: 'male' | 'female';
-}): { headline: string; reason: string; illustration?: string } => ({
-  headline: item.headline,
-  reason: item.reason,
-  illustration:
-    item.athleteSex === 'female'
-      ? suggestionStudy(item.proposedChanges?.[0]).female ?? SUGGESTION_ILLUSTRATION_DEFAULT.female
-      : suggestionStudy(item.proposedChanges?.[0]).male,
-});
+  athleteSex?: Gender;
+}): { headline: string; reason: string; illustration?: string } => {
+  const change = item.proposedChanges?.[0];
+  const female = item.athleteSex === 'female';
+  const statue = STANDARD_SUGGESTION_KINDS.has(item.kind ?? '') ? standardStatue(item.pillar, item.athleteSex) : undefined;
+  const study = suggestionStudy(change);
+  return {
+    headline: item.headline,
+    reason: item.reason,
+    illustration: statue ?? (female ? study.female ?? SUGGESTION_ILLUSTRATION_DEFAULT.female : study.male),
+  };
+};
 
 export interface SuggestionProps {
   /** Line 1: the change as an instruction, in a few words: "Start with Romanian deadlift". */
@@ -266,18 +310,7 @@ export const Suggestion: React.FC<SuggestionProps> = ({
         alt=""
         aria-hidden="true"
         className="absolute object-cover pointer-events-none"
-        style={{
-          zIndex: -1,
-          top: `calc(-1 * ${bleed})`,
-          right: `calc(-1 * ${bleed})`,
-          height: `calc(100% + 2 * ${bleed})`,
-          width: '44%',
-          objectPosition: '40% 30%',
-          WebkitMaskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
-          WebkitMaskComposite: 'source-in',
-          maskImage: 'linear-gradient(to right, transparent, black 55%), linear-gradient(to top, transparent, black 35%)',
-          maskComposite: 'intersect',
-        }}
+        style={fadedStudyStyle(bleed)}
       />
     )}
     <div className="flex items-start gap-2">

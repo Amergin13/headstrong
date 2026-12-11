@@ -730,6 +730,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 <>
                   <StrengthLevelsCard
                     report={movementStandards}
+                    athleteSex={profile.gender}
                     liftFor={(level) => {
                       // Only the lift the level comes from; every exercise is on the Exercises view.
                       const best =

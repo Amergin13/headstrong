@@ -180,7 +180,7 @@ const CoachVisualCards: React.FC<{
       if (!standards) return null;
       const shown = v.pillar ? standards.levels.find((l) => l.pillar === v.pillar) : undefined;
       if (v.pillar && !(shown?.logged && shown.source !== 'none')) return null;
-      return <StrengthLevelsCard key={key} report={standards} pillars={v.pillar ? [v.pillar] : undefined} />;
+      return <StrengthLevelsCard key={key} report={standards} pillars={v.pillar ? [v.pillar] : undefined} athleteSex={profile.gender} />;
     }
     if (v.kind === 'exercise_trend') {
       const def =
