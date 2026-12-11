@@ -54,6 +54,7 @@ import { planRestAfterSet } from './setCompletion';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
 import { isPrimaryLift, PRIMARY_FIRST_REASON } from '../engine/exerciseOrder';
+import { measuredWorkoutMinutes } from './workoutBriefing';
 import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
@@ -896,17 +897,13 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   // How long the workout takes: only from measured times.
   if (is('workout_length')) {
     const working = today.reduce((n, e) => n + e.sets.filter(isWorking).length, 0);
-    const timed = done.filter((w) => (w.durationMinutes ?? 0) > 0);
-    const same = timed.filter((w) => w.name === activeWorkout.name).slice(-3);
-    const pool = same.length ? same : timed.slice(-5);
-    if (!pool.length) {
+    // Same measurement as the workout briefing's Time figure (measuredWorkoutMinutes).
+    const time = measuredWorkoutMinutes(activeWorkout, done);
+    if (!time) {
       return `I don't have a measured time for you yet. Today is ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}; once you finish a workout, I'll know how long yours take (first logged set to finish).`;
     }
-    const mins = pool.map((w) => Math.round(w.durationMinutes!));
-    const lo = Math.min(...mins);
-    const hi = Math.max(...mins);
-    const span = lo === hi ? `${lo} minutes` : `${lo}–${hi} minutes`;
-    return `${same.length ? `Your last ${same.length === 1 ? '' : `${same.length} `}${activeWorkout.name} ${same.length === 1 ? 'workout' : 'workouts'}` : `Your last ${plural(pool.length, 'workout')}`} took ${span}, measured from your first logged set to finish. Today is ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}.`;
+    const span = time.lo === time.hi ? `${time.lo} minutes` : `${time.lo}–${time.hi} minutes`;
+    return `${time.sameWorkout ? `Your last ${time.count === 1 ? '' : `${time.count} `}${activeWorkout.name} ${time.count === 1 ? 'workout' : 'workouts'}` : `Your last ${plural(time.count, 'workout')}`} took ${span}, measured from your first logged set to finish. Today is ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}.`;
   }
 
   // Missed sessions and restarting (explicit reset-to-day-1 requests are handled as a plan action in aiAssistantService).

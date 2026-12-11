@@ -1689,8 +1689,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
         chest?.planWeek === 2 &&
         chestAnswer.includes(`${pw.loggedSets.Chest.total} of ${pw.plannedSets.Chest} planned sets in week 2`) &&
         envChest === `Chest ${pw.loggedSets.Chest.total}/${pw.plannedSets.Chest}` &&
-        weekEnvelope.working_state.program.phase_purpose === 'building volume' &&
-        /four weeks building volume, a heavier week, then a deload week/.test(weekEnvelope.working_state.program.plan_shape ?? ''),
+        weekEnvelope.working_state.program.phase_purpose === 'adding sets' &&
+        /four weeks adding sets, a heavier week, then a lighter week/.test(weekEnvelope.working_state.program.plan_shape ?? ''),
       `Sets per muscle follow the plan week everywhere: page ${pw?.loggedSets.Chest.total}/${pw?.plannedSets.Chest} in week ${pw?.week}, finish report week ${finishedWeek1?.week}, knowledge graph ${chest?.weeklySets}/${chest?.plannedSets}, coach "${chestAnswer.split('\n')[0]}", context "${envChest}"`
     );
   }
