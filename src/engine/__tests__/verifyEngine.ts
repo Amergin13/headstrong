@@ -5163,8 +5163,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const cut = buildStarterPlan('Cut / Recomp');
     const sumSets = (p: typeof bulk) => p.templates.reduce((n, t) => n + t.exercises.reduce((m, e) => m + e.sets, 0), 0);
     const squatReps = (p: typeof cut) => p.templates[0].exercises.find((e) => e.exerciseId === 'ex-barbell-squat')!.reps;
-    if (!(sumSets(cut) < sumSets(bulk))) issues.push('Lose Fat should not have more sets than Build Muscle');
-    if (!(parseInt(squatReps(cut), 10) < parseInt(squatReps(bulk), 10))) issues.push('Lose Fat squat reps should be heavier');
+    if (!(sumSets(cut) < sumSets(bulk))) issues.push('Get Lean should not have more sets than Build Muscle');
+    if (!(parseInt(squatReps(cut), 10) < parseInt(squatReps(bulk), 10))) issues.push('Get Lean squat reps should be heavier');
     const week4First = bulk.templates.find((t) => t.week === 4 && t.kind !== 'active')!.exercises[0].sets;
     const week6First = bulk.templates.find((t) => t.week === 6 && t.kind !== 'active')!.exercises[0].sets;
     if (!(bulk.templates[0].exercises[0].sets < week4First)) issues.push('Sets should build across the block');
@@ -6236,8 +6236,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         );
         const cutGoal = goalsMod2.buildAthleteGoals({ profile: { ...profile, goalPhase: 'Cut / Recomp' }, workouts, biometrics, bodyweightKg: bw }).find((g) => g.id === goalsMod2.CHOSEN_GOAL_ID)!;
         assert(
-          cutGoal.title === 'Lose Fat' && cutGoal.measure.type === 'body' && cutGoal.measure.signs[0].label === 'Lifts the same or stronger' && cutGoal.measure.signs[0].met === (trendNow.heldOrImproved * 5 >= trendNow.repeated * 4),
-          'For Lose Fat, the strength sign is lifts the same or stronger, not strength gained'
+          cutGoal.title === 'Get Lean' && cutGoal.measure.type === 'body' && cutGoal.measure.signs[0].label === 'Lifts the same or stronger' && cutGoal.measure.signs[0].met === (trendNow.heldOrImproved * 5 >= trendNow.repeated * 4),
+          'For Get Lean, the strength sign is lifts the same or stronger, not strength gained'
         );
         const newRings = ov.buildGoalRings(goalsMod2.buildAthleteGoals({ profile: NEW_USER_PROFILE, workouts: [], biometrics: [] }));
         assert(
@@ -6350,7 +6350,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             const unloggedFocus = goalsMod2.buildAthleteGoals({ profile: { ...NEW_USER_PROFILE, goalSettings: { strengthFocus: 'Squat' } }, workouts: history, biometrics: weighIns, bodyweightKg: 81.5, now });
             assert(ov.closestStrengthGoal(unloggedFocus)!.id === ov.closestStrengthGoal(fixed)!.id, 'A chosen lift that has not been logged falls back to the closest level until it has');
             const cut = goalsMod2.buildAthleteGoals({ profile: { ...NEW_USER_PROFILE, goalPhase: 'Cut / Recomp' }, workouts: history, biometrics: weighIns, bodyweightKg: 81.5, now });
-            assert(cut.find((g) => g.id === goalsMod2.CHOSEN_GOAL_ID)!.title === 'Lose Fat', 'Changing the main goal changes the goal that is judged');
+            assert(cut.find((g) => g.id === goalsMod2.CHOSEN_GOAL_ID)!.title === 'Get Lean', 'Changing the main goal changes the goal that is judged');
             // Saved with the profile and still there after a reload.
             const savedProfile = { ...NEW_USER_PROFILE, goalSettings: { sessionsPerWeek: 5, strengthFocus: 'Vertical Pull' as const } };
             storage.saveProfile(savedProfile);
@@ -12325,7 +12325,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         onTrack: bulk.verdict === 'on_track',
         paceWords: /the pace that suits building muscle/.test(bulk.lines[0]),
         week5: /week 5/i.test(bulk.lines[1]),
-        cutWrongWay: /the wrong way for losing fat/.test(cut.lines[0]),
+        cutWrongWay: /the wrong way for getting lean/.test(cut.lines[0]),
         cutWeightNotMet: cut.signs.find((x) => x.id === 'weight')?.state === 'not_met',
         // Day 1 says it once (no "first workout sets the starting point" then "this week finds your starting weights").
         fresh: fresh.verdict === 'too_early' && /^Your first week finds your starting weights\.$/.test(fresh.lines[0]) && !/starting weights/.test(fresh.lines[1]),
@@ -12339,7 +12339,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         ),
         jobs: roadBulk.map((r) => r.job).join('|') === 'Build muscle|Turn new muscle into strength|See your new strength',
         phaseStatus: roadBulk.map((r) => r.status).join() === 'current,upcoming,upcoming',
-        cutJob: roadCut[0].job === 'Keep your muscle while you lose fat',
+        cutJob: roadCut[0].job === 'Get lean',
         voice: allLines.every((l) => runReadAloudQaGate(l).passed && checkSummaryVoiceGuidelines(l) === null && !/\b(RIR|E1RM|Amber Shield)\b/.test(l)),
       };
       const verdictFailed = Object.keys(verdictChecks).filter((k) => !verdictChecks[k]);
@@ -12366,7 +12366,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         const expChecks: Record<string, boolean> = {
           bulkRange: /^Over 6 weeks, a realistic gain is 1\.2–2\.4 kg, at most half of it muscle, with your main lifts up about 3–6%\./.test(bulk.expectation),
           bulkTracked: /in line with what's realistic/i.test(bulk.expectation),
-          cutWrongWay: /rising, the wrong way for losing fat/.test(cut.expectation) && /realistic loss is 2\.4–4\.8 kg and 1–5 cm off your waist/.test(cut.expectation),
+          cutWrongWay: /rising, the wrong way for getting lean/.test(cut.expectation) && /realistic loss is 2\.4–4\.8 kg and 1–5 cm off your waist/.test(cut.expectation),
           importedLength: /^Over 8 weeks, a realistic gain is 1\.6–3\.2 kg/.test(long.expectation),
           noWeighInNoKg: /0\.25–0\.5% of your bodyweight a week/.test(noScale) && !/kg/.test(noScale),
           freshNoTracking: /^Over 6 weeks/.test(fresh.expectation) && fresh.expectationChecks.length === 0,
@@ -14674,7 +14674,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const modalSrc65 = fs65.readFileSync(path65.join(process.cwd(), 'src/components/assistant/AICoachChatModal.tsx'), 'utf8');
     const triggerFiles = [
       'src/components/train/ExerciseDetailModal.tsx',
-      'src/components/train/WorkoutFinishScreen.tsx',
       'src/components/program/ProgramPlanView.tsx',
       'src/components/analytics/GoalDetailScreen.tsx',
       'src/components/analytics/GoalSettingsScreen.tsx',
@@ -14688,6 +14687,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const missingTriggers = triggerFiles.filter(
       (f) => !fs65.readFileSync(path65.join(process.cwd(), f), 'utf8').includes('Treise')
     );
+    // The workout finish screen ends on Done alone: no coach debrief button (removed 2026-12-11).
+    if (fs65.readFileSync(path65.join(process.cwd(), 'src/components/train/WorkoutFinishScreen.tsx'), 'utf8').includes('Debrief')) missingTriggers.push('WorkoutFinishScreen.tsx still has a Debrief button');
     assert(
       appSrc65.includes("'programOverrides' in prevSnap") &&
         appSrc65.includes('coachMessages') &&
@@ -14697,7 +14698,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !modalSrc65.includes('New chat') &&
         missingTriggers.length === 0 &&
         insightChrome.length === 0,
-      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill (no New chat button), all 8 inline Treise triggers are wired (missing: ${missingTriggers.join(', ') || 'none'}), and the overview insights carry no header or coach button (found: ${insightChrome.join(', ') || 'none'})`
+      `App Undo guards programOverrides, AICoachChatModal persists chat + Context Pill (no New chat button), the inline Treise triggers are wired and the finish screen has none (missing: ${missingTriggers.join(', ') || 'none'}), and the overview insights carry no header or coach button (found: ${insightChrome.join(', ') || 'none'})`
     );
   }
 
@@ -16977,7 +16978,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         carouselSrc73.includes('Accept') &&
         carouselSrc73.includes('Dismiss') &&
         carouselSrc73.includes('<Suggestion') &&
-        fs73.readFileSync(path73.join(process.cwd(), 'src/components/common/Header.tsx'), 'utf8').includes("appliedLabel = 'Applied to your plan'") &&
+        fs73.readFileSync(path73.join(process.cwd(), 'src/components/common/Header.tsx'), 'utf8').includes('Applied to your plan') &&
         !carouselSrc73.includes('Undo') &&
         !carouselSrc73.includes('RotateCcw') &&
         !carouselSrc73.includes('Close confirmation') &&

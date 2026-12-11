@@ -527,7 +527,7 @@ The composition card compares 7-day averages, not single readings. Weight counts
 
 ### goal-weight-pace
 
-Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Lose Fat loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.
+Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Get Lean loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.
 
 | Value | Now |
 |---|---|

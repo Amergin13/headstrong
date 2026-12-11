@@ -64,8 +64,8 @@ export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job:
       line: 'Sets and effort go up each week, because more hard sets is what makes muscle grow. Tiredness builds too, so lifts can feel flat.',
     },
     'Cut / Recomp': {
-      job: 'Keep your muscle while you lose fat',
-      line: 'Hard sets at heavy weights tell your body to keep its muscle while you eat less. No extra sets, so you can still recover.',
+      job: 'Get lean',
+      line: 'Hard sets at heavy weights keep or build your muscle while you lose fat. No extra sets, so you can still recover.',
     },
     Maingain: {
       job: 'Build muscle at a steady pace',
@@ -451,6 +451,8 @@ export interface BlockTimingMove {
   targetWeek: number;
   /** Why, in one sentence for the athlete. */
   reason: string;
+  /** The same reason in a few words, for a suggestion's second line (ds-suggestion). */
+  brief: string;
 }
 
 /**
@@ -478,6 +480,9 @@ export function assessBlockTiming(input: BlockTimingInput): BlockTimingMove | nu
         reason: lowAndFalling
           ? `${falling} main lifts have dropped and your recovery readings have been low for several days, so a deload now should help more than pushing on.`
           : `${falling} main lifts have dropped across recent sessions, so a deload now should help more than pushing on.`,
+        brief: lowAndFalling
+          ? `${falling} main lifts have dropped and your recovery is low.`
+          : `${falling} main lifts have dropped over your last few workouts.`,
       };
     }
   }
@@ -486,6 +491,7 @@ export function assessBlockTiming(input: BlockTimingInput): BlockTimingMove | nu
       kind: 'extend_accumulation',
       targetWeek: intensificationWeek - 1,
       reason: 'Every main lift is still rising and your recovery is normal, so one more week of accumulation should build more before intensification.',
+      brief: 'Every main lift is still rising, so build for one more week.',
     };
   }
   if (input.activeWeek === realisationWeek && !input.activeWeekStarted && input.newLifter && allRising && !input.sustainedLowRecovery) {
@@ -493,6 +499,7 @@ export function assessBlockTiming(input: BlockTimingInput): BlockTimingMove | nu
       kind: 'skip_realisation',
       targetWeek: 1,
       reason: 'You are new to lifting, every main lift is still rising and your recovery is normal, so you can skip the deload and start the next block.',
+      brief: 'Every main lift is still rising, so start again at week 1.',
     };
   }
   return null;

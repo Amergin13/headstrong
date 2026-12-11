@@ -437,7 +437,7 @@ export const TELEMETRY_METRIC_DEFINITIONS: Record<TelemetryMetricName, Telemetry
     name: 'program.goal_changed',
     goalId: 'program_adherence',
     kind: 'counter',
-    description: 'Training goal phase changed (Build Muscle, Lose Fat, Stay Lean).',
+    description: 'Training goal phase changed (Build Muscle, Get Lean, Stay Lean).',
     maxValue: 50,
     allowedTags: ['platform', 'from_goal', 'to_goal', 'program_type'],
   },

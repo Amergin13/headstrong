@@ -23,6 +23,9 @@ import { buildPrescriptionExamples } from '../prescriptionExamples';
 import { addSetToExercise, carryLoggedSetForward, explainExerciseLoad } from '../loadPersonalization';
 import { buildExerciseInsight } from '../../services/exerciseInsight';
 import { buildScenarioState } from '../../localTest/testScenarios';
+import { buildGoalCardSummaries, buildGoalRings } from '../../services/progressOverview';
+import { SUGGESTION_HEADLINE_MAX_CHARS, SUGGESTION_REASON_MAX_CHARS, changeHeadline, changeReason } from '../../services/coachInterventions';
+import { CHOSEN_GOAL_ID } from '../../services/athleteGoals';
 import { formatPreciseWeight, formatWeight, LB_PER_KG } from '../../utils/units';
 import { answerWeightChange } from '../../services/coachAnswers';
 import {
@@ -67,6 +70,7 @@ import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swa
 import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
 import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta, getKnowledgeGraphCacheStats } from '../knowledgeGraph';
 import { detectCoachInterventions } from '../../services/coachInterventions';
+import { vagueTermIn } from '../contentStrategy';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
 import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
 import { localDateString } from '../../utils/date';
@@ -447,6 +451,48 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     const after = getKnowledgeGraphCacheStats();
     const builds = after.athleteMisses + after.athleteHits - (before.athleteMisses + before.athleteHits);
     assert(builds === 0, `Given the app's graph, the coach answers ${asked.length} questions without building another (extra builds: ${builds})`);
+  }
+
+  // 5c-iii-b. Every suggestion is two short lines (ds-suggestion): the change as an instruction, then why in one
+  // sentence that names every further change, with no vague words, on every use case.
+  {
+    const problems: string[] = [];
+    const gapChange = { kind: 'prioritize_first' as const, targetExerciseId: 'ex-rdl', targetExerciseName: 'Barbell Romanian Deadlift', humanSummary: '' };
+    const example = `${changeHeadline(gapChange)} / ${changeReason([gapChange], 'balance your strength profile')}`;
+    if (example !== 'Start with Romanian deadlift / Train it first to balance your strength profile.') problems.push(`example reads "${example}"`);
+    const pull = changeReason([{ ...gapChange, targetExerciseId: 'ex-lat-pulldown', targetExerciseName: 'Lat Pulldown' }, { kind: 'adjust_sets', targetExerciseId: 'ex-lat-pulldown', targetExerciseName: 'Lat Pulldown', setDelta: 1, humanSummary: '' }], 'even out pulling and pressing');
+    if (!/with one more set/.test(pull)) problems.push(`a second change is left off line 2: "${pull}"`);
+    for (const id of ['mid-plan-normal', 'returning-cycle-2', 'amber-shield', 'strength-imbalances-female', 'home-gym', 'travel-bodyweight', 'imperial-lb'] as const) {
+      const st = buildScenarioState(id);
+      const list = detectCoachInterventions({ profile: st.profile, workouts: st.workouts, biometrics: st.biometrics, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', weeklyVolume: {}, activities: st.activities ?? [], includeDismissed: true });
+      for (const s of list) {
+        if (!s.headline || s.headline.length > SUGGESTION_HEADLINE_MAX_CHARS || /[.!?]$/.test(s.headline)) problems.push(`${id}: line 1 "${s.headline}"`);
+        if (!s.reason || s.reason.length > SUGGESTION_REASON_MAX_CHARS || (s.reason.match(/[.!?](\s|$)/g) ?? []).length > 2) problems.push(`${id}: line 2 "${s.reason}"`);
+        const vague = vagueTermIn(`${s.headline} ${s.reason}`);
+        if (vague) problems.push(`${id}: "${vague}"`);
+      }
+    }
+    assert(problems.length === 0, `Every suggestion is two short lines: the change, then why (${problems.join('; ') || 'all pass'})`);
+  }
+
+  // 5c-iii-a. One goal verdict: the Progress goal takeaway for the chosen goal leads with the plan's verdict and
+  // first line (the Program goal card's words), and its sign dots follow the plan's signs, on each use case.
+  {
+    const problems: string[] = [];
+    for (const id of ['mid-plan-normal', 'returning-cycle-2', 'amber-shield', 'strength-imbalances-female'] as const) {
+      const st = buildScenarioState(id);
+      const graph = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, st.activities ?? []);
+      const story = graph.planGoalStory;
+      const fmt = (kg: number) => `${kg} kg`;
+      const cards = buildGoalCardSummaries(graph.goals, buildGoalRings(graph.goals, fmt), fmt, story);
+      const chosen = cards.find((c) => c.goalId === CHOSEN_GOAL_ID);
+      if (!chosen) continue;
+      const lead = `${story.verdictLabel}. ${story.lines[0]}`;
+      if (chosen.fallback.split('\n')[0] !== lead) problems.push(`${id}: "${chosen.fallback.split('\n')[0]}" ≠ "${lead}"`);
+      const later = story.signs.filter((s) => s.state === 'later').map((s) => s.label);
+      if (chosen.signStatuses?.some((s) => later.includes(s.label as 'Strength') && s.state !== 'unknown')) problems.push(`${id}: a sign the plan judges later shows as judged`);
+    }
+    assert(problems.length === 0, `The Progress goal takeaway says the Program goal card's verdict (${problems.join('; ')})`);
   }
 
   // 5c-iii. Derived sentences are graph attributes: the plan's verdict (the Program page's lead) is the
@@ -1078,7 +1124,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/train/ExerciseDetailModal.tsx'];
   const ownSuggestion = suggestionFiles.filter((f) => {
     const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-    return !src.includes('<Suggestion') || src.includes('<InterventionActionBar') || src.includes('item.badgeLabel}\n');
+    return !src.includes('<Suggestion') || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
   });
   assert(ownSuggestion.length === 0, `Coach suggestions use the Suggestion archetype (own layout in: ${ownSuggestion.join(', ') || 'none'})`);
   // Reps in the tank are words on every logged set, never "RIR" or "@2R" (CONTROLLED_VOCABULARY plainTerms).
@@ -1522,6 +1568,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       surface: 'program',
       badgeLabel: 'Phase timing',
       title: 'Start realisation (deload) now',
+      headline: 'Take the lighter week now',
+      reason: '3 main lifts have dropped over your last few workouts.',
       rationale: '',
       ctaLabel: 'Accept',
       coachPrompt: '',
@@ -1777,7 +1825,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const polarities = { bulk: weightPolarity('Lean Bulk'), cut: weightPolarity('Cut / Recomp'), lean: weightPolarity('Maingain') };
   assert(
     polarities.bulk === 'positive' && polarities.cut === 'warning' && polarities.lean === 'neutral',
-    `Rising weight is progress on Build Muscle, the wrong way (amber) on Lose Fat and no verdict on Stay Lean (${JSON.stringify(polarities)})`
+    `Rising weight is progress on Build Muscle, the wrong way (amber) on Get Lean and no verdict on Stay Lean (${JSON.stringify(polarities)})`
   );
   const colourFiles = files.filter((f) => f.startsWith('src/components/') && f.endsWith('.tsx'));
   const srcOf = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');

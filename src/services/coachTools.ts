@@ -338,7 +338,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'switch_goal_phase',
     description:
-      'Switch the athlete primary training goal between Lean Bulk (Build Muscle), Cut / Recomp (Lose Fat), and Maingain (Stay Lean).',
+      'Switch the athlete primary training goal between Lean Bulk (Build Muscle), Cut / Recomp (Get Lean: lose fat, keep or build muscle), and Maingain (Stay Lean).',
     parameters: {
       type: 'object',
       properties: {

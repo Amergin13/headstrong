@@ -441,7 +441,7 @@ export const LocalTestDrawer: React.FC<LocalTestDrawerProps> = ({
                           }`}
                           style={{ fontSize: 12 }}
                         >
-                          {goal === 'Lean Bulk' ? 'Build Muscle' : goal === 'Cut / Recomp' ? 'Lose Fat' : 'Stay Lean'}
+                          {goal === 'Lean Bulk' ? 'Build Muscle' : goal === 'Cut / Recomp' ? 'Get Lean' : 'Stay Lean'}
                         </button>
                       ))}
                     </div>

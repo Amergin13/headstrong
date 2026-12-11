@@ -71,7 +71,7 @@ export interface AnchorLiftProgress {
 /**
  * What a set is for. Every set does one of three things, matched to the athlete's goal:
  * - grow: build muscle (Build Muscle).
- * - keep: hold on to muscle while losing fat (Lose Fat).
+ * - keep: hold on to muscle while losing fat (Get Lean).
  * - strength: get stronger (Stay Lean, and heavy sets of 6 reps or fewer on Build Muscle).
  */
 export type SetIntent = 'grow' | 'keep' | 'strength';
@@ -87,7 +87,7 @@ export function setIntent(goalPhase: GoalPhase | undefined, maxReps = 0): SetInt
 
 /** The set's intent in a few plain words, said once at the end of the card's second line. */
 export function setIntentPhrase(intent: SetIntent, muscle?: string): string {
-  if (intent === 'keep') return muscle ? `to keep muscle on your ${muscle} while you lose fat` : 'to keep your muscle while you lose fat';
+  if (intent === 'keep') return muscle ? `to keep muscle on your ${muscle} while you get lean` : 'to keep your muscle while you get lean';
   if (intent === 'strength') return muscle ? `to build strength in your ${muscle}` : 'to get stronger';
   return muscle ? `to grow your ${muscle}` : 'to build muscle';
 }

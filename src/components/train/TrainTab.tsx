@@ -70,7 +70,7 @@ import { briefingIllustration, buildWorkoutBriefingLine, typicalWorkoutMinutes }
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
-import { HeaderActionButton, CardDrillInButton } from '../common/Header';
+import { HeaderActionButton, CardDrillInButton, CARD_BACKDROP_ILLUSTRATION_STYLE } from '../common/Header';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -1096,7 +1096,16 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         );
       })() : canFocus && !inFocus ? (
         /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
-        <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
+        <section aria-label="Workout briefing" className="wk-card relative isolate overflow-hidden flex flex-col gap-3">
+          {/* The bronze study sits behind the card's right side and fades into it, so the text keeps the full
+              width of the grid (visual interest only, no data). */}
+          <img
+            src={`/illustrations/briefing/${briefingImage}.jpg`}
+            alt=""
+            aria-hidden="true"
+            className="absolute pointer-events-none"
+            style={CARD_BACKDROP_ILLUSTRATION_STYLE}
+          />
           <div className="wk-card-header">
             <div className="min-w-0">
               <span className="wk-label block mb-1">{briefingEyebrow}</span>
@@ -1106,13 +1115,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               <CardDrillInButton onClick={onOpenProgram} label={`Open program (${formatSentenceCase(programCard.title)})`} />
             )}
           </div>
-          <div className="flex items-start gap-4">
-            {/* The studies leave room around the object; crop in so the bronze fills its frame. */}
-            <div className="w-20 aspect-[4/3] overflow-hidden rounded-xl shrink-0">
-              <img src={`/illustrations/briefing/${briefingImage}.jpg`} alt="" className="w-full h-full object-cover scale-150" />
-            </div>
-            <CoachSummaryText className="min-w-0 flex-1" splitBy="lines" text={[briefingPhase.line, briefingLine.text].filter(Boolean).join('\n')} />
-          </div>
+          <CoachSummaryText splitBy="lines" text={[briefingPhase.line, briefingLine.text].filter(Boolean).join('\n')} />
           {briefingLine.offersLighterWeight && (
             <div className="flex flex-col gap-2">
               <button
@@ -1920,14 +1923,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           hasLiveWhoopConnection={Boolean(profile.whoopAccessToken)}
           isSyncingWhoop={isSyncingWhoopStrain}
           onRefreshWhoop={profile.whoopAccessToken ? syncWhoopWorkoutTelemetry : undefined}
-          onDebriefWithCoach={
-            onOpenCoach
-              ? () => {
-                  handleCloseSummary();
-                  onOpenCoach({ prompt: "What did I do last workout and what's next?" });
-                }
-              : undefined
-          }
         />
       )}
 

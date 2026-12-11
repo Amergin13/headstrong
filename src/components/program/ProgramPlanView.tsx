@@ -17,6 +17,7 @@ import {
 import { buildPlanGoalStory } from '../../services/athleteGoals';
 import { GOAL_TYPE_LABEL } from '../../services/progressOverview';
 import { CoachSummaryText } from '../common/CoachSummaryText';
+import { CARD_BACKDROP_ILLUSTRATION_STYLE } from '../common/Header';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
@@ -276,7 +277,9 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
 
       {/* 1. The goal (eyebrow = object type, title = its name), then the two-line verdict from
           buildPlanGoalStory, the signs it is judged on and one action for a sign not yet measured. */}
-      <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+      <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card relative isolate overflow-hidden mt-5 flex flex-col gap-3 text-left">
+        {/* The Forged Bronze scale behind the card's top right, like the workout briefing (visual interest only, no data). */}
+        <img src="/illustrations/program/goal.jpg" alt="" aria-hidden="true" className="absolute pointer-events-none" style={CARD_BACKDROP_ILLUSTRATION_STYLE} />
         <div className="wk-card-header">
           <div className="min-w-0">
             <span className="wk-label block">{GOAL_TYPE_LABEL.main}</span>

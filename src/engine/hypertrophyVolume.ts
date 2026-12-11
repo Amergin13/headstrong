@@ -354,7 +354,7 @@ export interface GoalAdaptedVolumeRange {
  *
  * Goal, for intermediate and experienced lifters (Pelland et al., 2024; Helms et al., 2014):
  * - Lean Bulk (Build Muscle): the full adaptive range.
- * - Cut / Recomp (Lose Fat): a retention range from about MEV to the lower third of the adaptive range.
+ * - Cut / Recomp (Get Lean): a retention range from about MEV to the lower third of the adaptive range.
  * - Maingain (Stay Lean): a narrower range around the lower half of the adaptive range.
  */
 export function getGoalAdaptedVolumeRange(

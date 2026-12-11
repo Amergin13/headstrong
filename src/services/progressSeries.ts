@@ -656,7 +656,7 @@ function changeSummary(label: string, points: ProgressPoint[], format: (v: numbe
 /** Weekly weight change each goal aims for, as % of bodyweight (the Weight chart and the composition card). */
 export const GOAL_RATE: Record<GoalPhase, { min: number; max: number; label: string }> = {
   'Lean Bulk': { min: 0.25, max: 0.5, label: 'Build Muscle (gaining 0.25–0.5% a week)' },
-  'Cut / Recomp': { min: -1, max: -0.5, label: 'Lose Fat (losing 0.5–1% a week)' },
+  'Cut / Recomp': { min: -1, max: -0.5, label: 'Get Lean (losing 0.5–1% a week)' },
   Maingain: { min: -0.25, max: 0.25, label: 'Stay Lean (within 0.25% a week)' },
 };
 
@@ -671,7 +671,7 @@ export const BODY_GOAL_WANTS: Record<GoalPhase, Record<'weight' | 'bodyFat' | 'l
 
 /**
  * The badge's polarity for a body measure, from the goal: weight rising is progress on Build Muscle
- * and the wrong way on Lose Fat. Steady-wanted measures stay neutral, as do body fat and lean mass,
+ * and the wrong way on Get Lean. Steady-wanted measures stay neutral, as do body fat and lean mass,
  * whose scale changes only count over 12+ weeks (`composition-change`).
  */
 export function bodyHigherIsBetter(metric: 'weight' | 'waist', goalPhase: GoalPhase | undefined): boolean | 'neutral' {

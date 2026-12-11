@@ -18,6 +18,7 @@ import {
   StrengthPillar,
   UserProfile,
   WorkoutSession,
+  Gender,
 } from '../engine/types';
 import { MUSCLE_FRIENDLY_NAMES, plainMuscleName } from '../engine/recovery';
 import { deriveContraindicationEdges, detectStalledExerciseIds } from './coachContextEnvelope';
@@ -35,6 +36,58 @@ const lift = (name: string) => {
   return /^(?:[A-Z]{2,}|Romanian|Bulgarian|Russian)\b/.test(plain) ? plain : `${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
 };
 const oneMoreSet = (name: string) => `One more set of ${lift(name)} in each workout`;
+
+/**
+ * A suggestion's two lines (ds-suggestion). Line 1 is the change as an instruction, in a few words ("Start with
+ * Romanian deadlift"). Line 2 is why, in one short sentence ("Train it first to balance your strength profile."),
+ * and names any further change the suggestion makes, so Apply never does something the card didn't say.
+ */
+export const SUGGESTION_HEADLINE_MAX_CHARS = 64;
+export const SUGGESTION_REASON_MAX_CHARS = 80;
+export const changeHeadline = (c: ProposedProgramChange): string => {
+  const target = lift(c.targetExerciseName ?? '');
+  const replacement = lift(c.replacementExerciseName ?? '');
+  switch (c.kind) {
+    case 'prioritize_first':
+      return `Start with ${target}`;
+    case 'adjust_sets':
+      return `Add a set of ${target}`;
+    case 'swap_exercise':
+      return `Swap ${target} for ${replacement}`;
+    case 'add_exercise':
+      return c.workoutFilter === 'upper_or_full' ? `Add ${replacement} to upper-body workouts` : `Add ${replacement}`;
+    default:
+      return c.humanSummary;
+  }
+};
+/** Line 2 for a change made toward a goal ("balance your strength profile"): how the change helps, then the goal,
+ * naming any further change the suggestion also makes. */
+export const changeReason = (changes: ProposedProgramChange[], goal: string): string => {
+  const [first, ...rest] = changes;
+  const extras = rest
+    .map((c) =>
+      c.kind === 'adjust_sets' && c.targetExerciseId === first.targetExerciseId
+        ? ', with one more set'
+        : c.kind === 'adjust_sets'
+          ? `, plus a set of ${lift(c.targetExerciseName ?? '')}`
+          : c.kind === 'add_exercise'
+            ? `, plus ${lift(c.replacementExerciseName ?? '')} on upper-body days`
+            : ''
+    )
+    .join('');
+  if (first.kind === 'prioritize_first') return `Train it first${extras}${extras ? ',' : ''} to ${goal}.`;
+  const how =
+    first.kind === 'adjust_sets'
+      ? 'An extra set each workout'
+      : first.kind === 'swap_exercise'
+        ? 'Working one side at a time'
+        : `${first.sets ?? 3} sets each`;
+  return `${how}${extras}${extras ? ',' : ''} ${first.kind === 'add_exercise' ? 'help' : 'helps'} ${goal}.`;
+};
+const suggestionLines = (changes: ProposedProgramChange[], reason: string) => ({
+  headline: changes.length > 0 ? changeHeadline(changes[0]) : '',
+  reason,
+});
 
 
 /**
@@ -77,6 +130,10 @@ export interface CoachIntervention {
   surface: 'balance' | 'exercise' | 'program' | 'workout';
   badgeLabel: string;
   title: string;
+  /** Line 1 of the suggestion card: the change as an instruction, in a few words (ds-suggestion). */
+  headline: string;
+  /** Line 2: why, in one short sentence. The full reasoning stays in rationale, for the coach. */
+  reason: string;
   rationale: string;
   ctaLabel: string;
   coachPrompt: string;
@@ -86,6 +143,8 @@ export interface CoachIntervention {
   totalAffectedCount: number;
   affectedTitles: string[];
   proposedChanges: ProposedProgramChange[];
+  /** The athlete's sex, so the card's study shows someone like them (Suggestion's illustration). */
+  athleteSex?: Gender;
   /** A change to the block's timing (periodization.ts assessBlockTiming): move the plan to a week. */
   blockMove?: { kind: BlockTimingKind; targetWeek: number; targetWorkoutNumber: number };
 }
@@ -265,7 +324,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 
   const interventions: CoachIntervention[] = [];
 
-  const registerIfEffective = (item: Omit<CoachIntervention, 'remainingAffectedCount' | 'totalAffectedCount' | 'affectedTitles'>) => {
+  const registerIfEffective = (item: Omit<CoachIntervention, 'remainingAffectedCount' | 'totalAffectedCount' | 'affectedTitles' | 'athleteSex'>) => {
     if (!input.includeDismissed && isInterventionDismissed(profile.dismissedInterventions, item.id, plan.id)) {
       return;
     }
@@ -278,6 +337,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     if (preview.totalAffectedCount === 0) return;
     interventions.push({
       ...item,
+      athleteSex: profile.gender,
       remainingAffectedCount: preview.remainingAffectedCount,
       totalAffectedCount: preview.totalAffectedCount,
       affectedTitles: preview.affectedTitles,
@@ -302,6 +362,9 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     });
     if (!replacement) continue;
     registerIfEffective({
+      // Line 2 never judges the injury: it repeats the athlete's own request and sends them to a professional.
+      headline: `Swap ${lift(def.name)} for ${lift(replacement.name)}`,
+      reason: "You asked to avoid it. Follow your doctor's or physio's advice.",
       id: `contra-${def.id}`,
       kind: 'contraindication_conflict',
       priority: 'high',
@@ -402,6 +465,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 
     if (changes.length > 0) {
       registerIfEffective({
+        ...suggestionLines(changes, changeReason(changes, 'even out pulling and pressing')),
         id: 'imbalance-pull-vs-push',
         kind: 'pull_push_imbalance',
         priority: 'high',
@@ -469,6 +533,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 
     if (changes.length > 0) {
       registerIfEffective({
+        ...suggestionLines(changes, changeReason(changes, `bring your ${diff.weakerSide} side up`)),
         id: `symmetry-${diff.exerciseId}`,
         kind: 'unilateral_asymmetry',
         priority: 'medium',
@@ -519,6 +584,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       });
     }
     registerIfEffective({
+      ...suggestionLines(changes, changeReason(changes, 'balance your strength profile')),
       id: `gap-${gap.weaker}`,
       kind: 'strength_level_gap',
       priority: 'medium',
@@ -570,6 +636,8 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     swappedIds.add(def.id);
     swappedIds.add(freshVariation.id);
     registerIfEffective({
+      headline: `Swap ${lift(def.name)} for ${lift(freshVariation.name)}`,
+      reason: `Your ${lift(def.name)} has been flat for 3 workouts.`,
       id: `plateau-${def.id}`,
       kind: 'exercise_plateau',
       priority: 'medium',
@@ -627,7 +695,10 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         if (!volumeAlreadyAdapted) {
           const def = exerciseCatalog.find((d) => d.id === planMatch.exerciseId);
           const label = (def?.primaryMuscle && MUSCLE_FRIENDLY_NAMES[def.primaryMuscle]) || lowMuscle.displayName;
+          const sets = lowMuscle.plannedSets ?? lowMuscle.weeklySets;
           registerIfEffective({
+            headline: `Add a set of ${lift(planMatch.name)}`,
+            reason: `${sets} sets a week for your ${lowMuscle.displayName.toLowerCase()}; ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} builds muscle.`,
             id: `volume-${lowMuscle.muscleKey}`,
             kind: 'volume_gap',
             priority: 'medium',
@@ -675,6 +746,12 @@ const BLOCK_TIMING_TITLE: Record<BlockTimingKind, string> = {
   early_realisation: 'Take the lighter week now',
   extend_accumulation: 'Repeat week 4 before going heavier',
   skip_realisation: 'Skip the lighter week and start again at week 1',
+};
+
+const BLOCK_TIMING_HEADLINE: Record<BlockTimingKind, string> = {
+  early_realisation: 'Take the lighter week now',
+  extend_accumulation: 'Repeat week 4',
+  skip_realisation: 'Skip the lighter week',
 };
 
 const BLOCK_TIMING_EFFECT: Record<BlockTimingKind, string> = {
@@ -735,9 +812,12 @@ export function blockTimingSuggestion(input: {
     surface: 'program',
     badgeLabel: 'Timing',
     title: BLOCK_TIMING_TITLE[move.kind],
+    headline: BLOCK_TIMING_HEADLINE[move.kind],
+    reason: move.brief,
     rationale: `${move.reason} ${BLOCK_TIMING_EFFECT[move.kind]}`,
     ctaLabel: 'Accept',
     coachPrompt: `Move my plan to week ${move.targetWeek}`,
+    athleteSex: profile.gender,
     remainingAffectedCount: sessions,
     totalAffectedCount: sessions,
     affectedTitles: [],

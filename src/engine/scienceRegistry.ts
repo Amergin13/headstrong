@@ -520,7 +520,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'goal-weight-pace',
     area: 'Body composition',
-    rule: 'Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Lose Fat loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.',
+    rule: 'Each goal has a weekly bodyweight pace, as a share of bodyweight, judged on the 7-day average over the last 2–4 weeks: Build Muscle gains 0.25–0.5% a week (faster adds mostly fat), Get Lean loses 0.5–1% a week (faster costs muscle and strength), Stay Lean stays within 0.25% a week. The Weight chart, the composition card, the Main goal and the Program page all read this one pace.',
     values: Object.fromEntries(Object.entries(GOAL_RATE).map(([phase, r]) => [`${phase} (% a week)`, `${r.min} to ${r.max}`])),
     code: ['src/services/progressSeries.ts#GOAL_RATE', 'src/services/progressSeries.ts#weightPace'],
     evidence: 'established',

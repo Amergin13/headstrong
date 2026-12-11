@@ -79,7 +79,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
   };
 
   return (
-    <section aria-labelledby="balance-title" className="wk-card w-full text-left block">
+    <section aria-labelledby="balance-title" className="wk-card overflow-hidden w-full text-left block">
       <div className="wk-card-header">
         <h2 id="balance-title" className="wk-h1">
           Balance
@@ -170,14 +170,8 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           className={`mt-4 pt-4 border-t transition-all duration-200 ${isFadingOut ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
           style={{ borderColor: 'var(--color-border-subtle)' }}
         >
-          {/* The finding is said above; the Suggestion here says only the change and what it touches. */}
           <Suggestion
             {...suggestionChange(displayIntervention)}
-            meta={[
-              `Changes ${displayIntervention.remainingAffectedCount || displayIntervention.totalAffectedCount} ${
-                (displayIntervention.remainingAffectedCount || displayIntervention.totalAffectedCount) === 1 ? 'workout' : 'workouts'
-              }`,
-            ]}
             applied={isAccepted}
             onAccept={() => handleAccept(displayIntervention)}
             onDismiss={() => handleDismiss(displayIntervention)}

@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { Sparkles } from 'lucide-react';
 import { GoalProgress, describeGoalStanding } from '../../services/athleteGoals';
 import { WhoopWorkoutStrainSummary } from '../../services/whoopService';
 import { FinishPersonalBest, WorkoutFinish } from '../../services/workoutFinish';
@@ -19,7 +18,6 @@ interface WorkoutFinishScreenProps {
   hasLiveWhoopConnection?: boolean;
   isSyncingWhoop?: boolean;
   onRefreshWhoop?: () => void;
-  onDebriefWithCoach?: () => void;
 }
 
 /** Semantic celebratory confetti: Positive Mint, Crisp White, and High-Contrast Slate. */
@@ -111,7 +109,6 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
   hasLiveWhoopConnection = false,
   isSyncingWhoop = false,
   onRefreshWhoop,
-  onDebriefWithCoach,
 }) => {
   const units = useUnits();
   const { report, personalBests, goalProgress, headline, continuity } = finish;
@@ -148,17 +145,22 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
       }}
     >
       <div className="relative mx-auto w-full max-w-md overflow-hidden min-h-full px-4 pt-12 pb-6">
-        {/* Medal and confetti */}
-        <div className="relative flex justify-center mb-12" style={{ height: 140 }}>
+        {/* The Forged Bronze medal (H1-18). Its slate backdrop fades out at the edges, so the medal sits on the page. */}
+        <div className="relative flex justify-center mb-8" style={{ height: 200 }}>
           <Confetti />
           <img
-            src="/illustrations/workout-medal.png"
+            src="/illustrations/workout-complete.jpg"
             alt=""
             aria-hidden="true"
             className="wk-medal-pop relative"
-            style={{ width: 156, height: 140 }}
-            width={345}
-            height={310}
+            style={{
+              width: 150,
+              height: 200,
+              WebkitMaskImage: 'radial-gradient(closest-side, black 72%, transparent)',
+              maskImage: 'radial-gradient(closest-side, black 72%, transparent)',
+            }}
+            width={360}
+            height={480}
           />
         </div>
 
@@ -324,19 +326,6 @@ export const WorkoutFinishScreen: React.FC<WorkoutFinishScreenProps> = ({
           >
             Done
           </button>
-          {onDebriefWithCoach && (
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onDebriefWithCoach();
-              }}
-              className="wk-btn-secondary w-full min-h-[44px] justify-center gap-2"
-            >
-              <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--color-coach-accent)' }} strokeWidth={2.2} aria-hidden="true" />
-              <span>Debrief with Treise</span>
-            </button>
-          )}
         </div>
       </div>
     </div>

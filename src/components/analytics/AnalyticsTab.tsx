@@ -97,7 +97,7 @@ interface AnalyticsTabProps {
   knowledgeGraph?: AthleteKnowledgeGraph;
   /** Saves a change to the athlete's goals. */
   onUpdateProfile: (update: Partial<UserProfile>) => void;
-  /** Changes the main goal (Build Muscle, Lose Fat, Stay Lean), which also reshapes the plan. */
+  /** Changes the main goal (Build Muscle, Get Lean, Stay Lean), which also reshapes the plan. */
   onUpdateGoalPhase: (phase: GoalPhase) => void;
   /** Tells the app which goal or screen is open, so the coach can open with what is on screen. */
   onContextChange?: (context: { goalId?: string; detail?: ProgressDetail }) => void;
@@ -307,7 +307,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const goalsSummary = useMemo(() => buildGoalsSummary(knowledgeGraph.goals, (kg) => units.formatPrecise(kg)), [knowledgeGraph, units]);
   const goalCardSummaries = useMemo(
-    () => buildGoalCardSummaries(knowledgeGraph.goals, goalRings, (kg) => units.formatPrecise(kg)),
+    () => buildGoalCardSummaries(knowledgeGraph.goals, goalRings, (kg) => units.formatPrecise(kg), knowledgeGraph.planGoalStory),
     [knowledgeGraph, goalRings, units]
   );
   const personalBests = useMemo(
