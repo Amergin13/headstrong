@@ -1021,14 +1021,9 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
       settingsSrc.includes('setAgeDraft') &&
       trainTabSrc.includes('workouts={liveInsightWorkouts}') &&
       trainTabSrc.includes("id: 'add-exercise'") &&
-      trainTabSrc.includes('handleRemoveSet') &&
-      trainTabSrc.includes('handleMoveExerciseDown') &&
-      trainTabSrc.includes('handleSkipExerciseToday') &&
-      exCardSrc.includes("id: 'add-set'") &&
-      exCardSrc.includes("id: 'add-warmup-set'") &&
-      exCardSrc.includes("id: 'remove-last-set'") &&
-      exCardSrc.includes("id: 'move-down'") &&
-      exCardSrc.includes("id: 'skip-today'") &&
+      // The exercise menu holds details, swap and note only: the plan sets the sets, warm-ups and order, and an
+      // exercise left unlogged is simply not done.
+      !["'add-set'", "'add-warmup-set'", "'remove-last-set'", "'move-down'", "'skip-today'"].some((id) => exCardSrc.includes(`id: ${id}`)) &&
       appRootSrc.includes("import('./services/coachTools')") &&
       appRootSrc.includes('Data backup & privacy') &&
       !pkgJsonSrc.includes('"recharts"') &&
@@ -1037,7 +1032,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
       indexCssSrc.includes('textarea:focus-visible') &&
       indexCssSrc.includes('a:focus-visible') &&
       !programTabSrc.includes('<div style={{ width: \'100%\' }} />'),
-    'Settings ageDraft, ExerciseCard live bridgeBands, 1-tap OverflowMenu set/order controls, dynamic coachTools import, focus rings, and dead-bar removal are all wired cleanly'
+    'Settings ageDraft, ExerciseCard live bridgeBands, an exercise menu of details, swap and note, dynamic coachTools import, focus rings, and dead-bar removal are all wired cleanly'
   );
 
   // Workstream C: iOS Apple Health (HealthKit) native WKWebView bridge + export.xml parser + Swift bridge

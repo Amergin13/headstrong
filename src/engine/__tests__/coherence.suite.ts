@@ -620,7 +620,13 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       .join('\n');
     const performed = ACTIONS.filter((a) => a.performedBy?.length);
     const unshared = performed.flatMap((a) =>
-      (a.performedBy ?? []).filter((fn) => !new RegExp(`\\b${fn}\\(`).test(toolsSrc) || !new RegExp(`\\b${fn}\\(`).test(screenSrc)).map((fn) => `${a.id} → ${fn}`)
+      (a.performedBy ?? [])
+        .filter(
+          (fn) =>
+            !new RegExp(`\\b${fn}\\(`).test(toolsSrc) ||
+            (!a.coachOnly?.includes(fn) && !new RegExp(`\\b${fn}\\(`).test(screenSrc))
+        )
+        .map((fn) => `${a.id} → ${fn}`)
     );
     assert(
       performed.length >= 4 && unshared.length === 0,

@@ -3,7 +3,7 @@ import { StatRow } from '../analytics/ProgressOverviewCards';
 import { ObjectRowList, SessionRow, LoggedSetRow } from '../common/ObjectRow';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ExternalLink, PlayCircle, X } from 'lucide-react';
+import { Clock, Dumbbell, ExternalLink, Gauge, Metronome, PlayCircle, X } from 'lucide-react';
 import { Suggestion, suggestionChange } from '../common/Header';
 import type { CoachIntervention } from '../../services/coachInterventions';
 import {
@@ -27,6 +27,15 @@ import { formatWorkoutDate } from '../../utils/date';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { buildExerciseProgressChart } from '../../services/progressSeries';
 import { HeaderActionButton } from '../common/Header';
+
+/** Today's figures read at a glance mid-set: a dumbbell for the weight, a gauge for effort, a clock for rest and
+ * a metronome for the tempo code. */
+const TODAY_FIGURE_ICONS: Record<string, typeof Dumbbell | undefined> = {
+  Weight: Dumbbell,
+  Effort: Gauge,
+  Rest: Clock,
+  Tempo: Metronome,
+};
 
 export type ExerciseDetailTab = 'overview' | 'history';
 
@@ -53,7 +62,6 @@ export interface ExerciseDetailModalProps {
   fromWorkout?: boolean;
   /** Optional starting tab; defaults to Overview for a consistent view from every entry point. */
   initialTab?: ExerciseDetailTab;
-  onAddSet?: (isWarmup?: boolean) => void;
   onOpenSwap?: () => void;
   onOpenPlateCalc?: (weightKg: number) => void;
   /** Contextual OOUX HITL intervention surfaced for this movement, when applicable. */
@@ -345,11 +353,24 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     <span className="wk-label">Today</span>
                     <h3 className="wk-title">{detail.todayPlan.title}</h3>
                   </div>
-                  {detail.todayPlan.figures.length > 0 && <StatRow flush sentenceLabels stats={detail.todayPlan.figures} />}
+                  {/* Up to four figures, two to a row, so each unit has room at phone width. */}
+                  {detail.todayPlan.figures.length > 0 && (
+                    <div className="flex flex-col gap-4">
+                      {[detail.todayPlan.figures.slice(0, 2), detail.todayPlan.figures.slice(2, 4)]
+                        .filter((row) => row.length > 0)
+                        .map((row) => (
+                          <StatRow
+                            key={row[0].label}
+                            flush
+                            sentenceLabels
+                            columns={2}
+                            stats={row.map((f) => ({ ...f, label: f.spoken ?? f.label, icon: TODAY_FIGURE_ICONS[f.label] }))}
+                          />
+                        ))}
+                    </div>
+                  )}
                   {[
-                    [detail.todayPlan.tempo && `${detail.todayPlan.tempo}.`, prescription?.reason || resolvedInsight?.lines?.[1]]
-                      .filter(Boolean)
-                      .join(' '),
+                    prescription?.reason || resolvedInsight?.lines?.[1],
                     detail.readinessNote,
                     detail.intensityProtocol ? `${detail.intensityProtocol.name}: ${detail.intensityProtocol.instruction}` : '',
                     detail.warmupSteps.length > 0

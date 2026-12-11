@@ -62,7 +62,7 @@ import { EndToEndFlowsBoard } from './EndToEndFlowsBoard';
 import { ProjectBoard } from './ProjectBoard';
 import { buildShowcaseFixtures } from './showcaseFixtures';
 import { parseDesignTokens, parseWkCssSpecs } from './tokenParser';
-import { isWorkingSet, setWeightKg } from '../engine/sets';
+import { setWeightKg } from '../engine/sets';
 
 const SECTIONS = [
   { id: 'tokens', label: 'Tokens' },
@@ -585,28 +585,6 @@ export const DesignSystemContent: React.FC<{
     }));
   };
 
-  const handleAddSquatSet = (isWarmup = false) => {
-    setInteractiveSquat((prev) => {
-      const workingCount = prev.sets.filter((s) => isWorkingSet(s)).length;
-      const lastWorking = [...prev.sets].reverse().find(isWorkingSet);
-      return {
-        ...prev,
-        sets: [
-          ...prev.sets,
-          {
-            id: `ds-added-${Date.now()}`,
-            setNumber: isWarmup ? 1 : workingCount + 1,
-            targetWeightKg: isWarmup ? Math.round((lastWorking?.targetWeightKg ?? 80) * 0.6) : lastWorking?.targetWeightKg ?? 92.5,
-            targetReps: isWarmup ? 5 : lastWorking?.targetReps ?? 8,
-            targetRir: isWarmup ? 3 : lastWorking?.targetRir ?? 2,
-            completed: false,
-            isWarmup,
-            setType: isWarmup ? 'warmup' : 'working',
-          },
-        ],
-      };
-    });
-  };
 
   const syncModeBadge =
     runtimeMode === 'http'
@@ -1947,7 +1925,6 @@ export const DesignSystemContent: React.FC<{
                 insight={fixtures.squatInsight}
                 onUpdateSet={handleUpdateSquatSet}
                 onCompleteSet={handleCompleteSquatSet}
-                onAddSet={handleAddSquatSet}
                 onOpenDetail={() => setOpenModal('exercise-detail')}
                 onOpenSwap={() => setOpenModal('swap')}
                 onOpenPlateCalc={() => setOpenModal('plates')}
@@ -1970,7 +1947,6 @@ export const DesignSystemContent: React.FC<{
                 insight={fixtures.emptyInsight}
                 onUpdateSet={() => undefined}
                 onCompleteSet={() => undefined}
-                onAddSet={() => undefined}
               />
 
               <StageHeader
@@ -3262,7 +3238,6 @@ export const DesignSystemContent: React.FC<{
           goalPhase="Lean Bulk"
           prescription={fixtures.prescription}
           readinessState={'Normal' as ReadinessState}
-          onAddSet={handleAddSquatSet}
           onOpenSwap={() => setOpenModal('swap')}
           onOpenPlateCalc={() => setOpenModal('plates')}
           onAskCoach={() => setOpenModal('coach')}

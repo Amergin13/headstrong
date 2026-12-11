@@ -11,7 +11,7 @@ import {
 import { SetRow, PreviousSet, SET_TABLE_COLUMNS, SET_TABLE_COLUMNS_NO_RIR, SET_TABLE_GAP } from './SetRow';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 import { useUnits } from '../../utils/unitsContext';
-import { ArrowDown, ArrowRightLeft, FileText, Flame, Info, Minus, Plus, X } from 'lucide-react';
+import { ArrowRightLeft, FileText, Info } from 'lucide-react';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 import { triggerHaptic } from '../../utils/haptics';
 import { CoachSummaryText } from '../common/CoachSummaryText';
@@ -41,10 +41,6 @@ interface ExerciseCardProps {
   onUpdateNotes?: (notes: string) => void;
   onUpdateSet: (setId: string, updated: Partial<WorkoutSet>) => void;
   onCompleteSet: (setId: string) => void;
-  onAddSet: (isWarmup?: boolean) => void;
-  onRemoveSet?: () => void;
-  onMoveExerciseDown?: () => void;
-  onSkipExerciseToday?: () => void;
   onOpenDetail?: () => void;
   onOpenSwap?: () => void;
   onOpenPlateCalc?: (weightKg: number) => void;
@@ -78,10 +74,6 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   onUpdateNotes,
   onUpdateSet,
   onCompleteSet,
-  onAddSet,
-  onRemoveSet,
-  onMoveExerciseDown,
-  onSkipExerciseToday,
   onOpenDetail,
   onOpenSwap,
   onOpenPlateCalc,
@@ -177,70 +169,6 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         setTimeout(() => notesTextareaRef.current?.focus(), 0);
       },
     },
-    {
-      id: 'add-set',
-      label: 'Add set',
-      sectionBorderTop: true,
-      icon: <Plus className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-      onSelect: () => {
-        triggerHaptic('light');
-        onAddSet(false);
-      },
-    },
-    ...(!isTimed
-      ? [
-          {
-            id: 'add-warmup-set',
-            label: 'Add warm-up set',
-            icon: <Flame className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-            onSelect: () => {
-              triggerHaptic('light');
-              onAddSet(true);
-            },
-          },
-        ]
-      : []),
-    ...(onRemoveSet && exercise.sets.length > 1 && exercise.sets.some((s) => !s.completed)
-      ? [
-          {
-            id: 'remove-last-set',
-            label: 'Remove last set',
-            icon: <Minus className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-            onSelect: () => {
-              triggerHaptic('light');
-              onRemoveSet();
-            },
-          },
-        ]
-      : []),
-    ...(onMoveExerciseDown
-      ? [
-          {
-            id: 'move-down',
-            label: 'Move down',
-            sectionBorderTop: true,
-            icon: <ArrowDown className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-            onSelect: () => {
-              triggerHaptic('light');
-              onMoveExerciseDown();
-            },
-          },
-        ]
-      : []),
-    ...(onSkipExerciseToday
-      ? [
-          {
-            id: 'skip-today',
-            label: 'Skip today',
-            sectionBorderTop: !onMoveExerciseDown,
-            icon: <X className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-            onSelect: () => {
-              triggerHaptic('light');
-              onSkipExerciseToday();
-            },
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -440,7 +368,6 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           muscleLabel={muscleLabel}
           prescription={prescription}
           readinessState={readinessState}
-          onAddSet={onAddSet}
           onOpenSwap={onOpenSwap}
           onOpenPlateCalc={onOpenPlateCalc}
           onClose={() => setDetailOpen(false)}

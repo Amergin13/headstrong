@@ -11804,7 +11804,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const exCardSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseCard.tsx'), 'utf8');
     const detailModalSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/ExerciseDetailModal.tsx'), 'utf8');
     const trainTabSrc58 = fs58.readFileSync(path58.join(repo58, 'src/components/train/TrainTab.tsx'), 'utf8');
-    const { buildExerciseDetailModel, buildExerciseTrendSpec, tempoInWords } = await import('../../services/exerciseDetails');
+    const { buildExerciseDetailModel, buildExerciseTrendSpec, tempoInWords, tempoAsFigure } = await import('../../services/exerciseDetails');
     const { buildExerciseInsight } = await import('../../services/exerciseInsight');
     const storage58 = await import('../../services/storage');
 
@@ -11849,7 +11849,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         detailModalSrc58.includes('<ProgressChartCard embedded') &&
         detailModalSrc58.includes('fromWorkout &&') &&
         detailModalSrc58.includes('{detail.todayPlan.title}') &&
-        detailModalSrc58.includes('<StatRow flush sentenceLabels stats={detail.todayPlan.figures}') &&
+        detailModalSrc58.includes('icon: TODAY_FIGURE_ICONS[f.label]') &&
         !detailModalSrc58.includes('wk-pill tabular-nums') &&
         analyticsSrc58.includes('<ExerciseDetailModal') &&
         pastWorkoutSrc58.includes('onSelectExercise'),
@@ -11922,12 +11922,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       plan58?.title === '3 sets of 8–12 reps' &&
         JSON.stringify(plan58.figures.map((f) => [f.label, f.value, f.unit])) ===
-          JSON.stringify([['Weight', '26', 'kg'], ['In the tank', '2', 'reps'], ['Rest', '2', 'min']]) &&
-        plan58.tempo === 'Lower for 3 s, pause 1 s' &&
+          JSON.stringify([['Weight', '26', 'kg'], ['Effort', '2', 'in the tank'], ['Rest', '2', 'min'], ['Tempo', '3110', undefined]]) &&
+        JSON.stringify(tempoAsFigure('31x0')) === JSON.stringify({ value: '31X0', spoken: 'Tempo: lower for 3 s, pause 1 s, lift fast' }) &&
         tempoInWords('31X0') === 'Lower for 3 s, pause 1 s, lift fast' &&
         tempoInWords('2010') === 'Lower for 2 s' &&
         todayModel58.formMistakes.length >= 2,
-      'Exercise details: Today heads with "3 sets of 8–12 reps", shows weight, reps in the tank and rest as figures and the tempo in words, and lists common mistakes'
+      'Exercise details: Today heads with "3 sets of 8–12 reps", shows weight, effort, rest and tempo as figures, and lists common mistakes'
     );
 
     // Last is the latest session's best set; Best set is the heaviest ever (the least help on an

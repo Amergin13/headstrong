@@ -87,12 +87,18 @@ export function tempoInWords(tempo: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Today's prescription: "3 sets of 8–12 reps" as the heading, then the weight, reps in the tank and rest as
- * figures (the number leads, its unit follows in small type), then the tempo in words for the sentence below. */
+/** A tempo as a figure: the 4-digit code itself ("3110", one digit per phase: lower, pause, lift, top), under a
+ * metronome icon; screen readers hear it in words ("Tempo: lower for 3 s, pause 1 s"). */
+export function tempoAsFigure(tempo: string): { value: string; spoken: string } {
+  return { value: tempo.toUpperCase(), spoken: `Tempo: ${tempoInWords(tempo).toLowerCase()}` };
+}
+
+/** Today's prescription: "3 sets of 8–12 reps" as the heading, then weight, effort, rest and tempo as figures
+ * (the number leads, its unit follows in small type), each shown under an icon. */
 export interface ExerciseTodayPlan {
   title: string;
-  figures: { label: string; value: string; unit?: string }[];
-  tempo?: string;
+  /** spoken: what a screen reader hears in place of the label, when the value alone is a code. */
+  figures: { label: string; value: string; unit?: string; spoken?: string }[];
 }
 
 export interface FormMistake {
@@ -870,7 +876,7 @@ export function buildExerciseDetailModel(params: {
     setStat('last', bestOf(lastSession?.sets ?? [])),
   ];
 
-  /** Today: the sets and reps head it; weight, reps in the tank and rest are the figures; tempo is a cue in words. */
+  /** Today: the sets and reps head it; weight, effort, rest and tempo are the figures. */
   const buildTodayPlan = (): ExerciseTodayPlan => {
     const load = loadStr && !isBwZero ? formatWeight(firstWorking?.targetWeightKg ?? 0).match(/^([\d.,]+) (\S+)$/) : null;
     const rest = restLabel?.match(/^([\d.]+)\s*(.+)$/);
@@ -878,12 +884,13 @@ export function buildExerciseDetailModel(params: {
     const figures: ExerciseTodayPlan['figures'] = [];
     if (load) figures.push({ label: 'Weight', value: load[1], unit: isTwoDb ? `${load[2]} each` : load[2] });
     else if (isBwZero) figures.push({ label: 'Weight', value: 'Bodyweight' });
-    if (rirVal !== undefined) figures.push({ label: 'In the tank', value: `${rirVal}`, unit: rirVal === 1 ? 'rep' : 'reps' });
+    // Shown under a gauge icon, so the unit carries the meaning: "2 in the tank".
+    if (rirVal !== undefined) figures.push({ label: 'Effort', value: `${rirVal}`, unit: 'in the tank' });
     if (rest) figures.push({ label: 'Rest', value: rest[1], unit: rest[2] });
+    if (hasTempoCode && exercise.tempo) figures.push({ label: 'Tempo', ...tempoAsFigure(exercise.tempo) });
     return {
       title: `${n} ${n === 1 ? 'set' : 'sets'} of ${repStr}`,
       figures,
-      tempo: hasTempoCode && exercise.tempo ? tempoInWords(exercise.tempo) : undefined,
     };
   };
 

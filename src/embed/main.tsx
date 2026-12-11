@@ -104,7 +104,6 @@ const Workout: React.FC = () => {
         }
         // SetRow has already ticked the set through onUpdateSet; the rest timer belongs to the app.
         onCompleteSet={nothing}
-        onAddSet={nothing}
       />
     </div>
   );
