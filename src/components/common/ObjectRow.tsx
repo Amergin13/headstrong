@@ -13,8 +13,8 @@ import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
  *   name (16/24 500) · one metadata line (12/16, parts joined with " · ") · one figure on the right
  *   (20/24 600 with a 12 px unit) · a chevron when the row opens something.
  * Status has three looks only: done is a mint tick, the current one is the only filled pill, and an
- * upcoming one is just its date in the metadata. Rows are split by hairlines; only the one the athlete
- * can start sits raised.
+ * upcoming one is just its date in the metadata. Workout rows put the status on the right as a pill, in
+ * place of the chevron. Rows are split by hairlines.
  */
 
 export interface RowFigure {
@@ -39,6 +39,8 @@ export interface ObjectRowProps {
   ariaLabel?: string;
   /** The one row the athlete can start. */
   raised?: boolean;
+  /** The status as a pill on the right, in place of the chevron (the plan week's workouts). */
+  statusTrailing?: boolean;
   /** A secondary row inside another (a set under its exercise): name in body ink. */
   nested?: boolean;
 }
@@ -46,14 +48,14 @@ export interface ObjectRowProps {
 export const joinMeta = (parts: ObjectRowProps['meta']): string =>
   (parts ?? []).filter((p): p is string => typeof p === 'string' && p.trim().length > 0).join(' · ');
 
-const StatusMark: React.FC<{ status: RowStatus }> = ({ status }) =>
+const StatusMark: React.FC<{ status: RowStatus; pill?: boolean }> = ({ status, pill }) =>
   status.kind === 'done' ? (
-    <span className="wk-row-done">
+    <span className={`wk-row-done${pill ? ' is-pill wk-caption' : ''}`}>
       <Check className="w-4 h-4" strokeWidth={2.4} aria-hidden="true" />
       Done
     </span>
   ) : (
-    <span className="wk-row-current">{status.label}</span>
+    <span className={`wk-row-current${pill ? ' wk-caption' : ''}`}>{status.label}</span>
   );
 
 /** The row's figure: 20px for an object's own number; 16px under a nested row, so a set never outranks its exercise. */
@@ -68,20 +70,21 @@ export const RowFigureText: React.FC<{ figure: RowFigure; muted?: boolean; neste
   </span>
 );
 
-export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested }) => {
+export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested, statusTrailing }) => {
+  const metaStatus = statusTrailing ? undefined : status;
   const metaParts = (meta ?? []).filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
   const metaText = joinMeta(metaParts);
   const body = (
     <>
       <span className="min-w-0 flex-1">
         <span className={`${nested ? 'wk-body' : 'wk-subhead'} block`}>{title}</span>
-        {(status || metaText) && (
+        {(metaStatus || metaText) && (
           <span className="wk-caption flex flex-wrap items-center gap-x-1 min-w-0">
-            {status && <StatusMark status={status} />}
+            {metaStatus && <StatusMark status={metaStatus} />}
             {/* Each part stays on one line ("Estimated max 113.8 kg"); lines break only between parts. */}
             {metaParts.map((part, i) => (
               <React.Fragment key={`${i}-${part}`}>
-                {(i > 0 || status) && <span aria-hidden="true">·</span>}
+                {(i > 0 || metaStatus) && <span aria-hidden="true">·</span>}
                 <span className="whitespace-nowrap">{part}</span>
               </React.Fragment>
             ))}
@@ -89,7 +92,8 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
         )}
       </span>
       {figure && <RowFigureText figure={figure} muted={figureMuted} nested={nested} />}
-      {onOpen && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
+      {statusTrailing && status && <StatusMark status={status} pill />}
+      {onOpen && !(statusTrailing && status) && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
     </>
   );
   return (
@@ -113,13 +117,14 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
   );
 };
 
-/** A list of object rows, split by hairlines. */
-export const ObjectRowList: React.FC<{ children: React.ReactNode; ariaLabel?: string; className?: string }> = ({
+/** A list of object rows, split by hairlines; `endRule` closes it with one under the last row. */
+export const ObjectRowList: React.FC<{ children: React.ReactNode; ariaLabel?: string; className?: string; endRule?: boolean }> = ({
   children,
   ariaLabel,
   className,
+  endRule,
 }) => (
-  <ul className={`wk-object-rows ${className ?? ''}`.trim()} aria-label={ariaLabel}>
+  <ul className={`wk-object-rows ${endRule ? 'has-end-rule' : ''} ${className ?? ''}`.trim().replace(/\s+/g, ' ')} aria-label={ariaLabel}>
     {children}
   </ul>
 );
@@ -176,13 +181,14 @@ export interface WorkoutRowProps {
   ariaLabel?: string;
 }
 
-/** The Workout row: name · [status · day · detail], chevron when it opens. Raised only when it's next. */
+/** The Workout row: name · [day · detail], its status as a pill on the right (Up next filled, Done quiet with a
+ * tick). Every row looks the same otherwise; the pill stands in for the chevron. */
 export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, day, detail, onOpen, ariaLabel }) => (
   <ObjectRow
     title={formatSentenceCase(name)}
     status={status === 'done' ? { kind: 'done' } : status === 'next' ? { kind: 'current', label: 'Up next' } : undefined}
+    statusTrailing
     meta={[day, detail]}
-    raised={status === 'next'}
     onOpen={onOpen}
     ariaLabel={ariaLabel}
   />

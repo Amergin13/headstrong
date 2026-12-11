@@ -362,6 +362,17 @@ a:focus-visible {
 .wk-row-done svg {
   color: var(--color-status-positive);
 }
+/* Done as a pill on the right of a row, the same shape as Up next but quiet (only Up next is filled in ink). */
+.wk-row-done.is-pill {
+  height: var(--space-5);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--wk-raised);
+}
+/* A list that closes with a hairline under its last row (the plan week, above what follows it). */
+.wk-object-rows.has-end-rule > li:last-child {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
 .wk-row-current {
   display: inline-flex;
   align-items: center;

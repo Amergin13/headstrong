@@ -466,12 +466,11 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           <div className="min-w-0">
             <span className="wk-label block">This week</span>
             <h2 id="plan-week-title" className="wk-title mt-1">
-              Week {currentWeek.week} of {totalWeeks}
+              Week {currentWeek.week}
             </h2>
-            {currentWeek.rule && <p className="wk-caption mt-1">{currentWeek.rule}</p>}
           </div>
         </div>
-        <ObjectRowList>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
+        <ObjectRowList endRule>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
         {/* Is the week on track (H1-11): the verdict, then the main lifts done and to come. When the workouts left
             don't fit the days left, the ways to keep the main lifts; a workout that slips is never missed. */}
         {weekForecast && (
@@ -507,7 +506,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </div>
         )}
         <WeeklyVolumeCard
-          embedded
           workouts={workouts}
           exerciseCatalog={exerciseCatalog}
           goalPhase={profile.goalPhase}

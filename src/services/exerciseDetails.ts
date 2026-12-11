@@ -1173,6 +1173,51 @@ export function buildExerciseWeeklyVolume(params: {
  * Single-source weekly muscle volume breakdown for the Program tab (saved workouts only,
  * matching Knowledge Graph & Progress weekly volume).
  */
+/** Sets as written: whole, or to one decimal when a helping muscle's half sets leave a half. */
+export const formatMuscleSets = (n: number): string => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
+
+/**
+ * Sets per muscle in two lines, answer first (the Program page's This week card). Line 1: does the week give each
+ * muscle its usual range for the goal (on a plan, judged on the sets planned; off one, on the last 7 days).
+ * Line 2: the muscle with the most sets still to do, or that every planned set is done.
+ */
+export function weeklyMuscleSummary(muscles: ExerciseWeeklyMuscleVolume[], opts: { lighterWeek?: boolean } = {}): [string, string] {
+  const fmt = formatMuscleSets;
+  const onPlan = muscles.some((m) => m.planned !== undefined);
+  if (!onPlan) {
+    const inRange = muscles.filter((m) => m.total >= m.targetMin);
+    const under = muscles
+      .filter((m) => m.total < m.targetMin)
+      .sort((a, b) => b.targetMin - b.total - (a.targetMin - a.total));
+    return [
+      `${inRange.length} of ${muscles.length} muscles are in their usual range this week.`,
+      under.length === 0
+        ? 'Every muscle is in its usual range.'
+        : `Furthest under: ${under[0].muscleName.toLowerCase()}, ${fmt(under[0].total)} of ${under[0].targetMin}–${under[0].targetMax} sets.`,
+    ];
+  }
+  const planned = muscles.filter((m) => (m.planned ?? 0) > 0);
+  const short = planned
+    .filter((m) => (m.planned ?? 0) < m.targetMin)
+    .sort((a, b) => b.targetMin - (b.planned ?? 0) - (a.targetMin - (a.planned ?? 0)));
+  const line1 = opts.lighterWeek
+    ? 'A lighter week: fewer sets on purpose, back to normal next week.'
+    : short.length === 0
+    ? 'Every muscle gets its usual range this week.'
+    : short.length === 1
+    ? `${short[0].muscleName}: ${short[0].planned} sets planned, under the usual ${short[0].targetMin}–${short[0].targetMax}.`
+    : `${short.length} muscles are planned under their usual range, ${short[0].muscleName.toLowerCase()} most (${short[0].planned} of ${short[0].targetMin}–${short[0].targetMax}).`;
+  const toGo = planned
+    .map((m) => ({ m, left: Math.max(0, (m.planned ?? 0) - m.total) }))
+    .filter((x) => x.left > 0)
+    .sort((a, b) => b.left - a.left);
+  const line2 =
+    toGo.length === 0
+      ? 'Every planned set is done.'
+      : `Most to go: ${toGo[0].m.muscleName.toLowerCase()}, ${fmt(toGo[0].left)} of ${toGo[0].m.planned} sets.`;
+  return [line1, line2];
+}
+
 export function buildProgramWeeklyMuscleVolumes(params: {
   workouts: WorkoutSession[];
   exerciseCatalog: ExerciseDefinition[];
