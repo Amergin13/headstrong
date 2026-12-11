@@ -634,7 +634,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   });
 
   // Strength insight: the Strength card's two lines, on the governed summary pipeline.
-  const strengthLevels = buildMovementStandards({ workouts, biometrics, bodyweightKg: 81.4, gender: profile.gender }).levels;
+  // The bench press sets the pressing standard; the dumbbell presses are listed beside it but don't count.
+  const strengthLevels = buildMovementStandards({ workouts: [...workouts, benchHist1, benchHist2], biometrics, bodyweightKg: 81.4, gender: profile.gender }).levels;
   const strengthPbs = buildPersonalBests(workouts, 81.4, biometrics);
   const strengthSummary = buildStrengthSummary({ levels: strengthLevels, personalBests: strengthPbs, formatWeight: fmtKg, today: '2026-11-22' });
   const emptyStrength = buildStrengthSummary({ levels: [], personalBests: [], formatWeight: fmtKg, today: '2026-11-22' });

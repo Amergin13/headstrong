@@ -280,30 +280,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             >
 
               {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
-              {/* Today: only from a workout card. The sets and reps head it; weight, reps in the tank and rest are
-                  figures to read mid-set; then one sentence with the tempo and why the weight. The estimated max's
+              {/* Today: only from a workout card. The sets and reps are the eyebrow; weight, reps in the tank, rest and
+                  tempo are figures on one line to read mid-set; then one sentence on why the weight. The estimated max's
                   trend is History's job, so it isn't repeated here. */}
               {fromWorkout && detail.todayPlan && (
                 <section aria-label="Today" className="flex flex-col gap-4" style={hairline}>
-                  <div className="flex flex-col gap-1">
-                    <span className="wk-label">Today</span>
-                    <h3 className="wk-title">{detail.todayPlan.title}</h3>
-                  </div>
-                  {/* Up to four figures, two to a row, so each unit has room at phone width. */}
+                  {/* The sets and reps are the eyebrow, so the figures lead the section. */}
+                  <span className="wk-label">{`Today · ${detail.todayPlan.title}`}</span>
+                  {/* Up to four figures on one line. */}
                   {detail.todayPlan.figures.length > 0 && (
-                    <div className="flex flex-col gap-4">
-                      {[detail.todayPlan.figures.slice(0, 2), detail.todayPlan.figures.slice(2, 4)]
-                        .filter((row) => row.length > 0)
-                        .map((row) => (
-                          <StatRow
-                            key={row[0].label}
-                            flush
-                            sentenceLabels
-                            columns={2}
-                            stats={row.map((f) => ({ ...f, label: f.spoken ?? f.label, icon: TODAY_FIGURE_ICONS[f.label] }))}
-                          />
-                        ))}
-                    </div>
+                    <StatRow
+                      flush
+                      sentenceLabels
+                      fitContent
+                      stats={detail.todayPlan.figures.slice(0, 4).map((f) => ({ ...f, label: f.spoken ?? f.label, icon: TODAY_FIGURE_ICONS[f.label] }))}
+                    />
                   )}
                   {[
                     prescription?.reason || resolvedInsight?.lines?.[1],

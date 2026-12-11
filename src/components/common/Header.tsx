@@ -229,7 +229,7 @@ const suggestionStudy = (change?: { kind: string; replacementEquipment?: string 
   SUGGESTION_ILLUSTRATION_DEFAULT;
 
 /** Each strength standard movement's Forged Bronze statue (H1-18), female and male: the standard cards and the
- * suggestions about a lift in that movement show it. Rows have no standard and no statue. */
+ * suggestions about a lift in that movement show it. Rows have no standard, so they show the figure holding a bar. */
 const STANDARD_STATUE: Partial<Record<StrengthPillar, string>> = {
   Squat: 'squat',
   Hinge: 'deadlift',
@@ -239,7 +239,8 @@ const STANDARD_STATUE: Partial<Record<StrengthPillar, string>> = {
 };
 export const standardStatue = (pillar: StrengthPillar | undefined, sex?: Gender): string | undefined => {
   const name = pillar ? STANDARD_STATUE[pillar] : undefined;
-  return name ? `/illustrations/standards/${name}${sex === 'female' ? '-female' : ''}.jpg` : undefined;
+  if (name) return `/illustrations/standards/${name}${sex === 'female' ? '-female' : ''}.jpg`;
+  return pillar === 'Horizontal Pull' ? `/illustrations/suggestions/barbell${sex === 'female' ? '-female' : ''}.jpg` : undefined;
 };
 
 /** Suggestions about the athlete's strength standards, which show that movement's statue. Others (volume, plateaus,

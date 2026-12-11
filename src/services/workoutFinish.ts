@@ -201,7 +201,7 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
   }
   // The longer view on one lift: its estimated max since the first session on it (concrete load).
   const climbing = [...report.trends]
-    .map((t) => ({ ...t, gainKg: t.latestE1rmKg - t.firstE1rmKg }))
+    .map((t) => ({ ...t, gainKg: Math.round((t.latestE1rmKg - t.firstE1rmKg) * 10) / 10 }))
     .filter((t) => t.gainKg >= 0.1)
     .sort((x, y) => y.gainKg - x.gainKg)[0];
   const trendSentence = climbing
