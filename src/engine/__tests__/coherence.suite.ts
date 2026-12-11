@@ -1132,19 +1132,22 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     /@\$\{[^}]*\}R|} RIR`|\d RIR|>\s*RIR\s*</.test(fs.readFileSync(path.join(process.cwd(), f), 'utf8'))
   );
   assert(rirShorthand.length === 0, `Logged sets say reps in the tank in words (shorthand in: ${rirShorthand.join(', ') || 'none'})`);
-  // Strength screen: a Standards | Exercises segment under the title; each standard lists its exercises,
-  // so there is no separate "By lift" list, and the card carries no method detail (index, tested/estimated).
+  // Strength screen: a Standards | Exercises segment under the title. Standards is the profile shape and
+  // summary, then each movement in its own card with only the lift its level comes from (every exercise is
+  // on Exercises), and no method detail (index, tested/estimated).
   const analyticsSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/AnalyticsTab.tsx'), 'utf8');
   const levelsCardSrc85 = fs.readFileSync(path.join(process.cwd(), 'src/components/analytics/StrengthLevelsCard.tsx'), 'utf8');
   const standardsBlock = analyticsSrc85.slice(analyticsSrc85.indexOf("{detail === 'standards' && ("));
   assert(
     standardsBlock.indexOf('aria-label="Strength view"') < standardsBlock.indexOf('<StrengthLevelsCard') &&
-      standardsBlock.includes('exercisesFor=') &&
-      levelsCardSrc85.includes('exercisesFor?.(l.pillar)') &&
+      standardsBlock.includes('liftFor=') &&
+      standardsBlock.includes('level.bestFromExerciseId') &&
+      levelsCardSrc85.includes('liftFor?.(l)') &&
+      levelsCardSrc85.includes('{movementCards}') &&
       !analyticsSrc85.includes("'By lift'") &&
       analyticsSrc85.includes("'Standards' : 'Exercises'") &&
       !/allometricScore|l\.tested|l\.firstLevel|l\.caveat/.test(levelsCardSrc85),
-    'Strength opens on a Standards | Exercises segment; each standard lists the exercises in its movement, with no method detail'
+    'Strength opens on a Standards | Exercises segment; each movement has its own card with the lift its level comes from, with no method detail'
   );
   assert(
     analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),
