@@ -40,23 +40,6 @@ export const HeaderActionButton = React.forwardRef<HTMLButtonElement, HeaderActi
 );
 HeaderActionButton.displayName = 'HeaderActionButton';
 
-/**
- * A card's Forged Bronze study, behind its text (H1-18): anchored to the top-right corner, partly past the card's
- * edge, and faded out toward the left and before the card's actions, so the text keeps the card's full width.
- * The card sets `relative isolate overflow-hidden`; the img sets `absolute pointer-events-none` and this style.
- */
-export const CARD_BACKDROP_ILLUSTRATION_STYLE: React.CSSProperties = {
-  zIndex: -1,
-  top: '-32px',
-  right: '-22%',
-  width: '84%',
-  opacity: 0.75,
-  WebkitMaskImage: 'linear-gradient(to left, black 35%, transparent), linear-gradient(to top, transparent 22%, black 60%)',
-  WebkitMaskComposite: 'source-in',
-  maskImage: 'linear-gradient(to left, black 35%, transparent), linear-gradient(to top, transparent 22%, black 60%)',
-  maskComposite: 'intersect',
-};
-
 export interface CardDrillInButtonProps {
   onClick: () => void;
   label: string;

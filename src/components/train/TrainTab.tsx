@@ -66,11 +66,11 @@ import {
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { BLOCK_LENGTH_WEEKS, blockPhaseBrief, blockWeek, blockWeekLine } from '../../engine/periodization';
-import { briefingIllustration, buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
+import { buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
-import { HeaderActionButton, CardDrillInButton, CARD_BACKDROP_ILLUSTRATION_STYLE } from '../common/Header';
+import { HeaderActionButton, CardDrillInButton } from '../common/Header';
 import { CoachSummaryText } from '../common/CoachSummaryText';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
@@ -704,7 +704,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       };
   const briefingMinutes = useMemo(() => typicalWorkoutMinutes(activeWorkout, workouts), [activeWorkout, workouts]);
   const briefingEyebrow = `Week ${briefingWeek} of ${briefingWeeks}${briefingMinutes ? ` · ${briefingMinutes} min` : ''}`;
-  const briefingImage = briefingIllustration(briefingLine, briefingWeek);
 
   const stripDays = useMemo(
     () =>
@@ -1096,16 +1095,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         );
       })() : canFocus && !inFocus ? (
         /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
-        <section aria-label="Workout briefing" className="wk-card relative isolate overflow-hidden flex flex-col gap-3">
-          {/* The bronze study sits behind the card's right side and fades into it, so the text keeps the full
-              width of the grid (visual interest only, no data). */}
-          <img
-            src={`/illustrations/briefing/${briefingImage}.jpg`}
-            alt=""
-            aria-hidden="true"
-            className="absolute pointer-events-none"
-            style={CARD_BACKDROP_ILLUSTRATION_STYLE}
-          />
+        <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
           <div className="wk-card-header">
             <div className="min-w-0">
               <span className="wk-label block mb-1">{briefingEyebrow}</span>

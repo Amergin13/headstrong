@@ -32,7 +32,16 @@ import { buildAthleteKnowledgeGraph } from '../knowledgeGraph';
 import { buildPlanOverview, generate6WeekMuscleBuildingWorkout } from '../muscleBuildingProgram';
 import { BiometricLog, ContinuityRationaleKind, ExerciseSession, UserProfile, WorkoutSession } from '../types';
 import { NEW_USER_PROFILE, SEED_EXERCISES } from '../../services/seedData';
-import { buildExerciseInsight, setIntent, setIntentPhrase } from '../../services/exerciseInsight';
+import {
+  buildExerciseInsight,
+  buildGoalDrivenLine1,
+  buildGoalDrivenLine2,
+  buildSwappedExerciseCopy,
+  FIRST_TIME_LINE1,
+  setIntent,
+  setIntentPhrase,
+} from '../../services/exerciseInsight';
+import { EXERCISE_BRIEF_LINE_MAX_CHARS } from '../contentStrategy';
 import {
   acceptExerciseNote,
   buildExerciseNoteFacts,
@@ -358,7 +367,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
   assert(
     sameWtBulk.lines[0] === 'Your estimated max is up 19 kg over 2 sessions, to 114 kg.' &&
       sameWtBulk.lines[1] === 'Same weight as last time (8–12 reps) to grow your chest.' &&
-      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep muscle on your chest while you get lean.' &&
+      // 85 characters with the muscle named, so the muscle gives way to keep it to two lines on a phone.
+      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep your muscle while you get lean.' &&
       sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to build strength in your chest.' &&
       sameWtBulk.summary === sameWtFacts.fallback &&
       checkExerciseNote(sameWtFacts.fallback, sameWtFacts).problem === undefined &&
@@ -434,7 +444,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    oneOffInsight.lines[0] === 'Replaces Barbell Bench Press today; your estimated max there is up 19 kg to 114 kg.' &&
+    // The full line is 83 characters, past two lines on a phone, so the compact form keeps the progress.
+    oneOffInsight.lines[0] === 'Replaces Barbell Bench Press (estimated max up 19 kg to 114 kg).' &&
       oneOffInsight.lines[1] === 'Start at the estimated weight (8–12 reps) and adjust after your first set.' &&
       oneOffInsight.summary === oneOffFacts.fallback &&
       checkExerciseNote(oneOffFacts.fallback, oneOffFacts).problem === undefined &&
@@ -482,8 +493,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     muscleLabel: 'Chest',
     formatWeight: fmtKg,
   });
-  const badModelCovering = `${benchSubFacts.lines[0]}\nCovering Barbell Bench Press across 8–12 reps keeps mechanical tension moving.`;
-  const badModelStandingIn = `Standing in for Cable Face Pull—first session sets your starting point.\nTrains your rear shoulders for 12–15 reps to keep growth moving while your saved progression stays intact.`;
+  const badModelCovering = `${benchSubFacts.lines[0]}\nCovering Barbell Bench Press for 8–12 reps keeps tension moving.`;
+  const badModelStandingIn = `Standing in for Cable Face Pull—first session sets your starting point.\nTrains your rear shoulders for 12–15 reps; your progression stays intact.`;
   const facePullFacts = buildExerciseNoteFacts({
     exercise: swappedFacePullFirst,
     insight: facePullInsight,
@@ -1124,6 +1135,51 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     assert(
       vague.every((t) => vagueTermIn(t) && !runReadAloudQaGate(t).passed) && concrete.every((t) => !vagueTermIn(t)) && /never vague words/.test(plainLanguagePromptRule()),
       `Vague words fail the read-aloud gate and the prompt bans them; physical holds pass (${[...vague.filter((t) => !vagueTermIn(t)), ...concrete.filter((t) => vagueTermIn(t))].join(' | ') || 'ok'})`
+    );
+  }
+
+
+  // Exercise cards (H1-05): line 1 never names the exercise (the card does), and each line fits two lines on a
+  // phone. Every generated line is checked across long lift names, setups, rep ranges, recovery and goals.
+  {
+    const tooLong = new Set<string>();
+    const fit = (s: string) => {
+      if (s.length > EXERCISE_BRIEF_LINE_MAX_CHARS) tooLong.add(`${s.length}: ${s}`);
+    };
+    const anchors = ['Barbell Romanian Deadlift', 'Smith machine incline bench press'];
+    for (const readinessState of ['Normal', 'Primed', 'Amber Shield'] as const)
+      for (const muscleLabel of ['Hamstrings', 'Upper chest', undefined])
+        for (const goalPhase of ['Lean Bulk', 'Cut / Recomp', 'Maingain', undefined] as const)
+          for (const repRange of ['8–12 reps', '12–15 reps', null]) {
+            for (const metric of ['e1rm', 'reps', 'added_kg', 'time'] as const)
+              for (const hasOwnHistory of [true, false])
+                for (const isReentry of [true, false])
+                  for (const isAssisted of [true, false])
+                    for (const [plannedTop, prevTop] of [[100, 95], [95, 100], [100, 100]])
+                      fit(
+                        buildGoalDrivenLine2({ readinessState, isTimed: metric === 'time', isIsometricTimed: metric === 'time', hasOwnHistory, isReentry, metric, isAssisted, isTwoDb: !isAssisted, repRange, muscleLabel, goalPhase, plannedTop, prevTop, plannedReps: 8, prevReps: 10, maxReps: 12, lastMaxReps: 10 }).line2
+                      );
+            for (const anchorName of anchors)
+              for (const calibrationMode of ['ANCHOR_PRIOR', 'EFFORT_ONLY', 'SET_1_RECALIBRATED', 'MACHINE_CALIBRATED', 'BODYWEIGHT', undefined] as const)
+                for (const hasOwnHistory of [true, false])
+                  for (const setupLabel of [null, 'feet elevated on a box'])
+                    for (const anchorProgress of [null, { sessions: 3, deltaKg: 12.5, latestE1rmKg: 142.5 }]) {
+                      const swap = buildSwappedExerciseCopy({ anchorName, muscleLabel, repRange, readinessState, hasOwnHistory, calibrationMode, setupLabel, goalPhase, anchorProgress: anchorProgress as never });
+                      fit(swap.firstSessionLine1);
+                      fit(swap.line2);
+                    }
+          }
+    for (const metric of ['e1rm', 'reps', 'added_kg', 'time'] as const)
+      for (const sessionCount of [0, 1, 6])
+        for (const bwQualifier of ['', ' (bodyweight + added weight)'])
+          fit(buildGoalDrivenLine1({ exerciseName: 'Smith machine incline bench press', metric, sessionCount, firstValue: 80, latestValue: 112.5, bwQualifier }).line1);
+    assert(tooLong.size === 0, `Every exercise card line fits two lines on a phone (${[...tooLong].slice(0, 3).join(' | ') || 'ok'})`);
+
+    const firstDb = buildGoalDrivenLine1({ exerciseName: 'Dumbbell Romanian Deadlift', metric: 'e1rm', sessionCount: 0 }).line1;
+    const firstDbLine2 = buildGoalDrivenLine2({ readinessState: 'Normal', isTimed: false, hasOwnHistory: false, isReentry: false, metric: 'e1rm', isAssisted: false, isTwoDb: true, repRange: '8–12 reps', plannedTop: 0, prevTop: 0, plannedReps: 0, prevReps: 0, maxReps: 12 }).line2;
+    assert(
+      firstDb === FIRST_TIME_LINE1 && firstDb === 'First time on this exercise.' && /per dumbbell/.test(firstDbLine2) && /8–12 reps/.test(firstDbLine2),
+      `A first time says "First time on this exercise."; line 2 carries the context (${firstDb} | ${firstDbLine2})`
     );
   }
 

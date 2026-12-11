@@ -3722,7 +3722,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
 
     const good =
-      'Strength on this lift is rising, up 3.6 kg over 2 sessions to a 31.9 kg estimated max.\nToday adds weight to build your side shoulders.';
+      'Your estimated max on this lift is up 3.6 kg over 2 sessions to 31.9 kg.\nToday adds weight to build your side shoulders.';
     assert(acceptExerciseNote(good, facts) === good, 'A valid 2-line summary with concrete load and stimulus directive is accepted');
     assert(
       acceptExerciseNote(good.replace('\n', ' '), facts) === good,
@@ -3803,7 +3803,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     // Reject invented numbers and AI self-reference.
     assert(
       acceptExerciseNote(
-        'Strength on this lift is rising, up +12.9 kg across 6 sessions to a 99.5 kg estimated max.\nToday increases the weight to drive progressive mechanical tension.',
+        'Your estimated max on this lift is up +12.9 kg in 6 sessions to 99.5 kg.\nToday increases the weight to drive progressive mechanical tension.',
         facts
       ) === null,
       'A summary with numbers not in the facts is rejected'
@@ -5794,7 +5794,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     assert(
       notes.acceptExerciseNote(
-        'Strength on this lift is rising, up +12.9 kg across 4 sessions to a 108.4 kg estimated max.\nToday keeps the same weight to build your chest.',
+        'Your estimated max on this lift is up +12.9 kg in 4 sessions to 108.4 kg.\nToday keeps the same weight to build your chest.',
         noteFacts('Cable Chest Press', 'Chest')
       ) !== null,
       'Note check: a headerless 2-line summary with +12.9 kg concrete load and stimulus directive is accepted'
@@ -6603,9 +6603,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         {
           const rowFacts = { key: 'k', exerciseId: 'x', fallback: 'f', lines: ['a', 'b'], facts: ['Exercise: Chest-Supported Dumbbell Row (trains your back).', 'Estimated 1RM on this exercise has risen by +2.5 kg across 2 sessions (from 103.2 kg to 105.7 kg).', 'Today expands volume accumulation at the current load for your back.'] } as any;
           assert(
-            notes.acceptExerciseNote('You lifted 105.7 kg on Chest-Supported Dumbbell Rows last session, a progression from 103.2 kg.\nToday, focus on increasing the volume you handle at this load for your back.', rowFacts) === null &&
-              notes.acceptExerciseNote('Your 1RM on this row has increased from 103.2 kg to 105.7 kg over the past 2 sessions.\nToday keeps the same weight to build your back.', rowFacts) === null &&
-              notes.acceptExerciseNote('Your estimated max on this row has risen +2.5 kg across 2 sessions to 105.7 kg.\nToday keeps the same weight to build your back.', rowFacts) !== null,
+            notes.acceptExerciseNote('You lifted 105.7 kg on this row last session, a progression from 103.2 kg.\nToday, focus on increasing the volume you handle at this load for your back.', rowFacts) === null &&
+              notes.acceptExerciseNote('Your 1RM on this row rose from 103.2 kg to 105.7 kg over 2 sessions.\nToday keeps the same weight to build your back.', rowFacts) === null &&
+              notes.acceptExerciseNote('Your estimated max on this row is up +2.5 kg in 2 sessions to 105.7 kg.\nToday keeps the same weight to build your back.', rowFacts) !== null,
             'Exercise note: an estimated max given as a weight lifted, or without saying it is an estimate, is rejected (errors the real model made)'
           );
         }
@@ -7695,7 +7695,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     );
     const baselineBrief = cs.buildGracefulBaselineBrief(2);
     assert(
-      baselineBrief[0] === 'First time on this lift: today sets your starting point.' &&
+      baselineBrief[0] === 'First time on this exercise.' &&
         baselineBrief[1] === 'Stop each set with about 2 reps in the tank.',
       'Graceful empty state provides baseline framing for new exercises (n < 2 sessions)'
     );
@@ -7985,8 +7985,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(
       Math.abs(weightedInsight.history[0].e1rmKg - expectedSept1E1rm) <= 0.1 &&
         weightedInsight.includesBodyweight === true &&
-        weightedInsight.summary.includes('(bodyweight + added weight)'),
-      `Exercise insight uses Sept 1 BW EMA (${weightedInsight.history[0]?.e1rmKg} vs ${expectedSept1E1rm}) and clarifies bodyweight + added weight`
+        // The card says bodyweight counts; "(with bodyweight)" when the full label would run past two lines.
+        /\((?:bodyweight \+ added weight|with bodyweight)\)/.test(weightedInsight.lines[0]),
+      `Exercise insight uses Sept 1 BW EMA (${weightedInsight.history[0]?.e1rmKg} vs ${expectedSept1E1rm}) and clarifies bodyweight + added weight (${weightedInsight.lines[0]})`
     );
     assert(
       pullChart?.points[0]?.value === expectedSept1E1rm &&

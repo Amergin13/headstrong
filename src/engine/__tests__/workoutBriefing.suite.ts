@@ -7,7 +7,7 @@
 import { blockWeekLine, blockPhaseBrief, blockPhaseNumber, BLOCK_PHASE_GOAL_VALUE, BLOCK_LENGTH_WEEKS } from '../periodization';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { checkSummaryVoiceGuidelines } from '../../services/coachPersonalization';
-import { briefingIllustration, buildWorkoutBriefingLine, describeChangesSinceLastTime, measuredWorkoutMinutes, typicalWorkoutMinutes, WorkoutBriefingInput } from '../../services/workoutBriefing';
+import { buildWorkoutBriefingLine, describeChangesSinceLastTime, measuredWorkoutMinutes, typicalWorkoutMinutes, WorkoutBriefingInput } from '../../services/workoutBriefing';
 import { SEED_EXERCISES, generateSeedWorkouts } from '../../services/seedData';
 import type { GoalPhase, WorkoutSession } from '../types';
 import type { SessionRecoveryGate } from '../recovery';
@@ -196,11 +196,4 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
   }
 
   assert(typicalWorkoutMinutes(today, generateSeedWorkouts()) !== null && typicalWorkoutMinutes(today, []) === null && measuredWorkoutMinutes(today, []) === null, 'The eyebrow time is measured; none until a workout is timed');
-  assert(
-    briefingIllustration(calibration, 1) === 'calibration' &&
-      briefingIllustration(recovering, 3) === 'recovery' &&
-      briefingIllustration(normal, 3) === 'training' &&
-      briefingIllustration(normal, 6) === 'recovery',
-    'The image follows the day: rings while finding weights, the recovery plate when recovering or in the lighter week, the training plate otherwise'
-  );
 }

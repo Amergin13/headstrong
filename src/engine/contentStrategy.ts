@@ -238,7 +238,7 @@ export const EXERCISE_BRIEF_BLUEPRINT: ExerciseBriefBlueprint = {
       'Your strength is rising—estimated max is up +19 kg over 6 sessions to 114 kg.',
       'Your push strength is rising—Barbell Bench Press estimated max is up +12.5 kg to 105 kg.',
       'Your strength is unchanged—estimated max is 95 kg across 3 sessions.',
-      'First time on Barbell Back Squat—sets your starting strength baseline.',
+      'First time on this exercise.',
     ],
   },
   line2: {
@@ -262,10 +262,17 @@ export const EXERCISE_BRIEF_BLUEPRINT: ExerciseBriefBlueprint = {
 };
 
 /** Builds the canonical system-prompt specification directly from `EXERCISE_BRIEF_BLUEPRINT`. */
+/**
+ * Each of an exercise card's two lines fits two lines on a 360px phone (H1-05): about 38 characters a line
+ * in the card's type. Deterministic lines are written to fit; a model note with a longer line is refused.
+ */
+export const EXERCISE_BRIEF_LINE_MAX_CHARS = 76;
+
 export function buildExerciseBriefContractPrompt(): string {
   return (
     "You write a strict 2-line coaching summary for one exercise in today's workout. Use only the facts given. " +
-    'Output exactly two short, scannable lines separated by a newline (under 220 characters total, roughly 10–18 words per line), speaking directly to the athlete as "you", with one sentence per line and zero section headers or prefixes (never write Progress:, Goal:, Summary:, Focus:, or bare label dumps like "Estimated max: 100 kg"). ' +
+    `Output exactly two short, scannable lines separated by a newline (under 220 characters total, roughly 10–18 words per line), each line ${EXERCISE_BRIEF_LINE_MAX_CHARS} characters or fewer so it fits two lines on a phone, speaking directly to the athlete as "you", with one sentence per line and zero section headers or prefixes (never write Progress:, Goal:, Summary:, Focus:, or bare label dumps like "Estimated max: 100 kg"). ` +
+    'The card already shows the exercise name, so never name the exercise itself; say "this exercise" (e.g., "First time on this exercise."). ' +
     'Line 1 shows overall progress against the athlete\'s goals: lead with the plain-English trajectory verdict backed by the exact load, estimated max, or rep figures from the facts (never percentages; e.g., "Your strength is rising—estimated max is up +12.9 kg over 4 sessions to 108.4 kg."). ' +
     'For a one-off swap with anchor-lift history in the facts, anchor Line 1 to that real movement-pattern strength progression (e.g., "Your push strength is rising—Barbell Bench Press estimated max is up +12.5 kg to 105 kg."). ' +
     "Line 2 tells the athlete what they are doing today and how it reaches their goal, weaving in the exact target rep range if given in the facts (e.g., \"Keeping the same weight for 8–12 reps stimulates muscle growth in your chest before the next jump.\", \"Increasing the weight with fewer reps for 5–8 reps builds overall strength.\", or for a swap \"Today's estimated load for 8–12 reps stimulates muscle growth in your chest based on your push progression.\"). " +
@@ -938,7 +945,7 @@ export const CONTENT_SCHEMA_DICTIONARY = {
     bannedGenericLabels: ['Submit', 'Done', 'OK'] as const,
   },
   emptyStateBaseline: {
-    line1: 'First time on this lift: today sets your starting point.',
+    line1: 'First time on this exercise.',
     line2: 'Stop each set with about 2 reps in the tank.',
   },
   milestoneTemplates: {
