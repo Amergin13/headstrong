@@ -11,6 +11,7 @@ import {
 import { localDateString, daysBetweenLocalDates, weekStart } from '../utils/date';
 import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
+import { orderPrimaryLiftsFirst } from './exerciseOrder';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
 import { BLOCK_PHASE_DESCRIPTION, BLOCK_PHASE_GOAL_VALUE, BLOCK_PHASE_LABEL, BLOCK_PHASE_PURPOSE, CALIBRATION_RULE, blockWeek, blockWeekLine, isCalibrationWeek } from './periodization';
 
@@ -760,7 +761,10 @@ export interface TrainingPlan {
  * template weight start at 0 and get the athlete's own starting weight when the session is prepared.
  */
 export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): WorkoutSession {
-  const tmpl = plan.templates.find((w) => w.workoutNumber === workoutNumber) || plan.templates[0];
+  const written = plan.templates.find((w) => w.workoutNumber === workoutNumber) || plan.templates[0];
+  // Primary lifts before secondary ones, whatever order the template was written in (exerciseOrder.ts). Ordered
+  // before the sessions are built, so superset rests follow the new neighbours.
+  const tmpl = { ...written, exercises: orderPrimaryLiftsFirst(written.exercises, { codeKey: 'order' }) };
 
   const today = localDateString();
 

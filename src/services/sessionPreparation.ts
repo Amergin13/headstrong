@@ -1,4 +1,5 @@
 import { SEED_BODYWEIGHT_KG, seedBodyweightKg } from '../engine/ema';
+import { allowedMoveIndex, orderPrimaryLiftsFirst, withPrimaryLiftsFirstSession } from '../engine/exerciseOrder';
 import { isTimedExercise } from '../engine/e1rm';
 import {
   EquipmentInventory,
@@ -49,7 +50,8 @@ export interface SessionPreparationContext {
 export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPreparationContext): WorkoutSession {
   const unit = ctx.unit || 'kg';
   // A new lifter's first week finds starting weights; a first workout back after a gap restarts gently.
-  const session = markFirstWorkoutBack(markCalibration(input, ctx.history), ctx.history);
+  // Primary lifts first, whatever order the plan or import wrote (exerciseOrder.ts).
+  const session = markFirstWorkoutBack(markCalibration(withPrimaryLiftsFirstSession(input), ctx.history), ctx.history);
   const personalized = personalizeSessionLoads(session, {
     history: ctx.history,
     bodyweightKg: ctx.bodyweightKg,
@@ -470,7 +472,8 @@ export function swapExerciseInWorkout(params: SwapExerciseInWorkoutParams): {
   const replacement =
     exercises.find((e) => e.exerciseId === newDef.id && (e.id === exerciseSessionId || e.id.startsWith(`${exerciseSessionId}-swap-`))) ??
     exercises.find((e) => e.exerciseId === newDef.id)!;
-  return { workout: { ...workout, exercises }, replacement, rx, continuity };
+  // A swap can turn a secondary lift into a primary one (or back), so the order follows the rule again.
+  return { workout: withExerciseOrder(workout, orderPrimaryLiftsFirst(exercises, { codeKey: 'orderCode' })), replacement, rx, continuity };
 }
 
 /** What a set-1 recalibration tells the rest bar (shown after the set is ticked). */
@@ -659,9 +662,10 @@ function withExerciseOrder(workout: WorkoutSession, exercises: ExerciseSession[]
   };
 }
 
-/** Adds a prepared exercise to the end of today's workout (the Add exercise sheet and the coach). */
+/** Adds a prepared exercise to today's workout (the Add exercise sheet and the coach): a primary lift goes after
+ * the other primary lifts, a secondary lift at the end. */
 export function addExerciseToWorkout(workout: WorkoutSession, exercise: ExerciseSession): WorkoutSession {
-  return withExerciseOrder(workout, [...workout.exercises, exercise]);
+  return withExerciseOrder(workout, orderPrimaryLiftsFirst([...workout.exercises, exercise], { codeKey: 'orderCode' }));
 }
 
 /**
@@ -679,11 +683,13 @@ export function removeExerciseFromWorkout(workout: WorkoutSession, exerciseSessi
   return withExerciseOrder(workout, exercises);
 }
 
-/** Moves an exercise to `toIndex` among the others (Move down on the card, or asking the coach). */
+/** Moves an exercise to `toIndex` among the others (asking the coach). A primary lift stays among the primary
+ * lifts and a secondary lift among the secondary ones (allowedMoveIndex), so the nearest allowed slot wins. */
 export function moveExerciseInWorkout(workout: WorkoutSession, exerciseSessionId: string, toIndex: number): WorkoutSession {
-  const moving = workout.exercises.find((e) => e.id === exerciseSessionId);
+  const movingIndex = workout.exercises.findIndex((e) => e.id === exerciseSessionId);
+  const moving = workout.exercises[movingIndex];
   if (!moving) return workout;
   const others = workout.exercises.filter((e) => e.id !== exerciseSessionId);
-  const at = Math.max(0, Math.min(others.length, toIndex));
+  const at = allowedMoveIndex(workout.exercises, movingIndex, toIndex);
   return withExerciseOrder(workout, [...others.slice(0, at), moving, ...others.slice(at)]);
 }

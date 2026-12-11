@@ -118,6 +118,7 @@ import {
   answerPlanPosition,
   answerProgramOverrides,
   answerRestTimes,
+  answerExerciseOrder,
   answerShouldTrain,
   answerStreak,
   answerSwapWithOptions,
@@ -2059,7 +2060,7 @@ async function processAssistantMessageCore(
 
   const reorderTodayCandidate = (() => {
     if (isAdvisoryQuestion || isProgramScope) return null;
-    const firstLastM = /^(?:move|put|do)\s+(.+?)\s+(first|last|to\s+first|to\s+the\s+top|to\s+the\s+end|#?1)(?:\s+today|\s+in\s+today'?s?\s+workout)?$/i.exec(
+    const firstLastM = /^(?:move|put|do)\s+(.+?)\s+(first|last|to\s+first|to\s+the\s+(?:top|start|front|beginning)(?:\s+of\s+(?:the|my|today'?s?)\s+workout)?|to\s+the\s+end(?:\s+of\s+(?:the|my|today'?s?)\s+workout)?|#?1)(?:\s+today|\s+in\s+today'?s?\s+workout)?$/i.exec(
       cleanPromptForCmd
     );
     if (firstLastM) {
@@ -2888,6 +2889,8 @@ async function processAssistantMessageCore(
       profile.weightUnit || 'kg',
       exerciseCatalog
     );
+  } else if (!isExplicitActionIntent && asks('exercise_order')) {
+    answerText = answerExerciseOrder(lowerMsg, activeWorkout, exerciseCatalog);
   } else if (
     !isExplicitActionIntent &&
     asks('rest_times')

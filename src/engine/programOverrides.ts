@@ -3,6 +3,7 @@ import {
   ProgramExerciseOverride,
   WorkoutSession,
 } from './types';
+import { isPrimaryLift, withPrimaryLiftsFirst } from './exerciseOrder';
 import {
   ProgramExerciseTemplate,
   ProgramWorkoutTemplate,
@@ -173,11 +174,16 @@ function applySingleOverrideToTemplate(
     const idx = nextExercises.findIndex((e) =>
       matchesTarget(e, override.targetExerciseId, override.targetExerciseName)
     );
-    if (idx > 0) {
-      changed = true;
-      const [promoted] = nextExercises.splice(idx, 1);
-      const nextList = [{ ...promoted, useWarmupProtocol: true }, ...nextExercises];
-      nextExercises = tidyLetterOrders(nextList);
+    // First within its own class: a primary lift goes to the top, a secondary lift to the top of the secondary
+    // lifts, never ahead of a primary one (exerciseOrder.ts).
+    if (idx >= 0) {
+      const promoted = nextExercises[idx];
+      const others = nextExercises.filter((_, i) => i !== idx);
+      const at = isPrimaryLift(promoted) ? 0 : others.filter((e) => isPrimaryLift(e)).length;
+      if (at !== idx) {
+        changed = true;
+        nextExercises = tidyLetterOrders([...others.slice(0, at), { ...promoted, useWarmupProtocol: true }, ...others.slice(at)]);
+      }
     }
   }
 
@@ -192,9 +198,10 @@ export function applyProgramOverridesToPlan(
   plan: TrainingPlan,
   overrides?: ProgramExerciseOverride[]
 ): TrainingPlan {
-  if (!overrides || overrides.length === 0) return plan;
+  // Every plan the app shows passes through here, so primary lifts always come first (exerciseOrder.ts).
+  if (!overrides || overrides.length === 0) return withPrimaryLiftsFirst(plan);
   const relevant = overrides.filter((o) => o.planId === plan.id);
-  if (relevant.length === 0) return plan;
+  if (relevant.length === 0) return withPrimaryLiftsFirst(plan);
 
   const templates = plan.templates.map((tmpl) => {
     let current = tmpl;
@@ -205,7 +212,7 @@ export function applyProgramOverridesToPlan(
     return current;
   });
 
-  return { ...plan, templates };
+  return withPrimaryLiftsFirst({ ...plan, templates });
 }
 
 export interface ProgramOverridePreview {

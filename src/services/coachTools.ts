@@ -5,6 +5,7 @@ import {
   MIN_ACTIVE_MINUTES,
   activeDayDates,
 } from '../engine/activeDays';
+import { PRIMARY_FIRST_REASON, allowedMoveIndex, isPrimaryLift } from '../engine/exerciseOrder';
 import {
   applyEnvironmentOverlayToSession,
   buildSwapWhyThisWorksForExercise,
@@ -3667,11 +3668,17 @@ export async function executeModifyProgram(
     prevDisplay = targetEx.name;
     newDisplay = `${targetEx.name}: ${rangeLbl} (${slotsText})`;
     commitSummary = `Updated **${targetEx.name}** to **${rangeLbl}** across ${slotsText} in **${plan.name}**. Double progression will now progress within ${rangeLbl}.`;
-  } else if (rawArgs.action === 'prioritize_first' && targetEx) {
+  } else if (rawArgs.action === 'prioritize_first' && targetEx && isPrimaryLift(targetEx)) {
     titleText = `Train ${targetEx.name} first across ${plan.name}?`;
     prevDisplay = `${targetEx.name} (later slot)`;
     newDisplay = `${targetEx.name} first (${slotsText})`;
     commitSummary = `Moved **${targetEx.name}** to exercise #1 across ${slotsText} in **${plan.name}**.`;
+  } else if (rawArgs.action === 'prioritize_first' && targetEx) {
+    // A secondary lift goes first among the secondary lifts, never ahead of a primary one (exerciseOrder.ts).
+    titleText = `Train ${targetEx.name} first of your smaller lifts across ${plan.name}?`;
+    prevDisplay = `${targetEx.name} (later slot)`;
+    newDisplay = `${targetEx.name} first after the main lifts (${slotsText})`;
+    commitSummary = `Moved **${targetEx.name}** to the first of your smaller lifts, right after the main lifts, across ${slotsText} in **${plan.name}**. ${PRIMARY_FIRST_REASON}`;
   }
 
   const stateDiff: CoachStateDiff = {
@@ -4214,12 +4221,22 @@ export async function executeReorderWorkoutExercises(
     toIdx = rawArgs.position === 'before' ? Math.max(0, refIdx) : Math.min(remaining.length, refIdx + 1);
   }
 
+  // Primary lifts stay ahead of secondary ones (exerciseOrder.ts): the move goes as near the request as the rule allows.
+  const requestedIdx = toIdx;
+  toIdx = allowedMoveIndex(activeWorkout.exercises, fromIdx, requestedIdx);
+  const heldByRule = toIdx !== requestedIdx;
+  const ruleNote = heldByRule
+    ? ` ${isPrimaryLift(target) ? `**${target.name}** is a main lift, so it stays ahead of the smaller lifts.` : `**${target.name}** is a smaller lift, so it stays after the main lifts.`} ${PRIMARY_FIRST_REASON}`
+    : '';
+
   if (toIdx === fromIdx) {
     return {
       toolName: 'reorder_workout_exercises',
       actionType: 'REORDER_WORKOUT',
       mutationStatus: 'noop',
-      summaryText: `**${target.name}** is already in slot #${fromIdx + 1} of **${activeWorkout.name}**.`,
+      summaryText: heldByRule
+        ? `**${target.name}** stays in slot #${fromIdx + 1} of **${activeWorkout.name}**.${ruleNote}`
+        : `**${target.name}** is already in slot #${fromIdx + 1} of **${activeWorkout.name}**.`,
     };
   }
 
@@ -4236,7 +4253,7 @@ export async function executeReorderWorkoutExercises(
       previous_state: { display: `${target.name} (#${fromIdx + 1})` },
       new_state: { display: `${target.name} (#${toIdx + 1})` },
     },
-    summaryText: `Moved **${target.name}** to exercise **#${toIdx + 1}** in today's **${activeWorkout.name}** session.`,
+    summaryText: `Moved **${target.name}** to exercise **#${toIdx + 1}** in today's **${activeWorkout.name}** session.${ruleNote}`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });

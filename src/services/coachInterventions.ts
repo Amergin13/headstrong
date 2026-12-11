@@ -1,4 +1,5 @@
 import { DAY_MS } from '../utils/date';
+import { isPrimaryLift } from '../engine/exerciseOrder';
 import { ActivityLog } from '../engine/activeDays';
 import { BlockPhase, BlockTimingKind, assessBlockTiming, liftTrend, LiftTrend } from '../engine/periodization';
 import { calculateDailyReadiness, currentRecoveryLog } from '../engine/readiness';
@@ -346,7 +347,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
   if (hasBw && pullImb && !pullBalanceAlreadyAdapted) {
     const pullPriorityTarget = liftingTemplates
       .flatMap((t) => t.exercises.slice(1))
-      .find((e) => e.pillar === 'Vertical Pull');
+      .find((e) => e.pillar === 'Vertical Pull' && isPrimaryLift(e));
     const latPulldownDef = exerciseCatalog.find((d) => d.id === 'ex-lat-pulldown');
     const chinupDef = exerciseCatalog.find((d) => d.id === 'ex-chinup');
     const bestPullDef =
@@ -486,9 +487,10 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
 
   // 4. Kilgore full-level gap between movements
   for (const gap of stdReport.imbalances.filter((i) => i.kind === 'level-gap')) {
+    // Only a primary lift moves to the start; a secondary lift never goes ahead of one (exerciseOrder.ts).
     const laterInWorkout = liftingTemplates
       .flatMap((t) => t.exercises.slice(1))
-      .find((e) => e.pillar === gap.weaker);
+      .find((e) => e.pillar === gap.weaker && isPrimaryLift(e));
     const anyInPillar = laterInWorkout ?? liftingTemplates.flatMap((t) => t.exercises).find((e) => e.pillar === gap.weaker);
     if (!anyInPillar) continue;
     const gapAlreadyAdapted = planOverrides.some(

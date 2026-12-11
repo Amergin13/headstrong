@@ -30,6 +30,7 @@ export type CoachIntentId =
   | 'should_train'
   | 'why_weight'
   | 'rest_times'
+  | 'exercise_order'
   | 'science'
   | 'thanks'
   | 'effort'
@@ -398,6 +399,16 @@ export const COACH_INTENTS: CoachIntent[] = [
         /\bwhy\s+(?:are|is)\s+(?:my\s+|the\s+|today['’]?s\s+|these\s+)*(?:weights?|loads?)\b|\bwhy\b.*\b(?:weights?|loads?)\b.*\b(?:today|these|this|what they are)\b/.test(m)),
   },
   {
+    id: 'exercise_order',
+    about: 'whether a lift can go first or earlier in the workout (main lifts before smaller lifts)',
+    test: (m) =>
+      !/\bwhy\b/.test(m) &&
+      !/\b(work|breakfast|eat|eating|meal|cardio|run|running|sleep|bed|class)\b/.test(m) &&
+      /\b(can|could|should|may|is it (?:ok|okay|fine|better)|do i have to|what if i)\b/.test(m) &&
+      /\b(curls?|raises?|extensions?|press(?:es)?|squats?|deadlifts?|rows?|pull-?ups?|chin-?ups?|lunges?|fl(?:y|ys|yes|ies)|pushdowns?|dips?|exercises?|arms|abs)\b/.test(m) &&
+      /\b(first|earlier|order|start (?:with|of)|before (?:the|my) \w+)\b/.test(m),
+  },
+  {
     id: 'rest_times',
     about: 'rest between sets',
     test: (m) =>
@@ -585,6 +596,8 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: 'am i recovered enough to train', intent: 'should_train' },
   { msg: 'why did my weights go up', intent: 'why_weight' },
   { msg: 'how long should i rest between sets', intent: 'rest_times' },
+  { msg: 'can i do curls first', intent: 'exercise_order' },
+  { msg: 'should i do lateral raises before the press', intent: 'exercise_order' },
 ];
 
 /** Intents that need context beyond the message, so the corpus check skips them as winners. */
