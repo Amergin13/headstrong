@@ -13714,7 +13714,6 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'ex-seated-lateral-raise',
       'ex-db-upright-row',
       'ex-hammer-preacher-curl',
-      'ex-incline-db-curl',
       'ex-single-leg-db-rdl',
       'ex-db-front-squat',
       'ex-db-walking-lunge',
@@ -13936,7 +13935,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         legacyAfter.exercises[1].sets[0].actualWeightKg === 25 &&
         mb6After.exercises[0].sets[0].actualWeightKg === 12 &&
         activeAfter.exercises[0].sets[0].targetWeightKg === 24 &&
-        localStorage.getItem('treise_schema_version') === '11',
+        localStorage.getItem('treise_schema_version') === String((await import('../../services/storage')).STORAGE_SCHEMA_VERSION),
       'Storage migration v9+ halves legacy combined paired-DB logs (48->24), keeps single-DB (25) & native MB6 per-DB (12), and is idempotent'
     );
 

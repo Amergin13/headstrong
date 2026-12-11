@@ -15,6 +15,9 @@ import {
   createTodaysActiveWorkout,
   generateSeedBiometrics,
   generateSeedWorkouts,
+  EXERCISE_ID_MERGES,
+  buildExerciseRemap,
+  consolidateExerciseRefs,
 } from './seedData';
 import {
   calculateE1RM,
@@ -67,7 +70,7 @@ const LEGACY_KEYS = {
  * Version of the saved-data format. Bump it and add a step to runStorageMigrations whenever
  * the shape of stored data changes, so existing athletes' history keeps loading.
  */
-export const STORAGE_SCHEMA_VERSION = 11;
+export const STORAGE_SCHEMA_VERSION = 12;
 const SCHEMA_VERSION_KEY = 'treise_schema_version';
 
 /**
@@ -186,7 +189,7 @@ const NATIVE_MB6_PER_DB_EXERCISES = new Set([
   'ex-seated-lateral-raise',
   'ex-db-upright-row',
   'ex-hammer-preacher-curl',
-  'ex-incline-db-curl',
+  'ex-incline-db-curl', // merged into ex-bicep-curl at v12; v9 runs first on older data
 ]);
 
 const halveCombinedDumbbellKg = (kg: number | undefined): number | undefined => {
@@ -558,6 +561,40 @@ export function migrateRepairCorruptedDumbbellAndRepRangeData(): void {
   }
 }
 
+/**
+ * v12: one name per exercise. Saved workouts, the active workout, the profile (plans, goals, progression) and
+ * the saved catalog move every duplicate exercise onto its catalog id and full name ("Incline BB Bench Press"
+ * and "DB Lateral Raise" read as "Incline Barbell Bench Press" and "Dumbbell Lateral Raise"). Sets, weights and
+ * dates are untouched; only which exercise they belong to and its name change.
+ */
+export function consolidateSavedExercises<T extends { exercises: ExerciseDefinition[]; data: unknown[] }>(saved: T): {
+  exercises: ExerciseDefinition[];
+  data: unknown[];
+} {
+  const remap = buildExerciseRemap(saved.exercises, saved.data);
+  return {
+    exercises: saved.exercises.filter((e) => !remap[e.id]),
+    data: saved.data.map((d) => (d == null ? d : consolidateExerciseRefs(d, remap))),
+  };
+}
+
+export function migrateConsolidateExerciseNames(): void {
+  const keys = [KEYS.WORKOUTS, KEYS.ACTIVE_WORKOUT, KEYS.PROFILE];
+  const read = (k: string): unknown => {
+    const raw = localStorage.getItem(k);
+    return raw ? JSON.parse(raw) : null;
+  };
+  const rawExercises = read(KEYS.EXERCISES);
+  const out = consolidateSavedExercises({
+    exercises: Array.isArray(rawExercises) ? (rawExercises as ExerciseDefinition[]) : [],
+    data: keys.map(read),
+  });
+  keys.forEach((k, i) => {
+    if (out.data[i] != null) localStorage.setItem(k, JSON.stringify(out.data[i]));
+  });
+  if (Array.isArray(rawExercises)) localStorage.setItem(KEYS.EXERCISES, JSON.stringify(out.exercises));
+}
+
 export function runStorageMigrations(): void {
   if (typeof localStorage === 'undefined') return;
   try {
@@ -604,6 +641,9 @@ export function runStorageMigrations(): void {
         const folded = foldAbdomenWidget(parsed);
         if (folded !== parsed) localStorage.setItem(KEYS.PROFILE, JSON.stringify(folded));
       }
+    }
+    if (current < 12) {
+      migrateConsolidateExerciseNames();
     }
     if (current < STORAGE_SCHEMA_VERSION) {
       localStorage.setItem(SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));
@@ -1027,7 +1067,8 @@ export function loadExercises(): ExerciseDefinition[] {
       const stored = JSON.parse(raw) as ExerciseDefinition[];
       const seedMap = new Map(SEED_EXERCISES.map((s) => [s.id, s]));
       // Enrich stored exercises with latest SEED_EXERCISES metadata and append any new seed exercises
-      const merged: ExerciseDefinition[] = stored.map((ex) => {
+      // A retired duplicate (EXERCISE_ID_MERGES) never comes back from an old saved copy.
+      const merged: ExerciseDefinition[] = stored.filter((ex) => !EXERCISE_ID_MERGES[ex.id]).map((ex) => {
         const seed = seedMap.get(ex.id);
         return seed ? { ...ex, ...seed } : ex;
       });
@@ -1700,7 +1741,7 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
   const v9Active = needsDbPerHandMigration
     ? migrateSessionDumbbellWeightsToPerHand(rawActive)
     : rawActive;
-  const exercises = Array.isArray(parsed.exercises) ? parsed.exercises : SEED_EXERCISES;
+  const importedExercises: ExerciseDefinition[] = Array.isArray(parsed.exercises) ? parsed.exercises : SEED_EXERCISES;
   profile.programType = normalizeProgramType(profile.programType);
 
   const repaired = needsV10Repair
@@ -1709,13 +1750,23 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
         workouts: v9Workouts,
         activeWorkout: v9Active,
         biometrics,
-        exerciseCatalog: exercises,
+        exerciseCatalog: importedExercises,
       })
     : { profile, workouts: v9Workouts, activeWorkout: v9Active };
 
-  const finalProfile = foldAbdomenWidget(repaired.profile as UserProfile & { progressWidgets?: string[] }) as UserProfile;
-  const workouts = repaired.workouts;
-  const activeWorkout = repaired.activeWorkout || v9Active;
+  const foldedProfile = foldAbdomenWidget(repaired.profile as UserProfile & { progressWidgets?: string[] }) as UserProfile;
+  // Same v12 step as loading from storage: one name per exercise.
+  const consolidated =
+    (parsed.schemaVersion ?? 0) < 12
+      ? consolidateSavedExercises({
+          exercises: importedExercises,
+          data: [repaired.workouts, repaired.activeWorkout || v9Active, foldedProfile],
+        })
+      : { exercises: importedExercises, data: [repaired.workouts, repaired.activeWorkout || v9Active, foldedProfile] };
+  const exercises = consolidated.exercises;
+  const workouts = consolidated.data[0] as WorkoutSession[];
+  const activeWorkout = consolidated.data[1] as WorkoutSession;
+  const finalProfile = consolidated.data[2] as UserProfile;
 
   saveProfile(finalProfile);
   saveBiometrics(biometrics);

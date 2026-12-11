@@ -20,7 +20,7 @@ import {
   toCombinedExternalLoadKg,
   usesOneDumbbell,
 } from '../engine/e1rm';
-import { SEED_EXERCISES } from './seedData';
+import { SEED_EXERCISES, findCatalogExerciseByName } from './seedData';
 import { localDateOffset, parseLocalDate } from '../utils/date';
 
 export const OWNER_PHASE_1_BT_ID = 'custom:phase-1-bt' as const;
@@ -466,6 +466,14 @@ const KNOWN_ALIASES: Record<string, string> = {
   'pull-up': 'ex-chinup',
   'd handle pulldown or chin up': 'ex-chinup',
   dips: 'ex-triceps-dip',
+  // Sheet names for catalog lifts (one exercise, one name: EXERCISE_ID_MERGES in seedData.ts).
+  'incline back extensions': 'ex-45-back-extension',
+  'one arm dumbbell row': 'ex-single-arm-db-row',
+  'underhand grip pulldown': 'ex-underhand-lat-pulldown',
+  'lying ez extensions': 'ex-ez-skullcrusher',
+  'glute ham raises': 'ex-ghr',
+  'incline bb bench press': 'ex-incline-barbell-bench',
+  'seated bb shoulder press': 'ex-seated-barbell-ohp',
   'triceps dip': 'ex-triceps-dip',
   'triceps dips': 'ex-triceps-dip',
   'push down': 'ex-tricep-pushdown',
@@ -509,17 +517,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     environments: ['gym', 'home'],
     sheetLogsCombined: true, // Sheet logs combined load (52 -> 39 kg), so convert to 26 -> 19.5 kg per DB
   },
-  'incline back extensions': {
-    id: 'ex-back-extension',
-    name: 'Incline Back Extensions',
-    pillar: 'Hinge',
-    primaryMuscle: 'Hamstrings',
-    secondaryMuscles: ['Glutes'],
-    equipment: 'bodyweight',
-    isIsolation: true,
-    defaultRepRange: [10, 12],
-    environments: ['gym'],
-  },
   'farmers walks': {
     id: 'ex-farmers-walk',
     name: 'Farmers Walks',
@@ -539,26 +536,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     defaultRepRange: [6, 8],
     environments: ['gym', 'home'],
   },
-  'one arm dumbbell row': {
-    id: 'ex-one-arm-db-row',
-    name: 'One Arm Dumbbell Row',
-    pillar: 'Horizontal Pull',
-    primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps', 'Rear Delts'],
-    equipment: 'dumbbell',
-    defaultRepRange: [6, 12],
-    environments: ['gym', 'home'],
-  },
-  'underhand grip pulldown': {
-    id: 'ex-underhand-pulldown',
-    name: 'Underhand Grip Pulldown',
-    pillar: 'Vertical Pull',
-    primaryMuscle: 'Back',
-    secondaryMuscles: ['Biceps'],
-    equipment: 'cable',
-    defaultRepRange: [8, 10],
-    environments: ['gym'],
-  },
   'seated hammer curls': {
     id: 'ex-seated-hammer-curl',
     name: 'Seated Hammer Curls',
@@ -568,16 +545,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     isIsolation: true,
     defaultRepRange: [6, 12],
     environments: ['gym', 'home'],
-  },
-  'lying ez extensions': {
-    id: 'ex-lying-ez-extension',
-    name: 'Lying EZ Extensions',
-    pillar: 'Horizontal Push',
-    primaryMuscle: 'Triceps',
-    equipment: 'barbell',
-    isIsolation: true,
-    defaultRepRange: [8, 10],
-    environments: ['gym'],
   },
   'hack squat machine': {
     id: 'ex-hack-squat',
@@ -619,16 +586,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     defaultRepRange: [8, 12],
     environments: ['gym'],
   },
-  'incline bb bench press': {
-    id: 'ex-incline-bb-bench',
-    name: 'Incline BB Bench Press',
-    pillar: 'Horizontal Push',
-    primaryMuscle: 'Chest',
-    secondaryMuscles: ['Shoulders', 'Triceps'],
-    equipment: 'barbell',
-    defaultRepRange: [5, 8],
-    environments: ['gym'],
-  },
   'close grip bench press': {
     id: 'ex-close-grip-bench',
     name: 'Close Grip Bench Press',
@@ -649,16 +606,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     defaultRepRange: [12, 15],
     environments: ['gym'],
   },
-  'glute ham raises': {
-    id: 'ex-glute-ham-raise',
-    name: 'Glute Ham Raises',
-    pillar: 'Hinge',
-    primaryMuscle: 'Hamstrings',
-    secondaryMuscles: ['Glutes'],
-    equipment: 'bodyweight',
-    defaultRepRange: [6, 8],
-    environments: ['gym'],
-  },
   'barbell curls': {
     id: 'ex-barbell-curl',
     name: 'Barbell Curls',
@@ -666,16 +613,6 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
     primaryMuscle: 'Biceps',
     equipment: 'barbell',
     isIsolation: true,
-    defaultRepRange: [6, 12],
-    environments: ['gym'],
-  },
-  'seated bb shoulder press': {
-    id: 'ex-seated-bb-shoulder-press',
-    name: 'Seated BB Shoulder Press',
-    pillar: 'Vertical Push',
-    primaryMuscle: 'Shoulders',
-    secondaryMuscles: ['Triceps'],
-    equipment: 'barbell',
     defaultRepRange: [6, 12],
     environments: ['gym'],
   },
@@ -826,11 +763,9 @@ function resolveSheetExercise(
     return { def: catalogMap.get(aliasId)!, sheetLogsCombined: false };
   }
 
-  for (const existing of catalogMap.values()) {
-    if (normalizeExerciseKey(existing.name) === key) {
-      return { def: existing, sheetLogsCombined: false };
-    }
-  }
+  // A catalog lift by its full name or an alias ("Incline BB Bench Press"), so a sheet never adds a second copy.
+  const catalogMatch = findCatalogExerciseByName(rawName, [...catalogMap.values()]);
+  if (catalogMatch) return { def: catalogMatch, sheetLogsCombined: false };
 
   const spec = inferExerciseMetadata(rawName);
   const existingSynthetic = catalogMap.get(spec.id) || addedById.get(spec.id);

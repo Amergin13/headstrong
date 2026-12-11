@@ -610,6 +610,96 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     );
   }
 
+  // 5c-ii. One name per exercise: no catalog entry is a shorthand or second copy of another, saved history moves
+  // onto the full name (storage v12 and backup import), and a sheet import never adds a copy of a catalog lift.
+  {
+    const { EXERCISE_ID_MERGES, expandExerciseAbbreviations, SEED_EXERCISES: CAT } = await import('../../services/seedData');
+    const { runStorageMigrations, loadWorkouts, loadExercises } = await import('../../services/storage');
+    const keyOf = (e: { name: string; equipment: string }) => `${e.equipment}|${expandExerciseAbbreviations(e.name)}`;
+    const seenNames = new Map<string, string>();
+    const clashes: string[] = [];
+    for (const e of CAT) {
+      for (const n of [e.name, ...(e.aliases ?? [])]) {
+        const k = keyOf({ name: n, equipment: e.equipment });
+        const other = seenNames.get(k);
+        if (other && other !== e.id) clashes.push(`${n} (${e.id} / ${other})`);
+        seenNames.set(k, e.id);
+      }
+    }
+    const shorthand = CAT.filter((e) => /\b(DB|BB|KB|OHP|RDL)\b|\([A-Z]{2,}\)/.test(e.name)).map((e) => e.name);
+    const retiredInCatalog = Object.keys(EXERCISE_ID_MERGES).filter((id) => CAT.some((e) => e.id === id));
+    assert(
+      clashes.length === 0 && shorthand.length === 0 && retiredInCatalog.length === 0,
+      `Every catalog exercise has one full name (shared names: ${clashes.join(', ') || 'none'}; shorthand: ${shorthand.join(', ') || 'none'}; retired ids still listed: ${retiredInCatalog.join(', ') || 'none'})`
+    );
+
+    // Saved history from before v12: a sheet's copy, a retired duplicate, a shorthand catalog name and a custom
+    // "DB Press" all move onto the catalog exercise; sets and the stored progression move with them.
+    const before = {
+      workouts: localStorage.getItem('treise_workouts_v3'),
+      active: localStorage.getItem('treise_active_workout_v3'),
+      exercises: localStorage.getItem('treise_exercises_v3'),
+      profile: localStorage.getItem('treise_profile_v3'),
+      version: localStorage.getItem('treise_schema_version'),
+    };
+    const set = (kg: number) => [{ id: `s${kg}`, setNumber: 1, targetWeightKg: kg, actualWeightKg: kg, targetReps: 8, actualReps: 8, completed: true }];
+    const legacy = {
+      id: 'w-v12',
+      date: '2026-11-01',
+      name: 'Upper',
+      completed: true,
+      exercises: [
+        { id: 'a', exerciseId: 'ex-incline-bb-bench', name: 'Incline BB Bench Press', pillar: 'Horizontal Push', equipment: 'barbell', sets: set(60) },
+        { id: 'b', exerciseId: 'ex-incline-db-curl', name: 'Incline dumbbell biceps curl', pillar: 'Horizontal Pull', equipment: 'dumbbell', sets: set(12) },
+        { id: 'c', exerciseId: 'ex-rdl', name: 'Romanian Deadlift (RDL)', pillar: 'Hinge', equipment: 'barbell', sets: set(100) },
+        { id: 'd', exerciseId: 'ex-custom-db-press', name: 'DB Press', pillar: 'Horizontal Push', equipment: 'dumbbell', sets: set(30) },
+      ],
+    };
+    localStorage.setItem('treise_workouts_v3', JSON.stringify([legacy]));
+    localStorage.setItem('treise_exercises_v3', JSON.stringify([...CAT, { ...CAT[0], id: 'ex-custom-db-press', name: 'DB Press', equipment: 'dumbbell' }, { ...CAT[0], id: 'ex-incline-bb-bench', name: 'Incline BB Bench Press', equipment: 'barbell' }]));
+    const savedProfile = loadProfile();
+    saveProfile({ ...savedProfile, exerciseProgressionStates: { 'ex-incline-db-curl': { lastWeightKg: 12 } } } as unknown as typeof savedProfile);
+    localStorage.setItem('treise_schema_version', '11');
+    runStorageMigrations();
+    runStorageMigrations();
+    const moved = loadWorkouts().find((w) => w.id === 'w-v12')!;
+    const rows = moved.exercises.map((e) => `${e.exerciseId}|${e.name}|${e.sets[0].actualWeightKg}`);
+    const states = (loadProfile() as unknown as { exerciseProgressionStates?: Record<string, unknown> }).exerciseProgressionStates ?? {};
+    const catalogIds = loadExercises().map((e) => e.id);
+    // The same history restored from a pre-v12 backup lands the same way.
+    const backup = JSON.parse(exportAllUserDataJSON());
+    backup.schemaVersion = 11;
+    backup.workouts = [legacy];
+    const restoredRows = importUserDataJSON(JSON.stringify(backup)).workouts.find((w) => w.id === 'w-v12')!.exercises.map((e) => `${e.exerciseId}|${e.name}|${e.sets[0].actualWeightKg}`);
+    for (const [k, v] of Object.entries(before)) {
+      const key = k === 'version' ? 'treise_schema_version' : `treise_${k === 'active' ? 'active_workout' : k}_v3`;
+      if (v === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, v);
+    }
+    const want = [
+      'ex-incline-barbell-bench|Incline Barbell Bench Press|60',
+      'ex-bicep-curl|Incline Dumbbell Curl|12',
+      'ex-rdl|Barbell Romanian Deadlift|100',
+      'ex-flat-db-press|Flat Dumbbell Bench Press|30',
+    ];
+    assert(
+      JSON.stringify(rows) === JSON.stringify(want) &&
+        JSON.stringify(restoredRows) === JSON.stringify(want) &&
+        'ex-bicep-curl' in states &&
+        !('ex-incline-db-curl' in states) &&
+        !catalogIds.includes('ex-custom-db-press') &&
+        !catalogIds.includes('ex-incline-bb-bench'),
+      `Saved history moves onto one name per exercise, from storage and from a backup (storage: ${rows.join(', ')}; backup: ${restoredRows.join(', ')})`
+    );
+
+    // The owner's training sheet resolves every catalog lift to the catalog entry, never a second copy.
+    const { parseProgramSpreadsheet, PHASE_1_BT_SPREADSHEET_CSV } = await import('../../services/spreadsheetProgramImport');
+    const { findCatalogExerciseByName } = await import('../../services/seedData');
+    const sheet = parseProgramSpreadsheet(PHASE_1_BT_SPREADSHEET_CSV, { exerciseCatalog: CAT });
+    const sheetCopies = sheet.newExercises.filter((e) => EXERCISE_ID_MERGES[e.id] || findCatalogExerciseByName(e.name, CAT));
+    assert(sheetCopies.length === 0, `The training sheet adds no copy of a catalog lift (copies: ${sheetCopies.map((e) => e.name).join(', ') || 'none'})`);
+  }
+
   // 5d. One write path: each workout action names the shared function that performs it; the coach tool and
   // a screen both call it, so a tap and a typed request change the workout the same way.
   {

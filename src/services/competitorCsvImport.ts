@@ -39,7 +39,7 @@ import { buildSummaryVoiceGuidelines, checkSummaryVoiceGuidelines } from './coac
 import { promptFlashLite } from './geminiFlashLite';
 import { localDateString } from '../utils/date';
 import { LB_PER_KG, round1 } from '../utils/units';
-import { SEED_EXERCISES } from './seedData';
+import { SEED_EXERCISES, expandExerciseAbbreviations } from './seedData';
 import { parseProgramSpreadsheet } from './spreadsheetProgramImport';
 import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet } from '../engine/sets';
 
@@ -456,21 +456,7 @@ function stripCoachingTempoModifiers(rawName: string): string {
 }
 
 function normalizeNameKey(name: string): string {
-  return stripCoachingTempoModifiers(name)
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\bbb\b/g, 'barbell')
-    .replace(/\bdb\b/g, 'dumbbell')
-    .replace(/\bkb\b/g, 'kettlebell')
-    .replace(/\bsa\b/g, 'single arm')
-    .replace(/\bda\b/g, 'double arm')
-    .replace(/\bsl\b/g, 'single leg')
-    .replace(/\bng\b/g, 'neutral grip')
-    .replace(/\bhk\b/g, 'half kneeling')
-    .replace(/\bffe\b/g, 'front foot elevated')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return expandExerciseAbbreviations(stripCoachingTempoModifiers(name));
 }
 
 function isNonTrainingAdminExercise(rawName: string): boolean {
@@ -892,7 +878,7 @@ export function matchCatalogExercise(
   // Arms (Biceps & Triceps)
   if (/zottman curl/.test(base)) return pick('ex-zottman-curl');
   if (/hammer curl/.test(base)) return equip === 'cable' ? pick('ex-cable-hammer-curl') : pick('ex-db-hammer-curl');
-  if (/incline.*(dumbbell )?(bicep )?curls?/.test(base)) return pick('ex-incline-db-curl') ?? pick('ex-bicep-curl');
+  if (/incline.*(dumbbell )?(bicep )?curls?/.test(base)) return pick('ex-bicep-curl');
   if (/preacher curl/.test(base)) return equip === 'machine' ? pick('ex-machine-preacher-curl') : pick('ex-ez-preacher-curl');
   if (/^(dumbbell |double arm.*dumbbell.* |alternate arm.* )(bicep )?curls?$/.test(base)) return pick('ex-bicep-curl');
   if (/^cable (bicep )?curls?$/.test(base)) return pick('ex-cable-curl') ?? pick('ex-bicep-curl');
@@ -1060,17 +1046,17 @@ function disambiguateRowExerciseAndWeight(
     if (/\bdb\b|\bkb\b|dumbbell|kettlebell/.test(noteLower) || (weightKg > 0 && weightKg < 20)) {
       return { exerciseName: 'Standing Dumbbell Overhead Press', weightKg, resolvedExerciseIdHint: 'ex-standing-db-ohp' };
     }
-    return { exerciseName: 'Overhead Press (OHP)', weightKg, resolvedExerciseIdHint: 'ex-ohp' };
+    return { exerciseName: 'Barbell Overhead Press', weightKg, resolvedExerciseIdHint: 'ex-ohp' };
   }
   if (/bb\s+or\s+(?:db|kb)\s+bicep\s+curl/i.test(lower)) {
     if (weightKg >= 17.5 && !/\bdb\b|dumbbell/.test(noteLower)) {
       return { exerciseName: 'Standing Barbell Strict Curl', weightKg, resolvedExerciseIdHint: 'ex-barbell-curl' };
     }
-    return { exerciseName: 'Dumbbell Incline Curl', weightKg, resolvedExerciseIdHint: 'ex-bicep-curl' };
+    return { exerciseName: 'Incline Dumbbell Curl', weightKg, resolvedExerciseIdHint: 'ex-bicep-curl' };
   }
   if (/^deadlift\s+or\s+rdl$/i.test(lower)) {
     if (/\brdl\b/.test(noteLower)) {
-      return { exerciseName: 'Romanian Deadlift (RDL)', weightKg, resolvedExerciseIdHint: 'ex-rdl' };
+      return { exerciseName: 'Barbell Romanian Deadlift', weightKg, resolvedExerciseIdHint: 'ex-rdl' };
     }
     return { exerciseName: 'Conventional Deadlift', weightKg, resolvedExerciseIdHint: 'ex-deadlift' };
   }
