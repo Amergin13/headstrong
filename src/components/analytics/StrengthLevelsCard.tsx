@@ -25,8 +25,9 @@ interface StrengthLevelsCardProps {
 /**
  * Progress → Strength → Standards: the Strength card opened up (diagnostic card, ds-card-archetypes).
  * First the profile shape and summary, as on the card on Progress; then each movement in its own card
- * (H1-11): the level as the eyebrow, the lift it comes from as the header, then two lines, the estimated
- * max and what reaches the next level. Opening the card lists every lift that counts toward the level. Kilgore (ExRx) tables for squat,
+ * (H1-11): the level as the eyebrow, the movement as the header (Squat, Deadlift…), then two lines: the lift the
+ * estimated max comes from (the standard lift, else the next best stands in) and what reaches the next level.
+ * Opening the card lists the related exercises. Kilgore (ExRx) tables for squat,
  * deadlift, bench and press by sex, bodyweight and age; Poliquin's chin-up ratio for pulling; rows have
  * no published standard. The method (allometric index, tested or estimated, population caveats) is
  * coach-only. Built by buildMovementStandards (services/movementStandards.ts).
@@ -56,12 +57,16 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
     // Rows have no published standard: they show only when there is a row to show.
     if (!rated && lifts.length === 0) return null;
     const level = !rated ? 'No standard' : l.logged && l.tier ? `${l.tier} ${l.subDivision}` : 'Not logged';
-    const withBodyweight = l.pillar === 'Vertical Pull' ? ' with bodyweight' : '';
+    const withBodyweight = l.includesBodyweight ? ' with bodyweight' : '';
     const statue = standardStatue(l.pillar, athleteSex);
     const movement = formatSentenceCase(l.name);
     // The lift the standard benchmarks (back squat, deadlift…); rows, with none, show their best row.
-    const header = l.standardLift ?? (l.logged && l.bestFrom ? formatSentenceCase(l.bestFrom) : movement);
-    const line1 = l.logged && l.e1rmKg > 0 ? `Estimated max ${units.formatPrecise(l.e1rmKg)}${withBodyweight}.` : undefined;
+    // Named for the movement; line 1 names the lift the number comes from (the standard lift, else the next best).
+    const header = l.standardName;
+    const line1 =
+      l.logged && l.e1rmKg > 0
+        ? `${l.bestFrom ? `${formatSentenceCase(l.bestFrom)}: estimated` : 'Estimated'} max ${units.formatPrecise(l.e1rmKg)}${withBodyweight}.`
+        : undefined;
     const line2 = !rated
       ? 'Rows have no published standard.'
       : !l.logged
@@ -115,7 +120,7 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
               }}
               className="w-full text-left flex items-center justify-between gap-2 min-h-[44px]"
             >
-              <span className="wk-label">Lifts</span>
+              <span className="wk-label">Related exercises</span>
               <span className="flex items-center gap-2 shrink-0">
                 <span className="wk-meta-title tabular-nums" style={{ color: 'var(--color-text-primary)' }}>
                   {lifts.length}
@@ -128,7 +133,7 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
               </span>
             </button>
             {open && (
-              <ul className="wk-object-rows" aria-label={`Lifts that count toward your ${movement.toLowerCase()} level`}>
+              <ul className="wk-object-rows" aria-label={`Exercises related to your ${header.toLowerCase()} level`}>
                 {lifts}
               </ul>
             )}

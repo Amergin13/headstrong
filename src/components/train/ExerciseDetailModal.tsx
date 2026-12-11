@@ -317,7 +317,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                   its estimated max and what reaches the next; otherwise the lift that sets it. */}
               {standard && (
                 <section aria-label="Strength standard" className="flex flex-col gap-2" style={hairline}>
-                  <span className="wk-label">{`${formatSentenceCase(standard.name)} standard`}</span>
+                  <span className="wk-label">{`${standard.standardName} standard`}</span>
                   <h3 className="wk-title">{`${standard.tier} ${standard.subDivision}`}</h3>
                   <div className="wk-bar mt-1" aria-hidden="true">
                     <div style={{ width: `${standard.next ? standard.progress ?? 0 : 100}%` }} />
@@ -326,7 +326,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     splitBy="lines"
                     text={[
                       setsTheStandard
-                        ? `Estimated max ${units.formatPrecise(standard.e1rmKg)}${standard.pillar === 'Vertical Pull' ? ' with bodyweight' : ''}.`
+                        ? `Estimated max ${units.formatPrecise(standard.e1rmKg)}${standard.includesBodyweight ? ' with bodyweight' : ''}.`
                         : `Your level comes from ${formatSentenceCase(standard.bestFrom ?? 'another lift')}.`,
                       standard.next && standard.nextKg
                         ? `${units.format(standard.nextKg)}${setsTheStandard ? '' : ' on that lift'} reaches ${standard.next}, ${units.formatPrecise(Math.max(0, standard.nextKg - standard.e1rmKg))} more.`
