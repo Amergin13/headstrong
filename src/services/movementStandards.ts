@@ -67,6 +67,8 @@ export interface MovementLevel {
   /** % of the way to the next sub-level. */
   progress?: number;
   next?: string | null;
+  /** The estimated max that reaches `next`, at today's bodyweight (bodyweight included for chin-ups). */
+  nextKg?: number;
   /** Level when this movement was first logged, and that date (only when it has changed since). */
   firstLevel?: string;
   firstLoggedOn?: string;
@@ -166,6 +168,7 @@ export function buildMovementStandards(input: {
       step,
       progress: std.percentageProgress,
       next: topped ? null : `${std.nextTier} ${std.nextSubDivision}`,
+      ...(topped ? {} : { nextKg: std.targetRatio * bodyweightKg }),
       allometricScore,
       allometricEquivalentKg,
       ...(pillar === 'Vertical Pull' && gender === 'female'

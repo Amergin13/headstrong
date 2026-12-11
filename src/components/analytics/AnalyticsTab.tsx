@@ -707,7 +707,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
         {detail === 'standards' && (
           <>
-            {/* Strength: standards (each movement against its strength standard, with the exercises in it) or every exercise by its latest best. */}
+            {/* Strength: standards (the profile shape, then each movement in its own card with the lift its level comes from) or every exercise by its latest best. */}
             <div className="wk-segments grid-cols-2" role="tablist" aria-label="Strength view">
               {(['standards', 'exercises'] as const).map((v) => (
                 <button
@@ -730,14 +730,17 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
                 <>
                   <StrengthLevelsCard
                     report={movementStandards}
-                    exercisesFor={(pillar) => {
-                      const lifts = personalBests
-                        .filter((b) => {
-                          const def = catalogById.get(b.exerciseId);
-                          return def?.pillar === pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
-                        })
-                        .sort((a, b) => b.e1rmKg - a.e1rmKg);
-                      return lifts.length > 0 ? lifts.map((b) => renderBestRow(b, false)) : null;
+                    liftFor={(level) => {
+                      // Only the lift the level comes from; every exercise is on the Exercises view.
+                      const best =
+                        personalBests.find((b) => b.exerciseId === level.bestFromExerciseId) ??
+                        personalBests
+                          .filter((b) => {
+                            const def = catalogById.get(b.exerciseId);
+                            return def?.pillar === level.pillar && !getExerciseBiomechanicalMeta(def).isIsolation && b.e1rmKg > 0;
+                          })
+                          .sort((a, b) => b.e1rmKg - a.e1rmKg)[0];
+                      return best ? renderBestRow(best, false) : null;
                     }}
                     insight={calibrating ? undefined : strengthInsight}
                   />

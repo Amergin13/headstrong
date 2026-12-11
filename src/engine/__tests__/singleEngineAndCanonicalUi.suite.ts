@@ -24,6 +24,7 @@ import { buildExerciseNoteFacts } from '../../services/exerciseCoachNote';
 import { checkSummaryVoiceGuidelines } from '../../services/coachPersonalization';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { buildMovementStandards } from '../../services/movementStandards';
+import { evaluateStrengthStandard } from '../strengthStandards';
 import { buildSwappedSessionExercises } from '../../services/sessionPreparation';
 import { buildCompletedExerciseSummaries } from '../../services/workoutFinish';
 
@@ -256,8 +257,8 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     analyticsTabSrc.includes("import { ExerciseDetailModal } from '../train/ExerciseDetailModal'") &&
       analyticsTabSrc.includes('onSelectExercise={(id) => setInspectedExerciseId(id)}') &&
-      // Strength standards list each movement's exercises with the same rows (renderBestRow) that open the sheet.
-      strengthLevelsSrc.includes('exercisesFor?: (pillar: StrengthPillar) => React.ReactNode') &&
+      // Each strength standard shows the lift its level comes from with the same row (renderBestRow) that opens the sheet.
+      strengthLevelsSrc.includes('liftFor?: (level: MovementLevel) => React.ReactNode') &&
       analyticsTabSrc.includes('setInspectedExerciseId(b.exerciseId)') &&
       balanceCardSrc.includes('onSelectExercise?: (exerciseId: string) => void'),
     'Progress tab routes Trophy Case, pinned exercise charts, StrengthLevelsCard and BalanceCard to canonical ExerciseDetailModal'
@@ -471,6 +472,20 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   assert(
     Boolean(benchLevel?.logged && benchLevel.bestFromExerciseId === 'ex-bench-press'),
     `buildMovementStandards populates bestFromExerciseId (got: ${benchLevel?.bestFromExerciseId})`
+  );
+  // Each movement card names the estimated max that reaches the next level: above today's, and exactly the
+  // standard's next threshold at this bodyweight.
+  const benchNext = benchLevel
+    ? evaluateStrengthStandard('Horizontal Push', benchLevel.e1rmKg, 82, 'male', 32)
+    : undefined;
+  assert(
+    Boolean(
+      benchLevel?.nextKg &&
+        benchNext &&
+        benchLevel.nextKg > benchLevel.e1rmKg &&
+        Math.abs(benchLevel.nextKg - benchNext.targetRatio * 82) < 0.01
+    ),
+    `buildMovementStandards gives the estimated max for the next level (got: ${benchLevel?.nextKg} vs best ${benchLevel?.e1rmKg})`
   );
   const resolvedStandard = buildInspectExerciseSession({
     exerciseId: benchLevel!.bestFromExerciseId!,
