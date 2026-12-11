@@ -1136,7 +1136,7 @@ export interface PlanWeekPhase {
   label: string;
   /** What the phase is for, in a sentence or two. */
   description: string;
-  /** The phase's intention in a few words ("building volume"). */
+  /** The phase's intention in a few words ("adding sets"). */
   purpose?: string;
   /** What the week asks for, in one line ("All planned sets · Leave about 1 rep in the tank on the last set"). */
   rule?: string;
@@ -1179,15 +1179,15 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
 const WEEK_COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 
 /**
- * How the plan's phases add up, in one line: "four weeks building volume, a heavier week, then a
- * deload week". The Program page puts the goal in front; the coach gets the same line.
+ * How the plan's phases add up, in one line: "four weeks adding sets, a heavier week, then a
+ * lighter week". The Program page puts the goal in front; the coach gets the same line.
  */
 export function describePlanShape(plan: TrainingPlan): string {
   const parts = plan.phases.map((p, i) => {
     const n = p.weeks[1] - p.weeks[0] + 1;
     const weeks = n === 1 ? 'a week' : `${WEEK_COUNT_WORDS[n] ?? n} weeks`;
     const then = i > 0 && i === plan.phases.length - 1 ? 'then ' : '';
-    if (plan.followsBlock && p.blockPhase === 'realisation') return `${then}${n === 1 ? 'a deload week' : `${weeks} of deload`}`;
+    if (plan.followsBlock && p.blockPhase === 'realisation') return `${then}${n === 1 ? 'a lighter week' : `${weeks} lighter`}`;
     if (plan.followsBlock && p.blockPhase === 'intensification') return `${then}${n === 1 ? 'a heavier week' : `${weeks} going heavier`}`;
     if (plan.followsBlock && p.blockPhase) return `${then}${weeks} ${BLOCK_PHASE_PURPOSE[p.blockPhase]}`;
     return `${then}${weeks} of ${p.shortName.toLowerCase()}`;
@@ -1204,7 +1204,7 @@ export interface PlanWeekOverview {
   phaseLabel: string;
   /** What the phase is for. */
   description: string;
-  /** The phase's intention in a few words ("building volume"). */
+  /** The phase's intention in a few words ("adding sets"). */
   purpose?: string;
   /** What the week asks for, in one line. */
   rule?: string;

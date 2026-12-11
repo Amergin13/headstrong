@@ -65,12 +65,13 @@ import {
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
-import { blockWeek, blockWeekLine } from '../../engine/periodization';
-import { buildWorkoutBriefingLine } from '../../services/workoutBriefing';
+import { BLOCK_LENGTH_WEEKS, blockPhaseBrief, blockWeek, blockWeekLine } from '../../engine/periodization';
+import { briefingIllustration, buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
 import { describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton, CardDrillInButton } from '../common/Header';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
 import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } from './FinishedWorkoutCards';
@@ -675,10 +676,35 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     week: planWeek ?? mesoWeek,
     goalPhase: profile.goalPhase,
     calibrating: activeWorkout.blockPhase === 'calibration',
+    // Week 1 of a plan with more logged workouts than this plan has had: weights carry over from before.
+    startsNewPlan:
+      Boolean(planWorkoutNumber && planWorkoutNumber <= trainingPlan.workoutsPerWeek) &&
+      workouts.filter((w) => w.completed).length >= (planWorkoutNumber ?? 0),
     usualLocation: 'gym',
   });
   // Title: the workout the page is about. Caption: where it sits in the plan.
   const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
+  // The briefing, shaped like an exercise card: an eyebrow (plan position, measured time) over a header (the phase's
+  // goal, as the Program page names it), then two lines beside one bronze image. Line 1 (white) says how the phase
+  // gets there ("Phase 1 adds sets and effort each week."); line 2 (paler) says what today changes ("Today …").
+  const briefingWeek = (planWorkoutNumber ? planWeek : mesoWeek) ?? 1;
+  const briefingWeeks = planWorkoutNumber ? planTotalWeeks : BLOCK_LENGTH_WEEKS;
+  const briefingFollowsBlock = !planWorkoutNumber || Boolean(trainingPlan.followsBlock);
+  const briefingPlanPhase = planWorkoutNumber ? trainingPlan.phases.findIndex((p) => briefingWeek >= p.weeks[0] && briefingWeek <= p.weeks[1]) : -1;
+  const briefingPhase = briefingFollowsBlock
+    ? blockPhaseBrief(
+        briefingWeek,
+        profile.goalPhase,
+        activeWorkout.blockPhase === 'calibration',
+        briefingPlanPhase >= 0 ? briefingPlanPhase + 1 : undefined
+      )
+    : {
+        header: planWeekInfo?.label ?? programCard.title,
+        line: `Phase ${briefingPlanPhase + 1}: ${programCard.description}`,
+      };
+  const briefingMinutes = useMemo(() => typicalWorkoutMinutes(activeWorkout, workouts), [activeWorkout, workouts]);
+  const briefingEyebrow = `Week ${briefingWeek} of ${briefingWeeks}${briefingMinutes ? ` · ${briefingMinutes} min` : ''}`;
+  const briefingImage = briefingIllustration(briefingLine, briefingWeek);
 
   const stripDays = useMemo(
     () =>
@@ -1072,14 +1098,20 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
         <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
           <div className="wk-card-header">
-            <h2 className="wk-subhead">{formatSentenceCase(programCard.title)}</h2>
+            <div className="min-w-0">
+              <span className="wk-label block mb-1">{briefingEyebrow}</span>
+              <h2 className="wk-h1">{briefingPhase.header}</h2>
+            </div>
             {onOpenProgram && (
               <CardDrillInButton onClick={onOpenProgram} label={`Open program (${formatSentenceCase(programCard.title)})`} />
             )}
           </div>
-          <div className="-mt-2 flex flex-col gap-1 max-w-prose">
-            {programCard.description && <p className="wk-body">{programCard.description}</p>}
-            <p className="wk-body" style={{ color: 'var(--color-text-secondary)' }}>{briefingLine.text}</p>
+          <div className="flex items-start gap-4">
+            {/* The studies leave room around the object; crop in so the bronze fills its frame. */}
+            <div className="w-20 aspect-[4/3] overflow-hidden rounded-xl shrink-0">
+              <img src={`/illustrations/briefing/${briefingImage}.jpg`} alt="" className="w-full h-full object-cover scale-150" />
+            </div>
+            <CoachSummaryText className="min-w-0 flex-1" splitBy="lines" text={[briefingPhase.line, briefingLine.text].filter(Boolean).join('\n')} />
           </div>
           {briefingLine.offersLighterWeight && (
             <div className="flex flex-col gap-2">

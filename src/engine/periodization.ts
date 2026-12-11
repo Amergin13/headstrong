@@ -42,9 +42,9 @@ export const BLOCK_PHASE_DESCRIPTION: Record<BlockPhase, string> = {
 /** Each phase's intention in a few words: the Program page's plan line and phase context. */
 export const BLOCK_PHASE_PURPOSE: Record<BlockPhase, string> = {
   calibration: 'finding your starting weights',
-  accumulation: 'building volume',
+  accumulation: 'adding sets',
   intensification: 'going heavier',
-  realisation: 'a deload',
+  realisation: 'a lighter week',
 };
 
 /**
@@ -269,6 +269,51 @@ export function blockWeekLine(week: number, goalPhase: GoalPhase = 'Lean Bulk', 
   if (finalRir < lastWeekRir) return `Same sets, harder effort: the last set of each exercise leaves ${reps(finalRir)}, ${toJob}.`;
   return `Same sets and effort as last week, ${reps(finalRir)} on the last set, ${toJob}.`;
 }
+
+/** How each phase gets to its goal, in a few words after "Phase N" (the goal itself is the briefing's header). */
+const BLOCK_PHASE_HOW: Record<Exclude<BlockPhase, 'calibration'>, Record<GoalPhase, string>> = {
+  accumulation: {
+    'Lean Bulk': 'adds sets and effort each week',
+    Maingain: 'adds sets and effort each week',
+    'Cut / Recomp': 'keeps your sets hard at heavy weights',
+  },
+  intensification: {
+    'Lean Bulk': 'lifts heavier for fewer reps',
+    Maingain: 'lifts heavier for fewer reps',
+    'Cut / Recomp': 'lifts heavier for fewer reps',
+  },
+  realisation: {
+    'Lean Bulk': 'halves your sets so tiredness clears',
+    Maingain: 'halves your sets so tiredness clears',
+    'Cut / Recomp': 'halves your sets so tiredness clears',
+  },
+};
+
+/** Which phase of the block a week falls in, counted from 1 (weeks 1–4 are phase 1 in the 6-week block). */
+export function blockPhaseNumber(week: number): number {
+  const phases: BlockPhase[] = [];
+  for (const w of BLOCK_WEEKS.slice(0, blockWeek(week).week)) if (phases[phases.length - 1] !== w.phase) phases.push(w.phase);
+  return phases.length;
+}
+
+/**
+ * The briefing's header and first line for a block week: the header is the phase's goal (BLOCK_PHASE_GOAL_VALUE, the
+ * Program page's own words) and the line says how the phase gets there ("Phase 1 adds sets and effort each week.").
+ * A new lifter's first week is about finding starting weights instead.
+ */
+export function blockPhaseBrief(
+  week: number,
+  goalPhase: GoalPhase = 'Lean Bulk',
+  calibrating = false,
+  phaseNumber = blockPhaseNumber(week)
+): { header: string; line: string } {
+  if (calibrating) {
+    return { header: BLOCK_PHASE_GOAL_VALUE.calibration[goalPhase].job, line: 'Week 1 finds your starting weights from your own lifts.' };
+  }
+  const phase = blockWeek(week).phase as Exclude<BlockPhase, 'calibration'>;
+  return { header: BLOCK_PHASE_GOAL_VALUE[phase][goalPhase].job, line: `Phase ${phaseNumber} ${BLOCK_PHASE_HOW[phase][goalPhase]}.` };
+}
+
 
 /** A rep range shifted for the week (heavier and realisation weeks take ~2 reps off). */
 export function blockRepRange(range: [number, number], week: number): [number, number] {

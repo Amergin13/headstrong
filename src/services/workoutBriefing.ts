@@ -20,17 +20,16 @@
 import type { GoalPhase, WorkoutSession, ExerciseDefinition } from '../engine/types';
 import type { ReadinessEvaluation } from '../engine/readiness';
 import {
+  LOW_RECOVERY_BRIEF,
   LOW_RECOVERY_LOAD_PERCENT,
-  LOW_RECOVERY_OPTION_SENTENCE,
-  computeMuscleRecovery,
   formatReadyTime,
-  getSessionTargetMuscles,
   plainMuscleName,
   type SessionRecoveryGate,
 } from '../engine/recovery';
-import { CALIBRATION_RULE, blockRir } from '../engine/periodization';
+import { CALIBRATION_RULE, blockWeek } from '../engine/periodization';
 import { recoveryLevelLabel, trainingLocationLabel } from '../engine/contentStrategy';
-import { isDoneWorkingSet } from '../engine/sets';
+import { isDoneWorkingSet, isWorkingSet } from '../engine/sets';
+import { explainExerciseLoad } from '../engine/loadPersonalization';
 
 export type WorkoutBriefingCase =
   | 'calibration'
@@ -39,6 +38,7 @@ export type WorkoutBriefingCase =
   | 'recovering'
   | 'low_recovery'
   | 'changed'
+  | 'new_plan'
   | 'first_time'
   | 'recovered';
 
@@ -59,12 +59,13 @@ export interface WorkoutBriefingInput {
   week: number;
   goalPhase?: GoalPhase;
   calibrating: boolean;
+  /** The first week of a plan that follows earlier training: its weights carry over from what was logged before. */
+  startsNewPlan?: boolean;
   /** The athlete's usual location; a session elsewhere says so when exercises changed. */
   usualLocation?: WorkoutSession['location'];
   now?: number;
 }
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const joinNames = (names: string[]) => names.join(' and ');
 const verb = (names: string[], one: string, many: string) => (names.length === 1 && !names[0].endsWith('s') ? one : many);
 
@@ -74,7 +75,7 @@ function workoutKey(name: string): string {
 }
 
 export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBriefingLine {
-  const { session, workouts, exerciseCatalog, readiness, gate, week, goalPhase, calibrating } = input;
+  const { session, workouts, readiness, gate, calibrating } = input;
   const now = input.now ?? Date.now();
   const line = (c: WorkoutBriefingCase, text: string, offersLighterWeight = false): WorkoutBriefingLine => ({
     case: c,
@@ -84,19 +85,20 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
 
   // 1. Calibration.
   if (calibrating || session.blockPhase === 'calibration') {
+    // "Start light · Add weight each set until about 3 reps are left in the tank" → one Today line.
     const [first, rest] = CALIBRATION_RULE.split(' · ');
-    return line('calibration', `${first} on each exercise and ${rest.charAt(0).toLowerCase()}${rest.slice(1)}.`);
+    return line('calibration', `Today ${first.toLowerCase().replace(/^start/, 'starts')} and ${rest.charAt(0).toLowerCase()}${rest.slice(1).replace(/^dd/, 'dds')}.`);
   }
 
   // 2. First workout back after a gap (markFirstWorkoutBack).
   const gapDays = session.exercises.find((ex) => ex.firstBackAfterDays)?.firstBackAfterDays;
   if (gapDays) {
-    return line('first_back', `Your first workout in ${gapDays} days: weights stay at last time's with one set fewer, so you restart comfortably.`);
+    return line('first_back', `Today restarts at last time's weights with one set fewer, after ${gapDays} days off.`);
   }
 
   // 3. Lighter weights already chosen.
   if (session.recoveryModulation) {
-    return line('lighter_chosen', 'You chose lighter weights today, with your usual sets and reps.', true);
+    return line('lighter_chosen', `Today runs about ${LOW_RECOVERY_LOAD_PERCENT}% lighter, with your usual sets and reps.`, true);
   }
 
   const low = recoveryLevelLabel(readiness.state) === 'low' && readiness.hasRecoveryData !== false;
@@ -105,27 +107,24 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
   if (gate.advisoryStatus === 'recovering' && gate.limitingMuscles.length > 0) {
     const names = gate.limitingMuscles.slice(0, 2).map((m) => plainMuscleName(m.muscle));
     const when = formatReadyTime(gate.limitingMuscles[0].readyAt, now);
-    const also = low ? ' and your recovery score is low today' : '';
-    return line(
-      'recovering',
-      `Your ${joinNames(names)} ${verb(names, 'recovers', 'recover')} fully ${when}${also}, so ${LOW_RECOVERY_OPTION_SENTENCE}`,
-      true
-    );
+    const also = low ? ', with low recovery' : '';
+    const sets = setsChangeSinceLastTime(session, workouts);
+    const trains = sets ? `${sets}, before your ${joinNames(names)} ${verb(names, 'recovers', 'recover')} fully` : `trains your ${joinNames(names)} before ${verb(names, 'it recovers', 'they recover')} fully`;
+    return line('recovering', `Today ${trains} ${when}${also}; ${LOW_RECOVERY_BRIEF}`, true);
   }
 
   // 5. Low recovery score today (only a wearable can say this).
   if (gate.advisoryStatus === 'systemic_low' && low) {
+    // Weights and reps stay at last time's on a low day (LOW_RECOVERY_DEFAULT_SENTENCE); a planned set change still happens.
+    const sets = setsChangeSinceLastTime(session, workouts);
+    const keeps = sets ? `${sets}${sets.startsWith('has') ? ',' : ''} at last time's weights` : "keeps last time's weights";
     if (readiness.trendStatus === 'single_day_dip') {
-      return line(
-        'low_recovery',
-        `Your recovery score dipped today: if your first set feels on target, keep your planned weights; if not, lift about ${LOW_RECOVERY_LOAD_PERCENT}% lighter.`,
-        true
-      );
+      return line('low_recovery', `Today ${keeps}; ${LOW_RECOVERY_BRIEF}`, true);
     }
     const days = readiness.trendStatus === 'sustained_low' && (readiness.consecutiveLowDays ?? 0) > 1 ? readiness.consecutiveLowDays : 0;
     return line(
       'low_recovery',
-      `${days ? `Your recovery score has been low for ${days} days` : 'Your recovery score is low today'}, so ${LOW_RECOVERY_OPTION_SENTENCE}`,
+      `Today ${days ? (sets ? `${keeps}, after ${days} days of low recovery` : `follows ${days} days of low recovery`) : keeps}; ${LOW_RECOVERY_BRIEF}`,
       true
     );
   }
@@ -139,53 +138,156 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
     if (changed.length === 1 && !elsewhere) {
       const ex = changed[0];
       const anchor = ex.anchorExerciseName ?? 'the planned lift';
-      return line('changed', `${sentence(ex.name.toLowerCase())} replaces ${anchor.toLowerCase()} today, and your progress on ${anchor.toLowerCase()} carries over.`);
+      return line('changed', `Today swaps ${anchor.toLowerCase()} for ${ex.name.toLowerCase()}; your ${anchor.toLowerCase()} progress carries over.`);
     }
     const where = elsewhere ? ` for ${trainingLocationLabel(session.location).toLowerCase()}` : '';
-    const count = changed.length === 1 ? 'One exercise is' : `${changed.length} exercises are`;
-    return line('changed', `${count} changed${where}, and your progress on the planned lifts carries over.`);
+    return line('changed', `Today changes ${countOf(changed.length, 'lift', 'lifts')}${where}; your progress carries over.`);
   }
 
-  // 7. First time on this workout.
+  // 7. The first week of a new plan, building on what was logged before.
+  if (input.startsNewPlan) {
+    return line('new_plan', `Today starts this plan from your last plan's lifts and ${changesSinceLastTime(session, workouts, readiness.state)}.`);
+  }
+
+  // 8. First time on this workout.
   const key = workoutKey(session.name);
   const doneBefore = workouts.some(
     (w) => w.completed && w.id !== session.id && workoutKey(w.name) === key && w.exercises.some((ex) => ex.sets.some((s) => isDoneWorkingSet(s)))
   );
-  const recovery = computeMuscleRecovery(workouts, exerciseCatalog, now, readiness.state);
-  const targets = getSessionTargetMuscles(session, exerciseCatalog);
-  const trained = targets.filter((m) => recovery[m]);
   if (!doneBefore) {
+    const otherLifts = workouts.some((w) => w.completed && w.exercises.some((ex) => ex.sets.some(isDoneWorkingSet)));
     return line(
       'first_time',
-      trained.length > 0
-        ? 'First time on this workout: its weights come from your other lifts, so adjust after the first set if it feels too light or heavy.'
-        : 'First time on this workout: adjust after the first set if it feels too light or heavy, and the next sets follow what you log.'
+      otherLifts
+        ? 'Today is your first time on this workout; weights come from your other lifts.'
+        : 'Today is your first time on this workout; adjust after your first set.'
     );
   }
 
-  // 8. Recovered.
-  const names = (trained.length > 0 ? trained : targets).slice(0, 2).map(plainMuscleName);
-  const muscles = names.length > 0 ? `your ${joinNames(names)}` : 'your muscles';
-  const are = verb(names, 'is', 'are');
+  // 9. Otherwise: what changes since the last time this workout was done.
   if (gate.trainedToday) {
-    return line('recovered', 'This is your second workout today, so keep to your planned weights and reps.');
+    return line('recovered', 'Today is your second workout; keep to your planned weights and reps.');
   }
-  if (readiness.hasRecoveryData) {
-    const level = recoveryLevelLabel(readiness.state);
-    if (level === 'high') {
-      const { finalRir } = blockRir(week, goalPhase);
-      return line(
-        'recovered',
-        finalRir >= 3
-          ? `Your recovery score is high today, and this week still leaves about ${finalRir} reps in the tank, so keep to your planned weights.`
-          : `Your recovery score is high and ${muscles} ${are} recovered, so today is a good day to hit every planned rep.`
-      );
-    }
-    return line('recovered', `Your recovery score is normal and ${muscles} ${are} recovered, so today runs at your planned weights.`);
+  return line('recovered', describeChangesSinceLastTime(session, workouts, readiness.state));
+}
+
+const COUNT_WORDS = ['', 'a', 'two', 'three'];
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The last finished time this workout was done (same name, with logged working sets). */
+function lastTimeOf(session: WorkoutSession, workouts: WorkoutSession[]): WorkoutSession | undefined {
+  const key = workoutKey(session.name);
+  return workouts
+    .filter((w) => w.completed && w.id !== session.id && workoutKey(w.name) === key && w.exercises.some((ex) => ex.sets.some(isDoneWorkingSet)))
+    .sort((a, b) => (a.completedAt ?? a.date).localeCompare(b.completedAt ?? b.date))
+    .pop();
+}
+
+/**
+ * How today's working sets differ from the last time this workout was done, as a verb phrase after "Today"
+ * ("adds a set to each lift", "halves your sets", "has 3 more sets than last time"), or '' when they match.
+ * Exception lines keep it too, so a low-recovery day still says the plan adds a set.
+ */
+function setsChangeSinceLastTime(session: WorkoutSession, workouts: WorkoutSession[]): string {
+  const last = lastTimeOf(session, workouts);
+  if (!last) return '';
+  const lastSets = new Map(last.exercises.map((ex) => [ex.exerciseId, ex.sets.filter(isDoneWorkingSet).length]));
+  const shared = session.exercises.filter((ex) => lastSets.has(ex.exerciseId));
+  if (!shared.length) return '';
+  const diffs = shared.map((ex) => ex.sets.filter(isWorkingSet).length - lastSets.get(ex.exerciseId)!);
+  const today = shared.reduce((sum, ex) => sum + ex.sets.filter(isWorkingSet).length, 0);
+  const before = shared.reduce((sum, ex) => sum + lastSets.get(ex.exerciseId)!, 0);
+  if (before > 0 && today <= before * 0.6) return 'halves your sets';
+  const each = diffs[0];
+  if (each && diffs.every((d) => d === each) && Math.abs(each) < COUNT_WORDS.length) {
+    const n = Math.abs(each);
+    return each > 0 ? `adds ${COUNT_WORDS[n]} ${n === 1 ? 'set' : 'sets'} to each lift` : `drops ${COUNT_WORDS[n]} ${n === 1 ? 'set' : 'sets'} from each lift`;
   }
-  // No score today (no wearable, or nothing synced yet): the claim rests on rest time alone, and says so.
-  return line(
-    'recovered',
-    `${sentence(muscles)} ${verb(names, 'has had its', 'have had their')} full rest since you last trained ${verb(names, 'it', 'them')}, so today runs at your planned weights.`
-  );
+  return today !== before ? `has ${countOf(Math.abs(today - before), 'set', 'sets')} ${today > before ? 'more' : 'fewer'} than last time` : '';
+}
+
+/** The briefing's second line on a normal day: "Today" and what changes since the last time this workout was done. */
+export function describeChangesSinceLastTime(
+  session: WorkoutSession,
+  workouts: WorkoutSession[],
+  readinessState: ReadinessEvaluation['state']
+): string {
+  return `Today ${changesSinceLastTime(session, workouts, readinessState)}.`;
+}
+
+/**
+ * What today changes, as a verb phrase after "Today" ("adds weight to 2 lifts and reps to the rest, on the same lifts
+ * as last time"). Sets are counted against the last time this workout was done; weights come from each exercise card's
+ * own decision (explainExerciseLoad), so the briefing never disagrees with the cards. Names one lift, counts more.
+ */
+function changesSinceLastTime(session: WorkoutSession, workouts: WorkoutSession[], readinessState: ReadinessEvaluation['state']): string {
+  const last = lastTimeOf(session, workouts);
+
+  const decisions = session.exercises.map((ex) => ({
+    name: ex.name.toLowerCase(),
+    d: explainExerciseLoad(ex, workouts, readinessState, 'kg', { blockPhase: session.blockPhase }),
+  }));
+  const lifts = (group: { name: string }[]) => (group.length === 1 ? group[0].name : countOf(group.length, 'lift', 'lifts'));
+  const heavierRange = decisions.filter((x) => x.d?.rule === 'range_change' && x.d.change === 'up');
+  const lighterRange = decisions.filter((x) => x.d?.rule === 'range_change' && x.d.change === 'down');
+  const up = decisions.filter((x) => x.d?.change === 'up' && x.d.rule !== 'range_change');
+  const down = decisions.filter((x) => x.d?.change === 'down' && x.d.rule !== 'range_change');
+  const reps = decisions.filter((x) => x.d?.change === 'same' && x.d.rule === 'build_reps');
+  const moved = up.length + down.length + heavierRange.length + lighterRange.length;
+
+  // Sets against that workout come first; the weights ride along after them.
+  const sets = setsChangeSinceLastTime(session, workouts);
+  if (sets) {
+    const heavier = up.length + heavierRange.length;
+    const lighter = down.length + lighterRange.length;
+    const weights = moved
+      ? `, with ${[heavier ? `${countOf(heavier, 'lift', 'lifts')} heavier` : '', lighter ? `${lighter} lighter` : ''].filter(Boolean).join(' and ')}`
+      : sets.startsWith('halves') ? " at last time's weights" : ", at last time's weights";
+    return `${sets}${sets.startsWith('halves') && moved ? '' : weights}`;
+  }
+
+  // Weights and reps, from each card's decision.
+  if (heavierRange.length && !up.length && !down.length) return `lifts heavier for fewer reps on ${lifts(heavierRange)}`;
+  if (lighterRange.length && !up.length && !down.length) return `moves ${lifts(lighterRange)} to lighter weights for more reps`;
+  if (moved === 0) return reps.length ? 'aims for more reps at the same weights as last time' : "repeats last time's weights and reps";
+  const sameLifts = last && session.exercises.every((ex) => last.exercises.some((l) => l.exerciseId === ex.exerciseId)) ? ', on the same lifts as last time' : '';
+  const rest = up.length + reps.length === decisions.length ? 'the rest' : lifts(reps);
+  const parts = [
+    up.length ? `adds weight to ${lifts(up)}${reps.length ? ` and reps to ${rest}` : ''}` : '',
+    down.length ? `lightens ${lifts(down)} to match your reps` : '',
+  ].filter(Boolean);
+  return `${parts.join(', and ')}${sameLifts}`;
+}
+
+/**
+ * How long this workout usually takes, measured from the first logged set to finish: the last 3 times this workout
+ * was done, else the last 5 workouts. Null until a timed workout is saved (never estimated). The briefing and the
+ * coach both read it.
+ */
+export function measuredWorkoutMinutes(
+  session: Pick<WorkoutSession, 'name'>,
+  workouts: WorkoutSession[]
+): { lo: number; hi: number; count: number; sameWorkout: boolean } | null {
+  const timed = workouts.filter((w) => w.completed && (w.durationMinutes ?? 0) > 0);
+  const same = timed.filter((w) => w.name === session.name).slice(-3);
+  const pool = same.length ? same : timed.slice(-5);
+  if (!pool.length) return null;
+  const mins = pool.map((w) => Math.round(w.durationMinutes!));
+  return { lo: Math.min(...mins), hi: Math.max(...mins), count: pool.length, sameWorkout: same.length > 0 };
+}
+
+/** The briefing eyebrow's time: the middle of this workout's measured times, null until one is timed. */
+export function typicalWorkoutMinutes(session: Pick<WorkoutSession, 'name'>, workouts: WorkoutSession[]): number | null {
+  const time = measuredWorkoutMinutes(session, workouts);
+  return time ? Math.round((time.lo + time.hi) / 2) : null;
+}
+
+/** Which Forged Bronze image anchors the briefing: the plate on its plinth for training, the recovery plate when
+ * the day or week is about recovering, the rings while starting weights are found. */
+export type BriefingIllustration = 'training' | 'recovery' | 'calibration';
+
+export function briefingIllustration(line: Pick<WorkoutBriefingLine, 'case'>, week: number): BriefingIllustration {
+  if (line.case === 'calibration') return 'calibration';
+  if (line.case === 'low_recovery' || line.case === 'recovering' || line.case === 'lighter_chosen' || line.case === 'first_back') return 'recovery';
+  return blockWeek(week).phase === 'realisation' ? 'recovery' : 'training';
 }

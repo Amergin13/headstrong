@@ -285,11 +285,13 @@ export function evaluateSessionRecovery(
  * so the app never tells the athlete to cut sets or stop further from failure on a low day.
  */
 export const LOW_RECOVERY_LOAD_PERCENT = Math.round((1 - LOW_RECOVERY_LOAD_FRACTION) * 100);
-export const LOW_RECOVERY_OPTION_LABEL = 'Lighter weight today';
+export const LOW_RECOVERY_OPTION_LABEL = 'Go lighter today';
 /** What happens on a low day without any tap. */
 export const LOW_RECOVERY_DEFAULT_SENTENCE = 'weights and reps stay at last time\'s, with your usual sets.';
 /** The one opt-in change offered on a low day. */
 export const LOW_RECOVERY_OPTION_SENTENCE = `you can lift about ${LOW_RECOVERY_LOAD_PERCENT}% lighter and keep your sets and reps.`;
+/** The option in a few words, for the workout briefing's first line. */
+export const LOW_RECOVERY_BRIEF = `go about ${LOW_RECOVERY_LOAD_PERCENT}% lighter if your first set feels heavy.`;
 /** The default and the option together, as one sentence pair (sentence case). */
 export const LOW_RECOVERY_ADVICE_SHORT = `Weights and reps stay at last time's, with your usual sets. If it feels heavy, ${LOW_RECOVERY_OPTION_SENTENCE}`;
 /** What the coach chip sends; routes to `adjust_workout_volume` with `deload_load`. */

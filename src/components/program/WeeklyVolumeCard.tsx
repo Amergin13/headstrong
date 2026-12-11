@@ -73,7 +73,7 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
 
   const rows = (
     <>
-      {lighterWeek && <p className="wk-caption">A deload week: fewer sets on purpose. Back to normal next week.</p>}
+      {lighterWeek && <p className="wk-caption">A lighter week: fewer sets on purpose. Back to normal next week.</p>}
       <ul className="flex flex-col gap-2">
         {visibleMuscles.map((item) => {
           const isExpanded = expandedKey === item.muscleKey;
