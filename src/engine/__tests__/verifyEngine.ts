@@ -7423,6 +7423,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         ex('ex-barbell-squat', 'Back Squat', 'Squat', 'barbell', [set(140, 3)]),
         ex('ex-bench-press', 'Bench Press', 'Horizontal Push', 'barbell', [set(100, 3)]),
         ex('ex-db-rdl', 'DB Romanian Deadlift', 'Hinge', 'dumbbell', [set(30, 10)]),
+        ex('ex-deadlift', 'Deadlift', 'Hinge', 'barbell', [set(60, 8)]),
         ex('ex-chinup', 'Chin-Up', 'Vertical Pull', 'bodyweight', [set(0, 4, { actualWeightKg: 0 })]),
         ex('ex-bulgarian-split-squat', 'Bulgarian Split Squat', 'Squat', 'dumbbell', [set(16, 8, { actualRepsLeft: 6, actualRepsRight: 8, actualReps: 6 })]),
       ]),
@@ -7430,7 +7431,22 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const r = ms.buildMovementStandards({ workouts: history, biometrics: weighIns, bodyweightKg: bw, gender: 'male' });
     const L = (p: string) => r.levels.find((l) => l.pillar === p)!;
     assert(r.tableLabel === 'men, 18–39', `Card names the table it uses (got ${r.tableLabel})`);
-    assert(L('Squat').tested && !L('Hinge').tested, 'Tested = the standard lift for 5 reps or fewer; a dumbbell RDL is Estimated');
+    assert(L('Squat').tested && !L('Hinge').tested, 'Tested = the standard lift for 5 reps or fewer; 8 reps is Estimated');
+    // Each standard is benchmarked on its own lift: a heavy RDL or Bulgarian split squat never sets the level.
+    const variationsOnly = ms.buildMovementStandards({
+      workouts: [workout('2026-10-20T18:00:00.000Z', [
+        ex('ex-db-rdl', 'DB Romanian Deadlift', 'Hinge', 'dumbbell', [set(60, 8)]),
+        ex('ex-bulgarian-split-squat', 'Bulgarian Split Squat', 'Squat', 'dumbbell', [set(30, 8)]),
+        ex('ex-seated-cable-row', 'Seated Cable Row', 'Horizontal Pull', 'cable', [set(70, 8)]),
+      ])],
+      biometrics: weighIns, bodyweightKg: bw, gender: 'male',
+    });
+    const V = (p: string) => variationsOnly.levels.find((l) => l.pillar === p)!;
+    assert(
+      !V('Hinge').logged && !V('Squat').logged && V('Hinge').standardLift === 'Conventional deadlift' && V('Squat').standardLift === 'Barbell back squat' &&
+        L('Hinge').bestFromExerciseId === 'ex-deadlift' && V('Horizontal Pull').logged && V('Horizontal Pull').standardLift === undefined,
+      `Standards benchmark the named lift only (back squat, deadlift…); variations are listed beside it; rows keep their best row (Hinge from ${L('Hinge').bestFrom})`
+    );
     assert(!L('Vertical Push').logged && L('Horizontal Pull').source === 'none', 'Unlogged movements have no level; rows have no published standard');
     assert(L('Squat').firstLevel !== undefined && L('Squat').firstLoggedOn === localDateString(new Date('2026-09-01T18:00:00.000Z')), `Level history: the squat's level when first logged is kept (${L('Squat').firstLevel} on ${L('Squat').firstLoggedOn})`);
     // Chin-up 4 reps at bodyweight ≈ 80 × (1 + (4+1)/30) = 93 kg vs bench ~113 kg: 82%, balanced (Poliquin 81%).
@@ -13359,15 +13375,16 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           ],
         },
         {
-          id: 'we-lat',
-          exerciseId: 'ex-lat-pulldown',
-          name: 'Lat Pulldown',
+          // The chin-up sets the pulling standard (a lat pulldown is listed beside it but doesn't count).
+          id: 'we-chin',
+          exerciseId: 'ex-chinup',
+          name: 'Chin-Up',
           pillar: 'Vertical Pull',
-          equipment: 'cable',
-          minReps: 8,
-          maxReps: 12,
+          equipment: 'bodyweight',
+          minReps: 3,
+          maxReps: 8,
           sets: [
-            { id: 's2', setNumber: 1, targetWeightKg: 30, targetReps: 8, targetRir: 2, actualWeightKg: 30, actualReps: 8, actualRir: 2, completed: true },
+            { id: 's2', setNumber: 1, targetWeightKg: 0, targetReps: 3, targetRir: 2, actualWeightKg: 0, actualReps: 3, actualRir: 2, completed: true },
           ],
         },
       ],

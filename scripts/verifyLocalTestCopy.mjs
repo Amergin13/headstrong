@@ -95,7 +95,7 @@ function verifyAllScenariosInChrome() {
     ['travel-bodyweight', ['Push-Up', 'Open Local Test Lab']],
     ['imperial-lb', ['lb', 'Open Local Test Lab']],
     ['strength-imbalances-female', ['Strength', 'Chin-up', 'Open Local Test Lab']],
-    ['active-days-wearables', ['Progress', 'moved up a level', 'Open Local Test Lab']],
+    ['active-days-wearables', ['Progress', 'Next level up', 'Open Local Test Lab']],
   ];
 
   const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'treise-e2e-'));

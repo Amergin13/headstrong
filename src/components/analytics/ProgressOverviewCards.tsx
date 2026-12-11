@@ -400,7 +400,7 @@ const statValueClass = (value: string) => (value.length > 6 ? 'wk-subhead tabula
 const statValue = (figure: StatFigure) => (
   <>
     {figure.value}
-    {figure.unit && <span className="wk-caption ml-1">{figure.unit}</span>}
+    {figure.unit && <span className="wk-caption ml-1 whitespace-nowrap">{figure.unit}</span>}
   </>
 );
 
@@ -411,14 +411,20 @@ export const StatRow: React.FC<{
   flush?: boolean;
   /** A fixed column count, so a short row lines up with a full one above it. */
   columns?: number;
-}> = ({ stats, sentenceLabels = false, flush = false, columns }) => {
+  /** Each column as wide as its figure, spread across the row: four short figures fit one line at phone width. */
+  fitContent?: boolean;
+}> = ({ stats, sentenceLabels = false, flush = false, columns, fitContent = false }) => {
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   // A flag under one figure makes its column taller; the figures then line up from the top, not the bottom.
   const valueTop = stats.some((s) => s.flag) ? 'pt-1' : 'mt-auto pt-1';
   return (
     <dl
-      className={`grid gap-3 ${flush ? '' : 'mt-4'}`}
-      style={{ gridTemplateColumns: `repeat(${columns ?? Math.min(3, Math.max(1, stats.length))}, minmax(0, 1fr))` }}
+      className={`grid gap-3 ${fitContent ? 'justify-between' : ''} ${flush ? '' : 'mt-4'}`}
+      style={{
+        gridTemplateColumns: fitContent
+          ? `repeat(${stats.length}, auto)`
+          : `repeat(${columns ?? Math.min(3, Math.max(1, stats.length))}, minmax(0, 1fr))`,
+      }}
     >
       {stats.map((s) => (
         <div key={s.label} className="relative min-w-0 flex flex-col">

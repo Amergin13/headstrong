@@ -11,7 +11,7 @@ import {
   getPoliquinChinUpToBenchRatio,
 } from '../engine/strengthStandards';
 import { kilgoreAgeGroup } from '../engine/kilgoreStandards';
-import { calculateBestPillarDetails, isTestedBest } from './storage';
+import { calculateBestPillarDetails, isTestedBest, STANDARD_LIFT_IDS } from './storage';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS } from '../utils/date';
 import { isUnilateralExercise } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
@@ -31,6 +31,15 @@ import { setWeightKg, isDoneWorkingSet } from '../engine/sets';
  */
 
 export const MOVEMENT_ORDER: StrengthPillar[] = ['Squat', 'Hinge', 'Horizontal Push', 'Vertical Push', 'Horizontal Pull', 'Vertical Pull'];
+
+/** The lift each standard benchmarks (STANDARD_TEST_EXERCISE), by name: the standard card's header. Rows have none. */
+export const STANDARD_LIFT_NAME: Partial<Record<StrengthPillar, string>> = {
+  Squat: 'Barbell back squat',
+  Hinge: 'Conventional deadlift',
+  'Horizontal Push': 'Barbell bench press',
+  'Vertical Push': 'Barbell overhead press',
+  'Vertical Pull': 'Chin-up',
+};
 
 export const MOVEMENT_NAME: Record<StrengthPillar, string> = {
   Squat: 'Squat',
@@ -55,8 +64,10 @@ export interface MovementLevel {
   source: StandardSource;
   logged: boolean;
   e1rmKg: number;
-  /** Set on the standard lift itself, 5 reps or fewer; otherwise estimated from a similar lift. */
+  /** Set on the standard lift itself, 5 reps or fewer; otherwise estimated from more reps. */
   tested: boolean;
+  /** The lift the standard benchmarks (only it sets the level); undefined for rows, which have no standard. */
+  standardLift?: string;
   /** The exercise the best came from, e.g. "DB Romanian Deadlift". */
   bestFrom?: string;
   /** Catalog exercise id of the lift the best came from (for canonical ExerciseDetailModal drill-in). */
@@ -138,7 +149,9 @@ export function buildMovementStandards(input: {
 }): MovementStandardsReport {
   const { workouts, biometrics, bodyweightKg, gender, age } = input;
   const bwOnDate = bodyweightOnDate(biometrics, bodyweightKg);
-  const best = calculateBestPillarDetails(workouts, bodyweightKg, { bodyweightOnDate: bwOnDate });
+  // Each standard is benchmarked on its own lift (back squat, deadlift, bench press, overhead press, chin-up);
+  // other lifts in the movement are listed beside it but don't set the level.
+  const best = calculateBestPillarDetails(workouts, bodyweightKg, { bodyweightOnDate: bwOnDate, standardLiftOnly: true });
   const sexLabel = gender === 'female' ? 'women' : 'men';
   const tableLabel = `${sexLabel}, ${kilgoreAgeGroup(age).replace('-', '–')}`;
 
@@ -152,6 +165,7 @@ export function buildMovementStandards(input: {
       logged: b.e1rmKg > 0,
       e1rmKg: b.e1rmKg,
       tested: isTestedBest(pillar, b),
+      ...(STANDARD_LIFT_NAME[pillar] ? { standardLift: STANDARD_LIFT_NAME[pillar] } : {}),
       bestFrom: b.exerciseName,
       bestFromExerciseId: b.exerciseId,
     };
@@ -182,7 +196,7 @@ export function buildMovementStandards(input: {
 
     // Over time: the level from the first week this movement was logged, at that week's bodyweight.
     const dated = workouts
-      .filter((w) => w.completed && w.exercises.some((e) => e.pillar === pillar))
+      .filter((w) => w.completed && w.exercises.some((e) => e.pillar === pillar && (STANDARD_LIFT_IDS[pillar]?.includes(e.exerciseId) ?? true)))
       .map((w) => w.completedAt || w.date)
       .filter(Boolean)
       .sort();
@@ -190,7 +204,7 @@ export function buildMovementStandards(input: {
       const firstDay = dated[0].includes('T') ? localDateString(new Date(dated[0])) : dated[0].slice(0, 10);
       const weekLaterDate = localDateString(new Date(parseLocalDate(firstDay).getTime() + 7 * DAY_MS));
       const bwThen = bwOnDate(firstDay);
-      const early = calculateBestPillarDetails(workouts, bwThen, { before: weekLaterDate, bodyweightOnDate: bwOnDate })[pillar];
+      const early = calculateBestPillarDetails(workouts, bwThen, { before: weekLaterDate, bodyweightOnDate: bwOnDate, standardLiftOnly: true })[pillar];
       if (early.e1rmKg > 0) {
         const then = evaluateStrengthStandard(pillar, early.e1rmKg, bwThen, gender, age);
         if (levelStep(then.tier, then.subDivision) !== step) {

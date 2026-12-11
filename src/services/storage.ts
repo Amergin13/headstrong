@@ -1187,6 +1187,14 @@ export const STANDARD_TEST_EXERCISE: Partial<Record<StrengthPillar, string>> = {
   'Vertical Pull': 'ex-chinup',
 };
 
+/** The lifts that set each standard: the standard lift, and for chin-ups the assisted chin-up too (the same
+ * movement with less load; bodyweight minus the help is its estimated max). Other lifts in a movement are listed
+ * beside the standard but never set it (calculateBestPillarDetails standardLiftOnly). */
+export const STANDARD_LIFT_IDS: Partial<Record<StrengthPillar, string[]>> = {
+  ...Object.fromEntries(Object.entries(STANDARD_TEST_EXERCISE).map(([p, id]) => [p, [id as string]])),
+  'Vertical Pull': ['ex-chinup', 'ex-assisted-chinup'],
+};
+
 export function isTestedBest(pillar: StrengthPillar, best: PillarBest): boolean {
   return Boolean(best.exerciseId) && best.exerciseId === STANDARD_TEST_EXERCISE[pillar] && (best.reps ?? 99) <= 5;
 }
@@ -1195,7 +1203,13 @@ export function isTestedBest(pillar: StrengthPillar, best: PillarBest): boolean 
 export function calculateBestPillarDetails(
   workouts: WorkoutSession[],
   bodyweightEmaKg: number,
-  options: { loadedLiftsOnly?: boolean; before?: string; bodyweightOnDate?: (date: string) => number } = {}
+  options: {
+    loadedLiftsOnly?: boolean;
+    before?: string;
+    bodyweightOnDate?: (date: string) => number;
+    /** Only the lifts each standard is defined on (STANDARD_LIFT_IDS); rows, with none, keep every lift. */
+    standardLiftOnly?: boolean;
+  } = {}
 ): Record<StrengthPillar, PillarBest> {
   const best: Record<StrengthPillar, PillarBest> = {
     Squat: { e1rmKg: 0 },
@@ -1215,6 +1229,8 @@ export function calculateBestPillarDetails(
       if (!isPillarBenchmarkExercise(ex)) continue;
       // "Big 3" style numbers should come from loaded lifts, not push-ups or chin-ups.
       if (options.loadedLiftsOnly && ex.equipment === 'bodyweight') continue;
+      const standardLifts = STANDARD_LIFT_IDS[ex.pillar];
+      if (options.standardLiftOnly && standardLifts && !standardLifts.includes(ex.exerciseId)) continue;
 
       for (const s of ex.sets) {
         if (!isDoneWorkingSet(s) || !s.actualReps || s.actualReps <= 0) {

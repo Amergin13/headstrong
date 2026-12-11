@@ -57,15 +57,15 @@ export const StrengthLevelsCard: React.FC<StrengthLevelsCardProps> = ({ report, 
     if (!rated && lifts.length === 0) return null;
     const level = !rated ? 'No standard' : l.logged && l.tier ? `${l.tier} ${l.subDivision}` : 'Not logged';
     const withBodyweight = l.pillar === 'Vertical Pull' ? ' with bodyweight' : '';
-    const statue = rated ? standardStatue(l.pillar, athleteSex) : undefined;
+    const statue = standardStatue(l.pillar, athleteSex);
     const movement = formatSentenceCase(l.name);
-    // The lift the level comes from; the movement until one is logged.
-    const header = l.logged && l.bestFrom ? formatSentenceCase(l.bestFrom) : movement;
+    // The lift the standard benchmarks (back squat, deadlift…); rows, with none, show their best row.
+    const header = l.standardLift ?? (l.logged && l.bestFrom ? formatSentenceCase(l.bestFrom) : movement);
     const line1 = l.logged && l.e1rmKg > 0 ? `Estimated max ${units.formatPrecise(l.e1rmKg)}${withBodyweight}.` : undefined;
     const line2 = !rated
       ? 'Rows have no published standard.'
       : !l.logged
-      ? `Log a ${movement.toLowerCase()} lift to see its level.`
+      ? `Log a ${(l.standardLift ?? movement).toLowerCase()} to see your level.`
       : l.next && l.nextKg
       ? `${units.format(l.nextKg)} reaches ${l.next}, ${units.formatPrecise(Math.max(0, l.nextKg - l.e1rmKg))} more.`
       : 'Top of the standard.';
