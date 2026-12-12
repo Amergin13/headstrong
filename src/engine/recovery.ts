@@ -412,18 +412,24 @@ export function restDayLines(
   workouts: WorkoutSession[],
   exerciseCatalog: ExerciseDefinition[],
   now: number = Date.now(),
-  readinessState?: ReadinessState
+  readinessState?: ReadinessState,
+  /** A day already gone: line 2 says what was recovering then. */
+  past = false
 ): [string, string] {
   const why = "Rest is when your body repairs the work you've done, which is how your muscles grow and get stronger.";
   const recovering = Object.values(computeMuscleRecovery(workouts, exerciseCatalog, now, readinessState))
     .filter((r): r is MuscleRecoveryStatus => Boolean(r) && r!.readyAt > now)
     .sort((a, b) => b.readyAt - a.readyAt);
-  if (recovering.length === 0) return [why, 'Every muscle has recovered, so your next workout starts fresh.'];
+  if (recovering.length === 0) {
+    return [why, past ? 'Every muscle had recovered by then.' : 'Every muscle has recovered, so your next workout starts fresh.'];
+  }
   const names = recovering.map((r) => plainMuscleName(r.muscle));
   const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
   const list = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
-  const verb = names.length === 1 ? 'is' : 'are';
-  const when = formatReadyTime(recovering[0].readyAt, now);
+  const verb = past ? (names.length === 1 ? 'was' : 'were') : names.length === 1 ? 'is' : 'are';
+  const ready = formatReadyTime(recovering[0].readyAt, now);
+  // Seen from a day already gone, "tomorrow" is the next day and "today" is later that day.
+  const when = past ? ready.replace(/^tomorrow\b/, 'the next day').replace(/^today\b/, 'later that day').replace(/^in (\d+|1|under an) hours?$/, 'later that day') : ready;
   return [why, `Your ${list} ${verb} still recovering, ${names.length === 1 ? '' : 'all '}ready ${when}.`];
 }
 

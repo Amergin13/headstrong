@@ -17,7 +17,7 @@ import { PlanWeekForecast, PlanWeekOverview, planWeekForecast } from '../engine/
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { mentionsIn } from '../engine/objectModel';
 import type { UserProfile } from '../engine/types';
-import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
+import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt, restDayLines } from '../engine/recovery';
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekDayChanges, WeekdayShort, WorkoutSession } from '../engine/types';
 import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
@@ -206,10 +206,9 @@ export interface StripDay {
   missed?: boolean;
   /** Scheduled workout preview for upcoming 'planned' training days. */
   plannedSession?: UpcomingSessionPreview;
-  /** A rest day still ahead: the workout that would be next if the athlete trained that day instead. */
-  eligibleSession?: UpcomingSessionPreview;
-  /** When `eligibleSession`'s muscles are still recovering on that day: the first day they are ready (recovery checks, never blocks). */
-  eligibleReadyOn?: string;
+  /** A rest day other than today: why rest matters, then what is recovering that day (restDayLines), counting the
+   * workouts planned before it. Today's rest day is worked out live on the Workout tab. */
+  restLines?: [string, string];
 }
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -359,29 +358,17 @@ export function buildWeekStrip(input: {
   const pushedTo =
     input.nextSession.date > todayStr && input.nextSession.date <= lastDate && !input.nextSession.completed ? input.nextSession.date : undefined;
 
-  // Every rest day still ahead (tomorrow on): the workout that would be next if trained then, walking the queue past
-  // the planned days before it. Recovery only checks: when its muscles aren't ready that day, say from when they are.
-  const withEligible = (days: StripDay[]): StripDay[] => {
+  // Every rest day other than today (H1-19): the rest day's two lines for that date. Days ahead count the workouts
+  // planned before them as done at the usual training hour, so recovery reflects the week as planned.
+  const withRestLines = (days: StripDay[]): StripDay[] => {
     const simulated = [...completed];
-    let queue = input.nextSession;
     return days.map((day) => {
-      if (day.date < todayStr || day.status === 'trained') return day;
       const at = parseLocalDate(day.date);
       at.setHours(PROJECTED_TRAINING_HOUR, 0, 0, 0);
-      const session = day.status === 'planned' ? plannedSessions.get(day.date) : undefined;
-      if (session) {
-        simulated.push(asCompleted(session, at.getTime(), simulated.length));
-        queue = following(session);
-        return day;
-      }
-      if (day.isToday) return day;
-      const gate = evaluateSessionRecovery(queue, simulated, input.exerciseCatalog, at.getTime());
-      const readyOn = !gate.isReady && gate.readyAt !== null ? localDateString(new Date(getTrainableReadyAt(gate.readyAt))) : undefined;
-      return {
-        ...day,
-        eligibleSession: toUpcomingPreview(queue, input.plan),
-        ...(readyOn && readyOn > day.date ? { eligibleReadyOn: readyOn } : {}),
-      };
+      const session = day.date > todayStr && day.status === 'planned' ? plannedSessions.get(day.date) : undefined;
+      if (session) simulated.push(asCompleted(session, at.getTime(), simulated.length));
+      if (day.status !== 'rest' || day.isToday) return day;
+      return { ...day, restLines: restDayLines(simulated, input.exerciseCatalog, at.getTime(), undefined, day.date < todayStr) };
     });
   };
 
@@ -397,7 +384,7 @@ export function buildWeekStrip(input: {
       plannedSessions.set(day, next);
       next = following(next);
     }
-    return withEligible(dates.map((date) => {
+    return withRestLines(dates.map((date) => {
       const status: StripDayStatus = trained.has(date) ? 'trained' : planned.has(date) ? 'planned' : 'rest';
       const scheduled = status === 'planned' ? plannedSessions.get(date) : undefined;
       const onDay = isTrainingDay(date);
@@ -435,7 +422,7 @@ export function buildWeekStrip(input: {
     cursor = trainAt.getTime() + 60 * 1000;
   }
 
-  return withEligible(dates.map((date) => {
+  return withRestLines(dates.map((date) => {
     const status: StripDayStatus = trained.has(date)
       ? 'trained'
       : planned.has(date) && date >= todayStr

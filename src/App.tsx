@@ -217,7 +217,7 @@ export const App: React.FC = () => {
   const [restTimerContext, setRestTimerContext] = useState<RestTimerContext | undefined>(undefined);
   const [watchModalOpen, setWatchModalOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
-  // Workout focus mode (Start workout or the first logged set): the tab bar steps away until Finish or Pause.
+  // Workout focus mode (from the first logged set): the tab bar steps away until Finish or Pause.
   const [workoutFocus, setWorkoutFocus] = useState(false);
   const [coachMessages, setCoachMessages] = useState<AssistantChatMessage[]>([]);
   const [coachRevertedIds, setCoachRevertedIds] = useState<Record<string, boolean>>({});
