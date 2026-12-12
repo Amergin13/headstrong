@@ -1687,6 +1687,21 @@ async function processAssistantMessageCore(
         rawLvl === 'advanced' ? 'experienced' : rawLvl === 'beginner' ? 'new' : rawLvl;
       return { experience_level: lvl as 'new' | 'intermediate' | 'experienced' };
     }
+    // One week only (H1-19): "I can't make Monday this week", "I can train Saturday this week". The usual
+    // training days stay; the change is the same one Program > This week makes.
+    if (/\bthis week\b/.test(cleanLowerForCmd) && !/^(?:can|could|should|shall|would|will|do|does|is|what|which|when|how)\b/.test(cleanLowerForCmd)) {
+      const named = weekdaysNamedIn(cleanLowerForCmd);
+      const cantMake =
+        /\b(?:can'?t|cannot|won'?t|unable to|not able to|won'?t be able to)\s+(?:make(?: it)?|train|lift|work ?out|go|get to the gym|do)\b/.test(cleanLowerForCmd) ||
+        /\b(?:i'?m|i am)\s+(?:away|busy|out|off|travel(?:l)?ing)\b/.test(cleanLowerForCmd) ||
+        /\b(?:drop|remove|skip)\b/.test(cleanLowerForCmd);
+      const canAdd =
+        !cantMake &&
+        (/\bi\s+(?:can|could)\s+(?:also\s+)?(?:make|train|lift|work ?out|go|do)\b/.test(cleanLowerForCmd) ||
+          /\b(?:add|train on|i'?m free)\b/.test(cleanLowerForCmd));
+      if (named.length > 0 && cantMake) return { week_cant_make: named };
+      if (named.length > 0 && canAdd) return { week_add: named };
+    }
     // Training days (H1-19): "I can only train Monday, Wednesday and Friday", "my training days are mon wed fri",
     // "my schedule varies". Not a one-off ("this week", "tomorrow") and not a missed or skipped day.
     const daysTalk =

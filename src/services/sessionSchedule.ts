@@ -95,6 +95,14 @@ export function weekdaysNamedIn(text: string): WeekdayShort[] {
   return WEEKDAY_WORDS.filter(([, re]) => re.test(lower)).map(([d]) => d);
 }
 
+/** The weekdays left this week, from today (tomorrow once today is trained) to Sunday. */
+export function upcomingDaysThisWeek(todayStr: string, trainedToday: boolean): WeekdayShort[] {
+  const out: WeekdayShort[] = [];
+  const sunday = localDateOffset(6, parseLocalDate(weekStart(todayStr)));
+  for (let d = nextTrainingDateFrom(todayStr, trainedToday); d <= sunday; d = localDateOffset(1, parseLocalDate(d))) out.push(weekdayOf(d));
+  return out;
+}
+
 /** The training weekday a local date falls on ("Mon" … "Sun"). */
 export function weekdayOf(date: string): WeekdayShort {
   return WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort;
