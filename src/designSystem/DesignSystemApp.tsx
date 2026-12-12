@@ -1636,10 +1636,10 @@ export const DesignSystemContent: React.FC<{
 
             <PhoneStage className="space-y-6">
               <StageHeader
-                title="NavigationBar + Detached AI coach Pill"
+                title="NavigationBar + Detached Treise Pill"
                 source="src/components/common/NavigationBar.tsx"
                 dsId="ds-ai-coach-navigation-rule"
-                description="Matched h-16 rounded-full pill curvature with unified 20×20 geometric T + copper AI spark icon and visible 'AI coach' label on the shared tab baseline."
+                description="Styled like the tabs: h-16 rounded-full pill, the 20×20 T and spark in the tabs' ink, and a visible 'Treise' label on the shared tab baseline."
               />
               <div
                 className="relative rounded-2xl overflow-hidden border"

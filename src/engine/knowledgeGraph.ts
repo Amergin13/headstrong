@@ -1373,15 +1373,15 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     },
     logic: {
       rules: [
-        'Detached right-hand AI coach pill shares the exact h-16 height, rounded-full curvature, overhead highlight rim, and icon+label baseline of the 3-tab navigation bank.',
+        'Detached right-hand Treise pill is styled like the tabs: the same h-16 height, rounded-full curvature, surface, overhead highlight rim, icon and label ink, and active glow as the 3-tab navigation bank (no copper).',
         'Zero dedicated coach cards are permitted on the workout/training tab.',
         'Zero coach buttons, pills, sparkles, or icons are permitted in the top application header.',
-        'Tapping AI coach opens the invoked Treise assistant sheet over the current screen.',
+        'Tapping Treise opens the invoked Treise assistant sheet over the current screen.',
       ],
       variants: {
-        bottomNavTab: 'Detached rounded-full "AI coach" pill to the right of the connected 3-tab segmented pill in NavigationBar.tsx',
+        bottomNavTab: 'Detached rounded-full "Treise" pill to the right of the connected 3-tab segmented pill in NavigationBar.tsx',
       },
-      accessibility: 'aria-label="Open Treise AI coach" with visible "AI coach" label, aria-haspopup="dialog", rounded-full pill radius matching nav bank, and min-h-[44px] touch target',
+      accessibility: 'aria-label="Open Treise AI coach" with visible "Treise" label, aria-haspopup="dialog", rounded-full pill radius matching nav bank, and min-h-[44px] touch target',
     },
     tailwindTokens: 'fixed bottom-0 left-0 right-0 z-40 px-3; flex-1 h-16 rounded-full + shrink-0 h-16 min-w-[80px] px-4 rounded-full',
     rationale: 'Separating Treise from the destination tabs signals that Treise is an invoked layer while keeping athletes 100% focused on their workout.',
