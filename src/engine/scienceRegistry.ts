@@ -264,14 +264,14 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'volume-landmarks',
     area: 'Training volume',
-    rule: 'Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle).',
+    rule: 'Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle). The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.',
     values: Object.fromEntries(
       ['Chest', 'Back', 'Quads', 'Hamstrings', 'SideDelts', 'Biceps'].map((k) => {
         const l = HYPERTROPHY_VOLUME_LANDMARKS[k];
         return [l?.displayName ?? k, l ? `MEV ${l.mev}, MAV ${l.mavMin}–${l.mavMax}, MRV ${l.mrv}` : '—'];
       })
     ),
-    code: ['src/engine/hypertrophyVolume.ts#HYPERTROPHY_VOLUME_LANDMARKS', 'src/engine/hypertrophyVolume.ts#getGoalAdaptedVolumeRange'],
+    code: ['src/engine/hypertrophyVolume.ts#HYPERTROPHY_VOLUME_LANDMARKS', 'src/engine/hypertrophyVolume.ts#getGoalAdaptedVolumeRange', 'src/engine/hypertrophyVolume.ts#muscleVolumeScale'],
     evidence: 'framework',
     sources: ['Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV)', 'Schoenfeld et al. (2017); Baz-Valle et al. (2022) on weekly volume'],
     poliquin: { relation: 'updated_since', note: 'The landmark framework is newer than the book; Poliquin\'s per-session volume prescriptions are replaced by weekly ranges per muscle.' },

@@ -14,7 +14,7 @@ import {
   isTimedExercise,
   usesOneDumbbell,
 } from '../engine/e1rm';
-import { getGoalAdaptedVolumeRange, HYPERTROPHY_VOLUME_LANDMARKS } from '../engine/hypertrophyVolume';
+import { getGoalAdaptedVolumeRange, HYPERTROPHY_VOLUME_LANDMARKS, muscleVolumeScale, muscleVolumeZone, MuscleVolumeScale, MuscleVolumeZone } from '../engine/hypertrophyVolume';
 import { calculate5StepWarmupRamp } from '../engine/muscleBuildingProgram';
 import { getMovementFamilyLabel, getMovementVectorId } from '../engine/progression';
 import { LOW_RECOVERY_ADVICE_SHORT, MUSCLE_FRIENDLY_NAMES, getWorkoutCompletedAt } from '../engine/recovery';
@@ -379,6 +379,8 @@ export interface ExerciseWeeklyMuscleVolume {
   frequencyCue?: string;
   /** On a plan: the sets this plan week prescribes (total/direct/fractional are then logged in the plan week). */
   planned?: number;
+  /** What the week's sets do for the goal (muscleVolumeScale): too few, enough, the usual range, past it. */
+  scale?: MuscleVolumeScale;
 }
 
 export interface ExerciseDetailModel {
@@ -1176,45 +1178,69 @@ export function buildExerciseWeeklyVolume(params: {
 /** Sets as written: whole, or to one decimal when a helping muscle's half sets leave a half. */
 export const formatMuscleSets = (n: number): string => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
+/** The sets a muscle's week is judged on: the plan's sets on a plan, else the sets logged in the last 7 days. */
+export const weekMuscleSets = (m: ExerciseWeeklyMuscleVolume): number => m.planned ?? m.total;
+
+/** The zone of a muscle's week (muscleVolumeZone), on the plan's sets or the logged ones. */
+export function weekMuscleZone(m: ExerciseWeeklyMuscleVolume): MuscleVolumeZone {
+  const scale = m.scale ?? { floor: m.targetMin, rangeMin: m.targetMin, rangeMax: m.targetMax, ceiling: m.targetMax, aim: 'grow' as const };
+  return muscleVolumeZone(weekMuscleSets(m), scale);
+}
+
+/** The words for each zone of the scale, for the goal's aim (the key above the rows and each row's line). */
+export function muscleZoneWords(aim: 'grow' | 'keep'): Record<MuscleVolumeZone, string> {
+  return aim === 'keep'
+    ? { too_few: 'Too few to keep muscle', enough: 'Enough to keep muscle', best: 'Keeps the most', beyond: 'More than most people need' }
+    : { too_few: 'Too few to grow', enough: 'Enough to grow', best: 'Most growth', beyond: 'More than most people need' };
+}
+
+/** One muscle's line under its name: what the week's sets do, and how many it needs when too few. */
+export function muscleZoneLine(m: ExerciseWeeklyMuscleVolume): string {
+  const zone = weekMuscleZone(m);
+  const aim = m.scale?.aim ?? 'grow';
+  const words = muscleZoneWords(aim)[zone];
+  if (zone === 'too_few') return `${words} · needs ${m.scale?.floor ?? m.targetMin}`;
+  if (zone === 'beyond' && m.scale && weekMuscleSets(m) > m.scale.ceiling) return 'More than most people recover from';
+  return words;
+}
+
+const listMuscles = (names: string[]): string => {
+  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
+};
+
 /**
- * Sets per muscle in two lines, answer first (the Program page's This week card). Line 1: does the week give each
- * muscle its usual range for the goal (on a plan, judged on the sets planned; off one, on the last 7 days).
- * Line 2: the muscle with the most sets still to do, or that every planned set is done.
+ * Sets per muscle in two lines, answer first (the Program page's This week card). Line 1: how many muscles the week
+ * gives enough sets to grow (or, losing fat, to keep): on a plan judged on the sets planned, off one on the last 7
+ * days. Line 2: the muscles with too few, or how many reach the usual range for the most growth.
  */
 export function weeklyMuscleSummary(muscles: ExerciseWeeklyMuscleVolume[], opts: { lighterWeek?: boolean } = {}): [string, string] {
-  const fmt = formatMuscleSets;
   const onPlan = muscles.some((m) => m.planned !== undefined);
-  if (!onPlan) {
-    const inRange = muscles.filter((m) => m.total >= m.targetMin);
-    const under = muscles
-      .filter((m) => m.total < m.targetMin)
-      .sort((a, b) => b.targetMin - b.total - (a.targetMin - a.total));
-    return [
-      `${inRange.length} of ${muscles.length} muscles are in their usual range this week.`,
-      under.length === 0
-        ? 'Every muscle is in its usual range.'
-        : `Furthest under: ${under[0].muscleName.toLowerCase()}, ${fmt(under[0].total)} of ${under[0].targetMin}–${under[0].targetMax} sets.`,
-    ];
+  const judged = onPlan ? muscles.filter((m) => (m.planned ?? 0) > 0) : muscles;
+  const aim = judged.find((m) => m.scale)?.scale?.aim ?? 'grow';
+  const verb = aim === 'keep' ? 'keep muscle' : 'grow';
+  if (onPlan && opts.lighterWeek) {
+    return ['A lighter week: fewer sets on purpose, back to normal next week.', 'Fewer sets let your body recover before the next block.'];
   }
-  const planned = muscles.filter((m) => (m.planned ?? 0) > 0);
-  const short = planned
-    .filter((m) => (m.planned ?? 0) < m.targetMin)
-    .sort((a, b) => b.targetMin - (b.planned ?? 0) - (a.targetMin - (a.planned ?? 0)));
-  const line1 = opts.lighterWeek
-    ? 'A lighter week: fewer sets on purpose, back to normal next week.'
-    : short.length === 0
-    ? 'Every muscle gets its usual range this week.'
-    : short.length === 1
-    ? `${short[0].muscleName}: ${short[0].planned} sets planned, under the usual ${short[0].targetMin}–${short[0].targetMax}.`
-    : `${short.length} muscles are planned under their usual range, ${short[0].muscleName.toLowerCase()} most (${short[0].planned} of ${short[0].targetMin}–${short[0].targetMax}).`;
-  const toGo = planned
-    .map((m) => ({ m, left: Math.max(0, (m.planned ?? 0) - m.total) }))
-    .filter((x) => x.left > 0)
-    .sort((a, b) => b.left - a.left);
+  if (judged.length === 0) return ['No sets this week yet.', 'Sets you log count towards each muscle.'];
+  const zones = judged.map((m) => ({ m, zone: weekMuscleZone(m) }));
+  const tooFew = zones.filter((z) => z.zone === 'too_few');
+  const best = zones.filter((z) => z.zone === 'best' || z.zone === 'beyond');
+  const enough = judged.length - tooFew.length;
+  const line1 = onPlan
+    ? enough === judged.length
+      ? `Your plan gives every muscle enough sets to ${verb} this week.`
+      : `Your plan gives ${enough} of ${judged.length} muscles enough sets to ${verb} this week.`
+    : enough === judged.length
+    ? `Every muscle got enough sets to ${verb} in the last 7 days.`
+    : `${enough} of ${judged.length} muscles got enough sets to ${verb} in the last 7 days.`;
+  const most = aim === 'keep' ? 'keep the most muscle' : 'grow the most';
   const line2 =
-    toGo.length === 0
-      ? 'Every planned set is done.'
-      : `Most to go: ${toGo[0].m.muscleName.toLowerCase()}, ${fmt(toGo[0].left)} of ${toGo[0].m.planned} sets.`;
+    tooFew.length > 0
+      ? `Too few for ${listMuscles(tooFew.map((z) => z.m.muscleName.toLowerCase()))}.`
+      : best.length === judged.length
+      ? `Every muscle gets enough sets to ${most}.`
+      : `${best.length} of ${judged.length} get enough sets to ${most}.`;
   return [line1, line2];
 }
 
@@ -1242,6 +1268,7 @@ export function buildProgramWeeklyMuscleVolumes(params: {
       targetMax: range.maxSets,
       goalLabel: range.goalLabel,
       frequencyCue: range.frequencyCue,
+      scale: muscleVolumeScale(graphKey, goalPhase, experienceLevel),
       ...(planWeek ? { planned: planWeek.plannedSets[graphKey] ?? 0 } : {}),
     };
   });

@@ -14,7 +14,7 @@ import { planWorkoutLabel } from '../../engine/muscleBuildingProgram';
  *   (20/24 600 with a 12 px unit) · a chevron when the row opens something.
  * Status has three looks only: done is a mint tick, the current one is the only filled pill, and an
  * upcoming one is just its date in the metadata. Workout rows put the status on the right as a pill, in
- * place of the chevron. Rows are split by hairlines.
+ * place of the chevron. A row may carry one visual under its text (`below`). Rows are split by hairlines.
  */
 
 export interface RowFigure {
@@ -43,6 +43,8 @@ export interface ObjectRowProps {
   statusTrailing?: boolean;
   /** A secondary row inside another (a set under its exercise): name in body ink. */
   nested?: boolean;
+  /** A visual under the row's text, full width (sets per muscle: the zone scale). */
+  below?: React.ReactNode;
 }
 
 export const joinMeta = (parts: ObjectRowProps['meta']): string =>
@@ -70,7 +72,7 @@ export const RowFigureText: React.FC<{ figure: RowFigure; muted?: boolean; neste
   </span>
 );
 
-export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested, statusTrailing }) => {
+export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested, statusTrailing, below }) => {
   const metaStatus = statusTrailing ? undefined : status;
   const metaParts = (meta ?? []).filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
   const metaText = joinMeta(metaParts);
@@ -113,6 +115,7 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
       ) : (
         <div className="wk-object-row">{body}</div>
       )}
+      {below}
     </li>
   );
 };

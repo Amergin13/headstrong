@@ -326,7 +326,7 @@ assert(radar.some((p) => p.pillar === 'Engine / Vitality'), `Radar includes 7th 
 // 9. Hypertrophy Volume Landmarks Engine
 console.log('\n[9. Authoritative Hypertrophy Volume Landmarks (RP & Schoenfeld)]');
 import { blockRir as blockRirV, blockSetCount as blockSetCountV } from '../periodization';
-import { HYPERTROPHY_VOLUME_LANDMARKS, evaluateVolumeStatus } from '../hypertrophyVolume';
+import { HYPERTROPHY_VOLUME_LANDMARKS, muscleVolumeScale, muscleVolumeZone } from '../hypertrophyVolume';
 
 const sideDelts = HYPERTROPHY_VOLUME_LANDMARKS.SideDelts;
 const calves = HYPERTROPHY_VOLUME_LANDMARKS.Calves;
@@ -337,15 +337,14 @@ assert(calves.mavMin === 16 && calves.mavMax === 24, `Calves MAV is 16–24 sets
 assert(hamstrings.mavMin === 10 && hamstrings.mavMax === 16, `Hamstrings MAV is 10–16 sets/week (lower due to high damage/fast-twitch)`);
 assert(sideDelts.mavMax > hamstrings.mavMax, `Lateral Delts volume capacity exceeds Hamstrings`);
 
-// Volume Status Evaluations
-const deltEval = evaluateVolumeStatus('SideDelts', 20);
-assert(deltEval.status === 'optimal_mav', `20 sets of Lateral Delts is in Optimal MAV (got ${deltEval.status})`);
-
-const hamsEval = evaluateVolumeStatus('Hamstrings', 20);
-assert(hamsEval.status === 'above_mrv', `20 sets of Hamstrings exceeds MRV recovery ceiling (got ${hamsEval.status})`);
-
-const chestLowEval = evaluateVolumeStatus('Chest', 5);
-assert(chestLowEval.status === 'maintenance', `5 sets of Chest is in maintenance (below MEV 8)`);
+// Volume zones (muscleVolumeScale): building muscle, the minimum effective volume starts growth and the adaptive
+// range grows the most; losing fat, maintenance volume keeps muscle.
+const deltZone = muscleVolumeZone(20, muscleVolumeScale('SideDelts'));
+assert(deltZone === 'best', `20 sets of side shoulders is in the range for the most growth (got ${deltZone})`);
+const hamsZone = muscleVolumeZone(20, muscleVolumeScale('Hamstrings'));
+assert(hamsZone === 'beyond', `20 sets of hamstrings is past the usual range (got ${hamsZone})`);
+assert(muscleVolumeZone(5, muscleVolumeScale('Chest')) === 'too_few' && muscleVolumeZone(9, muscleVolumeScale('Chest')) === 'enough', '5 sets of chest are too few to grow (MEV 8); 9 are enough');
+assert(muscleVolumeZone(5, muscleVolumeScale('Chest', 'Cut / Recomp')) === 'enough' && muscleVolumeScale('Chest', 'Cut / Recomp').aim === 'keep', 'Losing fat, 5 sets of chest are enough to keep muscle (MV 4)');
 
 // Training block weeks (periodization.ts): sets rise, then hold in the heavier week, then halve.
 assert(blockSetCountV(3, 1) === 2 && blockSetCountV(3, 2) === 3, 'Block week 1 eases in with one set fewer; week 2 is the full 3 sets');
@@ -3948,27 +3947,37 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       `The first workout back after ${RETURN_AFTER_GAP_DAYS}+ days keeps last time's weights with one set fewer, and says so (${before.join(',')} → ${after.join(',')}; ${decision?.reason ?? 'no decision'})`
     );
 
-    // H1-11: sets per muscle lead with the answer: the usual range for the goal, then the muscle with most to go.
+    // H1-11: sets per muscle say what the sets are for: how many muscles get enough to grow (the minimum effective
+    // volume, not the top range), then the muscles with too few, each with the sets it needs.
     {
-      const { weeklyMuscleSummary } = await import('../../services/exerciseDetails');
-      const m = (muscleName: string, total: number, planned: number | undefined, targetMin: number, targetMax: number) =>
-        ({ muscleKey: muscleName, muscleName, total, direct: total, fractional: 0, targetMin, targetMax, goalLabel: '', ...(planned !== undefined ? { planned } : {}) });
-      const inRange = weeklyMuscleSummary([m('Chest', 4, 12, 10, 16), m('Quads', 12, 12, 10, 16)]);
-      const short = weeklyMuscleSummary([m('Chest', 0, 12, 10, 16), m('Calves', 0, 6, 16, 24)]);
-      const twoShort = weeklyMuscleSummary([m('Chest', 3, 8, 10, 16), m('Calves', 3, 6, 16, 24)]);
-      const allDone = weeklyMuscleSummary([m('Chest', 12, 12, 10, 16)]);
-      const offPlan = weeklyMuscleSummary([m('Chest', 12, undefined, 10, 16), m('Calves', 4, undefined, 16, 24)]);
-      const lighter = weeklyMuscleSummary([m('Chest', 0, 6, 10, 16)], { lighterWeek: true });
-      const all = [inRange, short, twoShort, allDone, offPlan, lighter].flat();
+      const { weeklyMuscleSummary, muscleZoneLine, buildProgramWeeklyMuscleVolumes } = await import('../../services/exerciseDetails');
+      const { muscleVolumeScale } = await import('../hypertrophyVolume');
+      const m = (key: string, muscleName: string, total: number, planned: number | undefined, goal: 'Lean Bulk' | 'Cut / Recomp' = 'Lean Bulk') => {
+        const scale = muscleVolumeScale(key, goal);
+        return { muscleKey: key, muscleName, total, direct: total, fractional: 0, targetMin: scale.rangeMin, targetMax: scale.rangeMax, goalLabel: '', scale, ...(planned !== undefined ? { planned } : {}) };
+      };
+      // Chest 9 planned: past the 8 sets that start growth, under the 12–18 that grow the most.
+      const week3 = [m('Chest', 'Chest', 3, 9), m('Back', 'Back', 6, 9), m('Calves', 'Calves', 3, 6), m('Hamstrings', 'Hamstrings', 6, 12)];
+      const mixed = weeklyMuscleSummary(week3);
+      const allEnough = weeklyMuscleSummary([m('Chest', 'Chest', 0, 9), m('Hamstrings', 'Hamstrings', 0, 12)]);
+      const allBest = weeklyMuscleSummary([m('Chest', 'Chest', 0, 12)]);
+      const offPlan = weeklyMuscleSummary([m('Chest', 'Chest', 12, undefined), m('Calves', 'Calves', 4, undefined)]);
+      const keep = weeklyMuscleSummary([m('Chest', 'Chest', 0, 5, 'Cut / Recomp'), m('Calves', 'Calves', 0, 4, 'Cut / Recomp')]);
+      const lighter = weeklyMuscleSummary([m('Chest', 'Chest', 0, 4)], { lighterWeek: true });
+      const rowLines = week3.map(muscleZoneLine);
+      const all = [mixed, allEnough, allBest, offPlan, keep, lighter].flat();
+      const scaleRows = buildProgramWeeklyMuscleVolumes({ workouts: [], exerciseCatalog: [], goalPhase: 'Lean Bulk' });
       assert(
-        inRange.join(' / ') === 'Every muscle gets its usual range this week. / Most to go: chest, 8 of 12 sets.' &&
-          short[0] === 'Calves: 6 sets planned, under the usual 16–24.' &&
-          twoShort[0] === '2 muscles are planned under their usual range, calves most (6 of 16–24).' &&
-          allDone[1] === 'Every planned set is done.' &&
-          offPlan.join(' / ') === '1 of 2 muscles are in their usual range this week. / Furthest under: calves, 4 of 16–24 sets.' &&
+        mixed.join(' / ') === 'Your plan gives 2 of 4 muscles enough sets to grow this week. / Too few for back and calves.' &&
+          allEnough.join(' / ') === 'Your plan gives every muscle enough sets to grow this week. / 1 of 2 get enough sets to grow the most.' &&
+          allBest[1] === 'Every muscle gets enough sets to grow the most.' &&
+          offPlan.join(' / ') === '1 of 2 muscles got enough sets to grow in the last 7 days. / Too few for calves.' &&
+          keep[0] === 'Your plan gives 1 of 2 muscles enough sets to keep muscle this week.' &&
           lighter[0].startsWith('A lighter week') &&
-          all.every((l) => runReadAloudQaGate(l).passed),
-        `Sets per muscle: the usual range first, then the muscle with most to go (${all.join(' | ')})`
+          rowLines.join(' | ') === 'Enough to grow | Too few to grow · needs 10 | Too few to grow · needs 8 | Most growth' &&
+          scaleRows.every((r) => r.scale && r.scale.floor <= r.scale.rangeMin && r.scale.rangeMax <= r.scale.ceiling) &&
+          [...all, ...rowLines].every((l) => runReadAloudQaGate(l).passed),
+        `Sets per muscle: enough to grow first, then too few by name (${all.join(' | ')} || ${rowLines.join(' | ')})`
       );
     }
     // H1-11: the week is judged on main-lift sets against the days left. On track says how many workouts and
@@ -16254,9 +16263,9 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         coachPrompt68.includes('1x') &&
         Boolean(swapRx68.biomechanicalSummary?.includes('in the stretch')) &&
         setRowSrc68.includes('MAX_LOGGABLE_RIR') &&
-        // Direct vs helper (half-credit) weekly sets show on the Program sets-per-muscle rows, in plain words.
-        weeklyVolSrc68.includes('direct +') &&
-        weeklyVolSrc68.includes('half credit') &&
+        // Program sets-per-muscle rows say what each muscle's sets do (half credit stays inside the count).
+        weeklyVolSrc68.includes('muscleZoneLine') &&
+        weeklyVolSrc68.includes('MuscleSetScale') &&
         recCardSrc68.includes('One low day') &&
         // The allometric index and method are coach-only; the Strength standards card shows levels only.
         !strCardSrc68.includes('allometricScore'),

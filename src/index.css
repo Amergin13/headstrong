@@ -369,6 +369,55 @@ a:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--wk-raised);
 }
+/* Sets per muscle (WeeklyVolumeCard): a scale under each muscle row. Too few · enough to grow · most growth · past it,
+   a tick at the week's sets. The key above the rows uses the same swatches. */
+.wk-object-rows > li:has(> .wk-zone-scale) > .wk-object-row {
+  min-height: 56px;
+  padding-bottom: var(--space-2);
+}
+.wk-zone-scale {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-bottom: var(--space-3);
+}
+.wk-zone {
+  display: inline-block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+.wk-zone-scale > .wk-zone.is-beyond {
+  flex: 1;
+}
+.wk-zone.is-too-few { background: var(--color-border-strong); }
+.wk-zone.is-enough { background: color-mix(in srgb, var(--color-accent-primary) 38%, transparent); }
+.wk-zone.is-best { background: var(--color-accent-primary); }
+.wk-zone.is-beyond { background: var(--color-border-subtle); }
+.wk-zone-mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-text-primary);
+}
+.wk-zone-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-secondary);
+}
+.wk-zone-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.wk-zone-key-item > .wk-zone {
+  width: 12px;
+}
 /* A list that closes with a hairline under its last row (the plan week, above what follows it). */
 .wk-object-rows.has-end-rule > li:last-child {
   border-bottom: 1px solid var(--color-border-subtle);

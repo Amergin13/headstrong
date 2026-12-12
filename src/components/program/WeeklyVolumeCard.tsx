@@ -1,7 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { ExerciseDefinition, ExperienceLevel, GoalPhase, WorkoutSession } from '../../engine/types';
-import { buildProgramWeeklyMuscleVolumes, formatMuscleSets, weeklyMuscleSummary } from '../../services/exerciseDetails';
+import type { MuscleVolumeZone } from '../../engine/hypertrophyVolume';
+import {
+  buildProgramWeeklyMuscleVolumes,
+  ExerciseWeeklyMuscleVolume,
+  formatMuscleSets,
+  muscleZoneLine,
+  muscleZoneWords,
+  weeklyMuscleSummary,
+  weekMuscleSets,
+  weekMuscleZone,
+} from '../../services/exerciseDetails';
 import { PlanWeekVolume } from '../../services/storage';
 import { triggerHaptic } from '../../utils/haptics';
 import { CoachSummaryText } from '../common/CoachSummaryText';
@@ -14,18 +24,44 @@ interface WeeklyVolumeCardProps {
   /** Weekly-set targets scale with training experience (hypertrophyVolume.ts). */
   experienceLevel?: ExperienceLevel;
   /**
-   * The plan week (storage.ts activePlanWeekVolume). With it, each muscle shows the sets logged in
-   * this plan week against the sets the week prescribes; the usual range for the goal is context.
+   * The plan week (storage.ts activePlanWeekVolume). With it, each muscle is judged on the sets the week
+   * prescribes, with the sets logged in this plan week as the fill.
    */
   planWeek?: PlanWeekVolume;
   className?: string;
 }
 
+const scalePosition = (v: number, max: number): string => `${Math.round((Math.max(0, Math.min(v, max)) / max) * 1000) / 10}%`;
+
 /**
- * Sets per muscle, a section of the This week card (H1-11). Two lines lead with the answer (does each muscle get
- * its usual range, and which has the most sets to go: weeklyMuscleSummary); the muscles sit behind one disclosure
- * as flat object rows, the same as every list in the app: name · usual range · direct and helping sets, with
- * "logged of planned" on the right and a tick once done. Helping muscles get half credit (fractional counting).
+ * One muscle's week on its scale (muscleVolumeScale): too few · enough · the usual range · past it, with a tick at
+ * the week's sets (the sets done so far are counted on the week card above).
+ */
+const MuscleSetScale: React.FC<{ muscle: ExerciseWeeklyMuscleVolume; label: string }> = ({ muscle, label }) => {
+  const scale = muscle.scale;
+  if (!scale) return null;
+  const sets = weekMuscleSets(muscle);
+  const max = Math.max(scale.ceiling, sets);
+  return (
+    <div className="wk-zone-scale" role="img" aria-label={label}>
+      <span className="wk-zone is-too-few" style={{ width: scalePosition(scale.floor, max) }} />
+      <span className="wk-zone is-enough" style={{ width: scalePosition(scale.rangeMin - scale.floor, max) }} />
+      <span className="wk-zone is-best" style={{ width: scalePosition(scale.rangeMax - scale.rangeMin, max) }} />
+      <span className="wk-zone is-beyond" />
+      <span className="wk-zone-mark" style={{ left: scalePosition(sets, max) }} />
+    </div>
+  );
+};
+
+const KEY_ZONES: MuscleVolumeZone[] = ['too_few', 'enough', 'best'];
+const ZONE_CLASS: Record<MuscleVolumeZone, string> = { too_few: 'is-too-few', enough: 'is-enough', best: 'is-best', beyond: 'is-beyond' };
+
+/**
+ * Sets per muscle, a section of the This week card (H1-11). The point of the sets: enough of them each week is what
+ * makes a muscle grow (or, losing fat, keeps it). Two lines lead with the answer (weeklyMuscleSummary): how many
+ * muscles get enough, and which get too few. Behind one disclosure, each muscle is a flat object row: name, what its
+ * sets do, the week's sets on the right, and a scale under it (too few · enough · most growth) with a tick at the
+ * week's sets. Muscles with too few come first.
  */
 export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
   workouts,
@@ -40,17 +76,15 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
     () => buildProgramWeeklyMuscleVolumes({ workouts, exerciseCatalog, goalPhase, experienceLevel, planWeek }),
     [workouts, exerciseCatalog, goalPhase, experienceLevel, planWeek]
   );
-  // On a plan: the muscles this week trains, most planned sets first. Off one: every muscle, most sets first.
-  const muscles = useMemo(
-    () =>
-      planWeek
-        ? allMuscles
-            .filter((m) => (m.planned ?? 0) > 0 || m.total > 0)
-            .sort((a, b) => (b.planned ?? 0) - (a.planned ?? 0) || b.total - a.total)
-        : [...allMuscles].sort((a, b) => b.total - a.total),
-    [allMuscles, planWeek]
-  );
+  // On a plan: the muscles this week trains. Off one: every muscle. Too few first, then most sets first.
+  const muscles = useMemo(() => {
+    const shown = planWeek ? allMuscles.filter((m) => (m.planned ?? 0) > 0) : [...allMuscles];
+    const short = (m: ExerciseWeeklyMuscleVolume) => (weekMuscleZone(m) === 'too_few' ? 0 : 1);
+    return shown.sort((a, b) => short(a) - short(b) || weekMuscleSets(b) - weekMuscleSets(a));
+  }, [allMuscles, planWeek]);
   const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation' });
+  const words = muscleZoneWords(muscles.find((m) => m.scale)?.scale?.aim ?? 'grow');
+  const onPlan = Boolean(planWeek);
 
   return (
     <section
@@ -87,31 +121,37 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeCardProps> = ({
             </span>
           </button>
           {open && (
-            <ul className="wk-object-rows" aria-label="Sets per muscle this week">
-              {muscles.map((m) => {
-                const done = m.planned !== undefined && m.planned > 0 && m.total >= m.planned;
-                return (
-                  <ObjectRow
-                    key={m.muscleKey}
-                    title={m.muscleName}
-                    status={done ? { kind: 'done' } : undefined}
-                    meta={[
-                      m.planned !== undefined ? `Usual ${m.targetMin}–${m.targetMax}` : undefined,
-                      // A muscle that helps in another lift gets half credit for its sets.
-                      m.fractional > 0
-                        ? m.direct > 0
-                          ? `${formatMuscleSets(m.direct)} direct + ${formatMuscleSets(m.fractional)} half credit`
-                          : 'All half credit'
-                        : undefined,
-                    ]}
-                    figure={{
-                      value: formatMuscleSets(m.total),
-                      tail: m.planned !== undefined ? ` of ${m.planned}` : ` of ${m.targetMin}–${m.targetMax}`,
-                    }}
-                  />
-                );
-              })}
-            </ul>
+            <>
+              <p className="wk-zone-key wk-caption" aria-hidden="true">
+                {KEY_ZONES.map((z) => (
+                  <span key={z} className="wk-zone-key-item">
+                    <span className={`wk-zone ${ZONE_CLASS[z]}`} />
+                    {z === 'too_few' ? 'Too few' : words[z]}
+                  </span>
+                ))}
+              </p>
+              <ul className="wk-object-rows" aria-label="Sets per muscle this week">
+                {muscles.map((m) => {
+                  const sets = weekMuscleSets(m);
+                  const line = muscleZoneLine(m);
+                  const done = onPlan ? `, ${formatMuscleSets(m.total)} done` : '';
+                  return (
+                    <ObjectRow
+                      key={m.muscleKey}
+                      title={m.muscleName}
+                      meta={[line]}
+                      figure={{ value: formatMuscleSets(sets), unit: sets === 1 ? 'set' : 'sets' }}
+                      below={
+                        <MuscleSetScale
+                          muscle={m}
+                          label={`${m.muscleName}: ${formatMuscleSets(sets)} sets ${onPlan ? 'planned' : 'in the last 7 days'}${done}. ${line}.`}
+                        />
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </>
           )}
         </div>
       )}
