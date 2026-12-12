@@ -925,20 +925,11 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         .pop() ?? null
     );
   }, [rawInspectedDay, todayDateStr, workouts]);
-  // Only upcoming, active (today), and completed program sessions can be inspected from the week strip.
-  // Past rest days (even with Health Connect steps/walks) never open as historical workouts.
-  const inspectedDay = rawInspectedDay
-    ? rawInspectedDay.isToday
-      ? rawInspectedDay
-      : rawInspectedDay.date < todayDateStr
-      ? inspectedLiftingWorkout
-        ? rawInspectedDay
-        : null
-      : rawInspectedDay.status === 'planned' && rawInspectedDay.plannedSession
-      ? rawInspectedDay
-      : null
-    : null;
+  // Every day on the week strip opens (H1-19): today, a done workout, a planned workout, or a rest day with the
+  // workout it could take. Past rest days (even with Health Connect steps/walks) never open as historical workouts.
+  const inspectedDay = rawInspectedDay;
   const isPastInspected = Boolean(inspectedDay && inspectedDay.date < todayDateStr && inspectedLiftingWorkout);
+  const isPastRestInspected = Boolean(inspectedDay && inspectedDay.date < todayDateStr && !inspectedLiftingWorkout);
   const isFutureInspected = Boolean(inspectedDay && inspectedDay.date > todayDateStr);
   const isNonTrainingView = inspectedDay
     ? inspectedDay.isToday
@@ -990,7 +981,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   // Never surface step count while an active workout is shown or when inspecting past/future days from the week strip.
   const overviewStepDay =
-    !showActiveExercises && !isFutureInspected && !isPastInspected && isNonTrainingToday
+    !showActiveExercises && !isFutureInspected && !isPastInspected && !isPastRestInspected && isNonTrainingToday
       ? todayStripDay ?? { date: todayDateStr, label: 'TODAY', status: 'rest' as const, isToday: true }
       : null;
   const overviewSteps = overviewStepDay ? stepsOnDate(biometrics, overviewStepDay.date) : 0;
@@ -1306,13 +1297,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   ])}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStripDate(null)}
-                className="wk-btn-secondary wk-tap shrink-0"
-              >
-                Back to today
-              </button>
             </div>
 
             <ObjectRowList className="mt-2" ariaLabel="Exercises">
@@ -1327,33 +1311,67 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               ))}
             </ObjectRowList>
           </section>
-        ) : (
-          <section aria-label="Planned rest day" className="wk-card">
-            <div className="wk-card-header">
-              <div>
-                <h2 className="wk-h1">Rest day</h2>
-                <p className="wk-caption mt-1">
-                  {formatWorkoutDate(inspectedDay.date)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedStripDate(null)}
-                className="wk-btn-secondary wk-tap shrink-0"
-              >
-                Back to today
-              </button>
-            </div>
-            <p className="wk-body mt-3 max-w-prose">
-              {trainingDaysOf(profile.habitAnchor).length > 0
-                ? `Not one of your training days (${formatTrainingDays(trainingDaysOf(profile.habitAnchor))}). Your muscles recover before the next workout.`
-                : 'Your muscles recover on this day before the next workout.'}
-            </p>
-          </section>
-        )
+        ) : null
       )}
 
-      {isNonTrainingView && !isFutureInspected && !isPastInspected && (
+      {inspectedDay && !inspectedDay.isToday && inspectedDay.status === 'rest' && (() => {
+        // A rest day: say why (a scheduled rest day, or a training day with no workout), then for a day ahead the
+        // workout that would be next on it and whether its muscles are recovered by then (recovery checks, never blocks).
+        const usualDays = trainingDayList;
+        const weekday = weekdayOf(inspectedDay.date);
+        const ahead = inspectedDay.date > todayDateStr;
+        const nextPlanned = stripDays.find((d) => d.date > inspectedDay.date && d.status === 'planned');
+        const title = inspectedDay.missed ? 'No workout' : 'Rest day';
+        const why = inspectedDay.missed
+          ? workouts.some((w) => w.completed && localDateString(new Date(getWorkoutCompletedAt(w))) > inspectedDay.date)
+            ? 'A training day with no workout logged.'
+            : `A training day with no workout logged. ${formatSentenceCase(rawSessionName)} is still next.`
+          : !ahead
+          ? 'No workout logged.'
+          : weekChanges?.removed?.includes(weekday)
+          ? `Scheduled rest day: you can't make ${weekday} this week.`
+          : usualDays.length > 0
+          ? `Scheduled rest day: your training days are ${formatTrainingDays(usualDays)}.`
+          : nextPlanned
+          ? `Scheduled rest day: recovery puts the next workout on ${nextPlanned.label}.`
+          : 'Scheduled rest day, so your muscles recover.';
+        const eligible = ahead ? inspectedDay.eligibleSession : undefined;
+        const eligibleName = eligible ? formatSentenceCase(eligible.name) : '';
+        const eligibleLine = !eligible
+          ? ''
+          : inspectedDay.eligibleReadyOn
+          ? `Train this day instead and ${eligibleName} is next, but its muscles are still recovering until ${formatWorkoutDate(inspectedDay.eligibleReadyOn)}.`
+          : `Train this day instead and ${eligibleName} is the workout; its muscles are recovered by then.`;
+        return (
+          <section aria-label={title} className="wk-card">
+            <div className="wk-card-header">
+              <div>
+                <h2 className="wk-h1">{title}</h2>
+                <p className="wk-caption mt-1">{formatWorkoutDate(inspectedDay.date)}</p>
+              </div>
+            </div>
+            <p className="wk-body mt-3 max-w-prose">{why}</p>
+            {eligible && (
+              <>
+                <p className="wk-body mt-2 max-w-prose">{eligibleLine}</p>
+                <ObjectRowList className="mt-2" ariaLabel={`${eligibleName} exercises`}>
+                  {eligible.exercises.map((ex, i) => (
+                    <ExerciseRow
+                      key={`${ex.exerciseId}-${i}`}
+                      name={ex.name}
+                      context={`${ex.setsCount} sets of ${ex.targetLabel}`}
+                      e1rmKg={plannedE1rmKg(ex.exerciseId)}
+                      onOpen={() => setDetailExerciseId(ex.exerciseId)}
+                    />
+                  ))}
+                </ObjectRowList>
+              </>
+            )}
+          </section>
+        );
+      })()}
+
+      {isNonTrainingView && !isFutureInspected && !isPastInspected && !isPastRestInspected && (
         <ActiveDayCard
           thisWeek={thisWeekActiveDay}
           recent={recentActivities}
@@ -1495,13 +1513,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                       : ''}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStripDate(null)}
-                  className="wk-btn-secondary wk-tap shrink-0"
-                >
-                  Back to today
-                </button>
               </div>
             </section>
             {buildCompletedExerciseSummaries({

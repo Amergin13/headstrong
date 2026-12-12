@@ -3659,6 +3659,37 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           onDays[5].plannedSession?.programWorkoutNumber === 2,
         `Training days place the queue on them; a passed training day is quiet and the same workout stays next (${shape})`
       );
+      // Every rest day ahead names the workout it could take: the queue's next after the planned days before it.
+      // Sat (today) is rest, Sun rest, Mon workout 2: Sunday could take workout 2; Tue (after Mon) could take workout 3.
+      const sunday = onDays[4];
+      const tuesday = onDays[6];
+      assert(
+        sunday.eligibleSession?.programWorkoutNumber === 2 &&
+          tuesday.eligibleSession?.programWorkoutNumber === 3 &&
+          !onDays[3].eligibleSession &&
+          !onDays[0].eligibleSession &&
+          !onDays[5].eligibleSession,
+        `A rest day ahead names the workout that would be next on it (Sun: ${sunday.eligibleSession?.programWorkoutNumber}, Tue: ${tuesday.eligibleSession?.programWorkoutNumber}); today, past days and workout days don't`
+      );
+      // Recovery checks: the day after a workout, the next one may still be recovering; when it is, say from when.
+      const afterMon = onDays[6];
+      assert(
+        afterMon.eligibleReadyOn === undefined || afterMon.eligibleReadyOn > afterMon.date,
+        'A rest day only names a ready-from day when it is later than that day'
+      );
+      const dailyNow = new Date(2026, 9, 26, 9, 0).getTime(); // Monday morning, workout 1 trained Sunday evening
+      const tight = buildWeekStrip({
+        workouts: [doneAt(1, new Date(2026, 9, 25, 18, 0).getTime())],
+        nextSession: generate6WeekMuscleBuildingWorkout(1, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Thu'],
+        now: dailyNow,
+      });
+      assert(
+        tight[4].label === 'Tue' && tight[4].eligibleSession?.programWorkoutNumber === 1 && tight[4].eligibleReadyOn !== undefined && tight[4].eligibleReadyOn > tight[4].date,
+        `Repeating the same workout two days later: the rest day says its muscles are still recovering (Tue ready on ${tight[4].eligibleReadyOn})`
+      );
       const fresh = buildWeekStrip({
         workouts: [],
         nextSession: generate6WeekMuscleBuildingWorkout(1, 80),
