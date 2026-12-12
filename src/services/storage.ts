@@ -1,4 +1,5 @@
 import { seedBodyweightKg } from '../engine/ema';
+import { cleanWeekDayChanges } from './sessionSchedule';
 import {
   AuthUser,
   BiometricLog,
@@ -70,7 +71,7 @@ const LEGACY_KEYS = {
  * Version of the saved-data format. Bump it and add a step to runStorageMigrations whenever
  * the shape of stored data changes, so existing athletes' history keeps loading.
  */
-export const STORAGE_SCHEMA_VERSION = 12;
+export const STORAGE_SCHEMA_VERSION = 13;
 const SCHEMA_VERSION_KEY = 'treise_schema_version';
 
 /**
@@ -644,6 +645,19 @@ export function runStorageMigrations(): void {
     }
     if (current < 12) {
       migrateConsolidateExerciseNames();
+    }
+    if (current < 13) {
+      // v13 adds `weekDayChanges` (one week's training-day changes, H1-19): keep it only when well formed.
+      const rawProfile = localStorage.getItem(KEYS.PROFILE);
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile);
+        if ('weekDayChanges' in parsed) {
+          const cleaned = cleanWeekDayChanges(parsed.weekDayChanges);
+          if (cleaned) parsed.weekDayChanges = cleaned;
+          else delete parsed.weekDayChanges;
+          localStorage.setItem(KEYS.PROFILE, JSON.stringify(parsed));
+        }
+      }
     }
     if (current < STORAGE_SCHEMA_VERSION) {
       localStorage.setItem(SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));
@@ -1759,6 +1773,10 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
     : rawActive;
   const importedExercises: ExerciseDefinition[] = Array.isArray(parsed.exercises) ? parsed.exercises : SEED_EXERCISES;
   profile.programType = normalizeProgramType(profile.programType);
+  // Same v13 step as loading from storage: one week's training-day changes kept only when well formed.
+  const importedWeekChanges = cleanWeekDayChanges(profile.weekDayChanges);
+  if (importedWeekChanges) profile.weekDayChanges = importedWeekChanges;
+  else delete profile.weekDayChanges;
 
   const repaired = needsV10Repair
     ? repairCorruptedDumbbellAndRepRangeState({

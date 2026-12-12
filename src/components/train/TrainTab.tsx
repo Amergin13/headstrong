@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { Suggestion } from '../common/Header';
 import { PageTopGradient } from '../common/PageTopGradient';
 import {
   BiometricLog,
@@ -67,7 +68,7 @@ import {
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { BLOCK_LENGTH_WEEKS, blockPhaseBrief, blockWeek, blockWeekLine } from '../../engine/periodization';
 import { buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
-import { describePlanWeek } from '../../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanWeeks, describePlanWeek } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton, CardDrillInButton } from '../common/Header';
@@ -78,7 +79,16 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { buildWeekStrip, formatTrainingDays, trainingDaysOf } from '../../services/sessionSchedule';
+import {
+  buildWeekStrip,
+  cleanWeekDayChanges,
+  forecastPlanWeek,
+  formatTrainingDays,
+  isTrainingDate,
+  trainingDaysOf,
+  weekChangesFor,
+  weekdayOf,
+} from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -714,9 +724,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         plan: trainingPlan,
         exerciseCatalog,
         trainingDays: trainingDaysOf(profile.habitAnchor),
+        weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor]
+    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges]
   );
 
   // Exercise overviews: personal notes written from the athlete's knowledge graph (engine-memoized).
@@ -940,6 +951,23 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const [focusStarted, setFocusStarted] = useState(false);
   const canFocus = showActiveExercises && !isNextSession && !isRestDayToday;
   const inFocus = canFocus && focusStarted;
+
+  // Not a training day, and the week's workouts left don't fit the days left (H1-19): offer today, this week only.
+  // Calm when the week fits: the strip already shows the next training day. Advisory: today's workout can start anyway.
+  const trainingDayList = trainingDaysOf(profile.habitAnchor);
+  const weekChanges = weekChangesFor(profile.weekDayChanges, todayDateStr);
+  const offerToday = useMemo(() => {
+    if (trainingDayList.length === 0 || weekChanges?.dismissed || !trainingPlan) return undefined;
+    if (isTrainingDate(todayDateStr, trainingDayList, weekChanges)) return undefined;
+    const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+    const weeks = buildPlanWeeks(trainingPlan, overview);
+    const week = weeks.find((w) => w.week === overview.activeWeek) ?? weeks.find((w) => w.status === 'current');
+    const forecast = week ? forecastPlanWeek({ week, plan: trainingPlan, profile, exerciseCatalog, todayStr: todayDateStr }) : undefined;
+    return forecast && !forecast.onTrack ? forecast : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainingDayList.join(','), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog]);
+  const todayWeekday = weekdayOf(todayDateStr);
+  const showOfferToday = Boolean(offerToday) && Boolean(onUpdateProfile) && !inFocus && !inspectedDay && !todayFinished && completedSets === 0;
   const prevCompletedSetsRef = useRef(completedSets);
   useEffect(() => {
     if (prevCompletedSetsRef.current === 0 && completedSets > 0) setFocusStarted(true);
@@ -1036,6 +1064,27 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       />
 
       <div ref={cardsTopRef} className="flex flex-col gap-3 mt-6">
+      {showOfferToday && offerToday && (
+        <section aria-label="This week" className="wk-card overflow-hidden">
+          <Suggestion
+            headline="Train today, this week only"
+            reason={`${offerToday.lines[0]} ${formatSentenceCase(rawSessionName)} fits today, and next week goes back to ${formatTrainingDays(trainingDayList)}.`}
+            applied={false}
+            onAccept={() => {
+              triggerHaptic('success');
+              onUpdateProfile?.({
+                weekDayChanges: cleanWeekDayChanges({
+                  ...weekChanges,
+                  weekStart: todayDateStr,
+                  added: [...(weekChanges?.added ?? []), todayWeekday],
+                  removed: (weekChanges?.removed ?? []).filter((d) => d !== todayWeekday),
+                }),
+              });
+            }}
+            onDismiss={() => onUpdateProfile?.({ weekDayChanges: cleanWeekDayChanges({ ...weekChanges, weekStart: todayDateStr, dismissed: true }) })}
+          />
+        </section>
+      )}
       {/* After today's session: lead with "complete" and the progress breakdown. */}
       {todayFinished && (!inspectedDay || inspectedDay.isToday) ? (() => {
         const finishedDayBio = biometrics.find((b) => b.date === todayFinished.workout.date);

@@ -3684,6 +3684,36 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const goals = await import('../../services/athleteGoals');
       const withDays = goals.sessionsPerWeekTarget({ ...NEW_USER_PROFILE, habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] }, goalSettings: { sessionsPerWeek: 5 } } as UserProfile);
       assert(withDays.perWeek === 3, `The weekly sessions goal is the number of training days (${withDays.perWeek})`);
+      // H1-19 PR 2: a change for one week only. Saturday Oct 24 added this week: workout 2 today, workout 3 Monday.
+      // Next week (from Oct 26) the change is ignored, so the usual days come back.
+      const thisWeekOnly = { weekStart: '2026-10-19', added: ['Sat' as const] };
+      const added = buildWeekStrip({
+        workouts: [doneAt(1, new Date(2026, 9, 19, 18, 0).getTime())],
+        nextSession: generate6WeekMuscleBuildingWorkout(2, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Mon', 'Wed', 'Fri'],
+        weekDayChanges: thisWeekOnly,
+        now: stripNow,
+      });
+      const cantMakeMonday = sched.upcomingTrainingDates(['Mon', 'Wed', 'Fri'], '2026-10-26', 2, { weekStart: '2026-10-26', removed: ['Mon'] });
+      assert(
+        added[3].isToday && added[3].status === 'planned' && added[3].plannedSession?.programWorkoutNumber === 2 &&
+          added[5].plannedSession?.programWorkoutNumber === 3 &&
+          sched.isTrainingDate('2026-10-31', ['Mon', 'Wed', 'Fri'], thisWeekOnly) === false &&
+          sched.weekChangesFor(thisWeekOnly, '2026-10-25') === thisWeekOnly &&
+          sched.weekChangesFor(thisWeekOnly, '2026-10-26') === undefined &&
+          cantMakeMonday.join() === '2026-10-28,2026-10-30' &&
+          sched.trainingDaysThisWeek(['Mon', 'Wed', 'Fri'], { weekStart: '2026-10-26', added: ['Sat'], removed: ['Mon'] }).join() === 'Wed,Fri,Sat',
+        `A day added or dropped for one week moves the queue that week only (${added.map((d) => `${d.label}:${d.status}`).join(' ')}; ${cantMakeMonday.join()})`
+      );
+      assert(
+        sched.cleanWeekDayChanges({ weekStart: '2026-10-21', added: ['Sat', 'Funday'], removed: ['Sat', 'Mon'], dismissed: 'yes' })?.weekStart === '2026-10-19' &&
+          JSON.stringify(sched.cleanWeekDayChanges({ weekStart: '2026-10-21', added: ['Sat', 'Funday'], removed: ['Sat', 'Mon'] })) === '{"weekStart":"2026-10-19","added":["Sat"],"removed":["Mon"]}' &&
+          sched.cleanWeekDayChanges({ weekStart: 'soon' }) === undefined &&
+          sched.cleanWeekDayChanges(null) === undefined,
+        'A saved week change keeps only real days, starts on its Monday, and a malformed one is dropped'
+      );
     }
 
     const first = buildExerciseInsight(generate6WeekMuscleBuildingWorkout(1, 80).exercises[0], [], 'Normal');
@@ -4126,9 +4156,26 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         behind.options[1].headline === 'Let Lower body B move into next week' &&
         behind.options[1].reason === 'The plan waits; its sets still count toward week 3.' &&
         addDay?.options[0]?.kind === 'add_day' &&
-        addDay.options[0].headline === 'Add Thursday' &&
+        addDay.options[0].headline === 'Add Thursday this week' &&
+        addDay.options[0].days?.join() === 'Thu' &&
         allLines.every((l) => runReadAloudQaGate(l).passed),
       `The plan week forecast: on track, or behind with ways to keep the main lifts, and nothing dropped (${allLines.join(' | ')})`
+    );
+    // H1-19 PR 2: with training days, line 2 says which workout goes on which day; a day added is for this week only
+    // and never one the athlete can't make.
+    const daysFit = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: wednesday, preferredDays: ['Wed', 'Fri'], usualDays: ['Mon', 'Wed', 'Fri'] });
+    const daysShort = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: new Date('2026-12-03T10:00:00'), preferredDays: ['Mon', 'Wed', 'Sat'], unavailableDays: ['Thu'], usualDays: ['Mon', 'Wed', 'Sat'] });
+    const dayLines = [daysFit, daysShort].flatMap((f) => [...(f?.lines ?? []), ...(f?.options ?? []).flatMap((o) => [o.headline, o.reason])]);
+    assert(
+      daysFit?.onTrack === true &&
+        daysFit.lines[1] === 'Upper body B today and Lower body B on Friday.' &&
+        daysShort?.onTrack === false &&
+        daysShort.lines[1] === 'Upper body B on Saturday; Lower body B moves into next week, and its sets still count.' &&
+        daysShort.options.find((o) => o.kind === 'add_day')?.days?.join() === 'Fri' &&
+        daysShort.options.find((o) => o.kind === 'add_day')?.headline === 'Add Friday this week' &&
+        daysShort.options.find((o) => o.kind === 'add_day')?.reason === 'Every workout left fits, and next week goes back to Monday, Wednesday and Saturday.' &&
+        dayLines.every((l) => runReadAloudQaGate(l).passed && !/behind|catch up|overdue/i.test(l)),
+      `With training days the week says which workout goes on which day, and a day added is this week only (${dayLines.join(' | ')})`
     );
   }
 
@@ -14286,6 +14333,33 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
           waistOn(roundTrip.biometrics, '2026-10-01') === 88 &&
           roundTrip.biometrics.find((l) => l.date === '2026-10-08')?.abdomenCm === 87,
         'Storage v11 folds abdomen readings into waist (keeping a same-day abdomen number), moves a pinned Abdomen chart to Waist, and old backups import the same way'
+      );
+    }
+
+    // G. Storage v13: one week's training-day changes (H1-19). A well-formed change survives the migration, a
+    // backup and a round trip; a malformed one is dropped; a profile without one is unchanged.
+    {
+      const week = { weekStart: '2026-11-30', added: ['Sat'], removed: ['Mon'] };
+      localStorage.setItem('treise_profile_v3', JSON.stringify({ ...NEW_USER_PROFILE, habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] }, weekDayChanges: { ...week, added: ['Sat', 'Someday'] } }));
+      localStorage.setItem('treise_schema_version', '12');
+      runStorageMigrations();
+      runStorageMigrations(); // idempotent
+      const migratedWeek = loadProfile().weekDayChanges;
+      const roundTrip = importUserDataJSON(exportAllUserDataJSON());
+      localStorage.setItem('treise_profile_v3', JSON.stringify({ ...NEW_USER_PROFILE, weekDayChanges: { weekStart: 'never' } }));
+      localStorage.setItem('treise_schema_version', '12');
+      runStorageMigrations();
+      const droppedBad = !('weekDayChanges' in (JSON.parse(localStorage.getItem('treise_profile_v3') || '{}') as object));
+      const oldBackup = importUserDataJSON(
+        JSON.stringify({ appVersion: '1.0.0', exportedAt: '2026-11-30T00:00:00Z', schemaVersion: 12, profile: { ...NEW_USER_PROFILE, weekDayChanges: { weekStart: '2026-12-02', added: ['Sun'] } }, biometrics: [], workouts: [], exercises: SEED_EXERCISES })
+      );
+      assert(
+        JSON.stringify(migratedWeek) === JSON.stringify(week) &&
+          JSON.stringify(roundTrip.profile.weekDayChanges) === JSON.stringify(week) &&
+          roundTrip.profile.habitAnchor?.preferredDays?.join() === 'Mon,Wed,Fri' &&
+          droppedBad &&
+          JSON.stringify(oldBackup.profile.weekDayChanges) === '{"weekStart":"2026-11-30","added":["Sun"]}',
+        `Storage v13 keeps a well-formed week change through migration, backup and round trip, and drops a malformed one (${JSON.stringify(migratedWeek)})`
       );
     }
 

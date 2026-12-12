@@ -1224,6 +1224,8 @@ export interface PlanWeekOption {
   reason: string;
   /** For the coach, who makes the change in the workout once it starts. */
   coachPrompt?: string;
+  /** add_day: the days to add, this week only (H1-19). */
+  days?: string[];
 }
 
 /**
@@ -1249,10 +1251,15 @@ export function planWeekForecast(input: {
   plan: TrainingPlan;
   /** True for a main lift (not an isolation lift such as curls, raises or calf raises). */
   isMainLift: (exerciseId: string) => boolean;
+  /** This week's training days, after the week's changes (trainingDaysThisWeek). */
   preferredDays?: string[];
+  /** Days the athlete said they can't make this week: never offered as a day to add. */
+  unavailableDays?: string[];
+  /** The usual training days, so a one-week change can say next week goes back to them. */
+  usualDays?: string[];
   today?: Date;
 }): PlanWeekForecast | undefined {
-  const { week, plan, isMainLift, preferredDays = [] } = input;
+  const { week, plan, isMainLift, preferredDays = [], unavailableDays = [], usualDays = [] } = input;
   const today = input.today ?? new Date();
   if (week.status !== 'current') return undefined;
   const lifting = week.workouts.filter((w) => !w.isActive);
@@ -1282,9 +1289,17 @@ export function planWeekForecast(input: {
     d.setDate(d.getDate() + i);
     openDays.push(WEEKDAY_SHORT[d.getDay()]);
   }
-  const days = preferredDays.length > 0 ? openDays.filter((d) => preferredDays.includes(d)) : openDays;
+  const hasDays = preferredDays.length > 0;
+  const days = hasDays ? openDays.filter((d) => preferredDays.includes(d)) : openDays.filter((d) => !unavailableDays.includes(d));
   const mainSets = { done: doneSets, left: leftSets };
   const setsLine = `Main lifts: ${doneSets} of ${doneSets + leftSets} sets done this week.`;
+  // With training days, line 2 says which workout goes on which day (H1-19): "Upper body B today, Lower body B on Friday."
+  const dayWordFor = (d: string) => {
+    const i = openDays.indexOf(d);
+    return i === 0 && !trainedToday ? 'today' : (i === 0 && trainedToday) || (i === 1 && !trainedToday) ? 'tomorrow' : `on ${WEEKDAY_LONG[d]}`;
+  };
+  const dayPlan = (n: number) => left.slice(0, n).map((w, i) => `${name(w)} ${dayWordFor(days[i])}`);
+  const capitalise = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
   if (left.length === 0) {
     return { onTrack: true, lines: ['Week done: every workout logged.', `Main lifts: ${doneSets} sets this week.`], mainSets, options: [] };
@@ -1292,18 +1307,28 @@ export function planWeekForecast(input: {
   const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   const workoutWord = (n: number) => `${n} ${n === 1 ? 'workout' : 'workouts'}`;
   if (left.length <= days.length) {
-    return { onTrack: true, lines: [`On track: ${workoutWord(left.length)} left, ${dayWord(days.length)} to train.`, setsLine], mainSets, options: [] };
+    return {
+      onTrack: true,
+      lines: [`On track: ${workoutWord(left.length)} left, ${dayWord(days.length)} to train.`, hasDays ? `${capitalise(and(dayPlan(left.length)))}.` : setsLine],
+      mainSets,
+      options: [],
+    };
   }
 
   const options: PlanWeekOption[] = [];
-  const spare = openDays.filter((d) => !days.includes(d));
+  const spare = openDays.filter((d) => !days.includes(d) && !unavailableDays.includes(d));
   const short = left.length - days.length;
   if (spare.length >= short) {
     const added = spare.slice(0, short).map((d) => WEEKDAY_LONG[d]);
+    const usual = WEEKDAY_SHORT.slice(1).concat('Sun').filter((d) => usualDays.includes(d)).map((d) => WEEKDAY_LONG[d]);
     options.push({
       kind: 'add_day',
-      headline: `Add ${and(added)}`,
-      reason: `${short === 1 ? 'One more day fits' : `${short} more days fit`} every workout left this week.`,
+      headline: hasDays ? `Add ${and(added)} this week` : `Add ${and(added)}`,
+      reason:
+        hasDays && usual.length > 0
+          ? `Every workout left fits, and next week goes back to ${and(usual)}.`
+          : `${short === 1 ? 'One more day fits' : `${short} more days fit`} every workout left this week.`,
+      days: spare.slice(0, short),
     });
   }
   if (left.length >= 2) {
@@ -1329,7 +1354,9 @@ export function planWeekForecast(input: {
       days.length === 0
         ? `${formatSentenceCase(workoutWord(left.length))} left and no training days left this week.`
         : `${formatSentenceCase(workoutWord(left.length))} left, ${dayWord(days.length)} to train this week.`,
-      setsLine,
+      hasDays
+        ? `${days.length > 0 ? `${capitalise(and(dayPlan(days.length)))}; ` : ''}${and(moving)} ${moving.length === 1 ? 'moves' : 'move'} into next week, and ${moving.length === 1 ? 'its' : 'their'} sets still count.`
+        : setsLine,
     ],
     mainSets,
     options,

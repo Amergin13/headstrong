@@ -13,8 +13,11 @@ import {
   planWorkoutLabel,
 } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
+import { PlanWeekForecast, PlanWeekOverview, planWeekForecast } from '../engine/muscleBuildingProgram';
+import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import type { UserProfile } from '../engine/types';
 import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
-import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekdayShort, WorkoutSession } from '../engine/types';
+import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekDayChanges, WeekdayShort, WorkoutSession } from '../engine/types';
 import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
 import { isWorkingSet } from '../engine/sets';
@@ -92,16 +95,58 @@ export function weekdaysNamedIn(text: string): WeekdayShort[] {
   return WEEKDAY_WORDS.filter(([, re]) => re.test(lower)).map(([d]) => d);
 }
 
+/** The training weekday a local date falls on ("Mon" … "Sun"). */
+export function weekdayOf(date: string): WeekdayShort {
+  return WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort;
+}
+
+/** A saved week change that is well formed, else undefined (storage migration v13 and backup import). */
+export function cleanWeekDayChanges(raw: unknown): WeekDayChanges | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.weekStart !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.weekStart)) return undefined;
+  const days = (v: unknown) => (Array.isArray(v) ? TRAINING_WEEKDAYS.filter((d) => v.includes(d)) : []);
+  const added = days(r.added);
+  const removed = days(r.removed).filter((d) => !added.includes(d));
+  return {
+    weekStart: weekStart(r.weekStart),
+    ...(added.length ? { added } : {}),
+    ...(removed.length ? { removed } : {}),
+    ...(r.dismissed === true ? { dismissed: true } : {}),
+  };
+}
+
+/** The week change in force for the week `todayStr` falls in, else undefined (a passed week snaps back). */
+export function weekChangesFor(changes: WeekDayChanges | undefined, todayStr: string): WeekDayChanges | undefined {
+  return changes && changes.weekStart === weekStart(todayStr) ? changes : undefined;
+}
+
+/** Is `date` a training day: one of the usual days, with that week's additions and days the athlete can't make. */
+export function isTrainingDate(date: string, days: WeekdayShort[], changes?: WeekDayChanges): boolean {
+  const wd = WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort;
+  if (changes && weekStart(date) === changes.weekStart) {
+    if (changes.removed?.includes(wd)) return false;
+    if (changes.added?.includes(wd)) return true;
+  }
+  return days.includes(wd);
+}
+
+/** The week's training days after its changes (Program > This week, the week forecast). */
+export function trainingDaysThisWeek(days: WeekdayShort[], changes: WeekDayChanges | undefined): WeekdayShort[] {
+  return TRAINING_WEEKDAYS.filter((d) => (changes?.removed?.includes(d) ? false : changes?.added?.includes(d) || days.includes(d)));
+}
+
 /**
  * The next `count` training-day dates from `fromDate` (inclusive): the days each workout left in the queue
- * goes on, in plan order. Empty without training days.
+ * goes on, in plan order, with this week's changes. Empty without training days.
  */
-export function upcomingTrainingDates(days: WeekdayShort[], fromDate: string, count: number): string[] {
+export function upcomingTrainingDates(days: WeekdayShort[], fromDate: string, count: number, changes?: WeekDayChanges): string[] {
   if (days.length === 0 || count <= 0) return [];
   const out: string[] = [];
   const d = parseLocalDate(fromDate);
   for (let i = 0; out.length < count && i < count * 7 + 7; i++) {
-    if (days.includes(WEEKDAY_LABELS[d.getDay()] as WeekdayShort)) out.push(localDateString(d));
+    const date = localDateString(d);
+    if (isTrainingDate(date, days, changes)) out.push(date);
     d.setDate(d.getDate() + 1);
   }
   return out;
@@ -117,9 +162,11 @@ export function datesForWorkoutsLeft(input: {
   trainingDays: WeekdayShort[];
   todayStr: string;
   trainedToday: boolean;
+  /** This week's changes (days added or that the athlete can't make). */
+  weekDayChanges?: WeekDayChanges;
 }): Array<string | undefined> {
   const sunday = localDateOffset(6, parseLocalDate(weekStart(input.todayStr)));
-  return upcomingTrainingDates(input.trainingDays, nextTrainingDateFrom(input.todayStr, input.trainedToday), input.count).map((d) =>
+  return upcomingTrainingDates(input.trainingDays, nextTrainingDateFrom(input.todayStr, input.trainedToday), input.count, input.weekDayChanges).map((d) =>
     d <= sunday ? d : undefined
   );
 }
@@ -268,6 +315,8 @@ export function buildWeekStrip(input: {
   exerciseCatalog: ExerciseDefinition[];
   /** The athlete's training days (trainingDaysOf): workouts go on them in plan order. Empty: recovery decides. */
   trainingDays?: WeekdayShort[];
+  /** This week's changes to the training days (weekChangesFor). */
+  weekDayChanges?: WeekDayChanges;
   now?: number;
   daysBefore?: number;
   daysAfter?: number;
@@ -291,7 +340,7 @@ export function buildWeekStrip(input: {
   const planned = new Set<string>();
   const plannedSessions = new Map<string, WorkoutSession>();
   const trainingDays = input.trainingDays ?? [];
-  const isTrainingDay = (date: string) => trainingDays.includes(WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort);
+  const isTrainingDay = (date: string) => isTrainingDate(date, trainingDays, input.weekDayChanges);
   // Today's session pushed onto a later day (a logged rest day) starts there.
   const pushedTo =
     input.nextSession.date > todayStr && input.nextSession.date <= lastDate && !input.nextSession.completed ? input.nextSession.date : undefined;
@@ -302,7 +351,7 @@ export function buildWeekStrip(input: {
     // A training day that passed without a workout changes nothing: the same workout is simply next.
     const from = pushedTo ?? nextTrainingDateFrom(todayStr, trained.has(todayStr));
     let next = input.nextSession;
-    for (const day of upcomingTrainingDates(trainingDays, from, daysAfter + 1)) {
+    for (const day of upcomingTrainingDates(trainingDays, from, daysAfter + 1, input.weekDayChanges)) {
       if (day > lastDate) break;
       planned.add(day);
       plannedSessions.set(day, next);
@@ -461,4 +510,34 @@ export function evaluateHabitAnchor(
     headline: days.length > 0 ? `Preferred days: ${days.join(', ')}` : 'Habit anchor active',
     detail: cuePart ? `Cue: ${cuePart}` : timePart ? `Preferred window: ${timePart}` : undefined,
   };
+}
+
+
+/**
+ * Will this plan week's workouts left fit the training days left (H1-19)? The week forecast with this week's
+ * day changes applied: Program > This week and the Workout tab's non-training days read the same answer.
+ */
+export function forecastPlanWeek(input: {
+  week: PlanWeekOverview;
+  plan: TrainingPlan;
+  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'>;
+  exerciseCatalog: ExerciseDefinition[];
+  todayStr?: string;
+}): PlanWeekForecast | undefined {
+  const todayStr = input.todayStr ?? localDateString();
+  const days = trainingDaysOf(input.profile.habitAnchor);
+  const changes = weekChangesFor(input.profile.weekDayChanges, todayStr);
+  const byId = new Map(input.exerciseCatalog.map((d) => [d.id, d]));
+  return planWeekForecast({
+    week: input.week,
+    plan: input.plan,
+    isMainLift: (id) => {
+      const def = byId.get(id);
+      return Boolean(def) && !getExerciseBiomechanicalMeta(def!).isIsolation;
+    },
+    preferredDays: trainingDaysThisWeek(days, changes),
+    unavailableDays: changes?.removed,
+    usualDays: days,
+    today: parseLocalDate(todayStr),
+  });
 }
