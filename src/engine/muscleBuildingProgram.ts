@@ -1267,6 +1267,8 @@ export interface PlanWeekForecast {
   lines: [string, string];
   mainSets: { done: number; left: number };
   options: PlanWeekOption[];
+  /** Short on days: the workouts that don't fit the days left (workout numbers, in order). */
+  notFitting?: number[];
 }
 
 /**
@@ -1357,16 +1359,24 @@ export function planWeekForecast(input: {
   const spare = openDays.filter((d) => !days.includes(d) && !unavailableDays.includes(d));
   const short = left.length - days.length;
   if (spare.length >= short) {
-    const added = spare.slice(0, short).map((d) => WEEKDAY_LONG[d]);
+    const addedDays = spare.slice(0, short);
+    const added = addedDays.map((d) => WEEKDAY_LONG[d]);
     const usual = WEEKDAY_SHORT.slice(1).concat('Sun').filter((d) => usualDays.includes(d)).map((d) => WEEKDAY_LONG[d]);
+    // The workout that lands on an added day: the workouts left go on the week's days in order, the added ones included.
+    const withAdded = openDays.filter((d) => days.includes(d) || addedDays.includes(d));
+    const landing = (d: string) => left[withAdded.indexOf(d)];
+    const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+    const back = hasDays && usual.length > 0 ? ` Next week goes back to ${and(usual)}.` : '';
     options.push({
       kind: 'add_day',
-      headline: hasDays ? `Add ${and(added)} this week` : `Add ${and(added)}`,
-      reason:
-        hasDays && usual.length > 0
-          ? `Every workout left fits, and next week goes back to ${and(usual)}.`
-          : `${short === 1 ? 'One more day fits' : `${short} more days fit`} every workout left this week.`,
-      days: spare.slice(0, short),
+      headline:
+        addedDays.length === 1 && landing(addedDays[0])
+          ? `Train ${lowerFirst(name(landing(addedDays[0])))} ${dayWordFor(addedDays[0])}`
+          : hasDays
+          ? `Add ${and(added)} this week`
+          : `Add ${and(added)}`,
+      reason: `It fits every workout left into this week, so each muscle gets this week's planned sets.${back}`,
+      days: addedDays,
     });
   }
   if (left.length >= 2) {
@@ -1399,6 +1409,7 @@ export function planWeekForecast(input: {
     ],
     mainSets,
     options,
+    notFitting: left.slice(days.length).map((w) => w.workoutNumber),
   };
 }
 

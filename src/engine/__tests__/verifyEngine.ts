@@ -3672,6 +3672,28 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           !onDays[5].restLines,
         `Rest days carry their own two lines, counting the workouts planned before them (Tue: ${tuesdayRest.restLines?.[1]}; Wed: ${onDays[0].restLines?.[1]})`
       );
+      // Android reminders (H1-19): the morning after the next training day, the suggestion as if it passed with nothing
+      // logged; none once the week can't fit a day, or when the athlete dismissed this week's suggestion.
+      {
+        const { buildWeekReminder } = await import('../../services/nativeReminders');
+        const { getPlanById } = await import('../trainingPlans');
+        const { runReadAloudQaGate } = await import('../contentStrategy');
+        const remPlan = getPlanById('starter_6wk', 'Lean Bulk');
+        const remProfile = { habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] } } as Parameters<typeof buildWeekReminder>[0]['profile'];
+        const at = (d: string) => buildWeekReminder({ workouts: [], plan: remPlan, profile: remProfile, exerciseCatalog: SEED_EXERCISES, now: new Date(d) });
+        const monday = at('2026-12-07T08:00:00');
+        const friday = at('2026-12-11T08:00:00');
+        const dismissed = buildWeekReminder({ workouts: [], plan: remPlan, profile: { ...remProfile, weekDayChanges: { weekStart: '2026-12-07', dismissed: true } }, exerciseCatalog: SEED_EXERCISES, now: new Date('2026-12-07T08:00:00') });
+        assert(
+          monday?.at === new Date('2026-12-08T09:00:00').getTime() &&
+            /^Train .+ today$/.test(monday.title) &&
+            runReadAloudQaGate(monday.title).passed &&
+            runReadAloudQaGate(monday.body).passed &&
+            friday === undefined &&
+            dismissed === undefined,
+          `A missed training day brings the next morning's suggestion as a phone reminder (${monday?.title} | ${monday?.body})`
+        );
+      }
       // The rest day empty state (H1-19): why rest matters, then the muscles still recovering and when.
       {
         const rec = await import('../recovery');
@@ -4128,20 +4150,25 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const offPlan = weeklyMuscleSummary([m('Chest', 'Chest', 12, undefined), m('Calves', 'Calves', 4, undefined)]);
       const keep = weeklyMuscleSummary([m('Chest', 'Chest', 0, 5, 'Cut / Recomp'), m('Calves', 'Calves', 0, 4, 'Cut / Recomp')]);
       const lighter = weeklyMuscleSummary([m('Chest', 'Chest', 0, 4)], { lighterWeek: true });
+      // Short on days (H1-19): line 2 says what the workouts that don't fit would cost, by muscle.
+      const without = weeklyMuscleSummary(week3, { without: { names: ['Lower body B'], sets: { Hamstrings: 9, Chest: 1 } } });
+      const withoutNone = weeklyMuscleSummary(week3, { without: { names: ['Upper body B'], sets: { Chest: 0.5 } } });
       const rowLines = week3.map(muscleZoneLine);
-      const all = [mixed, allEnough, allBest, offPlan, keep, lighter].flat();
+      const all = [mixed, allEnough, allBest, offPlan, keep, lighter, without, withoutNone].flat();
       const scaleRows = buildProgramWeeklyMuscleVolumes({ workouts: [], exerciseCatalog: [], goalPhase: 'Lean Bulk' });
       assert(
-        mixed.join(' / ') === 'Your plan gives 2 of 4 muscles enough sets to grow this week. / Too few for back and calves.' &&
-          allEnough.join(' / ') === 'Your plan gives every muscle enough sets to grow this week. / 1 of 2 get enough sets to grow the most.' &&
-          allBest[1] === 'Every muscle gets enough sets to grow the most.' &&
-          offPlan.join(' / ') === '1 of 2 muscles got enough sets to grow in the last 7 days. / Too few for calves.' &&
-          keep[0] === 'Your plan gives 1 of 2 muscles enough sets to keep muscle this week.' &&
+        mixed.join(' / ') === 'Every muscle except your back and calves gets the sets it needs to grow this week.' &&
+          allEnough.join(' / ') === 'Every muscle gets the sets it needs to grow this week.' &&
+          allBest.length === 1 &&
+          offPlan.join(' / ') === 'Every muscle except your calves gets the sets it needs to grow over the last 7 days.' &&
+          keep[0] === 'Every muscle except your calves gets the sets it needs to keep its muscle this week.' &&
+          without[1] === "Without Lower body B this week, your hamstrings won't get enough sets to grow." &&
+          withoutNone[1] === 'Even without Upper body B this week, no muscle drops below the sets it needs to grow.' &&
           lighter[0].startsWith('A lighter week') &&
           rowLines.join(' | ') === 'Enough to grow | Too few to grow · needs 10 | Too few to grow · needs 8 | Most growth' &&
           scaleRows.every((r) => r.scale && r.scale.floor <= r.scale.rangeMin && r.scale.rangeMax <= r.scale.ceiling) &&
           [...all, ...rowLines].every((l) => runReadAloudQaGate(l).passed),
-        `Sets per muscle: enough to grow first, then too few by name (${all.join(' | ')} || ${rowLines.join(' | ')})`
+        `Sets per muscle: line 1 names the muscles with too few; line 2 only when workouts don't fit (${all.join(' | ')} || ${rowLines.join(' | ')})`
       );
     }
     // Science alignment: losing fat trims the building range by ~30% (never below MV), and every built-in plan keeps
@@ -4223,8 +4250,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         behind.options[1].headline === 'Let Lower body B move into next week' &&
         behind.options[1].reason === 'The plan waits; its sets still count toward week 3.' &&
         addDay?.options[0]?.kind === 'add_day' &&
-        addDay.options[0].headline === 'Add Thursday this week' &&
+        // The added day names the workout that lands on it (H1-19): today, the next workout in order.
+        addDay.options[0].headline === 'Train upper body B today' &&
         addDay.options[0].days?.join() === 'Thu' &&
+        behind.notFitting?.join() === '12' &&
         allLines.every((l) => runReadAloudQaGate(l).passed),
       `The plan week forecast: on track, or behind with ways to keep the main lifts, and nothing dropped (${allLines.join(' | ')})`
     );
@@ -4245,8 +4274,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         daysShort?.onTrack === false &&
         daysShort.lines[1] === 'Upper body B on Saturday; Lower body B moves into next week, and its sets still count.' &&
         daysShort.options.find((o) => o.kind === 'add_day')?.days?.join() === 'Fri' &&
-        daysShort.options.find((o) => o.kind === 'add_day')?.headline === 'Add Friday this week' &&
-        daysShort.options.find((o) => o.kind === 'add_day')?.reason === 'Every workout left fits, and next week goes back to Monday, Wednesday and Saturday.' &&
+        daysShort.options.find((o) => o.kind === 'add_day')?.headline === 'Train upper body B tomorrow' &&
+        daysShort.options.find((o) => o.kind === 'add_day')?.reason === "It fits every workout left into this week, so each muscle gets this week's planned sets. Next week goes back to Monday, Wednesday and Saturday." &&
         dayLines.every((l) => runReadAloudQaGate(l).passed && !/behind|catch up|overdue/i.test(l)),
       `With training days the week says which workout goes on which day, and a day added is this week only (${dayLines.join(' | ')})`
     );

@@ -18,6 +18,7 @@ import {
   resolveWorkoutDisplaySettings,
   resolveRirTrackingEnabled,
   isWhoopConfigured,
+  type WeekdayShort,
 } from '../../engine/types';
 import type { StateChangeBy } from '../../engine/objectModel';
 import { getActiveEquipmentInventory } from '../../engine/equipmentInventory';
@@ -45,7 +46,7 @@ import {
   READY_THRESHOLD, getWorkoutCompletedAt } from '../../engine/recovery';
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { ActivityLog } from '../../engine/activeDays';
-import { formatShortDate, formatWorkoutDate, localDateString } from '../../utils/date';
+import { formatShortDate, formatWorkoutDate, localDateString, weekStart } from '../../utils/date';
 import { ExerciseRow, ObjectRowList, joinMeta } from '../common/ObjectRow';
 import { buildPersonalBests } from '../../services/progressOverview';
 import { formatSentenceCase } from '../../utils/typography';
@@ -878,9 +879,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const trainingDayList = trainingDaysOf(profile.habitAnchor);
   const weekChanges = weekChangesFor(profile.weekDayChanges, todayDateStr);
   // The week needs today (whether or not the suggestion was dismissed); the suggestion shows until it is dismissed.
-  const weekNeedsToday = useMemo(() => {
+  const weekShort = useMemo(() => {
     if (trainingDayList.length === 0 || !trainingPlan) return undefined;
-    if (isTrainingDate(todayDateStr, trainingDayList, weekChanges)) return undefined;
     const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
     const weeks = buildPlanWeeks(trainingPlan, overview);
     const week = weeks.find((w) => w.week === overview.activeWeek) ?? weeks.find((w) => w.status === 'current');
@@ -888,6 +888,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     return forecast && !forecast.onTrack ? forecast : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trainingDayList.join(","), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog, activeWorkout.programWorkoutNumber]);
+  const weekNeedsToday = weekShort && !isTrainingDate(todayDateStr, trainingDayList, weekChanges) ? weekShort : undefined;
   const offerToday = weekChanges?.dismissed ? undefined : weekNeedsToday;
   const isRestDayToday = activeWorkout.date > todayDateStr && completedSets === 0;
   // A day off the week needs: today stays a rest day, with its workout hidden, until the athlete accepts the "Train …
@@ -944,7 +945,16 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   );
   const showOfferToday = Boolean(offerToday) && Boolean(onUpdateProfile) && !inFocus && !inspectedDay && !todayFinished && completedSets === 0;
   const inspectedRestDay = inspectedDay && !inspectedDay.isToday && inspectedDay.status === 'rest' ? inspectedDay : null;
-  const restView: [string, string] | null = inspectedRestDay
+  // A rest day ahead this week that the week needs (H1-19): the same suggestion as on the Program page, in place of the
+  // rest day view, until accepted or dismissed.
+  const addDayOption = weekShort && !weekChanges?.dismissed ? weekShort.options.find((o) => o.kind === 'add_day') : undefined;
+  const offerRestDay =
+    inspectedRestDay && onUpdateProfile && addDayOption?.days && inspectedRestDay.date > todayDateStr && weekStart(inspectedRestDay.date) === weekStart(todayDateStr) && addDayOption.days.includes(weekdayOf(inspectedRestDay.date))
+      ? addDayOption
+      : undefined;
+  const restView: [string, string] | null = offerRestDay
+    ? null
+    : inspectedRestDay
     ? inspectedRestDay.restLines ?? null
     : isNonTrainingToday && !inspectedDay && !showOfferToday
     ? restLines
@@ -1037,6 +1047,29 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   weekStart: todayDateStr,
                   added: [...(weekChanges?.added ?? []), todayWeekday],
                   removed: (weekChanges?.removed ?? []).filter((d) => d !== todayWeekday),
+                }),
+              });
+            }}
+            onDismiss={() => onUpdateProfile?.({ weekDayChanges: cleanWeekDayChanges({ ...weekChanges, weekStart: todayDateStr, dismissed: true }) })}
+          />
+        </section>
+      )}
+      {offerRestDay?.days && (
+        <section aria-label="This week" className="wk-card overflow-hidden">
+          <Suggestion
+            illustration={OFFER_TODAY_ILLUSTRATION}
+            headline={offerRestDay.headline}
+            reason={offerRestDay.reason}
+            applied={false}
+            onAccept={() => {
+              triggerHaptic('success');
+              const days = offerRestDay.days as WeekdayShort[];
+              onUpdateProfile?.({
+                weekDayChanges: cleanWeekDayChanges({
+                  ...weekChanges,
+                  weekStart: todayDateStr,
+                  added: [...(weekChanges?.added ?? []), ...days],
+                  removed: (weekChanges?.removed ?? []).filter((d) => !days.includes(d)),
                 }),
               });
             }}
