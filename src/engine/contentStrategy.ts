@@ -628,7 +628,7 @@ export const PRAGMATIC_VISIBILITY_MATRIX: PragmaticContextSpec[] = [
   {
     mode: 'rest_day',
     label: 'Rest Day / Active Recovery Today',
-    shownSurfaces: ['Rest day logged / status card', 'Active day logger', 'Steps card'],
+    shownSurfaces: ['Rest day logged / status card', 'Train … today suggestion until accepted or dismissed'],
     suppressedSurfaces: ['Empty exercise set inputs'],
     semioticNote: 'Always labeled "Rest day" / "Rest day logged", never "Non-training day".',
   },

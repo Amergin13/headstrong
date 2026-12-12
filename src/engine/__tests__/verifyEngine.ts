@@ -3690,6 +3690,21 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         tight[4].label === 'Tue' && tight[4].eligibleSession?.programWorkoutNumber === 1 && tight[4].eligibleReadyOn !== undefined && tight[4].eligibleReadyOn > tight[4].date,
         `Repeating the same workout two days later: the rest day says its muscles are still recovering (Tue ready on ${tight[4].eligibleReadyOn})`
       );
+      // The rest day empty state (H1-19): why rest matters, then the muscles still recovering and when.
+      {
+        const rec = await import('../recovery');
+        const { runReadAloudQaGate } = await import('../contentStrategy');
+        const after = doneAt(1, stripNow - 16 * HOUR);
+        const [why, recovering] = rec.restDayLines([after], SEED_EXERCISES, stripNow);
+        const [, recovered] = rec.restDayLines([doneAt(1, stripNow - 10 * 24 * HOUR)], SEED_EXERCISES, stripNow);
+        assert(
+          /repairs the work/.test(why) &&
+            /^Your .+ (is|are) still recovering, (all )?ready .+\.$/.test(recovering) &&
+            recovered === 'Every muscle has recovered, so your next workout starts fresh.' &&
+            [why, recovering, recovered].every((l) => runReadAloudQaGate(l).passed),
+          `A rest day says why rest matters, then what is still recovering (${recovering}) or that everything has`
+        );
+      }
       const fresh = buildWeekStrip({
         workouts: [],
         nextSession: generate6WeekMuscleBuildingWorkout(1, 80),
@@ -4220,7 +4235,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         onTrack.lines[0] === 'On track: 2 workouts left, 5 days to train.' &&
         onTrack.lines[1] === 'Main lifts: 6 of 12 sets done this week.' &&
         behind?.onTrack === false &&
-        behind.lines[0] === '2 workouts left, 1 day to train this week.' &&
+        behind.lines[0] === 'Short on days: 2 workouts left, 1 day to train this week.' &&
         behind.options.map((o) => o.kind).join(',') === 'main_lifts_only,next_week' &&
         behind.options[0].headline === 'Fold Lower body B into Upper body B' &&
         behind.options[1].headline === 'Let Lower body B move into next week' &&
@@ -7395,9 +7410,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           !pwMod.resolveProgressWidgets(undefined).includes('steps') &&
             analyticsSrc.includes("hasWidget('steps')") &&
             analyticsSrc.includes('title="Activity & recovery"') &&
-            trainTabSrc.includes("Today's steps") &&
-            trainTabSrc.includes('stepsOnDate('),
-          'Steps (in the Activity & recovery card) stays opt-in on Progress and appears on non-training days in the Workout day overview'
+            !trainTabSrc.includes("Today's steps") &&
+            !trainTabSrc.includes('stepsOnDate('),
+          'Steps (in the Activity & recovery card) stays opt-in on Progress; the Workout rest day shows no step count'
         );
         const toggleStepsOn = await say('add steps to my progress page', profile);
         const toggleStepsOff = await say('hide steps from my progress page', { ...profile, progressWidgets: toggleStepsOn.updatedProfile!.progressWidgets });
@@ -9163,13 +9178,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         trainTabSrc.includes('hasRecoveryAdvisory && (') &&
         trainTabSrc.includes('isNonTrainingView') &&
         trainTabSrc.includes('showActiveExercises') &&
-        trainTabSrc.includes('<ActiveDayCard') &&
+        !trainTabSrc.includes('<ActiveDayCard') &&
+        !trainTabSrc.includes("Today's steps") &&
         progCardSrc.includes('export const ProgramProgressCard') &&
         progCardSrc.includes('export const CurrentSessionCard') &&
         progCardSrc.includes('<CardDrillInButton') &&
         progCardSrc.includes('label={`Open program (${formattedTitle})`}') &&
         progCardSrc.includes('Workout sets completed'),
-      'Workout page separates ProgramProgressCard (phase + description + arrow link to Program) and CurrentSessionCard (workout title + sets bar), gates both in Workout options, shows recovery only as the in-context advisory when it changes today, and hides workout cards on non-training days'
+      'Workout page separates ProgramProgressCard (phase + description + arrow link to Program) and CurrentSessionCard (workout title + sets bar), gates both in Workout options, shows recovery only as the in-context advisory when it changes today, and hides workout cards on non-training days, which carry no steps or active day cards'
     );
     assert(
       /\.wk-input\s*\{[\s\S]*?min-height:\s*48px;/.test(idxCssSrc) &&
@@ -11414,7 +11430,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       !trendSrc.includes('EXAMPLE_SERIES') &&
         !trendSrc.includes('>Example<') &&
         emptyStrengthCharts[0]?.points.length === 0 &&
-        trainSrc53.includes('!showActiveExercises && !isFutureInspected') &&
+        !trainSrc53.includes('stepsOnDate(') &&
         trainSrc53.includes('Upcoming training day') &&
         trainSrc53.includes('liveInsightWorkouts') &&
         exCardSrc53.includes('Exercise notes') &&
@@ -17743,12 +17759,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         freshStrip74[3].isToday &&
         freshStrip74[3].status === 'planned' &&
         !trainSrc74.includes('activeDates: activeDayDates(activities)') &&
-        trainSrc74.includes('!showActiveExercises && !isFutureInspected && !isPastInspected && isNonTrainingToday') &&
+        !trainSrc74.includes('stepsOnDate(') &&
         trainSrc74.includes('aria-label="Completed training day"') &&
         headerSrc74.includes('const isSelectable = Boolean(') &&
         headerSrc74.includes("day.status === 'trained'") &&
         !schedSrc74.includes('...(input.activeDates'),
-      'Workout week strip excludes Health Connect steps/non-program activities and only allows inspecting upcoming, active, and completed program sessions'
+      'Workout week strip excludes Health Connect steps/non-program activities, shows no step count, and every day opens'
     );
   }
 

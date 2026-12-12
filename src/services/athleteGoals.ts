@@ -31,20 +31,21 @@ import { plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
 import { calculateEmaSeries } from '../engine/ema';
-import { PlanOverview, TrainingPlan, buildPlanOverview, buildPlanRoadmap, describePlanWeek, planMainLiftIds } from '../engine/muscleBuildingProgram';
+import { PlanOverview, TrainingPlan, buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planMainLiftIds } from '../engine/muscleBuildingProgram';
 import { STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { bodyweightOnDate, seedBodyweightKg } from '../engine/ema';
 import { evaluateStrengthStandard, standardsAge } from '../engine/strengthStandards';
 import { resolveActivePlan } from '../engine/trainingPlans';
 import { stepsOnDate } from '../engine/wearableReadings';
-import { BiometricLog, CustomGoal, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
+import { BiometricLog, CustomGoal, ExerciseDefinition, ExerciseSession, ExperienceLevel, GoalPhase, StrengthPillar, UserProfile, WorkoutSession, WorkoutSet } from '../engine/types';
 import { daysBetweenLocalDates, localDateString, parseLocalDate, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { GOAL_AIM, GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit, round1 } from '../utils/units';
 import { buildMovementStandards } from './movementStandards';
 import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
-import { calculateBestPillarDetails } from './storage';
+import { calculateBestPillarDetails, plannedWeeklyMuscleSets } from './storage';
+import { SEED_EXERCISES } from './seedData';
 import { strengthTrend } from './strengthTrend';
 import { trainingDaysOf } from './sessionSchedule';
 import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
@@ -1249,6 +1250,8 @@ export interface PlanGoalStory {
   verdictLabel: string;
   /** Line 1: what has changed since the plan began. Line 2: how the plan gets the athlete there from here. */
   lines: [string, string];
+  /** Why the plan's design suits the goal (planDesignLine). */
+  design: string;
   signs: PlanGoalSign[];
   /** What is realistic over this plan's length, then whether the athlete is tracking on it. */
   expectation: string;
@@ -1321,7 +1324,49 @@ export function buildActivePlanGoalStory(input: AthleteGoalsInput & { expectatio
  * Line 1 states what changed since this run of the plan began (7-day average weight, main lifts'
  * estimated max); line 2 ties that to the phase the athlete is in and what comes next.
  */
-export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPlan; overview: PlanOverview }): PlanGoalStory {
+const TIMES_A_WEEK = ['', 'once', 'twice', '3 times', '4 times', '5 times', '6 times'];
+
+/**
+ * Why this plan suits the goal, from the plan itself (H1-19 Program hierarchy): its lifting workouts in an ordinary
+ * week, how often that week trains each muscle (the most common count over the muscles it trains, from
+ * `plannedWeeklyMuscleSets`), and the reps its main lifts use. Nothing here is a claim the plan doesn't make.
+ */
+export function planDesignLine(plan: TrainingPlan, phase: GoalPhase, exerciseCatalog: ExerciseDefinition[] = SEED_EXERCISES): string {
+  const weeks = [...new Set(plan.templates.map((t) => t.week))].sort((a, b) => a - b);
+  const ordinary = weeks.includes(2) ? 2 : weeks[0];
+  const lifts = plan.templates.filter((t) => t.week === ordinary && !isActiveSlot(t));
+  const timesByMuscle = new Map<string, number>();
+  for (const t of lifts) {
+    for (const [muscle, sets] of Object.entries(plannedWeeklyMuscleSets([t], exerciseCatalog))) {
+      if (sets >= 2) timesByMuscle.set(muscle, (timesByMuscle.get(muscle) ?? 0) + 1);
+    }
+  }
+  const mostCommon = (values: string[]): string | undefined => {
+    const counts = new Map<string, number>();
+    values.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || Number(b[0].split('-')[0]) - Number(a[0].split('-')[0]))[0]?.[0];
+  };
+  const counts = [...timesByMuscle.values()];
+  const times = Number(mostCommon(counts.map(String)) ?? 0);
+  const share = counts.filter((c) => c === times).length;
+  const mainIds = new Set(planMainLiftIds(plan));
+  const reps = mostCommon(lifts.flatMap((t) => t.exercises.filter((e) => mainIds.has(e.exerciseId) && /^\d+\s*-\s*\d+$/.test(e.reps)).map((e) => e.reps.replace(/\s/g, ''))));
+  // Only a count most muscles share: "each muscle" when every one does, "most muscles" when over half do.
+  const often =
+    times > 0 && times < TIMES_A_WEEK.length && share * 2 > counts.length
+      ? ` train ${share === counts.length ? 'each muscle' : 'most muscles'} ${TIMES_A_WEEK[times]}`
+      : '';
+  const repsPart = reps ? ` with the main lifts at ${reps.replace('-', '–')} reps` : '';
+  const why =
+    phase === 'Cut / Recomp'
+      ? 'because heavy, hard sets keep your muscle and strength while you lose fat'
+      : phase === 'Maingain'
+      ? 'so you keep adding muscle slowly while staying lean'
+      : 'because hard sets spread across the week are what grow muscle';
+  return `Why this plan: ${lifts.length} workouts a week${often},${repsPart ? `${repsPart},` : ''} ${why}.`;
+}
+
+export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPlan; overview: PlanOverview; exerciseCatalog?: ExerciseDefinition[] }): PlanGoalStory {
   const { plan, overview, profile, workouts, biometrics } = input;
   const phase: GoalPhase = profile.goalPhase || 'Lean Bulk';
   // Calculated changes to 0.1 (never rounded to plate sizes).
@@ -1441,6 +1486,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     verdict,
     verdictLabel: PLAN_GOAL_VERDICT_LABEL[verdict],
     lines: [line1, line2],
+    design: planDesignLine(plan, phase, input.exerciseCatalog),
     signs,
     expectation,
     expectationChecks,

@@ -1387,11 +1387,12 @@ export function planWeekForecast(input: {
   });
   return {
     onTrack: false,
-    // Neutral words (H1-19): the week doesn't fit, nothing is lost; never "behind", "catch up" or "overdue".
+    // The verdict leads, as On track does (H1-19): short on days, then neutral words: the week doesn't fit, nothing is lost; never
+    // "behind", "catch up" or "overdue".
     lines: [
       days.length === 0
-        ? `${formatSentenceCase(workoutWord(left.length))} left and no training days left this week.`
-        : `${formatSentenceCase(workoutWord(left.length))} left, ${dayWord(days.length)} to train this week.`,
+        ? `Short on days: ${workoutWord(left.length)} left and no training days left this week.`
+        : `Short on days: ${workoutWord(left.length)} left, ${dayWord(days.length)} to train this week.`,
       hasDays
         ? `${days.length > 0 ? `${capitalise(and(dayPlan(days.length)))}; ` : ''}${and(moving)} ${moving.length === 1 ? 'moves' : 'move'} into next week, and ${moving.length === 1 ? 'its' : 'their'} sets still count.`
         : setsLine,

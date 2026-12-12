@@ -1,4 +1,4 @@
-import { MAX_CUSTOM_GOALS, STEPS_GOAL_EXERCISE_ID, makeCustomGoal, ownGoalName } from './services/athleteGoals';
+import { CHOSEN_GOAL_ID, MAX_CUSTOM_GOALS, STEPS_GOAL_EXERCISE_ID, makeCustomGoal, ownGoalName } from './services/athleteGoals';
 import type { CoachPlace } from './services/coachContext';
 import {
   CoachIntervention,
@@ -2011,16 +2011,12 @@ export const App: React.FC = () => {
             onFinishWorkout={handleFinishWorkout}
             onShiftWorkout={handleShiftWorkout}
             onSwitchLocation={handleSwitchTrainingLocation}
-            onOpenWatchSync={() => setWatchModalOpen(true)}
             onOpenProgram={() => {
               setActiveTab('program');
               window.scrollTo({ top: 0 });
             }}
             onUpdateProfile={handleUpdateProfile}
             activities={activities}
-            onLogActivity={() => setLogActivityOpen(true)}
-            onOpenActivityApps={() => setActivityAppsOpen(true)}
-            onRemoveActivity={activitySync.removeActivity}
             onSwitchSplitDay={
               isPlanProgram(profile.programType)
                 ? undefined
@@ -2149,6 +2145,11 @@ export const App: React.FC = () => {
             onPickTrainingDays={() => {
               setActiveTab('analytics');
               setProgressDetailRequest({ detail: 'goals', nonce: Date.now() });
+            }}
+            onOpenMainGoal={() => {
+              setActiveTab('analytics');
+              setProgressDetailRequest({ goalId: CHOSEN_GOAL_ID, nonce: Date.now() });
+              window.scrollTo({ top: 0 });
             }}
             onRemoveProgramOverride={handleRemoveProgramOverride}
             onClearProgramOverrides={handleClearProgramOverrides}

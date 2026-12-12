@@ -317,6 +317,13 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 **PR 5 (every day on the week strip opens):**
 - [x] Every day on the Workout strip is tappable. A rest day ahead says it is a scheduled rest day and why (not a training day, or can't make it this week), then names the workout it could take: the queue's next after the planned days before it (`StripDay.eligibleSession` from `buildWeekStrip`), with its exercises. Recovery checks: when its muscles are still recovering that day, it says until when (`eligibleReadyOn`). A passed training day reads "No workout"; a passed rest day "No workout logged" (suite 34 strip checks).
 
+**PR 6 (the Program page reads goal → phases → this week → changes):**
+- [x] The main goal card says why the plan suits the goal, from the plan itself (`planDesignLine`: workouts a week, how often most muscles are trained, the main lifts' reps), then the verdict; its arrow opens the main goal on Progress. The phases end at the plan's last phase (no "After week 6").
+- [x] This week leads with on track or short on days, the recommended change as a nested card, then sets per muscle (two lines, with an arrow to the muscle-by-muscle page, `WeeklyVolumeDetail`, instead of an accordion), then the workouts under a Workouts eyebrow. Active days are left off: they add no sets per muscle.
+- [x] The last phase has no line under it. The Workout tab's "Train lower body B today" suggestion names the workout, shows the bronze brain study and says in plain words what training today does for the week's sets.
+- [x] Until the athlete accepts that suggestion, today stays a rest day and its workout is hidden; dismissing it keeps the rest day. The Workout rest day is only the title, the week strip and that suggestion: no steps card and no active day card (the "Daily steps card" option is gone from Workout options).
+- [x] A rest day with nothing to accept shows the bronze chaise with two centred lines: why rest matters, then the muscles still recovering and when the last is ready (`restDayLines`, from `computeMuscleRecovery`).
+
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
 
 ### H1-04 All copy follows the guidelines
