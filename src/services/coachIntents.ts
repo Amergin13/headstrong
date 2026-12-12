@@ -13,6 +13,9 @@
  */
 
 export type CoachIntentId =
+  | 'week_days_change'
+  | 'training_days_change'
+  | 'training_days_scope'
   | 'rest_day'
   | 'memories'
   | 'tired'
@@ -94,6 +97,35 @@ const REST_WORD = /\brest\b/;
 
 export const COACH_INTENTS: CoachIntent[] = [
   // The action router (aiAssistantService) checks these before the everyday answers run.
+  // A day the athlete can or can't train (H1-19), read only through the object model (mentionsIn): Week
+  // days, AVAILABILITY_TERMS, RELATIVE_DAY_TERMS, and how long it lasts (Athlete.weekDayChanges or trainingDays).
+  {
+    id: 'week_days_change',
+    about: "this week only: a day the athlete can't make or can add, or tomorrow (Program > This week; the usual days stay)",
+    acts: 'update_athlete_profile',
+    test: (m) => {
+      const x = mentionsIn(m);
+      if (x.availability === null || x.scope === 'everyWeek') return false;
+      return (x.scope === 'thisWeek' && x.days.length > 0) || (x.relativeDay === 'tomorrow' && x.days.length === 0);
+    },
+  },
+  {
+    id: 'training_days_change',
+    about: 'the usual training days, every week ("my training days are Mon, Wed and Fri", "I can\'t train Mondays any more")',
+    acts: 'update_athlete_profile',
+    test: (m) => {
+      const x = mentionsIn(m);
+      return x.scope === 'everyWeek' && x.relativeDay === null && x.days.length > 0;
+    },
+  },
+  {
+    id: 'training_days_scope',
+    about: 'a day the athlete can or can\'t train, without saying for how long (the coach asks: just this week, or every week?)',
+    test: (m) => {
+      const x = mentionsIn(m);
+      return x.availability !== null && x.scope === null && x.relativeDay === null && x.days.length > 0;
+    },
+  },
   {
     id: 'rest_day',
     about: 'take, log or ask about a rest day today (the rest-day check or the log_rest_day action)',
@@ -451,6 +483,41 @@ export const COACH_INTENT_OVERLAPS: {
     why: 'asking for the tonnage wants that one figure, not the whole last workout',
   },
   {
+    first: 'week_days_change',
+    then: 'rest_day',
+    why: '"I can\'t train tomorrow" moves a day this week; the rest day is only for today',
+  },
+  {
+    first: 'training_days_change',
+    then: 'rest_day',
+    why: '"I can\'t train Mondays any more" changes the usual days; the rest day is only for today',
+  },
+  {
+    first: 'training_days_change',
+    then: 'steps_followup',
+    why: '"any more" names no steps; the steps follow-up only answers while the Steps screen is open',
+  },
+  {
+    first: 'rest_day',
+    then: 'steps_followup',
+    why: 'a rest day request names no steps; the steps follow-up only answers while the Steps screen is open',
+  },
+  {
+    first: 'training_days_scope',
+    then: 'rest_day',
+    why: '"I can\'t train Monday" names another day, so the coach asks whether it is this week or every week; the rest day is only for today',
+  },
+  {
+    first: 'week_days_change',
+    then: 'missed',
+    why: '"skip Sunday this week" changes this week\'s days; the missed-workout answer is about days already gone',
+  },
+  {
+    first: 'training_days_scope',
+    then: 'missed',
+    why: '"skip Monday" names a day ahead, so the coach asks how long; the missed-workout answer is about days already gone',
+  },
+  {
     first: 'rest_day',
     then: 'should_train',
     why: '"should I skip today?" is answered by the rest-day check, which is the same recovery check with the rest-day choice',
@@ -542,6 +609,18 @@ export const COACH_INTENT_OVERLAPS: {
  * context-only intents are set aside). Add the phrase of every routing bug you fix here.
  */
 export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
+  { msg: "i can't make sunday this week", intent: 'week_days_change' },
+  { msg: "i'm busy tomorrow", intent: 'week_days_change' },
+  { msg: "i can't train tomorrow", intent: 'week_days_change' },
+  { msg: "i'm free saturday this week", intent: 'week_days_change' },
+  { msg: 'just this week i can squeeze in thursday', intent: 'week_days_change' },
+  { msg: 'skip this friday', intent: 'week_days_change' },
+  { msg: "i can't train mondays any more", intent: 'training_days_change' },
+  { msg: 'my training days are mon, wed and fri', intent: 'training_days_change' },
+  { msg: 'i can also train saturdays from now on', intent: 'training_days_change' },
+  { msg: "i can't make monday", intent: 'training_days_scope' },
+  { msg: "i'm away on sunday", intent: 'training_days_scope' },
+  { msg: 'i have time on saturday', intent: 'training_days_scope' },
   { msg: 'i missed two workouts this week', intent: 'missed' },
   { msg: 'i skipped yesterday, do i need to make it up?', intent: 'missed' },
   { msg: "i've been away for a while", intent: 'missed' },

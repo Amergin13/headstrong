@@ -9,7 +9,7 @@
  *   (`calculatedBy`) instead of re-implementing it.
  * - Storage is unchanged: `storedIn` says where an object is saved today (no migration).
  */
-import type { CoachToolName } from './types';
+import type { CoachToolName, WeekdayShort } from './types';
 
 export type ObjectType =
   | 'Athlete'
@@ -111,7 +111,22 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       weightUnit: { source: 'setting' },
       activeLocation: { source: 'setting' },
       homeEquipment: { source: 'setting' },
-      trainingDays: { source: 'setting', calculatedBy: 'trainingDaysOf' },
+      // The usual week. "Every week" words make a day change lasting rather than this week's only.
+      trainingDays: {
+        source: 'setting',
+        calculatedBy: 'trainingDaysOf',
+        terms: {
+          always: ['training days', 'training day', 'gym days', 'gym day', 'lifting days', 'workout days', 'days i train', 'days i lift', 'days i work out', 'days i can train', 'usual days', 'can only', 'only train', 'only lift', 'only work out', 'every week', 'each week', 'from now on', 'going forward', 'from next week', 'for good', 'permanently', 'any more', 'anymore', 'no longer', 'always', 'normally', 'usually'],
+        },
+      },
+      // One week only (Program > This week): the usual days stay and next week goes back to them.
+      weekDayChanges: {
+        source: 'setting',
+        calculatedBy: 'weekChangesFor',
+        terms: {
+          always: ['this week only', 'only this week', 'just this week', 'for this week', 'this week', 'this weekend', 'just this once', 'just once', 'this time', 'one-off', 'one off', 'this coming', 'this mon', 'this monday', 'this tue', 'this tues', 'this tuesday', 'this wed', 'this wednesday', 'this thu', 'this thurs', 'this thursday', 'this fri', 'this friday', 'this sat', 'this saturday', 'this sun', 'this sunday'],
+        },
+      },
       bodyweightKg: { source: 'calculated', calculatedBy: 'getLatestBodyweightEma' },
       readiness: { source: 'calculated', calculatedBy: 'calculateDailyReadiness' },
       streakDays: { source: 'calculated', calculatedBy: 'computeTrainingStreak' },
@@ -173,6 +188,16 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     ],
     exposure: 'inContext',
     shownOn: ['Program', 'Workout'],
+    // The days of a week, as athletes name them ("Mondays", "weds", "this weekend"); read by weekdaysNamedIn.
+    instances: {
+      Mon: { label: 'Mon', terms: { always: ['mondays', 'monday', 'mon', 'this mon', 'this monday', 'weekdays'] } },
+      Tue: { label: 'Tue', terms: { always: ['tuesdays', 'tuesday', 'tues', 'tue', 'this tue', 'this tues', 'this tuesday', 'weekdays'] } },
+      Wed: { label: 'Wed', terms: { always: ['wednesdays', 'wednesday', 'weds', 'wed', 'this wed', 'this wednesday', 'weekdays'] } },
+      Thu: { label: 'Thu', terms: { always: ['thursdays', 'thursday', 'thurs', 'thur', 'thu', 'this thu', 'this thurs', 'this thursday', 'weekdays'] } },
+      Fri: { label: 'Fri', terms: { always: ['fridays', 'friday', 'fri', 'this fri', 'this friday', 'weekdays'] } },
+      Sat: { label: 'Sat', terms: { always: ['saturdays', 'saturday', 'sat', 'this sat', 'this saturday', 'weekends', 'weekend', 'this weekend'] } },
+      Sun: { label: 'Sun', terms: { always: ['sundays', 'sunday', 'sun', 'this sun', 'this sunday', 'weekends', 'weekend', 'this weekend'] } },
+    },
   },
   Workout: {
     type: 'Workout',
@@ -653,6 +678,21 @@ export const CHANGE_TERMS: Record<'up' | 'down' | 'any', string[]> = {
   any: ['changed', 'changing', 'change', 'trending', 'trend', 'progressing', 'progress', 'moving', 'going', 'doing', 'improving', 'improved', 'over time', 'since', 'compared'],
 };
 
+/**
+ * Words for whether the athlete can train on a day. "Can't make Monday" and "busy Sunday" take a day
+ * away; "free Saturday" and "can train Sunday" add one. Unavailable is read first, so "not free" is unavailable.
+ */
+export const AVAILABILITY_TERMS: Record<'unavailable' | 'available', string[]> = {
+  unavailable: ["can't make", 'cant make', 'cannot make', "won't make", 'wont make', "can't do", 'cannot do', "can't train", 'cant train', 'cannot train', "can't lift", 'cannot lift', "can't work out", "can't get to the gym", "won't be able to", 'unable to', 'not able to', 'not free', 'not available', 'unavailable', 'no time', 'busy', 'away', 'travelling', 'traveling', 'out of town', 'on holiday', 'on vacation', 'working late', 'skip', 'drop', 'remove', 'take off', 'cancel', 'move off'],
+  available: ['can make', 'can train', 'can also train', 'could train', 'can lift', 'can work out', 'can do', 'can go', 'can get to the gym', 'free', 'available', 'have time', 'got time', 'fit in', 'squeeze in', 'extra day', 'add', 'train on', 'work out on', 'lift on'],
+};
+
+/** Days named relative to today. "Tomorrow" is a day this week (or next, on a Sunday); "today" is today's workout. */
+export const RELATIVE_DAY_TERMS: Record<'today' | 'tomorrow', string[]> = {
+  today: ['today', 'tonight', 'this morning', 'this afternoon', 'this evening'],
+  tomorrow: ['tomorrow', 'tmrw', 'tmr'],
+};
+
 /** How a term reached its target: plainly, or because of the words around it. */
 export type TermContext = 'always' | 'measured' | 'changing' | 'noLift';
 
@@ -673,6 +713,14 @@ export interface MessageMentions {
   lift: boolean;
   measuring: boolean;
   change: 'up' | 'down' | 'any' | null;
+  /** Weekdays named (Week instances), in week order. "Weekend" counts only when no Sat or Sun is named. */
+  days: WeekdayShort[];
+  /** Whether the athlete says they can or can't train (AVAILABILITY_TERMS). */
+  availability: 'unavailable' | 'available' | null;
+  /** A day named relative to today (RELATIVE_DAY_TERMS). */
+  relativeDay: 'today' | 'tomorrow' | null;
+  /** How long a day change lasts: this week only (Athlete.weekDayChanges) or every week (Athlete.trainingDays). */
+  scope: 'thisWeek' | 'everyWeek' | null;
   hits: TermHit[];
 }
 
@@ -750,7 +798,16 @@ export function mentionsIn(message: string, opts: { liftNamed?: boolean; measuri
     .flatMap((f) => f.hits)
     .filter((h) => !(lift && h.context === 'noLift'));
   const keysOf = (object: ObjectType) => [...new Set(hits.filter((h) => h.object === object).map((h) => h.key))];
-  return { readings: keysOf('BiometricReading'), muscles: keysOf('Muscle'), lift, measuring, change, hits };
+  const dayHits = hits.filter((h) => h.object === 'Week');
+  const weekendTerm = (t: string) => /^weekends?$/.test(t);
+  const namesSatOrSun = dayHits.some((h) => (h.key === 'Sat' || h.key === 'Sun') && !weekendTerm(h.term));
+  const named = new Set(dayHits.filter((h) => !(namesSatOrSun && weekendTerm(h.term))).map((h) => h.key));
+  const days = (Object.keys(OBJECT_MODEL.Week.instances ?? {}) as WeekdayShort[]).filter((d) => named.has(d));
+  const lower = ` ${message.toLowerCase().replace(/[’']/g, "'")} `;
+  const availability = containsTerm(lower, AVAILABILITY_TERMS.unavailable) ? 'unavailable' : containsTerm(lower, AVAILABILITY_TERMS.available) ? 'available' : null;
+  const relativeDay = containsTerm(lower, RELATIVE_DAY_TERMS.tomorrow) ? 'tomorrow' : containsTerm(lower, RELATIVE_DAY_TERMS.today) ? 'today' : null;
+  const scope = hits.some((h) => h.key === 'weekDayChanges') ? 'thisWeek' : hits.some((h) => h.key === 'trainingDays') ? 'everyWeek' : null;
+  return { readings: keysOf('BiometricReading'), muscles: keysOf('Muscle'), lift, measuring, change, days, availability, relativeDay, scope, hits };
 }
 
 /** The tape sites (BiometricLog fields, the same as BODY_MEASUREMENT_SITES), head to calf. */

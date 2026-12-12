@@ -81,7 +81,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/objectModel.ts'],
     additiveRule: 'Define objects, their relationships and every athlete-facing action once in OBJECT_MODEL / ACTIONS; every coach tool must be an ACTION, and questions never run actions (messageAllowsActions). What screens may show is each object\'s exposure plus UI_EXPOSURE_TOPICS: in-context insights sit on the object they change, coach-only topics (joint load, the science library) get no card or page, and the coach can read all of them. What athletes call each object, attribute and instance (synonyms such as "leaner" for body fat, "belly" for the waist tape, "put on weight" for bodyweight) is its `terms` in OBJECT_MODEL, and every message is read through mentionsIn; never write another word list for objects in a service.',
-    ownedSymbols: ['OBJECT_MODEL', 'UI_EXPOSURE_TOPICS', 'ACTIONS', 'SCREEN_ACTIONS', 'SYSTEM_EVENTS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems', 'MEASURING_TERMS', 'CHANGE_TERMS', 'mentionsIn', 'termsPattern', 'readingTerms', 'readingCharts', 'TAPE_READINGS', 'COMPOSITION_READINGS'],
+    ownedSymbols: ['OBJECT_MODEL', 'UI_EXPOSURE_TOPICS', 'ACTIONS', 'SCREEN_ACTIONS', 'SYSTEM_EVENTS', 'actionFor', 'messageAllowsActions', 'objectRelationships', 'schemaProblems', 'MEASURING_TERMS', 'CHANGE_TERMS', 'AVAILABILITY_TERMS', 'RELATIVE_DAY_TERMS', 'mentionsIn', 'termsPattern', 'readingTerms', 'readingCharts', 'TAPE_READINGS', 'COMPOSITION_READINGS'],
     retiredSymbols: ['KnowledgeGraphCard', 'RecoveryScoreCard', 'ReadinessBanner', 'MUSCLE_WORDS', 'TAPE_CHART_WORDS', 'TAPE_SITE_WORDS', 'siteMatchers'],
   },
   {
@@ -269,7 +269,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'ai_guideline_context',
     canonicalFiles: ['src/engine/contentStrategy.ts', 'src/services/coachPersonalization.ts'],
     additiveRule: 'Extend EXERCISE_BRIEF_BLUEPRINT, runReadAloudQaGate, buildSummaryVoiceGuidelines, and checkSummaryVoiceGuidelines additively; never create parallel or replacement AI guideline modules. The coach conversation standard (each turn\'s subject decides its next steps, follow-ups reuse the last question, replies never narrate buttons or set homework) lives in coachPersonalization.ts.',
-    ownedSymbols: ['coachReplyVoiceIssues', 'resolveFollowUpQuestion', 'CoachTurnSubject', 'SUMMARY_CLAIM_RULES', 'summaryClaimProblem', 'soundsLikeSurveillance'],
+    ownedSymbols: ['coachReplyVoiceIssues', 'resolveFollowUpQuestion', 'resolveDayScopeFollowUp', 'dayChangePrompt', 'CoachTurnSubject', 'SUMMARY_CLAIM_RULES', 'summaryClaimProblem', 'soundsLikeSurveillance'],
     // The Program page's Plan momentum message and its sphere graphic were removed (they repeated This week).
     retiredSymbols: ['buildIdentityFacts', 'generateIdentityMessage', 'checkIdentityMessage', 'acceptIdentityMessage', 'IDENTITY_SYSTEM_PROMPT', 'IdentityForm'],
   },
