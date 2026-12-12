@@ -5,7 +5,7 @@
  *
  * Evidence (science register: `periodisation-block`, `periodisation-realisation`):
  * - Accumulation: weekly hard sets and effort rise across the block (Schoenfeld, Ogborn & Krieger,
- *   2017, weekly volume dose-response; Pelland et al., 2024; Refalo et al., 2023, proximity to failure).
+ *   2017, weekly volume dose-response; Pelland et al., 2026; Refalo et al., 2023, proximity to failure).
  * - Intensification: heavier loads for slightly fewer reps, sets held. Periodised and non-periodised
  *   plans grow muscle similarly; a heavier phase gives a small strength advantage (Moesgaard et al.,
  *   2022; Grgic et al., 2017).

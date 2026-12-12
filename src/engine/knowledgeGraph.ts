@@ -21,7 +21,7 @@ import { ActivityLog, activeDayDates } from './activeDays';
 import { StepsSummary, WhoopSummary, buildStepsSummary, buildWhoopSummary } from './wearableReadings';
 import { AthleteGoal, GoalExpectationProfile, PlanGoalStory, buildActivePlanGoalStory, buildAthleteGoals, buildGoalExpectationProfile } from '../services/athleteGoals';
 export type { ScientificPrinciple, DesignSystemComponent, DesignSystemComponentCategory };
-import { HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
+import { FAT_LOSS_VOLUME_TRIM, HYPERTROPHY_VOLUME_LANDMARKS, MUSCLE_TO_VOLUME_KEY, PER_SESSION_MUSCLE_SET_CAP, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { calculateE1RM } from './e1rm';
 import { calculateDailyReadiness, currentRecoveryLog, displayRecoveryScore } from './readiness';
 import { reportsPainOrDiscomfort } from './safetySignals';
@@ -428,7 +428,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Weekly hard sets (<= 3 reps in reserve; main muscle 1 set, helping muscle 0.5) vs personal target; strength index = 100 x chain of weekly weighted mean (best estimated max this week / previous best) per exercise (main 1, helper 0.5; sets over 15 reps excluded); size = tape measurement for the muscle',
     scientificRationale:
       'Muscle growth rises with weekly hard sets up to a point (dose-response), and sets where a muscle only assists count about half. Strength is specific to each exercise, so each lift is compared only with itself and the changes are averaged, which keeps the index honest when exercises are swapped. Circumference is the most practical sign of actual size change. Together they separate what drove growth, what the muscle can now do, and what changed.',
-    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Baz-Valle et al. (2022); Pelland et al. (2024)',
+    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Baz-Valle et al. (2022); Pelland et al. (2026)',
     practicalApplication:
       "The Progress tab's Muscles view shows, for each muscle, this week's hard sets against your target, a strength index that starts at 100, and its tape measurement when you log one. Each exercise card shows this week's sets for its main muscle.",
     keywords: ['measuring progress per muscle: sets, strength and size', 'muscle progress', 'progress per muscle', 'muscle group', 'weekly sets', 'strength index', 'hypertrophy tracking'],
@@ -451,10 +451,10 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-hypertrophy-landmarks',
     topic: 'Weekly sets',
     title: 'How many sets a week each muscle needs',
-    formula: 'Weekly Hard Sets MAV: Side Delts (16-26), Calves (16-24), Rear Delts (14-22), Back (14-22), Chest (12-18), Quads (12-18), Triceps (12-18), Biceps (12-20), Glutes (10-16), Hamstrings (10-16), Front Delts (8-14), Core (8-16); scaled ×0.85 while losing fat, ×1.05 lean bulking',
+    formula: `Weekly hard sets, building muscle: ${Object.values(HYPERTROPHY_VOLUME_LANDMARKS).map((l) => `${l.displayName} ${l.mavMin}–${l.mavMax}`).join(', ')}; losing fat trims each range by ${Math.round(FAT_LOSS_VOLUME_TRIM * 100)}%`,
     scientificRationale:
       'Different muscles possess radically divergent fiber type composition, eccentric stretch microtrauma, and axial CNS strain. Side delts (zero axial load, fatigue-resistant) thrive on 20+ weekly sets; hamstrings (fast-twitch dominant, severe stretch damage) exceed MRV past 16–18 sets. Primary muscles earn 1 hard set per working set at <= 3 RIR, while synergistic assisting muscles earn 0.5 sets.',
-    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Israetel et al. (2019); Pelland et al. (2024)',
+    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Israetel et al. (2019); Pelland et al. (2026)',
     practicalApplication:
       'Treise shows each muscle\'s weekly sets on a scale. Below the minimum effective volume (chest: 8 sets) is too few to grow; from there it is enough to grow; the usual range (chest: 12–18) grows the most; past it, extra sets mostly add tiredness. While losing fat, maintenance volume (chest: 4 sets) is enough to keep muscle.',
     keywords: ['enough to grow', 'too few to grow', 'most growth', 'sets per muscle', 'israetel & schoenfeld muscle volume landmarks (mv/mev/mav/mrv)', 'volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
@@ -463,12 +463,12 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-retention-shield',
     topic: 'Nutrition',
     title: 'Keeping muscle while cutting',
-    formula: 'Volume scaled to ~85% (~2–3 sets an exercise), with heavy sets kept at 1–2 reps in the tank',
+    formula: `Weekly set target ${Math.round(FAT_LOSS_VOLUME_TRIM * 100)}% under the building range, no extra sets at the peak of the block, heavy weights with the last set about 1 rep in the tank, at most ${PER_SESSION_MUSCLE_SET_CAP['Cut / Recomp']} hard sets per muscle in a session`,
     scientificRationale:
-      'In a caloric deficit, muscle protein synthesis (MPS) is reduced and systemic recovery drops by 15–20%. Performing excessive volume (MRV) elevates cortisol and accelerates muscle protein breakdown. Preserving muscle requires high mechanical tension signals, not high-volume exhaustion.',
-    academicCitation: 'Helms, Aragon & Fitschen (2014); Murphy & Koehler (2022)',
+      'In a calorie deficit, recovery and muscle protein synthesis are lower, so the volume that grows muscle when eating more is harder to recover from. Heavy, hard sets are the signal that keeps muscle; cutting sets while keeping the weights and effort costs little muscle, while cutting the weight or effort costs more.',
+    academicCitation: 'Helms, Aragon & Fitschen (2014); Murphy & Koehler (2022); Robinson et al. (2024)',
     practicalApplication:
-      'While you are cutting, Treise keeps 2–3 sets per exercise and the weights heavy. Holding your weights steady is progress here: strength for your size rises as body fat drops.',
+      'While you are losing fat, your weekly set target is about a third lower than when building, the weights stay heavy and the sets stay hard. Holding your weights steady is progress here: strength for your size rises as body fat drops.',
     keywords: ['keeping muscle while cutting', 'cut', 'cutting', 'recomp', 'retention shield', 'caloric deficit', 'lose fat', 'maintain muscle', 'deficit volume', 'helms', 'retention'],
   },
   {
@@ -514,7 +514,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     formula: BLOCK_WEEKS.map((w) => `W${w.week} ${w.phase}: ${w.rule}`).join(' -> '),
     scientificRationale:
       'Hard sets per muscle each week drive growth, with diminishing returns, so sets and effort rise across the first four weeks. A heavier week for slightly fewer reps lets strength catch up; periodised and simpler plans build similar muscle, with a small strength advantage for the heavier phase. A lighter week with about half the sets at the same weights lets fatigue drop without losing strength or muscle.',
-    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024); Moesgaard et al. (2022); Bell et al. (2023); Coleman et al. (2024); Issurin (2010)',
+    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026); Moesgaard et al. (2022); Bell et al. (2023); Coleman et al. (2024); Issurin (2010)',
     practicalApplication:
       'Sets, reps in the tank and rep ranges follow the block automatically in the starter plan and in split workouts. The 6-week muscle plan has its own phases (high volume, then high intensity, then density) and no lighter week.',
     keywords: ['the 6-week training block: accumulation, intensification, realisation', 'mesocycle', 'periodization', 'periodisation', 'deload', 'week 1', 'week 5', 'week 6', 'accumulation', 'intensification', 'realisation', 'realization', 'lighter week', 'heavier week', 'training block', 'periodize'],
@@ -830,12 +830,12 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-junk-volume',
     topic: 'Weekly sets',
     title: 'When more sets stop helping',
-    formula: 'Optimal stimulus <= ~8–10 hard sets per muscle per session inside weekly MAV; sets past MRV add fatigue without extra growth',
+    formula: `At most ${PER_SESSION_MUSCLE_SET_CAP['Lean Bulk']} hard sets per muscle in a session (${PER_SESSION_MUSCLE_SET_CAP['Cut / Recomp']} while losing fat), weekly sets inside the goal range; sets past the most you can recover from add fatigue without extra growth`,
     scientificRationale:
-      'Per-session protein synthesis saturates after roughly 6–10 quality hard sets for a muscle group. Adding excessive sets beyond your Maximum Recoverable Volume (MRV) or when recovery is suppressed creates prolonged muscle damage and CNS fatigue with diminishing hypertrophy return.',
-    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024); Baz-Valle et al. (2022)',
+      'Growth rises with weekly sets but each extra set adds less, and how the sets are spread over the week matters little once the weekly total is the same. In one session, piling on sets mostly adds fatigue: in trained men, 21 lower-body sets raised effort and cut performance more than 7 or 14, while the swelling cleared within a day at every volume. Sets past the most a muscle can recover from add fatigue without extra growth.',
+    academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026); Baz-Valle et al. (2022); De Souza et al. (2026)',
     practicalApplication:
-      'Treise keeps your weekly sets inside this phase\'s target, so every set counts toward growth.',
+      'Treise keeps each muscle\'s sets in one workout under the cap and spreads bigger weekly targets across workouts, so later sets don\'t just add tiredness.',
     keywords: ['effective stimulus vs excess (junk) volume', 
       'junk volume',
       'wasted sets',

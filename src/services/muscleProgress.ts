@@ -3,7 +3,7 @@
  * single number captures muscle growth:
  *
  * 1. Stimulus: hard sets per week (within 3 reps of failure), full credit to the main muscle and half
- *    to muscles that help (Schoenfeld et al., 2017; Baz-Valle et al., 2022; Pelland et al., 2024),
+ *    to muscles that help (Schoenfeld et al., 2017; Baz-Valle et al., 2022; Pelland et al., 2026),
  *    against the athlete's personal weekly target from the knowledge graph.
  * 2. Performance: a strength index (start = 100). Each exercise is compared only with itself, so
  *    different exercises can be combined: every week, the index moves by the weighted average change

@@ -1291,7 +1291,7 @@ export const EMPTY_MUSCLE_VOLUME = (): Record<string, number> => ({
 
 /**
  * Credits one exercise's hard sets to the muscles it trains: full credit to the main muscle, half
- * to muscles that help (fractional counting, Pelland et al., 2024).
+ * to muscles that help (fractional counting, Pelland et al., 2026).
  */
 export function creditMuscleSets(
   volume: Record<string, number>,
@@ -1557,7 +1557,7 @@ export interface MuscleVolumeBreakdownEntry {
 
 /**
  * Credits one exercise's hard sets into separate direct (1.0× primary) and fractional (0.5×
- * synergist) buckets (Pelland et al., 2024/2026), guaranteeing exact parity with
+ * synergist) buckets (Pelland et al., 2026/2026), guaranteeing exact parity with
  * `creditMuscleSets` (`direct + fractional === total`).
  */
 export function creditMuscleSetsBreakdown(

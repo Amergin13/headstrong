@@ -1863,9 +1863,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   assert(
     cutVolumePrinciple !== null &&
       cutVolumePrinciple.id === 'sp-retention-shield' &&
-      Boolean(cutVolumePrinciple.formula?.includes('85%')) &&
+      Boolean(cutVolumePrinciple.formula?.includes('30% under the building range')) &&
       cutVolumePrinciple.academicCitation.includes('Helms'),
-    `Deficit volume query returns sp-retention-shield with 85% volume cap and Helms citation`
+    `Deficit volume query returns sp-retention-shield with the 30% trim from the building range and Helms citation`
   );
 
   const hamstringRecovery = queryExerciseScienceKnowledgeBase('Why do hamstrings take 72 hours to recover?');
@@ -1919,7 +1919,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
   });
 
   assert(
-    aiCutAnswer.message.text.includes('85%') &&
+    aiCutAnswer.message.text.includes('30%') &&
       Boolean(aiCutAnswer.message.scientificPrinciplesCited?.some((sp) => /muscle while cutting/i.test(sp.title))) &&
       Boolean(aiCutAnswer.message.scientificPrinciplesCited?.some((sp) => /Helms/.test(sp.academicCitation))),
     `AI Assistant delivers Retention Shield deficit rationale citing Helms et al.`
@@ -3978,6 +3978,39 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           scaleRows.every((r) => r.scale && r.scale.floor <= r.scale.rangeMin && r.scale.rangeMax <= r.scale.ceiling) &&
           [...all, ...rowLines].every((l) => runReadAloudQaGate(l).passed),
         `Sets per muscle: enough to grow first, then too few by name (${all.join(' | ')} || ${rowLines.join(' | ')})`
+      );
+    }
+    // Science alignment: losing fat trims the building range by ~30% (never below MV), and every built-in plan keeps
+    // each muscle's sets in one session at or under the goal's cap (higher weekly targets split across sessions).
+    {
+      const hv = await import('../hypertrophyVolume');
+      const { plannedWeeklyMuscleSets } = await import('../../services/storage');
+      const { buildStarterPlan } = await import('../starterPlan');
+      const { MUSCLE_BUILDING_PLAN } = await import('../muscleBuildingProgram');
+      const trimmed = Object.keys(hv.HYPERTROPHY_VOLUME_LANDMARKS).every((k) => {
+        const build = hv.getGoalAdaptedVolumeRange(k, 'Lean Bulk');
+        const cut = hv.getGoalAdaptedVolumeRange(k, 'Cut / Recomp');
+        const l = hv.HYPERTROPHY_VOLUME_LANDMARKS[k];
+        return cut.maxSets <= Math.round(build.maxSets * 0.75) + 0.5 && cut.maxSets >= Math.floor(build.maxSets * 0.65) && cut.minSets >= l.mv && cut.maxSets > cut.minSets;
+      });
+      const chestCut = hv.getGoalAdaptedVolumeRange('Chest', 'Cut / Recomp');
+      const plans: Array<[string, 'Lean Bulk' | 'Cut / Recomp' | 'Maingain', { templates: any[] }]> = [];
+      for (const g of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
+        plans.push([`starter 3+1 ${g}`, g, buildStarterPlan(g, 'lift3_active1')], [`starter 4 ${g}`, g, buildStarterPlan(g, 'lift4')]);
+      }
+      plans.push(['muscle plan', 'Lean Bulk', MUSCLE_BUILDING_PLAN]);
+      const overCap: string[] = [];
+      for (const [name, goal, plan] of plans) {
+        for (const t of plan.templates) {
+          const v = plannedWeeklyMuscleSets([t], SEED_EXERCISES);
+          for (const [k, n] of Object.entries(v)) {
+            if (k !== 'Shoulders' && n > hv.PER_SESSION_MUSCLE_SET_CAP[goal]) overCap.push(`${name} wk${t.week} ${k} ${n}`);
+          }
+        }
+      }
+      assert(
+        trimmed && chestCut.minSets === 8 && chestCut.maxSets === 13 && overCap.length === 0,
+        `Losing fat trims the building range by about 30% (chest ${chestCut.minSets}–${chestCut.maxSets}), and built-in plans stay under the per-session cap (${overCap.join('; ') || 'none over'})`
       );
     }
     // H1-11: the week is judged on main-lift sets against the days left. On track says how many workouts and
