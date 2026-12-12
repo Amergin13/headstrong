@@ -961,10 +961,6 @@ function nextLiftAfter(plan: TrainingPlan, n: number): number {
   return lifts.find((x) => x > n) ?? lifts[0];
 }
 
-/**
- * Next lifting workout in a plan: the one after the most recently completed workout of that plan,
- * wrapping back to the first after the last one. Active days and other sessions are skipped.
- */
 function completedPlanSessions(
   workouts: WorkoutSession[],
   plan: TrainingPlan,
@@ -979,6 +975,12 @@ function completedPlanSessions(
   });
 }
 
+/**
+ * Next lifting workout in a plan (H1-19 queue): the earliest lifting workout not yet done in the current run,
+ * from the plan week of the most recently completed one, so doing a later workout first ("Do legs first") never
+ * drops an earlier one. A run ends when the plan's last lifting workout is completed; the next run starts at the
+ * first. Active days and other sessions are skipped.
+ */
 export function getNextProgramWorkoutNumber(
   workouts: WorkoutSession[],
   plan: TrainingPlan = MUSCLE_BUILDING_PLAN,
@@ -986,18 +988,42 @@ export function getNextProgramWorkoutNumber(
   planStartWorkouts?: Record<string, number>
 ): number {
   const done = completedPlanSessions(workouts, plan, planCycleStarts)
-    .sort((a, b) => (b.completedAt || b.date).localeCompare(a.completedAt || a.date));
-  const last = done[0] ? getProgramWorkoutNumber(done[0]) : undefined;
-  if (!last) {
-    const startOverride = planStartWorkouts?.[plan.id];
-    if (startOverride && startOverride >= 1) {
+    .sort((a, b) => (a.completedAt || a.date).localeCompare(b.completedAt || b.date));
+  const finalLift = lastLiftNumber(plan);
+  let run: WorkoutSession[] = [];
+  for (const w of done) {
+    run.push(w);
+    if ((getProgramWorkoutNumber(w) as number) >= finalLift) run = [];
+  }
+  const startOverride = planStartWorkouts?.[plan.id];
+  const firstRun = run.length === done.length;
+  if (run.length === 0) {
+    if (done.length === 0 && startOverride && startOverride >= 1) {
       const match = plan.templates.find((t) => t.workoutNumber === startOverride && !isActiveSlot(t));
       if (match) return match.workoutNumber;
       return nextLiftAfter(plan, startOverride - 1);
     }
     return nextLiftAfter(plan, 0);
   }
-  return last >= lastLiftNumber(plan) ? nextLiftAfter(plan, 0) : nextLiftAfter(plan, last);
+  const doneNumbers = new Set(run.map((w) => getProgramWorkoutNumber(w) as number));
+  const latest = getProgramWorkoutNumber(run[run.length - 1]) as number;
+  const fromWeek = plan.templates.find((t) => t.workoutNumber === latest)?.week ?? 1;
+  const floor = firstRun && startOverride && startOverride >= 1 ? startOverride - 1 : 0;
+  const earliest = plan.templates.find(
+    (t) => !isActiveSlot(t) && t.week >= fromWeek && t.workoutNumber > floor && !doneNumbers.has(t.workoutNumber)
+  );
+  return earliest?.workoutNumber ?? nextLiftAfter(plan, latest);
+}
+
+/**
+ * Workouts the athlete can do before the next one (H1-19 "Do legs first"): lifting workouts left in the next
+ * workout's plan week, other than the next one and the plan's last lifting workout (which ends the run).
+ */
+export function doFirstWorkoutNumbers(plan: TrainingPlan, overview: Pick<PlanOverview, 'workouts' | 'activeWeek' | 'nextWorkoutNumber'>): number[] {
+  const finalLift = lastLiftNumber(plan);
+  return overview.workouts
+    .filter((w) => !w.isActive && w.week === overview.activeWeek && w.status === 'upcoming' && w.workoutNumber !== overview.nextWorkoutNumber && w.workoutNumber !== finalLift)
+    .map((w) => w.workoutNumber);
 }
 
 /** Plain-English workout name for the Program page, e.g. "Shoulders and Arms". */
@@ -1243,6 +1269,16 @@ export interface PlanWeekForecast {
   options: PlanWeekOption[];
 }
 
+/**
+ * A week's lifting workouts not yet done, in the order they will be done: plan order, except that a workout the
+ * athlete chose to do first ("Do legs first", H1-19) goes first. The day plan and the dated rows both use it.
+ */
+export function workoutsLeftInOrder(workouts: PlanWorkoutOverview[], firstWorkoutNumber?: number): PlanWorkoutOverview[] {
+  const left = workouts.filter((w) => !w.isActive && w.status !== 'done');
+  const i = firstWorkoutNumber === undefined ? -1 : left.findIndex((w) => w.workoutNumber === firstWorkoutNumber);
+  return i > 0 ? [left[i], ...left.slice(0, i), ...left.slice(i + 1)] : left;
+}
+
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const WEEKDAY_LONG: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 
@@ -1257,6 +1293,8 @@ export function planWeekForecast(input: {
   unavailableDays?: string[];
   /** The usual training days, so a one-week change can say next week goes back to them. */
   usualDays?: string[];
+  /** The workout loaded on the Workout tab: one the athlete chose to do first goes first in the day plan. */
+  firstWorkoutNumber?: number;
   today?: Date;
 }): PlanWeekForecast | undefined {
   const { week, plan, isMainLift, preferredDays = [], unavailableDays = [], usualDays = [] } = input;
@@ -1268,7 +1306,7 @@ export function planWeekForecast(input: {
   const template = (n: number) => plan.templates.find((tp) => tp.workoutNumber === n);
   const plannedMain = (n: number) => (template(n)?.exercises ?? []).filter((ex) => isMainLift(ex.exerciseId)).reduce((a, ex) => a + ex.sets, 0);
   const done = lifting.filter((w) => w.status === 'done');
-  const left = lifting.filter((w) => w.status !== 'done');
+  const left = workoutsLeftInOrder(lifting, input.firstWorkoutNumber);
   const doneSets = done.reduce(
     (a, w) =>
       a +

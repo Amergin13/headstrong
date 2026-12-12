@@ -99,12 +99,16 @@ import {
 } from './services/workoutGenerator';
 import { WhoopWorkoutStrainSummary } from './services/whoopService';
 import { clearAiGenerationCaches } from './services/aiGenerationCache';
+import { formatSentenceCase } from './utils/typography';
 import { clearKnowledgeGraphCache, buildAthleteKnowledgeGraph } from './engine/knowledgeGraph';
 import { mergeWhoopWorkoutTelemetryLog } from './services/wearableSyncService';
 import {
   generatePlanWorkout,
   getNextProgramWorkoutNumber,
+  doFirstWorkoutNumbers,
+  buildPlanOverview,
   getSessionPlanId,
+  planWorkoutLabel,
 } from './engine/muscleBuildingProgram';
 import {
   isPlanProgram,
@@ -623,6 +627,13 @@ export const App: React.FC = () => {
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
     const next = getNextProgramWorkoutNumber(workouts, activePlan, profile.planCycleStarts, profile.planStartWorkouts);
     if (activeWorkout.programWorkoutNumber === next && getSessionPlanId(activeWorkout) === activePlan.id) return;
+    // A workout the athlete chose to do first this week ("Do legs first", H1-19) stays until it is done.
+    if (
+      getSessionPlanId(activeWorkout) === activePlan.id &&
+      activeWorkout.programWorkoutNumber !== undefined &&
+      doFirstWorkoutNumbers(activePlan, buildPlanOverview(workouts, activePlan, [], profile.planCycleStarts, profile.planStartWorkouts)).includes(activeWorkout.programWorkoutNumber)
+    )
+      return;
     commit('sync_plan_workout', 'activeWorkout', prepareSession(generatePlanWorkout(activePlan, next), { isProgramPlan: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.programType, activePlan.id, workouts, profile.planCycleStarts, profile.planStartWorkouts]);
@@ -1333,9 +1344,17 @@ export const App: React.FC = () => {
     });
     commit('start_workout', 'activeWorkout', session);
     setActiveTab('train');
-    setToast({ message: `Loaded Workout #${workoutNum} (${session.name}). Ready to train!`,
-      tag: 'Workout Loaded',
-    });
+    // Doing a later workout first (H1-19): the earlier one stays next, so nothing is dropped.
+    const next = getNextProgramWorkoutNumber(workouts, activePlan, profile.planCycleStarts, profile.planStartWorkouts);
+    const nextTitle = activePlan.templates.find((t) => t.workoutNumber === next)?.title;
+    setToast(
+      next !== workoutNum && nextTitle
+        ? {
+            tag: 'Workout ready',
+            message: `${formatSentenceCase(planWorkoutLabel(session.name))} first; ${formatSentenceCase(planWorkoutLabel(nextTitle))} stays next.`,
+          }
+        : { tag: 'Workout ready', message: `${formatSentenceCase(planWorkoutLabel(session.name))} is ready.` }
+    );
   };
 
   // Handler: Switch Program Type (Standard Splits or 6-Week Muscle Building Plan)
@@ -2109,6 +2128,7 @@ export const App: React.FC = () => {
             activities={activities}
             onLogActivity={() => setLogActivityOpen(true)}
             activeProgramWorkoutNumber={activeWorkout.programWorkoutNumber}
+            activeWorkoutInProgress={activeWorkout.exercises.some((ex) => ex.sets.some((st) => st.completed))}
             onBackToWorkout={() => {
               setActiveTab('train');
               window.scrollTo({ top: 0 });

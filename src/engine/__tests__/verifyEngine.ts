@@ -3266,6 +3266,28 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(gateLater.isReady, 'Four days later the same session is ready');
     assert(getNextProgramWorkoutNumber([day1]) === 2, 'Next 6-week plan workout follows the last completed one');
     assert(getNextProgramWorkoutNumber([mkDone(24, 1)]) === 1, 'The plan wraps from workout 24 back to 1');
+    // H1-19 PR 3: the next workout is the earliest one not done, so doing a later workout first never drops one.
+    {
+      const mbp3 = await import('../muscleBuildingProgram');
+      const week1 = [1, 2, 3, 4].map((n, i) => mkDone(n, 200 - i * 10));
+      const sixFirst = [...week1, mkDone(6, 20)];
+      const thenFive = [...sixFirst, mkDone(5, 2)];
+      const oldGap = [mkDone(1, 300), mkDone(2, 290), mkDone(4, 280), mkDone(5, 30)];
+      const ov6 = mbp3.buildPlanOverview(sixFirst);
+      const fromTen = getNextProgramWorkoutNumber([mkDone(10, 5)], mbp3.MUSCLE_BUILDING_PLAN, undefined, { muscle_building_6wk: 10 });
+      const lastWeek = mbp3.buildPlanOverview([...Array.from({ length: 20 }, (_, i) => mkDone(i + 1, 500 - i * 10))]);
+      assert(
+        getNextProgramWorkoutNumber(sixFirst) === 5 &&
+          ov6.nextWorkoutNumber === 5 &&
+          ov6.workouts.find((w) => w.workoutNumber === 6)?.status === 'done' &&
+          getNextProgramWorkoutNumber(thenFive) === 7 &&
+          getNextProgramWorkoutNumber(oldGap) === 6 &&
+          fromTen === 11 &&
+          mbp3.doFirstWorkoutNumbers(mbp3.MUSCLE_BUILDING_PLAN, mbp3.buildPlanOverview(week1)).join() === '6,7,8' &&
+          mbp3.doFirstWorkoutNumbers(mbp3.MUSCLE_BUILDING_PLAN, lastWeek).join() === '22,23',
+        `Workout 6 done first leaves 5 next, then 7; an old gap in an earlier week stays behind; a mid-plan start never goes back; the last workout can't go first (${getNextProgramWorkoutNumber(sixFirst)}, ${getNextProgramWorkoutNumber(thenFive)}, ${getNextProgramWorkoutNumber(oldGap)}, ${fromTen})`
+      );
+    }
 
     // Program page overview: done, up next and upcoming workouts, active phase and run of the plan.
     const ov1 = buildPlanOverview([day1]);
@@ -3696,6 +3718,23 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         weekDayChanges: thisWeekOnly,
         now: stripNow,
       });
+      // H1-19 PR 3: workout 3 done first today; workout 2 follows on Monday, then workout 4 (3 isn't repeated).
+      const doFirstStrip = buildWeekStrip({
+        workouts: [doneAt(1, new Date(2026, 9, 19, 18, 0).getTime())],
+        nextSession: generate6WeekMuscleBuildingWorkout(3, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Mon', 'Wed', 'Fri'],
+        weekDayChanges: thisWeekOnly,
+        planNextWorkoutNumber: 2,
+        plan: (await import('../muscleBuildingProgram')).MUSCLE_BUILDING_PLAN,
+        now: stripNow,
+        daysAfter: 5,
+      });
+      assert(
+        [3, 5, 7].map((i) => doFirstStrip[i].plannedSession?.programWorkoutNumber).join() === '3,2,4',
+        `After a workout done first the plan's next one follows, then plan order (${doFirstStrip.map((d) => `${d.label}:${d.plannedSession?.programWorkoutNumber ?? '-'}`).join(' ')})`
+      );
       const cantMakeMonday = sched.upcomingTrainingDates(['Mon', 'Wed', 'Fri'], '2026-10-26', 2, { weekStart: '2026-10-26', removed: ['Mon'] });
       assert(
         added[3].isToday && added[3].status === 'planned' && added[3].plannedSession?.programWorkoutNumber === 2 &&
@@ -4165,6 +4204,12 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     // and never one the athlete can't make.
     const daysFit = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: wednesday, preferredDays: ['Wed', 'Fri'], usualDays: ['Mon', 'Wed', 'Fri'] });
     const daysShort = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: new Date('2026-12-03T10:00:00'), preferredDays: ['Mon', 'Wed', 'Sat'], unavailableDays: ['Thu'], usualDays: ['Mon', 'Wed', 'Sat'] });
+    // H1-19 PR 3: a workout chosen to do first goes first in the day plan.
+    const lowerFirst = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: wednesday, preferredDays: ['Wed', 'Fri'], firstWorkoutNumber: 12 });
+    assert(
+      lowerFirst?.lines[1] === 'Lower body B today and Upper body B on Friday.',
+      `Doing Lower body B first puts it first in the day plan (${lowerFirst?.lines[1]})`
+    );
     const dayLines = [daysFit, daysShort].flatMap((f) => [...(f?.lines ?? []), ...(f?.options ?? []).flatMap((o) => [o.headline, o.reason])]);
     assert(
       daysFit?.onTrack === true &&
@@ -5408,7 +5453,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const doneStarter = { ...mbp.generatePlanWorkout(starter, 2), completed: true, completedAt: '2026-10-02T10:00:00.000Z' };
     const legacyMuscle = { ...doneMuscle, planId: undefined, completedAt: '2026-09-30T10:00:00.000Z' };
     assert(
-      mbp.getNextProgramWorkoutNumber([doneMuscle, doneStarter], starter) === 3 &&
+      mbp.getNextProgramWorkoutNumber([doneMuscle, doneStarter], starter) === 1 && // workout 1 is still to do that week (H1-19 queue)
         mbp.getNextProgramWorkoutNumber([doneMuscle, doneStarter]) === 6 &&
         mbp.getNextProgramWorkoutNumber([legacyMuscle], starter) === 1 &&
         mbp.buildPlanOverview([doneMuscle, doneStarter], starter).completedCount === 1 &&

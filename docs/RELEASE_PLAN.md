@@ -306,7 +306,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [ ] Coach: "I can't make Monday this week" through the same week change (it is ignored now, so the usual days never change by mistake).
 
 **PR 3 (queue):**
-- [ ] The next workout is the earliest one not yet done, so doing a later workout first never drops an earlier one; then "Do legs first" joins fold as an option.
+- [x] The next workout is the earliest one not yet done in the current run, from the plan week of the last one done, so doing a later workout first never drops an earlier one (`getNextProgramWorkoutNumber`). A gap left in an earlier week stays behind, and a mid-plan start never goes back.
+- [x] Do legs first: on Program > This week, any lifting workout left this week can be started before the next one, which stays next (`doFirstWorkoutNumbers`; not the plan's last workout, which ends the run, and not while a workout is under way). The day plan, the dated rows and the Workout strip follow the chosen order (`workoutsLeftInOrder`, `planNextWorkoutNumber`).
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
 

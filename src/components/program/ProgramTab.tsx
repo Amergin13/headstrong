@@ -51,6 +51,8 @@ interface ProgramTabProps {
   onUpdatePastWorkout?: (updated: WorkoutSession) => void;
   onDeletePastWorkout?: (workoutId: string) => void;
   activeProgramWorkoutNumber?: number;
+  /** True once a set is logged in the workout on the Workout tab (another workout can't replace it). */
+  activeWorkoutInProgress?: boolean;
   onBackToWorkout?: () => void;
   /** Opens Treise coach with a pre-filled HITL program adaptation prompt. */
   onOpenCoachIntervention?: (prompt: string) => void;
@@ -94,6 +96,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onUpdatePastWorkout,
   onDeletePastWorkout,
   activeProgramWorkoutNumber,
+  activeWorkoutInProgress,
   onBackToWorkout,
   onOpenCoachIntervention,
   onAcceptIntervention,
@@ -140,6 +143,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           readinessState={readinessState}
           bodyweightKg={bodyweightKg}
           activeProgramWorkoutNumber={activeProgramWorkoutNumber}
+          activeWorkoutInProgress={activeWorkoutInProgress}
           onLaunchWorkoutNumber={onLaunchWorkoutNumber}
           onBackToWorkout={onBackToWorkout}
           onOpenCoachIntervention={onOpenCoachIntervention}

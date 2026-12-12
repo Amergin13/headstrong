@@ -317,6 +317,8 @@ export function buildWeekStrip(input: {
   trainingDays?: WeekdayShort[];
   /** This week's changes to the training days (weekChangesFor). */
   weekDayChanges?: WeekDayChanges;
+  /** The plan's next workout (getNextProgramWorkoutNumber). When the queued session is one done first, this one follows it. */
+  planNextWorkoutNumber?: number;
   now?: number;
   daysBefore?: number;
   daysAfter?: number;
@@ -339,6 +341,18 @@ export function buildWeekStrip(input: {
 
   const planned = new Set<string>();
   const plannedSessions = new Map<string, WorkoutSession>();
+  // Do legs first (H1-19): after a workout done first, the plan's next workout follows, then plan order without it.
+  const firstNumber = getProgramWorkoutNumber(input.nextSession);
+  const doneFirst =
+    input.plan && firstNumber !== undefined && input.planNextWorkoutNumber !== undefined && firstNumber !== input.planNextWorkoutNumber
+      ? firstNumber
+      : undefined;
+  const following = (s: WorkoutSession): WorkoutSession => {
+    if (doneFirst !== undefined && s === input.nextSession) return generatePlanWorkout(input.plan as TrainingPlan, input.planNextWorkoutNumber as number);
+    let next = getFollowingSession(s, input.programType, input.exerciseCatalog, input.plan);
+    if (doneFirst !== undefined && getProgramWorkoutNumber(next) === doneFirst) next = getFollowingSession(next, input.programType, input.exerciseCatalog, input.plan);
+    return next;
+  };
   const trainingDays = input.trainingDays ?? [];
   const isTrainingDay = (date: string) => isTrainingDate(date, trainingDays, input.weekDayChanges);
   // Today's session pushed onto a later day (a logged rest day) starts there.
@@ -355,7 +369,7 @@ export function buildWeekStrip(input: {
       if (day > lastDate) break;
       planned.add(day);
       plannedSessions.set(day, next);
-      next = getFollowingSession(next, input.programType, input.exerciseCatalog, input.plan);
+      next = following(next);
     }
     return dates.map((date) => {
       const status: StripDayStatus = trained.has(date) ? 'trained' : planned.has(date) ? 'planned' : 'rest';
@@ -391,7 +405,7 @@ export function buildWeekStrip(input: {
     const trainAt = new Date(readyAt);
     if (trainAt.getHours() < PROJECTED_TRAINING_HOUR) trainAt.setHours(PROJECTED_TRAINING_HOUR, 0, 0, 0);
     simulated.push(asCompleted(session, trainAt.getTime(), i));
-    session = getFollowingSession(session, input.programType, input.exerciseCatalog, input.plan);
+    session = following(session);
     cursor = trainAt.getTime() + 60 * 1000;
   }
 
@@ -523,6 +537,8 @@ export function forecastPlanWeek(input: {
   profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'>;
   exerciseCatalog: ExerciseDefinition[];
   todayStr?: string;
+  /** The workout loaded on the Workout tab (a workout chosen to do first goes first). */
+  firstWorkoutNumber?: number;
 }): PlanWeekForecast | undefined {
   const todayStr = input.todayStr ?? localDateString();
   const days = trainingDaysOf(input.profile.habitAnchor);
@@ -538,6 +554,7 @@ export function forecastPlanWeek(input: {
     preferredDays: trainingDaysThisWeek(days, changes),
     unavailableDays: changes?.removed,
     usualDays: days,
+    firstWorkoutNumber: input.firstWorkoutNumber,
     today: parseLocalDate(todayStr),
   });
 }
