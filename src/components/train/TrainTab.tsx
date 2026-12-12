@@ -68,7 +68,7 @@ import {
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { BLOCK_LENGTH_WEEKS, blockPhaseBrief, blockWeek, blockWeekLine } from '../../engine/periodization';
 import { buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
-import { buildPlanOverview, buildPlanWeeks, describePlanWeek } from '../../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanWeeks, describePlanWeek, getNextProgramWorkoutNumber } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton, CardDrillInButton } from '../common/Header';
@@ -725,9 +725,12 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         exerciseCatalog,
         trainingDays: trainingDaysOf(profile.habitAnchor),
         weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
+        planNextWorkoutNumber: trainingPlan
+          ? getNextProgramWorkoutNumber(workouts, trainingPlan, profile.planCycleStarts, profile.planStartWorkouts)
+          : undefined,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges]
+    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, profile.planCycleStarts, profile.planStartWorkouts]
   );
 
   // Exercise overviews: personal notes written from the athlete's knowledge graph (engine-memoized).
@@ -962,10 +965,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
     const weeks = buildPlanWeeks(trainingPlan, overview);
     const week = weeks.find((w) => w.week === overview.activeWeek) ?? weeks.find((w) => w.status === 'current');
-    const forecast = week ? forecastPlanWeek({ week, plan: trainingPlan, profile, exerciseCatalog, todayStr: todayDateStr }) : undefined;
+    const forecast = week ? forecastPlanWeek({ week, plan: trainingPlan, profile, exerciseCatalog, todayStr: todayDateStr, firstWorkoutNumber: activeWorkout.programWorkoutNumber }) : undefined;
     return forecast && !forecast.onTrack ? forecast : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainingDayList.join(','), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog]);
+  }, [trainingDayList.join(","), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog, activeWorkout.programWorkoutNumber]);
   const todayWeekday = weekdayOf(todayDateStr);
   const showOfferToday = Boolean(offerToday) && Boolean(onUpdateProfile) && !inFocus && !inspectedDay && !todayFinished && completedSets === 0;
   const prevCompletedSetsRef = useRef(completedSets);

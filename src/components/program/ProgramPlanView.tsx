@@ -10,6 +10,8 @@ import {
   PlanWorkoutOverview,
   TrainingPlan,
   buildPlanOverview,
+  doFirstWorkoutNumbers,
+  workoutsLeftInOrder,
   buildPlanRoadmap,
   buildPlanWeeks,
 } from '../../engine/muscleBuildingProgram';
@@ -88,6 +90,8 @@ interface ProgramPlanViewProps {
   bodyweightKg: number;
   /** Plan number of the workout already loaded on the Workout tab. */
   activeProgramWorkoutNumber?: number;
+  /** True once a set is logged in the workout on the Workout tab (another workout can't replace it). */
+  activeWorkoutInProgress?: boolean;
   onLaunchWorkoutNumber?: (workoutNumber: number) => void;
   onBackToWorkout?: () => void;
   /** Opens Treise coach with a pre-filled HITL program adaptation prompt. */
@@ -136,6 +140,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   readinessState,
   bodyweightKg,
   activeProgramWorkoutNumber,
+  activeWorkoutInProgress,
   onLaunchWorkoutNumber,
   onBackToWorkout,
   onOpenCoachIntervention,
@@ -238,6 +243,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
   };
   const [openPhases, setOpenPhases] = useState<number[]>([]);
+  // Do legs first (H1-19): any lifting workout left this week can go before the next one, which stays next.
+  // Not while another workout is under way on the Workout tab, so nothing logged is replaced.
+  const doFirst = useMemo(
+    () => (activeWorkoutInProgress || !onLaunchWorkoutNumber ? [] : doFirstWorkoutNumbers(trainingPlan, plan)),
+    [activeWorkoutInProgress, onLaunchWorkoutNumber, trainingPlan, plan]
+  );
 
   const openWorkout = (w: PlanWorkoutOverview) => {
     if (w.isActive) {
@@ -246,7 +257,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     }
     if (w.status === 'done' && w.session) {
       setViewing(w);
-    } else if (w.status === 'next') {
+    } else if (w.status === 'next' || doFirst.includes(w.workoutNumber)) {
       if (activeProgramWorkoutNumber === w.workoutNumber && onBackToWorkout) onBackToWorkout();
       else onLaunchWorkoutNumber?.(w.workoutNumber);
     }
@@ -260,13 +271,13 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const plannedDays = useMemo(() => {
     const map = new Map<number, string | undefined>();
     if (trainingDays.length === 0) return map;
-    const left = currentWeek.workouts.filter((w) => !w.isActive && w.status !== 'done');
+    const left = workoutsLeftInOrder(currentWeek.workouts, activeProgramWorkoutNumber);
     const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
     const dates = datesForWorkoutsLeft({ count: left.length, trainingDays, todayStr, trainedToday, weekDayChanges: weekChanges });
     left.forEach((w, i) => map.set(w.workoutNumber, dates[i]));
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges]);
+  }, [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges, activeProgramWorkoutNumber]);
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
@@ -281,7 +292,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         ? describeActivity(w.activity)
         : '20+ minutes of anything active'
       : mainLifts(w) || `${w.exerciseCount} exercises · ${w.setCount} sets`;
-    const tappable = (done && !w.isActive) || isNext || isDue;
+    const canDoFirst = doFirst.includes(w.workoutNumber);
+    const tappable = (done && !w.isActive) || isNext || isDue || canDoFirst;
     const doneDay = w.session ? workoutDay(w.session) : w.activity?.date;
     const plannedDay = !done && plannedDays.has(w.workoutNumber) ? plannedDays.get(w.workoutNumber) : null;
     return (
@@ -293,7 +305,15 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         detail={detail}
         onOpen={tappable ? () => openWorkout(w) : undefined}
         ariaLabel={
-          isDue ? `${name}, this week. Log an active session` : done ? `${name}, completed. View workout` : `${name}, up next. Open workout`
+          isDue
+            ? `${name}, this week. Log an active session`
+            : done
+            ? `${name}, completed. View workout`
+            : canDoFirst
+            ? activeProgramWorkoutNumber === w.workoutNumber
+              ? `${name}, doing this first. Open workout`
+              : `${name}, later this week. Do it first`
+            : `${name}, up next. Open workout`
         }
       />
     );
@@ -302,9 +322,9 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const currentStep = roadmap.find((step) => step.status === 'current');
   // Is the week on track: main-lift sets done and to come against the days left, and the ways to catch up.
   const weekForecast = useMemo(
-    () => forecastPlanWeek({ week: currentWeek, plan: trainingPlan, profile, exerciseCatalog, todayStr }),
+    () => forecastPlanWeek({ week: currentWeek, plan: trainingPlan, profile, exerciseCatalog, todayStr, firstWorkoutNumber: activeProgramWorkoutNumber }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, todayStr]
+    [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, todayStr, activeProgramWorkoutNumber]
   );
   // One proposal at a time (H1-19): the recommended way to fit the week, until applied or dismissed for the week.
   const proposal =
