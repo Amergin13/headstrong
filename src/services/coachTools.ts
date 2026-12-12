@@ -83,6 +83,7 @@ import { setIntent, setIntentPhrase } from './exerciseInsight';
 import { localDateOffset, localDateString, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 import type { CoachTurnSubject } from './coachPersonalization';
+import { dayChangePrompt } from './coachPersonalization';
 import { liftName } from './athleteGoals';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatPreciseWeight, formatWeight, snapLoadKg, unitToKg } from '../utils/units';
@@ -4736,6 +4737,15 @@ export async function executeUpdateAthleteProfile(
     }
     const prevDays = trainingDaysOf(context.profile.habitAnchor);
     const describe = (d: WeekdayShort[], answered: boolean) => (d.length > 0 ? formatTrainingDays(d) : answered ? 'it varies' : 'not set');
+    const onlyDays = Object.entries(rawArgs).every(([k, v]) => v === undefined || k === 'training_days' || k === 'training_days_vary');
+    if (onlyDays && trainingDaysAnswered(context.profile.habitAnchor) && prevDays.join() === days.join()) {
+      return {
+        toolName: 'update_athlete_profile',
+        actionType: 'UPDATE_PROFILE',
+        mutationStatus: 'noop',
+        summaryText: days.length > 0 ? `Your training days are already **${formatTrainingDays(days)}**.` : 'Your training days are already set to vary.',
+      };
+    }
     if (!(trainingDaysAnswered(context.profile.habitAnchor) && prevDays.join() === days.join())) {
       patch.habitAnchor = { ...context.profile.habitAnchor, preferredDays: days };
       // The days' number is the weekly sessions goal, so an own figure isn't kept alongside them.
@@ -4784,7 +4794,9 @@ export async function executeUpdateAthleteProfile(
         summaryText:
           passed.length > 0
             ? `${formatTrainingDays(passed)} ${passed.length === 1 ? 'has' : 'have'} already passed this week, so nothing moves. This week's training days are ${formatTrainingDays(thisWeek.filter((d) => ahead.includes(d))) || 'all done'}.`
-            : `This week's training days are already ${formatTrainingDays(thisWeek)}.`,
+            : pick(rawArgs.week_cant_make).length > 0
+              ? `${formatTrainingDays(pick(rawArgs.week_cant_make))} ${pick(rawArgs.week_cant_make).length === 1 ? "isn't a training day" : "aren't training days"} this week, so nothing moves. This week's training days are ${formatTrainingDays(thisWeek)}.`
+              : `${formatTrainingDays(pick(rawArgs.week_add))} ${pick(rawArgs.week_add).length === 1 ? 'is' : 'are'} already a training day this week. This week's training days are ${formatTrainingDays(thisWeek)}.`,
       };
     }
     const next = cleanWeekDayChanges({
@@ -5139,6 +5151,11 @@ function chipsForSubject(
       const hook = ctx.logHookFor(first?.name);
       return [...(hook ? [hook] : []), ...shorter, ...(first ? [{ label: `Swap ${liftName(first.name).toLowerCase()}`, prompt: `Swap ${first.name} for something else` }] : [])];
     }
+    case 'day_scope':
+      return [
+        ...(subject.thisWeekDays.length > 0 ? [{ label: 'Just this week', prompt: dayChangePrompt(subject.thisWeekDays, subject.availability, 'thisWeek') }] : []),
+        { label: 'Every week', prompt: dayChangePrompt(subject.days, subject.availability, 'everyWeek') },
+      ];
     case 'swap_done': {
       const hook = ctx.logHookFor(subject.to);
       return [

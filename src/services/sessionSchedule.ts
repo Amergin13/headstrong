@@ -15,6 +15,7 @@ import {
 import { getPlanById } from '../engine/trainingPlans';
 import { PlanWeekForecast, PlanWeekOverview, planWeekForecast } from '../engine/muscleBuildingProgram';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { mentionsIn } from '../engine/objectModel';
 import type { UserProfile } from '../engine/types';
 import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekDayChanges, WeekdayShort, WorkoutSession } from '../engine/types';
@@ -77,22 +78,9 @@ export function backToBackTrainingDays(days: WeekdayShort[]): WeekdayShort[] | n
   return best.length >= 3 ? best : null;
 }
 
-const WEEKDAY_WORDS: Array<[WeekdayShort, RegExp]> = [
-  ['Mon', /\bmon(?:day)?s?\b/],
-  ['Tue', /\btues?(?:day)?s?\b/],
-  ['Wed', /\bwed(?:nesday)?s?\b/],
-  ['Thu', /\bthu(?:rs?)?(?:day)?s?\b/],
-  ['Fri', /\bfri(?:day)?s?\b/],
-  ['Sat', /\bsat(?:urday)?s?\b/],
-  ['Sun', /\bsun(?:day)?s?\b/],
-];
-
-/** Weekdays named in a message ("Monday, Wednesday and Friday", "mon wed fri"), in week order. */
+/** Weekdays named in a message ("Monday, Wednesday and Friday", "mon wed fri", "weekdays"), in week order, read through the object model's Week days. */
 export function weekdaysNamedIn(text: string): WeekdayShort[] {
-  const lower = text.toLowerCase();
-  if (/\bweekdays\b/.test(lower)) return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-  if (/\bweekends?\b/.test(lower) && !WEEKDAY_WORDS.some(([, re]) => re.test(lower))) return ['Sat', 'Sun'];
-  return WEEKDAY_WORDS.filter(([, re]) => re.test(lower)).map(([d]) => d);
+  return mentionsIn(text).days;
 }
 
 /** The weekdays left this week, from today (tomorrow once today is trained) to Sunday. */
