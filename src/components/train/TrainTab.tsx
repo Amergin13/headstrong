@@ -78,7 +78,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { buildWeekStrip } from '../../services/sessionSchedule';
+import { buildWeekStrip, formatTrainingDays, trainingDaysOf } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -713,9 +713,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         programType: profile.programType,
         plan: trainingPlan,
         exerciseCatalog,
+        trainingDays: trainingDaysOf(profile.habitAnchor),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog]
+    [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor]
   );
 
   // Exercise overviews: personal notes written from the athlete's knowledge graph (engine-memoized).
@@ -1278,9 +1279,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           <section aria-label="Planned rest day" className="wk-card">
             <div className="wk-card-header">
               <div>
-                <h2 className="wk-h1">Planned rest day</h2>
+                <h2 className="wk-h1">Rest day</h2>
                 <p className="wk-caption mt-1">
-                  {inspectedDay.label} ({formatDayShort(inspectedDay.date)}) • Scheduled recovery day
+                  {formatWorkoutDate(inspectedDay.date)}
                 </p>
               </div>
               <button
@@ -1292,7 +1293,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               </button>
             </div>
             <p className="wk-body mt-3 max-w-prose">
-              Your target muscle groups are scheduled to recover on this day before your next lifting session.
+              {trainingDaysOf(profile.habitAnchor).length > 0
+                ? `Not one of your training days (${formatTrainingDays(trainingDaysOf(profile.habitAnchor))}). Your muscles recover before the next workout.`
+                : 'Your muscles recover on this day before the next workout.'}
             </p>
           </section>
         )

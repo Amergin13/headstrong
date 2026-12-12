@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, CircleDashed, Clock, Minus, X } from 'lucide-react';
 import { PageTopGradient } from '../common/PageTopGradient';
-import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WorkoutSession } from '../../engine/types';
+import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekdayShort, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { knowledgeGraphFor, AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
@@ -23,7 +23,8 @@ import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { PastWorkoutModal } from './PastWorkoutModal';
 import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
-import { formatWorkoutDate, workoutDay } from '../../utils/date';
+import { formatWorkoutDate, localDateString, workoutDay } from '../../utils/date';
+import { datesForWorkoutsLeft, plannedDayLabel, trainingDaysAnswered, trainingDaysOf } from '../../services/sessionSchedule';
 import { WeeklyVolumeCard } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
@@ -100,6 +101,10 @@ interface ProgramPlanViewProps {
   onLogWeight?: () => void;
   /** Opens waist logging (the size sign, when not measured yet). */
   onLogWaist?: () => void;
+  /** Opens the training-day picker (Goal settings), from the one-time "Pick your training days" card. */
+  onPickTrainingDays?: () => void;
+  /** Saves the athlete's training days; an empty list is "It varies" (the card's X). */
+  onSetTrainingDays?: (days: WeekdayShort[]) => void;
 }
 
 /**
@@ -132,6 +137,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   headerAction,
   onLogWeight,
   onLogWaist,
+  onPickTrainingDays,
+  onSetTrainingDays,
 }) => {
   const plan = useMemo(
     () => buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts),
@@ -232,6 +239,23 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     }
   };
 
+  // Training days decide when (H1-19): each lifting workout left this week goes on the next training day, in
+  // plan order; one that falls after Sunday reads "Next week" (it waits, nothing is lost).
+  const todayStr = localDateString();
+  const trainingDays = trainingDaysOf(profile.habitAnchor);
+  const plannedDays = useMemo(() => {
+    const map = new Map<number, string | undefined>();
+    if (trainingDays.length === 0) return map;
+    const left = currentWeek.workouts.filter((w) => !w.isActive && w.status !== 'done');
+    const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
+    const dates = datesForWorkoutsLeft({ count: left.length, trainingDays, todayStr, trainedToday });
+    left.forEach((w, i) => map.set(w.workoutNumber, dates[i]));
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentWeek, workouts, todayStr, trainingDays.join(',')]);
+  // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
+  const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
+
   /** One workout (or active day) in a week, as the Workout row (ObjectRow.tsx): status · day · what it holds. */
   const renderWorkoutRow = (w: PlanWorkoutOverview) => {
     const done = w.status === 'done';
@@ -245,12 +269,13 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       : mainLifts(w) || `${w.exerciseCount} exercises · ${w.setCount} sets`;
     const tappable = (done && !w.isActive) || isNext || isDue;
     const doneDay = w.session ? workoutDay(w.session) : w.activity?.date;
+    const plannedDay = !done && plannedDays.has(w.workoutNumber) ? plannedDays.get(w.workoutNumber) : null;
     return (
       <WorkoutRow
         key={w.workoutNumber}
         name={name}
         status={done ? 'done' : isNext ? 'next' : 'upcoming'}
-        day={done && doneDay ? formatWorkoutDate(doneDay) : undefined}
+        day={done && doneDay ? formatWorkoutDate(doneDay) : plannedDay !== null ? plannedDayLabel(plannedDay, todayStr) : undefined}
         detail={detail}
         onOpen={tappable ? () => openWorkout(w) : undefined}
         ariaLabel={
@@ -470,6 +495,26 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             </h2>
           </div>
         </div>
+        {askTrainingDays && (
+          <Suggestion
+            headline="Pick your training days"
+            reason="Your workouts go on them in plan order, and the week plans around them."
+            applied={false}
+            onDismiss={() => onSetTrainingDays?.([])}
+            secondaryAction={
+              <button
+                type="button"
+                className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onPickTrainingDays?.();
+                }}
+              >
+                Pick days
+              </button>
+            }
+          />
+        )}
         <ObjectRowList endRule>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
         {/* Is the week on track (H1-11): the verdict, then the main lifts done and to come. When the workouts left
             don't fit the days left, the ways to keep the main lifts; a workout that slips is never missed. */}

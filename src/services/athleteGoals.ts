@@ -46,6 +46,7 @@ import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
 import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
+import { trainingDaysOf } from './sessionSchedule';
 import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
 
 export type GoalKind = 'outcome' | 'process';
@@ -231,9 +232,14 @@ export const WEEKLY_GOAL_ID = 'process-sessions-per-week';
 export const MIN_SESSIONS_PER_WEEK = 2;
 export const MAX_SESSIONS_PER_WEEK = 7;
 
-/** The sessions a week the goal counts against: the athlete's own figure if they set one, else the plan's. */
+/**
+ * The sessions a week the goal counts against: the athlete's training days when set (H1-19: their number is
+ * the goal, so it is never kept in two places), else their own figure, else the plan's.
+ */
 export function sessionsPerWeekTarget(profile: UserProfile): { perWeek: number; planPerWeek: number; fromPlan: boolean } {
   const planPerWeek = resolveActivePlan(profile).workoutsPerWeek;
+  const days = trainingDaysOf(profile.habitAnchor).length;
+  if (days >= MIN_SESSIONS_PER_WEEK) return { perWeek: days, planPerWeek, fromPlan: days === planPerWeek };
   const own = profile.goalSettings?.sessionsPerWeek;
   const valid = typeof own === 'number' && Number.isInteger(own) && own >= MIN_SESSIONS_PER_WEEK && own <= MAX_SESSIONS_PER_WEEK;
   return { perWeek: valid ? own : planPerWeek, planPerWeek, fromPlan: !valid || own === planPerWeek };

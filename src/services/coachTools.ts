@@ -5,6 +5,7 @@ import {
   MIN_ACTIVE_MINUTES,
   activeDayDates,
 } from '../engine/activeDays';
+import { MIN_TRAINING_DAYS, TRAINING_WEEKDAYS, formatTrainingDays, trainingDaysAnswered, trainingDaysOf } from './sessionSchedule';
 import { PRIMARY_FIRST_REASON, allowedMoveIndex, isPrimaryLift } from '../engine/exerciseOrder';
 import {
   applyEnvironmentOverlayToSession,
@@ -63,6 +64,7 @@ import {
   WorkoutSession,
   WorkoutSet,
   resolveWorkoutDisplaySettings,
+  WeekdayShort,
 } from '../engine/types';
 import { isCompoundMovement } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
@@ -736,7 +738,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'update_athlete_profile',
     description:
-      'Update athlete profile settings or display preferences: weight units (kg/lb), age, strength standard category (male/female), experience level, height, Workout card display toggles, or the smart scale / smart tape cards on Log weight and Log measurements (use these when the athlete wants to add, connect or set up a Renpho smart scale or tape).',
+      'Update athlete profile settings or display preferences: training days (the days of the week the athlete can train, or that it varies), weight units (kg/lb), age, strength standard category (male/female), experience level, height, Workout card display toggles, or the smart scale / smart tape cards on Log weight and Log measurements (use these when the athlete wants to add, connect or set up a Renpho smart scale or tape).',
     parameters: {
       type: 'object',
       properties: {
@@ -779,6 +781,15 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         display_enabled: {
           type: 'boolean',
           description: 'Whether to show (true) or hide (false) the specified Workout screen card.',
+        },
+        training_days: {
+          type: 'array',
+          items: { type: 'string', enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+          description: `The days of the week the athlete can train (at least ${MIN_TRAINING_DAYS}). Workouts go on them in plan order and the weekly sessions goal follows their number.`,
+        },
+        training_days_vary: {
+          type: 'boolean',
+          description: 'True when the athlete has no set training days ("it varies"): each workout goes on the first day its muscles have recovered.',
         },
       },
       required: [],
@@ -948,12 +959,14 @@ async function commitMutationTransaction(args: {
 
   const undoSnapshot: CoachUndoSnapshot = {
     label: stateDiff.label,
+    // Every field the change touches is carried explicitly, even when it was unset before (habitAnchor on an
+    // athlete who never picked days), so undo puts it back to unset instead of keeping the new value.
     previousProfile: updatedProfile
       ? {
           ...context.profile,
-          ...('programOverrides' in updatedProfile
-            ? { programOverrides: context.profile.programOverrides }
-            : {}),
+          ...Object.fromEntries(
+            (Object.keys(updatedProfile) as Array<keyof UserProfile>).map((k) => [k, context.profile[k]])
+          ),
         }
       : undefined,
     previousWorkout: updatedWorkout
@@ -4520,6 +4533,10 @@ export interface UpdateAthleteProfileArgs {
   height_cm?: number;
   display_setting?: keyof WorkoutDisplaySettings;
   display_enabled?: boolean;
+  /** The days the athlete can train ('Mon'…'Sun'); workouts go on them in plan order (H1-19). */
+  training_days?: string[];
+  /** True for "It varies": no set days, each workout on the first day its muscles have recovered. */
+  training_days_vary?: boolean;
 }
 
 const DISPLAY_SETTING_LABELS: Record<keyof WorkoutDisplaySettings, string> = {
@@ -4678,6 +4695,39 @@ export async function executeUpdateAthleteProfile(
     }
   }
 
+  // Training days (H1-19): they decide when workouts go; the queue still decides what comes next.
+  let daysSummary: string | undefined;
+  if (Array.isArray(rawArgs.training_days) || rawArgs.training_days_vary === true) {
+    const days = rawArgs.training_days_vary ? [] : TRAINING_WEEKDAYS.filter((d) => rawArgs.training_days!.includes(d));
+    if (days.length > 0 && days.length < MIN_TRAINING_DAYS) {
+      return {
+        toolName: 'update_athlete_profile',
+        actionType: 'UPDATE_PROFILE',
+        mutationStatus: 'error',
+        summaryText: `Pick at least ${MIN_TRAINING_DAYS} training days, or say it varies.`,
+        errorMessage: 'Too few training days.',
+      };
+    }
+    const prevDays = trainingDaysOf(context.profile.habitAnchor);
+    const describe = (d: WeekdayShort[], answered: boolean) => (d.length > 0 ? formatTrainingDays(d) : answered ? 'it varies' : 'not set');
+    if (!(trainingDaysAnswered(context.profile.habitAnchor) && prevDays.join() === days.join())) {
+      patch.habitAnchor = { ...context.profile.habitAnchor, preferredDays: days };
+      // The days' number is the weekly sessions goal, so an own figure isn't kept alongside them.
+      if (days.length > 0 && context.profile.goalSettings?.sessionsPerWeek !== undefined) {
+        const { sessionsPerWeek: _dropped, ...rest } = context.profile.goalSettings;
+        patch.goalSettings = Object.values(rest).some((v) => v !== undefined) ? rest : undefined;
+      }
+      prevParts.push(`Training days: ${describe(prevDays, trainingDaysAnswered(context.profile.habitAnchor))}`);
+      nextParts.push(`Training days: ${describe(days, true)}`);
+      navTarget = navTarget || 'program';
+      navLabel = navLabel || 'View This week';
+      daysSummary =
+        days.length > 0
+          ? `Your training days are **${formatTrainingDays(days)}**. Your workouts go on them in plan order, and a missed day never drops one: it waits for the next.`
+          : 'No set days: each workout goes on the first day your muscles have recovered.';
+    }
+  }
+
   if (Object.keys(patch).length === 0) {
     return {
       toolName: 'update_athlete_profile',
@@ -4708,6 +4758,8 @@ export async function executeUpdateAthleteProfile(
     summaryText:
       deviceCardSummary && nextParts.length === 1
         ? deviceCardSummary
+        : daysSummary && nextParts.length === 1
+        ? daysSummary
         : `Updated your profile: **${nextParts.join(' · ')}**.${unitSnapNote}`,
     navigateTarget: navTarget,
     navigateLabel: navLabel,

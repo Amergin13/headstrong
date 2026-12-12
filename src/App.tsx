@@ -2126,6 +2126,10 @@ export const App: React.FC = () => {
               setLogWaistRequest((n) => n + 1);
             }}
             onDismissIntervention={handleDismissIntervention}
+            onPickTrainingDays={() => {
+              setActiveTab('analytics');
+              setProgressDetailRequest({ detail: 'goals', nonce: Date.now() });
+            }}
             onRemoveProgramOverride={handleRemoveProgramOverride}
             onClearProgramOverrides={handleClearProgramOverrides}
           />

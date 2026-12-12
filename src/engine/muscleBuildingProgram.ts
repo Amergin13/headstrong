@@ -1324,7 +1324,13 @@ export function planWeekForecast(input: {
   });
   return {
     onTrack: false,
-    lines: [`Behind: ${workoutWord(left.length)} left, ${days.length === 0 ? 'no days' : dayWord(days.length)} to train.`, setsLine],
+    // Neutral words (H1-19): the week doesn't fit, nothing is lost; never "behind", "catch up" or "overdue".
+    lines: [
+      days.length === 0
+        ? `${formatSentenceCase(workoutWord(left.length))} left and no training days left this week.`
+        : `${formatSentenceCase(workoutWord(left.length))} left, ${dayWord(days.length)} to train this week.`,
+      setsLine,
+    ],
     mainSets,
     options,
   };

@@ -59,7 +59,14 @@ const DayCircle: React.FC<{ day: StripDay }> = ({ day }) => {
       />
     );
   }
-  return <span className="rounded-full" style={{ width: size, height: size, border: '1.5px solid var(--color-border-strong)' }} />;
+  // A training day that passed without a workout: a dashed ring, as quiet as a rest day (H1-19). Never red: the
+  // workout wasn't lost, it is still next.
+  return (
+    <span
+      className="rounded-full"
+      style={{ width: size, height: size, border: `1.5px ${day.missed ? 'dashed' : 'solid'} var(--color-border-strong)` }}
+    />
+  );
 };
 
 export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, days, selectedDate, onSelectDay, menuItems }) => {
@@ -91,7 +98,7 @@ export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, day
                 day.status === 'trained' ||
                 (day.status === 'planned' && Boolean(day.plannedSession)))
           );
-          const label = `${day.label}${day.isToday ? ', today' : ''}: ${STATUS_TEXT[day.status]}`;
+          const label = `${day.label}${day.isToday ? ', today' : ''}: ${day.missed ? 'training day, no workout' : STATUS_TEXT[day.status]}`;
           return (
             <li
               key={day.date}

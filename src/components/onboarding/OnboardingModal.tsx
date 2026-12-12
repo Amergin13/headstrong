@@ -10,6 +10,7 @@ import {
   Gender,
   GoalPhase,
   HabitAnchor,
+  WeekdayShort,
   HomeEquipmentTag,
   ProgramSplitType,
   TrainingLocation,
@@ -39,6 +40,16 @@ import {
 import { HealthConnectIllustration, SessionsIllustration } from './OnboardingIllustrations';
 import { CONTROLLED_VOCABULARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../../engine/contentStrategy';
 import { HeaderActionButton } from '../common/Header';
+import {
+  FOUR_DAY_PLAN_FROM_DAYS,
+  MIN_TRAINING_DAYS,
+  TRAINING_WEEKDAYS,
+  backToBackTrainingDays,
+  formatTrainingDays,
+  planTypeForTrainingDays,
+  trainingDaysAnswered,
+  trainingDaysOf,
+} from '../../services/sessionSchedule';
 
 /**
  * Onboarding in three screens, each led by what Treise does for the athlete:
@@ -96,7 +107,7 @@ export interface OnboardingModalProps {
     importedActivities?: DetectedActivity[];
     /** Reps-in-the-tank column: on for anyone already lifting, off for new lifters. */
     showRirTracking?: boolean;
-    /** Habit anchor (set later in Settings or with the coach; not asked here). */
+    /** Habit anchor: the training days picked on screen 2 (an empty list is "It varies"). */
     habitAnchor?: HabitAnchor;
     /** A goal of the athlete's own (set later on Progress; not asked here). */
     ownGoal?: { exerciseId: string; metric: CustomGoal['metric']; target: number };
@@ -182,6 +193,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const uid = useId();
   const titleId = inline ? `${uid}-onboarding-title` : 'onboarding-title';
   const placesErrorId = `${uid}-places-error`;
+  const daysErrorId = `${uid}-days-error`;
   const returning = !!profile.onboardingCompleted;
   // Opened from Settings to change places or gear: just the setup screen, no introduction.
   const editing = returning && initialStep === ONBOARDING_LOCATION_STEP;
@@ -191,6 +203,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [placesError, setPlacesError] = useState(false);
   // Nothing ticked for new athletes: we never assume gear they may not own (nothing means bodyweight).
   const [homeEquipment, setHomeEquipment] = useState<HomeEquipmentTag[]>(returning ? profile.homeEquipment || [] : []);
+  // Training days (H1-19): undefined until answered; an empty list is "It varies".
+  const [trainingDays, setTrainingDays] = useState<WeekdayShort[] | undefined>(() =>
+    returning && trainingDaysAnswered(profile.habitAnchor) ? trainingDaysOf(profile.habitAnchor) : undefined
+  );
+  const [daysError, setDaysError] = useState(false);
   const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(
     returning ? profile.experienceLevel || 'intermediate' : 'new'
   );
@@ -322,7 +339,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
     onCompleteOnboarding({
       goalPhase: editing ? profile.goalPhase || goal : goal,
-      programType: returning && profile.programType ? profile.programType : 'starter_6wk',
+      // A new athlete's plan follows their training days: 4 or more days, the 4-workout plan.
+      programType: returning && profile.programType ? profile.programType : planTypeForTrainingDays(trainingDays?.length ?? 0),
       activeLocation,
       availableLocations,
       homeEquipment: resolvedHomeEquipment,
@@ -342,7 +360,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       ...(importedSpreadsheet ? { importedSpreadsheet } : {}),
       ...(importedCompetitorHistory ? { importedCompetitorHistory } : {}),
       showRirTracking: editing ? profile.workoutDisplay?.showRirTracking : resolvedExperience !== 'new',
-      habitAnchor: returning ? profile.habitAnchor : undefined,
+      // Skipped (an imported plan skips screen 2): left unanswered, so Program asks once later.
+      habitAnchor: trainingDays !== undefined ? { ...(returning ? profile.habitAnchor : {}), preferredDays: trainingDays } : returning ? profile.habitAnchor : undefined,
     });
     onClose();
     if (!inline) window.scrollTo({ top: 0 });
@@ -363,6 +382,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setPlacesError(true);
       return;
     }
+    if (trainingDays === undefined || (trainingDays.length > 0 && trainingDays.length < MIN_TRAINING_DAYS)) {
+      triggerHaptic('warning');
+      setDaysError(true);
+      return;
+    }
     if (editing || !hasHealthStep) finish();
     else goTo(3);
   };
@@ -377,6 +401,25 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
     goTo((step - 1) as OnboardingStep);
   };
+
+  const toggleTrainingDay = (d: WeekdayShort) => {
+    triggerHaptic('light');
+    setDaysError(false);
+    setTrainingDays((prev) => TRAINING_WEEKDAYS.filter((x) => (x === d ? !prev?.includes(d) : Boolean(prev?.includes(x)))));
+  };
+  const backToBack = trainingDays ? backToBackTrainingDays(trainingDays) : null;
+  const trainingDaysCaption =
+    trainingDays === undefined
+      ? 'Your workouts go on these days, in plan order.'
+      : trainingDays.length === 0
+        ? 'Each workout goes on the first day your muscles have recovered.'
+        : backToBack
+          ? `${formatTrainingDays(backToBack, true)} are in a row, so some muscles won't have recovered. A day off between them helps.`
+          : editing || trainingDays.length < MIN_TRAINING_DAYS
+            ? 'Your workouts go on these days, in plan order.'
+            : trainingDays.length >= FOUR_DAY_PLAN_FROM_DAYS
+              ? `${trainingDays.length} days: a plan with 4 workouts a week.`
+              : `${trainingDays.length} days: a plan with 3 workouts a week. A missed day never drops a workout; it waits for the next one.`;
 
   const togglePlace = (id: UsualPlace) => {
     triggerHaptic('light');
@@ -572,6 +615,49 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </p>
         </fieldset>
       )}
+
+      <fieldset style={{ marginTop: 20 }} aria-describedby={daysError ? daysErrorId : undefined}>
+        <legend className="wk-meta-title mb-2" style={{ color: 'var(--color-text-muted)' }}>
+          Which days can you train?
+        </legend>
+        <div className="grid grid-cols-7" style={{ gap: 6 }}>
+          {TRAINING_WEEKDAYS.map((d) => {
+            const on = Boolean(trainingDays?.includes(d));
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleTrainingDay(d)}
+                className={`wk-subhead flex items-center justify-center ${focusRingClass}`}
+                style={{ ...choiceStyle(on), padding: 0 }}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-pressed={trainingDays !== undefined && trainingDays.length === 0}
+          onClick={() => {
+            triggerHaptic('light');
+            setDaysError(false);
+            setTrainingDays([]);
+          }}
+          className={`wk-subhead flex items-center justify-center w-full mt-2 ${focusRingClass}`}
+          style={choiceStyle(trainingDays !== undefined && trainingDays.length === 0)}
+        >
+          It varies
+        </button>
+        {daysError ? (
+          <p id={daysErrorId} role="alert" className="wk-caption mt-2" style={{ color: 'var(--color-status-danger)' }}>
+            Pick at least {MIN_TRAINING_DAYS} days, or It varies.
+          </p>
+        ) : (
+          <p className="wk-caption mt-2">{trainingDaysCaption}</p>
+        )}
+      </fieldset>
 
       {!editing && (
         <fieldset style={{ marginTop: 20 }}>

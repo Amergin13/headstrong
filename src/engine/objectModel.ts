@@ -104,13 +104,14 @@ export type UiExposure = 'destination' | 'inContext' | 'coachOnly';
 export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   Athlete: {
     type: 'Athlete',
-    description: 'The person training: their goal, units, location, kit and what the coach remembers.',
+    description: 'The person training: their goal, units, location, kit, training days and what the coach remembers.',
     storedIn: 'UserProfile (treise_profile)',
     attributes: {
       goalPhase: { source: 'setting' },
       weightUnit: { source: 'setting' },
       activeLocation: { source: 'setting' },
       homeEquipment: { source: 'setting' },
+      trainingDays: { source: 'setting', calculatedBy: 'trainingDaysOf' },
       bodyweightKg: { source: 'calculated', calculatedBy: 'getLatestBodyweightEma' },
       readiness: { source: 'calculated', calculatedBy: 'calculateDailyReadiness' },
       streakDays: { source: 'calculated', calculatedBy: 'computeTrainingStreak' },
