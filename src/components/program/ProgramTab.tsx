@@ -155,6 +155,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onLogWaist={onLogWaist}
           onPickTrainingDays={onPickTrainingDays}
           onSetTrainingDays={(days) => onUpdateProfile({ habitAnchor: { ...profile.habitAnchor, preferredDays: days } })}
+          onSetWeekDayChanges={(changes) => onUpdateProfile({ weekDayChanges: changes })}
         />
       {/* Add a custom exercise (from the header menu). */}
       {showCreateExercise && (

@@ -300,9 +300,10 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] The coach sets days from chat ("I can only train Monday, Wednesday and Friday", "my schedule varies") through `update_athlete_profile` with the receipt and one-tap undo; a one-off ("can't train Monday") never changes them (suite 86 `training-days-set-then-vary`).
 
 **PR 2 (missed-day planning):**
-- [ ] One proposal when the week's workouts left don't fit the training days left, on Program > This week and on the Workout tab's rest days, gone before the next training day; options in the coach with Apply.
-- [ ] "Add a day" for this week only (a week-scoped field: migration and backup round-trip test).
-- [ ] "Can't make a day?" on This week, opening the same options.
+- [x] One proposal when the week's workouts left don't fit the training days left. On Program > This week, under a "Workouts left" heading, line 2 says which workout goes on which day ("Upper body B today and Lower body B on Friday") and one suggestion offers the best fix: add a day, or fold two workouts into one through the coach. On the Workout tab, a non-training day offers "Train today, this week only". Dismissing hides it for the week; next week starts fresh (`forecastPlanWeek`, one answer for both tabs).
+- [x] "Add a day" for this week only: `UserProfile.weekDayChanges` (`added`, `removed`, `dismissed`, keyed by the week's Monday and ignored once the week has passed). Storage v13 migration plus a backup round-trip test (`cleanWeekDayChanges`). "This week only: Sat added. Undo" sits under the forecast.
+- [x] "Can't make a day this week?" on This week: tap the days still ahead; the queue moves to the next training days and the forecast offers a fix that never uses those days.
+- [ ] Coach: "I can't make Monday this week" through the same week change (it is ignored now, so the usual days never change by mistake).
 
 **PR 3 (queue):**
 - [ ] The next workout is the earliest one not yet done, so doing a later workout first never drops an earlier one; then "Do legs first" joins fold as an option.

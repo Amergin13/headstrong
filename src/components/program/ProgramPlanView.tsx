@@ -1,9 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, CircleDashed, Clock, Minus, X } from 'lucide-react';
 import { PageTopGradient } from '../common/PageTopGradient';
-import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekdayShort, WorkoutSession } from '../../engine/types';
+import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekDayChanges, WeekdayShort, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
-import { knowledgeGraphFor, AthleteKnowledgeGraph, getExerciseBiomechanicalMeta } from '../../engine/knowledgeGraph';
+import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
 import {
@@ -11,7 +11,6 @@ import {
   TrainingPlan,
   buildPlanOverview,
   buildPlanRoadmap,
-  planWeekForecast,
   buildPlanWeeks,
 } from '../../engine/muscleBuildingProgram';
 import { buildPlanGoalStory } from '../../services/athleteGoals';
@@ -23,8 +22,19 @@ import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { PastWorkoutModal } from './PastWorkoutModal';
 import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
-import { formatWorkoutDate, localDateString, workoutDay } from '../../utils/date';
-import { datesForWorkoutsLeft, plannedDayLabel, trainingDaysAnswered, trainingDaysOf } from '../../services/sessionSchedule';
+import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../../utils/date';
+import {
+  TRAINING_WEEKDAYS,
+  cleanWeekDayChanges,
+  datesForWorkoutsLeft,
+  forecastPlanWeek,
+  formatTrainingDays,
+  plannedDayLabel,
+  trainingDaysAnswered,
+  trainingDaysOf,
+  weekChangesFor,
+  weekdayOf,
+} from '../../services/sessionSchedule';
 import { WeeklyVolumeCard } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
@@ -105,6 +115,8 @@ interface ProgramPlanViewProps {
   onPickTrainingDays?: () => void;
   /** Saves the athlete's training days; an empty list is "It varies" (the card's X). */
   onSetTrainingDays?: (days: WeekdayShort[]) => void;
+  /** Saves this week's changes to the training days (a day added, days the athlete can't make, dismissed). */
+  onSetWeekDayChanges?: (changes: WeekDayChanges | undefined) => void;
 }
 
 /**
@@ -139,6 +151,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   onLogWaist,
   onPickTrainingDays,
   onSetTrainingDays,
+  onSetWeekDayChanges,
 }) => {
   const plan = useMemo(
     () => buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts),
@@ -243,16 +256,17 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   // plan order; one that falls after Sunday reads "Next week" (it waits, nothing is lost).
   const todayStr = localDateString();
   const trainingDays = trainingDaysOf(profile.habitAnchor);
+  const weekChanges = weekChangesFor(profile.weekDayChanges, todayStr);
   const plannedDays = useMemo(() => {
     const map = new Map<number, string | undefined>();
     if (trainingDays.length === 0) return map;
     const left = currentWeek.workouts.filter((w) => !w.isActive && w.status !== 'done');
     const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
-    const dates = datesForWorkoutsLeft({ count: left.length, trainingDays, todayStr, trainedToday });
+    const dates = datesForWorkoutsLeft({ count: left.length, trainingDays, todayStr, trainedToday, weekDayChanges: weekChanges });
     left.forEach((w, i) => map.set(w.workoutNumber, dates[i]));
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWeek, workouts, todayStr, trainingDays.join(',')]);
+  }, [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges]);
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
@@ -287,18 +301,40 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
 
   const currentStep = roadmap.find((step) => step.status === 'current');
   // Is the week on track: main-lift sets done and to come against the days left, and the ways to catch up.
-  const weekForecast = useMemo(() => {
-    const byId = new Map(exerciseCatalog.map((d) => [d.id, d]));
-    return planWeekForecast({
-      week: currentWeek,
-      plan: trainingPlan,
-      isMainLift: (id) => {
-        const def = byId.get(id);
-        return Boolean(def) && !getExerciseBiomechanicalMeta(def!).isIsolation;
-      },
-      preferredDays: profile.habitAnchor?.preferredDays,
-    });
-  }, [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor]);
+  const weekForecast = useMemo(
+    () => forecastPlanWeek({ week: currentWeek, plan: trainingPlan, profile, exerciseCatalog, todayStr }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, todayStr]
+  );
+  // One proposal at a time (H1-19): the recommended way to fit the week, until applied or dismissed for the week.
+  const proposal =
+    weekForecast && !weekForecast.onTrack && !weekChanges?.dismissed
+      ? weekForecast.options.find((o) => o.kind !== 'next_week' && (o.kind !== 'add_day' || Boolean(onSetWeekDayChanges)))
+      : undefined;
+  const [cantMakeOpen, setCantMakeOpen] = useState(false);
+  const setWeekChanges = (next: Omit<WeekDayChanges, 'weekStart'>) =>
+    onSetWeekDayChanges?.(cleanWeekDayChanges({ ...next, weekStart: weekStart(todayStr) }));
+  // Training days still ahead this week (from today, or tomorrow once today is trained), for "Can't make a day?".
+  const daysAheadThisWeek = useMemo(() => {
+    if (trainingDays.length === 0) return [] as WeekdayShort[];
+    const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
+    const out: WeekdayShort[] = [];
+    const sunday = localDateOffset(6, parseLocalDate(weekStart(todayStr)));
+    for (let d = trainedToday ? localDateOffset(1, parseLocalDate(todayStr)) : todayStr; d <= sunday; d = localDateOffset(1, parseLocalDate(d))) {
+      const wd = weekdayOf(d);
+      if (trainingDays.includes(wd) || weekChanges?.added?.includes(wd)) out.push(wd);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainingDays.join(','), weekChanges, workouts, todayStr]);
+  const changedThisWeek = Boolean(weekChanges?.added?.length || weekChanges?.removed?.length);
+  const describeChanges = () =>
+    [
+      weekChanges?.added?.length ? `${formatTrainingDays(weekChanges.added)} added` : '',
+      weekChanges?.removed?.length ? `can't make ${formatTrainingDays(weekChanges.removed)}` : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
   const SIGN_ICON = { met: Check, not_met: Minus, later: Clock, not_measured: CircleDashed } as const;
 
   return (
@@ -520,33 +556,98 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             don't fit the days left, the ways to keep the main lifts; a workout that slips is never missed. */}
         {weekForecast && (
           <div className="flex flex-col gap-3">
+            {/* Workouts left (H1-19): will the workouts left fit the training days left, and if not, one way to fit
+                them. Nothing is ever dropped: a workout that doesn't fit waits for next week. */}
+            <span className="wk-label block">Workouts left</span>
             <CoachSummaryText text={weekForecast.lines.join('\n')} splitBy="lines" swapKey={`week-${currentWeek.week}-${weekForecast.lines[0]}`} />
-            {weekForecast.options.length > 0 && (
-              <ul className="flex flex-col gap-3" aria-label="Ways to keep this week's main lifts">
-                {weekForecast.options.map((o) => (
-                  <li key={o.kind} className="pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
-                    <Suggestion
-                      headline={o.headline}
-                      reason={o.reason}
-                      applied={false}
-                      secondaryAction={
-                        o.coachPrompt && onOpenCoachIntervention ? (
-                          <button
-                            type="button"
-                            className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
-                            onClick={() => {
-                              triggerHaptic('light');
-                              onOpenCoachIntervention(o.coachPrompt!);
-                            }}
-                          >
-                            Ask the coach
-                          </button>
-                        ) : undefined
+            {proposal && (
+              <Suggestion
+                headline={proposal.headline}
+                reason={proposal.reason}
+                applied={false}
+                onAccept={
+                  proposal.kind === 'add_day' && proposal.days
+                    ? () => {
+                        triggerHaptic('success');
+                        setWeekChanges({ ...weekChanges, added: [...(weekChanges?.added ?? []), ...(proposal.days as WeekdayShort[])] });
                       }
-                    />
-                  </li>
-                ))}
-              </ul>
+                    : undefined
+                }
+                onDismiss={onSetWeekDayChanges ? () => setWeekChanges({ ...weekChanges, dismissed: true }) : undefined}
+                secondaryAction={
+                  proposal.coachPrompt && onOpenCoachIntervention ? (
+                    <button
+                      type="button"
+                      className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        onOpenCoachIntervention(proposal.coachPrompt!);
+                      }}
+                    >
+                      Ask the coach
+                    </button>
+                  ) : undefined
+                }
+              />
+            )}
+            {onSetWeekDayChanges && changedThisWeek && (
+              <p className="wk-caption flex flex-wrap items-center gap-x-2">
+                <span>This week only: {describeChanges()}.</span>
+                <button
+                  type="button"
+                  className="wk-meta-title min-h-[44px] underline"
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSetWeekDayChanges(undefined);
+                  }}
+                >
+                  Undo
+                </button>
+              </p>
+            )}
+            {onSetWeekDayChanges && daysAheadThisWeek.length + (weekChanges?.removed?.length ?? 0) > 0 && (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  aria-expanded={cantMakeOpen}
+                  className="wk-meta-title self-start min-h-[44px] underline"
+                  style={{ color: 'var(--color-text-secondary)' }}
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setCantMakeOpen((v) => !v);
+                  }}
+                >
+                  Can&apos;t make a day this week?
+                </button>
+                {cantMakeOpen && (
+                  <div role="group" aria-label="Days you can't make this week" className="flex flex-wrap gap-2">
+                    {TRAINING_WEEKDAYS.filter((d) => daysAheadThisWeek.includes(d) || weekChanges?.removed?.includes(d)).map((d) => {
+                      const off = Boolean(weekChanges?.removed?.includes(d));
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          aria-pressed={off}
+                          className="wk-subhead min-h-[44px] px-4 rounded-full"
+                          style={{
+                            background: off ? 'var(--color-state-selected-soft)' : 'var(--wk-raised)',
+                            border: `1px solid ${off ? 'var(--color-state-selected)' : 'var(--color-border-subtle)'}`,
+                            color: 'var(--color-text-primary)',
+                          }}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            const removed = off ? (weekChanges?.removed ?? []).filter((x) => x !== d) : [...(weekChanges?.removed ?? []), d];
+                            setWeekChanges({ ...weekChanges, removed, added: (weekChanges?.added ?? []).filter((x) => x !== d), dismissed: undefined });
+                          }}
+                        >
+                          {off ? `Not ${d}` : d}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )}

@@ -812,6 +812,19 @@ export interface HabitAnchor {
   cue?: string;
 }
 
+/**
+ * One week's change to the athlete's training days (H1-19): a day added to fit the week's workouts, days the
+ * athlete can't make, and whether this week's plan suggestion was dismissed. Keyed by the week's Monday and
+ * ignored once that week has passed, so next week snaps back to the usual days.
+ */
+export interface WeekDayChanges {
+  /** The Monday of the week (YYYY-MM-DD). */
+  weekStart: string;
+  added?: WeekdayShort[];
+  removed?: WeekdayShort[];
+  dismissed?: boolean;
+}
+
 /** Granular available plate pair counts and dumbbell increments for a gym or home profile. */
 export interface EquipmentInventory {
   /** Barbell weight in kg (e.g. 20 kg Olympic bar, 15 kg women's bar, or 20.41 kg for 45 lb). */
@@ -929,6 +942,8 @@ export interface UserProfile {
   equipmentInventories?: Partial<Record<'gym' | 'home', EquipmentInventory>>;
   /** Optional habit anchor (preferred days/time/cue) with non-punitive asynchronous rollover. */
   habitAnchor?: HabitAnchor;
+  /** Training days changed for one calendar week only (H1-19): ignored once that week has passed. */
+  weekDayChanges?: WeekDayChanges;
   scheduledWeekLocations?: Record<number, TrainingLocation>; // Planned locations for future mesocycle weeks (e.g. week 5 -> 'travel')
   /** Active time-bounded training environment overlay (auto-reverts on expiry without mutating master program). */
   activeEnvironmentOverlay?: EnvironmentOverlay | null;
