@@ -64,13 +64,11 @@ import {
   SwapPrescription,
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
-import { BLOCK_LENGTH_WEEKS, blockPhaseBrief, blockWeek, blockWeekLine } from '../../engine/periodization';
-import { buildWorkoutBriefingLine, typicalWorkoutMinutes } from '../../services/workoutBriefing';
+import { blockWeek, blockWeekLine } from '../../engine/periodization';
 import { buildPlanOverview, buildPlanWeeks, describePlanWeek, getNextProgramWorkoutNumber } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
-import { HeaderActionButton, CardDrillInButton } from '../common/Header';
-import { CoachSummaryText } from '../common/CoachSummaryText';
+import { HeaderActionButton } from '../common/Header';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { calculateSessionTonnage } from '../../engine/wci';
 import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } from './FinishedWorkoutCards';
@@ -109,7 +107,6 @@ import {
   Calendar,
   History,
   SlidersHorizontal,
-  Sparkles,
   Plus,
   Search,
   X,
@@ -153,7 +150,7 @@ interface TrainTabProps {
   onSwitchLocation?: (location: TrainingLocation) => void;
   /** Opens the Program tab (plan overview, weeks, splits). */
   onOpenProgram?: () => void;
-  /** Focus mode: true from Start workout (or the first logged set) until Finish or Pause, so the app can hide the tab bar. */
+  /** Focus mode: true from the first logged set until Finish or Pause, so the app can hide the tab bar. */
   onFocusChange?: (focused: boolean) => void;
   /** Swap today's queued session for another split day (standard splits only). */
   onSwitchSplitDay?: (split: SplitDayType) => void;
@@ -665,44 +662,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         current: sessionSetsCurrent,
         total: sessionSetsTotal,
       };
-  // Briefing line 2: today's workout, from the athlete's data (services/workoutBriefing.ts).
-  const briefingLine = buildWorkoutBriefingLine({
-    session: activeWorkout,
-    workouts,
-    exerciseCatalog,
-    readiness,
-    gate: recoveryGate,
-    week: planWeek ?? mesoWeek,
-    goalPhase: profile.goalPhase,
-    calibrating: activeWorkout.blockPhase === 'calibration',
-    // Week 1 of a plan with more logged workouts than this plan has had: weights carry over from before.
-    startsNewPlan:
-      Boolean(planWorkoutNumber && planWorkoutNumber <= trainingPlan.workoutsPerWeek) &&
-      workouts.filter((w) => w.completed).length >= (planWorkoutNumber ?? 0),
-    usualLocation: 'gym',
-  });
   // Title: the workout the page is about. Caption: where it sits in the plan.
   const planTotalWeeks = Math.max(1, ...trainingPlan.templates.map((t) => t.week));
-  // The briefing, shaped like an exercise card: an eyebrow (plan position, measured time) over a header (the phase's
-  // goal, as the Program page names it), then two lines beside one bronze image. Line 1 (white) says how the phase
-  // gets there ("Phase 1 adds sets and effort each week."); line 2 (paler) says what today changes ("Today …").
-  const briefingWeek = (planWorkoutNumber ? planWeek : mesoWeek) ?? 1;
-  const briefingWeeks = planWorkoutNumber ? planTotalWeeks : BLOCK_LENGTH_WEEKS;
-  const briefingFollowsBlock = !planWorkoutNumber || Boolean(trainingPlan.followsBlock);
-  const briefingPlanPhase = planWorkoutNumber ? trainingPlan.phases.findIndex((p) => briefingWeek >= p.weeks[0] && briefingWeek <= p.weeks[1]) : -1;
-  const briefingPhase = briefingFollowsBlock
-    ? blockPhaseBrief(
-        briefingWeek,
-        profile.goalPhase,
-        activeWorkout.blockPhase === 'calibration',
-        briefingPlanPhase >= 0 ? briefingPlanPhase + 1 : undefined
-      )
-    : {
-        header: planWeekInfo?.label ?? programCard.title,
-        line: `Phase ${briefingPlanPhase + 1}: ${programCard.description}`,
-      };
-  const briefingMinutes = useMemo(() => typicalWorkoutMinutes(activeWorkout, workouts), [activeWorkout, workouts]);
-  const briefingEyebrow = `Week ${briefingWeek} of ${briefingWeeks}${briefingMinutes ? ` · ${briefingMinutes} min` : ''}`;
 
   const stripDays = useMemo(
     () =>
@@ -876,15 +837,26 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         setShowWorkoutDisplayModal(true);
       },
     },
-    {
-      id: 'log-rest-day',
-      label: 'Log rest day',
-      icon: <Calendar className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
-      onSelect: () => {
-        triggerHaptic('medium');
-        onShiftWorkout();
-      },
-    },
+    // A logged rest day is undone here (H1-19): the page itself is the one rest day view, with no card of its own.
+    activeWorkout.date > localDateString() && completedSets === 0
+      ? {
+          id: 'train-today-instead',
+          label: 'Train today instead',
+          icon: <Calendar className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+          onSelect: () => {
+            triggerHaptic('light');
+            onUpdateWorkout({ ...activeWorkout, date: localDateString() }, 'start_workout');
+          },
+        }
+      : {
+          id: 'log-rest-day',
+          label: 'Log rest day',
+          icon: <Calendar className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+          onSelect: () => {
+            triggerHaptic('medium');
+            onShiftWorkout();
+          },
+        },
     ...(recentCompletedWorkouts.length > 0
       ? [
           {
@@ -947,7 +919,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     : isNonTrainingToday;
   const showActiveExercises = !isNonTrainingView && (!inspectedDay || inspectedDay.isToday) && !todayFinished;
 
-  // Focus mode: Start workout opens it, and so does logging a set (Start is a shortcut, never a gate).
+  // Focus mode: logging the first set opens it (there is no Start button).
   // Workout time still runs from the first logged set, so an idle start never counts as training.
   const [focusStarted, setFocusStarted] = useState(false);
   const canFocus = showActiveExercises && !isNextSession && !isRestDayToday;
@@ -971,6 +943,12 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     [workouts, exerciseCatalog, readiness.state, todayDateStr]
   );
   const showOfferToday = Boolean(offerToday) && Boolean(onUpdateProfile) && !inFocus && !inspectedDay && !todayFinished && completedSets === 0;
+  const inspectedRestDay = inspectedDay && !inspectedDay.isToday && inspectedDay.status === 'rest' ? inspectedDay : null;
+  const restView: [string, string] | null = inspectedRestDay
+    ? inspectedRestDay.restLines ?? null
+    : isNonTrainingToday && !inspectedDay && !showOfferToday
+    ? restLines
+    : null;
   const prevCompletedSetsRef = useRef(completedSets);
   useEffect(() => {
     if (prevCompletedSetsRef.current === 0 && completedSets > 0) setFocusStarted(true);
@@ -1015,7 +993,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         />
       )}
       <WorkoutPageHeader
-        title={isNonTrainingToday && !inspectedDay ? 'Rest day' : rawSessionName}
+        title={(isNonTrainingToday && !inspectedDay) || inspectedRestDay ? 'Rest day' : rawSessionName}
         days={inFocus ? [] : stripDays}
         selectedDate={inspectedDay?.date ?? null}
         onSelectDay={(day) => {
@@ -1109,60 +1087,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             ))}
           </>
         );
-      })() : canFocus && !inFocus ? (
-        /* Briefing: the week, today's workout, and Start. Logging a set from the list below starts too. */
-        <section aria-label="Workout briefing" className="wk-card flex flex-col gap-3">
-          <div className="wk-card-header">
-            <div className="min-w-0">
-              <span className="wk-label block mb-1">{briefingEyebrow}</span>
-              <h2 className="wk-h1">{briefingPhase.header}</h2>
-            </div>
-            {onOpenProgram && (
-              <CardDrillInButton onClick={onOpenProgram} label={`Open program (${formatSentenceCase(programCard.title)})`} />
-            )}
-          </div>
-          <CoachSummaryText splitBy="lines" text={[briefingPhase.line, briefingLine.text].filter(Boolean).join('\n')} />
-          {briefingLine.offersLighterWeight && (
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                aria-pressed={Boolean(activeWorkout.recoveryModulation)}
-                onClick={() => {
-                  triggerHaptic('light');
-                  if (activeWorkout.recoveryModulation) handleRestoreModulation();
-                  else handleModulateSession();
-                }}
-                className="wk-btn-secondary w-full min-h-[44px] justify-center"
-              >
-                {activeWorkout.recoveryModulation ? 'Back to planned weights' : LOW_RECOVERY_OPTION_LABEL}
-              </button>
-              {recoveredAlternative && onSwitchSplitDay && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('medium');
-                    onSwitchSplitDay(recoveredAlternative);
-                  }}
-                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
-                >
-                  Switch to {recoveredAlternative} instead
-                </button>
-              )}
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('medium');
-              setFocusStarted(true);
-            }}
-            className="wk-button transition-transform active:scale-[0.98]"
-            style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
-          >
-            Start workout
-          </button>
-        </section>
-      ) : !isNonTrainingView && !isPastInspected ? (
+      })() : canFocus && !inFocus && activeWorkout.blockPhase !== 'calibration' ? null /* Before the first set: the exercise list alone (H1-19), except a first week, which keeps how to find starting weights. */
+ : !isNonTrainingView && !isPastInspected ? (
         <>
           {/* A calibration session always shows how to find starting weights, whatever the display settings. */}
           {!inFocus && (workoutDisplay.showProgramCard || activeWorkout.blockPhase === 'calibration') && (
@@ -1218,65 +1144,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         ) : null
       )}
 
-      {inspectedDay && !inspectedDay.isToday && inspectedDay.status === 'rest' && (() => {
-        // A rest day: say why (a scheduled rest day, or a training day with no workout), then for a day ahead the
-        // workout that would be next on it and whether its muscles are recovered by then (recovery checks, never blocks).
-        const usualDays = trainingDayList;
-        const weekday = weekdayOf(inspectedDay.date);
-        const ahead = inspectedDay.date > todayDateStr;
-        const nextPlanned = stripDays.find((d) => d.date > inspectedDay.date && d.status === 'planned');
-        const title = inspectedDay.missed ? 'No workout' : 'Rest day';
-        const why = inspectedDay.missed
-          ? workouts.some((w) => w.completed && localDateString(new Date(getWorkoutCompletedAt(w))) > inspectedDay.date)
-            ? 'A training day with no workout logged.'
-            : `A training day with no workout logged. ${formatSentenceCase(rawSessionName)} is still next.`
-          : !ahead
-          ? 'No workout logged.'
-          : weekChanges?.removed?.includes(weekday)
-          ? `Scheduled rest day: you can't make ${weekday} this week.`
-          : usualDays.length > 0
-          ? `Scheduled rest day: your training days are ${formatTrainingDays(usualDays)}.`
-          : nextPlanned
-          ? `Scheduled rest day: recovery puts the next workout on ${nextPlanned.label}.`
-          : 'Scheduled rest day, so your muscles recover.';
-        const eligible = ahead ? inspectedDay.eligibleSession : undefined;
-        const eligibleName = eligible ? formatSentenceCase(eligible.name) : '';
-        const eligibleLine = !eligible
-          ? ''
-          : inspectedDay.eligibleReadyOn
-          ? `Train this day instead and ${eligibleName} is next, but its muscles are still recovering until ${formatWorkoutDate(inspectedDay.eligibleReadyOn)}.`
-          : `Train this day instead and ${eligibleName} is the workout; its muscles are recovered by then.`;
-        return (
-          <section aria-label={title} className="wk-card">
-            <div className="wk-card-header">
-              <div>
-                <h2 className="wk-h1">{title}</h2>
-                <p className="wk-caption mt-1">{formatWorkoutDate(inspectedDay.date)}</p>
-              </div>
-            </div>
-            <p className="wk-body mt-3 max-w-prose">{why}</p>
-            {eligible && (
-              <>
-                <p className="wk-body mt-2 max-w-prose">{eligibleLine}</p>
-                <ObjectRowList className="mt-2" ariaLabel={`${eligibleName} exercises`}>
-                  {eligible.exercises.map((ex, i) => (
-                    <ExerciseRow
-                      key={`${ex.exerciseId}-${i}`}
-                      name={ex.name}
-                      context={`${ex.setsCount} sets of ${ex.targetLabel}`}
-                      e1rmKg={plannedE1rmKg(ex.exerciseId)}
-                      onOpen={() => setDetailExerciseId(ex.exerciseId)}
-                    />
-                  ))}
-                </ObjectRowList>
-              </>
-            )}
-          </section>
-        );
-      })()}
 
-      {/* A rest day with nothing to accept (H1-19): the couch, then why rest matters and what is still recovering. */}
-      {isNonTrainingToday && !inspectedDay && !showOfferToday && (
+      {/* Every rest day reads the same (H1-19): today's, or any rest day opened on the strip, is the chaise and two lines
+          (why rest matters, then what is recovering that day), unless today has the "Train … today" suggestion. */}
+      {restView && (
         <section aria-label="Rest day" className="flex flex-col items-center text-center gap-1 pt-2">
           <img
             src={REST_DAY_ILLUSTRATION}
@@ -1293,57 +1164,18 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             }}
           />
           <p className="wk-subhead max-w-prose mt-2" style={{ color: 'var(--color-text-primary)' }}>
-            {restLines[0]}
+            {restView[0]}
           </p>
           <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
-            {restLines[1]}
+            {restView[1]}
           </p>
         </section>
       )}
 
-      {isRestDayToday && (!inspectedDay || inspectedDay.isToday) && !todayFinished && (
-        <section aria-label="Rest day status" className="wk-card">
-          <div className="wk-card-header">
-          <h2 className="wk-h1">Rest day logged</h2>
-          </div>
-          <p className="wk-body mt-2 max-w-prose">
-            {activeWorkout.name} is queued for your next training day. Focus on steps, active recovery or rest today.
-          </p>
-          <div className="flex flex-col gap-2 mt-3">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                onUpdateWorkout({ ...activeWorkout, date: todayDateStr }, 'start_workout');
-              }}
-              className="wk-btn-secondary w-full"
-            >
-              Train today instead
-            </button>
-            {onOpenCoach && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onOpenCoach();
-                }}
-                className="wk-btn-secondary w-full min-h-[44px] justify-center gap-2"
-              >
-                <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--color-coach-accent)' }} strokeWidth={2.2} aria-hidden="true" />
-                <span>Ask Treise about today</span>
-              </button>
-            )}
-          </div>
-        </section>
-      )}
 
       {/* Recovery shows only here, and only when it changes today's workout (UI_EXPOSURE_TOPICS 'recovery'):
           one advisory with the optional 1-tap lighter weight. Never blocking, no score or per-muscle bars. */}
-      {/* Before Start, when the briefing's second line is about recovery it carries the lighter-weight
-          option, so this card waits until the workout starts. Otherwise (calibration, first workout back)
-          it shows as usual, so recovery news is never lost. */}
-      {showActiveExercises && !(canFocus && !inFocus && !todayFinished && briefingLine.offersLighterWeight) &&
-        hasRecoveryAdvisory && (
+      {showActiveExercises && hasRecoveryAdvisory && (
           <section aria-label="Recovery advisory" className="wk-card flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

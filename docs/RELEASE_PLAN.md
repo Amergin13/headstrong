@@ -323,6 +323,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] The last phase has no line under it. The Workout tab's "Train lower body B today" suggestion names the workout, shows the bronze brain study and says in plain words what training today does for the week's sets.
 - [x] Until the athlete accepts that suggestion, today stays a rest day and its workout is hidden; dismissing it keeps the rest day. The Workout rest day is only the title, the week strip and that suggestion: no steps card and no active day card (the "Daily steps card" option is gone from Workout options).
 - [x] A rest day with nothing to accept shows the bronze chaise with two centred lines: why rest matters, then the muscles still recovering and when the last is ready (`restDayLines`, from `computeMuscleRecovery`).
+- [x] One rest day view everywhere: any rest day opened on the strip (past, missed or ahead) and a logged rest day show the same chaise and two lines for that date (`StripDay.restLines`, counting the workouts planned before it); the only other rest day screen is the "Train … today" suggestion. A logged rest day is undone from the ⋯ menu ("Train today instead"). The workout-on-a-rest-day card is gone.
+- [x] No briefing card or Start workout button on the Workout tab: the exercise list leads and logging the first set starts the workout. A first week still shows how to find starting weights; low recovery and its "Go lighter today" show in the recovery advisory.
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
 
