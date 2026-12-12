@@ -635,7 +635,8 @@ export const PRAGMATIC_VISIBILITY_MATRIX: PragmaticContextSpec[] = [
   {
     mode: 'future_preview',
     label: 'Future Day Toggle (7-Day Strip)',
-    shownSurfaces: ['Upcoming training day preview (read-only exercises & sets)' , 'Planned rest day card', 'Back to today CTA'],
+    shownSurfaces: ['Upcoming training day preview (read-only exercises & sets)' , 'Rest day card with the workout it could take'],
+    // Back to today: tap today or the same day again on the strip (no button).
     suppressedSurfaces: ['Today active workout exercises', 'Finish workout button', 'Today step count', 'Active day logger'],
     semioticNote: 'Strictly projects upcoming plan schedule rather than leaking today\'s active session.',
   },

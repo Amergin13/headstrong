@@ -314,6 +314,9 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Three declared coach intents in `COACH_INTENTS` (checked by the suite 85 corpus): `week_days_change`, `training_days_change` ("I can't train Mondays any more" takes Monday off the usual days; "I can also train Fridays from now on" adds one) and `training_days_scope`. "I can't train tomorrow" moves tomorrow this week instead of logging a rest day today.
 - [x] A day named without a length gets one question that says what each answer does ("Just this week keeps your usual days, Mon, Wed and Fri; every week makes them Wed and Fri"), with the two choices as next steps; a typed "just this week" or "every week" makes that change (`resolveDayScopeFollowUp`). A day already gone this week is next week's, so only every week is offered, and "yes" accepts it. A day that isn't a training day, or already is one, says so and changes nothing (suite 86 `training-days-synonyms-and-scope`, `training-days-gone-day-scope`, `training-days-tomorrow`).
 
+**PR 5 (every day on the week strip opens):**
+- [x] Every day on the Workout strip is tappable. A rest day ahead says it is a scheduled rest day and why (not a training day, or can't make it this week), then names the workout it could take: the queue's next after the planned days before it (`StripDay.eligibleSession` from `buildWeekStrip`), with its exercises. Recovery checks: when its muscles are still recovering that day, it says until when (`eligibleReadyOn`). A passed training day reads "No workout"; a passed rest day "No workout logged" (suite 34 strip checks).
+
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
 
 ### H1-04 All copy follows the guidelines

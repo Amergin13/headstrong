@@ -91,13 +91,8 @@ export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, day
       >
         {days.map((day) => {
           const selected = selectedDate === day.date;
-          // Only active (today), completed program workouts, and upcoming program sessions are selectable.
-          const isSelectable = Boolean(
-            onSelectDay &&
-              (day.isToday ||
-                day.status === 'trained' ||
-                (day.status === 'planned' && Boolean(day.plannedSession)))
-          );
+          // Every day opens (H1-19): a workout done or planned, or a rest day and the workout it could take.
+          const isSelectable = Boolean(onSelectDay);
           const label = `${day.label}${day.isToday ? ', today' : ''}: ${day.missed ? 'training day, no workout' : STATUS_TEXT[day.status]}`;
           return (
             <li

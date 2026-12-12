@@ -206,6 +206,10 @@ export interface StripDay {
   missed?: boolean;
   /** Scheduled workout preview for upcoming 'planned' training days. */
   plannedSession?: UpcomingSessionPreview;
+  /** A rest day still ahead: the workout that would be next if the athlete trained that day instead. */
+  eligibleSession?: UpcomingSessionPreview;
+  /** When `eligibleSession`'s muscles are still recovering on that day: the first day they are ready (recovery checks, never blocks). */
+  eligibleReadyOn?: string;
 }
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -355,6 +359,32 @@ export function buildWeekStrip(input: {
   const pushedTo =
     input.nextSession.date > todayStr && input.nextSession.date <= lastDate && !input.nextSession.completed ? input.nextSession.date : undefined;
 
+  // Every rest day still ahead (tomorrow on): the workout that would be next if trained then, walking the queue past
+  // the planned days before it. Recovery only checks: when its muscles aren't ready that day, say from when they are.
+  const withEligible = (days: StripDay[]): StripDay[] => {
+    const simulated = [...completed];
+    let queue = input.nextSession;
+    return days.map((day) => {
+      if (day.date < todayStr || day.status === 'trained') return day;
+      const at = parseLocalDate(day.date);
+      at.setHours(PROJECTED_TRAINING_HOUR, 0, 0, 0);
+      const session = day.status === 'planned' ? plannedSessions.get(day.date) : undefined;
+      if (session) {
+        simulated.push(asCompleted(session, at.getTime(), simulated.length));
+        queue = following(session);
+        return day;
+      }
+      if (day.isToday) return day;
+      const gate = evaluateSessionRecovery(queue, simulated, input.exerciseCatalog, at.getTime());
+      const readyOn = !gate.isReady && gate.readyAt !== null ? localDateString(new Date(getTrainableReadyAt(gate.readyAt))) : undefined;
+      return {
+        ...day,
+        eligibleSession: toUpcomingPreview(queue, input.plan),
+        ...(readyOn && readyOn > day.date ? { eligibleReadyOn: readyOn } : {}),
+      };
+    });
+  };
+
   if (trainingDays.length > 0) {
     const firstTrainedDay = [...trained].sort()[0];
     // Training days decide when: the queue goes onto them in order, from today (tomorrow once today is trained).
@@ -367,7 +397,7 @@ export function buildWeekStrip(input: {
       plannedSessions.set(day, next);
       next = following(next);
     }
-    return dates.map((date) => {
+    return withEligible(dates.map((date) => {
       const status: StripDayStatus = trained.has(date) ? 'trained' : planned.has(date) ? 'planned' : 'rest';
       const scheduled = status === 'planned' ? plannedSessions.get(date) : undefined;
       const onDay = isTrainingDay(date);
@@ -381,7 +411,7 @@ export function buildWeekStrip(input: {
         ...(onDay && status === 'rest' && date < todayStr && firstTrainedDay !== undefined && date > firstTrainedDay ? { missed: true } : {}),
         ...(scheduled ? { plannedSession: toUpcomingPreview(scheduled, input.plan) } : {}),
       };
-    });
+    }));
   }
 
   // "It varies": walk the queue forward, each session landing on the day its muscles are ready.
@@ -405,7 +435,7 @@ export function buildWeekStrip(input: {
     cursor = trainAt.getTime() + 60 * 1000;
   }
 
-  return dates.map((date) => {
+  return withEligible(dates.map((date) => {
     const status: StripDayStatus = trained.has(date)
       ? 'trained'
       : planned.has(date) && date >= todayStr
@@ -419,7 +449,7 @@ export function buildWeekStrip(input: {
       status,
       ...(scheduled ? { plannedSession: toUpcomingPreview(scheduled, input.plan) } : {}),
     };
-  });
+  }));
 }
 
 export interface HabitAnchorStatus {
