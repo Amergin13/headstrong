@@ -5,7 +5,18 @@ import {
   MIN_ACTIVE_MINUTES,
   activeDayDates,
 } from '../engine/activeDays';
-import { MIN_TRAINING_DAYS, TRAINING_WEEKDAYS, formatTrainingDays, trainingDaysAnswered, trainingDaysOf } from './sessionSchedule';
+import {
+  MIN_TRAINING_DAYS,
+  TRAINING_WEEKDAYS,
+  cleanWeekDayChanges,
+  forecastPlanWeek,
+  formatTrainingDays,
+  trainingDaysAnswered,
+  trainingDaysOf,
+  trainingDaysThisWeek,
+  upcomingDaysThisWeek,
+  weekChangesFor,
+} from './sessionSchedule';
 import { PRIMARY_FIRST_REASON, allowedMoveIndex, isPrimaryLift } from '../engine/exerciseOrder';
 import {
   applyEnvironmentOverlayToSession,
@@ -19,6 +30,7 @@ import { isTimedExercise, isUnilateralExercise, usesOneDumbbell, usesTwoDumbbell
 import { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import {
   buildPlanOverview,
+  buildPlanWeeks,
   generatePlanWorkout,
   getNextProgramWorkoutNumber,
   getSessionPlanId,
@@ -68,7 +80,7 @@ import {
 } from '../engine/types';
 import { isCompoundMovement } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
-import { localDateOffset, localDateString, DAY_MS } from '../utils/date';
+import { localDateOffset, localDateString, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 import type { CoachTurnSubject } from './coachPersonalization';
 import { liftName } from './athleteGoals';
@@ -790,6 +802,16 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         training_days_vary: {
           type: 'boolean',
           description: 'True when the athlete has no set training days ("it varies"): each workout goes on the first day its muscles have recovered.',
+        },
+        week_cant_make: {
+          type: 'array',
+          items: { type: 'string', enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+          description: 'Training days still ahead this week the athlete can\'t make, for this week only ("I can\'t make Monday this week"). The usual training days stay.',
+        },
+        week_add: {
+          type: 'array',
+          items: { type: 'string', enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+          description: 'Days still ahead this week the athlete can also train, for this week only ("I can train Saturday this week").',
         },
       },
       required: [],
@@ -4537,6 +4559,10 @@ export interface UpdateAthleteProfileArgs {
   training_days?: string[];
   /** True for "It varies": no set days, each workout on the first day its muscles have recovered. */
   training_days_vary?: boolean;
+  /** Days still ahead this week the athlete can't make, this week only; the usual days stay (H1-19). */
+  week_cant_make?: string[];
+  /** Days still ahead this week the athlete can also train, this week only (H1-19). */
+  week_add?: string[];
 }
 
 const DISPLAY_SETTING_LABELS: Record<keyof WorkoutDisplaySettings, string> = {
@@ -4726,6 +4752,73 @@ export async function executeUpdateAthleteProfile(
           ? `Your training days are **${formatTrainingDays(days)}**. Your workouts go on them in plan order, and a missed day never drops one: it waits for the next.`
           : 'No set days: each workout goes on the first day your muscles have recovered.';
     }
+  }
+
+  // One week only (H1-19): a day the athlete can't make, or an extra day, this week. Same change as Program >
+  // This week (weekDayChanges); the usual days stay and next week goes back to them.
+  if (Array.isArray(rawArgs.week_cant_make) || Array.isArray(rawArgs.week_add)) {
+    const usual = trainingDaysOf(context.profile.habitAnchor);
+    if (usual.length === 0) {
+      return {
+        toolName: 'update_athlete_profile',
+        actionType: 'UPDATE_PROFILE',
+        mutationStatus: 'noop',
+        summaryText: 'You have no set training days, so nothing needs to move: each workout goes on the first day your muscles have recovered.',
+      };
+    }
+    const todayStr = localDateString();
+    const trainedToday = context.workouts.some((w) => w.completed && workoutDay(w) === todayStr);
+    const ahead = upcomingDaysThisWeek(todayStr, trainedToday);
+    const current = weekChangesFor(context.profile.weekDayChanges, todayStr);
+    const thisWeek = trainingDaysThisWeek(usual, current);
+    const pick = (raw?: string[]) => TRAINING_WEEKDAYS.filter((d) => (raw ?? []).includes(d));
+    const cant = pick(rawArgs.week_cant_make).filter((d) => ahead.includes(d) && thisWeek.includes(d));
+    const add = pick(rawArgs.week_add).filter((d) => ahead.includes(d) && !thisWeek.includes(d));
+    const asked = [...pick(rawArgs.week_cant_make), ...pick(rawArgs.week_add)];
+    if (cant.length === 0 && add.length === 0) {
+      const passed = asked.filter((d) => !ahead.includes(d));
+      return {
+        toolName: 'update_athlete_profile',
+        actionType: 'UPDATE_PROFILE',
+        mutationStatus: 'noop',
+        summaryText:
+          passed.length > 0
+            ? `${formatTrainingDays(passed)} ${passed.length === 1 ? 'has' : 'have'} already passed this week, so nothing moves. This week's training days are ${formatTrainingDays(thisWeek.filter((d) => ahead.includes(d))) || 'all done'}.`
+            : `This week's training days are already ${formatTrainingDays(thisWeek)}.`,
+      };
+    }
+    const next = cleanWeekDayChanges({
+      weekStart: weekStart(todayStr),
+      added: [...(current?.added ?? []).filter((d) => !cant.includes(d)), ...add],
+      removed: [...(current?.removed ?? []).filter((d) => !add.includes(d)), ...cant.filter((d) => !(current?.added ?? []).includes(d))],
+    });
+    patch.weekDayChanges = next;
+    const after = trainingDaysThisWeek(usual, next);
+    prevParts.push(`This week: ${formatTrainingDays(thisWeek)}`);
+    nextParts.push(`This week: ${formatTrainingDays(after) || 'no training days'}`);
+    navTarget = navTarget || 'program';
+    navLabel = navLabel || 'View This week';
+    const what = [cant.length ? `you can't make **${formatTrainingDays(cant)}**` : '', add.length ? `**${formatTrainingDays(add)}** added` : '']
+      .filter(Boolean)
+      .join(' and ');
+    let dayPlan = '';
+    if (isPlanProgram(context.profile.programType)) {
+      const plan = resolveActivePlan(context.profile);
+      const overview = buildPlanOverview(context.workouts, plan, context.activities ?? [], context.profile.planCycleStarts, context.profile.planStartWorkouts);
+      const week = buildPlanWeeks(plan, overview).find((w) => w.week === overview.activeWeek);
+      const forecast = week
+        ? forecastPlanWeek({
+            week,
+            plan,
+            profile: { habitAnchor: context.profile.habitAnchor, weekDayChanges: next },
+            exerciseCatalog: context.exerciseCatalog,
+            todayStr,
+            firstWorkoutNumber: context.activeWorkout.programWorkoutNumber,
+          })
+        : undefined;
+      if (forecast) dayPlan = ` ${forecast.lines[1].startsWith('Main lifts') ? forecast.lines[0] : forecast.lines[1]}`;
+    }
+    daysSummary = `This week only: ${what}.${dayPlan} Next week goes back to ${formatTrainingDays(usual)}.`;
   }
 
   if (Object.keys(patch).length === 0) {

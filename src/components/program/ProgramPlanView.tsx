@@ -24,7 +24,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { PastWorkoutModal } from './PastWorkoutModal';
 import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
-import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../../utils/date';
+import { formatWorkoutDate, localDateString, weekStart, workoutDay } from '../../utils/date';
 import {
   TRAINING_WEEKDAYS,
   cleanWeekDayChanges,
@@ -34,8 +34,8 @@ import {
   plannedDayLabel,
   trainingDaysAnswered,
   trainingDaysOf,
+  upcomingDaysThisWeek,
   weekChangesFor,
-  weekdayOf,
 } from '../../services/sessionSchedule';
 import { WeeklyVolumeCard } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
@@ -338,13 +338,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const daysAheadThisWeek = useMemo(() => {
     if (trainingDays.length === 0) return [] as WeekdayShort[];
     const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
-    const out: WeekdayShort[] = [];
-    const sunday = localDateOffset(6, parseLocalDate(weekStart(todayStr)));
-    for (let d = trainedToday ? localDateOffset(1, parseLocalDate(todayStr)) : todayStr; d <= sunday; d = localDateOffset(1, parseLocalDate(d))) {
-      const wd = weekdayOf(d);
-      if (trainingDays.includes(wd) || weekChanges?.added?.includes(wd)) out.push(wd);
-    }
-    return out;
+    return upcomingDaysThisWeek(todayStr, trainedToday).filter((wd) => trainingDays.includes(wd) || weekChanges?.added?.includes(wd));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trainingDays.join(','), weekChanges, workouts, todayStr]);
   const changedThisWeek = Boolean(weekChanges?.added?.length || weekChanges?.removed?.length);

@@ -392,6 +392,27 @@ export const SCENARIOS: Scenario[] = [
       { user: 'Which days should I train?', expect: { noChange: true } },
     ],
   },
+  // One week only (H1-19): "I can't make Sunday this week" changes this week through the same week change as
+  // Program > This week; the usual days stay, undo clears it, and a question changes nothing.
+  {
+    id: 'training-days-one-week-change',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: 'I can only train on Monday, Wednesday and Sunday', expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      {
+        user: "I can't make Sunday this week",
+        expect: {
+          tool: { name: 'update_athlete_profile', status: 'success' },
+          reply: /This week only: you can't make \*\*Sun\*\*\.[\s\S]*Next week goes back to Mon, Wed and Sun\./,
+          card: (d) => /This week: Mon, Wed and Sun/.test(String(d?.previous_state.display)) && !/Sun/.test(String(d?.new_state.display)),
+          undoProfile: (p) => Boolean(p) && 'weekDayChanges' in p! && p!.weekDayChanges === undefined,
+        },
+      },
+      { user: 'My training days are Mon, Wed and Sun', expect: { noChange: true } },
+      { user: 'Can I train Saturday this week?', expect: { noChange: true } },
+    ],
+  },
   // What is realistic: answered from goalExpectations (the Program and Progress figures), never
   // by the model, and a target beyond the pace is called that, with the realistic range.
   {
