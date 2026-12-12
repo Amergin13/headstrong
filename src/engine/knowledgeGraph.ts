@@ -456,8 +456,8 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Different muscles possess radically divergent fiber type composition, eccentric stretch microtrauma, and axial CNS strain. Side delts (zero axial load, fatigue-resistant) thrive on 20+ weekly sets; hamstrings (fast-twitch dominant, severe stretch damage) exceed MRV past 16–18 sets. Primary muscles earn 1 hard set per working set at <= 3 RIR, while synergistic assisting muscles earn 0.5 sets.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Israetel et al. (2019); Pelland et al. (2024)',
     practicalApplication:
-      'Treise sets a weekly set target for each of the 12 muscle groups: enough to grow, without extra sets that only add tiredness.',
-    keywords: ['israetel & schoenfeld muscle volume landmarks (mv/mev/mav/mrv)', 'volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
+      'Treise shows each muscle\'s weekly sets on a scale. Below the minimum effective volume (chest: 8 sets) is too few to grow; from there it is enough to grow; the usual range (chest: 12–18) grows the most; past it, extra sets mostly add tiredness. While losing fat, maintenance volume (chest: 4 sets) is enough to keep muscle.',
+    keywords: ['enough to grow', 'too few to grow', 'most growth', 'sets per muscle', 'israetel & schoenfeld muscle volume landmarks (mv/mev/mav/mrv)', 'volume landmarks', 'mav', 'mev', 'mrv', 'mv', 'minimum effective volume', 'maximum recoverable volume', 'israetel', 'schoenfeld', 'sets per week', 'how many sets', 'how are sets calculated', 'optimal volume', 'hypertrophy landmarks', 'hamstrings', 'side delts', 'calves', 'glutes', 'core', 'muscle recovery'],
   },
   {
     id: 'sp-retention-shield',

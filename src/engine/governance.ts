@@ -179,8 +179,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/hypertrophyVolume.ts', 'src/services/storage.ts'],
     additiveRule: 'Compute weekly hard sets exclusively through muscleVolumeBreakdownOf and its windows: on a plan, the plan week (activePlanWeekVolume: logged since the week began, against plannedWeeklyMuscleSets; a finished workout\'s own week via sessionPlanWeekSets); off a plan, the last 7 days (calculateWeeklyMuscleVolume / calculateWeeklyMuscleVolumeBreakdown). Ranges from HYPERTROPHY_VOLUME_LANDMARKS; map a primary muscle to its volume key only with MUSCLE_TO_VOLUME_KEY.',
-    ownedSymbols: ['HYPERTROPHY_VOLUME_LANDMARKS', 'MUSCLE_TO_VOLUME_KEY', 'calculateWeeklyMuscleVolume', 'getGoalAdaptedVolumeRange', 'plannedWeeklyMuscleSets', 'activePlanWeekVolume', 'muscleVolumeBreakdownOf', 'sessionPlanWeekSets'],
-    retiredSymbols: ['MUSCLE_TO_GRAPH_KEY', 'PRIMARY_MUSCLE_TO_GRAPH_KEY'],
+    ownedSymbols: ['HYPERTROPHY_VOLUME_LANDMARKS', 'MUSCLE_TO_VOLUME_KEY', 'calculateWeeklyMuscleVolume', 'getGoalAdaptedVolumeRange', 'plannedWeeklyMuscleSets', 'activePlanWeekVolume', 'muscleVolumeBreakdownOf', 'sessionPlanWeekSets', 'muscleVolumeScale', 'muscleVolumeZone'],
+    retiredSymbols: ['MUSCLE_TO_GRAPH_KEY', 'PRIMARY_MUSCLE_TO_GRAPH_KEY', 'evaluateVolumeStatus'],
   },
   {
     id: 'canon-recovery-readiness',

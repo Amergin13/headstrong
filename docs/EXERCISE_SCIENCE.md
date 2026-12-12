@@ -243,7 +243,7 @@ Weekly volume is counted in hard sets per muscle: completed working sets (warm-u
 
 ### volume-landmarks
 
-Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle).
+Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle). The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.
 
 | Value | Now |
 |---|---|
@@ -257,7 +257,7 @@ Each muscle has weekly set landmarks: maintenance, minimum effective, the adapti
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
 - **Sources:** Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV); Schoenfeld et al. (2017); Baz-Valle et al. (2022) on weekly volume
 - **Poliquin:** Poliquin covered this; later research changed it. The landmark framework is newer than the book; Poliquin's per-session volume prescriptions are replaced by weekly ranges per muscle.
-- **Code:** [`HYPERTROPHY_VOLUME_LANDMARKS`](../src/engine/hypertrophyVolume.ts), [`getGoalAdaptedVolumeRange`](../src/engine/hypertrophyVolume.ts)
+- **Code:** [`HYPERTROPHY_VOLUME_LANDMARKS`](../src/engine/hypertrophyVolume.ts), [`getGoalAdaptedVolumeRange`](../src/engine/hypertrophyVolume.ts), [`muscleVolumeScale`](../src/engine/hypertrophyVolume.ts)
 - **Review:** unreviewed
 
 ### volume-experience-bands

@@ -31,14 +31,6 @@ export interface MuscleVolumeLandmark {
   recommendedRepRanges: string;
 }
 
-export type VolumeStatus = 
-  | 'below_mv'     // Below maintenance volume for a trained lifter
-  | 'maintenance'  // Preserving existing tissue
-  | 'effective'    // Above MEV, stimulating modest growth
-  | 'optimal_mav'  // In the physiological sweet spot
-  | 'near_mrv'     // High strain, approaching overreaching
-  | 'above_mrv';   // Above maximum recoverable volume (more fatigue than growth)
-
 /**
  * Authoritative science-backed volume landmarks for every major muscle group
  */
@@ -237,106 +229,6 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
   },
 };
 
-export type VolumeSemanticTone = 'positive' | 'info' | 'warning' | 'danger' | 'neutral';
-
-/**
- * Evaluates the current weekly set volume against scientific landmarks for a given muscle
- */
-export function evaluateVolumeStatus(
-  muscleKey: string,
-  weeklySets: number
-): {
-  status: VolumeStatus;
-  landmark: MuscleVolumeLandmark;
-  statusLabel: string;
-  tone: VolumeSemanticTone;
-  advice: string;
-  percentageOfMavMax: number;
-} {
-  const landmark = HYPERTROPHY_VOLUME_LANDMARKS[muscleKey] || {
-    key: muscleKey,
-    displayName: muscleKey,
-    mv: 4,
-    mev: 6,
-    mavMin: 10,
-    mavMax: 16,
-    mrv: 20,
-    frequencyMin: 2,
-    frequencyMax: 3,
-    category: 'Moderate Tolerance' as const,
-    recoveryKineticsHours: 48,
-    fiberProfile: 'Balanced',
-    scientificRationale: 'Balanced weekly set target.',
-    recommendedRepRanges: '8–15 reps',
-  };
-
-  const percentageOfMavMax = Math.min(125, Math.round((weeklySets / landmark.mavMax) * 100));
-
-  if (weeklySets < landmark.mv) {
-    return {
-      status: 'below_mv',
-      landmark,
-      statusLabel: 'Needs More Sets',
-      tone: 'danger',
-      advice: `You have logged ${weeklySets} sets this week. Aim for at least ${landmark.mev} sets to start building muscle.`,
-      percentageOfMavMax,
-    };
-  }
-
-  if (weeklySets < landmark.mev) {
-    return {
-      status: 'maintenance',
-      landmark,
-      statusLabel: 'Maintaining',
-      tone: 'neutral',
-      advice: `Enough to maintain your current size, but add ${landmark.mev - weeklySets} more sets to trigger new growth.`,
-      percentageOfMavMax,
-    };
-  }
-
-  if (weeklySets < landmark.mavMin) {
-    return {
-      status: 'effective',
-      landmark,
-      statusLabel: 'Building',
-      tone: 'info',
-      advice: `Making steady progress. Add ${landmark.mavMin - weeklySets} sets to reach the ideal ${landmark.mavMin}–${landmark.mavMax} set growth zone.`,
-      percentageOfMavMax,
-    };
-  }
-
-  if (weeklySets <= landmark.mavMax) {
-    return {
-      status: 'optimal_mav',
-      landmark,
-      statusLabel: 'In Target Zone',
-      tone: 'positive',
-      advice: `Right in the sweet spot (${landmark.mavMin}–${landmark.mavMax} sets) for maximum growth and healthy recovery.`,
-      percentageOfMavMax,
-    };
-  }
-
-  if (weeklySets <= landmark.mrv) {
-    return {
-      status: 'near_mrv',
-      landmark,
-      statusLabel: 'Near Weekly Limit',
-      tone: 'warning',
-      advice: `Approaching your weekly recovery limit (${landmark.mrv} sets). Avoid adding extra sets this week.`,
-      percentageOfMavMax,
-    };
-  }
-
-  return {
-    status: 'above_mrv',
-    landmark,
-    statusLabel: 'Over Weekly Limit',
-    tone: 'danger',
-    advice: `This week's ${weeklySets} sets are above what most lifters recover from (${landmark.mrv} sets). Extra sets past this point add fatigue rather than growth.`,
-    percentageOfMavMax,
-  };
-}
-
 export interface GoalAdaptedVolumeRange {
   minSets: number;
   maxSets: number;
@@ -402,6 +294,46 @@ export function getGoalAdaptedVolumeRange(
     goalLabel: 'Growth target',
     frequencyCue: `Spread across ${freq} for growth`,
   };
+}
+
+/**
+ * What a muscle's weekly sets do for the athlete's goal (the Program page's sets-per-muscle scale):
+ * too few to do the job, enough, the goal's usual range (the most from each set), or past it.
+ */
+export type MuscleVolumeZone = 'too_few' | 'enough' | 'best' | 'beyond';
+
+export interface MuscleVolumeScale {
+  /**
+   * The fewest weekly sets that do the goal's job: the minimum effective volume (MEV) to grow, or when losing fat
+   * the maintenance volume (MV) to keep muscle. A new lifter's range already starts at MV.
+   */
+  floor: number;
+  /** The goal's usual range (getGoalAdaptedVolumeRange). */
+  rangeMin: number;
+  rangeMax: number;
+  /** About the most sets a week most people recover from (MRV): the end of the scale. */
+  ceiling: number;
+  /** What the sets are for: to grow, or (losing fat) to keep muscle. */
+  aim: 'grow' | 'keep';
+}
+
+export function muscleVolumeScale(
+  muscleKey: string,
+  goalPhase: 'Lean Bulk' | 'Cut / Recomp' | 'Maingain' = 'Lean Bulk',
+  experienceLevel: ExperienceLevel = 'intermediate'
+): MuscleVolumeScale {
+  const landmark = HYPERTROPHY_VOLUME_LANDMARKS[muscleKey] || HYPERTROPHY_VOLUME_LANDMARKS.Back;
+  const range = getGoalAdaptedVolumeRange(muscleKey, goalPhase, experienceLevel);
+  const aim = goalPhase === 'Cut / Recomp' ? 'keep' : 'grow';
+  const floor = Math.min(range.minSets, aim === 'keep' || experienceLevel === 'new' ? landmark.mv : landmark.mev);
+  return { floor, rangeMin: range.minSets, rangeMax: range.maxSets, ceiling: Math.max(landmark.mrv, range.maxSets), aim };
+}
+
+export function muscleVolumeZone(sets: number, scale: MuscleVolumeScale): MuscleVolumeZone {
+  if (sets < scale.floor) return 'too_few';
+  if (sets < scale.rangeMin) return 'enough';
+  if (sets <= scale.rangeMax) return 'best';
+  return 'beyond';
 }
 
 /**
