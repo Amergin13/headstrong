@@ -18,7 +18,8 @@ import {
 import { buildPlanGoalStory } from '../../services/athleteGoals';
 import { GOAL_TYPE_LABEL } from '../../services/progressOverview';
 import { CoachSummaryText } from '../common/CoachSummaryText';
-import { Suggestion } from '../common/Header';
+import { CardDrillInButton, Suggestion } from '../common/Header';
+import { DetailHeader } from '../analytics/ProgressOverviewCards';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
@@ -37,7 +38,7 @@ import {
   upcomingDaysThisWeek,
   weekChangesFor,
 } from '../../services/sessionSchedule';
-import { WeeklyVolumeCard } from './WeeklyVolumeCard';
+import { WeeklyVolumeCard, WeeklyVolumeDetail } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
@@ -121,6 +122,8 @@ interface ProgramPlanViewProps {
   onSetTrainingDays?: (days: WeekdayShort[]) => void;
   /** Saves this week's changes to the training days (a day added, days the athlete can't make, dismissed). */
   onSetWeekDayChanges?: (changes: WeekDayChanges | undefined) => void;
+  /** Opens the main goal's drill-in (Progress > main goal). */
+  onOpenMainGoal?: () => void;
 }
 
 /**
@@ -157,6 +160,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   onPickTrainingDays,
   onSetTrainingDays,
   onSetWeekDayChanges,
+  onOpenMainGoal,
 }) => {
   const plan = useMemo(
     () => buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts),
@@ -218,15 +222,14 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const planWeeks = useMemo(() => buildPlanWeeks(trainingPlan, plan), [trainingPlan, plan]);
   const currentWeek =
     planWeeks.find((w) => w.week === plan.activeWeek) ?? planWeeks.find((w) => w.status === 'current') ?? planWeeks[0];
-  const totalWeeks = planWeeks.length;
   // Program layer: is the plan getting the athlete to their goal, and the road there.
   const story = useMemo(
     () =>
       // The graph's verdict for the active plan (the one the coach gives); worked out here only for another plan.
       trainingPlan.id === resolveActivePlan(profile).id
         ? knowledgeGraph.planGoalStory
-        : buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan }),
-    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph]
+        : buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan, exerciseCatalog }),
+    [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph, exerciseCatalog]
   );
   // Phase layer: what each phase does for the goal and why.
   const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
@@ -332,6 +335,9 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       ? weekForecast.options.find((o) => o.kind !== 'next_week' && (o.kind !== 'add_day' || Boolean(onSetWeekDayChanges)))
       : undefined;
   const [cantMakeOpen, setCantMakeOpen] = useState(false);
+  // Sets per muscle opens as its own page (a drill-in, not an accordion).
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const weekVolume = planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined;
   const setWeekChanges = (next: Omit<WeekDayChanges, 'weekStart'>) =>
     onSetWeekDayChanges?.(cleanWeekDayChanges({ ...next, weekStart: weekStart(todayStr) }));
   // Training days still ahead this week (from today, or tomorrow once today is trained), for "Can't make a day?".
@@ -350,6 +356,22 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       .filter(Boolean)
       .join('; ');
   const SIGN_ICON = { met: Check, not_met: Minus, later: Clock, not_measured: CircleDashed } as const;
+
+  if (volumeOpen) {
+    return (
+      <>
+        <DetailHeader title="Sets per muscle" backLabel="Back to Program" onBack={() => setVolumeOpen(false)} />
+        <WeeklyVolumeDetail
+          className="mt-4"
+          workouts={workouts}
+          exerciseCatalog={exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={weekVolume}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -372,9 +394,10 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
               {story.goalName}
             </h2>
           </div>
+          {onOpenMainGoal && <CardDrillInButton onClick={onOpenMainGoal} label={`${story.goalName}. Open your main goal`} />}
         </div>
-        {/* Two lines: the verdict leads line 1; what is realistic lives on the Progress goal cards. */}
-        <CoachSummaryText text={`${story.verdictLabel}. ${story.lines[0]}\n${story.lines[1]}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        {/* Two lines: why the plan's design suits the goal, then the verdict. The rest lives in the goal's drill-in. */}
+        <CoachSummaryText text={`${story.design}\n${story.verdictLabel}. ${story.lines[0]}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
         {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
         {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">
@@ -456,6 +479,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         <ol className="flex flex-col">
           {roadmap.map((step) => {
             const current = step.status === 'current';
+            const isLast = step === roadmap[roadmap.length - 1];
             const open = current || openPhases.includes(step.phaseNumber);
             const weeks = planWeeks.filter((w) => w.phaseNumber === step.phaseNumber);
             const dotFilled = step.status !== 'upcoming';
@@ -484,9 +508,10 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                       border: `1.5px solid ${dotFilled ? 'var(--color-text-primary)' : 'var(--color-text-secondary)'}`,
                     }}
                   />
-                  <span className="flex-1" style={{ width: 1.5, marginTop: 4, background: 'var(--color-border-strong)' }} />
+                  {/* The line joins a phase to the next; the last phase has none. */}
+                  {!isLast && <span className="flex-1" style={{ width: 1.5, marginTop: 4, background: 'var(--color-border-strong)' }} />}
                 </span>
-                <div className="min-w-0 flex-1 pb-5">
+                <div className={`min-w-0 flex-1 ${isLast ? '' : 'pb-5'}`}>
                   {current ? (
                     <div>{heading}</div>
                   ) : (
@@ -522,20 +547,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
               </li>
             );
           })}
-          <li className="flex gap-3">
-            <span className="flex flex-col items-center shrink-0" style={{ width: 14 }} aria-hidden="true">
-              <span style={{ width: 12, height: 12, marginTop: 5, borderRadius: 3, border: '1.5px dashed var(--color-text-secondary)' }} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <span className="wk-subhead block">After week {totalWeeks}</span>
-              <p className="wk-body mt-1">The plan starts again at week 1, from the weights you finish on.</p>
-            </div>
-          </li>
         </ol>
       </section>
 
-      {/* 3. This week, inside the phase above: the week's rule, its workouts
-          and sets per muscle against the plan week. No start button; the Workout tab starts workouts. */}
+      {/* 3. This week (H1-19 hierarchy): is the week on track, the recommended change as a nested card, the sets per
+          muscle it gives (a drill-in), then the workouts. Active days stay off: they add no sets per muscle. No start
+          button; the Workout tab starts workouts. */}
       <section aria-labelledby="plan-week-title" className="wk-card mt-4 flex flex-col gap-3 text-left">
         <div className="wk-card-header">
           <div className="min-w-0">
@@ -565,16 +582,13 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             }
           />
         )}
-        <ObjectRowList endRule>{currentWeek.workouts.map(renderWorkoutRow)}</ObjectRowList>
-        {/* Is the week on track (H1-11): the verdict, then the main lifts done and to come. When the workouts left
-            don't fit the days left, the ways to keep the main lifts; a workout that slips is never missed. */}
+        {/* On or off track (H1-11, H1-19): will the workouts left fit the training days left, and if not, one way to fit
+            them. Nothing is ever dropped: a workout that doesn't fit waits for next week. */}
         {weekForecast && (
           <div className="flex flex-col gap-3">
-            {/* Workouts left (H1-19): will the workouts left fit the training days left, and if not, one way to fit
-                them. Nothing is ever dropped: a workout that doesn't fit waits for next week. */}
-            <span className="wk-label block">Workouts left</span>
             <CoachSummaryText text={weekForecast.lines.join('\n')} splitBy="lines" swapKey={`week-${currentWeek.week}-${weekForecast.lines[0]}`} />
             {proposal && (
+              <div className="wk-raised">
               <Suggestion
                 headline={proposal.headline}
                 reason={proposal.reason}
@@ -603,6 +617,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                   ) : undefined
                 }
               />
+              </div>
             )}
             {onSetWeekDayChanges && changedThisWeek && (
               <p className="wk-caption flex flex-wrap items-center gap-x-2">
@@ -620,6 +635,23 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                 </button>
               </p>
             )}
+          </div>
+        )}
+        <WeeklyVolumeCard
+          workouts={workouts}
+          exerciseCatalog={exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={weekVolume}
+          onOpen={() => {
+            triggerHaptic('light');
+            setVolumeOpen(true);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+        <div className="flex flex-col pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+          <h3 className="wk-label">Workouts</h3>
+          <ObjectRowList>{currentWeek.workouts.filter((w) => !w.isActive).map(renderWorkoutRow)}</ObjectRowList>
             {onSetWeekDayChanges && daysAheadThisWeek.length + (weekChanges?.removed?.length ?? 0) > 0 && (
               <div className="flex flex-col gap-2">
                 <button
@@ -663,15 +695,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                 )}
               </div>
             )}
-          </div>
-        )}
-        <WeeklyVolumeCard
-          workouts={workouts}
-          exerciseCatalog={exerciseCatalog}
-          goalPhase={profile.goalPhase}
-          experienceLevel={profile.experienceLevel}
-          planWeek={planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined}
-        />
+        </div>
       </section>
 
       {/* 4. Adjustments: every suggestion, most important first (swiped when there is more than one), then the

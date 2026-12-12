@@ -668,9 +668,9 @@ export const StrengthOverviewCard: React.FC<{
 };
 
 /** A drill-in page's header: the round back button (HeaderActionButton, like every nav button) and a centred title. */
-export const DetailHeader: React.FC<{ title: string; onBack: () => void }> = ({ title, onBack }) => (
+export const DetailHeader: React.FC<{ title: string; onBack: () => void; backLabel?: string }> = ({ title, onBack, backLabel = 'Back to Progress' }) => (
   <header className="relative flex items-center justify-center pt-2 min-h-[44px]">
-    <HeaderActionButton icon={ChevronLeft} label="Back to Progress" onClick={onBack} className="absolute left-0" />
+    <HeaderActionButton icon={ChevronLeft} label={backLabel} onClick={onBack} className="absolute left-0" />
     <h1 className="wk-nav-title">{title}</h1>
   </header>
 );

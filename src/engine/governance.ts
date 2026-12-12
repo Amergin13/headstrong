@@ -188,7 +188,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/engine/recovery.ts', 'src/engine/readiness.ts'],
     additiveRule: 'Extend local recovery windows and readiness scoring in recovery.ts / readiness.ts; never compute separate recovery scores per tab. Low recovery limits the weight only (applyRecoveryModulation, opt-in); every surface words it with the LOW_RECOVERY_* sentences, never "drop a set" or "2–3 reps in the tank".',
-    ownedSymbols: ['applyRecoveryModulation', 'LOW_RECOVERY_ADVICE_SHORT', 'LOW_RECOVERY_OPTION_SENTENCE', 'LOW_RECOVERY_DEFAULT_SENTENCE', 'LOW_RECOVERY_COACH_PROMPT'],
+    ownedSymbols: ['applyRecoveryModulation', 'LOW_RECOVERY_ADVICE_SHORT', 'LOW_RECOVERY_OPTION_SENTENCE', 'LOW_RECOVERY_DEFAULT_SENTENCE', 'LOW_RECOVERY_COACH_PROMPT', 'restDayLines'],
     forbiddenPatterns: ['2–3 reps in the tank', 'Drop 1 set per lift'],
   },
   {

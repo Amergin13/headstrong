@@ -72,6 +72,8 @@ interface ProgramTabProps {
   onLogWaist?: () => void;
   /** Opens the training-day picker (Goal settings on Progress). */
   onPickTrainingDays?: () => void;
+  /** Opens the main goal's drill-in on Progress. */
+  onOpenMainGoal?: () => void;
 }
 
 export const ProgramTab: React.FC<ProgramTabProps> = ({
@@ -107,6 +109,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onLogWeight,
   onLogWaist,
   onPickTrainingDays,
+  onOpenMainGoal,
 }) => {
   const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [showProgramPicker, setShowProgramPicker] = useState(false);
@@ -158,6 +161,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onLogWeight={onLogWeight}
           onLogWaist={onLogWaist}
           onPickTrainingDays={onPickTrainingDays}
+          onOpenMainGoal={onOpenMainGoal}
           onSetTrainingDays={(days) => onUpdateProfile({ habitAnchor: { ...profile.habitAnchor, preferredDays: days } })}
           onSetWeekDayChanges={(changes) => onUpdateProfile({ weekDayChanges: changes })}
         />

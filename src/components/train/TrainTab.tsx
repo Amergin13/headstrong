@@ -17,7 +17,6 @@ import {
   DEFAULT_WORKOUT_DISPLAY_SETTINGS,
   resolveWorkoutDisplaySettings,
   resolveRirTrackingEnabled,
-  isWearableConnected,
   isWhoopConfigured,
 } from '../../engine/types';
 import type { StateChangeBy } from '../../engine/objectModel';
@@ -40,17 +39,16 @@ import {
   LOW_RECOVERY_LOAD_PERCENT,
   LOW_RECOVERY_OPTION_LABEL,
   computeMuscleRecovery,
+  restDayLines,
   evaluateSessionRecovery,
   MUSCLE_FRIENDLY_NAMES,
   READY_THRESHOLD, getWorkoutCompletedAt } from '../../engine/recovery';
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
-import { ActivityLog, qualifiesAsActiveDay } from '../../engine/activeDays';
-import { formatShortDate, formatWorkoutDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
+import { ActivityLog } from '../../engine/activeDays';
+import { formatShortDate, formatWorkoutDate, localDateString } from '../../utils/date';
 import { ExerciseRow, ObjectRowList, joinMeta } from '../common/ObjectRow';
 import { buildPersonalBests } from '../../services/progressOverview';
 import { formatSentenceCase } from '../../utils/typography';
-import { stepsOnDate } from '../../engine/wearableReadings';
-import { ActiveDayCard } from './ActiveDayCard';
 import {
   prepareAddedExercise,
   addExerciseToWorkout,
@@ -110,7 +108,6 @@ import {
   Check,
   Calendar,
   History,
-  Footprints,
   SlidersHorizontal,
   Sparkles,
   Plus,
@@ -120,6 +117,11 @@ import {
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet, isExerciseComplete, isWorkingSet } from '../../engine/sets';
 import { homeEquipmentLabel, TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
+
+/** The study on the "Train … today" suggestion (H1-19): the bronze brain, for a change worked out for the athlete's week. */
+const OFFER_TODAY_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
+/** The rest day empty state's study (H1-19): the bronze chaise. */
+const REST_DAY_ILLUSTRATION = '/illustrations/rest-day.jpg';
 
 interface TrainTabProps {
   /** The athlete's 6-week plan (see resolveActivePlan). */
@@ -149,7 +151,6 @@ interface TrainTabProps {
   onFinishWorkout: (whoopTelemetry?: WhoopWorkoutStrainSummary) => void;
   onShiftWorkout: () => void;
   onSwitchLocation?: (location: TrainingLocation) => void;
-  onOpenWatchSync?: () => void;
   /** Opens the Program tab (plan overview, weeks, splits). */
   onOpenProgram?: () => void;
   /** Focus mode: true from Start workout (or the first logged set) until Finish or Pause, so the app can hide the tab bar. */
@@ -162,12 +163,6 @@ interface TrainTabProps {
   activities?: ActivityLog[];
   /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
   knowledgeGraph?: AthleteKnowledgeGraph;
-  /** Opens the manual activity logger (running, cycling, walking, swimming, etc.). */
-  onLogActivity?: () => void;
-  /** Opens the Activity apps connections modal (Strava, Health Connect, Watch). */
-  onOpenActivityApps?: () => void;
-  /** Removes a logged activity by ID. */
-  onRemoveActivity?: (id: string) => void;
   /** Opens Progress -> Training insights (optionally focused on an exercise's notes history). */
   /** Opens Treise coach with a pre-filled OOUX HITL intervention prompt. */
   onOpenCoachIntervention?: (opts: { prompt: string; exerciseId?: string }) => void;
@@ -210,13 +205,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onFinishWorkout,
   onShiftWorkout,
   onSwitchLocation,
-  onOpenWatchSync,
   onOpenProgram,
   onSwitchSplitDay,
   onUpdateProfile,
-  onLogActivity,
-  onOpenActivityApps,
-  onRemoveActivity,
   onOpenCoachIntervention,
   onOpenCoach,
   onAcceptIntervention,
@@ -257,7 +248,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     workoutDisplay.showSessionCard,
     workoutDisplay.showExerciseSummaries,
     workoutDisplay.showExerciseCharts,
-    workoutDisplay.showStepsCard,
     showRir,
   ].filter(Boolean).length;
   const defaultRirForExperience = (profile.experienceLevel ?? 'intermediate') !== 'new';
@@ -266,7 +256,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     workoutDisplay.showSessionCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showSessionCard &&
     workoutDisplay.showExerciseSummaries === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseSummaries &&
     workoutDisplay.showExerciseCharts === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showExerciseCharts &&
-    workoutDisplay.showStepsCard === DEFAULT_WORKOUT_DISPLAY_SETTINGS.showStepsCard &&
     showRir === defaultRirForExperience;
 
   const handleToggleWorkoutDisplay = (key: keyof WorkoutDisplaySettings) => {
@@ -911,10 +900,29 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   ];
 
   const todayDateStr = localDateString();
-  const todayStripDay = stripDays.find((d) => d.isToday);
+  // Not a training day, and the week's workouts left don't fit the days left (H1-19): offer today, this week only.
+  // Calm when the week fits: the strip already shows the next training day. Until the athlete accepts, today stays a rest
+  // day: the workout shows once today is a training day.
+  const trainingDayList = trainingDaysOf(profile.habitAnchor);
+  const weekChanges = weekChangesFor(profile.weekDayChanges, todayDateStr);
+  // The week needs today (whether or not the suggestion was dismissed); the suggestion shows until it is dismissed.
+  const weekNeedsToday = useMemo(() => {
+    if (trainingDayList.length === 0 || !trainingPlan) return undefined;
+    if (isTrainingDate(todayDateStr, trainingDayList, weekChanges)) return undefined;
+    const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+    const weeks = buildPlanWeeks(trainingPlan, overview);
+    const week = weeks.find((w) => w.week === overview.activeWeek) ?? weeks.find((w) => w.status === 'current');
+    const forecast = week ? forecastPlanWeek({ week, plan: trainingPlan, profile, exerciseCatalog, todayStr: todayDateStr, firstWorkoutNumber: activeWorkout.programWorkoutNumber }) : undefined;
+    return forecast && !forecast.onTrack ? forecast : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trainingDayList.join(","), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog, activeWorkout.programWorkoutNumber]);
+  const offerToday = weekChanges?.dismissed ? undefined : weekNeedsToday;
   const isRestDayToday = activeWorkout.date > todayDateStr && completedSets === 0;
-  // Recovery is advisory, never blocking: only an explicitly logged rest day hides today's exercises.
-  const isNonTrainingToday = !todayFinished && isRestDayToday;
+  // A day off the week needs: today stays a rest day, with its workout hidden, until the athlete accepts the "Train …
+  // today" suggestion; dismissing it keeps the rest day.
+  const restUntilAccepted = Boolean(weekNeedsToday) && Boolean(onUpdateProfile) && !todayFinished && completedSets === 0;
+  // Recovery is advisory, never blocking: a logged rest day, or a day off not taken up, hides today's exercises.
+  const isNonTrainingToday = !todayFinished && (isRestDayToday || restUntilAccepted);
   const rawInspectedDay = selectedStripDate ? stripDays.find((d) => d.date === selectedStripDate) ?? null : null;
   const inspectedLiftingWorkout = useMemo(() => {
     if (!rawInspectedDay || rawInspectedDay.date > todayDateStr) return null;
@@ -929,7 +937,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   // workout it could take. Past rest days (even with Health Connect steps/walks) never open as historical workouts.
   const inspectedDay = rawInspectedDay;
   const isPastInspected = Boolean(inspectedDay && inspectedDay.date < todayDateStr && inspectedLiftingWorkout);
-  const isPastRestInspected = Boolean(inspectedDay && inspectedDay.date < todayDateStr && !inspectedLiftingWorkout);
   const isFutureInspected = Boolean(inspectedDay && inspectedDay.date > todayDateStr);
   const isNonTrainingView = inspectedDay
     ? inspectedDay.isToday
@@ -946,21 +953,23 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const canFocus = showActiveExercises && !isNextSession && !isRestDayToday;
   const inFocus = canFocus && focusStarted;
 
-  // Not a training day, and the week's workouts left don't fit the days left (H1-19): offer today, this week only.
-  // Calm when the week fits: the strip already shows the next training day. Advisory: today's workout can start anyway.
-  const trainingDayList = trainingDaysOf(profile.habitAnchor);
-  const weekChanges = weekChangesFor(profile.weekDayChanges, todayDateStr);
-  const offerToday = useMemo(() => {
-    if (trainingDayList.length === 0 || weekChanges?.dismissed || !trainingPlan) return undefined;
-    if (isTrainingDate(todayDateStr, trainingDayList, weekChanges)) return undefined;
-    const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
-    const weeks = buildPlanWeeks(trainingPlan, overview);
-    const week = weeks.find((w) => w.week === overview.activeWeek) ?? weeks.find((w) => w.status === 'current');
-    const forecast = week ? forecastPlanWeek({ week, plan: trainingPlan, profile, exerciseCatalog, todayStr: todayDateStr, firstWorkoutNumber: activeWorkout.programWorkoutNumber }) : undefined;
-    return forecast && !forecast.onTrack ? forecast : undefined;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trainingDayList.join(","), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog, activeWorkout.programWorkoutNumber]);
   const todayWeekday = weekdayOf(todayDateStr);
+  // The why, in plain words (H1-19): what training today does for this week's sets, and that the change is this week only.
+  // Today fits every workout left when the week is one day short (the add-day option names how many days it needs).
+  const offerTodayReason = (() => {
+    if (!offerToday) return '';
+    const short = offerToday.options.find((o) => o.kind === 'add_day')?.days?.length ?? 0;
+    const aim = profile.goalPhase === 'Cut / Recomp' ? 'to keep its muscle' : 'to grow';
+    const back = `Next week goes back to ${formatTrainingDays(trainingDayList)}.`;
+    return short === 1
+      ? `Training today fits every workout left into this week, so each muscle gets the sets it needs ${aim}. ${back}`
+      : `Training today fits one more workout into this week, so each muscle gets more of the sets it needs ${aim}. ${back}`;
+  })();
+  const restLines = useMemo(
+    () => restDayLines(workouts, exerciseCatalog, Date.now(), readiness.state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [workouts, exerciseCatalog, readiness.state, todayDateStr]
+  );
   const showOfferToday = Boolean(offerToday) && Boolean(onUpdateProfile) && !inFocus && !inspectedDay && !todayFinished && completedSets === 0;
   const prevCompletedSetsRef = useRef(completedSets);
   useEffect(() => {
@@ -979,29 +988,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   }, [inFocus, onFocusChange]);
   useEffect(() => () => onFocusChange?.(false), [onFocusChange]);
 
-  // Never surface step count while an active workout is shown or when inspecting past/future days from the week strip.
-  const overviewStepDay =
-    !showActiveExercises && !isFutureInspected && !isPastInspected && !isPastRestInspected && isNonTrainingToday
-      ? todayStripDay ?? { date: todayDateStr, label: 'TODAY', status: 'rest' as const, isToday: true }
-      : null;
-  const overviewSteps = overviewStepDay ? stepsOnDate(biometrics, overviewStepDay.date) : 0;
-  const dailyStepsGoal = profile.goalSettings?.customGoals?.find((g) => g.metric === 'steps')?.target;
-  const sevenDaysAgoStr = localDateOffset(-6, parseLocalDate(todayDateStr));
-  const recentActivities = useMemo(() => {
-    const targetDate = inspectedDay?.date;
-    const filtered = targetDate
-      ? activities.filter((a) => a.date === targetDate)
-      : activities.filter((a) => a.date >= sevenDaysAgoStr);
-    const list = filtered.length > 0 ? filtered : activities.filter((a) => a.date >= sevenDaysAgoStr);
-    return [...list].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  }, [activities, inspectedDay, sevenDaysAgoStr]);
-  const thisWeekActiveDay = useMemo(
-    () =>
-      [...activities]
-        .filter((a) => a.date >= sevenDaysAgoStr && qualifiesAsActiveDay(a))
-        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0],
-    [activities, sevenDaysAgoStr]
-  );
   const formatDayShort = (date: string) => formatShortDate(date);
   // Each exercise's estimated max, from the same personal bests Progress lists (one source per number).
   const plannedE1rmById = useMemo(
@@ -1061,8 +1047,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       {showOfferToday && offerToday && (
         <section aria-label="This week" className="wk-card overflow-hidden">
           <Suggestion
-            headline="Train today, this week only"
-            reason={`${offerToday.lines[0]} ${formatSentenceCase(rawSessionName)} fits today, and next week goes back to ${formatTrainingDays(trainingDayList)}.`}
+            illustration={OFFER_TODAY_ILLUSTRATION}
+            headline={`Train ${formatSentenceCase(rawSessionName).charAt(0).toLowerCase()}${formatSentenceCase(rawSessionName).slice(1)} today`}
+            reason={offerTodayReason}
             applied={false}
             onAccept={() => {
               triggerHaptic('success');
@@ -1196,89 +1183,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         </>
       ) : null}
 
-      {workoutDisplay.showStepsCard && overviewStepDay && !showActiveExercises && !isFutureInspected && !isPastInspected && isNonTrainingToday && (
-        <section
-          aria-label={overviewStepDay.isToday ? "Today's steps" : `${overviewStepDay.label} steps`}
-          className="wk-card"
-        >
-          <div className="wk-card-header">
-            <div>
-              <h2 className="wk-title flex items-center gap-2">
-                <Footprints className="w-4 h-4 shrink-0" style={{ color: 'var(--color-status-info)' }} strokeWidth={2.2} aria-hidden="true" />
-                <span>
-                  {overviewStepDay.isToday
-                    ? "Today's steps"
-                    : `${overviewStepDay.label} (${formatDayShort(overviewStepDay.date)})`}
-                </span>
-              </h2>
-              <p className="wk-caption mt-1">
-                {!isNonTrainingView && overviewStepDay.status === 'trained'
-                  ? 'Training day'
-                  : 'Rest day'}
-              </p>
-            </div>
-            {inspectedDay && (
-              <button
-                type="button"
-                onClick={() => setSelectedStripDate(null)}
-                className="wk-btn-secondary wk-tap"
-              >
-                Close
-              </button>
-            )}
-          </div>
-          <p className="wk-display mt-3">
-            {overviewSteps > 0 ? overviewSteps.toLocaleString() : '—'}
-            {overviewSteps > 0 && (
-              <span
-                className="wk-caption ml-2"
-                style={{ color: 'var(--wk-muted)' }}
-              >
-                steps
-              </span>
-            )}
-          </p>
-          {dailyStepsGoal && (
-            <>
-              <div
-                className="wk-bar mt-3"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={dailyStepsGoal}
-                aria-valuenow={overviewSteps}
-                aria-label={`${overviewSteps.toLocaleString()} of ${dailyStepsGoal.toLocaleString()} steps`}
-              >
-                <div style={{ width: `${Math.min(100, (overviewSteps / dailyStepsGoal) * 100)}%` }} />
-              </div>
-              <p className="wk-caption mt-2">
-                {overviewSteps >= dailyStepsGoal
-                  ? `Daily goal reached (${dailyStepsGoal.toLocaleString()} steps)`
-                  : `${overviewSteps.toLocaleString()} of ${dailyStepsGoal.toLocaleString()} daily step goal`}
-              </p>
-            </>
-          )}
-          {overviewSteps === 0 && (
-            <div className="flex items-center justify-between flex-wrap gap-2 mt-2">
-              <p className="wk-body">
-                No steps recorded {overviewStepDay.isToday ? 'today' : 'for this day'} yet.
-              </p>
-              {!profile.healthConnectActivities && !isWearableConnected(profile) && onOpenWatchSync && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onOpenWatchSync();
-                  }}
-                  className="wk-btn-secondary wk-tap"
-                >
-                  Sync Health Connect
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
       {isFutureInspected && inspectedDay && (
         inspectedDay.status === 'planned' && inspectedDay.plannedSession ? (
           <section aria-label="Upcoming training day" className="wk-card">
@@ -1371,14 +1275,30 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         );
       })()}
 
-      {isNonTrainingView && !isFutureInspected && !isPastInspected && !isPastRestInspected && (
-        <ActiveDayCard
-          thisWeek={thisWeekActiveDay}
-          recent={recentActivities}
-          onLog={onLogActivity}
-          onRemove={onRemoveActivity}
-          onOpenApps={onOpenActivityApps}
-        />
+      {/* A rest day with nothing to accept (H1-19): the couch, then why rest matters and what is still recovering. */}
+      {isNonTrainingToday && !inspectedDay && !showOfferToday && (
+        <section aria-label="Rest day" className="flex flex-col items-center text-center gap-1 pt-2">
+          <img
+            src={REST_DAY_ILLUSTRATION}
+            alt=""
+            aria-hidden="true"
+            width={720}
+            height={540}
+            className="w-full"
+            style={{
+              maxWidth: 320,
+              height: 'auto',
+              WebkitMaskImage: 'radial-gradient(closest-side, black 45%, transparent)',
+              maskImage: 'radial-gradient(closest-side, black 45%, transparent)',
+            }}
+          />
+          <p className="wk-subhead max-w-prose mt-2" style={{ color: 'var(--color-text-primary)' }}>
+            {restLines[0]}
+          </p>
+          <p className="wk-body max-w-prose" style={{ color: 'var(--color-text-secondary)' }}>
+            {restLines[1]}
+          </p>
+        </section>
       )}
 
       {isRestDayToday && (!inspectedDay || inspectedDay.isToday) && !todayFinished && (
@@ -1722,11 +1642,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                     key: 'showExerciseCharts' as const,
                     title: 'Exercise trend charts',
                     description: 'Estimated 1-rep max or best-set chart inside each exercise card.',
-                  },
-                  {
-                    key: 'showStepsCard' as const,
-                    title: 'Daily steps card',
-                    description: 'Step count overview on rest days and selected week-strip days.',
                   },
                   {
                     key: 'showRirTracking' as const,
