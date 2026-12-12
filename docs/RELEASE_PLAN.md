@@ -127,6 +127,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] The exercise card's second line and the coach's "why" read the same reason trace. *The coach's answer is `explainExerciseLoad`; suite 85 checks the card and coach agree on every exercise today, normal and low recovery, and on the Local Test Lab's UC3/UC4/UC5 and pounds scenarios that the card, coach and swap sheet give the same numbers (35 exercises, 6 swaps, with the swap picked for the day's location and recovery as the sheet does); the qa click-through checks the same on screen. The app now prepares workouts at today's real recovery, so nothing goes up on a low day.*
 - [x] `docs/EXERCISE_SCIENCE.md` describes the flow (`npm run docs:science`): decision order and worked examples.
 
+- [x] Science alignment with the stimulus and goal brief (2026-12-12): hard sets (3 or fewer reps in the tank, helper muscles at half credit) and the 6-week deload already matched. Losing fat now trims the building range by 30% (`FAT_LOSS_VOLUME_TRIM`), and `PER_SESSION_MUSCLE_SET_CAP` (12 building, 8 losing fat) is registered (`volume-session-cap`), with built-in plans tested against it. Pelland et al. is cited as 2026 and Robinson et al. (2024) backs the effort rules; the stale 85% and per-muscle numbers in the library are gone. Not built: set increases triggered by a stall (the block raises sets by the calendar), per-muscle weekly autoregulation, and a maintenance goal (Stay Lean is a slow build).
+
 **Done when:** the golden table passes, no component computes a load, and UC3/UC4 sweeps show the same numbers on the card, the swap sheet and in the coach.
 
 ### H1-03 One card system

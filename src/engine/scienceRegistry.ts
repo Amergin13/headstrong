@@ -20,7 +20,7 @@ import { EMA_ALPHA } from './ema';
 import { PROGRESSION_RULES, EQUIPMENT_JUMP_EXPANSION_THRESHOLD, LOW_RECOVERY_LOAD_FRACTION, LOW_RECOVERY_MAX_DROP_FRACTION } from './progressionRules';
 import { WARMUP_PROTOCOL } from './warmup';
 import { LIGHTER_DAY_ANCHOR_WINDOW_DAYS } from './progression';
-import { HYPERTROPHY_VOLUME_LANDMARKS } from './hypertrophyVolume';
+import { FAT_LOSS_VOLUME_TRIM, HYPERTROPHY_VOLUME_LANDMARKS, PER_SESSION_MUSCLE_SET_CAP, getGoalAdaptedVolumeRange } from './hypertrophyVolume';
 import { AMBER_SHIELD_RECOVERY_MULTIPLIER, MUSCLE_RECOVERY_HOURS, STREAK_MAX_REST_DAYS } from './recovery';
 import {
   AMBER_HRV_DROP_PCT,
@@ -253,28 +253,48 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'volume-hard-sets',
     area: 'Training volume',
-    rule: 'Weekly volume is counted in hard sets per muscle: completed working sets (warm-ups excluded), 1 set for the main muscle and 0.5 for helper muscles.',
-    values: { 'Helper muscle credit': 0.5 },
-    code: ['src/services/storage.ts#calculateWeeklyMuscleVolume', 'src/engine/hypertrophyVolume.ts#MUSCLE_TO_VOLUME_KEY'],
+    rule: `Weekly volume is counted in hard sets per muscle: completed working sets (warm-ups excluded) that end ${HARD_SET_MAX_RIR} or fewer reps in reserve (a set logged without a reps-in-reserve figure is treated as 2), 1 set for the main muscle and 0.5 for helper muscles. Sets left further from failure are logged but not counted: muscle growth rises as sets end closer to failure.`,
+    values: { 'Helper muscle credit': 0.5, 'Most reps in reserve that count': HARD_SET_MAX_RIR },
+    code: ['src/services/storage.ts#countHardSets', 'src/services/storage.ts#calculateWeeklyMuscleVolume', 'src/engine/hypertrophyVolume.ts#MUSCLE_TO_VOLUME_KEY'],
     evidence: 'framework',
-    sources: ['Schoenfeld, Ogborn & Krieger (2017), weekly set dose-response', 'Pelland et al. (2024), fractional set counting'],
+    sources: [
+      'Schoenfeld, Ogborn & Krieger (2017), weekly set dose-response',
+      'Pelland et al. (2026), Sports Medicine: weekly volume and frequency meta-regressions; fractional set counting',
+      'Robinson et al. (2024), Sports Medicine: hypertrophy improves as sets end closer to failure',
+    ],
     poliquin: { relation: 'updated_since', note: 'Poliquin programmed volume per session (sets × reps, e.g. 10 × 10); counting weekly hard sets per muscle is the later, better-supported measure.' },
     review: unreviewed,
   },
   {
     id: 'volume-landmarks',
     area: 'Training volume',
-    rule: 'Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle). The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.',
+    rule: 'Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range: building muscle uses the adaptive range; losing fat trims it by about 30% (never below maintenance), because recovery is lower in a deficit and heavy, hard sets rather than extra sets keep the muscle. The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.',
     values: Object.fromEntries(
       ['Chest', 'Back', 'Quads', 'Hamstrings', 'SideDelts', 'Biceps'].map((k) => {
         const l = HYPERTROPHY_VOLUME_LANDMARKS[k];
-        return [l?.displayName ?? k, l ? `MEV ${l.mev}, MAV ${l.mavMin}–${l.mavMax}, MRV ${l.mrv}` : '—'];
+        const cut = getGoalAdaptedVolumeRange(k, 'Cut / Recomp');
+        return [l?.displayName ?? k, l ? `MEV ${l.mev}, MAV ${l.mavMin}–${l.mavMax}, MRV ${l.mrv}; losing fat ${cut.minSets}–${cut.maxSets}` : '—'];
       })
     ),
     code: ['src/engine/hypertrophyVolume.ts#HYPERTROPHY_VOLUME_LANDMARKS', 'src/engine/hypertrophyVolume.ts#getGoalAdaptedVolumeRange', 'src/engine/hypertrophyVolume.ts#muscleVolumeScale'],
     evidence: 'framework',
-    sources: ['Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV)', 'Schoenfeld et al. (2017); Baz-Valle et al. (2022) on weekly volume'],
+    sources: ['Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV)', 'Schoenfeld et al. (2017); Baz-Valle et al. (2022); Pelland et al. (2026) on weekly volume', `Losing fat: Helms et al. (2014); Murphy & Koehler (2022). The ${Math.round(FAT_LOSS_VOLUME_TRIM * 100)}% trim is a Treise estimate within the usual 25–35%`],
     poliquin: { relation: 'updated_since', note: 'The landmark framework is newer than the book; Poliquin\'s per-session volume prescriptions are replaced by weekly ranges per muscle.' },
+    review: unreviewed,
+  },
+  {
+    id: 'volume-session-cap',
+    area: 'Training volume',
+    rule: 'One muscle gets at most a set number of hard sets in one session, by goal; higher weekly targets are split across sessions. Past it, more sets in the same session add fatigue and cost performance more than they add growth, while how often a muscle is trained matters little once the weekly sets are equal. Built-in plans stay under the cap.',
+    values: Object.fromEntries(Object.entries(PER_SESSION_MUSCLE_SET_CAP).map(([g, n]) => [g, `${n} sets per muscle per session`])),
+    code: ['src/engine/hypertrophyVolume.ts#PER_SESSION_MUSCLE_SET_CAP'],
+    evidence: 'product_estimate',
+    sources: [
+      'Pelland et al. (2026), Sports Medicine: frequency has little effect on growth once weekly volume is equal',
+      'De Souza et al. (2026), Int J Sports Med: 21 sets in a session raised effort and cut performance more than 7 or 14; swelling cleared within 24 hours at every volume',
+      'The cap values (12 building, 8 losing fat) are a Treise estimate',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
     review: unreviewed,
   },
   {
@@ -289,7 +309,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
     ),
     code: ['src/engine/hypertrophyVolume.ts#getGoalAdaptedVolumeRange'],
     evidence: 'product_estimate',
-    sources: ['Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024): most growth comes from the first weekly sets', 'Using MV as the new-lifter floor is a Treise estimate'],
+    sources: ['Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026): most growth comes from the first weekly sets', 'Using MV as the new-lifter floor is a Treise estimate'],
     poliquin: { relation: 'not_in_book', note: '' },
     review: { status: 'unreviewed', notes: 'Front shoulders: landmarks (MAV 4–8, MRV 12) look like direct work, but Treise credits pressing too, so normal pressing plans show 9–14 sets. Decide whether front-shoulder targets should count direct sets only.' },
   },
@@ -586,8 +606,8 @@ export const SCIENCE_RULES: ScienceRule[] = [
     code: ['src/engine/periodization.ts#BLOCK_WEEKS', 'src/engine/periodization.ts#blockSetCount', 'src/services/workoutGenerator.ts#generateSmartWorkoutSession', 'src/engine/starterPlan.ts#buildStarterTemplates'],
     evidence: 'framework',
     sources: [
-      'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024): weekly volume dose-response',
-      'Refalo et al. (2023): proximity to failure',
+      'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026): weekly volume dose-response',
+      'Refalo et al. (2023); Robinson et al. (2024): proximity to failure',
       'Moesgaard et al. (2022); Grgic et al. (2017): periodisation and hypertrophy',
       'Issurin (2010): block periodisation (accumulation, transmutation, realisation)',
     ],
@@ -674,7 +694,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
     },
     code: ['src/engine/periodization.ts#GOAL_BLOCK_RULES', 'src/engine/periodization.ts#blockRepRange'],
     evidence: 'framework',
-    sources: ['Helms et al. (2014); Murphy & Koehler (2022): training while losing fat'],
+    sources: ['Helms et al. (2014); Murphy & Koehler (2022): training while losing fat', 'Robinson et al. (2024): growth rises as sets end closer to failure, so effort stays high when sets drop'],
     poliquin: { relation: 'not_in_book', note: '' },
     review: unreviewed,
   },

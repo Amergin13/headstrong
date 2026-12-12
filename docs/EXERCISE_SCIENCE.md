@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**47 rules.** 12 established, 23 coaching framework, 12 Treise estimates. **0 reviewed** by a qualified person so far.
+**48 rules.** 12 established, 23 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -229,35 +229,52 @@ Main lifts' estimated max can be expected to rise each week by training age: new
 
 ### volume-hard-sets
 
-Weekly volume is counted in hard sets per muscle: completed working sets (warm-ups excluded), 1 set for the main muscle and 0.5 for helper muscles.
+Weekly volume is counted in hard sets per muscle: completed working sets (warm-ups excluded) that end 3 or fewer reps in reserve (a set logged without a reps-in-reserve figure is treated as 2), 1 set for the main muscle and 0.5 for helper muscles. Sets left further from failure are logged but not counted: muscle growth rises as sets end closer to failure.
 
 | Value | Now |
 |---|---|
 | Helper muscle credit | 0.5 |
+| Most reps in reserve that count | 3 |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
-- **Sources:** Schoenfeld, Ogborn & Krieger (2017), weekly set dose-response; Pelland et al. (2024), fractional set counting
+- **Sources:** Schoenfeld, Ogborn & Krieger (2017), weekly set dose-response; Pelland et al. (2026), Sports Medicine: weekly volume and frequency meta-regressions; fractional set counting; Robinson et al. (2024), Sports Medicine: hypertrophy improves as sets end closer to failure
 - **Poliquin:** Poliquin covered this; later research changed it. Poliquin programmed volume per session (sets × reps, e.g. 10 × 10); counting weekly hard sets per muscle is the later, better-supported measure.
-- **Code:** [`calculateWeeklyMuscleVolume`](../src/services/storage.ts), [`MUSCLE_TO_VOLUME_KEY`](../src/engine/hypertrophyVolume.ts)
+- **Code:** [`countHardSets`](../src/services/storage.ts), [`calculateWeeklyMuscleVolume`](../src/services/storage.ts), [`MUSCLE_TO_VOLUME_KEY`](../src/engine/hypertrophyVolume.ts)
 - **Review:** unreviewed
 
 ### volume-landmarks
 
-Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range (lower for losing fat, higher for building muscle). The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.
+Each muscle has weekly set landmarks: maintenance, minimum effective, the adaptive range, and roughly the most that can be recovered from. Goals adjust the range: building muscle uses the adaptive range; losing fat trims it by about 30% (never below maintenance), because recovery is lower in a deficit and heavy, hard sets rather than extra sets keep the muscle. The sets-per-muscle scale judges a week against them: below the minimum effective volume (maintenance volume while losing fat, and for new lifters) is too few, from there to the range is enough, the range gives the most, and past it extra sets mostly add fatigue.
 
 | Value | Now |
 |---|---|
-| Chest | MEV 8, MAV 12–18, MRV 20 |
-| Back & Lats | MEV 10, MAV 14–22, MRV 25 |
-| Quads (Front Thighs) | MEV 6, MAV 12–18, MRV 20 |
-| Hamstrings | MEV 6, MAV 10–16, MRV 18 |
-| Side Shoulders | MEV 8, MAV 16–26, MRV 30 |
-| Biceps | MEV 6, MAV 12–18, MRV 22 |
+| Chest | MEV 8, MAV 12–18, MRV 20; losing fat 8–13 |
+| Back & Lats | MEV 10, MAV 14–22, MRV 25; losing fat 10–15 |
+| Quads (Front Thighs) | MEV 6, MAV 12–18, MRV 20; losing fat 8–13 |
+| Hamstrings | MEV 6, MAV 10–16, MRV 18; losing fat 7–11 |
+| Side Shoulders | MEV 8, MAV 16–26, MRV 30; losing fat 11–18 |
+| Biceps | MEV 6, MAV 12–18, MRV 22; losing fat 8–13 |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
-- **Sources:** Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV); Schoenfeld et al. (2017); Baz-Valle et al. (2022) on weekly volume
+- **Sources:** Israetel, Hoffmann & Smith, Renaissance Periodization volume landmarks (MV/MEV/MAV/MRV); Schoenfeld et al. (2017); Baz-Valle et al. (2022); Pelland et al. (2026) on weekly volume; Losing fat: Helms et al. (2014); Murphy & Koehler (2022). The 30% trim is a Treise estimate within the usual 25–35%
 - **Poliquin:** Poliquin covered this; later research changed it. The landmark framework is newer than the book; Poliquin's per-session volume prescriptions are replaced by weekly ranges per muscle.
 - **Code:** [`HYPERTROPHY_VOLUME_LANDMARKS`](../src/engine/hypertrophyVolume.ts), [`getGoalAdaptedVolumeRange`](../src/engine/hypertrophyVolume.ts), [`muscleVolumeScale`](../src/engine/hypertrophyVolume.ts)
+- **Review:** unreviewed
+
+### volume-session-cap
+
+One muscle gets at most a set number of hard sets in one session, by goal; higher weekly targets are split across sessions. Past it, more sets in the same session add fatigue and cost performance more than they add growth, while how often a muscle is trained matters little once the weekly sets are equal. Built-in plans stay under the cap.
+
+| Value | Now |
+|---|---|
+| Lean Bulk | 12 sets per muscle per session |
+| Maingain | 12 sets per muscle per session |
+| Cut / Recomp | 8 sets per muscle per session |
+
+- **Evidence:** Treise estimate (needs expert review)
+- **Sources:** Pelland et al. (2026), Sports Medicine: frequency has little effect on growth once weekly volume is equal; De Souza et al. (2026), Int J Sports Med: 21 sets in a session raised effort and cut performance more than 7 or 14; swelling cleared within 24 hours at every volume; The cap values (12 building, 8 losing fat) are a Treise estimate
+- **Poliquin:** Not covered by the book
+- **Code:** [`PER_SESSION_MUSCLE_SET_CAP`](../src/engine/hypertrophyVolume.ts)
 - **Review:** unreviewed
 
 ### volume-experience-bands
@@ -275,7 +292,7 @@ Weekly-set targets scale with experience. New lifters: from maintenance volume (
 | Rear Shoulders | new 6–14; intermediate 14–22 |
 
 - **Evidence:** Treise estimate (needs expert review)
-- **Sources:** Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024): most growth comes from the first weekly sets; Using MV as the new-lifter floor is a Treise estimate
+- **Sources:** Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026): most growth comes from the first weekly sets; Using MV as the new-lifter floor is a Treise estimate
 - **Poliquin:** Not covered by the book
 - **Code:** [`getGoalAdaptedVolumeRange`](../src/engine/hypertrophyVolume.ts)
 - **Review:** unreviewed. Front shoulders: landmarks (MAV 4–8, MRV 12) look like direct work, but Treise credits pressing too, so normal pressing plans show 9–14 sets. Decide whether front-shoulder targets should count direct sets only.
@@ -575,7 +592,7 @@ Every 6-week block runs accumulation (weeks 1–4: sets and effort rise), intens
 | Week 6 (realisation) | 2–2 sets for a 3-set exercise; last set 3 RIR; reps −2; load hold |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
-- **Sources:** Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2024): weekly volume dose-response; Refalo et al. (2023): proximity to failure; Moesgaard et al. (2022); Grgic et al. (2017): periodisation and hypertrophy; Issurin (2010): block periodisation (accumulation, transmutation, realisation)
+- **Sources:** Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026): weekly volume dose-response; Refalo et al. (2023); Robinson et al. (2024): proximity to failure; Moesgaard et al. (2022); Grgic et al. (2017): periodisation and hypertrophy; Issurin (2010): block periodisation (accumulation, transmutation, realisation)
 - **Poliquin:** Same idea as Poliquin. Poliquin alternated accumulation and intensification. Treise keeps the same order but in one 6-week block with a realisation week, and progresses volume within accumulation.
 - **Code:** [`BLOCK_WEEKS`](../src/engine/periodization.ts), [`blockSetCount`](../src/engine/periodization.ts), [`generateSmartWorkoutSession`](../src/services/workoutGenerator.ts), [`buildStarterTemplates`](../src/engine/starterPlan.ts)
 - **Review:** unreviewed
@@ -659,7 +676,7 @@ Goals adjust the block: building muscle adds one set to isolation and small-musc
 | Lowest shifted bottom rep | 5 |
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
-- **Sources:** Helms et al. (2014); Murphy & Koehler (2022): training while losing fat
+- **Sources:** Helms et al. (2014); Murphy & Koehler (2022): training while losing fat; Robinson et al. (2024): growth rises as sets end closer to failure, so effort stays high when sets drop
 - **Poliquin:** Not covered by the book
 - **Code:** [`GOAL_BLOCK_RULES`](../src/engine/periodization.ts), [`blockRepRange`](../src/engine/periodization.ts)
 - **Review:** unreviewed

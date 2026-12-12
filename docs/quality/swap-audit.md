@@ -1,6 +1,6 @@
 # Swap audit
 
-Generated 2026-12-11 by `npm run audit:swaps`. Every library exercise (303) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 909 swaps.
+Generated 2026-12-12 by `npm run audit:swaps`. Every library exercise (303) at the gym, at home (dumbbells, bench, pullup_bar, bands) and with bodyweight only: 909 swaps.
 
 Each swap is the app's recommended replacement, with the starting load the app would prescribe for a demo athlete (82 kg, intermediate, with demo training history). It is checked against the same rules the app uses:
 

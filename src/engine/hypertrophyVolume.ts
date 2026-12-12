@@ -229,6 +229,23 @@ export const HYPERTROPHY_VOLUME_LANDMARKS: Record<string, MuscleVolumeLandmark> 
   },
 };
 
+/**
+ * Losing fat trims the building range by about a quarter to a third (here 30%): recovery is lower in a calorie
+ * deficit, and keeping the weights heavy and the sets hard, not adding sets, is what keeps the muscle.
+ */
+export const FAT_LOSS_VOLUME_TRIM = 0.3;
+
+/**
+ * The most hard sets one muscle should get in one session, by goal. Past this, extra sets in the same session add
+ * fatigue and cost performance more than they add growth; higher weekly targets are split across sessions.
+ * Built-in plans stay at or under it (suite 85).
+ */
+export const PER_SESSION_MUSCLE_SET_CAP: Record<'Lean Bulk' | 'Cut / Recomp' | 'Maingain', number> = {
+  'Lean Bulk': 12,
+  Maingain: 12,
+  'Cut / Recomp': 8,
+};
+
 export interface GoalAdaptedVolumeRange {
   minSets: number;
   maxSets: number;
@@ -241,12 +258,13 @@ export interface GoalAdaptedVolumeRange {
  *
  * Experience (science register `volume-experience-bands`): the landmarks above are intermediate
  * values. People new to lifting grow well on less (Schoenfeld, Ogborn & Krieger, 2017; Pelland et
- * al., 2024: most of the gain comes from the first sets), so a new lifter's range runs from the
+ * al., 2026: most of the gain comes from the first sets), so a new lifter's range runs from the
  * maintenance volume (MV) to the bottom of the adaptive range (MAV), for every goal.
  *
- * Goal, for intermediate and experienced lifters (Pelland et al., 2024; Helms et al., 2014):
+ * Goal, for intermediate and experienced lifters (Pelland et al., 2026; Helms et al., 2014):
  * - Lean Bulk (Build Muscle): the full adaptive range.
- * - Cut / Recomp (Get Lean): a retention range from about MEV to the lower third of the adaptive range.
+ * - Cut / Recomp (Get Lean): the building range trimmed by FAT_LOSS_VOLUME_TRIM (about 30%), never below MV:
+ *   recovery is lower in a deficit, and heavy, hard sets rather than extra sets keep the muscle.
  * - Maingain (Stay Lean): a narrower range around the lower half of the adaptive range.
  */
 export function getGoalAdaptedVolumeRange(
@@ -267,8 +285,9 @@ export function getGoalAdaptedVolumeRange(
   }
 
   if (goalPhase === 'Cut / Recomp') {
-    const minSets = Math.max(landmark.mv, Math.round(landmark.mev * 0.9));
-    const maxSets = Math.max(minSets + 2, Math.round(landmark.mavMin + (landmark.mavMax - landmark.mavMin) * 0.35));
+    const keep = 1 - FAT_LOSS_VOLUME_TRIM;
+    const minSets = Math.max(landmark.mv, Math.round(landmark.mavMin * keep));
+    const maxSets = Math.max(minSets + 2, Math.round(landmark.mavMax * keep));
     return {
       minSets,
       maxSets,
