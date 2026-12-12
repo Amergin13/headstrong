@@ -358,7 +358,7 @@ export function canOpenAppScreens(): boolean {
  * own screen while Chrome is in front ("background activity launch"), but Chrome may open one for
  * the page, so these go through the browser.
  */
-export function openAppScreen(screen: 'health' | 'nearby' | 'app-settings'): void {
+export function openAppScreen(screen: 'health' | 'nearby' | 'app-settings' | 'notifications'): void {
   if (iosHandler) {
     send({ type: screen === 'health' ? 'request-permission' : screen });
     return;

@@ -23,6 +23,8 @@
 
     
         <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Training reminders: saved reminders are scheduled again after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
     <!-- Health Connect: read-only permissions so Fitbit, Pixel Watch, Samsung Health & Garmin
          data flows automatically through the OS hub (zero WRITE permissions). -->
@@ -218,6 +220,29 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="treise" android:host="nearby" />
                 <data android:scheme="treise" android:host="app-settings" />
+            </intent-filter>
+        </activity>
+
+        <!-- Training reminders (H1-19): shown on this phone at the time the page set; nothing is sent anywhere. -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Asks to allow notifications (Android 13+) when the athlete turns training reminders on. -->
+        <activity
+            android:name=".ReminderPermissionActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="treise" android:host="notifications" />
             </intent-filter>
         </activity>
 

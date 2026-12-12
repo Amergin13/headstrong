@@ -1125,7 +1125,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/program/ProgramPlanView.tsx'];
   const ownSuggestion = suggestionFiles.filter((f) => {
     const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-    return !src.includes('<Suggestion') || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
+    // The plan week's suggestions lead the Suggested changes carousel (H1-19), which draws them as Suggestions.
+    return !(src.includes('<Suggestion') || src.includes('leads={')) || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
   });
   assert(ownSuggestion.length === 0, `Coach suggestions use the Suggestion archetype (own layout in: ${ownSuggestion.join(', ') || 'none'})`);
   // Reps in the tank are words on every logged set, never "RIR" or "@2R" (CONTROLLED_VOCABULARY plainTerms).

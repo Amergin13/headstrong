@@ -93,6 +93,7 @@ object HealthConnectBridge {
     fun init(context: Context) {
         appContext = context.applicationContext
         ScaleBridge.init(context) { post(it) }
+        ReminderBridge.init(context) { post(it) }
     }
 
     /** Called with the launcher's session once the TWA is showing. */
@@ -133,7 +134,7 @@ object HealthConnectBridge {
     }
 
     fun onChannelReady() {
-        post(JSONObject().put("type", "hello").put("version", 5)) // 2: scale; 3: permission screens; 4: read-steps; 5: read-biometrics
+        post(JSONObject().put("type", "hello").put("version", 6)) // 2: scale; 3: permission screens; 4: read-steps; 5: read-biometrics; 6: reminders
     }
 
     fun onMessage(message: String) {
@@ -144,6 +145,10 @@ object HealthConnectBridge {
         }
         if (msg.optString("type").startsWith("ble-")) {
             ScaleBridge.onMessage(msg)
+            return
+        }
+        if (msg.optString("type").startsWith("reminder-")) {
+            ReminderBridge.onMessage(msg)
             return
         }
         when (msg.optString("type")) {

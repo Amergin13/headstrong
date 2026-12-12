@@ -125,7 +125,8 @@ import {
 import { ActivityLog, activeDayDates } from './engine/activeDays';
 import { useActivitySync } from './hooks/useActivitySync';
 import { startStravaConnect } from './services/activitySources';
-import { isIosApp, requestHealthConnectPermission } from './services/healthConnectBridge';
+import { getAppBridgeVersion, isIosApp, onAppMessage, requestHealthConnectPermission } from './services/healthConnectBridge';
+import { areNativeRemindersAvailable, buildWeekReminder, syncWeekReminder, WEEK_REMINDERS_CHANGED_EVENT } from './services/nativeReminders';
 import { prepareSessionForAthlete } from './services/sessionPreparation';
 import { completeWorkout } from './services/workoutCompletion';
 import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
@@ -376,6 +377,34 @@ export const App: React.FC = () => {
   // Everyone is on a 6-week plan: the starter plan for their goal, or the muscle plan on the owner's account.
   const activePlan = resolveActivePlan(profile);
   useDialogKeyboard();
+
+  // Android app (H1-19): keep the phone's reminder about this week up to date, so a missed training day brings the
+  // suggestion for the day after. The app announces itself after load, so a hello re-runs it.
+  const [appBridgeVersion, setAppBridgeVersion] = useState(() => getAppBridgeVersion());
+  useEffect(
+    () =>
+      onAppMessage((msg) => {
+        if (msg?.type === 'hello') window.setTimeout(() => setAppBridgeVersion(getAppBridgeVersion()), 0);
+      }),
+    []
+  );
+  const weekReminder = useMemo(
+    () => (appBridgeVersion >= 6 ? buildWeekReminder({ workouts, plan: activePlan, profile, exerciseCatalog: exercises }) : undefined),
+    // activePlan comes from the profile, so the profile stands in for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [appBridgeVersion, workouts, profile, exercises]
+  );
+  const weekReminderKey = weekReminder ? `${weekReminder.at}|${weekReminder.title}|${weekReminder.body}` : 'none';
+  const [weekRemindersToggled, setWeekRemindersToggled] = useState(0);
+  useEffect(() => {
+    const bump = () => setWeekRemindersToggled((n) => n + 1);
+    window.addEventListener(WEEK_REMINDERS_CHANGED_EVENT, bump);
+    return () => window.removeEventListener(WEEK_REMINDERS_CHANGED_EVENT, bump);
+  }, []);
+  useEffect(() => {
+    if (areNativeRemindersAvailable()) syncWeekReminder(weekReminder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appBridgeVersion, weekReminderKey, weekRemindersToggled]);
 
   // Saved workouts only, so every page (cards, Program, Progress, Athlete, knowledge graph) shows the same count.
   const weeklyVolume = useMemo(() => calculateWeeklyMuscleVolume(workouts, exercises), [workouts, exercises]);

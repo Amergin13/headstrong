@@ -5,7 +5,7 @@ import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekDayC
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { resolveActivePlan } from '../../engine/trainingPlans';
-import { activePlanWeekVolume, calculateWeeklyMuscleVolume } from '../../services/storage';
+import { activePlanWeekVolume, calculateWeeklyMuscleVolume, plannedWeeklyMuscleSets } from '../../services/storage';
 import {
   PlanWorkoutOverview,
   TrainingPlan,
@@ -18,7 +18,7 @@ import {
 import { buildPlanGoalStory } from '../../services/athleteGoals';
 import { GOAL_TYPE_LABEL } from '../../services/progressOverview';
 import { CoachSummaryText } from '../common/CoachSummaryText';
-import { CardDrillInButton, Suggestion } from '../common/Header';
+import { CardDrillInButton } from '../common/Header';
 import { DetailHeader } from '../analytics/ProgressOverviewCards';
 import { ActivityLog, describeActivity } from '../../engine/activeDays';
 import { triggerHaptic } from '../../utils/haptics';
@@ -39,7 +39,10 @@ import {
   weekChangesFor,
 } from '../../services/sessionSchedule';
 import { WeeklyVolumeCard, WeeklyVolumeDetail } from './WeeklyVolumeCard';
-import { ProgramAdaptationCarousel } from './ProgramAdaptationCarousel';
+import { ProgramAdaptationCarousel, type CarouselLead } from './ProgramAdaptationCarousel';
+
+/** The study on a suggestion to fit this week's workouts in (H1-19): the bronze brain, as on the Workout tab. */
+const WEEK_CHANGE_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { standardsAge } from '../../engine/strengthStandards';
@@ -340,6 +343,72 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const weekVolume = planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined;
   const setWeekChanges = (next: Omit<WeekDayChanges, 'weekStart'>) =>
     onSetWeekDayChanges?.(cleanWeekDayChanges({ ...next, weekStart: weekStart(todayStr) }));
+  // Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle (Sets per muscle line 2).
+  const weekWithout = useMemo(() => {
+    const numbers = weekForecast && !weekForecast.onTrack ? weekForecast.notFitting ?? [] : [];
+    if (numbers.length === 0) return undefined;
+    const rows = numbers.map((n) => currentWeek.workouts.find((w) => w.workoutNumber === n)).filter((w): w is NonNullable<typeof w> => Boolean(w));
+    const templates = numbers.map((n) => trainingPlan.templates.find((t) => t.workoutNumber === n)).filter((t): t is NonNullable<typeof t> => Boolean(t));
+    return { names: rows.map((w) => formatSentenceCase(w.label)), sets: plannedWeeklyMuscleSets(templates, exerciseCatalog) };
+  }, [weekForecast, currentWeek, trainingPlan, exerciseCatalog]);
+  // This week's suggestions lead the Suggested changes (H1-19): pick training days, or fit the week's workouts in.
+  const weekLeads: CarouselLead[] = [
+    ...(askTrainingDays
+      ? [
+          {
+            id: 'week-pick-days',
+            title: 'Pick your training days',
+            headline: 'Pick your training days',
+            reason: 'Your workouts go on them in plan order, and the week plans around them.',
+            onDismiss: () => onSetTrainingDays?.([]),
+            secondaryAction: (
+              <button
+                type="button"
+                className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onPickTrainingDays?.();
+                }}
+              >
+                Pick days
+              </button>
+            ),
+          },
+        ]
+      : []),
+    ...(proposal
+      ? [
+          {
+            id: `week-${proposal.kind}`,
+            title: proposal.headline,
+            headline: proposal.headline,
+            reason: proposal.reason,
+            illustration: WEEK_CHANGE_ILLUSTRATION,
+            onAccept:
+              proposal.kind === 'add_day' && proposal.days
+                ? () => {
+                    triggerHaptic('success');
+                    setWeekChanges({ ...weekChanges, added: [...(weekChanges?.added ?? []), ...(proposal.days as WeekdayShort[])] });
+                  }
+                : undefined,
+            onDismiss: onSetWeekDayChanges ? () => setWeekChanges({ ...weekChanges, dismissed: true }) : undefined,
+            secondaryAction:
+              proposal.coachPrompt && onOpenCoachIntervention ? (
+                <button
+                  type="button"
+                  className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onOpenCoachIntervention(proposal.coachPrompt!);
+                  }}
+                >
+                  Ask the coach
+                </button>
+              ) : undefined,
+          },
+        ]
+      : []),
+  ];
   // Training days still ahead this week (from today, or tomorrow once today is trained), for "Can't make a day?".
   const daysAheadThisWeek = useMemo(() => {
     if (trainingDays.length === 0) return [] as WeekdayShort[];
@@ -368,6 +437,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           goalPhase={profile.goalPhase}
           experienceLevel={profile.experienceLevel}
           planWeek={weekVolume}
+          without={weekWithout}
         />
       </>
     );
@@ -562,84 +632,25 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             </h2>
           </div>
         </div>
-        {askTrainingDays && (
-          <Suggestion
-            headline="Pick your training days"
-            reason="Your workouts go on them in plan order, and the week plans around them."
-            applied={false}
-            onDismiss={() => onSetTrainingDays?.([])}
-            secondaryAction={
-              <button
-                type="button"
-                className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onPickTrainingDays?.();
-                }}
-              >
-                Pick days
-              </button>
-            }
-          />
-        )}
-        {/* On or off track (H1-11, H1-19): will the workouts left fit the training days left, and if not, one way to fit
-            them. Nothing is ever dropped: a workout that doesn't fit waits for next week. */}
-        {weekForecast && (
-          <div className="flex flex-col gap-3">
-            <CoachSummaryText text={weekForecast.lines.join('\n')} splitBy="lines" swapKey={`week-${currentWeek.week}-${weekForecast.lines[0]}`} />
-            {proposal && (
-              <div className="wk-raised">
-              <Suggestion
-                headline={proposal.headline}
-                reason={proposal.reason}
-                applied={false}
-                onAccept={
-                  proposal.kind === 'add_day' && proposal.days
-                    ? () => {
-                        triggerHaptic('success');
-                        setWeekChanges({ ...weekChanges, added: [...(weekChanges?.added ?? []), ...(proposal.days as WeekdayShort[])] });
-                      }
-                    : undefined
-                }
-                onDismiss={onSetWeekDayChanges ? () => setWeekChanges({ ...weekChanges, dismissed: true }) : undefined}
-                secondaryAction={
-                  proposal.coachPrompt && onOpenCoachIntervention ? (
-                    <button
-                      type="button"
-                      className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onOpenCoachIntervention(proposal.coachPrompt!);
-                      }}
-                    >
-                      Ask the coach
-                    </button>
-                  ) : undefined
-                }
-              />
-              </div>
-            )}
-            {onSetWeekDayChanges && changedThisWeek && (
-              <p className="wk-caption flex flex-wrap items-center gap-x-2">
-                <span>This week only: {describeChanges()}.</span>
-                <button
-                  type="button"
-                  className="wk-meta-title min-h-[44px] underline"
-                  style={{ color: 'var(--color-text-secondary)' }}
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onSetWeekDayChanges(undefined);
-                  }}
-                >
-                  Undo
-                </button>
-              </p>
-            )}
-          </div>
-        )}
-        <div className="flex flex-col pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+        <div className="flex flex-col">
           <h3 className="wk-label">Workouts</h3>
           <ObjectRowList>{currentWeek.workouts.filter((w) => !w.isActive).map(renderWorkoutRow)}</ObjectRowList>
+        {onSetWeekDayChanges && changedThisWeek && (
+          <p className="wk-caption flex flex-wrap items-center gap-x-2">
+            <span>This week only: {describeChanges()}.</span>
+            <button
+              type="button"
+              className="wk-meta-title min-h-[44px] underline"
+              style={{ color: 'var(--color-text-secondary)' }}
+              onClick={() => {
+                triggerHaptic('light');
+                onSetWeekDayChanges(undefined);
+              }}
+            >
+              Undo
+            </button>
+          </p>
+        )}
             {onSetWeekDayChanges && daysAheadThisWeek.length + (weekChanges?.removed?.length ?? 0) > 0 && (
               <div className="flex flex-col gap-2">
                 <button
@@ -690,6 +701,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           goalPhase={profile.goalPhase}
           experienceLevel={profile.experienceLevel}
           planWeek={weekVolume}
+          without={weekWithout}
           onOpen={() => {
             triggerHaptic('light');
             setVolumeOpen(true);
@@ -700,11 +712,12 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
 
       {/* 4. Adjustments: every suggestion, most important first (swiped when there is more than one), then the
           changes accepted. */}
-      {onAcceptIntervention && onDismissIntervention && coachInterventions.length > 0 && (
+      {(weekLeads.length > 0 || (onAcceptIntervention && onDismissIntervention && coachInterventions.length > 0)) && (
         <ProgramAdaptationCarousel
-          interventions={coachInterventions}
-          onAccept={onAcceptIntervention}
-          onDismiss={onDismissIntervention}
+          leads={weekLeads}
+          interventions={onAcceptIntervention && onDismissIntervention ? coachInterventions : []}
+          onAccept={(i) => onAcceptIntervention?.(i)}
+          onDismiss={(i) => onDismissIntervention?.(i)}
           className="mt-4"
         />
       )}
