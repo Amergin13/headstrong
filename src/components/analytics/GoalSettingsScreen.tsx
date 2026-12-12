@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
-import { GoalPhase, GoalSettings, StrengthPillar, UserProfile } from '../../engine/types';
+import { GoalPhase, GoalSettings, StrengthPillar, UserProfile, WeekdayShort } from '../../engine/types';
+import { resolveActivePlan } from '../../engine/trainingPlans';
+import { isActiveSlot } from '../../engine/muscleBuildingProgram';
+import {
+  MIN_TRAINING_DAYS,
+  TRAINING_WEEKDAYS,
+  backToBackTrainingDays,
+  formatTrainingDays,
+  trainingDaysAnswered,
+  trainingDaysOf,
+} from '../../services/sessionSchedule';
 import {
   AthleteGoal,
   CUSTOM_GOAL_PREFIX,
@@ -84,15 +94,55 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
   const units = useUnits();
   const { perWeek, planPerWeek } = sessionsPerWeekTarget(profile);
   const settings: GoalSettings = profile.goalSettings ?? {};
-  const save = (next: GoalSettings) => {
-    // Nothing kept that equals the plan's own value, so a later plan change is followed.
+  // Nothing kept that equals the plan's own value, so a later plan change is followed.
+  const cleanedGoalSettings = (next: GoalSettings): GoalSettings | undefined => {
     const cleaned: GoalSettings = {
       sessionsPerWeek: next.sessionsPerWeek === planPerWeek ? undefined : next.sessionsPerWeek,
       strengthFocus: next.strengthFocus,
       customGoals: next.customGoals?.length ? next.customGoals : undefined,
     };
-    onUpdateProfile({ goalSettings: Object.values(cleaned).some((v) => v !== undefined) ? cleaned : undefined });
+    return Object.values(cleaned).some((v) => v !== undefined) ? cleaned : undefined;
   };
+  const save = (next: GoalSettings) => onUpdateProfile({ goalSettings: cleanedGoalSettings(next) });
+  // Training days (H1-19): the days decide when workouts go, and their number is the weekly sessions goal.
+  const savedDays = trainingDaysOf(profile.habitAnchor);
+  const [dayDraft, setDayDraftState] = useState<WeekdayShort[]>(savedDays);
+  // Mirrors the draft so quick taps each build on the last one, not on the render they started in.
+  const dayDraftRef = useRef<WeekdayShort[]>(savedDays);
+  const setDayDraft = (days: WeekdayShort[]) => {
+    dayDraftRef.current = days;
+    setDayDraftState(days);
+  };
+  const saveDays = (days: WeekdayShort[]) => {
+    setDayDraft(days);
+    onUpdateProfile({
+      habitAnchor: { ...profile.habitAnchor, preferredDays: days },
+      // The days are the goal's number now, so an own sessions figure isn't kept alongside them.
+      ...(days.length > 0 && settings.sessionsPerWeek !== undefined ? { goalSettings: cleanedGoalSettings({ ...settings, sessionsPerWeek: undefined }) } : {}),
+    });
+  };
+  const toggleDay = (d: WeekdayShort) => {
+    triggerHaptic('light');
+    const prev = dayDraftRef.current;
+    const next = TRAINING_WEEKDAYS.filter((x) => (x === d ? !prev.includes(d) : prev.includes(x)));
+    if (next.length >= MIN_TRAINING_DAYS) saveDays(next);
+    else setDayDraft(next);
+  };
+  const planLifts = resolveActivePlan(profile).templates.filter((t) => t.week === 1 && !isActiveSlot(t)).length;
+  const tooClose = backToBackTrainingDays(dayDraft);
+  const varies = dayDraft.length === 0 && trainingDaysAnswered(profile.habitAnchor);
+  const daysCaption =
+    dayDraft.length > 0 && dayDraft.length < MIN_TRAINING_DAYS
+      ? `Pick at least ${MIN_TRAINING_DAYS} days, or It varies.`
+      : dayDraft.length === 0
+        ? varies
+          ? 'It varies: no set days.'
+          : 'No days picked yet.'
+        : tooClose
+          ? `${formatTrainingDays(tooClose, true)} are in a row, so some muscles won't have recovered by the next workout. A day off between them helps.`
+          : dayDraft.length < planLifts
+            ? `Your plan has ${planLifts} workouts a week, so on ${dayDraft.length} days each plan week takes a little longer. Nothing is skipped.`
+            : `${formatTrainingDays(dayDraft)}: your workouts go on these days in plan order.`;
   const customised = Boolean(profile.goalSettings);
   const ownGoals = goals.filter((g) => g.id.startsWith(CUSTOM_GOAL_PREFIX));
   const goalCount = PLAN_GOAL_COUNT + ownGoals.length;
@@ -137,6 +187,58 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </ul>
       </section>
 
+      <section className="wk-card" aria-labelledby="goal-days">
+        <div className="wk-card-header">
+        <h2 id="goal-days" className="wk-title">
+          Training days
+        </h2>
+        </div>
+        <p className="wk-body mt-2 max-w-prose">
+          {savedDays.length > 0
+            ? `Your workouts go on these days in plan order, and your weekly goal is ${savedDays.length} sessions. Workouts and active days of 20 minutes or more both count.`
+            : 'Pick the days you can train and your workouts go on them in plan order. Or let it vary: each workout goes on the first day your muscles have recovered.'}
+        </p>
+        <div role="group" aria-labelledby="goal-days" className="grid grid-cols-7 gap-2 mt-4">
+          {TRAINING_WEEKDAYS.map((d) => {
+            const on = dayDraft.includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleDay(d)}
+                className="wk-subhead flex items-center justify-center min-h-[48px] h-12 rounded-xl"
+                style={{
+                  background: on ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
+                  color: on ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
+                  border: on ? 'none' : '1px solid var(--color-border-subtle)',
+                }}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-pressed={varies}
+          onClick={() => {
+            triggerHaptic('light');
+            saveDays([]);
+          }}
+          className="wk-subhead flex items-center justify-center gap-2 min-h-[44px] rounded-xl mt-2 w-full"
+          style={{
+            background: varies ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
+            color: varies ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
+            border: varies ? 'none' : '1px solid var(--color-border-subtle)',
+          }}
+        >
+          It varies
+        </button>
+        <p className="wk-caption mt-3">{daysCaption}</p>
+      </section>
+
+      {savedDays.length === 0 && (
       <section className="wk-card" aria-labelledby="goal-sessions">
         <div className="wk-card-header">
         <h2 id="goal-sessions" className="wk-title">
@@ -178,6 +280,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
           {perWeek === planPerWeek ? `${planPerWeek} is your plan's number.` : `You've set ${perWeek}. Your plan's number is ${planPerWeek}. Earlier weeks are counted against ${perWeek} too.`}
         </p>
       </section>
+      )}
 
       <section className="wk-card" aria-labelledby="goal-strength">
         <div className="wk-card-header">

@@ -62,6 +62,8 @@ export interface ScenarioTurn {
     workout?: (w: WorkoutSession) => boolean;
     /** The receipt card's state change must pass this check. */
     card?: (diff: import('../types').CoachStateDiff | undefined) => boolean;
+    /** The undo snapshot's profile must pass this check (undo puts every touched field back, even unset ones). */
+    undoProfile?: (previous: Partial<import('../types').UserProfile> | undefined) => boolean;
   };
 }
 
@@ -366,6 +368,28 @@ export const SCENARIOS: Scenario[] = [
       { user: 'Hide the smart scale card', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /Hid the smart scale card/ } },
       { user: 'Add my smart scale', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /back on \*\*Log weight\*\*.*pair/i } },
       { user: 'Connect my Renpho smart tape', expect: { noChange: true, reply: /already on Log measurements/ } },
+    ],
+  },
+  // Training days (H1-19): set from chat with the receipt and undo, changed to "it varies", and a one-off ("can't
+  // train Monday") or a question never changes them.
+  {
+    id: 'training-days-set-then-vary',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      {
+        user: 'I can only train on Monday, Wednesday and Friday',
+        expect: {
+          tool: { name: 'update_athlete_profile', status: 'success' },
+          reply: /training days are \*\*Mon, Wed and Fri\*\*/,
+          card: (d) => /Training days: Mon, Wed and Fri/.test(String(d?.new_state.display)),
+          // The athlete never picked days, so undo must clear them again, not keep the new ones.
+          undoProfile: (p) => Boolean(p) && 'habitAnchor' in p! && p!.habitAnchor?.preferredDays === undefined,
+        },
+      },
+      { user: 'My training days are Mon, Wed and Fri', expect: { noChange: true } },
+      { user: 'My schedule varies', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /No set days/ } },
+      { user: 'Which days should I train?', expect: { noChange: true } },
     ],
   },
   // What is realistic: answered from goalExpectations (the Program and Progress figures), never
@@ -904,6 +928,7 @@ export async function runScenario(
         failures.push(`${at}: a next step matched ${e.noChips}`);
       }
       if (e.card && !e.card(result.message.stateDiff)) failures.push(`${at}: receipt card not as expected (${JSON.stringify(result.message.stateDiff)})`);
+      if (e.undoProfile && !e.undoProfile(result.message.undoSnapshot?.previousProfile)) failures.push(`${at}: undo snapshot not as expected`);
       if (e.modelTextHidden && turn.model && 'text' in turn.model && text.includes(turn.model.text)) failures.push(`${at}: model text was shown`);
       if (e.visuals) {
         const shown = (result.message.visuals ?? []).map((v) =>

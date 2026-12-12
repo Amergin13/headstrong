@@ -247,6 +247,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     retiredSymbols: ['planWeekCarryOver'],
   },
   {
+    id: 'canon-training-schedule',
+    domain: 'When Workouts Happen: Training Days, the Plan Queue and the Week Strip',
+    kind: 'engine',
+    canonicalFiles: ['src/services/sessionSchedule.ts'],
+    additiveRule: 'Training days decide WHEN, the plan queue decides WHAT comes next, recovery only checks (H1-19). The athlete\'s days are `habitAnchor.preferredDays` (undefined = never asked, [] = "It varies") read only through trainingDaysOf / trainingDaysAnswered. Dates are derived, never stored per workout: the Workout strip (buildWeekStrip), Program > This week (datesForWorkoutsLeft, plannedDayLabel), Goal settings, onboarding and the coach tool all use these. A passed training day without a workout is shown quietly (missed), never red or "behind"; the workout is still next. A new athlete\'s plan follows the number of days (planTypeForTrainingDays) and the weekly sessions goal is that number (sessionsPerWeekTarget). Never place workouts on dates anywhere else.',
+    ownedSymbols: ['buildWeekStrip', 'TRAINING_WEEKDAYS', 'MIN_TRAINING_DAYS', 'FOUR_DAY_PLAN_FROM_DAYS', 'trainingDaysOf', 'trainingDaysAnswered', 'planTypeForTrainingDays', 'formatTrainingDays', 'backToBackTrainingDays', 'weekdaysNamedIn', 'upcomingTrainingDates', 'datesForWorkoutsLeft', 'plannedDayLabel', 'nextTrainingDateFrom'],
+    retiredSymbols: [],
+  },
+  {
     id: 'canon-science-register',
     domain: 'Exercise Science Register for Expert Review (Evidence, Sources, Poliquin, Review Status)',
     kind: 'engine',

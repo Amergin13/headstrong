@@ -1557,7 +1557,7 @@ export interface MuscleVolumeBreakdownEntry {
 
 /**
  * Credits one exercise's hard sets into separate direct (1.0× primary) and fractional (0.5×
- * synergist) buckets (Pelland et al., 2026/2026), guaranteeing exact parity with
+ * synergist) buckets (Pelland et al., 2026), guaranteeing exact parity with
  * `creditMuscleSets` (`direct + fractional === total`).
  */
 export function creditMuscleSetsBreakdown(

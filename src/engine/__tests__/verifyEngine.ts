@@ -3619,6 +3619,73 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     });
     assert(trainedToday[3].status === 'trained' && trainedToday[4].status === 'planned', 'After training today, the next session is expected tomorrow at the earliest');
 
+    // H1-19: training days decide when, the queue decides what. Workout 1 on Monday Oct 19, nothing since: Wednesday
+    // and Friday passed quietly (missed, not trained), and workout 2 is still next, on Monday. Nothing is dropped.
+    {
+      const sched = await import('../../services/sessionSchedule');
+      const onDays = buildWeekStrip({
+        workouts: [doneAt(1, new Date(2026, 9, 19, 18, 0).getTime())],
+        nextSession: generate6WeekMuscleBuildingWorkout(2, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Mon', 'Wed', 'Fri'],
+        now: stripNow,
+      });
+      const shape = onDays.map((d) => `${d.label}:${d.status}${d.missed ? '/missed' : ''}`).join(' ');
+      assert(
+        shape === 'Wed:rest/missed Thu:rest Fri:rest/missed Sat:rest Sun:rest Mon:planned Tue:rest' &&
+          onDays[5].plannedSession?.programWorkoutNumber === 2,
+        `Training days place the queue on them; a passed training day is quiet and the same workout stays next (${shape})`
+      );
+      const fresh = buildWeekStrip({
+        workouts: [],
+        nextSession: generate6WeekMuscleBuildingWorkout(1, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Mon', 'Wed', 'Fri'],
+        now: stripNow,
+      });
+      assert(!fresh.some((d) => d.missed) && fresh[5].status === 'planned', 'A new athlete has no missed days before their first workout');
+      const mondayNow = new Date(2026, 9, 26, 9, 0).getTime();
+      const monday = buildWeekStrip({
+        workouts: [doneAt(1, new Date(2026, 9, 19, 18, 0).getTime())],
+        nextSession: generate6WeekMuscleBuildingWorkout(2, 80),
+        programType: 'muscle_building_6wk',
+        exerciseCatalog: SEED_EXERCISES,
+        trainingDays: ['Mon', 'Wed', 'Fri'],
+        now: mondayNow,
+      });
+      assert(
+        monday[3].isToday && monday[3].status === 'planned' && monday[5].status === 'planned' && monday[5].label === 'Wed' && monday[5].plannedSession?.programWorkoutNumber === 3,
+        'On a training day the next workout is today, and the one after goes on the next training day'
+      );
+      const left = sched.datesForWorkoutsLeft({ count: 3, trainingDays: ['Mon', 'Wed', 'Fri', 'Sat'], todayStr: '2026-12-03', trainedToday: false });
+      const leftTrained = sched.datesForWorkoutsLeft({ count: 1, trainingDays: ['Mon', 'Thu'], todayStr: '2026-12-03', trainedToday: true });
+      assert(
+        left.join(',') === '2026-12-04,2026-12-05,' &&
+          sched.plannedDayLabel(left[2], '2026-12-03') === 'Next week' &&
+          sched.plannedDayLabel('2026-12-04', '2026-12-03') === 'Tomorrow' &&
+          leftTrained[0] === undefined,
+        `This week's workouts left go on the next training days; past Sunday they read "Next week" (${left.join(',')})`
+      );
+      const run = sched.backToBackTrainingDays(['Mon', 'Fri', 'Sat', 'Sun']);
+      assert(
+        run?.join(',') === 'Fri,Sat,Sun,Mon' &&
+          sched.formatTrainingDays(run, true) === 'Fri, Sat, Sun and Mon' &&
+          sched.backToBackTrainingDays(['Mon', 'Tue', 'Thu', 'Fri']) === null &&
+          sched.weekdaysNamedIn('I can only train mon, Wednesdays and fri').join(',') === 'Mon,Wed,Fri' &&
+          sched.weekdaysNamedIn('weekdays').length === 5 &&
+          sched.planTypeForTrainingDays(3) === 'starter_6wk' &&
+          sched.planTypeForTrainingDays(4) === 'starter_4day' &&
+          !sched.trainingDaysAnswered(undefined) &&
+          sched.trainingDaysAnswered({ preferredDays: [] }),
+        'Three or more training days in a row are named across Sunday; weekdays are read from a message; 4 or more days start the 4-workout plan; an empty list means "It varies"'
+      );
+      const goals = await import('../../services/athleteGoals');
+      const withDays = goals.sessionsPerWeekTarget({ ...NEW_USER_PROFILE, habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] }, goalSettings: { sessionsPerWeek: 5 } } as UserProfile);
+      assert(withDays.perWeek === 3, `The weekly sessions goal is the number of training days (${withDays.perWeek})`);
+    }
+
     const first = buildExerciseInsight(generate6WeekMuscleBuildingWorkout(1, 80).exercises[0], [], 'Normal');
     assert(first.history.length === 0 && /First time/.test(first.summary), 'A new exercise says it sets the starting point');
     const plan2 = generate6WeekMuscleBuildingWorkout(2, 80);
@@ -4053,7 +4120,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         onTrack.lines[0] === 'On track: 2 workouts left, 5 days to train.' &&
         onTrack.lines[1] === 'Main lifts: 6 of 12 sets done this week.' &&
         behind?.onTrack === false &&
-        behind.lines[0] === 'Behind: 2 workouts left, 1 day to train.' &&
+        behind.lines[0] === '2 workouts left, 1 day to train this week.' &&
         behind.options.map((o) => o.kind).join(',') === 'main_lifts_only,next_week' &&
         behind.options[0].headline === 'Fold Lower body B into Upper body B' &&
         behind.options[1].headline === 'Let Lower body B move into next week' &&

@@ -15,11 +15,127 @@ import {
 import { getPlanById } from '../engine/trainingPlans';
 import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekdayShort, WorkoutSession } from '../engine/types';
-import { localDateOffset, localDateString, parseLocalDate, workoutDay } from '../utils/date';
+import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
 import { isWorkingSet } from '../engine/sets';
 
 export type StripDayStatus = 'trained' | 'planned' | 'rest';
+
+/**
+ * Training days (H1-19): the days of the week the athlete said they can train, picked in onboarding, on
+ * Goal settings or with the coach. They decide WHEN; the plan's queue decides WHAT comes next; recovery
+ * only checks. Stored as `habitAnchor.preferredDays`: undefined means never asked, an empty list means
+ * "It varies" (each workout then goes on the first day its muscles have recovered).
+ */
+export const TRAINING_WEEKDAYS: WeekdayShort[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** Fewest training days a week the picker accepts (matches the weekly sessions goal's floor). */
+export const MIN_TRAINING_DAYS = 2;
+/** From this many training days a week, a new athlete starts on the 4-workout plan. */
+export const FOUR_DAY_PLAN_FROM_DAYS = 4;
+
+/** The athlete's training days in week order (Mon first); empty when never asked or "It varies". */
+export function trainingDaysOf(anchor: HabitAnchor | undefined): WeekdayShort[] {
+  const days = new Set(anchor?.preferredDays ?? []);
+  return TRAINING_WEEKDAYS.filter((d) => days.has(d));
+}
+
+/** True once the athlete has answered "Which days can you train?" (days picked, or "It varies"). */
+export function trainingDaysAnswered(anchor: HabitAnchor | undefined): boolean {
+  return Array.isArray(anchor?.preferredDays);
+}
+
+/** The plan a new athlete starts on for this many training days. */
+export function planTypeForTrainingDays(dayCount: number): ProgramSplitType {
+  return dayCount >= FOUR_DAY_PLAN_FROM_DAYS ? 'starter_4day' : 'starter_6wk';
+}
+
+/** "Mon, Wed and Fri", in week order; `asGiven` keeps the order passed (a run such as Sat, Sun and Mon). */
+export function formatTrainingDays(days: WeekdayShort[], asGiven = false): string {
+  const ordered = asGiven ? days : TRAINING_WEEKDAYS.filter((d) => days.includes(d));
+  return ordered.length <= 1 ? ordered.join('') : `${ordered.slice(0, -1).join(', ')} and ${ordered[ordered.length - 1]}`;
+}
+
+/** Three or more training days in a row (Sun to Mon counts), which leaves little time to recover; else null. */
+export function backToBackTrainingDays(days: WeekdayShort[]): WeekdayShort[] | null {
+  const ordered = trainingDaysOf({ preferredDays: days });
+  if (ordered.length < 3 || ordered.length >= 7) return null;
+  const on = TRAINING_WEEKDAYS.map((d) => ordered.includes(d));
+  // Start the scan just after a day off, so a run across Sunday to Monday stays whole.
+  const start = on.findIndex((v) => !v);
+  let run: WeekdayShort[] = [];
+  let best: WeekdayShort[] = [];
+  for (let i = 1; i <= 7; i++) {
+    const idx = (start + i) % 7;
+    if (on[idx]) {
+      run.push(TRAINING_WEEKDAYS[idx]);
+      if (run.length > best.length) best = [...run];
+    } else run = [];
+  }
+  return best.length >= 3 ? best : null;
+}
+
+const WEEKDAY_WORDS: Array<[WeekdayShort, RegExp]> = [
+  ['Mon', /\bmon(?:day)?s?\b/],
+  ['Tue', /\btues?(?:day)?s?\b/],
+  ['Wed', /\bwed(?:nesday)?s?\b/],
+  ['Thu', /\bthu(?:rs?)?(?:day)?s?\b/],
+  ['Fri', /\bfri(?:day)?s?\b/],
+  ['Sat', /\bsat(?:urday)?s?\b/],
+  ['Sun', /\bsun(?:day)?s?\b/],
+];
+
+/** Weekdays named in a message ("Monday, Wednesday and Friday", "mon wed fri"), in week order. */
+export function weekdaysNamedIn(text: string): WeekdayShort[] {
+  const lower = text.toLowerCase();
+  if (/\bweekdays\b/.test(lower)) return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  if (/\bweekends?\b/.test(lower) && !WEEKDAY_WORDS.some(([, re]) => re.test(lower))) return ['Sat', 'Sun'];
+  return WEEKDAY_WORDS.filter(([, re]) => re.test(lower)).map(([d]) => d);
+}
+
+/**
+ * The next `count` training-day dates from `fromDate` (inclusive): the days each workout left in the queue
+ * goes on, in plan order. Empty without training days.
+ */
+export function upcomingTrainingDates(days: WeekdayShort[], fromDate: string, count: number): string[] {
+  if (days.length === 0 || count <= 0) return [];
+  const out: string[] = [];
+  const d = parseLocalDate(fromDate);
+  for (let i = 0; out.length < count && i < count * 7 + 7; i++) {
+    if (days.includes(WEEKDAY_LABELS[d.getDay()] as WeekdayShort)) out.push(localDateString(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+/**
+ * When each workout left this week falls (Program > This week), in plan order: a date on the athlete's
+ * training days, or undefined once it falls after this week's Sunday ("Next week": the plan waits and
+ * its sets still count toward the plan week). Empty without training days.
+ */
+export function datesForWorkoutsLeft(input: {
+  count: number;
+  trainingDays: WeekdayShort[];
+  todayStr: string;
+  trainedToday: boolean;
+}): Array<string | undefined> {
+  const sunday = localDateOffset(6, parseLocalDate(weekStart(input.todayStr)));
+  return upcomingTrainingDates(input.trainingDays, nextTrainingDateFrom(input.todayStr, input.trainedToday), input.count).map((d) =>
+    d <= sunday ? d : undefined
+  );
+}
+
+/** A planned workout's day in a row: "Today", "Tomorrow", "Fri, Dec 18", or "Next week". */
+export function plannedDayLabel(date: string | undefined, todayStr: string): string {
+  if (!date) return 'Next week';
+  if (date === todayStr) return 'Today';
+  if (date === localDateOffset(1, parseLocalDate(todayStr))) return 'Tomorrow';
+  return formatWorkoutDate(date);
+}
+
+/** The first day the next workout can go on: today, unless a workout was already finished today. */
+export function nextTrainingDateFrom(todayStr: string, trainedToday: boolean): string {
+  return trainedToday ? localDateOffset(1, parseLocalDate(todayStr)) : todayStr;
+}
 
 export interface UpcomingSessionPreview {
   name: string;
@@ -40,6 +156,11 @@ export interface StripDay {
   label: string;
   isToday: boolean;
   status: StripDayStatus;
+  /** One of the athlete's training days (H1-19). */
+  isTrainingDay?: boolean;
+  /** A training day that passed without a workout: shown as quietly as a rest day, never as a warning. The
+   * workout was not lost; it is still next in the queue. */
+  missed?: boolean;
   /** Scheduled workout preview for upcoming 'planned' training days. */
   plannedSession?: UpcomingSessionPreview;
 }
@@ -145,6 +266,8 @@ export function buildWeekStrip(input: {
   /** The athlete's plan, so projected plan sessions use their goal's sets. */
   plan?: TrainingPlan;
   exerciseCatalog: ExerciseDefinition[];
+  /** The athlete's training days (trainingDaysOf): workouts go on them in plan order. Empty: recovery decides. */
+  trainingDays?: WeekdayShort[];
   now?: number;
   daysBefore?: number;
   daysAfter?: number;
@@ -165,18 +288,48 @@ export function buildWeekStrip(input: {
     completed.map((w) => localDateString(new Date(getWorkoutCompletedAt(w))))
   );
 
-  // Walk the queue forward: each session lands on the day its muscles are ready.
   const planned = new Set<string>();
   const plannedSessions = new Map<string, WorkoutSession>();
+  const trainingDays = input.trainingDays ?? [];
+  const isTrainingDay = (date: string) => trainingDays.includes(WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort);
+  // Today's session pushed onto a later day (a logged rest day) starts there.
+  const pushedTo =
+    input.nextSession.date > todayStr && input.nextSession.date <= lastDate && !input.nextSession.completed ? input.nextSession.date : undefined;
+
+  if (trainingDays.length > 0) {
+    const firstTrainedDay = [...trained].sort()[0];
+    // Training days decide when: the queue goes onto them in order, from today (tomorrow once today is trained).
+    // A training day that passed without a workout changes nothing: the same workout is simply next.
+    const from = pushedTo ?? nextTrainingDateFrom(todayStr, trained.has(todayStr));
+    let next = input.nextSession;
+    for (const day of upcomingTrainingDates(trainingDays, from, daysAfter + 1)) {
+      if (day > lastDate) break;
+      planned.add(day);
+      plannedSessions.set(day, next);
+      next = getFollowingSession(next, input.programType, input.exerciseCatalog, input.plan);
+    }
+    return dates.map((date) => {
+      const status: StripDayStatus = trained.has(date) ? 'trained' : planned.has(date) ? 'planned' : 'rest';
+      const scheduled = status === 'planned' ? plannedSessions.get(date) : undefined;
+      const onDay = isTrainingDay(date);
+      return {
+        date,
+        label: WEEKDAY_LABELS[parseLocalDate(date).getDay()],
+        isToday: date === todayStr,
+        status,
+        ...(onDay ? { isTrainingDay: true } : {}),
+        // Only after the athlete started: days before their first workout weren't missed.
+        ...(onDay && status === 'rest' && date < todayStr && firstTrainedDay !== undefined && date > firstTrainedDay ? { missed: true } : {}),
+        ...(scheduled ? { plannedSession: toUpcomingPreview(scheduled, input.plan) } : {}),
+      };
+    });
+  }
+
+  // "It varies": walk the queue forward, each session landing on the day its muscles are ready.
   const simulated = [...completed];
   let session = input.nextSession;
   // If today's session was deliberately pushed onto an upcoming day in this window (rest day), start projection there.
-  let cursor =
-    input.nextSession.date > todayStr &&
-    input.nextSession.date <= lastDate &&
-    !input.nextSession.completed
-      ? Math.max(now, parseLocalDate(input.nextSession.date).getTime())
-      : now;
+  let cursor = pushedTo ? Math.max(now, parseLocalDate(pushedTo).getTime()) : now;
   for (let i = 0; i < daysAfter + 2; i++) {
     const gate = evaluateSessionRecovery(session, simulated, input.exerciseCatalog, cursor);
     const readyAt = gate.isReady || gate.readyAt === null ? cursor : getTrainableReadyAt(gate.readyAt);

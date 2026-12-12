@@ -99,6 +99,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-16 | One graph, one write path, one router | Must | Review | all |
 | H1-17 | Onboarding in three screens | Must | Review | UC1 |
 | H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
+| H1-19 | Training days anchor the week | Must | Review | UC1, UC6 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -277,12 +278,36 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Screen 2: where you usually train (Gym, Home or both); home gear only when Home is picked; how long you have lifted. Bodyweight is a one-tap switch, not a place.
 - [x] Screen 3, native apps only: Apple Health or Health Connect, one cited finding (Knowles et al., 2018; Plews et al., 2013); weight, height, sex and age come from it. Not now finishes.
 - [x] Home with nothing ticked gives bodyweight sessions (`createOverlayForTrainingLocation`).
-- [x] Moved out: habit anchor (Settings, coach), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does). Settings no longer loads sample data either.
+- [x] Moved out: habit anchor (training days came back as a screen 2 question under H1-19), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does). Settings no longer loads sample data either.
 - [x] Home gear adds Barbell and rack, Kettlebells and Cable machine; one label per tag in `CONTROLLED_VOCABULARY.homeEquipment`.
 - [ ] Finalise the content: the headline, body and evidence line on each screen, read on a phone with the user.
 - [ ] Finalise the illustrations: three Forged Bronze images (`public/illustrations/onboarding/onboarding-lift`, `-setup`, `-recovery`; @2x/@3x WebP and PNG), each screen led by its image centred, then the content, then one primary or a primary and secondary action. Screen 1 still fits a 375×812 phone without scrolling.
 
 **Done when:** suite 85 checks pass (home gear, experience from history), the `fresh-onboarding` scenario renders screen 1, `qa:screens` UC1 shows the three screens, and the user signs off the final content and illustrations.
+
+### H1-19 Training days anchor the week
+
+**Outcome:** people plan their lives around fixed days, so Treise does too. The athlete picks the days they can train; workouts go on those days in plan order; a missed day never drops a workout (it waits for the next training day); recovery checks the days rather than choosing them. One owner: `src/services/sessionSchedule.ts` (`canon-training-schedule`).
+
+**Evidence now (2026-12-12):** onboarding never asked which days the athlete could train (`habitAnchor` was set to undefined for new athletes, and no screen or coach tool could set it), so the Workout strip placed workouts wherever recovery allowed and Program's week forecast counted every day as free.
+
+**PR 1 (anchor days):**
+- [x] Onboarding screen 2 asks "Which days can you train?" (7 days, or It varies). 4 or more days starts the 4-workout plan (`planTypeForTrainingDays`); three days in a row get a one-line recovery note (`backToBackTrainingDays`).
+- [x] Goal settings: "Training days" replaces "Sessions a week" while days are set; their number is the weekly sessions goal (`sessionsPerWeekTarget`), so it is never kept in two places.
+- [x] The Workout strip puts the queue on the training days (`buildWeekStrip`); a training day that passed without a workout is a dashed ring, as quiet as a rest day, and the same workout stays next.
+- [x] Program > This week: each workout left reads "Today", "Tomorrow", "Fri, Dec 18" or "Next week" (`datesForWorkoutsLeft`, `plannedDayLabel`); the forecast says "2 workouts left, 1 day to train this week" (never "behind").
+- [x] Athletes who joined earlier get a one-time "Pick your training days" suggestion in This week; Pick days opens Goal settings, the X means It varies. Stored as `habitAnchor.preferredDays` (`[]` = It varies), so the saved profile shape is unchanged.
+- [x] The coach sets days from chat ("I can only train Monday, Wednesday and Friday", "my schedule varies") through `update_athlete_profile` with the receipt and one-tap undo; a one-off ("can't train Monday") never changes them (suite 86 `training-days-set-then-vary`).
+
+**PR 2 (missed-day planning):**
+- [ ] One proposal when the week's workouts left don't fit the training days left, on Program > This week and on the Workout tab's rest days, gone before the next training day; options in the coach with Apply.
+- [ ] "Add a day" for this week only (a week-scoped field: migration and backup round-trip test).
+- [ ] "Can't make a day?" on This week, opening the same options.
+
+**PR 3 (queue):**
+- [ ] The next workout is the earliest one not yet done, so doing a later workout first never drops an earlier one; then "Do legs first" joins fold as an option.
+
+**Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
 
 ### H1-04 All copy follows the guidelines
 

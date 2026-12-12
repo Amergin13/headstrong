@@ -1,4 +1,5 @@
 import { currentRecoveryLog } from '../engine/readiness';
+import { weekdaysNamedIn } from './sessionSchedule';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
 import { soundsLikeSurveillance } from './coachPersonalization';
 import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
@@ -1685,6 +1686,18 @@ async function processAssistantMessageCore(
       const lvl =
         rawLvl === 'advanced' ? 'experienced' : rawLvl === 'beginner' ? 'new' : rawLvl;
       return { experience_level: lvl as 'new' | 'intermediate' | 'experienced' };
+    }
+    // Training days (H1-19): "I can only train Monday, Wednesday and Friday", "my training days are mon wed fri",
+    // "my schedule varies". Not a one-off ("this week", "tomorrow") and not a missed or skipped day.
+    const daysTalk =
+      !/\b(?:can'?t|cannot|won'?t|not|missed|miss|skip(?:ped)?|this week|next week|today|tonight|tomorrow)\b/.test(cleanLowerForCmd) &&
+      (/\btraining days?\b|\bdays i (?:can )?(?:train|lift|work ?out)\b/.test(cleanLowerForCmd) ||
+        /\bi (?:(?:can|only|usually|normally|will|now)\s+)*(?:train|lift|work ?out|go to the gym)(?:\s+only)?\s+on\b/.test(cleanLowerForCmd) ||
+        /\b(?:my\s+)?(?:schedule|week|training)\s+(?:varies|is different every week|changes every week)\b/.test(cleanLowerForCmd));
+    if (daysTalk) {
+      const named = weekdaysNamedIn(cleanLowerForCmd);
+      if (named.length > 0) return { training_days: named };
+      if (/\bvar(?:ies|y)\b|\bno set days\b|\bdifferent every week\b|\bchanges every week\b/.test(cleanLowerForCmd)) return { training_days_vary: true };
     }
     // Workout screen display toggles (only when NOT targeting Progress page widgets)
     const displayToggleMatch =
