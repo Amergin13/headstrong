@@ -550,8 +550,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </ol>
       </section>
 
-      {/* 3. This week (H1-19 hierarchy): is the week on track, the recommended change as a nested card, the sets per
-          muscle it gives (a drill-in), then the workouts. Active days stay off: they add no sets per muscle. No start
+      {/* 3. This week (H1-19 hierarchy): is the week on track, the recommended change as a nested card, the workouts,
+          then the sets per muscle they give (a drill-in). Active days stay off: they add no sets per muscle. No start
           button; the Workout tab starts workouts. */}
       <section aria-labelledby="plan-week-title" className="wk-card mt-4 flex flex-col gap-3 text-left">
         <div className="wk-card-header">
@@ -637,18 +637,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             )}
           </div>
         )}
-        <WeeklyVolumeCard
-          workouts={workouts}
-          exerciseCatalog={exerciseCatalog}
-          goalPhase={profile.goalPhase}
-          experienceLevel={profile.experienceLevel}
-          planWeek={weekVolume}
-          onOpen={() => {
-            triggerHaptic('light');
-            setVolumeOpen(true);
-            window.scrollTo({ top: 0 });
-          }}
-        />
         <div className="flex flex-col pt-4 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
           <h3 className="wk-label">Workouts</h3>
           <ObjectRowList>{currentWeek.workouts.filter((w) => !w.isActive).map(renderWorkoutRow)}</ObjectRowList>
@@ -696,6 +684,18 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
               </div>
             )}
         </div>
+        <WeeklyVolumeCard
+          workouts={workouts}
+          exerciseCatalog={exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={weekVolume}
+          onOpen={() => {
+            triggerHaptic('light');
+            setVolumeOpen(true);
+            window.scrollTo({ top: 0 });
+          }}
+        />
       </section>
 
       {/* 4. Adjustments: every suggestion, most important first (swiped when there is more than one), then the
