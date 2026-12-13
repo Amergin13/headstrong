@@ -56,6 +56,9 @@ interface ProgramTabProps {
   onBackToWorkout?: () => void;
   /** Opens Treise coach with a pre-filled HITL program adaptation prompt. */
   onOpenCoachIntervention?: (prompt: string) => void;
+  /** Goes up when the Sunday reminder opens the Week in review. */
+  weekInReviewRequest?: number;
+  onWeekInReviewOpened?: () => void;
   /** Directly executes and persists an accepted adaptation suggestion across the entire product. */
   onAcceptIntervention?: (intervention: CoachIntervention) => void;
   /** Dismisses an adaptation suggestion and persists dismissal across the entire product. */
@@ -101,6 +104,8 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   activeWorkoutInProgress,
   onBackToWorkout,
   onOpenCoachIntervention,
+  weekInReviewRequest,
+  onWeekInReviewOpened,
   onAcceptIntervention,
   onDismissIntervention,
   onRemoveProgramOverride,
@@ -150,6 +155,8 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onLaunchWorkoutNumber={onLaunchWorkoutNumber}
           onBackToWorkout={onBackToWorkout}
           onOpenCoachIntervention={onOpenCoachIntervention}
+          weekInReviewRequest={weekInReviewRequest}
+          onWeekInReviewOpened={onWeekInReviewOpened}
           onAcceptIntervention={onAcceptIntervention}
           onDismissIntervention={onDismissIntervention}
           onRemoveProgramOverride={onRemoveProgramOverride}

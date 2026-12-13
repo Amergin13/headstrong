@@ -89,7 +89,8 @@ const CardSubject: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </p>
 );
 
-const BigNumber: React.FC<{ value: string; unit?: string }> = ({ value, unit }) => (
+/** A card's headline figure; the Week in review uses it too. */
+export const BigNumber: React.FC<{ value: string; unit?: string }> = ({ value, unit }) => (
   <p className="wk-display mt-2" style={{ color: 'var(--color-text-primary)' }}>
     {value}
     {unit && (

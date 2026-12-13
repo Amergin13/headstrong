@@ -268,6 +268,8 @@ export const App: React.FC = () => {
   const [onboardingOpen, setOnboardingOpen] = useState(!profile.onboardingCompleted);
   // Bumped by the "Log Weight" home-screen shortcut; the Progress tab opens its weigh-in form.
   const [logWeightRequest, setLogWeightRequest] = useState(0);
+  // The Sunday reminder (?review=current) opens the Week in review on Program.
+  const [weekInReviewRequest, setWeekInReviewRequest] = useState(0);
   const [logWaistRequest, setLogWaistRequest] = useState(0);
   const [logActivityOpen, setLogActivityOpen] = useState(false);
   const [activityAppsOpen, setActivityAppsOpen] = useState(false);
@@ -347,6 +349,7 @@ export const App: React.FC = () => {
     onOpenCoach: () => setAiCoachOpen(true),
     onOpenWatchSync: () => setWatchModalOpen(true),
     onOpenLogWeight: () => setLogWeightRequest((n) => n + 1),
+    onOpenWeekInReview: () => setWeekInReviewRequest((n) => n + 1),
     onOpenAuth: () => setAuthModalOpen(true),
     onAuthSuccess: handleAuthSuccess,
     onWearableOAuthFailed: (message) => notify(message, 'Not connected'),
@@ -2139,6 +2142,8 @@ export const App: React.FC = () => {
 
         {activeTab === 'program' && (
           <ProgramTab
+            weekInReviewRequest={weekInReviewRequest}
+            onWeekInReviewOpened={() => setWeekInReviewRequest(0)}
             knowledgeGraph={knowledgeGraph}
             phaseChangeUndo={
               // Undo restores the workout from before the change, so it's offered only until a set is logged.

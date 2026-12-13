@@ -206,7 +206,7 @@ export function buildWeekSummaryReminder(input: { workouts: WorkoutSession[]; no
     at,
     title: 'Your week in review is ready',
     body: 'See which muscles hit their hard-set target and what next week brings.',
-    path: '/?tab=program',
+    path: '/?tab=program&review=current',
   };
 }
 
