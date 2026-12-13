@@ -367,25 +367,26 @@ export const SetRow: React.FC<SetRowProps> = ({
         aria-label={set.completed ? `Mark ${label.toLowerCase()} not done` : `Complete ${label.toLowerCase()}`}
         title={set.completed ? `${label} logged` : `Log ${label.toLowerCase()}`}
         aria-pressed={set.completed}
-        className={`wk-tap flex items-center justify-center transition-all active:scale-[0.98] ${
+        // Still to do: the secondary button with its tick showing, so it reads as a button to press, never one more
+        // empty input beside the weight, reps and reps-in-the-tank boxes. Logged: the same shape filled Mint (H1-19).
+        className={`${set.completed ? 'wk-tap' : 'wk-btn-secondary'} flex w-full items-center justify-center transition-transform active:scale-[0.98] ${
           celebration > 0 && set.completed ? 'wk-tick-pop' : ''
         }`}
         style={{
           minHeight: 48,
           minWidth: 48,
           height: 48,
-          borderRadius: 8,
-          // Still to do: an empty outline; logged: filled with the tick (H1-19), so the sets ahead read at a glance.
-          background: set.completed ? 'var(--color-status-positive)' : 'transparent',
-          border: set.completed ? '1px solid transparent' : '1.5px solid var(--color-border-strong)',
+          padding: 0,
+          borderRadius: 'var(--radius-control)',
+          ...(set.completed ? { background: 'var(--color-status-positive)', border: '1px solid transparent' } : {}),
         }}
       >
         <svg
           viewBox="0 0 24 24"
-          style={{ width: 20, height: 20, opacity: set.completed ? 1 : 0 }}
+          style={{ width: 22, height: 22 }}
           fill="none"
-          stroke={set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'}
-          strokeWidth={set.completed ? 3 : 2.2}
+          stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}
+          strokeWidth={set.completed ? 3 : 2.4}
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
