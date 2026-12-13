@@ -67,11 +67,6 @@ const JOINT_DISPLAY: Record<string, string> = {
  * Concise, biomechanically accurate 3-step form fundamentals for core exercises
  * whose template omits multi-step `exerciseNotes`.
  */
-/**
- * A 4-digit tempo code (lower, pause at the bottom, lift, squeeze at the top; X = as fast as you can) as one figure:
- * the label names the parts of the rep that take time and the value gives their seconds, e.g. 3110 →
- * "Lower · pause · lift" / "3 · 1 · 1 s". Tempo is a control cue only; it never feeds load or progression.
- */
 /** A 4-digit tempo in words: "3110" → "Lower for 3 s, pause 1 s"; "31X0" → "Lower for 3 s, pause 1 s, lift fast".
  * The lift is named only when it is fast or slower than 1 s; a squeeze only when it is held. */
 export function tempoInWords(tempo: string): string {
@@ -87,8 +82,10 @@ export function tempoInWords(tempo: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A tempo as a figure: the 4-digit code itself ("3110", one digit per phase: lower, pause, lift, top), under a
- * metronome icon; screen readers hear it in words ("Tempo: lower for 3 s, pause 1 s"). */
+/** A tempo as a figure: the 4-digit code itself ("3110", one digit per phase: lower, pause, lift, top; X = as fast
+ * as you can), under a metronome icon; screen readers hear it in words ("Tempo: lower for 3 s, pause 1 s"). Like the
+ * set table's RIR heading, the code is a compact figure, not prose. Tempo is a control cue only; it never feeds load
+ * or progression. */
 export function tempoAsFigure(tempo: string): { value: string; spoken: string } {
   return { value: tempo.toUpperCase(), spoken: `Tempo: ${tempoInWords(tempo).toLowerCase()}` };
 }

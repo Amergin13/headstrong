@@ -195,7 +195,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </div>
         <p className="wk-body mt-2 max-w-prose">
           {savedDays.length > 0
-            ? `Your workouts go on these days in plan order, and your weekly goal is ${savedDays.length} sessions. Workouts and active days of 20 minutes or more both count.`
+            ? `Your workouts go on these days in plan order, and your weekly goal is ${savedDays.length} workouts. Workouts and active days of 20 minutes or more both count.`
             : 'Pick the days you can train and your workouts go on them in plan order. Or let it vary: each workout goes on the first day your muscles have recovered.'}
         </p>
         <div role="group" aria-labelledby="goal-days" className="grid grid-cols-7 gap-2 mt-4">
@@ -242,7 +242,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
       <section className="wk-card" aria-labelledby="goal-sessions">
         <div className="wk-card-header">
         <h2 id="goal-sessions" className="wk-title">
-          Sessions a week
+          Workouts a week
         </h2>
         </div>
         <p className="wk-body mt-2 max-w-prose">
@@ -260,7 +260,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
               type="button"
               role="radio"
               aria-checked={perWeek === n}
-              aria-label={`${n} sessions a week${n === planPerWeek ? ', your plan' : ''}`}
+              aria-label={`${n} workouts a week${n === planPerWeek ? ', your plan' : ''}`}
               onClick={() => {
                 triggerHaptic('light');
                 save({ ...settings, sessionsPerWeek: n });

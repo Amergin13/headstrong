@@ -242,7 +242,7 @@ export function bodyGoalLines(input: {
   if (goalPhase === 'Cut / Recomp' && perWeekKg < 0) {
     const line1 =
       pace === 'on'
-        ? withExpectation(`You're losing about ${kg} a week—right on pace to drop fat while holding muscle.`)
+        ? withExpectation(`You're losing about ${kg} a week—right on pace to drop fat while keeping muscle.`)
         : pace === 'faster'
         ? `Weight is down ${kg} a week—a bit fast to keep all your muscle. Eating slightly more protects your lifts.`
         : `Weight is down ${kg} a week—a bit slow for getting lean. A small cut in daily food will speed it up.`;

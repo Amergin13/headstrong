@@ -121,7 +121,7 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
                         : undefined
                     }
                   >
-                    {isCurrent ? 'Current' : `${opt.sessionCount} sessions`}
+                    {isCurrent ? 'Current' : `${opt.sessionCount} workouts`}
                   </span>
                 </div>
 

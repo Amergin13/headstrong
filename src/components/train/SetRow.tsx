@@ -333,7 +333,7 @@ export const SetRow: React.FC<SetRowProps> = ({
             min={0}
             max={MAX_LOGGABLE_RIR}
             value={Math.min(MAX_LOGGABLE_RIR, Math.max(0, currentRir))}
-            aria-label={`${label} reps in reserve (0 to ${MAX_LOGGABLE_RIR}+)`}
+            aria-label={`${label} reps in the tank (0 to ${MAX_LOGGABLE_RIR}+)`}
             onFocus={(e) => {
               if (!set.completed) e.target.select();
             }}
