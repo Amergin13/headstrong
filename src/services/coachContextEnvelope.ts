@@ -7,6 +7,7 @@
  * 2. Episodic Memory: last 5 workout summaries, recent PRs, stalled lifts, adherence streak
  * 3. Semantic Memory & Knowledge Graph Edges: persistent athlete attributes & injury/contraindication edges
  */
+import { buildWeekStrip, recoveryClashLines, trainingDaysOf, weekChangesFor } from './sessionSchedule';
 import { formatPreciseWeight } from '../utils/units';
 import { buildWeeklySummary, weeklySummaryFacts } from './weeklySummary';
 import { ActivityLog, activeDayDates, describeActivity } from '../engine/activeDays';
@@ -34,6 +35,7 @@ import {
   WorkoutSession,
 } from '../engine/types';
 import { localDateString, DAY_MS } from '../utils/date';
+import { formatSentenceCase } from '../utils/typography';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { formatWeight } from '../utils/units';
 import type { CoachPlace } from './coachContext';
@@ -131,6 +133,8 @@ export interface OouxProgram {
   week_muscle_sets?: string[];
   /** Sunday evening to Monday noon: the Week in review's facts (buildWeeklySummary), so the coach says what the screen shows. */
   week_in_review?: string[];
+  /** Planned days this week whose muscles won't have recovered (recoveryClashOn, as the Workout tab's week strip shows). */
+  recovery_clashes?: string[];
   /** Is the plan getting the athlete to their goal (buildPlanGoalStory): verdict and what comes next. No body figures. */
   goal_verdict?: string;
   /** What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation). */
@@ -303,6 +307,8 @@ export const OOUX_OBJECT_SCHEMAS = {
       phase_purpose: { type: 'string' },
       week_rule: { type: 'string' },
       week_muscle_sets: { type: 'array', items: { type: 'string' } },
+      week_in_review: { type: 'array', items: { type: 'string' } },
+      recovery_clashes: { type: 'array', items: { type: 'string' } },
       goal_verdict: { type: 'string' },
       goal_expectation: { type: 'string' },
       roadmap: { type: 'array', items: { type: 'string' } },
@@ -612,6 +618,23 @@ export function buildContextEnvelope(input: {
       ...(weekInfo.purpose ? { phase_purpose: weekInfo.purpose } : {}),
       ...(weekInfo.rule ? { week_rule: weekInfo.rule } : {}),
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
+      ...(() => {
+        // The week strip's recovery check, in the same words as its day sheet.
+        const strip = buildWeekStrip({
+          workouts,
+          nextSession: activeWorkout,
+          programType: profile.programType,
+          plan,
+          exerciseCatalog,
+          trainingDays: trainingDaysOf(profile.habitAnchor),
+          weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
+          planNextWorkoutNumber: overview.nextWorkoutNumber,
+        });
+        const clashes = strip
+          .filter((d) => d.recoveryClash && d.plannedSession)
+          .map((d) => `${formatSentenceCase(d.plannedSession!.name)} on ${d.label}: ${recoveryClashLines(d.recoveryClash!, d.date, d.plannedSession!.name).join(' ')}`);
+        return clashes.length ? { recovery_clashes: clashes } : {};
+      })(),
       ...(() => {
         const review = buildWeeklySummary({ profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg: bodyweightEmaKg, knowledgeGraph: kg, formatWeight: (w) => formatPreciseWeight(w, unit) });
         return review ? { week_in_review: weeklySummaryFacts(review) } : {};
@@ -1103,6 +1126,14 @@ export function serializeContextEnvelopeForPrompt(
     );
     if (!isFloorScoped && ws.program.roadmap?.length) {
       lines.push(`Phases: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
+    }
+    // The week strip's recovery check (recoveryClashOn): planned days whose muscles won't have recovered.
+    if (!isFloorScoped && ws.program.recovery_clashes?.length) {
+      lines.push(`Recovery check on the planned days: ${ws.program.recovery_clashes.join(' ')}`);
+    }
+    // Sunday evening to Monday noon: the Week in review, as its screen shows it.
+    if (!isFloorScoped && ws.program.week_in_review?.length) {
+      lines.push(`Week in review: ${ws.program.week_in_review.join(' ')}`);
     }
   }
   if (overlayLine) {

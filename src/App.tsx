@@ -2047,6 +2047,7 @@ export const App: React.FC = () => {
         {activeTab === 'train' && (
           <TrainTab
             onFocusChange={setWorkoutFocus}
+            onLaunchWorkoutNumber={handleLaunchWorkoutNumber}
             knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
             activeWorkout={activeWorkout}

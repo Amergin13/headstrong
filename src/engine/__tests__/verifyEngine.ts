@@ -3719,6 +3719,66 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           `Training reminders keep 1 a day and 2 a week, the week first; no week in review after a week off (${kept.map((k) => k.id).join(',')} / ${keptAfterShown.map((k) => k.id).join(',')})`
         );
       }
+      // Recovery checks the training days (H1-19): Chest and back on Sunday with Sun, Mon and Tue as training days puts
+      // Chest and back again on Tuesday, 48 hours on, inside chest's 60-hour window. The strip flags Tuesday and
+      // offers legs and abs first; a muscle that recovers later the same day (core, 2 hours short) is never flagged.
+      {
+        const { MUSCLE_BUILDING_PLAN, generatePlanWorkout: genPlan } = await import('../muscleBuildingProgram');
+        const ss = await import('../../services/sessionSchedule');
+        const doneAt = (n: number, iso: string) => {
+          const w = genPlan(MUSCLE_BUILDING_PLAN, n);
+          return {
+            ...w,
+            completed: true,
+            completedAt: new Date(iso).toISOString(),
+            date: iso.slice(0, 10),
+            exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps })) })),
+          };
+        };
+        const stripAfter = (n: number) =>
+          ss.buildWeekStrip({
+            workouts: [doneAt(n, '2026-12-13T12:00:00')],
+            nextSession: genPlan(MUSCLE_BUILDING_PLAN, n + 1),
+            plan: MUSCLE_BUILDING_PLAN,
+            programType: 'muscle_building_6wk' as never,
+            exerciseCatalog: SEED_EXERCISES,
+            trainingDays: ['Sun', 'Mon', 'Tue'],
+            planNextWorkoutNumber: n + 1,
+            now: new Date('2026-12-13T13:00:00').getTime(),
+          });
+        const fromOne = stripAfter(1);
+        const tue = fromOne.find((d) => d.date === '2026-12-15');
+        const mon = fromOne.find((d) => d.date === '2026-12-14');
+        const fromThree = stripAfter(3);
+        const lines = tue?.recoveryClash && tue.plannedSession ? ss.recoveryClashLines(tue.recoveryClash, tue.date, tue.plannedSession.name) : undefined;
+        console.log('recovery clash:', JSON.stringify(tue?.recoveryClash), lines?.join(' / '));
+        assert(
+          tue?.status === 'planned' &&
+            tue.plannedSession?.programWorkoutNumber === 3 &&
+            (tue.recoveryClash?.muscles ?? []).includes('chest') &&
+            tue.recoveryClash?.swap?.workoutNumber === 4 &&
+            !mon?.recoveryClash &&
+            !fromThree.find((d) => d.date === '2026-12-14')?.recoveryClash &&
+            /^Your chest won't have recovered by Tuesday: it needs until Wed \d/.test(lines?.[0] ?? '') &&
+            /^That day, do legs and abs first; chest and back stays next\.$/.test(lines?.[1] ?? ''),
+          'Recovery checks the training days: chest and back two days after chest and back is flagged with legs and abs to do first; a same-day near miss is not'
+        );
+      }
+      // The coach reads both the recovery check and the Week in review: the prompt carries each line (both were built
+      // into the program block but never written into the prompt before).
+      {
+        const { buildScenarioState } = await import('../../localTest/testScenarios');
+        const { buildContextEnvelope, serializeContextEnvelopeForPrompt } = await import('../../services/coachContextEnvelope');
+        const st = buildScenarioState('mid-plan-normal' as never);
+        const env = buildContextEnvelope({ profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal' as never });
+        env.working_state.program.recovery_clashes = ["Chest and back on Tue: Your chest won't have recovered by Tuesday: it needs until Wed 6:00 AM."];
+        env.working_state.program.week_in_review = ['Week 3 in review, Dec 7–13: 2 of 4 workouts done.'];
+        const text = serializeContextEnvelopeForPrompt(env);
+        assert(
+          text.includes("Recovery check on the planned days: Chest and back on Tue: Your chest won't have recovered") && text.includes('Week in review: Week 3 in review, Dec 7–13'),
+          'The coach prompt carries the recovery check on the planned days and the Week in review'
+        );
+      }
       // The Weekly summary (H1-19): Sunday evening to Monday noon, four parts from each number's own source.
       {
         const { buildScenarioState } = await import('../../localTest/testScenarios');
