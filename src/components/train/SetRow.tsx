@@ -367,32 +367,37 @@ export const SetRow: React.FC<SetRowProps> = ({
         aria-label={set.completed ? `Mark ${label.toLowerCase()} not done` : `Complete ${label.toLowerCase()}`}
         title={set.completed ? `${label} logged` : `Log ${label.toLowerCase()}`}
         aria-pressed={set.completed}
-        className={`wk-tap flex items-center justify-center transition-all active:scale-[0.98] ${
-          celebration > 0 && set.completed ? 'wk-tick-pop' : ''
-        }`}
-        style={{
-          minHeight: 48,
-          minWidth: 48,
-          height: 48,
-          borderRadius: 8,
-          // Still to do: an empty outline; logged: filled with the tick (H1-19), so the sets ahead read at a glance.
-          background: set.completed ? 'var(--color-status-positive)' : 'transparent',
-          border: set.completed ? '1px solid transparent' : '1.5px solid var(--color-border-strong)',
-        }}
+        className="wk-tap flex items-center justify-center transition-transform active:scale-[0.96]"
+        style={{ minHeight: 48, minWidth: 48, height: 48, borderRadius: 9999, background: 'transparent', border: 'none' }}
       >
-        <svg
-          viewBox="0 0 24 24"
-          style={{ width: 20, height: 20, opacity: set.completed ? 1 : 0 }}
-          fill="none"
-          stroke={set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'}
-          strokeWidth={set.completed ? 3 : 2.2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+        {/* A 32 px circle in the 48 px tap target: an empty outline still to do, filled with the tick once logged (H1-19).
+            A circle reads as a checkbox, never as one more empty input beside the weight, reps and reps-in-the-tank boxes. */}
+        <span
+          className={`relative flex items-center justify-center ${celebration > 0 && set.completed ? 'wk-tick-pop' : ''}`}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 9999,
+            boxSizing: 'border-box',
+            background: set.completed ? 'var(--color-status-positive)' : 'transparent',
+            border: set.completed ? 'none' : '2px solid var(--color-border-strong)',
+            transition: 'background-color 160ms ease, border-color 160ms ease',
+          }}
         >
-          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className={celebration > 0 && set.completed ? 'wk-check-draw' : undefined} />
-        </svg>
-        {celebration > 0 && set.completed && <span className="wk-tick-ripple" aria-hidden="true" />}
+          <svg
+            viewBox="0 0 24 24"
+            style={{ width: 18, height: 18, opacity: set.completed ? 1 : 0 }}
+            fill="none"
+            stroke="var(--color-text-on-accent)"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className={celebration > 0 && set.completed ? 'wk-check-draw' : undefined} />
+          </svg>
+          {celebration > 0 && set.completed && <span className="wk-tick-ripple" aria-hidden="true" />}
+        </span>
       </button>
     </div>
     {perSide && (

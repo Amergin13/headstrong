@@ -9443,7 +9443,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         /tone === 'telemetry'\s*\?\s*'var\(--color-status-info\)'/.test(sparklineSrc) &&
         setRowSrc.includes("set.completed ? 'var(--color-text-primary)' : 'var(--color-text-secondary)'") &&
         setRowSrc.includes("set.completed ? 'var(--color-status-positive)' : 'transparent'") && setRowSrc.includes('opacity: set.completed ? 1 : 0') &&
-        setRowSrc.includes("set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'") &&
+        setRowSrc.includes('stroke="var(--color-text-on-accent)"') &&
         setRowSrc.includes('wk-input-readonly'),
       'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header streak flame avoids Caution Amber, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
     );
@@ -12260,7 +12260,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       setRowSrc57.includes("background: set.completed ? 'var(--color-status-positive)' : 'transparent'") &&
-        setRowSrc57.includes("stroke={set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'}") &&
+        setRowSrc57.includes('stroke="var(--color-text-on-accent)"') &&
         setRowSrc57.includes('readOnly={set.completed}') &&
         setRowSrc57.includes('wk-input-readonly') &&
         setRowSrc57.includes("color: 'var(--wk-muted)'") &&
