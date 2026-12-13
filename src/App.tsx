@@ -126,7 +126,18 @@ import { ActivityLog, activeDayDates } from './engine/activeDays';
 import { useActivitySync } from './hooks/useActivitySync';
 import { startStravaConnect } from './services/activitySources';
 import { getAppBridgeVersion, isIosApp, onAppMessage, requestHealthConnectPermission } from './services/healthConnectBridge';
-import { areNativeRemindersAvailable, buildWeekReminder, syncWeekReminder, WEEK_REMINDERS_CHANGED_EVENT } from './services/nativeReminders';
+import {
+  areNativeRemindersAvailable,
+  buildStrengthLevelReminder,
+  buildTopUpReminder,
+  buildWeekReminder,
+  buildWeekSummaryReminder,
+  readReminderLog,
+  syncTrainingReminders,
+  WEEK_REMINDER_ID,
+  WEEK_REMINDERS_CHANGED_EVENT,
+  type PlannedReminder,
+} from './services/nativeReminders';
 import { prepareSessionForAthlete } from './services/sessionPreparation';
 import { completeWorkout } from './services/workoutCompletion';
 import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
@@ -388,13 +399,21 @@ export const App: React.FC = () => {
       }),
     []
   );
-  const weekReminder = useMemo(
-    () => (appBridgeVersion >= 6 ? buildWeekReminder({ workouts, plan: activePlan, profile, exerciseCatalog: exercises }) : undefined),
+  // The Android app's reminders (nativeReminders.ts): the week, the Weekly summary, a strength level and a weekend
+  // top-up, kept to 1 a day and 2 a week when they are set.
+  const trainingReminders = useMemo((): PlannedReminder[] => {
+    if (appBridgeVersion < 6) return [];
+    const week = buildWeekReminder({ workouts, plan: activePlan, profile, exerciseCatalog: exercises });
+    return [
+      ...(week ? [{ ...week, id: WEEK_REMINDER_ID, path: '/' } as PlannedReminder] : []),
+      buildWeekSummaryReminder({ workouts }),
+      buildStrengthLevelReminder({ profile, workouts, biometrics, bodyweightKg: bodyweightEmaKg, log: readReminderLog() }),
+      buildTopUpReminder({ profile, workouts, plan: activePlan, exerciseCatalog: exercises }),
+    ].filter((r): r is PlannedReminder => Boolean(r));
     // activePlan comes from the profile, so the profile stands in for it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appBridgeVersion, workouts, profile, exercises]
-  );
-  const weekReminderKey = weekReminder ? `${weekReminder.at}|${weekReminder.title}|${weekReminder.body}` : 'none';
+  }, [appBridgeVersion, workouts, profile, exercises, biometrics, bodyweightEmaKg]);
+  const weekReminderKey = trainingReminders.map((r) => `${r.id}@${r.at}|${r.title}|${r.body}`).join(';') || 'none';
   const [weekRemindersToggled, setWeekRemindersToggled] = useState(0);
   useEffect(() => {
     const bump = () => setWeekRemindersToggled((n) => n + 1);
@@ -402,7 +421,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener(WEEK_REMINDERS_CHANGED_EVENT, bump);
   }, []);
   useEffect(() => {
-    if (areNativeRemindersAvailable()) syncWeekReminder(weekReminder);
+    if (areNativeRemindersAvailable()) syncTrainingReminders(trainingReminders);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appBridgeVersion, weekReminderKey, weekRemindersToggled]);
 

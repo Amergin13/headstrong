@@ -109,7 +109,7 @@ object ReminderBridge {
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Your training week", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "When a workout no longer fits this week, the day it could go on."
+                    description = "A day for a workout that no longer fits the week, your week in review and new strength levels."
                 }
             )
         }

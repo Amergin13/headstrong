@@ -7,6 +7,8 @@
  * 2. Episodic Memory: last 5 workout summaries, recent PRs, stalled lifts, adherence streak
  * 3. Semantic Memory & Knowledge Graph Edges: persistent athlete attributes & injury/contraindication edges
  */
+import { formatPreciseWeight } from '../utils/units';
+import { buildWeeklySummary } from './weeklySummary';
 import { ActivityLog, activeDayDates, describeActivity } from '../engine/activeDays';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import { calculateE1RM, isTimedExercise } from '../engine/e1rm';
@@ -127,6 +129,8 @@ export interface OouxProgram {
   week_rule?: string;
   /** This plan week's hard sets per muscle, logged of planned ("Chest 3/9"). */
   week_muscle_sets?: string[];
+  /** Sunday evening to Monday noon: the Week in review card's lines (buildWeeklySummary), so the coach says the same. */
+  week_in_review?: string[];
   /** Is the plan getting the athlete to their goal (buildPlanGoalStory): verdict and what comes next. No body figures. */
   goal_verdict?: string;
   /** What is realistic over the plan and whether the athlete is tracking on it (the Goal's expectation). */
@@ -608,6 +612,10 @@ export function buildContextEnvelope(input: {
       ...(weekInfo.purpose ? { phase_purpose: weekInfo.purpose } : {}),
       ...(weekInfo.rule ? { week_rule: weekInfo.rule } : {}),
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
+      ...(() => {
+        const review = buildWeeklySummary({ profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg: bodyweightEmaKg, knowledgeGraph: kg, formatWeight: (w) => formatPreciseWeight(w, unit) });
+        return review ? { week_in_review: [`${review.eyebrow}: ${review.headline}`, ...review.lines, ...(review.next ? [review.next] : [])] } : {};
+      })(),
       ...(plan.followsBlock
         ? (() => {
             const story = kg.planGoalStory;

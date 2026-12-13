@@ -247,6 +247,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     retiredSymbols: ['planWeekCarryOver'],
   },
   {
+    id: 'canon-week-in-review',
+    domain: 'Week in Review and Training Reminders (the Weekly Summary, Android Notifications)',
+    kind: 'engine',
+    canonicalFiles: ['src/services/weeklySummary.ts', 'src/services/nativeReminders.ts'],
+    additiveRule: 'Once a week, Sunday 6 PM to Monday noon, the Program page shows the week just trained (buildWeeklySummary): the weekly workouts goal (weeks in a row or workouts done), the plan week\'s weekly hard sets as the This week card judges them (weeklyMuscleSummary), one strength result the log shows (strengthLevelUp, else the biggest estimated max rise, else a kept estimated max in a short week) and the next plan week by the Program page\'s phase name. Notifications only on the Android app, worked out on the phone: the week (buildWeekReminder), the week in review (buildWeekSummaryReminder, never after a week with no workouts), a strength level (buildStrengthLevelReminder, once in 14 days) and a weekend top-up for a small muscle with no hard sets (buildTopUpReminder); planReminders keeps 1 a day and 2 a week. Never about a missed day or a streak.',
+    ownedSymbols: ['buildWeeklySummary', 'weeklySummaryWeek', 'strengthLevelUp', 'WEEKLY_SUMMARY_NOTIFY_AT', 'buildWeekReminder', 'buildWeekSummaryReminder', 'buildTopUpReminder', 'buildStrengthLevelReminder', 'planReminders', 'syncTrainingReminders', 'REMINDERS_PER_DAY', 'REMINDERS_PER_WEEK'],
+    retiredSymbols: ['syncWeekReminder'],
+  },
+  {
     id: 'canon-training-schedule',
     domain: 'When Workouts Happen: Training Days, the Plan Queue and the Week Strip',
     kind: 'engine',

@@ -602,8 +602,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                     {!weekRemindersOn
                       ? 'Off.'
                       : remindersAllowed
-                        ? 'On. When a workout no longer fits your week, your phone suggests the day it could go on.'
-                        : 'Allow notifications, and when a workout no longer fits your week your phone suggests the day it could go on.'}
+                        ? 'On. Your phone suggests a day when a workout no longer fits your week, says when your week in review is ready, and marks a new strength level. At most 2 a week.'
+                        : 'Allow notifications for a day when a workout no longer fits your week, your Sunday week in review and new strength levels. At most 2 a week.'}
                   </span>
                 </div>
                 {weekRemindersOn && !remindersAllowed ? (

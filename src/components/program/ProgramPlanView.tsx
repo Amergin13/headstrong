@@ -4,6 +4,8 @@ import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekDayChanges, WeekdayShort, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { buildWeeklySummary, weeklySummaryWeek } from '../../services/weeklySummary';
+import { useUnits } from '../../utils/unitsContext';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume, plannedWeeklyMuscleSets } from '../../services/storage';
 import {
@@ -77,6 +79,9 @@ function describeProgramOverride(
       return `${target}${scope}`;
   }
 }
+
+/** The Monday of the last Week in review the athlete kept the plan on (this device only). */
+const WEEK_IN_REVIEW_SEEN_KEY = 'treise_week_in_review_seen_v1';
 
 interface ProgramPlanViewProps {
   /** The athlete's plan: the goal-based starter plan, or the muscle plan on the owner's account. */
@@ -234,6 +239,33 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         : buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan, exerciseCatalog }),
     [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph, exerciseCatalog]
   );
+
+  // The Week in review (weeklySummary.ts): Sunday 6 PM to Monday noon, until the athlete keeps the plan.
+  const units = useUnits();
+  const [summarySeen, setSummarySeen] = useState(() => {
+    try {
+      return localStorage.getItem(WEEK_IN_REVIEW_SEEN_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const summaryWeek = weeklySummaryWeek();
+  const weekInReview = useMemo(
+    () =>
+      summaryWeek && summaryWeek !== summarySeen
+        ? buildWeeklySummary({ profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg, knowledgeGraph, formatWeight: units.formatPrecise, week: summaryWeek })
+        : undefined,
+    [summaryWeek, summarySeen, profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg, knowledgeGraph, units]
+  );
+  const keepPlan = () => {
+    if (!weekInReview) return;
+    try {
+      localStorage.setItem(WEEK_IN_REVIEW_SEEN_KEY, weekInReview.weekStart);
+    } catch {
+      // Private mode: hidden for this visit.
+    }
+    setSummarySeen(weekInReview.weekStart);
+  };
   // Phase layer: what each phase does for the goal and why.
   const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.
@@ -456,9 +488,56 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </div>
       </header>
 
+      {/* 0. Week in review, Sunday evening to Monday noon: the week just trained and what comes next (buildWeeklySummary). */}
+      {weekInReview && (
+        <section aria-labelledby="week-in-review-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+          <div className="wk-card-header">
+            <div className="min-w-0">
+              <span className="wk-label block">Week in review · {weekInReview.eyebrow}</span>
+              <h2 id="week-in-review-title" className="wk-title mt-1">
+                {weekInReview.headline}
+              </h2>
+            </div>
+          </div>
+          {weekInReview.lines.length > 0 && (
+            <CoachSummaryText text={weekInReview.lines.join('\n')} splitBy="lines" swapKey={`review-${weekInReview.weekStart}`} />
+          )}
+          {weekInReview.next && (
+            <p className="wk-body pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)', color: 'var(--color-text-primary)' }}>
+              {weekInReview.next}
+            </p>
+          )}
+          <div className="flex items-stretch gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                keepPlan();
+              }}
+              className="wk-button flex-1 px-3 text-center"
+              style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+            >
+              Keep the plan
+            </button>
+            {onOpenCoachIntervention && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onOpenCoachIntervention("I need to change next week's training days.");
+                }}
+                className="wk-btn-secondary flex-1 min-h-[48px] px-3 justify-center"
+              >
+                Change days
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* 1. The goal (eyebrow = object type, title = its name), then the two-line verdict from
           buildPlanGoalStory, the signs it is judged on and one action for a sign not yet measured. */}
-      <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+      <section ref={progressRef} aria-labelledby="plan-goal-title" className={`wk-card ${weekInReview ? 'mt-4' : 'mt-5'} flex flex-col gap-3 text-left`}>
         <div className="wk-card-header">
           <div className="min-w-0">
             <span className="wk-label block">{GOAL_TYPE_LABEL.main}</span>

@@ -1,12 +1,21 @@
 import { buildPlanOverview, buildPlanWeeks, type TrainingPlan } from '../engine/muscleBuildingProgram';
-import type { ExerciseDefinition, UserProfile, WorkoutSession } from '../engine/types';
-import { localDateString, parseLocalDate, weekStart } from '../utils/date';
+import type { BiometricLog, ExerciseDefinition, UserProfile, WorkoutSession } from '../engine/types';
+import { DAY_MS, localDateOffset, localDateString, parseLocalDate, weekStart } from '../utils/date';
+import { activePlanWeekVolume } from './storage';
+import { WEEKLY_SUMMARY_NOTIFY_AT, strengthLevelUp } from './weeklySummary';
 import { canOpenAppScreens, getAppBridgeVersion, isIosApp, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
-import { forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor } from './sessionSchedule';
+import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor } from './sessionSchedule';
 
 /**
- * Training reminders through the Treise Android app (H1-19): a notification on the phone when a workout no longer
- * fits the week, naming the day it could go on. The page works out what it says and when; the app only schedules it
+ * Training reminders through the Treise Android app (H1-19). Four kinds, each only when there is something to act on
+ * or a real result to show, never about a missed day or a streak:
+ *   - the week: a workout no longer fits the week, naming the day it could go on (buildWeekReminder);
+ *   - the Weekly summary is ready, Sunday 6:30 PM, after a week with at least one workout (buildWeekSummaryReminder);
+ *   - a small muscle (side or rear shoulders, calves) got no hard sets and no workout is left this week, Saturday
+ *     9:30 AM (buildTopUpReminder);
+ *   - a main lift reached a new strength level, 9 AM the next morning, at most once in 14 days (buildStrengthLevelReminder).
+ * planReminders keeps at most 1 a day and 2 a week across all four, the week first. The page only schedules them
+ * while it is open and at most a week ahead, so after a week without opening the app nothing more is scheduled. The page works out what it says and when; the app only schedules it
  * on the phone and shows it (ReminderBridge.kt). Nothing leaves the phone. In a browser, or an app too old to know
  * reminders, nothing is scheduled.
  *
@@ -87,8 +96,11 @@ export function requestReminderPermission(): Promise<boolean> {
   return answer;
 }
 
+/** Cancels every reminder the page set (turning reminders off). */
 export function cancelWeekReminder(): void {
-  if (areNativeRemindersAvailable()) sendAppMessage({ type: 'reminder-cancel', id: WEEK_REMINDER_ID });
+  if (!areNativeRemindersAvailable()) return;
+  for (const id of REMINDER_IDS) sendAppMessage({ type: 'reminder-cancel', id });
+  writeReminderLog([]);
 }
 
 /**
@@ -141,12 +153,183 @@ export function buildWeekReminder(input: {
   return { at: at.getTime(), title: addDay.headline, body: addDay.reason };
 }
 
-/** Sets this week's reminder on the phone, or cancels it when the week needs none or reminders are off. */
-export function syncWeekReminder(reminder: WeekReminder | undefined): void {
+// ---------------------------------------------------------------------------------------------
+// The other three reminders, and the limits across all four.
+
+export const WEEK_SUMMARY_REMINDER_ID = 'week-summary';
+export const TOP_UP_REMINDER_ID = 'week-top-up';
+export const STRENGTH_LEVEL_REMINDER_ID = 'strength-level';
+/** In priority order: when two want the same day or the week is full, the earlier one wins. */
+export const REMINDER_IDS = [WEEK_REMINDER_ID, WEEK_SUMMARY_REMINDER_ID, STRENGTH_LEVEL_REMINDER_ID, TOP_UP_REMINDER_ID] as const;
+export type ReminderId = (typeof REMINDER_IDS)[number];
+/** At most this many reminders on one day, and in one week (Monday to Sunday), across all kinds. */
+export const REMINDERS_PER_DAY = 1;
+export const REMINDERS_PER_WEEK = 2;
+/** A strength level reminder at most once in this many days. */
+export const STRENGTH_LEVEL_REMINDER_GAP_DAYS = 14;
+/** The small muscles a weekend top-up is for: a few sets of one isolation lift each, easy to fit in. */
+export const TOP_UP_MUSCLES = ['SideDelts', 'RearDelts', 'Calves'] as const;
+const TOP_UP_MUSCLE_NAME: Record<(typeof TOP_UP_MUSCLES)[number], string> = { SideDelts: 'side shoulders', RearDelts: 'rear shoulders', Calves: 'calves' };
+/** Saturday 9:30 AM for the top-up; 9 AM the morning after for a strength level. */
+const TOP_UP_AT = { hour: 9, minute: 30 } as const;
+const STRENGTH_LEVEL_HOUR = 9;
+/** The reminders set and when, on this phone only, so the limits count those already shown this week. */
+const REMINDER_LOG_KEY = 'treise_reminder_log_v1';
+
+export interface PlannedReminder extends WeekReminder {
+  id: ReminderId;
+  /** Where a tap opens the app (useLaunchLinks: ?tab=program, ?tab=chat, ?tab=analytics). */
+  path: string;
+}
+
+export interface ReminderLogEntry {
+  id: ReminderId;
+  at: number;
+}
+
+function atTime(date: string, hour: number, minute = 0): number {
+  const d = parseLocalDate(date);
+  d.setHours(hour, minute, 0, 0);
+  return d.getTime();
+}
+
+/** Sunday 6:30 PM this week, when the week has at least one finished workout (a week off gets no notification). */
+export function buildWeekSummaryReminder(input: { workouts: WorkoutSession[]; now?: Date }): PlannedReminder | undefined {
+  const now = input.now ?? new Date();
+  const ws = weekStart(localDateString(now));
+  const sunday = localDateOffset(6, parseLocalDate(ws));
+  const at = atTime(sunday, WEEKLY_SUMMARY_NOTIFY_AT.hour, WEEKLY_SUMMARY_NOTIFY_AT.minute);
+  if (at <= now.getTime()) return undefined;
+  if (!input.workouts.some((w) => w.completed && w.date >= ws && w.date <= sunday)) return undefined;
+  return {
+    id: WEEK_SUMMARY_REMINDER_ID,
+    at,
+    title: 'Your week in review is ready',
+    body: 'See which muscles hit their hard-set target and what next week brings.',
+    path: '/?tab=program',
+  };
+}
+
+/**
+ * Saturday 9:30 AM, when a small muscle this plan week trains (side or rear shoulders, calves) has no hard sets and no
+ * workout of the week is left to give it any. Only with training days set, since they say which workouts are left
+ * this week.
+ */
+export function buildTopUpReminder(input: {
+  profile: UserProfile;
+  workouts: WorkoutSession[];
+  plan: TrainingPlan;
+  exerciseCatalog: ExerciseDefinition[];
+  now?: Date;
+}): PlannedReminder | undefined {
+  const now = input.now ?? new Date();
+  const todayStr = localDateString(now);
+  const saturday = localDateOffset(5, parseLocalDate(weekStart(todayStr)));
+  const at = atTime(saturday, TOP_UP_AT.hour, TOP_UP_AT.minute);
+  if (at <= now.getTime()) return undefined;
+  const days = trainingDaysOf(input.profile.habitAnchor);
+  if (days.length === 0) return undefined;
+  const planWeek = activePlanWeekVolume(input.profile, input.workouts, input.exerciseCatalog);
+  if (!planWeek) return undefined;
+  const overview = buildPlanOverview(input.workouts, input.plan, [], input.profile.planCycleStarts, input.profile.planStartWorkouts);
+  const week = buildPlanWeeks(input.plan, overview).find((w) => w.week === planWeek.week);
+  const left = week ? week.workouts.filter((w) => w.status !== 'done' && !w.isActive).length : 0;
+  const trainedToday = input.workouts.some((w) => w.completed && w.date === todayStr);
+  const dates = datesForWorkoutsLeft({ count: left, trainingDays: days, todayStr, trainedToday, weekDayChanges: weekChangesFor(input.profile.weekDayChanges, todayStr) });
+  if (dates.some((d) => d !== undefined && d <= saturday)) return undefined;
+  const muscle = TOP_UP_MUSCLES.find((m) => (planWeek.plannedSets[m] ?? 0) > 0 && (planWeek.loggedSets[m]?.direct ?? 0) === 0);
+  if (!muscle) return undefined;
+  const name = TOP_UP_MUSCLE_NAME[muscle];
+  return {
+    id: TOP_UP_REMINDER_ID,
+    at,
+    title: `A few sets for your ${name} this weekend?`,
+    body: `Your ${name} got no hard sets this week. Ask the coach for a few to do at home or the gym.`,
+    path: '/?tab=chat',
+  };
+}
+
+/** 9 AM the morning after a workout that moved a main lift up a strength level, at most once in 14 days. */
+export function buildStrengthLevelReminder(input: {
+  profile: UserProfile;
+  workouts: WorkoutSession[];
+  biometrics: BiometricLog[];
+  bodyweightKg: number;
+  log?: ReminderLogEntry[];
+  now?: Date;
+}): PlannedReminder | undefined {
+  const now = input.now ?? new Date();
+  const done = input.workouts.filter((w) => w.completed).sort((a, b) => (a.completedAt ?? a.date).localeCompare(b.completedAt ?? b.date));
+  const last = done[done.length - 1];
+  if (!last) return undefined;
+  const at = atTime(localDateOffset(1, parseLocalDate(last.date)), STRENGTH_LEVEL_HOUR);
+  if (at <= now.getTime()) return undefined;
+  const gap = STRENGTH_LEVEL_REMINDER_GAP_DAYS * DAY_MS;
+  if ((input.log ?? []).some((e) => e.id === STRENGTH_LEVEL_REMINDER_ID && e.at < at && at - e.at < gap)) return undefined;
+  const up = strengthLevelUp({ before: done.slice(0, -1), added: [last], profile: input.profile, biometrics: input.biometrics, bodyweightKg: input.bodyweightKg });
+  if (!up) return undefined;
+  return {
+    id: STRENGTH_LEVEL_REMINDER_ID,
+    at,
+    title: `${up.movement} reached ${up.level}`,
+    body: 'See where your main lifts stand in Strength standards.',
+    path: '/?tab=analytics',
+  };
+}
+
+/**
+ * Which reminders to keep: in priority order (REMINDER_IDS), at most 1 a day and 2 a week (Monday to Sunday),
+ * counting those already shown (the log entries before now). A reminder set again keeps its place.
+ */
+export function planReminders(candidates: PlannedReminder[], log: ReminderLogEntry[], now: Date = new Date()): PlannedReminder[] {
+  const shown = log.filter((e) => e.at <= now.getTime());
+  const dayOf = (at: number) => localDateString(new Date(at));
+  const kept: PlannedReminder[] = [];
+  const ordered = [...candidates].sort((a, b) => REMINDER_IDS.indexOf(a.id) - REMINDER_IDS.indexOf(b.id));
+  for (const c of ordered) {
+    if (c.at <= now.getTime()) continue;
+    const taken = [...shown.map((e) => e.at), ...kept.map((k) => k.at)];
+    const sameDay = taken.filter((t) => dayOf(t) === dayOf(c.at)).length;
+    const sameWeek = taken.filter((t) => weekStart(dayOf(t)) === weekStart(dayOf(c.at))).length;
+    if (sameDay >= REMINDERS_PER_DAY || sameWeek >= REMINDERS_PER_WEEK) continue;
+    kept.push(c);
+  }
+  return kept;
+}
+
+export function readReminderLog(): ReminderLogEntry[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REMINDER_LOG_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((e) => REMINDER_IDS.includes(e?.id) && typeof e?.at === 'number') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeReminderLog(entries: ReminderLogEntry[]): void {
+  try {
+    // A month is enough for the weekly limit and the 14-day strength level gap.
+    const since = Date.now() - 31 * DAY_MS;
+    localStorage.setItem(REMINDER_LOG_KEY, JSON.stringify(entries.filter((e) => e.at >= since)));
+  } catch {
+    // Private mode: the limits count this visit only.
+  }
+}
+
+/** Sets the reminders that pass the limits on the phone and cancels the rest, or cancels all when reminders are off. */
+export function syncTrainingReminders(candidates: PlannedReminder[], now: Date = new Date()): void {
   if (!areNativeRemindersAvailable()) return;
-  if (!reminder || !weekRemindersEnabled()) {
+  if (!weekRemindersEnabled()) {
     cancelWeekReminder();
     return;
   }
-  sendAppMessage({ type: 'reminder-set', id: WEEK_REMINDER_ID, at: reminder.at, title: reminder.title, body: reminder.body, path: '/' });
+  const log = readReminderLog();
+  const kept = planReminders(candidates, log, now);
+  for (const id of REMINDER_IDS) {
+    const r = kept.find((k) => k.id === id);
+    if (r) sendAppMessage({ type: 'reminder-set', id, at: r.at, title: r.title, body: r.body, path: r.path });
+    else sendAppMessage({ type: 'reminder-cancel', id });
+  }
+  // Shown ones stay in the log; those still ahead are now exactly the kept ones.
+  writeReminderLog([...log.filter((e) => e.at <= now.getTime()), ...kept.map((k) => ({ id: k.id, at: k.at }))]);
 }
