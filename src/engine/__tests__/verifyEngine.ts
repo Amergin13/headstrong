@@ -3694,6 +3694,21 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           `A missed training day brings the next morning's suggestion as a phone reminder (${monday?.title} | ${monday?.body})`
         );
       }
+      // One name per phase (content audit): the Workout tab's week title and the coach use the Program page's
+      // phase name for the goal, never the periodisation term.
+      {
+        const { describePlanWeek: dpw } = await import('../muscleBuildingProgram');
+        const { BLOCK_PHASE_GOAL_VALUE: goalValue } = await import('../periodization');
+        const { resolveActivePlan: rap } = await import('../trainingPlans');
+        const plan = rap({ goalPhase: 'Lean Bulk', experienceLevel: 'Intermediate' } as never);
+        const wk1 = dpw(plan, 1, true, 'Lean Bulk');
+        const wk3 = dpw(plan, 3, false, 'Lean Bulk');
+        assert(
+          !plan.followsBlock ||
+            (wk1.job === goalValue.calibration['Lean Bulk'].job && wk3.job === 'Stack hard sets' && !/ccumulation|alibration/.test(`${wk1.job} ${wk3.job}`)),
+          `Phase names match the Program page (${wk1.job} / ${wk3.job})`
+        );
+      }
       // Weekly hard-set suggestions (H1-19): biggest gap first, enough sets to reach the floor (or say how far), never
       // the lunge study on a calf suggestion. Body card lines follow the user's table.
       {
@@ -3725,7 +3740,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
               "You're gaining about 0.3 kg a week—right on pace for building muscle. Over 6 weeks, expect 1.2–2.5 kg total, with up to half from new muscle. / Log your waist every couple of weeks to confirm gains stay lean. | " +
                 "You're gaining about 0.3 kg a week—right on pace for building muscle. / Waist is steady at 84 cm—a strong sign your weight gain is mostly muscle. | " +
                 'Weight is up 0.6 kg a week—a bit fast for lean muscle gain. Easing daily intake slightly keeps extra fat gain in check. / Check your waist alongside weight to see if pace is adding midsection size. | ' +
-                "You're losing about 0.5 kg a week—right on pace to drop fat while holding muscle. Expect 2.5–4.5 kg over 6 weeks. / Waist is down 1.5 cm—confirming fat loss even when scale weight fluctuates.",
+                "You're losing about 0.5 kg a week—right on pace to drop fat while keeping muscle. Expect 2.5–4.5 kg over 6 weeks. / Waist is down 1.5 cm—confirming fat loss even when scale weight fluctuates.",
           `Hard-set gaps lead the suggestions with enough sets; Body card lines (${gaps.map((g) => `${g.headline}: ${g.reason}`).join(' | ')} || ${body.join(' | ')})`
         );
       }

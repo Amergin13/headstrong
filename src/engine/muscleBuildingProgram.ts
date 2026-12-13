@@ -1159,8 +1159,10 @@ export function buildPlanOverview(
 /** A plan week's phase as athletes see it: the industry name, what it's for, what the week asks. */
 export interface PlanWeekPhase {
   blockPhase?: BlockPhase;
-  /** "Accumulation", "Intensification", "Realisation", "Calibration", or the plan's own phase name. */
+  /** "Accumulation", "Intensification", "Realisation", "Calibration", or the plan's own phase name (coach and science text). */
   label: string;
+  /** What the phase does for the athlete's goal ("Stack hard sets"): the name the Program page's Phases card shows. */
+  job?: string;
   /** What the phase is for, in a sentence or two. */
   description: string;
   /** The phase's intention in a few words ("adding sets"). */
@@ -1178,6 +1180,7 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
     return {
       blockPhase: 'calibration',
       label: BLOCK_PHASE_LABEL.calibration,
+      job: BLOCK_PHASE_GOAL_VALUE.calibration[goalPhase && BLOCK_PHASE_GOAL_VALUE.calibration[goalPhase] ? goalPhase : 'Lean Bulk'].job,
       description: BLOCK_PHASE_DESCRIPTION.calibration,
       purpose: BLOCK_PHASE_PURPOSE.calibration,
       rule: CALIBRATION_RULE,
@@ -1188,6 +1191,7 @@ export function describePlanWeek(plan: TrainingPlan, week: number, calibrating =
     return {
       blockPhase: phase.blockPhase,
       label: BLOCK_PHASE_LABEL[phase.blockPhase],
+      job: BLOCK_PHASE_GOAL_VALUE[phase.blockPhase][goalPhase && BLOCK_PHASE_GOAL_VALUE[phase.blockPhase][goalPhase] ? goalPhase : 'Lean Bulk'].job,
       description: BLOCK_PHASE_DESCRIPTION[phase.blockPhase],
       purpose: BLOCK_PHASE_PURPOSE[phase.blockPhase],
       rule: blockWeek(week).rule,

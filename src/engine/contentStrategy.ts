@@ -364,7 +364,9 @@ export const CONTROLLED_VOCABULARY = {
   /**
    * Everyday words for training science. Prose the athlete reads (cards, coach answers, model
    * output) says `say`, never the `avoid` terms. The science library may define a term once
-   * ("reps in reserve (RIR)"); every other surface uses the plain word. Internal state values
+   * ("reps in reserve (RIR)"); every other surface uses the plain word. One exception: the set
+   * table's column heading stays "RIR" (like PREV, it must fit a 39 px column on a 360 px phone);
+   * its tooltip and every input's spoken label say "reps in the tank". Internal state values
    * such as 'Amber Shield' stay as code values and never appear in prose.
    */
   plainTerms: [

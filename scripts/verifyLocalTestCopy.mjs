@@ -82,7 +82,7 @@ function verifyAllScenariosInChrome() {
 
   const expectations = [
     ['fresh-onboarding', ['Know exactly what to lift today', 'role="dialog"', 'Local Test Lab']],
-    ['starter-day1-calibrated', ['Week 1: Calibration', 'Barbell Back Squat', 'Open Local Test Lab']],
+    ['starter-day1-calibrated', ['Week 1: Start at weights that fit you', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
     ['returning-cycle-2', ['Cycle 2', '6-week starter plan', 'Open Local Test Lab']],
     // Recovery news shows in the recovery advisory, the only place it appears before the first set (no briefing card, H1-19).
@@ -159,8 +159,9 @@ function verifyRenderedLoadsMatchEngine() {
         { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
       );
       for (const [name, expected] of Object.entries(engine[id])) {
-        const marker = `role="table" aria-label="${name.replace(/&/g, '&amp;').replace(/"/g, '&quot;')} sets"`;
-        const start = dom.indexOf(marker);
+        // Screen-reader labels use the sentence-case exercise name, so match the name without case.
+        const marker = `role="table" aria-label="${name.replace(/&/g, '&amp;').replace(/"/g, '&quot;')} sets"`.toLowerCase();
+        const start = dom.toLowerCase().indexOf(marker);
         assert.ok(start >= 0, `Scenario ${id}: no set table for ${name}`);
         const next = dom.indexOf('role="table"', start + marker.length);
         const table = dom.slice(start, next > 0 ? next : undefined);
@@ -173,7 +174,7 @@ function verifyRenderedLoadsMatchEngine() {
           const value = attr(tag, 'value') ?? '';
           if (/weight/i.test(m[2])) row.w = value || 'BW';
           else if (/repetitions|seconds/i.test(m[2])) row.r = value;
-          else if (/reserve/i.test(m[2])) row.i = value;
+          else if (/reserve|in the tank/i.test(m[2])) row.i = value;
           bySet.set(m[1], row);
         }
         const shown = [...bySet.values()].map((r) => `${r.w}x${r.r}@${r.i}`);
@@ -239,7 +240,7 @@ function verifyScreenCopy() {
 const PAGE_HELPERS = String.raw`window.__q = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   read(name) {
-    const t = document.querySelector('[role="table"][aria-label="' + name + ' sets"]');
+    const t = [...document.querySelectorAll('[role="table"]')].find((e) => (e.getAttribute('aria-label') || '').toLowerCase() === (name + ' sets').toLowerCase());
     if (!t) return null;
     const rows = new Map();
     for (const i of t.querySelectorAll('input')) {
@@ -248,14 +249,14 @@ const PAGE_HELPERS = String.raw`window.__q = {
       const r = rows.get(m[1]) ?? { w: 'BW' };
       if (/weight/i.test(m[2])) r.w = i.value || 'BW';
       else if (/repetitions|seconds/i.test(m[2])) r.r = i.value;
-      else if (/reserve/i.test(m[2])) r.i = i.value;
+      else if (/reserve|in the tank/i.test(m[2])) r.i = i.value;
       rows.set(m[1], r);
     }
     return [...rows.values()].map((r) => r.w + 'x' + r.r + '@' + r.i);
   },
   find(text) {
     const leaf = [...document.querySelectorAll('button, [role="menuitem"], span, div')].find(
-      (e) => (e.getAttribute('aria-label') || '').startsWith(text) || (e.children.length === 0 && e.textContent.trim() === text)
+      (e) => (e.getAttribute('aria-label') || '').toLowerCase().startsWith(text.toLowerCase()) || (e.children.length === 0 && e.textContent.trim() === text)
     );
     return leaf ? leaf.closest('button, [role="menuitem"]') ?? leaf : null;
   },
@@ -302,7 +303,7 @@ async function verifyWorkoutActionsMatchEngine() {
         };
         await step(
           `${want.edit.label} logged at ${want.edit.weight}`,
-          `const w = [...document.querySelectorAll('[role="table"][aria-label=' + JSON.stringify(${name} + ' sets') + '] input')].find((i) => (i.getAttribute('aria-label') || '').startsWith(${JSON.stringify(want.edit.label + ' ')}) && /weight/i.test(i.getAttribute('aria-label')));
+          `const w = [...([...document.querySelectorAll('[role="table"]')].find((e) => (e.getAttribute('aria-label') || '').toLowerCase() === (${name} + ' sets').toLowerCase())?.querySelectorAll('input') ?? [])].find((i) => (i.getAttribute('aria-label') || '').startsWith(${JSON.stringify(want.edit.label + ' ')}) && /weight/i.test(i.getAttribute('aria-label')));
            if (!w) throw new Error('No weight input for ${want.edit.label}');
            await q.type(w, ${JSON.stringify(want.edit.weight)});
            await q.click(${JSON.stringify('Complete ' + want.edit.label.toLowerCase())})`,

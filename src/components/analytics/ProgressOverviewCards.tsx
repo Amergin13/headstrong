@@ -614,7 +614,7 @@ export const StrengthOverviewCard: React.FC<{
     <OverviewCard title="Strength" opens="your strength standards, balance and personal bests" onOpen={onOpen}>
       {calibrating && (
         <p className="wk-body mt-2 max-w-prose">
-          Calibration week: you are finding your starting weights. Your strength standards start from what you log this week.
+          Your first week finds your starting weights. Your strength standards start from what you log this week.
         </p>
       )}
       {/* Your level on each main lift as one shape; each lift's level is on the Strength screen. */}

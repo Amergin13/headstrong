@@ -650,7 +650,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const sessionLabel = isNextSession ? `Next: ${rawSessionName}` : rawSessionName;
   const programCard = planWorkoutNumber
     ? {
-        title: `Week ${planWeek}: ${planWeekInfo?.label ?? ''}`,
+        title: `Week ${planWeek}: ${planWeekInfo?.job ?? planWeekInfo?.label ?? ''}`,
         description: planWeekInfo?.weekLine ?? '',
         sessionLabel,
         current: sessionSetsCurrent,
@@ -695,7 +695,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     [knowledgeGraphProp, workouts, biometrics, exerciseCatalog, profile, savedWeeklyVolume, activities]
   );
   const programLabel = planWorkoutNumber
-    ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.label ?? ''})`
+    ? `week ${planWeek} of ${planTotalWeeks} (${planWeekInfo?.job ?? planWeekInfo?.label ?? ''})`
     : `week ${mesoWeek} of 6 (${phaseMeta.name})`;
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
   const measuredBodyweightKg = hasWeighIn ? bodyweightEmaKg : 0;
