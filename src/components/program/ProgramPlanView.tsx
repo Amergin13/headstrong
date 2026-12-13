@@ -4,6 +4,9 @@ import { PageTopGradient } from '../common/PageTopGradient';
 import { BiometricLog, ExerciseDefinition, ReadinessState, UserProfile, WeekDayChanges, WeekdayShort, WorkoutSession } from '../../engine/types';
 import { CoachIntervention, detectCoachInterventions } from '../../services/coachInterventions';
 import { knowledgeGraphFor, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
+import { buildWeeklySummary, weeklySummaryWeek } from '../../services/weeklySummary';
+import { WeekInReviewScreen } from './WeekInReviewScreen';
+import { useUnits } from '../../utils/unitsContext';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume, plannedWeeklyMuscleSets } from '../../services/storage';
 import {
@@ -78,6 +81,9 @@ function describeProgramOverride(
   }
 }
 
+/** The Monday of the last Week in review the athlete kept the plan on (this device only). */
+const WEEK_IN_REVIEW_SEEN_KEY = 'treise_week_in_review_seen_v1';
+
 interface ProgramPlanViewProps {
   /** The athlete's plan: the goal-based starter plan, or the muscle plan on the owner's account. */
   trainingPlan: TrainingPlan;
@@ -100,6 +106,10 @@ interface ProgramPlanViewProps {
   onBackToWorkout?: () => void;
   /** Opens Treise coach with a pre-filled HITL program adaptation prompt. */
   onOpenCoachIntervention?: (prompt: string) => void;
+  /** Goes up when the Sunday reminder opens the app (?review=current): opens the Week in review. */
+  weekInReviewRequest?: number;
+  /** Clears the request once the screen opened, so a later visit to Program doesn't open it again. */
+  onWeekInReviewOpened?: () => void;
   /** Directly executes and persists an accepted adaptation suggestion across the entire product. */
   onAcceptIntervention?: (intervention: CoachIntervention) => void;
   /** Dismisses an adaptation suggestion and persists dismissal across the entire product. */
@@ -150,6 +160,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   onLaunchWorkoutNumber,
   onBackToWorkout,
   onOpenCoachIntervention,
+  weekInReviewRequest = 0,
+  onWeekInReviewOpened,
   onAcceptIntervention,
   onDismissIntervention,
   onRemoveProgramOverride,
@@ -234,6 +246,43 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         : buildPlanGoalStory({ profile, workouts, biometrics, activities, bodyweightKg, plan: trainingPlan, overview: plan, exerciseCatalog }),
     [profile, workouts, biometrics, activities, bodyweightKg, trainingPlan, plan, knowledgeGraph, exerciseCatalog]
   );
+
+  // The Week in review (weeklySummary.ts): Sunday 6 PM to Monday noon, until the athlete keeps the plan.
+  const units = useUnits();
+  const [summarySeen, setSummarySeen] = useState(() => {
+    try {
+      return localStorage.getItem(WEEK_IN_REVIEW_SEEN_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const summaryWeek = weeklySummaryWeek();
+  const weekReview = useMemo(
+    () =>
+      summaryWeek
+        ? buildWeeklySummary({ profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg, knowledgeGraph, formatWeight: units.formatPrecise, week: summaryWeek })
+        : undefined,
+    [summaryWeek, profile, workouts, exerciseCatalog, biometrics, activities, bodyweightKg, knowledgeGraph, units]
+  );
+  // The card shows until dismissed; the screen still opens from the reminder after that.
+  const weekInReview = weekReview && weekReview.weekStart !== summarySeen ? weekReview : undefined;
+  const [reviewOpen, setReviewOpen] = useState(false);
+  React.useEffect(() => {
+    if (weekInReviewRequest <= 0) return;
+    if (weekReview) setReviewOpen(true);
+    onWeekInReviewOpened?.();
+    // Only a new request opens it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekInReviewRequest]);
+  const dismissReview = () => {
+    if (!weekReview) return;
+    try {
+      localStorage.setItem(WEEK_IN_REVIEW_SEEN_KEY, weekReview.weekStart);
+    } catch {
+      // Private mode: hidden for this visit.
+    }
+    setSummarySeen(weekReview.weekStart);
+  };
   // Phase layer: what each phase does for the goal and why.
   const roadmap = useMemo(() => buildPlanRoadmap(trainingPlan, plan, profile.goalPhase), [trainingPlan, plan, profile.goalPhase]);
   // Week layer: sets per muscle logged in this plan week against what the week prescribes.
@@ -456,9 +505,70 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         </div>
       </header>
 
+      {/* 0. Week in review, Sunday evening to Monday noon: the week in one line, opening the full review (buildWeeklySummary). */}
+      {weekInReview && (
+        <section aria-labelledby="week-in-review-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+          <div className="wk-card-header">
+            <div className="min-w-0">
+              <span className="wk-label block">
+                {weekInReview.title} · {weekInReview.dates}
+              </span>
+              <h2 id="week-in-review-title" className="wk-title mt-1">
+                {weekInReview.headline}
+              </h2>
+            </div>
+          </div>
+          <p className="wk-body" style={{ color: 'var(--color-text-secondary)' }}>
+            {weekInReview.cardLine}
+          </p>
+          <div className="flex items-stretch gap-3">
+            {weekInReview.workoutsDone > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setReviewOpen(true);
+                }}
+                className="wk-button flex-1 px-3 text-center"
+                style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
+              >
+                See your week
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                dismissReview();
+              }}
+              className="wk-btn-secondary flex-1 min-h-[48px] px-3 justify-center"
+            >
+              Dismiss
+            </button>
+          </div>
+        </section>
+      )}
+      {reviewOpen && weekReview && (
+        <WeekInReviewScreen
+          summary={weekReview}
+          onDone={() => {
+            setReviewOpen(false);
+            dismissReview();
+          }}
+          onAdjustNextWeek={
+            onOpenCoachIntervention
+              ? () => {
+                  setReviewOpen(false);
+                  onOpenCoachIntervention("I'd like to adjust next week's training.");
+                }
+              : undefined
+          }
+        />
+      )}
+
       {/* 1. The goal (eyebrow = object type, title = its name), then the two-line verdict from
           buildPlanGoalStory, the signs it is judged on and one action for a sign not yet measured. */}
-      <section ref={progressRef} aria-labelledby="plan-goal-title" className="wk-card mt-5 flex flex-col gap-3 text-left">
+      <section ref={progressRef} aria-labelledby="plan-goal-title" className={`wk-card ${weekInReview ? 'mt-4' : 'mt-5'} flex flex-col gap-3 text-left`}>
         <div className="wk-card-header">
           <div className="min-w-0">
             <span className="wk-label block">{GOAL_TYPE_LABEL.main}</span>

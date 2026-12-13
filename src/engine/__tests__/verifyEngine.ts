@@ -3694,6 +3694,66 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           `A missed training day brings the next morning's suggestion as a phone reminder (${monday?.title} | ${monday?.body})`
         );
       }
+      // Training reminders (H1-19): 1 a day and 2 a week across all kinds, the week first; no week in review after a
+      // week with no workouts; a strength level at most once in 14 days.
+      {
+        const nr = await import('../../services/nativeReminders');
+        const { localDateString: lds2, parseLocalDate: pld2, weekStart: ws2 } = await import('../../utils/date');
+        const monday = pld2(ws2(lds2()));
+        monday.setHours(8, 0, 0, 0);
+        const at = (dayOffset: number, hour: number) => { const d = new Date(monday); d.setDate(d.getDate() + dayOffset); d.setHours(hour, 0, 0, 0); return d.getTime(); };
+        const mk = (id: (typeof nr.REMINDER_IDS)[number], when: number) => ({ id, at: when, title: id, body: '', path: '/' });
+        const kept = nr.planReminders([mk('week-top-up', at(5, 9)), mk('week-summary', at(6, 18)), mk('strength-level', at(2, 9)), mk('week-missed-workout', at(2, 9))], [], monday);
+        const keptAfterShown = nr.planReminders([mk('week-summary', at(6, 18)), mk('strength-level', at(3, 9))], [{ id: 'week-missed-workout', at: at(0, 7) }], monday);
+        const thisWeekDate = lds2(new Date(at(1, 12)));
+        const workout = { id: 'w1', date: thisWeekDate, completed: true, exercises: [] } as never;
+        const summaryNone = nr.buildWeekSummaryReminder({ workouts: [], now: monday });
+        const summaryOne = nr.buildWeekSummaryReminder({ workouts: [workout], now: monday });
+        assert(
+          kept.map((k) => k.id).join(',') === 'week-missed-workout,week-summary' &&
+            keptAfterShown.map((k) => k.id).join(',') === 'week-summary' &&
+            summaryNone === undefined &&
+            summaryOne?.path === '/?tab=program&review=current' &&
+            new Date(summaryOne.at).getDay() === 0 &&
+            nr.buildStrengthLevelReminder({ profile: { gender: 'male' } as never, workouts: [], biometrics: [], bodyweightKg: 80, now: monday }) === undefined,
+          `Training reminders keep 1 a day and 2 a week, the week first; no week in review after a week off (${kept.map((k) => k.id).join(',')} / ${keptAfterShown.map((k) => k.id).join(',')})`
+        );
+      }
+      // The Weekly summary (H1-19): Sunday evening to Monday noon, four parts from each number's own source.
+      {
+        const { buildScenarioState } = await import('../../localTest/testScenarios');
+        const { buildWeeklySummary, weeklySummaryFacts, weeklySummaryWeek } = await import('../../services/weeklySummary');
+        const { weekStart: wsOf, localDateString: lds, parseLocalDate: pld } = await import('../../utils/date');
+        const sundayEvening = (() => { const d = pld(lds()); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(19, 0, 0, 0); return d; })();
+        const mondayMorning = new Date(sundayEvening.getTime() + 14 * 3600_000);
+        const tuesday = new Date(sundayEvening.getTime() + 40 * 3600_000);
+        const summaries = ['mid-plan-normal', 'today-finished', 'returning-cycle-2', 'fresh-onboarding'].map((id) => {
+          const st = buildScenarioState(id as never);
+          const last = st.workouts.filter((w) => w.completed).map((w) => w.date).sort().pop();
+          return { id, s: last ? buildWeeklySummary({ profile: st.profile, workouts: st.workouts, exerciseCatalog: st.exercises, biometrics: st.biometrics, bodyweightKg: 80, formatWeight: (kg) => `${kg} kg`, week: wsOf(last), now: sundayEvening }) : undefined };
+        });
+        console.log(summaries.map(({ id, s }) => `${id}: ${s ? weeklySummaryFacts(s).join(' | ') : 'none'}`).join('\n'));
+        const mid = summaries[0].s;
+        const done = summaries[1].s;
+        assert(
+          weeklySummaryWeek(sundayEvening) === wsOf(lds(sundayEvening)) &&
+            weeklySummaryWeek(mondayMorning) === wsOf(lds(sundayEvening)) &&
+            weeklySummaryWeek(tuesday) === undefined &&
+            !!mid && !!done &&
+            /^Week \d+ in review$/.test(mid.title) &&
+            /workouts done|weeks in a row/.test(mid.headline) &&
+            /^(?:\d+ of \d+ workouts · )?\d+ hard sets/.test(mid.cardLine) &&
+            mid.hardSets > 0 &&
+            /muscles? hit their weekly hard-set target/.test(mid.musclesLine ?? '') &&
+            /below target/.test(mid.belowTargetLine ?? '') &&
+            mid.trend.length >= 2 && mid.trend[mid.trend.length - 1].current &&
+            /^Week \d+ of \d+: [a-z]/.test(mid.phaseLine ?? '') &&
+            done.records.length > 0 &&
+            /^(?:Next: week \d+, [a-z]|Week \d+ carries on: )/.test(mid.next ?? '') &&
+            summaries.every(({ s }) => !s || weeklySummaryFacts(s).every((l) => !/ccumulation|alibration|stimulus|RIR|\bPRs?\b|Tap\b/.test(l))),
+          'Week in review: shows Sunday 6 PM to Monday noon; workouts and hard sets, muscles on target, records, the weeks of the block, phase and next week'
+        );
+      }
       // One name per phase (content audit): the Workout tab's week title and the coach use the Program page's
       // phase name for the goal, never the periodisation term.
       {

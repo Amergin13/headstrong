@@ -9,6 +9,8 @@ interface LaunchLinkHandlers {
   onOpenCoach: () => void;
   onOpenWatchSync: () => void;
   onOpenLogWeight: () => void;
+  /** ?review=current (the Sunday reminder): the Week in review on Program. */
+  onOpenWeekInReview: () => void;
   onOpenAuth: () => void;
   onAuthSuccess: (user: AuthUser) => void;
   onWearableOAuthFailed: (message: string) => void;
@@ -75,6 +77,11 @@ export function useLaunchLinks(handlers: LaunchLinkHandlers) {
       handlers.onOpenTab('analytics');
       handlers.onOpenLogWeight();
     }
+    const reviewParam = params.get('review');
+    if (reviewParam === 'current') {
+      handlers.onOpenTab('program');
+      handlers.onOpenWeekInReview();
+    }
 
     const stateParam = params.get('state') || '';
     if (oauthCode && stateParam.startsWith('strava_')) {
@@ -93,7 +100,7 @@ export function useLaunchLinks(handlers: LaunchLinkHandlers) {
       clearSavedOAuthState();
     }
 
-    if (tabParam || actionParam || oauthCode || stateParam || idToken || hash || window.location.pathname.includes('/oauth')) {
+    if (tabParam || actionParam || reviewParam || oauthCode || stateParam || idToken || hash || window.location.pathname.includes('/oauth')) {
       const cleanPath = window.location.pathname.includes('/oauth') ? '/' : window.location.pathname;
       window.history.replaceState({}, document.title, cleanPath);
     }

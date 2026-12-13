@@ -1073,7 +1073,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const missingHeader = untitledHeaders.filter((h) => !headerExempt.some((e) => h.startsWith(e)));
   assert(missingHeader.length === 0, `Every titled card puts its title on the .wk-card-header row (missing: ${missingHeader.join(', ') || 'none'})`);
   // Full-screen pages (profile, finish screen, onboarding) and the wearable card, which also renders inline, are not dialogs.
-  const fullScreen = ['GoogleAuthModal.tsx', 'WorkoutFinishScreen.tsx', 'OnboardingModal.tsx', 'WatchSyncModal.tsx'];
+  const fullScreen = ['GoogleAuthModal.tsx', 'WorkoutFinishScreen.tsx', 'WeekInReviewScreen.tsx', 'OnboardingModal.tsx', 'WatchSyncModal.tsx'];
   const loneDialogs = tsx.filter((f) => {
     const src = fs.readFileSync(f, 'utf8');
     return !fullScreen.some((n) => f.endsWith(n)) && src.includes('fixed inset-0') && /className=(?:"|\{`)wk-card[ "`]/.test(src) && !src.includes('wk-sheet');
