@@ -71,6 +71,8 @@ export interface ExerciseNoteFacts {
   fallback: string;
   /** [Line 1: Historical Trajectory Anchor, Line 2: Session Stimulus Directive]. */
   lines: [string, string];
+  /** Line 2 is today's numbers from the set table (H1-19): a model note keeps it as written and rewrites line 1 only. */
+  setTableLine2?: boolean;
 }
 
 export const EXERCISE_NOTE_SYSTEM_PROMPT =
@@ -201,6 +203,7 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
   }
 
   let line2: string;
+  let setTableLine2 = false;
   if (swappedCopy) {
     facts.push(swappedCopy.factLine2);
     line2 = swappedCopy.line2;
@@ -227,9 +230,14 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
       prevReps,
       maxReps: exercise.maxReps,
       lastMaxReps: lastSession?.maxReps ?? 0,
+      targetRir: planned?.targetRir,
+      plannedSetCount: working.length,
+      prevSetCount: prevSets.filter(isWorking).length,
+      formatLoad: load,
     });
     facts.push(goalLine2.factLine2);
     line2 = goalLine2.line2;
+    setTableLine2 = Boolean(goalLine2.setTable);
   }
 
   if (exercise.intensityProtocol) facts.push(`Technique today: ${exercise.intensityProtocol.name}.`);
@@ -250,6 +258,7 @@ export function buildExerciseNoteFacts(input: ExerciseNoteInput): ExerciseNoteFa
     facts,
     lines,
     fallback: `${line1}\n${line2}`,
+    ...(setTableLine2 ? { setTableLine2: true } : {}),
   };
 }
 
@@ -321,53 +330,56 @@ export function checkExerciseNote(
     return { problem: 'line 1 named the exercise; the card already shows its name, so say "this exercise"' };
   }
 
+  // Line 2 from the set table (H1-19) is kept as written, so only line 1 is held to the no-table rules below.
+  if (facts.setTableLine2) rawLines[1] = facts.lines[1];
   const text = `${rawLines[0]}\n${rawLines[1]}`;
+  const tableText = facts.setTableLine2 ? rawLines[0] : text;
 
   const claimProblem = summaryClaimProblem(text, ['self_reference']);
   if (claimProblem) return { problem: claimProblem };
 
   // Rule 2: Zero Table/Grid Duplication (no set counts, single-set rep counts, weight×rep notation, or target weight/sets/RIR).
   // Allow the exact prescribed rep range (e.g., "8–12 reps") when it appears in the facts so it can live naturally in Line 2 instead of a badge.
-  if (/\b\d+\s*(?:working\s+|hard\s+|warmup\s+|warm-up\s+)?sets?\b/i.test(text)) {
+  if (/\b\d+\s*(?:working\s+|hard\s+|warmup\s+|warm-up\s+)?sets?\b/i.test(tableText)) {
     return { problem: 'it mentioned a number of sets' };
   }
-  if (/\bsets?\s+of\s+\d+/i.test(text)) {
+  if (/\bsets?\s+of\s+\d+/i.test(tableText)) {
     return { problem: 'it mentioned sets and reps' };
   }
   const repRangeFact = facts.facts
     .map((f) => f.match(/Target rep range:\s*(\d+)\s*[–-]\s*(\d+)\s*reps/i))
     .find(Boolean);
   const textWithoutAllowedRepRange = repRangeFact
-    ? text.replace(
+    ? tableText.replace(
         new RegExp(`\\b${repRangeFact[1]}\\s*[–-]\\s*${repRangeFact[2]}\\s*(?:reps?|rep\\s+range)\\b`, 'gi'),
         ''
       )
-    : text;
+    : tableText;
   if (/\b\d+(?:\s*[–-]\s*\d+)?\s*reps?\b/i.test(textWithoutAllowedRepRange)) {
     return { problem: 'it mentioned a number of reps' };
   }
-  if (/\b\d+(?:\.\d+)?\s*(?:kg|lbs?)?\s*[x×]\s*\d+/i.test(text)) {
+  if (/\b\d+(?:\.\d+)?\s*(?:kg|lbs?)?\s*[x×]\s*\d+/i.test(tableText)) {
     return { problem: 'it used weight×rep notation' };
   }
-  if (/\btarget\s+(?:weight|load|reps?|sets?|rir)\b/i.test(text)) {
+  if (/\btarget\s+(?:weight|load|reps?|sets?|rir)\b/i.test(tableText)) {
     return { problem: 'it mentioned target weight, reps, sets, or RIR' };
   }
   // Line 2 is the Session Stimulus Directive and must never output operational target weights.
-  if (/\b\d+(?:\.\d+)?\s*(?:kg|lbs?)\b/i.test(rawLines[1])) {
+  if (!facts.setTableLine2 && /\b\d+(?:\.\d+)?\s*(?:kg|lbs?)\b/i.test(rawLines[1])) {
     return { problem: 'Line 2 included a weight in kg/lb; keep weights only in Line 1' };
   }
 
   // Rule 3: No Movement Execution Cues (no tempo/cadence, rest intervals, or proximity to failure / RIR).
-  if (/\b(?:tempo|cadence|eccentric|concentric)\b/i.test(text)) {
+  if (/\b(?:tempo|cadence|eccentric|concentric)\b/i.test(tableText)) {
     return { problem: 'it mentioned tempo or cadence' };
   }
-  if (/\b\d+\s*(?:s|sec|seconds?)\b/i.test(text)) {
+  if (/\b\d+\s*(?:s|sec|seconds?)\b/i.test(tableText)) {
     return { problem: 'it mentioned seconds' };
   }
-  if (/\b(?:rest\s+interval|rest\s+\d+|\d+\s*(?:min|minutes?)\s+(?:of\s+)?rest)\b/i.test(text)) {
+  if (/\b(?:rest\s+interval|rest\s+\d+|\d+\s*(?:min|minutes?)\s+(?:of\s+)?rest)\b/i.test(tableText)) {
     return { problem: 'it mentioned rest time' };
   }
-  if (/\b(?:rir|reps?\s+(?:in\s+reserve|in\s+the\s+tank|to\s+spare|left|shy\s+of\s+failure)|proximity\s+to\s+failure|to\s+failure)\b/i.test(text)) {
+  if (/\b(?:rir|reps?\s+(?:in\s+reserve|in\s+the\s+tank|to\s+spare|left|shy\s+of\s+failure)|proximity\s+to\s+failure|to\s+failure)\b/i.test(tableText)) {
     return { problem: 'it mentioned RIR or failure' };
   }
 
@@ -379,7 +391,7 @@ export function checkExerciseNote(
   // Rule 5: No Macro Volume Leakage (ban weekly muscle set counts/benchmarks).
   if (
     /\b(?:hard\s+sets?|weekly\s+(?:sets?|volume|target)|sets?\s+this\s+week|this\s+week's\s+(?:sets?|target|volume)|\d+\s+of\s+\d+\s*[–-]\s*\d+)\b/i.test(
-      text
+      tableText
     )
   ) {
     return { problem: 'it mentioned weekly sets or hard sets' };
@@ -400,8 +412,12 @@ export function checkExerciseNote(
     return { problem: 'Line 1 must include the exact estimated max kg/lb figure from the facts' };
   }
 
-  // Line 1 must lead with plain-English progress against goals, not a bare KPI label dump.
-  if (/^(?:estimated\s+max|baseline\s+estimated\s+max|best\s+set|added\s+weight)\s*:/i.test(rawLines[0])) {
+  // Line 1 is never a bare KPI label dump: "Estimated max: 81.8 kg (up 11.5 kg over 10 sessions)." carries its trend
+  // (the card's own form, H1-19); "Estimated max: 81.8 kg." does not.
+  if (
+    /^(?:estimated\s+max|baseline\s+estimated\s+max|best\s+set|added\s+weight)[^:]*:/i.test(rawLines[0]) &&
+    !/\((?:up|down|steady)\b[^)]*\bover \d+ sessions\)\.$/i.test(rawLines[0])
+  ) {
     return { problem: 'Line 1 used a bare KPI label; write a plain-English progress sentence anchored to the exact figure instead' };
   }
 
@@ -442,6 +458,8 @@ export function checkExerciseNote(
     return { problem: voiceProblem };
   }
 
+  // Line 2 carries today's weight, reps and reps in the tank from the set table, which a model line may not
+  // repeat: the model's line 1, then that line as written.
   return { text };
 }
 

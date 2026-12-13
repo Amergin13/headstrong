@@ -201,6 +201,63 @@ function strengthDirection(
   return direction(series[series.length - 1].value / series[0].value - 1, LIFT_CHANGE_RATIO);
 }
 
+/**
+ * The Body card's two lines for Build Muscle and Get Lean (user's table, H1-19), or undefined for the other cases
+ * (Stay Lean, losing weight on Build Muscle), which keep the general lines.
+ */
+export function bodyGoalLines(input: {
+  goalPhase: GoalPhase;
+  pace: 'on' | 'faster' | 'slower';
+  perWeekKg: number;
+  /** The Goal's realistic change (describeGoalExpectation 'short'). */
+  expectation?: string;
+  waist?: { latest: number; change: number; direction: Direction };
+  weightUp: boolean;
+  formatPreciseWeight: (kg: number) => string;
+  formatLength: (cm: number) => string;
+}): [string, string] | undefined {
+  const { goalPhase, pace, perWeekKg, expectation, waist, weightUp, formatPreciseWeight, formatLength } = input;
+  const kg = formatPreciseWeight(Math.abs(round1(perWeekKg)));
+  const withExpectation = (line: string) => (expectation ? `${line} ${expectation}` : line);
+  if (goalPhase === 'Lean Bulk' && perWeekKg > 0) {
+    const line1 =
+      pace === 'on'
+        ? withExpectation(`You're gaining about ${kg} a week—right on pace for building muscle.`)
+        : pace === 'faster'
+        ? `Weight is up ${kg} a week—a bit fast for lean muscle gain. Easing daily intake slightly keeps extra fat gain in check.`
+        : `Weight is up ${kg} a week—a bit slow for building muscle. A small bump in daily food will support growth.`;
+    const line2 = !waist
+      ? pace === 'faster'
+        ? 'Check your waist alongside weight to see if pace is adding midsection size.'
+        : 'Log your waist every couple of weeks to confirm gains stay lean.'
+      : waist.direction === 'steady' && weightUp
+      ? `Waist is steady at ${formatLength(waist.latest)}—a strong sign your weight gain is mostly muscle.`
+      : waist.direction === 'down'
+      ? `Waist is down ${formatLength(Math.abs(waist.change))}—your gain is muscle with fat coming off.`
+      : waist.direction === 'up'
+      ? `Waist is up ${formatLength(Math.abs(waist.change))}—some of the gain is fat${pace === 'faster' ? ', so easing intake helps' : ', which is normal when building muscle'}.`
+      : `Waist is steady at ${formatLength(waist.latest)}.`;
+    return [line1, line2];
+  }
+  if (goalPhase === 'Cut / Recomp' && perWeekKg < 0) {
+    const line1 =
+      pace === 'on'
+        ? withExpectation(`You're losing about ${kg} a week—right on pace to drop fat while holding muscle.`)
+        : pace === 'faster'
+        ? `Weight is down ${kg} a week—a bit fast to keep all your muscle. Eating slightly more protects your lifts.`
+        : `Weight is down ${kg} a week—a bit slow for getting lean. A small cut in daily food will speed it up.`;
+    const line2 = !waist
+      ? 'Log your waist every couple of weeks to confirm the loss is fat.'
+      : waist.direction === 'down'
+      ? `Waist is down ${formatLength(Math.abs(waist.change))}—confirming fat loss even when scale weight fluctuates.`
+      : waist.direction === 'steady'
+      ? `Waist is steady at ${formatLength(waist.latest)}, so some of the loss may be water rather than fat.`
+      : `Waist is up ${formatLength(Math.abs(waist.change))}, which is usually bloating or the tape in a different place.`;
+    return [line1, line2];
+  }
+  return undefined;
+}
+
 export function buildCompositionOverview(input: {
   biometrics: BiometricLog[];
   goalPhase: GoalPhase;
@@ -533,11 +590,30 @@ export function buildCompositionOverview(input: {
         : 'Weight alone cannot show whether the change is muscle or fat; your waist is the usual guide.');
   }
 
+  // Build Muscle and Get Lean, read from the weight and the waist (user's Body card table, H1-19): line 1 the pace
+  // and, on pace, what is realistic; line 2 what the waist says, or the ask to log it. A trustworthy scale reading
+  // (12+ weeks) keeps its own lines above.
+  const goalLines = !sparse && currentPace && perWeekKg !== undefined && !(dataCase === 'scale' && scaleEstablished)
+    ? bodyGoalLines({
+        goalPhase,
+        pace: currentPace.pace,
+        perWeekKg,
+        expectation: input.expectation?.short,
+        waist,
+        weightUp: weightDir === 'up',
+        formatPreciseWeight,
+        formatLength,
+      })
+    : undefined;
+  // Scale readings under 12 weeks with no waist: the scale's own caveat stays as line 2.
+  if (goalLines && dataCase === 'scale' && !waist) goalLines[1] = fallback.split('\n')[1] ?? goalLines[1];
+  if (goalLines) fallback = goalLines.join('\n');
+
   // What is realistic for the goal, in kg, after the weight's pace (the Goal object's expectation).
   if (input.expectation) {
     facts.push(...input.expectation.facts);
     // Only after a line about the weight's pace; a scale reading of what the change is made of stands alone.
-    if (!sparse && currentPace && input.expectation.short && fallback.startsWith(lead)) {
+    if (!goalLines && !sparse && currentPace && input.expectation.short && fallback.startsWith(lead)) {
       const [first, ...rest] = fallback.split('\n');
       fallback = [`${first} ${input.expectation.short}`, ...rest].join('\n');
     }

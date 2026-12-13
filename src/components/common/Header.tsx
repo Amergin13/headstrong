@@ -223,6 +223,9 @@ const SUGGESTION_ILLUSTRATION_BY_EQUIPMENT: Partial<Record<string, SuggestionStu
   barbell: { male: '/illustrations/suggestions/barbell.jpg', female: '/illustrations/suggestions/barbell-female.jpg' },
 };
 const SUGGESTION_ILLUSTRATION: Partial<Record<string, SuggestionStudy>> = {};
+/** Suggestions about the week's sets (H1-19): the planning study, never a figure doing another lift (a calf
+ * suggestion showed the split squat). */
+const SUGGESTION_ILLUSTRATION_BY_KIND: Partial<Record<string, string>> = { volume_gap: '/illustrations/suggestions/brain.jpg' };
 const suggestionStudy = (change?: { kind: string; replacementEquipment?: string }): SuggestionStudy =>
   (change?.kind === 'swap_exercise' ? SUGGESTION_ILLUSTRATION_BY_EQUIPMENT[change.replacementEquipment ?? ''] : undefined) ??
   SUGGESTION_ILLUSTRATION[change?.kind ?? ''] ??
@@ -266,7 +269,7 @@ export const suggestionChange = (item: {
   return {
     headline: item.headline,
     reason: item.reason,
-    illustration: statue ?? (female ? study.female ?? SUGGESTION_ILLUSTRATION_DEFAULT.female : study.male),
+    illustration: statue ?? SUGGESTION_ILLUSTRATION_BY_KIND[item.kind ?? ''] ?? (female ? study.female ?? SUGGESTION_ILLUSTRATION_DEFAULT.female : study.male),
   };
 };
 

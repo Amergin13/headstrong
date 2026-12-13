@@ -4,7 +4,7 @@
  * Follows `EXERCISE_BRIEF_BLUEPRINT` (`src/engine/contentStrategy.ts`):
  * - Line 1: Overall Progress Against Goals (plain trajectory verdict backed by concrete load/rep
  *   figures in kg/lb rounded to 0.1, or anchor-lift movement-pattern progression on a one-off swap;
- *   never bare KPI label dumps or percentages).
+ *   never a bare KPI label without its trend, never percentages).
  * - Line 2: Today's Session Action -> Goal Outcome (what today's load, rep range, or swap is doing
  *   and how that reaches the athlete's goal, without duplicating set/rep/weight/RIR table cells,
  *   tempo/rest/RIR execution cues, or weekly muscle set benchmarks).
@@ -14,7 +14,7 @@
  */
 import { EXERCISE_BRIEF_LINE_MAX_CHARS } from '../engine/contentStrategy';
 import { round1 } from '../utils/units';
-import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg } from '../engine/e1rm';
+import { getBodyweightLoadRatio, isAssistedExercise, isTimedExercise, usesTwoDumbbells, bestSessionE1rmKg, estimatedMaxChange, ESTIMATED_MAX_STEADY_PCT } from '../engine/e1rm';
 import { bodyweightOnDate } from '../engine/ema';
 import { getWorkoutCompletedAt } from '../engine/recovery';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
@@ -207,8 +207,8 @@ export function buildSwappedExerciseCopy(params: {
   return { firstSessionLine1, line2, factLine1, factLine2 };
 }
 
-/** Line 1 on an exercise's first time: the card already names it, so it says "this exercise". */
-export const FIRST_TIME_LINE1 = 'First time on this exercise.';
+/** Line 1 on an exercise's first time (user's exercise card spec, H1-19): no baseline yet, today sets it. */
+export const FIRST_TIME_LINE1 = "No baseline yet: today's sets give your starting point.";
 
 /**
  * Single source of truth for non-swapped Line 1 (Overall Progress Against Goals),
@@ -229,17 +229,8 @@ export function buildGoalDrivenLine1(params: {
   // A long bodyweight qualifier shortens, then gives way, when it would push line 1 past two lines (the fact
   // line keeps it in full).
   if (!params.bwQualifier || full.line1.length <= EXERCISE_BRIEF_LINE_MAX_CHARS) return full;
-  const { sessionCount, firstValue = 0, latestValue = firstValue, formatLoad = (kg: number) => `${round1(kg)} kg` } = params;
-  const delta = latestValue - firstValue;
-  const compact =
-    params.metric === 'e1rm' && sessionCount >= 2
-      ? `Your estimated max (with bodyweight) is ${formatLoad(latestValue)}${
-          delta > 0 ? `, up ${formatLoad(delta)}` : delta < 0 ? `, down ${formatLoad(Math.abs(delta))}` : ', steady'
-        }.`
-      : undefined;
   const line1 = fitBriefLine(
     buildGoalDrivenLine1Unfitted({ ...params, bwQualifier: ' (with bodyweight)' }).line1,
-    ...(compact ? [compact] : []),
     buildGoalDrivenLine1Unfitted({ ...params, bwQualifier: '' }).line1
   );
   return { line1, factLine1: full.factLine1 };
@@ -300,14 +291,17 @@ function buildGoalDrivenLine1Unfitted(params: Parameters<typeof buildGoalDrivenL
     return say(`Your added weight is steady at ${formatLoad(last)} over ${sessions}.`, `Added weight has stayed at ${formatLoad(last)} over ${sessions}.`);
   }
 
-  // Default: metric === 'e1rm' (said "estimated max" everywhere the athlete reads it)
+  // Default: metric === 'e1rm' (said "estimated max" everywhere the athlete reads it). The figure first, then the
+  // trend over every session shown; a move under ESTIMATED_MAX_STEADY_PCT reads as steady, like the trend line.
   const first = round1(firstValue ?? 0);
-  if (sessionCount === 1) return say(`Your starting estimated max${bwQualifier} is ${formatLoad(first)}.`, `Estimated max${bwQualifier} from your first session: ${formatLoad(first)}.`);
+  const label = `Estimated max${bwQualifier}`;
+  if (sessionCount === 1) return say(`Starting estimated max${bwQualifier}: ${formatLoad(first)}.`, `Estimated max${bwQualifier} from your first session: ${formatLoad(first)}.`);
   const last = round1(latestValue ?? first);
   const delta = round1(last - first);
-  if (delta > 0) return say(`Your estimated max${bwQualifier} is up ${formatLoad(delta)} over ${sessions}, to ${formatLoad(last)}.`, `Estimated max${bwQualifier} has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
-  if (delta < 0) return say(`Your estimated max${bwQualifier} is ${formatLoad(last)}, down ${formatLoad(Math.abs(delta))} over ${sessions}.`, `Estimated max${bwQualifier} has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
-  return say(`Your estimated max${bwQualifier} is steady at ${formatLoad(last)} over ${sessions}.`, `Estimated max${bwQualifier} has stayed at ${formatLoad(last)} over ${sessions}.`);
+  const change = estimatedMaxChange(first, last);
+  if (change === 'up') return say(`${label}: ${formatLoad(last)} (up ${formatLoad(delta)} over ${sessions}).`, `Estimated max${bwQualifier} has risen by ${formatLoad(delta)} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+  if (change === 'down') return say(`${label}: ${formatLoad(last)} (down ${formatLoad(Math.abs(delta))} over ${sessions}).`, `Estimated max${bwQualifier} has dropped by ${formatLoad(Math.abs(delta))} over ${sessions} (from ${formatLoad(first)} to ${formatLoad(last)}).`);
+  return say(`${label}: ${formatLoad(last)} (steady over ${sessions}).`, `Estimated max${bwQualifier} is steady at ${formatLoad(last)} over ${sessions} (within ${ESTIMATED_MAX_STEADY_PCT}% of ${formatLoad(first)}).`);
 }
 
 /**
@@ -335,7 +329,12 @@ export function buildGoalDrivenLine2(params: {
   prevReps: number;
   maxReps: number;
   lastMaxReps?: number;
-}): { line2: string; factLine2: string } {
+  /** Today's target reps in the tank and working sets, and last time's working sets (the set table's numbers). */
+  targetRir?: number;
+  plannedSetCount?: number;
+  prevSetCount?: number;
+  formatLoad?: (kg: number) => string;
+}): { line2: string; factLine2: string; setTable?: boolean } {
   // Each line fits two lines on a phone: the muscle, then the rep range (the set table shows it), give way.
   const full = buildGoalDrivenLine2Unfitted(params);
   if (full.line2.length <= EXERCISE_BRIEF_LINE_MAX_CHARS) return full;
@@ -344,7 +343,7 @@ export function buildGoalDrivenLine2(params: {
   return { line2, factLine2: full.factLine2 };
 }
 
-function buildGoalDrivenLine2Unfitted(params: Parameters<typeof buildGoalDrivenLine2>[0]): { line2: string; factLine2: string } {
+function buildGoalDrivenLine2Unfitted(params: Parameters<typeof buildGoalDrivenLine2>[0]): { line2: string; factLine2: string; setTable?: boolean } {
   const {
     readinessState,
     isTimed,
@@ -364,12 +363,18 @@ function buildGoalDrivenLine2Unfitted(params: Parameters<typeof buildGoalDrivenL
     prevReps,
     maxReps,
     lastMaxReps = 0,
+    targetRir,
+    plannedSetCount = 0,
+    prevSetCount = 0,
+    formatLoad,
   } = params;
   // One plain sentence: what to do today, the rep range in brackets, and what it is for (said once).
   const muscle = muscleLabel ? muscleLabel.toLowerCase() : undefined;
   const reps = repRange ? ` (${repRange})` : '';
   const outcome = setIntentPhrase(setIntent(goalPhase, maxReps), muscle);
   const say = (line: string) => ({ line2: line, factLine2: line });
+  // Today's numbers from the set table: the model note keeps this line as written (checkExerciseNote).
+  const sayTable = (line: string) => ({ line2: line, factLine2: line, setTable: true as const });
 
   if (readinessState === 'Amber Shield') {
     if (isTimed) return say('Low recovery today: hold for the planned time.');
@@ -378,6 +383,30 @@ function buildGoalDrivenLine2Unfitted(params: Parameters<typeof buildGoalDrivenL
       return say(fitBriefLine(`Low recovery today: match your last gym weight${reps}; go lighter if it feels heavy.`, `Low recovery today: your last gym weight${reps}; go lighter if it feels heavy.`));
     if (metric === 'reps') return say(`Low recovery today: same reps as last time${reps}.`);
     return say(fitBriefLine(`Low recovery today: same weight as last time${reps}; go lighter if it feels heavy.`, `Low recovery today: last time's weight${reps}; go lighter if it feels heavy.`));
+  }
+
+  // A weighted lift with last time to compare (user's exercise card spec, H1-19): today's numbers from the set
+  // table (weight, reps, reps in the tank) and an added set, not the muscle the card already names.
+  const w = formatLoad && metric === 'e1rm' && !isAssisted && !isTimed && plannedTop > 0 && plannedReps > 0 ? formatLoad(plannedTop) : undefined;
+  if (w && firstBackAfterDays !== undefined && hasOwnHistory) {
+    return sayTable(`First workout back: ${w} for ${plannedReps} reps, with one set fewer.`);
+  }
+  if (w && hasOwnHistory && !isReentry && prevTop > 0) {
+    const action =
+      plannedTop > prevTop + 0.01
+        ? `Step up to ${w} for ${plannedReps} reps`
+        : plannedTop < prevTop - 0.01
+        ? `Drop to ${w} for ${plannedReps} reps`
+        : plannedReps > prevReps
+        ? `Keep ${w} and aim for ${plannedReps} reps`
+        : `Keep ${w} for ${plannedReps} reps`;
+    const added = plannedSetCount - prevSetCount;
+    const tank = targetRir !== undefined && targetRir >= 1 ? ` with ${targetRir} in the tank` : '';
+    if (added > 0) {
+      const more = `plus ${added} more hard ${added === 1 ? 'set' : 'sets'} than last time`;
+      return sayTable(fitBriefLine(`${action}${tank}, ${more}.`, `${action}, ${more}.`));
+    }
+    return sayTable(fitBriefLine(`${action}${tank}${reps}.`, `${action}${tank}.`, `${action}${reps}.`));
   }
 
   if (firstBackAfterDays !== undefined && hasOwnHistory && !isTimed) {
@@ -1050,6 +1079,10 @@ export function buildExerciseInsight(
         prevReps,
         maxReps: exercise.maxReps,
         lastMaxReps: lastEx.maxReps,
+        targetRir: plannedSet?.targetRir,
+        plannedSetCount: exercise.sets.filter(isWorking).length,
+        prevSetCount: lastEx.sets.filter((st) => done(st) && isWorking(st)).length,
+        formatLoad: load,
       }).line2;
 
   return {

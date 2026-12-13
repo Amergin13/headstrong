@@ -30,6 +30,19 @@ export const HARD_SET_MAX_RIR = 3;
 /** Above 12 reps, RIR prediction error rises sharply (Halperin et al., 2022), so RIR credit is dampened. */
 export const HIGH_REP_RIR_DAMPEN_THRESHOLD = 12;
 
+/**
+ * An estimated max that moves less than this share of where it started reads as steady: a rep or a rep in the tank
+ * either way on a light dumbbell moves it a few percent. One band for the exercise card's line 1 and its trend line.
+ */
+export const ESTIMATED_MAX_STEADY_PCT = 3;
+
+/** Up, down or steady (within ESTIMATED_MAX_STEADY_PCT of the first value). */
+export function estimatedMaxChange(first: number, last: number): 'up' | 'down' | 'steady' {
+  if (!(first > 0)) return last > first ? 'up' : last < first ? 'down' : 'steady';
+  const pct = ((last - first) / first) * 100;
+  return Math.abs(pct) < ESTIMATED_MAX_STEADY_PCT ? 'steady' : pct > 0 ? 'up' : 'down';
+}
+
 /** True when a logged set is close enough to failure (<= 3 RIR) to yield a valid E1RM estimate. */
 export function isE1rmEligibleSet(reps: number, rir: number = 0): boolean {
   return reps > 0 && rir <= MAX_E1RM_RIR;

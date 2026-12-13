@@ -338,12 +338,13 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       ? weekForecast.options.find((o) => o.kind !== 'next_week' && (o.kind !== 'add_day' || Boolean(onSetWeekDayChanges)))
       : undefined;
   const [cantMakeOpen, setCantMakeOpen] = useState(false);
-  // Sets per muscle opens as its own page (a drill-in, not an accordion).
+  // Weekly hard sets opens as its own page (a drill-in, not an accordion).
   const [volumeOpen, setVolumeOpen] = useState(false);
   const weekVolume = planWeekVolume && planWeekVolume.week === currentWeek.week ? planWeekVolume : undefined;
+  const weekWorkoutsLeft = currentWeek.workouts.filter((w) => !w.isActive && w.status !== 'done').length;
   const setWeekChanges = (next: Omit<WeekDayChanges, 'weekStart'>) =>
     onSetWeekDayChanges?.(cleanWeekDayChanges({ ...next, weekStart: weekStart(todayStr) }));
-  // Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle (Sets per muscle line 2).
+  // Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle (Weekly hard sets line 2).
   const weekWithout = useMemo(() => {
     const numbers = weekForecast && !weekForecast.onTrack ? weekForecast.notFitting ?? [] : [];
     if (numbers.length === 0) return undefined;
@@ -429,7 +430,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   if (volumeOpen) {
     return (
       <>
-        <DetailHeader title="Sets per muscle" backLabel="Back to Program" onBack={() => setVolumeOpen(false)} />
+        <DetailHeader title="Weekly hard sets" backLabel="Back to Program" onBack={() => setVolumeOpen(false)} />
         <WeeklyVolumeDetail
           className="mt-4"
           workouts={workouts}
@@ -438,6 +439,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           experienceLevel={profile.experienceLevel}
           planWeek={weekVolume}
           without={weekWithout}
+          workoutsLeft={weekWorkoutsLeft}
         />
       </>
     );
@@ -467,7 +469,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           {onOpenMainGoal && <CardDrillInButton onClick={onOpenMainGoal} label={`${story.goalName}. Open your main goal`} />}
         </div>
         {/* Two lines: why the plan's design suits the goal, then the verdict. The rest lives in the goal's drill-in. */}
-        <CoachSummaryText text={`${story.design}\n${story.verdictLabel}. ${story.lines[0]}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        <CoachSummaryText text={`${story.design}\n${story.paceLine ?? `${story.verdictLabel}. ${story.lines[0]}`}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
         {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
         {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">
@@ -598,7 +600,8 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                       {heading}
                     </button>
                   )}
-                  <p className="wk-body mt-2">{step.line}</p>
+                  {/* The phase you're in reads at full strength; the others step back, so the eye lands on now. */}
+                  <p className="wk-body mt-2" style={current ? undefined : { color: 'var(--wk-muted)' }}>{step.line}</p>
 
                   {!current && open && (
                     <div className="flex flex-col gap-3 mt-3">
@@ -633,8 +636,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           </div>
         </div>
         <div className="flex flex-col">
-          <h3 className="wk-label">Workouts</h3>
-          <ObjectRowList>{currentWeek.workouts.filter((w) => !w.isActive).map(renderWorkoutRow)}</ObjectRowList>
+          <ObjectRowList ariaLabel="This week's workouts">{currentWeek.workouts.filter((w) => !w.isActive).map(renderWorkoutRow)}</ObjectRowList>
         {onSetWeekDayChanges && changedThisWeek && (
           <p className="wk-caption flex flex-wrap items-center gap-x-2">
             <span>This week only: {describeChanges()}.</span>
@@ -702,6 +704,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           experienceLevel={profile.experienceLevel}
           planWeek={weekVolume}
           without={weekWithout}
+          workoutsLeft={weekWorkoutsLeft}
           onOpen={() => {
             triggerHaptic('light');
             setVolumeOpen(true);

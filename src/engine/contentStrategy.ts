@@ -12,6 +12,7 @@
 import { ExerciseSession, HomeEquipmentTag, ReadinessState, StrengthPillar } from './types';
 import { formatWeight, kgToUnit, roundDisplayWeight, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from './sets';
+import { estimatedMaxChange } from './e1rm';
 import { objectRelationships } from './objectModel';
 
 // ============================================================================
@@ -233,29 +234,29 @@ export const EXERCISE_BRIEF_BLUEPRINT: ExerciseBriefBlueprint = {
   line1: {
     role: 'Overall Progress Against Goals',
     purpose:
-      'Lead with a plain-English verdict on how strength or output is progressing against the athlete’s goal, backed immediately by the exact empirical figure in kg/lb or reps (never bare KPI labels like "Estimated max: 85 kg" and never percentages). For a one-off swap with no own history, anchor to the replaced lift’s real movement-pattern strength progression when logged; otherwise state the starting baseline.',
+      'The estimated max first, then its trend over every session shown, in brackets (user\'s exercise card spec, H1-19). A move under ESTIMATED_MAX_STEADY_PCT of the first session reads as steady, matching the trend line, so a rep either way on a light dumbbell never reads as a loss. Never percentages. For a one-off swap with no own history, anchor to the replaced lift\'s real movement-pattern strength progression when logged; with no history at all, say there is no baseline yet.',
     examples: [
-      'Your strength is rising—estimated max is up +19 kg over 6 sessions to 114 kg.',
-      'Your push strength is rising—Barbell Bench Press estimated max is up +12.5 kg to 105 kg.',
-      'Your strength is unchanged—estimated max is 95 kg across 3 sessions.',
-      'First time on this exercise.',
+      'Estimated max: 81.8 kg (up 11.5 kg over 10 sessions).',
+      'Estimated max: 29.7 kg (steady over 2 sessions).',
+      'Estimated max: 78 kg (down 4.1 kg over 4 sessions).',
+      "No baseline yet: today's sets give your starting point.",
     ],
   },
   line2: {
-    role: 'Today’s Session Action → Goal Outcome',
+    role: 'Today’s Session Action',
     purpose:
-      'Tell the athlete clearly what they are doing today (keeping the same weight for a rep range, adding reps at the same weight, increasing weight with fewer reps, lowering weight to keep form sharp, keeping last time’s weight on low recovery, matching last gym load on re-entry, or working a swap load) and connect it directly to how that advances their goal (stimulating muscle growth, building overall strength, preserving muscle, or progressing muscle growth based on their movement-pattern progression).',
+      'For a weighted lift with last time to compare: today\'s numbers from the set table (keep, step up to or drop to the weight, for the reps, with the reps in the tank) and an added hard set when today has more than last time. The muscle is not named; the card already shows what the exercise trains. Other cases (first time, low recovery, back at the gym, bodyweight, assisted, timed) say what to do today in plain words.',
     examples: [
-      'Keeping the same weight for 8–12 reps stimulates muscle growth in your chest before the next jump.',
-      'Increasing the weight with fewer reps for 5–8 reps builds overall strength.',
-      'Today’s estimated load for 8–12 reps stimulates muscle growth in your chest based on your push progression.',
-      'Recovery is low today—keeping the same weight for 8–12 reps preserves muscle in your chest without extra fatigue.',
+      'Keep 26 kg and aim for 9 reps with 2 in the tank (8–12 reps).',
+      'Step up to 28 kg for 8 reps with 2 in the tank (8–12 reps).',
+      'Keep 26 kg for 9 reps with 2 in the tank, plus 1 more hard set than last time.',
+      'First workout back: 26 kg for 9 reps, with one set fewer.',
     ],
   },
   invariants: [
     'Strict 2 lines, 1 sentence per line, zero label prefixes (Progress:, Goal:, Summary:, Focus:).',
     'Concrete kg/lb/rep metrics only — zero percentages (%) and zero invented numbers.',
-    'Zero table duplication: never output target weight, single-set rep counts, set counts, RIR, tempo, rest times, or weekly hard-set counts (prescribed rep range like "8–12 reps" is allowed naturally in Line 2).',
+    'Line 1 never repeats the set table. Line 2 repeats today\'s weight, reps and reps in the tank exactly as the set table shows them (a model note keeps the deterministic line 2 as written); never tempo, rest times or weekly hard-set counts.',
     'Never use vague swap idioms ("standing in for", "covering <lift>") or internal engineering jargon.',
     'All changing session context (one-off swaps, gym re-entry, bodyweight leverage setup, opening-set calibration, per-dumbbell / assisted weight cues) belongs in these 2 lines — never by mutating table column headers.',
   ],
@@ -272,8 +273,8 @@ export function buildExerciseBriefContractPrompt(): string {
   return (
     "You write a strict 2-line coaching summary for one exercise in today's workout. Use only the facts given. " +
     `Output exactly two short, scannable lines separated by a newline (under 220 characters total, roughly 10–18 words per line), each line ${EXERCISE_BRIEF_LINE_MAX_CHARS} characters or fewer so it fits two lines on a phone, speaking directly to the athlete as "you", with one sentence per line and zero section headers or prefixes (never write Progress:, Goal:, Summary:, Focus:, or bare label dumps like "Estimated max: 100 kg"). ` +
-    'The card already shows the exercise name, so never name the exercise itself; say "this exercise" (e.g., "First time on this exercise."). ' +
-    'Line 1 shows overall progress against the athlete\'s goals: lead with the plain-English trajectory verdict backed by the exact load, estimated max, or rep figures from the facts (never percentages; e.g., "Your strength is rising—estimated max is up +12.9 kg over 4 sessions to 108.4 kg."). ' +
+    'The card already shows the exercise name, so never name the exercise itself; say "this exercise" (e.g., "No baseline yet: today\'s sets give your starting point."). ' +
+    'Line 1 shows overall progress against the athlete\'s goals: lead with the plain-English trajectory verdict backed by the exact load, estimated max, or rep figures from the facts (never percentages; e.g., "Estimated max: 108.4 kg (up 12.9 kg over 4 sessions)."). ' +
     'For a one-off swap with anchor-lift history in the facts, anchor Line 1 to that real movement-pattern strength progression (e.g., "Your push strength is rising—Barbell Bench Press estimated max is up +12.5 kg to 105 kg."). ' +
     "Line 2 tells the athlete what they are doing today and how it reaches their goal, weaving in the exact target rep range if given in the facts (e.g., \"Keeping the same weight for 8–12 reps stimulates muscle growth in your chest before the next jump.\", \"Increasing the weight with fewer reps for 5–8 reps builds overall strength.\", or for a swap \"Today's estimated load for 8–12 reps stimulates muscle growth in your chest based on your push progression.\"). " +
     'Include any session-specific context from the facts (replacing another lift, returning to the gym, a bodyweight leverage setup, or calibrating load on your opening set) cleanly in these two lines—never use vague idioms like "standing in for" or "covering". ' +
@@ -861,10 +862,12 @@ export function projectExerciseToMobileCard(input: {
   } else {
     const deltaVal = Math.round(kgToUnit(Math.abs(exerciseChunk.Historical_Delta_kg), unit) * 10) / 10;
     const currentVal = goalChunk ? Math.round(kgToUnit(goalChunk.Current_Value, unit) * 10) / 10 : 0;
+    const currentKg = goalChunk?.Current_Value ?? 0;
+    const change = estimatedMaxChange(currentKg - exerciseChunk.Historical_Delta_kg, currentKg);
     line1 =
-      exerciseChunk.Historical_Delta_kg === 0
-        ? `Your estimated max is steady at ${currentVal} ${unit} over ${sessionCount} sessions.`
-        : `Your estimated max is ${exerciseChunk.Historical_Delta_kg > 0 ? 'up' : 'down'} ${deltaVal} ${unit} over ${sessionCount} sessions, to ${currentVal} ${unit}.`;
+      change === 'steady'
+        ? `Estimated max: ${currentVal} ${unit} (steady over ${sessionCount} sessions).`
+        : `Estimated max: ${currentVal} ${unit} (${change} ${deltaVal} ${unit} over ${sessionCount} sessions).`;
     line2 = exerciseChunk.Session_Stimulus_Rule;
   }
 
@@ -946,7 +949,7 @@ export const CONTENT_SCHEMA_DICTIONARY = {
     bannedGenericLabels: ['Submit', 'Done', 'OK'] as const,
   },
   emptyStateBaseline: {
-    line1: 'First time on this exercise.',
+    line1: "No baseline yet: today's sets give your starting point.",
     line2: 'Stop each set with about 2 reps in the tank.',
   },
   milestoneTemplates: {
@@ -1204,11 +1207,13 @@ export function runRotContentAudit(summaries: { exerciseName: string; summary: s
       .map((l) => l.trim())
       .filter(Boolean);
 
-    // Redundant checks (table or weekly volume bar duplication; rep ranges like "8–12 reps" are allowed in Line 2)
-    const summaryWithoutRepRange = summary.replace(/\b\d+\s*[–-]\s*\d+\s*reps?\b/gi, '');
+    // Redundant checks (table or weekly volume bar duplication). Line 2 says today's set-table numbers (weight, reps,
+    // reps in the tank, an added set; H1-19), so only line 1 is held to no sets or reps.
+    const line1 = lines[0] ?? '';
+    const line1WithoutRepRange = line1.replace(/\b\d+\s*[–-]\s*\d+\s*reps?\b/gi, '');
     if (
-      /\b\d+\s*(?:working\s+|hard\s+)?sets?\b/i.test(summary) ||
-      /\b\d+\s*reps?\b/i.test(summaryWithoutRepRange) ||
+      /\b\d+\s*(?:working\s+|hard\s+)?sets?\b/i.test(line1) ||
+      /\b\d+\s*reps?\b/i.test(line1WithoutRepRange) ||
       /\b\d+\s+of\s+\d+\s*[–-]\s*\d+/i.test(summary) ||
       /\b(?:rir|reps?\s+in\s+reserve|reps?\s+to\s+spare)\b/i.test(summary)
     ) {

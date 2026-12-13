@@ -868,7 +868,7 @@ const kgRange = (r: Range, unit: WeightUnit) => {
 
 /**
  * The expectation as one sentence: "Over 6 weeks, a realistic gain is 1.2–2.4 kg, …"; `short` for a
- * goal card ("Realistic over 6 weeks: 1.2–2.4 kg gained, at most half of it muscle."), empty without a weigh-in.
+ * goal card ("Over 6 weeks, expect 1.2–2.4 kg total, with up to half from new muscle."), empty without a weigh-in.
  */
 export function describeGoalExpectation(e: GoalExpectation, unit: WeightUnit, form: 'full' | 'short' = 'full'): string {
   const over = `Over ${plural(e.weeks, 'week')}`;
@@ -876,8 +876,9 @@ export function describeGoalExpectation(e: GoalExpectation, unit: WeightUnit, fo
     // Goal cards count in kg, never percentages, so the short form needs a weigh-in.
     if (!e.weightKg) return '';
     const head = `Realistic over ${plural(e.weeks, 'week')}`;
-    if (e.phase === 'Lean Bulk') return `${head}: ${kgRange(e.weightKg, unit)} gained, at most half of it muscle.`;
-    if (e.phase === 'Cut / Recomp') return `${head}: ${kgRange(e.weightKg, unit)} lost, with your lifts as strong as now.`;
+    // User's Body card copy (H1-19); "up to half" keeps the science (at most half of a gain is muscle).
+    if (e.phase === 'Lean Bulk') return `${over}, expect ${kgRange(e.weightKg, unit)} total, with up to half from new muscle.`;
+    if (e.phase === 'Cut / Recomp') return `Expect ${kgRange(e.weightKg, unit)} over ${plural(e.weeks, 'week')}.`;
     return `${head}: your weight within ${formatPreciseWeight(Math.abs(e.weightKg.max), unit)}.`;
   }
 
@@ -1252,6 +1253,8 @@ export interface PlanGoalStory {
   lines: [string, string];
   /** Why the plan's design suits the goal (planDesignLine). */
   design: string;
+  /** Build Muscle: the Main goal card's line 2, the body weight pace (goalPaceLine). */
+  paceLine?: string;
   signs: PlanGoalSign[];
   /** What is realistic over this plan's length, then whether the athlete is tracking on it. */
   expectation: string;
@@ -1356,6 +1359,10 @@ export function planDesignLine(plan: TrainingPlan, phase: GoalPhase, exerciseCat
     times > 0 && times < TIMES_A_WEEK.length && share * 2 > counts.length
       ? ` train ${share === counts.length ? 'each muscle' : 'most muscles'} ${TIMES_A_WEEK[times]}`
       : '';
+  // Build Muscle (user's goal card guideline, 2026-12-12): the principle, tied to the plan's workouts a week.
+  if (phase === 'Lean Bulk') {
+    return `Muscle growth comes from weekly hard sets per muscle group, spread across ${lifts.length} workouts so you recover well.`;
+  }
   const repsPart = reps ? ` with the main lifts at ${reps.replace('-', '–')} reps` : '';
   const why =
     phase === 'Cut / Recomp'
@@ -1364,6 +1371,26 @@ export function planDesignLine(plan: TrainingPlan, phase: GoalPhase, exerciseCat
       ? 'so you keep adding muscle slowly while staying lean'
       : 'because hard sets spread across the week are what grow muscle';
   return `Why this plan: ${lifts.length} workouts a week${often},${repsPart ? `${repsPart},` : ''} ${why}.`;
+}
+
+/**
+ * Line 2 of the Main goal card for Build Muscle (user's guideline, 2026-12-12): the body weight pace (weightPace, the
+ * figure Body and the goal check use) with its number, and when off pace one small food step. Undefined for other
+ * goals, which keep the verdict and what changed.
+ */
+export function goalPaceLine(pace: ReturnType<typeof weightPace>, phase: GoalPhase, fmtKg: (kg: number) => string): string | undefined {
+  if (phase !== 'Lean Bulk') return undefined;
+  if (!pace) return 'Log your body weight weekly to see if your nutrition is matching your training.';
+  const perWeek = round1(Math.abs(pace.perWeekKg));
+  if (pace.pace === 'on') return `Body weight is on track (+${fmtKg(perWeek)} a week, the right pace for building muscle).`;
+  if (pace.pace === 'faster') return `Body weight is up ${fmtKg(perWeek)} a week—easing food intake slightly will keep gains lean.`;
+  const where =
+    Math.abs(pace.perWeekKg) < 0.1
+      ? 'is flat over the last 2 weeks'
+      : pace.perWeekKg > 0
+      ? `is up ${fmtKg(perWeek)} a week`
+      : `is down ${fmtKg(perWeek)} a week`;
+  return `Body weight ${where}—a small bump in daily food will support growth.`;
 }
 
 export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPlan; overview: PlanOverview; exerciseCatalog?: ExerciseDefinition[] }): PlanGoalStory {
@@ -1487,6 +1514,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     verdictLabel: PLAN_GOAL_VERDICT_LABEL[verdict],
     lines: [line1, line2],
     design: planDesignLine(plan, phase, input.exerciseCatalog),
+    paceLine: goalPaceLine(weightPace(biometrics, phase), phase, fmtKg),
     signs,
     expectation,
     expectationChecks,
@@ -1511,7 +1539,7 @@ export interface GoalExpectationProfile {
   expectation: GoalExpectation;
   /** "Over 6 weeks, a realistic gain is 1.2–2.4 kg, at most half of it muscle, with your main lifts up about 3–6%." plus tracking. */
   sentence: string;
-  /** Kg only, for goal cards and the Body card: "Realistic over 6 weeks: 1.2–2.4 kg gained, at most half of it muscle." Empty without a weigh-in. */
+  /** Kg only, for goal cards and the Body card: "Over 6 weeks, expect 1.2–2.4 kg total, with up to half from new muscle." Empty without a weigh-in. */
   short: string;
   /** For the Strength card: "Realistic over 6 weeks: main lifts up about 3–6%." */
   liftsShort: string;

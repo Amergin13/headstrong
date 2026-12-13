@@ -29,6 +29,8 @@ interface WeeklyVolumeCardProps {
   planWeek?: PlanWeekVolume;
   /** Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle, for line 2. */
   without?: { names: string[]; sets: Record<string, number> };
+  /** The plan week's lifting workouts still to do (0 once the week is done). */
+  workoutsLeft?: number;
   className?: string;
 }
 
@@ -76,14 +78,14 @@ function useWeekMuscles({ workouts, exerciseCatalog, goalPhase = 'Lean Bulk', ex
 }
 
 /**
- * Sets per muscle, a section of the This week card (H1-11). The point of the sets: enough of them each week is what
+ * Weekly hard sets, a section of the This week card (H1-11; named to match the Main goal card, H1-19). The point of the sets: enough of them each week is what
  * makes a muscle grow (or, losing fat, keeps it). Line 1 says which muscles get enough (weeklyMuscleSummary); line 2
  * shows only when the week is short on days: what the workouts that don't fit would cost. The arrow opens each muscle on its own page (WeeklyVolumeDetail).
  */
 export const WeeklyVolumeCard: React.FC<WeeklyVolumeSummaryProps> = (props) => {
-  const { planWeek, without, onOpen, className = '' } = props;
+  const { planWeek, without, workoutsLeft, onOpen, className = '' } = props;
   const muscles = useWeekMuscles(props);
-  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without });
+  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without, workoutsLeft });
   return (
     <section
       aria-labelledby="program-weekly-volume-title"
@@ -92,10 +94,10 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeSummaryProps> = (props) => {
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id="program-weekly-volume-title" className="wk-label">
-          Sets per muscle
+          Weekly hard sets
         </h3>
         {onOpen && muscles.length > 0 && (
-          <CardDrillInButton onClick={onOpen} label={`Sets per muscle. Open each of the ${muscles.length} muscles`} />
+          <CardDrillInButton onClick={onOpen} label={`Weekly hard sets. Open each of the ${muscles.length} muscles`} />
         )}
       </div>
       <CoachSummaryText text={lines.join('\n')} splitBy="lines" swapKey={`muscles-${lines.join('-')}`} />
@@ -104,17 +106,17 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeSummaryProps> = (props) => {
 };
 
 /**
- * The Sets per muscle page: each muscle as a flat object row (name, what its sets do, the week's sets on the right)
+ * The Weekly hard sets page: each muscle as a flat object row (name, what its sets do, the week's sets on the right)
  * with a scale under it (too few · enough · most growth) and a tick at the week's sets. Muscles with too few first.
  */
 export const WeeklyVolumeDetail: React.FC<WeeklyVolumeCardProps> = (props) => {
-  const { planWeek, without, className = '' } = props;
+  const { planWeek, without, workoutsLeft, className = '' } = props;
   const muscles = useWeekMuscles(props);
-  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without });
+  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without, workoutsLeft });
   const words = muscleZoneWords(muscles.find((m) => m.scale)?.scale?.aim ?? 'grow');
   const onPlan = Boolean(planWeek);
   return (
-    <section aria-label="Sets per muscle this week" className={`wk-card flex flex-col gap-2 ${className}`.trim()}>
+    <section aria-label="Weekly hard sets per muscle" className={`wk-card flex flex-col gap-2 ${className}`.trim()}>
       <CoachSummaryText text={lines.join('\n')} splitBy="lines" swapKey={`muscles-${lines.join('-')}`} />
       {muscles.length > 0 && (
         <>
@@ -126,7 +128,7 @@ export const WeeklyVolumeDetail: React.FC<WeeklyVolumeCardProps> = (props) => {
               </span>
             ))}
           </p>
-          <ul className="wk-object-rows" aria-label="Sets per muscle this week">
+          <ul className="wk-object-rows" aria-label="Weekly hard sets per muscle">
             {muscles.map((m) => {
               const sets = weekMuscleSets(m);
               const line = muscleZoneLine(m);

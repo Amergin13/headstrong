@@ -1204,21 +1204,18 @@ export function muscleZoneLine(m: ExerciseWeeklyMuscleVolume): string {
   return words;
 }
 
-const listMuscles = (names: string[]): string => {
-  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
-  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
-};
-
 /**
- * Sets per muscle, answer first (the Program page's This week card, H1-19). Line 1 always: what the week does for the
- * goal, naming the muscles that get too few rather than a fraction ("Every muscle except your back and calves gets the
- * sets it needs to grow this week."); on a plan judged on the sets planned, off one on the last 7 days. Line 2 only
- * when the week is short on days (`without`): what the workouts that don't fit would cost, by muscle.
+ * Weekly hard sets, count first (the Program page's This week card, H1-19). Judged on the plan week's sets, done and
+ * still to come (off a plan, the last 7 days). Line 1 leads with how many muscles are on track; line 2 names up to 3
+ * that are light, or, with 4 or more, points to the muscle-by-muscle page (never "and N more"). When the week is short
+ * on days (`without`), line 2 says instead what the workouts that don't fit would cost.
  */
 export function weeklyMuscleSummary(
   muscles: ExerciseWeeklyMuscleVolume[],
   opts: {
     lighterWeek?: boolean;
+    /** The plan week's lifting workouts still to do (0 once the week is done). */
+    workoutsLeft?: number;
     /** The workouts that don't fit this week: their names and the sets they give each muscle (plannedWeeklyMuscleSets). */
     without?: { names: string[]; sets: Record<string, number> };
   } = {}
@@ -1226,39 +1223,70 @@ export function weeklyMuscleSummary(
   const onPlan = muscles.some((m) => m.planned !== undefined);
   const judged = onPlan ? muscles.filter((m) => (m.planned ?? 0) > 0) : muscles;
   const aim = judged.find((m) => m.scale)?.scale?.aim ?? 'grow';
-  const need = aim === 'keep' ? 'keep its muscle' : 'grow';
-  // Muscle names are singular ("chest") or plural ("hamstrings"), so the lines that name them avoid a verb that agrees.
-  const shortNeed = aim === 'keep' ? 'keep muscle' : 'grow';
+  const keep = aim === 'keep';
+  const target = keep ? 'muscle-keeping target' : 'growth target';
   const lower = (m: ExerciseWeeklyMuscleVolume) => m.muscleName.toLowerCase();
-  const when = onPlan ? 'this week' : 'over the last 7 days';
+  // "Rear shoulders, hamstrings, and calves" (a series comma); a name is plural when it ends in s ("calves", not "chest").
+  const series = (names: string[]) =>
+    names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+  const pluralNames = (names: string[]) => names.length > 1 || /s$/.test(names[0] ?? '');
+  const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const zones = judged.map((m) => ({ m, zone: weekMuscleZone(m) }));
-  const tooFew = zones.filter((z) => z.zone === 'too_few').map((z) => z.m);
-  const enough = zones.filter((z) => z.zone !== 'too_few').map((z) => z.m);
-  let line1: string;
-  if (onPlan && opts.lighterWeek) line1 = 'A lighter week: fewer sets on purpose, so your body recovers before the next block.';
-  else if (judged.length === 0) line1 = 'No sets this week yet: sets you log count towards each muscle.';
-  else if (tooFew.length === 0) line1 = `Every muscle gets the sets it needs to ${need} ${when}.`;
-  else if (enough.length === 0) line1 = `Every muscle gets fewer sets than it needs to ${need} ${when}.`;
-  else if (tooFew.length * 2 <= judged.length)
-    line1 = `Every muscle except your ${listMuscles(tooFew.map(lower))} gets the sets it needs to ${need} ${when}.`;
-  else {
-    const most = [...enough].sort((a, b) => weekMuscleSets(b) - weekMuscleSets(a));
-    line1 = onPlan
-      ? `This week gives your ${listMuscles(most.map(lower))} enough sets to ${shortNeed}; the rest get fewer.`
-      : `The last 7 days gave your ${listMuscles(most.map(lower))} enough sets to ${shortNeed}; the rest got fewer.`;
+  // Furthest below the floor first (sets short of it), so "led by" names the biggest gaps.
+  const shortBy = (m: ExerciseWeeklyMuscleVolume) => (m.scale ? m.scale.floor - weekMuscleSets(m) : 0);
+  const light = zones.filter((z) => z.zone === 'too_few').map((z) => z.m).sort((a, b) => shortBy(b) - shortBy(a));
+  // Name every gap up to 3; with more, the count and the two biggest (the chevron opens the rest, never "Tap").
+  const gapLine = (past: boolean) => {
+    const names = light.map(lower);
+    if (names.length <= 3) return `${capital(series(names))} ${pluralNames(names) ? (past ? 'were' : 'are') : past ? 'was' : 'is'} below target.`;
+    return `${names.length} muscles ${past ? 'were' : 'are'} below target, led by ${names[0]} and ${names[1]}.`;
+  };
+  const total = judged.length;
+  const on = total - light.length;
+  const left = opts.workoutsLeft;
+  const done = onPlan && left === 0;
+  const allOf = total === 1 ? `your ${lower(judged[0])}` : `all ${total} muscles`;
+  const workoutWord = (n: number) => `${n} remaining ${n === 1 ? 'workout' : 'workouts'}`;
+
+  let lines: string[];
+  if (onPlan && opts.lighterWeek) {
+    lines = ['A lighter week: fewer hard sets on purpose.', 'Your body recovers before the next block.'];
+  } else if (total === 0) {
+    lines = ['No hard sets this week yet.', 'Each set you log counts towards its muscles.'];
+  } else if (!onPlan) {
+    const head = light.length === 0 ? `All ${total} muscles got enough hard sets to ${keep ? 'keep muscle' : 'grow'} in the last 7 days.` : `${on} of ${total} muscles got enough hard sets to ${keep ? 'keep muscle' : 'grow'} in the last 7 days.`;
+    lines =
+      light.length === 0
+        ? [head]
+        : [head, gapLine(true)];
+  } else if (light.length === 0) {
+    lines = done
+      ? [`${total} of ${total} muscles hit their weekly hard-set target.`, `Every muscle got the hard sets it needs to ${keep ? 'keep its muscle' : 'grow'}.`]
+      : left
+      ? [`On track for ${allOf}.`, `Finish your ${workoutWord(left)} to hit every ${target}.`]
+      : [`On track for ${allOf} this week.`];
+  } else if (light.length <= 3) {
+    lines = done
+      ? [`${on} of ${total} muscles hit their weekly hard-set target.`, gapLine(true)]
+      : [`On track for ${on} of ${total} muscles this week.`, gapLine(false)];
+  } else {
+    lines = done
+      ? [`${on} of ${total} muscles hit their weekly hard-set target.`, gapLine(true)]
+      : [`${on} of ${total} muscles ${on === 1 ? 'is' : 'are'} on track to hit their ${target} this week.`, gapLine(false)];
   }
+
   const without = opts.without;
-  if (!onPlan || !without || without.names.length === 0) return [line1];
-  const workouts = listMuscles(without.names);
+  if (!onPlan || !without || without.names.length === 0) return lines;
+  const workouts = series(without.names);
   const dropping = zones
     .filter((z) => z.zone !== 'too_few' && z.m.scale)
     .filter((z) => muscleVolumeZone(Math.max(0, weekMuscleSets(z.m) - (without.sets[z.m.muscleKey] ?? 0)), z.m.scale!) === 'too_few')
-    .map((z) => z.m);
-  const line2 =
+    .map((z) => lower(z.m));
+  const costLine =
     dropping.length === 0
-      ? `Even without ${workouts} this week, no muscle drops below the sets it needs to ${need}.`
-      : `Without ${workouts} this week, your ${listMuscles(dropping.map(lower))} won't get enough sets to ${shortNeed}.`;
-  return [line1, line2];
+      ? `Even without ${workouts} this week, no muscle drops below its ${target}.`
+      : `Without ${workouts} this week, your ${series(dropping.length > 3 ? [...dropping.slice(0, 2), `${dropping.length - 2} other muscles`] : dropping)} won't get enough hard sets to ${keep ? 'keep muscle' : 'grow'}.`;
+  return [lines[0], costLine];
 }
 
 export function buildProgramWeeklyMuscleVolumes(params: {
