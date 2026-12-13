@@ -41,6 +41,7 @@ export type CoachIntentId =
   | 'short_on_time'
   | 'workout_length'
   | 'plan_reset'
+  | 'combine_workouts'
   | 'missed'
   | 'soreness'
   | 'bad_sleep'
@@ -212,6 +213,13 @@ export const COACH_INTENTS: CoachIntent[] = [
       /\b(to failure|till failure|until failure|failure|rir|reps? in reserve|reps? to spare|reps? in the tank|left in the tank|how hard (should|do) i)\b/.test(
         m,
       ) && !/\be?1rm\b/.test(m),
+  },
+  {
+    id: 'combine_workouts',
+    about: 'folding, combining or merging two workouts into one (the app keeps each whole; the week forecast says what fits)',
+    test: (m) =>
+      /\b(fold|folding|combine|combining|merge|merging|squeeze|cram|double[- ]?up)\b/.test(m) &&
+      /\b(workouts?|sessions?|into (one|a single)|together|and (abs|arms|back|legs|chest|shoulders|delts)|into (chest|legs|upper|lower|full|shoulders|delts))\b/.test(m),
   },
   {
     id: 'two_a_day',
@@ -528,6 +536,11 @@ export const COACH_INTENT_OVERLAPS: {
     why: 'a missed workout gets the coming-back answer; the plain recovery check comes after the everyday answers',
   },
   {
+    first: 'combine_workouts',
+    then: 'two_a_day',
+    why: '"combine two workouts into one" asks to fold the plan\'s workouts, answered with the week forecast; two sessions in a day is a different question',
+  },
+  {
     first: 'two_a_day',
     then: 'should_train',
     why: '"should I train every day?" is about frequency, not about today\'s recovery',
@@ -621,6 +634,9 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: "i can't make monday", intent: 'training_days_scope' },
   { msg: "i'm away on sunday", intent: 'training_days_scope' },
   { msg: 'i have time on saturday', intent: 'training_days_scope' },
+  { msg: 'fold legs and abs into chest and back this week', intent: 'combine_workouts' },
+  { msg: 'can i combine two workouts into one?', intent: 'combine_workouts' },
+  { msg: 'merge my last two sessions this week', intent: 'combine_workouts' },
   { msg: 'i missed two workouts this week', intent: 'missed' },
   { msg: 'i skipped yesterday, do i need to make it up?', intent: 'missed' },
   { msg: "i've been away for a while", intent: 'missed' },

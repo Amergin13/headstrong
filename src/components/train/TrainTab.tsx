@@ -77,7 +77,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, formatTrainingDays, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn } from '../../services/sessionSchedule';
+import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -899,7 +899,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
     return forecast && !forecast.onTrack ? forecast : undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trainingDayList.join(","), weekChanges, todayDateStr, workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts, exerciseCatalog, activeWorkout.programWorkoutNumber]);
-  const weekNeedsToday = weekShort && !isTrainingDate(todayDateStr, trainingDayList, weekChanges) ? weekShort : undefined;
+  // The week forecast's one day-to-add option, the same one Program shows (never a suggestion of the Workout tab's own).
+  const weekAddDay = weekShort?.options.find((o) => o.kind === 'add_day');
+  const weekNeedsToday =
+    weekAddDay?.days?.includes(weekdayOf(todayDateStr)) && !isTrainingDate(todayDateStr, trainingDayList, weekChanges) ? weekAddDay : undefined;
   const offerToday = weekChanges?.dismissed ? undefined : weekNeedsToday;
   const isRestDayToday = activeWorkout.date > todayDateStr && completedSets === 0;
   // A day off the week needs: today stays a rest day, with its workout hidden, until the athlete accepts the "Train …
@@ -938,17 +941,6 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const inFocus = canFocus && focusStarted;
 
   const todayWeekday = weekdayOf(todayDateStr);
-  // The why, in plain words (H1-19): what training today does for this week's sets, and that the change is this week only.
-  // Today fits every workout left when the week is one day short (the add-day option names how many days it needs).
-  const offerTodayReason = (() => {
-    if (!offerToday) return '';
-    const short = offerToday.options.find((o) => o.kind === 'add_day')?.days?.length ?? 0;
-    const aim = profile.goalPhase === 'Cut / Recomp' ? 'to keep its muscle' : 'to grow';
-    const back = `Next week goes back to ${formatTrainingDays(trainingDayList)}.`;
-    return short === 1
-      ? `Training today fits every workout left into this week, so each muscle gets the sets it needs ${aim}. ${back}`
-      : `Training today fits one more workout into this week, so each muscle gets more of the sets it needs ${aim}. ${back}`;
-  })();
   const restLines = useMemo(
     () => restDayLines(workouts, exerciseCatalog, Date.now(), readiness.state),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -958,7 +950,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const inspectedRestDay = inspectedDay && !inspectedDay.isToday && inspectedDay.status === 'rest' ? inspectedDay : null;
   // A rest day ahead this week that the week needs (H1-19): the same suggestion as on the Program page, in place of the
   // rest day view, until accepted or dismissed.
-  const addDayOption = weekShort && !weekChanges?.dismissed ? weekShort.options.find((o) => o.kind === 'add_day') : undefined;
+  const addDayOption = !weekChanges?.dismissed ? weekAddDay : undefined;
   const offerRestDay =
     inspectedRestDay && onUpdateProfile && addDayOption?.days && inspectedRestDay.date > todayDateStr && weekStart(inspectedRestDay.date) === weekStart(todayDateStr) && addDayOption.days.includes(weekdayOf(inspectedRestDay.date))
       ? addDayOption
@@ -1047,17 +1039,18 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         <section aria-label="This week" className="wk-card overflow-hidden">
           <Suggestion
             illustration={OFFER_TODAY_ILLUSTRATION}
-            headline={`Train ${formatSentenceCase(rawSessionName).charAt(0).toLowerCase()}${formatSentenceCase(rawSessionName).slice(1)} today`}
-            reason={offerTodayReason}
+            headline={offerToday.headline}
+            reason={offerToday.reason}
             applied={false}
             onAccept={() => {
               triggerHaptic('success');
+              const days = (offerToday.days ?? [todayWeekday]) as WeekdayShort[];
               onUpdateProfile?.({
                 weekDayChanges: cleanWeekDayChanges({
                   ...weekChanges,
                   weekStart: todayDateStr,
-                  added: [...(weekChanges?.added ?? []), todayWeekday],
-                  removed: (weekChanges?.removed ?? []).filter((d) => d !== todayWeekday),
+                  added: [...(weekChanges?.added ?? []), ...days],
+                  removed: (weekChanges?.removed ?? []).filter((d) => !days.includes(d)),
                 }),
               });
             }}

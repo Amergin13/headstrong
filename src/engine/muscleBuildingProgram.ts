@@ -1245,15 +1245,17 @@ export interface PlanWeekOverview {
   workouts: PlanWorkoutOverview[];
 }
 
-/** One way to keep the week's main lifts when the workouts left don't fit the days left (PlanWeekForecast). */
+/**
+ * One way to handle a week whose workouts left don't fit the days left (PlanWeekForecast). Only changes the app makes
+ * itself with one tap: add a day this week (as many workouts as it fits), or let the rest move into next week, which
+ * needs no change (the plan waits). The Workout tab and Program show the same add_day option, never their own.
+ */
 export interface PlanWeekOption {
-  kind: 'add_day' | 'main_lifts_only' | 'next_week';
+  kind: 'add_day' | 'next_week';
   /** Line 1: the change, in a few words. */
   headline: string;
   /** Line 2: what it does for the week. */
   reason: string;
-  /** For the coach, who makes the change in the workout once it starts. */
-  coachPrompt?: string;
   /** add_day: the days to add, this week only (H1-19). */
   days?: string[];
 }
@@ -1262,8 +1264,7 @@ export interface PlanWeekOption {
  * Is the week on track (H1-11)? Main-lift working sets done this plan week and still to come in its workouts,
  * against the days left to train: the athlete's preferred days when set (habit anchor), else the calendar days.
  * Two lines (the verdict, then the main lifts), and when the workouts left don't fit, the ways to keep the
- * week's main lifts: add a day, fold the next two workouts into one with main lifts only, or let one move into
- * next week: the plan waits, and its sets still count toward the plan week (science register
+ * week's main lifts: add a day (or as many as are free), or let the rest move into next week: the plan waits, and its sets still count toward the plan week (science register
  * `periodisation-return-after-gap`). Undefined for a week that isn't current.
  */
 export interface PlanWeekForecast {
@@ -1362,8 +1363,10 @@ export function planWeekForecast(input: {
   const options: PlanWeekOption[] = [];
   const spare = openDays.filter((d) => !days.includes(d) && !unavailableDays.includes(d));
   const short = left.length - days.length;
-  if (spare.length >= short) {
-    const addedDays = spare.slice(0, short);
+  if (spare.length > 0) {
+    // As many free days as the week needs. When there are fewer, only the next one: it fits one more workout this week
+    // without stacking workouts on back-to-back days, and the rest wait for next week.
+    const addedDays = spare.length >= short ? spare.slice(0, short) : spare.slice(0, 1);
     const added = addedDays.map((d) => WEEKDAY_LONG[d]);
     const usual = WEEKDAY_SHORT.slice(1).concat('Sun').filter((d) => usualDays.includes(d)).map((d) => WEEKDAY_LONG[d]);
     // The workout that lands on an added day: the workouts left go on the week's days in order, the added ones included.
@@ -1371,6 +1374,8 @@ export function planWeekForecast(input: {
     const landing = (d: string) => left[withAdded.indexOf(d)];
     const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
     const back = hasDays && usual.length > 0 ? ` Next week goes back to ${and(usual)}.` : '';
+    const stillMoving = left.slice(withAdded.length).map(name);
+    const fitsAll = stillMoving.length === 0;
     options.push({
       kind: 'add_day',
       headline:
@@ -1379,18 +1384,12 @@ export function planWeekForecast(input: {
           : hasDays
           ? `Add ${and(added)} this week`
           : `Add ${and(added)}`,
-      reason: `It fits every workout left into this week, so each muscle gets this week's planned sets.${back}`,
+      reason: fitsAll
+        ? `It fits every workout left into this week, so each muscle gets this week's planned sets.${back}`
+        : `It fits one more workout into this week; ${and(stillMoving)} ${
+            stillMoving.length === 1 ? 'moves' : 'move'
+          } into next week, and ${stillMoving.length === 1 ? 'its' : 'their'} sets still count.${back}`,
       days: addedDays,
-    });
-  }
-  if (left.length >= 2) {
-    const [first, second] = left;
-    const both = plannedMain(first.workoutNumber) + plannedMain(second.workoutNumber);
-    options.push({
-      kind: 'main_lifts_only',
-      headline: `Fold ${name(second)} into ${name(first)}`,
-      reason: `Both workouts' main lifts in one, ${both} sets, leaving out the secondary lifts.`,
-      coachPrompt: `Fold ${name(second)} into ${name(first)} this week: keep the main lifts of both and leave out the secondary lifts.`,
     });
   }
   const moving = left.slice(days.length).map(name);

@@ -198,6 +198,19 @@ export const SCENARIOS: Scenario[] = [
       turns: [{ user, expect: { reply: /nothing to make up: the plan waits, and that workout's sets still count toward its week/, noChange: true } }],
     })
   ),
+  // Combining two workouts into one isn't something the app does (the Program card that asked the coach to "fold" them
+  // was removed): the coach changes nothing and never says it did.
+  {
+    id: 'fold-two-workouts-not-done',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [
+      {
+        user: 'Fold Legs and abs into Chest and back this week: keep the main lifts of both and leave out the secondary lifts.',
+        expect: { noChange: true, reply: /^Treise keeps each workout whole rather than folding two into one/, replyNot: /\b(I've (folded|combined|merged|added|moved|changed)|done that)\b/i },
+      },
+    ],
+  },
   // Workout structure: main lifts first, smaller lifts after. A request to put a smaller lift first keeps it after
   // the main lifts and says why; a question about the order is answered, never acted on.
   {
