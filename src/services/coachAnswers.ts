@@ -10,13 +10,13 @@
  */
 import { StrengthPillar } from '../engine/types';
 import { coachIntentMatches, CoachIntentId } from './coachIntents';
-import { evaluateHabitAnchor } from './sessionSchedule';
+import { evaluateHabitAnchor, forecastPlanWeek } from './sessionSchedule';
 import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
 import { isTimedExercise, usesTwoDumbbells } from '../engine/e1rm';
 import { AthleteKnowledgeGraph, BodyCompositionKnowledgeProfile, getExerciseBiomechanicalMeta, knowledgeGraphFor } from '../engine/knowledgeGraph';
-import { buildPlanOverview, buildPlanRoadmap, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanRoadmap, buildPlanWeeks, describePlanWeek, isActiveSlot, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { RETURN_AFTER_GAP_DAYS, STRENGTH_SHOWS_IN } from '../engine/periodization';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_DEFAULT_SENTENCE, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
@@ -878,6 +878,21 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   // How hard to push: reps in reserve and failure, from today's plan.
   if (is('effort')) {
     return `Reps in the tank (RIR, reps in reserve) are the good reps you could still do when you stop a set. Today, stop with ${effortToday(activeWorkout, readinessState)}. Stopping a rep or two early builds muscle about as well as going to failure, and you recover faster for your next workout.`;
+  }
+
+  // Two workouts in one: the app keeps each workout whole, and says what this week's forecast offers instead (the same
+  // option the Workout tab and Program show), so the answer never promises a change the app can't make.
+  if (is('combine_workouts')) {
+    const lead = 'Treise keeps each workout whole rather than folding two into one, so every muscle gets its planned sets with time to recover in between.';
+    const plan = resolveActivePlan(profile);
+    const overview = buildPlanOverview(workouts, plan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+    const week = buildPlanWeeks(plan, overview).find((w) => w.week === overview.activeWeek);
+    const forecast = week
+      ? forecastPlanWeek({ week, plan, profile, exerciseCatalog, todayStr: localDateString(new Date(now)), firstWorkoutNumber: activeWorkout.programWorkoutNumber })
+      : undefined;
+    const option = forecast && !forecast.onTrack ? forecast.options[0] : undefined;
+    if (option) return `${lead} This week: ${option.headline.charAt(0).toLowerCase()}${option.headline.slice(1)}. ${option.reason}`;
+    return `${lead} ${forecast ? forecast.lines[0] : "A workout you miss waits for you, and its sets still count toward its week."}`;
   }
 
   // More than the plan: twice a day, every day.

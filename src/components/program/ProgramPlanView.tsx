@@ -381,10 +381,11 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [currentWeek, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, todayStr, activeProgramWorkoutNumber]
   );
-  // One proposal at a time (H1-19): the recommended way to fit the week, until applied or dismissed for the week.
+  // One proposal at a time (H1-19): the day to add, as the Workout tab offers it, until applied or dismissed for the week.
+  // Nothing else is proposed: letting a workout move into next week needs no change (Weekly hard sets says what it costs).
   const proposal =
-    weekForecast && !weekForecast.onTrack && !weekChanges?.dismissed
-      ? weekForecast.options.find((o) => o.kind !== 'next_week' && (o.kind !== 'add_day' || Boolean(onSetWeekDayChanges)))
+    weekForecast && !weekForecast.onTrack && !weekChanges?.dismissed && onSetWeekDayChanges
+      ? weekForecast.options.find((o) => o.kind === 'add_day')
       : undefined;
   const [cantMakeOpen, setCantMakeOpen] = useState(false);
   // Weekly hard sets opens as its own page (a drill-in, not an accordion).
@@ -441,20 +442,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                     setWeekChanges({ ...weekChanges, added: [...(weekChanges?.added ?? []), ...(proposal.days as WeekdayShort[])] });
                   }
                 : undefined,
-            onDismiss: onSetWeekDayChanges ? () => setWeekChanges({ ...weekChanges, dismissed: true }) : undefined,
-            secondaryAction:
-              proposal.coachPrompt && onOpenCoachIntervention ? (
-                <button
-                  type="button"
-                  className="wk-btn-secondary self-start normal-case min-h-[44px] active:scale-95 transition-transform"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onOpenCoachIntervention(proposal.coachPrompt!);
-                  }}
-                >
-                  Ask the coach
-                </button>
-              ) : undefined,
+            onDismiss: () => setWeekChanges({ ...weekChanges, dismissed: true }),
           },
         ]
       : []),

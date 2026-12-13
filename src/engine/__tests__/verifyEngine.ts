@@ -3673,7 +3673,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         `Rest days carry their own two lines, counting the workouts planned before them (Tue: ${tuesdayRest.restLines?.[1]}; Wed: ${onDays[0].restLines?.[1]})`
       );
       // Android reminders (H1-19): the morning after the next training day, the suggestion as if it passed with nothing
-      // logged; none once the week can't fit a day, or when the athlete dismissed this week's suggestion.
+      // logged, in the app's own words; on Saturday after a missed Friday, the one free day fits one more workout; none
+      // when the athlete dismissed this week's suggestion.
       {
         const { buildWeekReminder } = await import('../../services/nativeReminders');
         const { getPlanById } = await import('../trainingPlans');
@@ -3689,9 +3690,11 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             /^Train .+ today$/.test(monday.title) &&
             runReadAloudQaGate(monday.title).passed &&
             runReadAloudQaGate(monday.body).passed &&
-            friday === undefined &&
+            friday?.at === new Date('2026-12-12T09:00:00').getTime() &&
+            /^Train .+ today$/.test(friday.title) &&
+            /^It fits one more workout into this week; .+ moves? into next week/.test(friday.body) &&
             dismissed === undefined,
-          `A missed training day brings the next morning's suggestion as a phone reminder (${monday?.title} | ${monday?.body})`
+          `A missed training day brings the next morning's suggestion as a phone reminder (${monday?.title} | ${monday?.body} || ${friday?.title} | ${friday?.body})`
         );
       }
       // Training reminders (H1-19): 1 a day and 2 a week across all kinds, the week first; no week in review after a
@@ -4453,10 +4456,10 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         onTrack.lines[1] === 'Main lifts: 6 of 12 sets done this week.' &&
         behind?.onTrack === false &&
         behind.lines[0] === 'Short on days: 2 workouts left, 1 day to train this week.' &&
-        behind.options.map((o) => o.kind).join(',') === 'main_lifts_only,next_week' &&
-        behind.options[0].headline === 'Fold Lower body B into Upper body B' &&
-        behind.options[1].headline === 'Let Lower body B move into next week' &&
-        behind.options[1].reason === 'The plan waits; its sets still count toward week 3.' &&
+        // Only changes the app makes itself: no free day, so the one option is to let a workout wait (nothing to ask the coach).
+        behind.options.map((o) => o.kind).join(',') === 'next_week' &&
+        behind.options[0].headline === 'Let Lower body B move into next week' &&
+        behind.options[0].reason === 'The plan waits; its sets still count toward week 3.' &&
         addDay?.options[0]?.kind === 'add_day' &&
         // The added day names the workout that lands on it (H1-19): today, the next workout in order.
         addDay.options[0].headline === 'Train upper body B today' &&
@@ -4465,6 +4468,21 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         allLines.every((l) => runReadAloudQaGate(l).passed),
       `The plan week forecast: on track, or behind with ways to keep the main lifts, and nothing dropped (${allLines.join(' | ')})`
     );
+    // Sunday, a rest day, with Mon, Tue, Thu and Fri as training days and two workouts left: today fits one of them. The
+    // forecast offers today (the Workout tab and Program both show this one option) and says the other waits.
+    {
+      const sundayShort = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: sunday, preferredDays: ['Mon', 'Tue', 'Thu', 'Fri'], usualDays: ['Mon', 'Tue', 'Thu', 'Fri'] });
+      const add = sundayShort?.options[0];
+      assert(
+        sundayShort?.onTrack === false &&
+          sundayShort.options.map((o) => o.kind).join(',') === 'add_day,next_week' &&
+          add?.headline === 'Train upper body B today' &&
+          add.days?.join() === 'Sun' &&
+          add.reason === 'It fits one more workout into this week; Lower body B moves into next week, and its sets still count. Next week goes back to Monday, Tuesday, Thursday and Friday.' &&
+          sundayShort.options.every((o) => !('coachPrompt' in o)),
+        `A rest day that fits one of two workouts left is offered as today, with the other moving to next week (${JSON.stringify(sundayShort?.options)})`
+      );
+    }
     // H1-19 PR 2: with training days, line 2 says which workout goes on which day; a day added is for this week only
     // and never one the athlete can't make.
     const daysFit = planWeekForecast({ week: wk(['done', 'done', 'next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: wednesday, preferredDays: ['Wed', 'Fri'], usualDays: ['Mon', 'Wed', 'Fri'] });
