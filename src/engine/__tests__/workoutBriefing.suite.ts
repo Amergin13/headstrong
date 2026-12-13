@@ -162,7 +162,7 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
     }
   }
   assert(blockPhaseNumber(1) === 1 && blockPhaseNumber(4) === 1 && blockPhaseNumber(5) === 2 && blockPhaseNumber(6) === 3, 'Weeks 1–4 are phase 1, week 5 phase 2, week 6 phase 3');
-  assert(JSON.stringify(blockPhaseBrief(3, 'Lean Bulk')) === JSON.stringify({ header: 'Build muscle', line: 'Phase 1 adds sets and effort each week.' }), JSON.stringify(blockPhaseBrief(3, 'Lean Bulk')));
+  assert(JSON.stringify(blockPhaseBrief(3, 'Lean Bulk')) === JSON.stringify({ header: 'Stack hard sets', line: 'Phase 1 adds sets and effort each week.' }), JSON.stringify(blockPhaseBrief(3, 'Lean Bulk')));
   assert(blockPhaseBrief(5, 'Lean Bulk').line === 'Phase 2 lifts heavier for fewer reps.', blockPhaseBrief(5, 'Lean Bulk').line);
   assert(blockPhaseBrief(2, 'Lean Bulk', false, 2).line.startsWith('Phase 2 '), 'A plan can number its own phases');
   assert(blockPhaseBrief(1, 'Lean Bulk', true).line === 'Week 1 finds your starting weights from your own lifts.', blockPhaseBrief(1, 'Lean Bulk', true).line);

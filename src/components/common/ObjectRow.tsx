@@ -95,7 +95,8 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
       </span>
       {figure && <RowFigureText figure={figure} muted={figureMuted} nested={nested} />}
       {statusTrailing && status && <StatusMark status={status} pill />}
-      {onOpen && !(statusTrailing && status) && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
+      {/* Every row that opens shows the chevron; a Done pill stands in for it, an Up next pill sits beside it (H1-19). */}
+      {onOpen && !(statusTrailing && status?.kind === 'done') && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
     </>
   );
   return (
@@ -185,7 +186,7 @@ export interface WorkoutRowProps {
 }
 
 /** The Workout row: name · [day · detail], its status as a pill on the right (Up next filled, Done quiet with a
- * tick). Every row looks the same otherwise; the pill stands in for the chevron. */
+ * tick). Every row looks the same otherwise; Done stands in for the chevron, Up next keeps it beside the pill. */
 export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, day, detail, onOpen, ariaLabel }) => (
   <ObjectRow
     title={formatSentenceCase(name)}

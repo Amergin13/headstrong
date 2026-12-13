@@ -375,13 +375,14 @@ export const SetRow: React.FC<SetRowProps> = ({
           minWidth: 48,
           height: 48,
           borderRadius: 8,
-          background: set.completed ? 'var(--color-status-positive)' : 'var(--color-action-secondary-bg)',
-          border: set.completed ? '1px solid transparent' : '1px solid var(--color-border-strong)',
+          // Still to do: an empty outline; logged: filled with the tick (H1-19), so the sets ahead read at a glance.
+          background: set.completed ? 'var(--color-status-positive)' : 'transparent',
+          border: set.completed ? '1px solid transparent' : '1.5px solid var(--color-border-strong)',
         }}
       >
         <svg
           viewBox="0 0 24 24"
-          style={{ width: 20, height: 20 }}
+          style={{ width: 20, height: 20, opacity: set.completed ? 1 : 0 }}
           fill="none"
           stroke={set.completed ? 'var(--color-text-on-accent)' : 'var(--color-text-secondary)'}
           strokeWidth={set.completed ? 3 : 2.2}

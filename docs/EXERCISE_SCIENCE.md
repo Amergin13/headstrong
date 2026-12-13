@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**48 rules.** 12 established, 23 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
+**49 rules.** 12 established, 24 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -87,6 +87,20 @@ A set is turned into an estimated one-rep max with the Epley formula, counting r
 - **Sources:** Epley (1985); Zourdos et al. (2016), RIR-based RPE scale; Halperin et al. (2022), accuracy of predicted reps to failure
 - **Poliquin:** Poliquin covered this; later research changed it. Poliquin chose loads by rep target (a weight you can lift for the prescribed reps); reps-in-reserve scales came later and let loads follow day-to-day readiness.
 - **Code:** [`calculateE1RM`](../src/engine/e1rm.ts), [`isStrengthSet`](../src/engine/sets.ts)
+- **Review:** unreviewed
+
+### strength-e1rm-steady-band
+
+An exercise's estimated max that has moved less than 3% from its first logged session reads as steady, on the exercise card's first line and its trend line (white, not amber). A rep or a rep in the tank either way moves it about that much, most of all on light dumbbells.
+
+| Value | Now |
+|---|---|
+| Steady band (% of the first estimated max) | 3 |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Halperin et al. (2022): predicted reps to failure are often off by a rep or more; The band is a Treise estimate
+- **Poliquin:** Not covered by the book
+- **Code:** [`estimatedMaxChange`](../src/engine/e1rm.ts), [`buildGoalDrivenLine1`](../src/services/exerciseInsight.ts), [`TrendChart`](../src/components/common/TrendChart.tsx)
 - **Review:** unreviewed
 
 ### strength-dumbbell-multiplier

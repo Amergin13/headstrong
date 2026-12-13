@@ -20,10 +20,10 @@ import {
   WorkoutSession,
   Gender,
 } from '../engine/types';
-import { MUSCLE_FRIENDLY_NAMES, plainMuscleName } from '../engine/recovery';
+import { plainMuscleName } from '../engine/recovery';
 import { deriveContraindicationEdges, detectStalledExerciseIds } from './coachContextEnvelope';
 import { MOVEMENT_NAME, buildMovementStandards } from './movementStandards';
-import { MUSCLE_TO_VOLUME_KEY } from '../engine/hypertrophyVolume';
+import { MUSCLE_TO_VOLUME_KEY, muscleVolumeScale } from '../engine/hypertrophyVolume';
 import { pickSafeReplacement } from './swapRecommendations';
 import { canPerformExerciseInLocation } from '../engine/progression';
 import { formatSentenceCase } from '../utils/typography';
@@ -35,6 +35,8 @@ const lift = (name: string) => {
   const plain = Lift(name);
   return /^(?:[A-Z]{2,}|Romanian|Bulgarian|Russian)\b/.test(plain) ? plain : `${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
 };
+/** The most extra sets a weekly hard-set suggestion adds to one exercise in each workout (H1-19). */
+export const VOLUME_GAP_MAX_SET_DELTA = 2;
 const oneMoreSet = (name: string) => `One more set of ${lift(name)} in each workout`;
 
 /**
@@ -135,6 +137,8 @@ export interface CoachIntervention {
   /** Line 2: why, in one short sentence. The full reasoning stays in rationale, for the coach. */
   reason: string;
   rationale: string;
+  /** A weekly hard-set gap: sets short of the muscle's floor (ranks gaps, biggest first). */
+  volumeGapSets?: number;
   ctaLabel: string;
   coachPrompt: string;
   exerciseId?: string;
@@ -666,65 +670,82 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     });
   }
 
-  // 6. Chronic low weekly muscle sets (only once athlete has >= 3 recent completed sessions)
+  // 6. Muscles below their weekly hard-set floor (only once the athlete has >= 3 recent completed sessions). The same
+  // floor as the This week card (muscleVolumeScale), biggest gap first, up to 3 (H1-19): each adds enough sets to the
+  // plan week to cross the floor, at most VOLUME_GAP_MAX_SET_DELTA more per workout, or says honestly how far it gets.
   const cutoff14d = Date.now() - 14 * DAY_MS;
   const recentCompletedCount = workouts.filter(
     (w) => w.completed && new Date(w.completedAt || w.date).getTime() >= cutoff14d
   ).length;
   if (recentCompletedCount >= 3) {
-    // On a plan, judge the plan's whole week (not the sets logged so far): suggest more only when
-    // the plan itself gives a muscle under half its usual range at the athlete's experience.
+    const phase = profile.goalPhase || 'Lean Bulk';
     const weekSets = (m: (typeof kg.muscleProfiles)[number]) => m.plannedSets ?? m.weeklySets;
-    const lowMuscle = kg.muscleProfiles
-      .filter((m) => m.volumeStatus !== 'lighter_week' && m.personalizedMav[0] >= 6 && weekSets(m) < Math.round(m.personalizedMav[0] * 0.5))
-      .sort((a, b) => weekSets(a) / a.personalizedMav[0] - weekSets(b) / b.personalizedMav[0])[0];
-    if (lowMuscle) {
-      const planMatch = liftingTemplates
-        .flatMap((t) => t.exercises)
-        .find((e) => {
-          const def = exerciseCatalog.find((d) => d.id === e.exerciseId);
-          return def?.primaryMuscle && MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] === lowMuscle.muscleKey;
-        });
-      if (planMatch) {
-        const volumeAlreadyAdapted = planOverrides.some(
-          (ov) =>
-            ov.targetExerciseId === planMatch.exerciseId &&
-            ov.kind === 'adjust_sets' &&
-            (ov.setDelta ?? 0) > 0
-        );
-        if (!volumeAlreadyAdapted) {
-          const def = exerciseCatalog.find((d) => d.id === planMatch.exerciseId);
-          const label = (def?.primaryMuscle && MUSCLE_FRIENDLY_NAMES[def.primaryMuscle]) || lowMuscle.displayName;
-          const sets = lowMuscle.plannedSets ?? lowMuscle.weeklySets;
-          registerIfEffective({
-            headline: `Add a set of ${lift(planMatch.name)}`,
-            reason: `${sets} sets a week for your ${lowMuscle.displayName.toLowerCase()}; ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} builds muscle.`,
-            id: `volume-${lowMuscle.muscleKey}`,
-            kind: 'volume_gap',
-            priority: 'medium',
-            surface: 'program',
-            badgeLabel: 'Weekly sets',
-            title: `Give your ${label.toLowerCase()} more work`,
-            rationale:
-              lowMuscle.plannedSets !== undefined
-                ? `Your plan gives your ${lowMuscle.displayName.toLowerCase()} ${lowMuscle.plannedSets} hard sets this week, below the ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} that usually builds muscle at your level. One more set each workout brings them closer.`
-                : `Your ${lowMuscle.displayName.toLowerCase()} got ${lowMuscle.weeklySets} hard sets this week, below the ${lowMuscle.personalizedMav[0]}–${lowMuscle.personalizedMav[1]} that usually builds muscle at your level. One more set each workout brings them closer.`,
-            ctaLabel: `Add ${label.toLowerCase()} volume in program`,
-            coachPrompt: `Adjust my program to add a working set on ${planMatch.name} across all sessions`,
-            exerciseId: planMatch.exerciseId,
-            pillar: planMatch.pillar,
-            proposedChanges: [
-              {
-                kind: 'adjust_sets',
-                targetExerciseId: planMatch.exerciseId,
-                targetExerciseName: planMatch.name,
-                setDelta: 1,
-                reason: `raise ${lowMuscle.displayName.toLowerCase()} weekly sets toward the minimum that builds muscle`,
-                humanSummary: oneMoreSet(planMatch.name),
-              },
-            ],
-          });
-        }
+    const gaps = kg.muscleProfiles
+      .filter((m) => m.volumeStatus !== 'lighter_week')
+      .map((m) => ({ m, scale: muscleVolumeScale(m.muscleKey, phase, profile.experienceLevel) }))
+      .filter(({ m, scale }) => weekSets(m) < scale.floor)
+      .sort((a, b) => b.scale.floor - weekSets(b.m) - (a.scale.floor - weekSets(a.m)));
+    const usedExercises = new Set<string>();
+    let gapRank = 0;
+    for (const { m: lowMuscle, scale } of gaps) {
+      if (gapRank >= 3) break;
+      const weekNumbers = [...new Set(liftingTemplates.map((t) => t.week))].sort((x, y) => x - y);
+      const week = lowMuscle.planWeek ?? (weekNumbers.includes(2) ? 2 : weekNumbers[0]);
+      const weekTemplates = liftingTemplates.filter((t) => t.week === week);
+      const trains = (exerciseId: string) => {
+        const def = exerciseCatalog.find((d) => d.id === exerciseId);
+        return Boolean(def?.primaryMuscle && MUSCLE_TO_VOLUME_KEY[def.primaryMuscle] === lowMuscle.muscleKey);
+      };
+      const planMatch = weekTemplates.flatMap((t) => t.exercises).find((e) => trains(e.exerciseId) && !usedExercises.has(e.exerciseId));
+      if (!planMatch) continue;
+      const volumeAlreadyAdapted = planOverrides.some(
+        (ov) => ov.targetExerciseId === planMatch.exerciseId && ov.kind === 'adjust_sets' && (ov.setDelta ?? 0) > 0
+      );
+      if (volumeAlreadyAdapted) continue;
+      const sets = weekSets(lowMuscle);
+      const workoutsWithIt = Math.max(1, weekTemplates.filter((t) => t.exercises.some((e) => e.exerciseId === planMatch.exerciseId)).length);
+      const setDelta = Math.min(VOLUME_GAP_MAX_SET_DELTA, Math.ceil((scale.floor - sets) / workoutsWithIt));
+      const added = setDelta * workoutsWithIt;
+      const after = sets + added;
+      const muscle = lowMuscle.displayName.toLowerCase();
+      const they = /s$/.test(muscle) ? 'they' : 'it';
+      const their = /s$/.test(muscle) ? 'their' : 'its';
+      const zoneWord = scale.aim === 'keep' ? 'muscle-keeping range' : 'growth range';
+      const reason =
+        after >= scale.floor
+          ? `Moves ${muscle} from ${sets} to ${after} weekly hard sets, into ${their} ${zoneWord}.`
+          : `Brings ${muscle} from ${sets} to ${after} weekly hard sets, toward the ${scale.floor} ${they} need${they === 'it' ? 's' : ''}.`;
+      const perWorkout = setDelta === 1 ? oneMoreSet(planMatch.name) : `${setDelta} more sets of ${lift(planMatch.name)} in each workout`;
+      const before = interventions.length;
+      registerIfEffective({
+        headline: added === 1 ? `Add a set of ${lift(planMatch.name)}` : `Add ${added} sets of ${lift(planMatch.name)}`,
+        reason,
+        id: `volume-${lowMuscle.muscleKey}`,
+        kind: 'volume_gap',
+        priority: 'high',
+        surface: 'program',
+        badgeLabel: 'Weekly sets',
+        title: `Give your ${muscle} more work`,
+        rationale: `${sets} hard sets a week, below the ${scale.floor} that ${scale.aim === 'keep' ? 'keeps' : 'builds'} muscle; ${perWorkout.charAt(0).toLowerCase()}${perWorkout.slice(1)} makes ${after}.`,
+        ctaLabel: `Add ${muscle} volume in program`,
+        coachPrompt: `Adjust my program to add ${setDelta === 1 ? 'a working set' : `${setDelta} working sets`} on ${planMatch.name} across all sessions`,
+        exerciseId: planMatch.exerciseId,
+        pillar: planMatch.pillar,
+        volumeGapSets: scale.floor - sets,
+        proposedChanges: [
+          {
+            kind: 'adjust_sets',
+            targetExerciseId: planMatch.exerciseId,
+            targetExerciseName: planMatch.name,
+            setDelta,
+            reason: `raise ${muscle} weekly sets to the minimum that ${scale.aim === 'keep' ? 'keeps' : 'builds'} muscle`,
+            humanSummary: perWorkout,
+          },
+        ],
+      });
+      if (interventions.length > before) {
+        usedExercises.add(planMatch.exerciseId);
+        gapRank++;
       }
     }
   }
@@ -736,7 +757,12 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     interventions.push(timing);
   }
 
+  // Avoid-requests first (safety), then the weekly hard-set gaps, biggest first, so suggestion 1 of N closes the
+  // largest gap the This week card names; then the rest by priority and reach.
+  const rank = (i: CoachIntervention) => (i.kind === 'contraindication_conflict' ? 0 : i.kind === 'volume_gap' ? 1 : 2);
   return interventions.sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (a.kind === 'volume_gap' && b.kind === 'volume_gap') return (b.volumeGapSets ?? 0) - (a.volumeGapSets ?? 0);
     if (a.priority !== b.priority) return a.priority === 'high' ? -1 : 1;
     return b.remainingAffectedCount - a.remainingAffectedCount;
   });

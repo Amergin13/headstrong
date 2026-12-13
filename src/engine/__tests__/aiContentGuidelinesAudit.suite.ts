@@ -278,7 +278,7 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     facePullInsight.lines[0].includes('Replaces Cable Face Pull') &&
       facePullInsight.lines[0].includes('estimated weight') &&
       facePullInsight.lines[1].includes('adjust after your first set') &&
-      benchSubInsight.lines[0].startsWith('Your estimated max is up ') &&
+      benchSubInsight.lines[0].startsWith('Estimated max: ') && benchSubInsight.lines[0].includes('(up ') &&
       benchSubInsight.lines[1].includes('Replaces Barbell Bench Press') &&
       benchSubInsight.lines[1].includes('chest') &&
       bwSetupInsight.lines[0].includes('feet elevated') &&
@@ -291,11 +291,11 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
 
   // -------------------------------------------------------------------------
   // 1b. Codified EXERCISE_BRIEF_BLUEPRINT End-to-End Scenarios
-  //     (Line 1 = Overall Progress Against Goals; Line 2 = Today's Action -> Goal Outcome)
+  //     (Line 1 = Overall Progress Against Goals; Line 2 = Today's Session Action from the set table)
   // -------------------------------------------------------------------------
   assert(
     EXERCISE_BRIEF_BLUEPRINT.line1.role === 'Overall Progress Against Goals' &&
-      EXERCISE_BRIEF_BLUEPRINT.line2.role.includes('Goal Outcome') &&
+      EXERCISE_BRIEF_BLUEPRINT.line2.role === 'Today’s Session Action' &&
       EXERCISE_NOTE_SYSTEM_PROMPT.startsWith(buildExerciseBriefContractPrompt()),
     'EXERCISE_BRIEF_BLUEPRINT is codified in contentStrategy.ts and drives EXERCISE_NOTE_SYSTEM_PROMPT directly'
   );
@@ -365,11 +365,11 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    sameWtBulk.lines[0] === 'Your estimated max is up 19 kg over 2 sessions, to 114 kg.' &&
-      sameWtBulk.lines[1] === 'Same weight as last time (8–12 reps) to grow your chest.' &&
-      // 85 characters with the muscle named, so the muscle gives way to keep it to two lines on a phone.
-      sameWtCut.lines[1] === 'Same weight as last time (8–12 reps) to keep your muscle while you get lean.' &&
-      sameWtRecomp.lines[1] === 'Same weight as last time (8–12 reps) to build strength in your chest.' &&
+    sameWtBulk.lines[0] === 'Estimated max: 114 kg (up 19 kg over 2 sessions).' &&
+      // Today's numbers from the set table, the same on every goal (H1-19); the card already names the muscle.
+      sameWtBulk.lines[1] === 'Keep 90 kg for 6 reps with 2 in the tank (8–12 reps).' &&
+      sameWtCut.lines[1] === sameWtBulk.lines[1] &&
+      sameWtRecomp.lines[1] === sameWtBulk.lines[1] &&
       sameWtBulk.summary === sameWtFacts.fallback &&
       checkExerciseNote(sameWtFacts.fallback, sameWtFacts).problem === undefined &&
       runRotContentAudit([{ exerciseName: todaySameWtBench.name, summary: sameWtBulk.summary }]).passed,
@@ -412,10 +412,10 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     formatWeight: fmtKg,
   });
   assert(
-    /^Heavier for fewer reps \(5–8 reps\) to build strength/.test(strengthInsight.lines[1]) &&
+    strengthInsight.lines[1] === 'Step up to 92.5 kg for 5 reps with 2 in the tank (5–8 reps).' &&
       strengthInsight.summary === strengthFacts.fallback &&
       checkExerciseNote(strengthFacts.fallback, strengthFacts).problem === undefined,
-    `Codified Scenario B (heavier weight + fewer reps builds overall strength) passes end-to-end ("${strengthInsight.lines[1]}")`
+    `Codified Scenario B (a heavier weight from the set table) passes end-to-end ("${strengthInsight.lines[1]}")`
   );
 
   // Scenario C: One-off swap backed by real logged Barbell Bench Press progression -> Flat DB Press (no own DB history)
@@ -1179,8 +1179,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
     const firstDb = buildGoalDrivenLine1({ exerciseName: 'Dumbbell Romanian Deadlift', metric: 'e1rm', sessionCount: 0 }).line1;
     const firstDbLine2 = buildGoalDrivenLine2({ readinessState: 'Normal', isTimed: false, hasOwnHistory: false, isReentry: false, metric: 'e1rm', isAssisted: false, isTwoDb: true, repRange: '8–12 reps', plannedTop: 0, prevTop: 0, plannedReps: 0, prevReps: 0, maxReps: 12 }).line2;
     assert(
-      firstDb === FIRST_TIME_LINE1 && firstDb === 'First time on this exercise.' && /per dumbbell/.test(firstDbLine2) && /8–12 reps/.test(firstDbLine2),
-      `A first time says "First time on this exercise."; line 2 carries the context (${firstDb} | ${firstDbLine2})`
+      firstDb === FIRST_TIME_LINE1 && firstDb === "No baseline yet: today's sets give your starting point." && /per dumbbell/.test(firstDbLine2) && /8–12 reps/.test(firstDbLine2),
+      `A first time says there is no baseline yet; line 2 carries the context (${firstDb} | ${firstDbLine2})`
     );
   }
 
