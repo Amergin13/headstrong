@@ -47,6 +47,7 @@ import {
 import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/muscleBuildingProgram';
 import { ActivityLog } from '../../engine/activeDays';
 import { formatShortDate, formatWorkoutDate, localDateString, weekStart } from '../../utils/date';
+import { CoachSummaryText } from '../common/CoachSummaryText';
 import { ExerciseRow, ObjectRowList, joinMeta } from '../common/ObjectRow';
 import { buildPersonalBests } from '../../services/progressOverview';
 import { formatSentenceCase } from '../../utils/typography';
@@ -66,7 +67,7 @@ import {
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { blockWeek, blockWeekLine } from '../../engine/periodization';
-import { buildPlanOverview, buildPlanWeeks, describePlanWeek, getNextProgramWorkoutNumber } from '../../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanWeeks, describePlanWeek, doFirstWorkoutNumbers, generatePlanWorkout, getNextProgramWorkoutNumber } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
@@ -76,16 +77,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import {
-  buildWeekStrip,
-  cleanWeekDayChanges,
-  forecastPlanWeek,
-  formatTrainingDays,
-  isTrainingDate,
-  trainingDaysOf,
-  weekChangesFor,
-  weekdayOf,
-} from '../../services/sessionSchedule';
+import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, formatTrainingDays, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -155,6 +147,8 @@ interface TrainTabProps {
   onFocusChange?: (focused: boolean) => void;
   /** Swap today's queued session for another split day (standard splits only). */
   onSwitchSplitDay?: (split: SplitDayType) => void;
+  /** Loads a plan workout to do first ("Do legs first"): offered when today's muscles haven't recovered. */
+  onLaunchWorkoutNumber?: (workoutNumber: number) => void;
   /** Saves personal defaults (e.g. Workout page layout settings) to the athlete's profile. */
   onUpdateProfile?: (update: Partial<UserProfile>) => void;
   /** Active days (rides, runs, walks, classes), kept alongside lifting workouts. */
@@ -205,6 +199,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onSwitchLocation,
   onOpenProgram,
   onSwitchSplitDay,
+  onLaunchWorkoutNumber,
   onUpdateProfile,
   onOpenCoachIntervention,
   onOpenCoach,
@@ -574,6 +569,22 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           })
       ) || null
     );
+  })();
+  // On a plan: the next workout this plan week whose muscles have recovered by tonight, to do first instead
+  // (recoveryClashOn, the same check as the week strip). Only before a set is logged.
+  const recoveredPlanSwap = (() => {
+    if (!onLaunchWorkoutNumber || recoveryGate.trainedToday || recoveryGate.isReady || completedSets > 0) return undefined;
+    if (getSessionPlanId(activeWorkout) !== trainingPlan.id) return undefined;
+    const overview = buildPlanOverview(workouts, trainingPlan, activities, profile.planCycleStarts, profile.planStartWorkouts);
+    const alternatives = doFirstWorkoutNumbers(trainingPlan, overview).map((n) => generatePlanWorkout(trainingPlan, n));
+    return recoveryClashOn({
+      session: activeWorkout,
+      date: localDateString(),
+      before: workouts.filter((w) => w.completed),
+      exerciseCatalog,
+      plan: trainingPlan,
+      alternatives,
+    })?.swap;
   })();
   // After today's workout: its summary and each exercise done, from the saved session (the same
   // data and words as the finish screen).
@@ -1162,6 +1173,15 @@ export const TrainTab: React.FC<TrainTabProps> = ({
               </div>
             </div>
 
+            {/* Recovery checks the day (H1-19): the workout stays on it, with what won't have recovered and what to do. */}
+            {inspectedDay.recoveryClash && (
+              <CoachSummaryText
+                text={recoveryClashLines(inspectedDay.recoveryClash, inspectedDay.date, inspectedDay.plannedSession.name).join('\n')}
+                splitBy="lines"
+                swapKey={`clash-${inspectedDay.date}`}
+              />
+            )}
+
             <ObjectRowList className="mt-2" ariaLabel="Exercises">
               {inspectedDay.plannedSession.exercises.map((ex, i) => (
                 <ExerciseRow
@@ -1264,6 +1284,18 @@ export const TrainTab: React.FC<TrainTabProps> = ({
                   className="wk-btn-secondary w-full min-h-[44px] justify-center"
                 >
                   Switch to {recoveredAlternative} instead
+                </button>
+              )}
+              {recoveredPlanSwap && onLaunchWorkoutNumber && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('medium');
+                    onLaunchWorkoutNumber(recoveredPlanSwap.workoutNumber);
+                  }}
+                  className="wk-btn-secondary w-full min-h-[44px] justify-center"
+                >
+                  Do {recoveredPlanSwap.name.toLowerCase()} instead
                 </button>
               )}
             </div>
