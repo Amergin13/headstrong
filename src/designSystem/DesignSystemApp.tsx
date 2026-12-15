@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
-  Flame,
   GitBranch,
   Layers,
   Palette,
@@ -1436,10 +1435,6 @@ export const DesignSystemContent: React.FC<{
                     }}
                   >
                     Strain 13.4
-                  </span>
-                  <span className="wk-pill" style={{ color: 'var(--color-text-primary)' }}>
-                    <Flame className="w-3.5 h-3.5 mr-1 fill-current" aria-hidden="true" />
-                    9d
                   </span>
                 </div>
               </div>

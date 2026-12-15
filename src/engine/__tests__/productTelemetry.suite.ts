@@ -354,7 +354,8 @@ export async function runProductTelemetrySuite(assert: AssertFn): Promise<void> 
       coachModalSrc.includes("trackMetric('coach.action_undone'") &&
       onboardingSrc.includes("trackMetric('onboarding.started'") &&
       onboardingSrc.includes("trackMetric('onboarding.duration_sec'") &&
-      settingsSrc.includes('aria-label="Anonymous product metrics"') &&
+      (settingsSrc.includes('aria-label="Anonymous product metrics"') ||
+        settingsSrc.includes('ariaLabel="Anonymous product metrics"')) &&
       settingsSrc.includes('exportTelemetryReportJSON') &&
       ingestApiSrc.includes('emitServerMetric') &&
       privacySrc === privacyMirrorSrc &&

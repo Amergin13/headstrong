@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { ExerciseDefinition, ProgressWidgetId, WorkoutSession } from '../../engine/types';
+import { ObjectRowList, ToggleRow } from '../common/ObjectRow';
 import {
   PROGRESS_WIDGETS,
   exerciseWidgetId,
@@ -22,50 +23,6 @@ interface ProgressWidgetsScreenProps {
   onReset: () => void;
   onAskCoach?: (prompt?: string) => void;
 }
-
-const WidgetRow: React.FC<{
-  title: string;
-  description: string;
-  tag?: string;
-  enabled: boolean;
-  onToggle: () => void;
-}> = ({ title, description, tag, enabled, onToggle }) => (
-  <li style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      onClick={() => {
-        triggerHaptic('light');
-        onToggle();
-      }}
-      className="w-full text-left flex items-center justify-between gap-3 py-3"
-      style={{ minHeight: 44 }}
-    >
-      <span className="min-w-0">
-        <span className="flex items-center flex-wrap gap-2">
-          <span className="wk-subhead">
-            {title}
-          </span>
-          {tag && <span className="wk-pill">{tag}</span>}
-        </span>
-        <span className="wk-caption block mt-1">
-          {description}
-        </span>
-      </span>
-      <span
-        className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
-        style={{
-          background: enabled ? 'var(--color-state-selected)' : 'transparent',
-          border: enabled ? 'none' : '1.5px solid var(--color-border-strong)',
-        }}
-        aria-hidden="true"
-      >
-        {enabled && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
-      </span>
-    </button>
-  </li>
-);
 
 /**
  * Customise which cards and exercise progressions appear on Progress. Changes
@@ -179,7 +136,7 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
         )}
       </section>
 
-      <div className="wk-segments grid-cols-2" role="tablist" aria-label="Widget categories">
+      <div className="wk-segments grid grid-cols-2" role="tablist" aria-label="Widget categories">
         {(
           [
             ['overview', 'Overview'],
@@ -211,18 +168,18 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
             <div className="wk-card-header">
             <h2 className="wk-title">Overview cards</h2>
             </div>
-            <ul className="flex flex-col mt-3">
+            <ObjectRowList className="mt-3">
               {overviewWidgets.map((widget) => (
-                <WidgetRow
+                <ToggleRow
                   key={widget.id}
                   title={widget.label}
                   description={widget.description}
                   tag={!widget.defaultEnabled ? 'Optional' : undefined}
-                  enabled={activeSet.has(widget.id)}
+                  checked={activeSet.has(widget.id)}
                   onToggle={() => onToggle(widget.id)}
                 />
               ))}
-            </ul>
+            </ObjectRowList>
           </section>
 
         </>
@@ -244,7 +201,7 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
             aria-label="Search exercises to add"
             className="wk-field mt-3 text-left"
           />
-          <ul className="flex flex-col mt-2">
+          <ObjectRowList className="mt-2">
             {sortedExercises.length > 0 ? (
               sortedExercises.map(({ ex, sessionsLogged }) => {
                 const wid = exerciseWidgetId(ex.id);
@@ -253,22 +210,22 @@ export const ProgressWidgetsScreen: React.FC<ProgressWidgetsScreenProps> = ({
                     ? `${sessionsLogged} ${sessionsLogged === 1 ? 'session' : 'sessions'} logged`
                     : `${ex.primaryMuscle} progression`;
                 return (
-                  <WidgetRow
+                  <ToggleRow
                     key={ex.id}
                     title={ex.name}
                     description={desc}
                     tag={sessionsLogged > 0 ? 'Logged' : undefined}
-                    enabled={activeSet.has(wid)}
+                    checked={activeSet.has(wid)}
                     onToggle={() => onToggle(wid)}
                   />
                 );
               })
             ) : (
-              <li className="py-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+              <li className="py-3">
                 <p className="wk-body">No exercises match &quot;{query}&quot;.</p>
               </li>
             )}
-          </ul>
+          </ObjectRowList>
         </section>
       )}
 

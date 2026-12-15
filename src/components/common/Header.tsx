@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronRight, Flame, MoreHorizontal, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, MoreHorizontal, X, type LucideIcon } from 'lucide-react';
 import { Gender, UserProfile, ReadinessState, StrengthPillar } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
 
@@ -384,47 +384,34 @@ export const Header: React.FC<HeaderProps> = ({
         </span>
 
         {/* Right Status Actions */}
-        <div className="flex items-center gap-2">
-          {/* Streak Badge */}
-          <div
-            className="wk-pill gap-1"
-            style={{ color: 'var(--color-text-primary)' }}
-            aria-label={`${profile.streakDays} day workout streak`}
+        {onOpenAuth && (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="relative w-11 h-11 rounded-full flex items-center justify-center transition-colors min-h-[44px] min-w-[44px]"
+            style={{ background: 'var(--wk-card)' }}
+            aria-label={profile.email ? `Profile and settings (${profile.email})` : 'Profile and settings'}
           >
-            <Flame className="w-3.5 h-3.5 fill-current stroke-[2]" />
-            <span className="tabular-numbers">{profile.streakDays}d</span>
-          </div>
-
-          {/* Google Account / Avatar Button */}
-          {onOpenAuth && (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="relative w-11 h-11 rounded-full flex items-center justify-center transition-colors min-h-[44px] min-w-[44px]"
-              style={{ background: 'var(--wk-card)' }}
-              aria-label={profile.email ? `Profile and settings (${profile.email})` : 'Profile and settings'}
-            >
-              {profile.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  className="w-8 h-8 rounded-full object-cover"
-                  style={{ border: '1px solid var(--color-border-strong)' }}
-                />
-              ) : (
-                <span className="wk-label">
-                  {profile.name !== 'Athlete' ? profile.name.charAt(0) : 'G'}
-                </span>
-              )}
-              {profile.email && (
-                <span
-                  className="absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-surface-canvas"
-                  style={{ background: 'var(--color-text-primary)' }}
-                />
-              )}
-            </button>
-          )}
-        </div>
+            {profile.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={profile.name}
+                className="w-8 h-8 rounded-full object-cover"
+                style={{ border: '1px solid var(--color-border-strong)' }}
+              />
+            ) : (
+              <span className="wk-label">
+                {profile.name !== 'Athlete' ? profile.name.charAt(0) : 'G'}
+              </span>
+            )}
+            {profile.email && (
+              <span
+                className="absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-surface-canvas"
+                style={{ background: 'var(--color-text-primary)' }}
+              />
+            )}
+          </button>
+        )}
       </div>
     </header>
   );

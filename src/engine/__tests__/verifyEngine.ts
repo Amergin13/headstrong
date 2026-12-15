@@ -9500,7 +9500,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       `Disabled controls stay cleanly subordinate (${disabledOnCardRatio.toFixed(2)}:1 on card >= 3.0 & < 4.5 WCAG 1.4.3 exempt) while active secondary CTAs stay crisp (${secondaryActionRatio.toFixed(2)}:1 >= 7.5:1)`
     );
 
-    // Semantic purity gate: Info Blue (#8FD3FF) strictly telemetry, Header streak flame not Amber, SetRow pending polarity >= 1.9x delta
+    // Semantic purity gate: Info Blue (#8FD3FF) strictly telemetry, Header has no streak flame badge, SetRow pending polarity >= 1.9x delta
     const headerSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/common/Header.tsx'), 'utf8') as string;
     const finishSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/train/WorkoutFinishScreen.tsx'), 'utf8') as string;
     const muscleCardSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/analytics/MuscleProgressCard.tsx'), 'utf8') as string;
@@ -9512,6 +9512,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const sparklineSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/analytics/ProgressOverviewCards.tsx'), 'utf8') as string;
     assert(
       !headerSrc.includes('--color-status-warning') &&
+        !headerSrc.includes('Flame') &&
         !finishSrc.includes('--color-status-info') &&
         !muscleCardSrc.includes('--color-status-info') &&
         !goalScreenSrc.includes('--color-status-info') &&
@@ -9525,7 +9526,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         setRowSrc.includes("background: 'var(--color-status-positive)'") && setRowSrc.includes("set.completed ? 'wk-tap' : 'wk-btn-secondary'") &&
         setRowSrc.includes("stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
         setRowSrc.includes('wk-input-readonly'),
-      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header streak flame avoids Caution Amber, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
+      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header omits the streak flame icon, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
     );
 
     const walkFiles = (dir: string, exts: string[], ignoreDirs: string[] = []): string[] => {

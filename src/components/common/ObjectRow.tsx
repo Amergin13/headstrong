@@ -263,3 +263,96 @@ export const SessionRow: React.FC<SessionRowProps> = ({ date, workoutName, e1rmK
     />
   );
 };
+
+export interface ToggleRowProps {
+  title: string;
+  description?: string;
+  tag?: string;
+  checked: boolean;
+  onToggle: () => void;
+  role?: 'switch' | 'radio';
+  ariaLabel?: string;
+  disabled?: boolean;
+}
+
+/** Shared hairline-separated setting toggle/choice row used across Settings, Goals, Widgets, and Workout defaults. */
+export const ToggleRow: React.FC<ToggleRowProps> = ({
+  title,
+  description,
+  tag,
+  checked,
+  onToggle,
+  role = 'switch',
+  ariaLabel,
+  disabled = false,
+}) => (
+  <li>
+    <button
+      type="button"
+      role={role}
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      disabled={disabled}
+      onClick={() => {
+        triggerHaptic('light');
+        onToggle();
+      }}
+      className="wk-object-row wk-hit disabled:opacity-45"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center flex-wrap gap-2">
+          <span className="wk-subhead">{title}</span>
+          {tag && <span className="wk-pill">{tag}</span>}
+        </span>
+        {description && <span className="wk-caption block mt-1 max-w-prose">{description}</span>}
+      </span>
+      <span
+        className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
+        style={{
+          background: checked ? 'var(--color-state-selected)' : 'transparent',
+          border: checked ? 'none' : '1.5px solid var(--color-border-strong)',
+        }}
+        aria-hidden="true"
+      >
+        {checked && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
+      </span>
+    </button>
+  </li>
+);
+
+export interface SettingControlRowProps {
+  label: string;
+  htmlFor?: string;
+  description?: string;
+  descriptionId?: string;
+  labelRole?: 'meta' | 'subhead';
+  children: React.ReactNode;
+}
+
+/** Shared hairline-separated setting control row (inputs, segmented controls, steppers, permission buttons). */
+export const SettingControlRow: React.FC<SettingControlRowProps> = ({
+  label,
+  htmlFor,
+  description,
+  descriptionId,
+  labelRole = 'meta',
+  children,
+}) => (
+  <li className="wk-object-row">
+    <div className="min-w-0 flex-1">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className={labelRole === 'subhead' ? 'wk-subhead block' : 'wk-meta-title block'}>
+          {label}
+        </label>
+      ) : (
+        <span className={labelRole === 'subhead' ? 'wk-subhead block' : 'wk-meta-title block'}>{label}</span>
+      )}
+      {description && (
+        <span id={descriptionId} className="wk-caption block mt-1 max-w-prose">
+          {description}
+        </span>
+      )}
+    </div>
+    <div className="shrink-0 flex items-center gap-2">{children}</div>
+  </li>
+);
