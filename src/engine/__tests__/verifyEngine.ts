@@ -3743,7 +3743,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const stripAfter = (n: number) =>
           ss.buildWeekStrip({
             workouts: [doneAt(n, '2026-12-13T12:00:00')],
-            nextSession: genPlan(MUSCLE_BUILDING_PLAN, n + 1),
+            nextSession: { ...genPlan(MUSCLE_BUILDING_PLAN, n + 1), date: '2026-12-13' },
             plan: MUSCLE_BUILDING_PLAN,
             programType: 'muscle_building_6wk' as never,
             exerciseCatalog: SEED_EXERCISES,
