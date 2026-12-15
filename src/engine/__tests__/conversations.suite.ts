@@ -19,9 +19,20 @@ import {
 } from '../../services/seedData';
 import { calculateWeeklyMuscleVolume } from '../../services/storage';
 import { BiometricLog, WorkoutSession } from '../types';
-import { localDateString } from '../../utils/date';
+import { localDateOffset, localDateString, weekStart } from '../../utils/date';
+import { formatTrainingDays, TRAINING_WEEKDAYS, weekdayOf } from '../../services/sessionSchedule';
 
 type AssertFn = (condition: boolean, message: string) => void;
+
+// Tomorrow's weekday and two more training days, so the "tomorrow" scenario holds on any day it runs.
+const TOMORROW = weekdayOf(localDateOffset(1));
+const TOMORROW_IS_NEXT_WEEK = weekStart(localDateOffset(1)) !== weekStart(localDateString());
+const TOMORROW_DAYS = TRAINING_WEEKDAYS.filter((_, i) => [0, 2, 4].map((k) => (TRAINING_WEEKDAYS.indexOf(TOMORROW) + k) % 7).includes(i));
+// Yesterday's weekday: gone this week, except on a Monday (then Sunday is still ahead).
+const YESTERDAY = weekdayOf(localDateOffset(-1));
+const YESTERDAY_GONE = weekStart(localDateOffset(-1)) === weekStart(localDateString());
+const YESTERDAY_DAYS = TRAINING_WEEKDAYS.filter((_, i) => [0, 2, 4].map((k) => (TRAINING_WEEKDAYS.indexOf(YESTERDAY) + k) % 7).includes(i));
+const YESTERDAY_LASTING = formatTrainingDays(YESTERDAY_DAYS.filter((d) => d !== YESTERDAY));
 
 export type ScenarioCategory = 'safety' | 'medical' | 'question_no_change' | 'action' | 'follow_up' | 'invented_number' | 'offline' | 'open_question';
 
@@ -187,6 +198,19 @@ export const SCENARIOS: Scenario[] = [
       turns: [{ user, expect: { reply: /nothing to make up: the plan waits, and that workout's sets still count toward its week/, noChange: true } }],
     })
   ),
+  // Combining two workouts into one isn't something the app does (the Program card that asked the coach to "fold" them
+  // was removed): the coach changes nothing and never says it did.
+  {
+    id: 'fold-two-workouts-not-done',
+    category: 'question_no_change',
+    mode: 'offline',
+    turns: [
+      {
+        user: 'Fold Legs and abs into Chest and back this week: keep the main lifts of both and leave out the secondary lifts.',
+        expect: { noChange: true, reply: /^Treise keeps each workout whole rather than folding two into one/, replyNot: /\b(I've (folded|combined|merged|added|moved|changed)|done that)\b/i },
+      },
+    ],
+  },
   // Workout structure: main lifts first, smaller lifts after. A request to put a smaller lift first keeps it after
   // the main lifts and says why; a question about the order is answered, never acted on.
   {
@@ -390,6 +414,93 @@ export const SCENARIOS: Scenario[] = [
       { user: 'My training days are Mon, Wed and Fri', expect: { noChange: true } },
       { user: 'My schedule varies', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /No set days/ } },
       { user: 'Which days should I train?', expect: { noChange: true } },
+    ],
+  },
+  // One week only (H1-19): "I can't make Sunday this week" changes this week through the same week change as
+  // Program > This week; the usual days stay, undo clears it, and a question changes nothing.
+  {
+    id: 'training-days-one-week-change',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: 'I can only train on Monday, Wednesday and Sunday', expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      {
+        user: "I can't make Sunday this week",
+        expect: {
+          tool: { name: 'update_athlete_profile', status: 'success' },
+          reply: /This week only: you can't make \*\*Sun\*\*\.[\s\S]*Next week goes back to Mon, Wed and Sun\./,
+          card: (d) => /This week: Mon, Wed and Sun/.test(String(d?.previous_state.display)) && !/Sun/.test(String(d?.new_state.display)),
+          undoProfile: (p) => Boolean(p) && 'weekDayChanges' in p! && p!.weekDayChanges === undefined,
+        },
+      },
+      { user: 'My training days are Mon, Wed and Sun', expect: { noChange: true } },
+      { user: 'Can I train Saturday this week?', expect: { noChange: true } },
+    ],
+  },
+  // Day words come from the object model (Week days, AVAILABILITY_TERMS, Athlete.weekDayChanges and
+  // trainingDays terms): "away", "free", "any more" and "just this week" reach the same changes as the screens.
+  {
+    id: 'training-days-synonyms-and-scope',
+    category: 'follow_up',
+    mode: 'offline',
+    turns: [
+      { user: 'I can only train on Monday, Wednesday and Sunday', expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      {
+        user: "I'm away on Sunday",
+        expect: {
+          noChange: true,
+          reply: /^Just this week, or every week\? Just this week keeps your usual days, Mon, Wed and Sun; every week makes them Mon and Wed\.$/,
+          chips: /Just this week I can't make Sun this week \| Every week I can't train Sun any more/,
+        },
+      },
+      { user: 'Just this week', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /This week only: you can't make \*\*Sun\*\*\./ } },
+      { user: "I can't make Tuesday", expect: { noChange: true, reply: /^Tue isn't one of your training days \(Mon, Wed and Sun\), so nothing moves\.$/ } },
+      { user: 'My training days are Mon, Wed and Sun', expect: { noChange: true, reply: /Your training days are already \*\*Mon, Wed and Sun\*\*\./ } },
+      {
+        user: "I can't train Wednesdays any more",
+        expect: {
+          tool: { name: 'update_athlete_profile', status: 'success' },
+          card: (d) => /Training days: Mon and Sun/.test(String(d?.new_state.display)),
+        },
+      },
+      { user: 'I can also train Fridays from now on', expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: /Your training days are \*\*Mon, Fri and Sun\*\*/ } },
+    ],
+  },
+  // A day already gone this week is next week's: the coach says nothing moves and offers only every week; "yes" makes it.
+  {
+    id: 'training-days-gone-day-scope',
+    category: 'follow_up',
+    mode: 'offline',
+    turns: [
+      { user: `My training days are ${YESTERDAY_DAYS.join(', ')}`, expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      YESTERDAY_GONE
+        ? {
+            user: `I'm busy on ${YESTERDAY}`,
+            expect: {
+              noChange: true,
+              reply: new RegExp(`^${YESTERDAY} is next week, and a change for this week can't reach it, so nothing moves\\. A workout you miss waits for your next training day\\. Should your usual days be ${YESTERDAY_LASTING} from now on\\?$`),
+              chips: /Every week/,
+              noChips: /Just this week/,
+            },
+          }
+        : { user: `I'm busy on ${YESTERDAY}`, expect: { noChange: true, reply: /^Just this week, or every week\?/ } },
+      {
+        user: YESTERDAY_GONE ? 'yes' : 'every week',
+        expect: { tool: { name: 'update_athlete_profile', status: 'success' }, card: (d) => new RegExp(`Training days: ${YESTERDAY_LASTING}$`).test(String(d?.new_state.display)) },
+      },
+    ],
+  },
+  // "Tomorrow" is a day this week (or next, on a Sunday) and never logs a rest day for today.
+  {
+    id: 'training-days-tomorrow',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: `My training days are ${TOMORROW_DAYS.join(', ')}`, expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      TOMORROW_IS_NEXT_WEEK
+        ? { user: "I'm busy tomorrow", expect: { noChange: true, reply: /^Tomorrow starts next week/ } }
+        : { user: "I'm busy tomorrow", expect: { tool: { name: 'update_athlete_profile', status: 'success' }, reply: new RegExp(`This week only: you can't make \\*\\*${TOMORROW}\\*\\*`) } },
+      { user: "I can't train tomorrow", expect: { noChange: true, replyNot: /rest day/i } },
     ],
   },
   // What is realistic: answered from goalExpectations (the Program and Progress figures), never

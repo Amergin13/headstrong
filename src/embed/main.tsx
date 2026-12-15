@@ -16,6 +16,19 @@ import { COACH_OFFERS } from '../services/coachPersonalization';
 import { buildStrengthSummary, trophyCase } from '../services/progressOverview';
 import { localDateOffset } from '../utils/date';
 import { UnitsProvider } from '../utils/unitsContext';
+import { Suggestion } from '../components/common/Header';
+import { ExerciseRow, ObjectRowList } from '../components/common/ObjectRow';
+import { WorkoutPageHeader } from '../components/train/WorkoutPageHeader';
+import { bestSessionE1rmKg } from '../engine/e1rm';
+import { buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../engine/muscleBuildingProgram';
+import { getPlanById } from '../engine/trainingPlans';
+import { UserProfile, WeekdayShort, WorkoutSession } from '../engine/types';
+import { WEEKLY_GOAL_ID } from '../services/athleteGoals';
+import { knowledgeGraphFor } from '../engine/knowledgeGraph';
+import { buildGoalRings } from '../services/progressOverview';
+import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, weekChangesFor } from '../services/sessionSchedule';
+import { buildGoalDrivenLine1 } from '../services/exerciseInsight';
+import { localDateString, parseLocalDate, weekStart } from '../utils/date';
 
 /**
  * Marketing embeds: embed.html?card=<name> shows one real app card for the website to frame, so
@@ -158,6 +171,125 @@ const History: React.FC = () => {
   );
 };
 
+/**
+ * A week that changed: the sample athlete trains Monday, Wednesday, Saturday and Sunday on the four-day plan, did every
+ * workout for 4 weeks, trained this Monday, missed Wednesday and is busy today (Thursday). The strip, the suggestion and
+ * its Accept are the Workout tab's own (buildWeekStrip, forecastPlanWeek); the squat row is the sample athlete's history.
+ */
+const WEEK_DAYS: WeekdayShort[] = ['Mon', 'Wed', 'Sat', 'Sun'];
+const WEEK_PLAN = getPlanById('starter_4day', fixtures.profile.goalPhase);
+const monday = weekStart(localDateString());
+const dayOfWeek = (offset: number) => {
+  const d = parseLocalDate(monday);
+  d.setDate(d.getDate() + offset);
+  return localDateString(d);
+};
+const WEEK_TODAY = dayOfWeek(3);
+const WEEK_NOW = parseLocalDate(WEEK_TODAY).getTime() + 10 * 60 * 60 * 1000;
+const weekWorkouts: WorkoutSession[] = (() => {
+  const done = (n: number, date: string): WorkoutSession => {
+    const w = generatePlanWorkout(WEEK_PLAN, n);
+    return {
+      ...w,
+      date,
+      completed: true,
+      completedAt: new Date(`${date}T18:30:00`).toISOString(),
+      exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps })) })),
+    };
+  };
+  const list: WorkoutSession[] = [];
+  let n = 1;
+  for (let week = 4; week >= 1; week--) for (const offset of [0, 2, 5, 6]) list.push(done(n++, dayOfWeek(offset - 7 * week)));
+  list.push(done(n, dayOfWeek(0)));
+  return list;
+})();
+const weekProfile: UserProfile = {
+  ...fixtures.profile,
+  programType: 'starter_4day',
+  habitAnchor: { ...fixtures.profile.habitAnchor, preferredDays: WEEK_DAYS },
+  weekDayChanges: { weekStart: monday, removed: ['Thu'] },
+} as UserProfile;
+
+/** The sample athlete's squat over the same 4 weeks, as its exercise card says it. */
+const SQUAT_ID = 'ex-barbell-squat';
+function squatLine(): { name: string; line: string } {
+  const id = SQUAT_ID;
+  const since = dayOfWeek(-28);
+  const sessions = fixtures.workouts
+    .filter((w) => w.completed && w.date >= since)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((w) => w.exercises.find((e) => e.exerciseId === id))
+    .filter((e): e is ExerciseSession => Boolean(e))
+    .map((e) => bestSessionE1rmKg(e, fixtures.bodyweightKg))
+    .filter((v) => v > 0);
+  const name = fixtures.exerciseCatalog.find((d) => d.id === id)?.name ?? 'Barbell back squat';
+  const { line1 } = buildGoalDrivenLine1({
+    exerciseName: name,
+    metric: 'e1rm',
+    sessionCount: sessions.length,
+    firstValue: sessions[0],
+    latestValue: sessions[sessions.length - 1],
+    formatLoad: formatEmbedWeight,
+  });
+  return { name, line: line1 };
+}
+
+const Week: React.FC = () => {
+  const [profile, setProfile] = useState(weekProfile);
+  const ref = useRef<HTMLDivElement>(null);
+  useOnlyResponds(ref, '[aria-label^="Accept"]');
+  const overview = buildPlanOverview(weekWorkouts, WEEK_PLAN, [], undefined, undefined);
+  // Loaded today, as the Workout tab has it.
+  const next = { ...generatePlanWorkout(WEEK_PLAN, overview.nextWorkoutNumber), date: WEEK_TODAY };
+  const changes = weekChangesFor(profile.weekDayChanges, WEEK_TODAY);
+  const days = buildWeekStrip({
+    workouts: weekWorkouts,
+    nextSession: next,
+    plan: WEEK_PLAN,
+    programType: profile.programType,
+    exerciseCatalog: fixtures.exerciseCatalog,
+    trainingDays: WEEK_DAYS,
+    weekDayChanges: changes,
+    planNextWorkoutNumber: overview.nextWorkoutNumber,
+    now: WEEK_NOW,
+  });
+  const week = buildPlanWeeks(WEEK_PLAN, overview).find((w) => w.week === overview.activeWeek);
+  // Once accepted, the suggestion stays as it was, marked applied, and the strip shows the added day.
+  const [option] = useState(() => {
+    const forecast = week ? forecastPlanWeek({ week, plan: WEEK_PLAN, profile: weekProfile, exerciseCatalog: fixtures.exerciseCatalog, todayStr: WEEK_TODAY }) : undefined;
+    return forecast?.options.find((o) => o.kind === 'add_day');
+  });
+  const applied = Boolean(changes?.added?.length);
+  const weekly = buildGoalRings(
+    knowledgeGraphFor(undefined, weekWorkouts, [], fixtures.exerciseCatalog, profile).goals.filter((g) => g.id === WEEKLY_GOAL_ID),
+    formatEmbedWeight
+  )[0];
+  const squat = squatLine();
+  return (
+    <div ref={ref} className="embed-live-only flex flex-col gap-3">
+      <WorkoutPageHeader title={next.name} days={days} />
+      {option?.days && (
+        <section aria-label="This week" className="wk-card overflow-hidden">
+          <Suggestion
+            headline={option.headline}
+            reason={option.reason}
+            applied={applied}
+            onAccept={() =>
+              setProfile((p) => ({
+                ...p,
+                weekDayChanges: cleanWeekDayChanges({ ...changes, weekStart: monday, added: [...(changes?.added ?? []), ...(option.days as WeekdayShort[])] }),
+              }))
+            }
+          />
+        </section>
+      )}
+      <ObjectRowList ariaLabel="Progress">
+        <ExerciseRow name={squat.name} context={weekly?.caption} extra={squat.line} />
+      </ObjectRowList>
+    </div>
+  );
+};
+
 /** A common request, played once the coach is on screen: short on time, then taking up the offer. */
 const COACH_REQUEST = 'I only have 30 minutes today';
 const COACH_FOLLOW_UP = 'Yes, trim it';
@@ -250,6 +382,7 @@ const CARDS: Record<string, () => React.ReactNode> = {
   // The name the website used before the history view replaced the import card.
   import: () => <History />,
   coach: () => <Coach />,
+  week: () => <Week />,
 };
 
 const cardName = new URLSearchParams(window.location.search).get('card') ?? '';

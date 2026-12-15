@@ -39,6 +39,13 @@ import {
   RestNotificationStatus,
   setRestChimeMuted,
 } from '../../services/restAlerts';
+import {
+  areNativeRemindersAvailable,
+  getReminderPermission,
+  requestReminderPermission,
+  setWeekRemindersEnabled,
+  weekRemindersEnabled,
+} from '../../services/nativeReminders';
 
 
 /** Starting values until the athlete enters their own (used only with measured heart-rate data). */
@@ -159,6 +166,18 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   };
   const [restChimeOn, setRestChimeOn] = useState(() => !isRestChimeMuted());
   const [restAlertStatus, setRestAlertStatus] = useState<RestNotificationStatus>(() => getRestNotificationStatus());
+  // Android app only (H1-19): a phone reminder when a workout no longer fits the week.
+  const remindersAvailable = areNativeRemindersAvailable();
+  const [weekRemindersOn, setWeekRemindersOn] = useState(() => weekRemindersEnabled());
+  const [remindersAllowed, setRemindersAllowed] = useState(false);
+  useEffect(() => {
+    if (!remindersAvailable) return;
+    let live = true;
+    getReminderPermission().then((granted) => live && setRemindersAllowed(granted));
+    return () => {
+      live = false;
+    };
+  }, [remindersAvailable]);
   const rirEnabled = resolveRirTrackingEnabled(profile);
   const activeInv: EquipmentInventory =
     profile.equipmentInventories?.[inventoryLoc]?.plateUnit === unit
@@ -570,6 +589,48 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                     className="wk-btn-secondary min-h-[44px] shrink-0"
                   >
                     Allow
+                  </button>
+                )}
+              </div>
+            )}
+
+            {remindersAvailable && (
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="wk-meta-title block">Training week reminders</span>
+                  <span className="wk-caption block">
+                    {!weekRemindersOn
+                      ? 'Off.'
+                      : remindersAllowed
+                        ? 'On. Your phone suggests a day when a workout no longer fits your week, says when your week in review is ready, and marks a new strength level. At most 2 a week.'
+                        : 'Allow notifications for a day when a workout no longer fits your week, your Sunday week in review and new strength levels. At most 2 a week.'}
+                  </span>
+                </div>
+                {weekRemindersOn && !remindersAllowed ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      triggerHaptic('light');
+                      setRemindersAllowed(await requestReminderPermission());
+                      setWeekRemindersEnabled(true);
+                    }}
+                    className="wk-btn-secondary min-h-[44px] shrink-0"
+                  >
+                    Allow
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={weekRemindersOn}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setWeekRemindersEnabled(!weekRemindersOn);
+                      setWeekRemindersOn(!weekRemindersOn);
+                    }}
+                    className="wk-btn-secondary min-h-[44px] shrink-0"
+                  >
+                    {weekRemindersOn ? 'On' : 'Off'}
                   </button>
                 )}
               </div>

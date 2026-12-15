@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { estimatedMaxChange } from '../../engine/e1rm';
 import { formatShortDate, localDateOffset, parseLocalDate } from '../../utils/date';
 import { useBeforePaint } from '../../utils/motion';
 import type { ChartTone, ChartTypicalRange, DeltaPolarity } from '../../services/progressSeries';
@@ -289,12 +290,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   };
   const trendPolarity: DeltaPolarity =
     polarity ??
+    // Within the steady band (estimatedMaxChange) the line stays white, as line 1 says "steady".
     (tone === 'strength' && main.length >= 2
-      ? main[main.length - 1].raw > main[0].raw
-        ? 'positive'
-        : main[main.length - 1].raw < main[0].raw
-        ? 'warning'
-        : 'neutral'
+      ? { up: 'positive' as const, down: 'warning' as const, steady: 'neutral' as const }[estimatedMaxChange(main[0].raw, main[main.length - 1].raw)]
       : 'neutral');
   // The line's colour is its verdict (semanticTokens: Progress mint, The wrong way amber, Neutral data):
   // scrubbing moves a white point, never recolours the line. A falling lift is amber, never red.

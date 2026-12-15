@@ -19,7 +19,7 @@ import { buildExerciseInsight, ExerciseInsight } from '../../services/exerciseIn
 import {
   buildExerciseDetailModel,
 } from '../../services/exerciseDetails';
-import { formatSentenceCase } from '../../utils/typography';
+import { formatSentenceCase, sentenceCaseNamesInProse } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import { formatWorkoutDate } from '../../utils/date';
@@ -327,7 +327,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     text={[
                       setsTheStandard
                         ? `Estimated max ${units.formatPrecise(standard.e1rmKg)}${standard.includesBodyweight ? ' with bodyweight' : ''}.`
-                        : `Your level comes from ${formatSentenceCase(standard.bestFrom ?? 'another lift')}.`,
+                        : `Your level comes from ${standard.bestFrom ? sentenceCaseNamesInProse(`, ${standard.bestFrom}`, [standard.bestFrom]).slice(2) : 'another lift'}.`,
                       standard.next && standard.nextKg
                         ? `${units.format(standard.nextKg)}${setsTheStandard ? '' : ' on that lift'} reaches ${standard.next}, ${units.formatPrecise(Math.max(0, standard.nextKg - standard.e1rmKg))} more.`
                         : 'Top of the standard.',

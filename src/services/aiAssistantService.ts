@@ -1,9 +1,9 @@
 import { currentRecoveryLog } from '../engine/readiness';
-import { weekdaysNamedIn } from './sessionSchedule';
+import { formatTrainingDays, TRAINING_WEEKDAYS, trainingDaysOf, upcomingDaysThisWeek, weekdayOf } from './sessionSchedule';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
 import { soundsLikeSurveillance } from './coachPersonalization';
 import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
-import { DAY_MS } from '../utils/date';
+import { DAY_MS, localDateOffset, localDateString, weekStart, workoutDay } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
 import { buildSwapWhyThisWorksForExercise, resolveActiveOverlay } from '../engine/continuityEngine';
 import {
@@ -22,6 +22,7 @@ import {
   updateThreadMemoryFromTurn,
   resolveExerciseReference,
   resolveFollowUpQuestion,
+  resolveDayScopeFollowUp,
   classifyConversationTopic,
   readConfirmationReply,
   CoachTurnSubject,
@@ -378,10 +379,14 @@ export async function processAssistantMessage(
     return named?.def?.id ?? named?.session?.exerciseId;
   };
   // "What about bench?" after "why is my squat going down?" is the same question about bench.
-  const resolvedMessage = resolveFollowUpQuestion(
-    resolveExerciseReference(rawInput.userMessage, rawInput.threadMemory, (text) => Boolean(exerciseIdIn(text))),
-    rawInput.threadMemory,
-    exerciseIdIn
+  // "Just this week" after the coach asked how long a day change lasts is that change, said in full.
+  const resolvedMessage = resolveDayScopeFollowUp(
+    resolveFollowUpQuestion(
+      resolveExerciseReference(rawInput.userMessage, rawInput.threadMemory, (text) => Boolean(exerciseIdIn(text))),
+      rawInput.threadMemory,
+      exerciseIdIn
+    ),
+    rawInput.threadMemory
   );
   const input = resolvedMessage === rawInput.userMessage ? rawInput : { ...rawInput, userMessage: resolvedMessage };
   // Safety first: urgent symptoms and pain/injury messages NEVER go to the model.
@@ -1687,16 +1692,38 @@ async function processAssistantMessageCore(
         rawLvl === 'advanced' ? 'experienced' : rawLvl === 'beginner' ? 'new' : rawLvl;
       return { experience_level: lvl as 'new' | 'intermediate' | 'experienced' };
     }
-    // Training days (H1-19): "I can only train Monday, Wednesday and Friday", "my training days are mon wed fri",
-    // "my schedule varies". Not a one-off ("this week", "tomorrow") and not a missed or skipped day.
-    const daysTalk =
-      !/\b(?:can'?t|cannot|won'?t|not|missed|miss|skip(?:ped)?|this week|next week|today|tonight|tomorrow)\b/.test(cleanLowerForCmd) &&
-      (/\btraining days?\b|\bdays i (?:can )?(?:train|lift|work ?out)\b/.test(cleanLowerForCmd) ||
+    // A day the athlete can or can't train (H1-19), read only through the object model (mentionsIn: Week days,
+    // AVAILABILITY_TERMS, RELATIVE_DAY_TERMS, Athlete.weekDayChanges / trainingDays terms) and the declared intents.
+    const dayTalk = mentionsIn(cleanLowerForCmd);
+    const usualDays = trainingDaysOf(profile.habitAnchor);
+    // This week only: "I can't make Sunday this week", "I'm busy tomorrow", "free this Saturday". The usual days stay.
+    if (coachIntentMatches('week_days_change', cleanLowerForCmd)) {
+      const tomorrow = localDateOffset(1);
+      const days = dayTalk.days.length > 0 ? dayTalk.days : weekStart(tomorrow) === weekStart(localDateString()) ? [weekdayOf(tomorrow)] : [];
+      if (days.length > 0) return dayTalk.availability === 'unavailable' ? { week_cant_make: days } : { week_add: days };
+    }
+    // No usual days to keep or change: the tool says so, whatever the length.
+    if (coachIntentMatches('training_days_scope', cleanLowerForCmd) && usualDays.length === 0) {
+      return dayTalk.availability === 'unavailable' ? { week_cant_make: dayTalk.days } : { week_add: dayTalk.days };
+    }
+    // Every week: "my training days are Mon, Wed and Fri", "I can't train Mondays any more", "I can also train
+    // Saturdays from now on", "my schedule varies". Not this week only, not a day relative to today, not a missed day.
+    const usualTalk =
+      dayTalk.scope !== 'thisWeek' &&
+      dayTalk.relativeDay === null &&
+      !/\b(?:missed|skipped)\b|(?<!from )\bnext week\b/.test(cleanLowerForCmd) &&
+      (coachIntentMatches('training_days_change', cleanLowerForCmd) ||
         /\bi (?:(?:can|only|usually|normally|will|now)\s+)*(?:train|lift|work ?out|go to the gym)(?:\s+only)?\s+on\b/.test(cleanLowerForCmd) ||
         /\b(?:my\s+)?(?:schedule|week|training)\s+(?:varies|is different every week|changes every week)\b/.test(cleanLowerForCmd));
-    if (daysTalk) {
-      const named = weekdaysNamedIn(cleanLowerForCmd);
-      if (named.length > 0) return { training_days: named };
+    if (usualTalk) {
+      const named = dayTalk.days;
+      if (named.length > 0) {
+        if (dayTalk.availability === 'unavailable') return usualDays.length > 0 ? { training_days: usualDays.filter((d) => !named.includes(d)) } : null;
+        if (dayTalk.availability === 'available' && /\b(?:also|too|as well|add|extra|another)\b/.test(cleanLowerForCmd)) {
+          return { training_days: TRAINING_WEEKDAYS.filter((d) => usualDays.includes(d) || named.includes(d)) };
+        }
+        return { training_days: named };
+      }
       if (/\bvar(?:ies|y)\b|\bno set days\b|\bdifferent every week\b|\bchanges every week\b/.test(cleanLowerForCmd)) return { training_days_vary: true };
     }
     // Workout screen display toggles (only when NOT targeting Progress page widgets)
@@ -1728,6 +1755,44 @@ async function processAssistantMessageCore(
       };
     }
     return null;
+  })();
+
+  // A day named without a length ("I can't make Monday", "I'm free Saturday"): the coach asks, naming what each choice does.
+  const dayScopeAnswer = ((): { text: string; subject?: CoachTurnSubject } | null => {
+    if (isAdvisoryQuestion || profileUpdateCandidate) return null;
+    // On a Sunday, "I'm busy tomorrow" is next week, which a one-week change can't reach.
+    if (coachIntentMatches('week_days_change', cleanLowerForCmd) && mentionsIn(cleanLowerForCmd).days.length === 0 && trainingDaysOf(profile.habitAnchor).length > 0) {
+      return { text: "Tomorrow starts next week, and a change for this week can't reach it, so nothing moves. If you miss Monday, its workout waits for your next training day." };
+    }
+    if (!coachIntentMatches('training_days_scope', cleanLowerForCmd)) return null;
+    const talk = mentionsIn(cleanLowerForCmd);
+    const usual = trainingDaysOf(profile.habitAnchor);
+    if (talk.availability === null || usual.length === 0) return null;
+    const away = talk.availability === 'unavailable';
+    const relevant = talk.days.filter((d) => (away ? usual.includes(d) : !usual.includes(d)));
+    const one = talk.days.length === 1;
+    if (relevant.length === 0) {
+      return {
+        text: away
+          ? `${formatTrainingDays(talk.days)} ${one ? "isn't one of" : "aren't"} your training days (${formatTrainingDays(usual)}), so nothing moves.`
+          : `${formatTrainingDays(talk.days)} ${one ? 'is already one of' : 'are already'} your training days (${formatTrainingDays(usual)}).`,
+      };
+    }
+    const lasting = away ? usual.filter((d) => !relevant.includes(d)) : TRAINING_WEEKDAYS.filter((d) => usual.includes(d) || relevant.includes(d));
+    // A day already gone this week ("Monday", said on a Saturday) is next week's, which a one-week change can't reach.
+    const todayStr = localDateString();
+    const ahead = upcomingDaysThisWeek(todayStr, workouts.some((w) => w.completed && workoutDay(w) === todayStr));
+    const thisWeekDays = relevant.filter((d) => ahead.includes(d));
+    if (thisWeekDays.length === 0) {
+      return {
+        text: `${formatTrainingDays(relevant)} ${relevant.length === 1 ? 'is' : 'are'} next week, and a change for this week can't reach ${relevant.length === 1 ? 'it' : 'them'}, so nothing moves.${away ? ' A workout you miss waits for your next training day.' : ''} Should your usual days be ${formatTrainingDays(lasting) || 'none'} from now on?`,
+        subject: { kind: 'day_scope', days: relevant, thisWeekDays, availability: talk.availability },
+      };
+    }
+    return {
+      text: `Just this week, or every week? Just this week keeps your usual days, ${formatTrainingDays(usual)}; every week makes them ${formatTrainingDays(lasting) || 'none'}.`,
+      subject: { kind: 'day_scope', days: relevant, thisWeekDays, availability: talk.availability },
+    };
   })();
 
   const overrideRecoveryIntent =
@@ -2180,6 +2245,10 @@ async function processAssistantMessageCore(
   } else if (profileUpdateCandidate) {
     const outcome = await executeCoachToolCall('update_athlete_profile', profileUpdateCandidate, toolCtx);
     applyToolOutcome(outcome);
+  } else if (dayScopeAnswer) {
+    // "I can't make Monday": this week, or every week? Asked once, with both changes spelled out.
+    answerText = dayScopeAnswer.text;
+    if (dayScopeAnswer.subject) turnSubject = dayScopeAnswer.subject;
   } else if (overrideRecoveryIntent) {
     const outcome = await executeCoachToolCall(
       'override_recovery_gate',

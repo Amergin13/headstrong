@@ -137,7 +137,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
     {
       id: 'details',
       label: 'Exercise details',
-      ariaLabel: `Open details and history for ${exercise.name}`,
+      ariaLabel: `Open details and history for ${formatSentenceCase(exercise.name)}`,
       icon: <Info className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
       onSelect: () => {
         triggerHaptic('light');
@@ -182,7 +182,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             <button
               type="button"
               className="text-left"
-              aria-label={`Open details and history for ${exercise.name}`}
+              aria-label={`Open details and history for ${formatSentenceCase(exercise.name)}`}
               onClick={() => {
                 triggerHaptic('light');
                 if (onOpenDetail) onOpenDetail();
@@ -194,7 +194,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
           </h3>
         </div>
         <OverflowMenu
-          triggerAriaLabel={`More options for ${exercise.name}`}
+          triggerAriaLabel={`More options for ${formatSentenceCase(exercise.name)}`}
           triggerTitle={`Options for ${formatSentenceCase(exercise.name)}`}
           menuAriaLabel={`${formatSentenceCase(exercise.name)} options`}
           items={exerciseMenuItems}
@@ -229,7 +229,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
       )}
 
       {/* Set table */}
-      <div role="table" aria-label={`${exercise.name} sets`} className="mt-6">
+      <div role="table" aria-label={`${formatSentenceCase(exercise.name)} sets`} className="mt-6">
         <div
           role="row"
           className="wk-label grid items-center text-center mb-3"
@@ -254,7 +254,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             WEIGHT
           </span>
           <span role="columnheader">{isTimed ? 'TIME' : 'REPS'}</span>
-          {showRir && <span role="columnheader" title="Reps in reserve">RIR</span>}
+          {showRir && <span role="columnheader" title="Reps in the tank">RIR</span>}
           <span role="columnheader">DONE</span>
         </div>
         {/* At least 12 px apart between 48 px rows so touch areas never overlap. */}

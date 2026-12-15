@@ -18,9 +18,8 @@ const SCROLL_HYSTERESIS_PX = 12;
 const BOTTOM_BOUNCE_GUARD_PX = 28;
 
 /**
- * Shift Nudge unified optical-grammar Treise "T" icon (20x20 on 24x24 Lucide keyline grid,
- * matching the 1.85–2.1px rounded stroke weight of the nav tabs) with a crisp 4-point
- * copper AI spark tucked cleanly into the lower-right negative space.
+ * The Treise "T" with its spark, drawn on the 24x24 Lucide keyline grid in the tabs' own ink and stroke weight, so the
+ * Treise item reads like the other nav items.
  */
 const TreiseCoachMark: React.FC<{ active: boolean }> = ({ active }) => (
   <svg
@@ -28,19 +27,12 @@ const TreiseCoachMark: React.FC<{ active: boolean }> = ({ active }) => (
     className="w-5 h-5 transition-transform duration-200 group-active:scale-90"
     fill="none"
     aria-hidden="true"
+    style={{ color: active ? 'var(--color-text-primary)' : 'var(--color-text-secondary)' }}
   >
-    {/* Geometric Treise "T" aligned to Lucide 24x24 keyline grid */}
-    <path
-      d="M5 5.5H19M12 5.5V19"
-      stroke={active ? 'var(--color-text-primary)' : 'var(--color-coach-surface)'}
-      strokeWidth={active ? 2.15 : 1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    {/* Crisp 4-point AI spark in the bottom-right negative space (no blurry filter) */}
+    <path d="M5 5.5H19M12 5.5V19" stroke="currentColor" strokeWidth={active ? 2.1 : 1.85} strokeLinecap="round" strokeLinejoin="round" />
     <path
       d="M17.5 12.75L18.35 15.15L20.75 16L18.35 16.85L17.5 19.25L16.65 16.85L14.25 16L16.65 15.15L17.5 12.75Z"
-      fill="var(--color-coach-accent)"
+      fill="currentColor"
     />
   </svg>
 );
@@ -224,14 +216,15 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
           })}
         </div>
 
-        {/* Separate right-aligned pill button for Treise AI coach — balanced pill radius & baseline with nav bank */}
+        {/* Treise opens the coach over the current screen. Its own pill, styled like the tabs: same surface, ink, label
+            type and active glow. The accessible name keeps "Open Treise AI coach" (it contains the visible "Treise"). */}
         <button
           type="button"
           onClick={handleOpenTreise}
           aria-label={isChatOpen ? 'Close Treise AI coach' : 'Open Treise AI coach'}
           aria-haspopup="dialog"
           aria-expanded={isChatOpen}
-          title="Treise AI coach"
+          title="Treise"
           className="relative shrink-0 min-h-[44px] flex flex-col items-center justify-center rounded-full backdrop-blur-2xl group active:scale-95 overflow-hidden"
           style={{
             height: contracted ? '48px' : '64px',
@@ -240,14 +233,10 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             paddingRight: contracted ? '12px' : '16px',
             transition: `height 300ms ${EASE_SPRING}, min-width 320ms ${EASE_SPRING}, padding 320ms ${EASE_SPRING}, transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease`,
             background: isChatOpen
-              ? 'radial-gradient(circle at 50% 50%, rgb(var(--color-coach-accent-rgb) / 0.28) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 72%)'
-              : 'radial-gradient(circle at 55% 40%, rgb(var(--color-coach-accent-rgb) / 0.14) 0%, rgb(var(--color-bg-surface-rgb) / 0.92) 60%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)',
-            border: isChatOpen
-              ? '1px solid var(--color-coach-accent)'
-              : '1px solid var(--color-border-strong)',
-            boxShadow: isChatOpen
-              ? 'inset 0 1px 0 rgb(var(--color-coach-surface-rgb) / 0.24), 0 0 24px rgb(var(--color-coach-accent-rgb) / 0.30), var(--shadow-floating-bar)'
-              : 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
+              ? 'radial-gradient(ellipse 78% 64% at 50% 104%, var(--color-glass-glow-strong) 0%, var(--color-glass-glow-soft) 55%, transparent 78%), linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)'
+              : 'linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)',
+            border: '1px solid var(--color-border-strong)',
+            boxShadow: 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
           }}
         >
           <TreiseCoachMark active={isChatOpen} />
@@ -255,7 +244,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             aria-hidden={contracted}
             className={`${isChatOpen ? 'wk-meta-title' : 'wk-caption'} overflow-hidden whitespace-nowrap`}
             style={{
-              color: isChatOpen ? 'var(--color-text-primary)' : 'var(--color-coach-accent)',
+              color: isChatOpen ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
               maxHeight: contracted ? '0px' : '18px',
               marginTop: contracted ? '0px' : '4px',
               opacity: contracted ? 0 : 1,
@@ -263,7 +252,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
               transition: `opacity 180ms ease, max-height 280ms ${EASE_SPRING}, margin-top 280ms ${EASE_SPRING}, transform 280ms ${EASE_SPRING}, color 200ms ease`,
             }}
           >
-            AI coach
+            Treise
           </span>
         </button>
       </div>

@@ -22,7 +22,7 @@ import { availableProgressWidgets, resolveVisibleProgressWidgets } from './progr
 import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { detectCoachInterventions } from './coachInterventions';
 import { isWorkingSet as isWorking } from '../engine/sets';
-import { describePlanWeek } from '../engine/muscleBuildingProgram';
+import { describePlanWeek, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
 
 /** Where the coach was opened. */
@@ -327,11 +327,13 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
     }
     hooks.push({ label: 'Warm-up', text: 'How should I warm up today?' });
   }
+  // The name the Workout tab shows: "Push day", never the stored "Push Day — Chest, Shoulders & Triceps".
+  const shownName = formatSentenceCase(planWorkoutLabel(activeWorkout.name.split(' — ')[0]));
   return composeCoachOpening({
     id: 'workout-ready',
     context: isAmber
-      ? `${activeWorkout.name} is ready, but recovery is low today. ${LOW_RECOVERY_ADVICE_SHORT}`
-      : `${activeWorkout.name} is ready: ${activeWorkout.exercises.length} exercises${first ? `, starting with ${first.name}` : ''}.`,
+      ? `${shownName} is ready, but recovery is low today. ${LOW_RECOVERY_ADVICE_SHORT}`
+      : `${shownName} is ready: ${activeWorkout.exercises.length} exercises${first ? `, starting with ${first.name}` : ''}.`,
     hooks,
   });
 }
@@ -452,8 +454,9 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
     return composeCoachOpening({
       id: 'program',
       context: (() => {
-        const wk = describePlanWeek(p.plan, p.week, p.overview.calibrating);
-        const phase = wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
+        const wk = describePlanWeek(p.plan, p.week, p.overview.calibrating, profile.goalPhase);
+        // The phase by the name the Program page shows ("stack hard sets"), never the periodisation term.
+        const phase = wk.job ? ` (${wk.job.charAt(0).toLowerCase()}${wk.job.slice(1)})` : wk.purpose ? ` (${wk.label.toLowerCase()}: ${wk.purpose})` : '';
         // Lead with the answer the Program page leads with: is the plan getting you to your goal.
         const story = p.plan.followsBlock
           ? (input.knowledgeGraph?.planGoalStory ?? buildActivePlanGoalStory({ profile, workouts, biometrics, activities: input.activities, bodyweightKg: input.bodyweightEmaKg }))

@@ -10,13 +10,15 @@ import {
   getProgramWorkoutNumber,
   getSessionPlanId,
   isActiveSlot,
+  lastLiftNumber,
   planWorkoutLabel,
 } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
 import { PlanWeekForecast, PlanWeekOverview, planWeekForecast } from '../engine/muscleBuildingProgram';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
+import { mentionsIn } from '../engine/objectModel';
 import type { UserProfile } from '../engine/types';
-import { evaluateSessionRecovery, getTrainableReadyAt, getWorkoutCompletedAt } from '../engine/recovery';
+import { evaluateSessionRecovery, getDisplayReadyAt, getTrainableReadyAt, getWorkoutCompletedAt, LOW_RECOVERY_OPTION_SENTENCE, plainMuscleName, restDayLines } from '../engine/recovery';
 import { ExerciseDefinition, ExerciseSession, HabitAnchor, ProgramSplitType, WeekDayChanges, WeekdayShort, WorkoutSession } from '../engine/types';
 import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 import { getNextSplitDay, getSplitTemplateExerciseIds, SplitDayType } from './workoutGenerator';
@@ -77,22 +79,17 @@ export function backToBackTrainingDays(days: WeekdayShort[]): WeekdayShort[] | n
   return best.length >= 3 ? best : null;
 }
 
-const WEEKDAY_WORDS: Array<[WeekdayShort, RegExp]> = [
-  ['Mon', /\bmon(?:day)?s?\b/],
-  ['Tue', /\btues?(?:day)?s?\b/],
-  ['Wed', /\bwed(?:nesday)?s?\b/],
-  ['Thu', /\bthu(?:rs?)?(?:day)?s?\b/],
-  ['Fri', /\bfri(?:day)?s?\b/],
-  ['Sat', /\bsat(?:urday)?s?\b/],
-  ['Sun', /\bsun(?:day)?s?\b/],
-];
-
-/** Weekdays named in a message ("Monday, Wednesday and Friday", "mon wed fri"), in week order. */
+/** Weekdays named in a message ("Monday, Wednesday and Friday", "mon wed fri", "weekdays"), in week order, read through the object model's Week days. */
 export function weekdaysNamedIn(text: string): WeekdayShort[] {
-  const lower = text.toLowerCase();
-  if (/\bweekdays\b/.test(lower)) return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-  if (/\bweekends?\b/.test(lower) && !WEEKDAY_WORDS.some(([, re]) => re.test(lower))) return ['Sat', 'Sun'];
-  return WEEKDAY_WORDS.filter(([, re]) => re.test(lower)).map(([d]) => d);
+  return mentionsIn(text).days;
+}
+
+/** The weekdays left this week, from today (tomorrow once today is trained) to Sunday. */
+export function upcomingDaysThisWeek(todayStr: string, trainedToday: boolean): WeekdayShort[] {
+  const out: WeekdayShort[] = [];
+  const sunday = localDateOffset(6, parseLocalDate(weekStart(todayStr)));
+  for (let d = nextTrainingDateFrom(todayStr, trainedToday); d <= sunday; d = localDateOffset(1, parseLocalDate(d))) out.push(weekdayOf(d));
+  return out;
 }
 
 /** The training weekday a local date falls on ("Mon" … "Sun"). */
@@ -210,6 +207,85 @@ export interface StripDay {
   missed?: boolean;
   /** Scheduled workout preview for upcoming 'planned' training days. */
   plannedSession?: UpcomingSessionPreview;
+  /** A rest day other than today: why rest matters, then what is recovering that day (restDayLines), counting the
+   * workouts planned before it. Today's rest day is worked out live on the Workout tab. */
+  restLines?: [string, string];
+  /** A planned workout whose muscles won't have recovered by the end of that day, counting the workouts planned
+   * before it (recoveryClashOn). Recovery only checks: the workout stays on its day until the athlete swaps it. */
+  recoveryClash?: RecoveryClash;
+}
+
+/**
+ * Training days decide when and the plan decides what (H1-19), so two workouts for the same muscles can land too
+ * close together. Recovery checks each planned day: a muscle the workout trains most that won't have recovered by the
+ * end of that day is a clash. A muscle that recovers later that same day isn't, so a near miss is never flagged.
+ */
+export interface RecoveryClash {
+  /** Lower case, most-limiting first, at most 2: ["chest"]. */
+  muscles: string[];
+  /** When the last of them has recovered. */
+  readyAt: number;
+  /** The next plan workout this plan week whose muscles have recovered by then, to do first ("Do legs first"). */
+  swap?: { workoutNumber: number; name: string };
+}
+
+/**
+ * The clash in two lines, for the planned day on the week strip: what won't have recovered and until when, then
+ * what to do that day. "Your chest won't have recovered by Tuesday: it needs until Wed 7 AM." /
+ * "That day, do legs and abs first; chest and back stays next."
+ */
+export function recoveryClashLines(clash: RecoveryClash, date: string, sessionName: string): [string, string] {
+  const dayName = WEEKDAY_NAMES[WEEKDAY_LABELS[parseLocalDate(date).getDay()]];
+  const ready = new Date(getDisplayReadyAt(clash.readyAt));
+  const when = `${WEEKDAY_LABELS[ready.getDay()]} ${ready.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  const muscles = clash.muscles.join(' and ');
+  const line1 = `Your ${muscles} won't have recovered by ${dayName}: ${clash.muscles.length > 1 ? 'they need' : 'it needs'} until ${when}.`;
+  const line2 = clash.swap
+    ? `That day, do ${clash.swap.name.toLowerCase()} first; ${sessionName.toLowerCase()} stays next.`
+    : `If you train that day, ${LOW_RECOVERY_OPTION_SENTENCE}`;
+  return [line1, line2];
+}
+
+function endOfDay(date: string): number {
+  const d = parseLocalDate(date);
+  d.setHours(23, 59, 0, 0);
+  return d.getTime();
+}
+
+/**
+ * Does `session` on `date` clash with recovery, given the workouts done or planned before it? `alternatives` are the
+ * plan's next workouts in order; the first that has recovered by the end of the day, in the same plan week and not
+ * the plan's last workout (it ends the run), is the swap.
+ */
+export function recoveryClashOn(input: {
+  session: WorkoutSession;
+  date: string;
+  before: WorkoutSession[];
+  exerciseCatalog: ExerciseDefinition[];
+  plan?: TrainingPlan;
+  alternatives?: WorkoutSession[];
+}): RecoveryClash | undefined {
+  const at = endOfDay(input.date);
+  const gate = evaluateSessionRecovery(input.session, input.before, input.exerciseCatalog, at);
+  const limiting = gate.limitingMuscles.filter((m) => m.readyAt > at);
+  if (limiting.length === 0) return undefined;
+  const plan = input.plan;
+  const number = getProgramWorkoutNumber(input.session);
+  const weekOf = (n: number | undefined) => plan?.templates.find((t) => t.workoutNumber === n)?.week;
+  const swapSession = plan
+    ? (input.alternatives ?? []).find((alt) => {
+        const n = getProgramWorkoutNumber(alt);
+        if (n === undefined || n === number || n === lastLiftNumber(plan) || weekOf(n) !== weekOf(number)) return false;
+        const g = evaluateSessionRecovery(alt, input.before, input.exerciseCatalog, at);
+        return g.limitingMuscles.every((m) => m.readyAt <= at);
+      })
+    : undefined;
+  const swapNumber = swapSession ? getProgramWorkoutNumber(swapSession) : undefined;
+  return {
+    muscles: limiting.slice(0, 2).map((m) => plainMuscleName(m.muscle)),
+    readyAt: Math.max(...limiting.map((m) => m.readyAt)),
+    ...(swapSession && swapNumber !== undefined ? { swap: { workoutNumber: swapNumber, name: planWorkoutLabel(swapSession.name) } } : {}),
+  };
 }
 
 const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -359,6 +435,20 @@ export function buildWeekStrip(input: {
   const pushedTo =
     input.nextSession.date > todayStr && input.nextSession.date <= lastDate && !input.nextSession.completed ? input.nextSession.date : undefined;
 
+  // Every rest day other than today (H1-19): the rest day's two lines for that date. Days ahead count the workouts
+  // planned before them as done at the usual training hour, so recovery reflects the week as planned.
+  const withRestLines = (days: StripDay[]): StripDay[] => {
+    const simulated = [...completed];
+    return days.map((day) => {
+      const at = parseLocalDate(day.date);
+      at.setHours(PROJECTED_TRAINING_HOUR, 0, 0, 0);
+      const session = day.date > todayStr && day.status === 'planned' ? plannedSessions.get(day.date) : undefined;
+      if (session) simulated.push(asCompleted(session, at.getTime(), simulated.length));
+      if (day.status !== 'rest' || day.isToday) return day;
+      return { ...day, restLines: restDayLines(simulated, input.exerciseCatalog, at.getTime(), undefined, day.date < todayStr) };
+    });
+  };
+
   if (trainingDays.length > 0) {
     const firstTrainedDay = [...trained].sort()[0];
     // Training days decide when: the queue goes onto them in order, from today (tomorrow once today is trained).
@@ -371,7 +461,21 @@ export function buildWeekStrip(input: {
       plannedSessions.set(day, next);
       next = following(next);
     }
-    return dates.map((date) => {
+    // Recovery checks each planned day against the workouts done and planned before it (at the usual hour).
+    const clashes = new Map<string, RecoveryClash>();
+    {
+      const simulated = [...completed];
+      for (const day of [...planned].sort()) {
+        const session = plannedSessions.get(day) as WorkoutSession;
+        const alternatives = [following(session), following(following(session))];
+        const clash = recoveryClashOn({ session, date: day, before: simulated, exerciseCatalog: input.exerciseCatalog, plan: input.plan, alternatives });
+        if (clash) clashes.set(day, clash);
+        const at = parseLocalDate(day);
+        at.setHours(PROJECTED_TRAINING_HOUR, 0, 0, 0);
+        simulated.push(asCompleted(session, Math.max(at.getTime(), now), simulated.length));
+      }
+    }
+    return withRestLines(dates.map((date) => {
       const status: StripDayStatus = trained.has(date) ? 'trained' : planned.has(date) ? 'planned' : 'rest';
       const scheduled = status === 'planned' ? plannedSessions.get(date) : undefined;
       const onDay = isTrainingDay(date);
@@ -384,8 +488,9 @@ export function buildWeekStrip(input: {
         // Only after the athlete started: days before their first workout weren't missed.
         ...(onDay && status === 'rest' && date < todayStr && firstTrainedDay !== undefined && date > firstTrainedDay ? { missed: true } : {}),
         ...(scheduled ? { plannedSession: toUpcomingPreview(scheduled, input.plan) } : {}),
+        ...(status === 'planned' && clashes.has(date) ? { recoveryClash: clashes.get(date) } : {}),
       };
-    });
+    }));
   }
 
   // "It varies": walk the queue forward, each session landing on the day its muscles are ready.
@@ -409,7 +514,7 @@ export function buildWeekStrip(input: {
     cursor = trainAt.getTime() + 60 * 1000;
   }
 
-  return dates.map((date) => {
+  return withRestLines(dates.map((date) => {
     const status: StripDayStatus = trained.has(date)
       ? 'trained'
       : planned.has(date) && date >= todayStr
@@ -423,7 +528,7 @@ export function buildWeekStrip(input: {
       status,
       ...(scheduled ? { plannedSession: toUpcomingPreview(scheduled, input.plan) } : {}),
     };
-  });
+  }));
 }
 
 export interface HabitAnchorStatus {

@@ -1073,7 +1073,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const missingHeader = untitledHeaders.filter((h) => !headerExempt.some((e) => h.startsWith(e)));
   assert(missingHeader.length === 0, `Every titled card puts its title on the .wk-card-header row (missing: ${missingHeader.join(', ') || 'none'})`);
   // Full-screen pages (profile, finish screen, onboarding) and the wearable card, which also renders inline, are not dialogs.
-  const fullScreen = ['GoogleAuthModal.tsx', 'WorkoutFinishScreen.tsx', 'OnboardingModal.tsx', 'WatchSyncModal.tsx'];
+  const fullScreen = ['GoogleAuthModal.tsx', 'WorkoutFinishScreen.tsx', 'WeekInReviewScreen.tsx', 'OnboardingModal.tsx', 'WatchSyncModal.tsx'];
   const loneDialogs = tsx.filter((f) => {
     const src = fs.readFileSync(f, 'utf8');
     return !fullScreen.some((n) => f.endsWith(n)) && src.includes('fixed inset-0') && /className=(?:"|\{`)wk-card[ "`]/.test(src) && !src.includes('wk-sheet');
@@ -1125,7 +1125,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const suggestionFiles = ['src/components/program/ProgramAdaptationCarousel.tsx', 'src/components/analytics/BalanceCard.tsx', 'src/components/program/ProgramPlanView.tsx'];
   const ownSuggestion = suggestionFiles.filter((f) => {
     const src = fs.readFileSync(path.join(process.cwd(), f), 'utf8');
-    return !src.includes('<Suggestion') || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
+    // The plan week's suggestions lead the Suggested changes carousel (H1-19), which draws them as Suggestions.
+    return !(src.includes('<Suggestion') || src.includes('leads={')) || /\bmeta=\{|\bwhy=\{|item\.badgeLabel\}\n/.test(src);
   });
   assert(ownSuggestion.length === 0, `Coach suggestions use the Suggestion archetype (own layout in: ${ownSuggestion.join(', ') || 'none'})`);
   // Reps in the tank are words on every logged set, never "RIR" or "@2R" (CONTROLLED_VOCABULARY plainTerms).

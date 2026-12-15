@@ -60,8 +60,9 @@ export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job:
   },
   accumulation: {
     'Lean Bulk': {
-      job: 'Build muscle',
-      line: 'Sets and effort go up each week, because more hard sets is what makes muscle grow. Tiredness builds too, so lifts can feel flat.',
+      // Named for what drives it, not the goal (Main goal is "Build muscle"; user's Phases spec, H1-19).
+      job: 'Stack hard sets',
+      line: 'Weekly hard sets build up week by week to drive growth. Fatigue builds too, so lifts can feel flat.',
     },
     'Cut / Recomp': {
       job: 'Get lean',
@@ -73,14 +74,14 @@ export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job:
     },
   },
   intensification: {
-    'Lean Bulk': { job: 'Turn new muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets, so the muscle you built lifts more.' },
+    'Lean Bulk': { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.' },
     'Cut / Recomp': { job: 'Keep your strength', line: 'Heavier weights for about 2 fewer reps, so your lifts stay strong while you eat less.' },
-    Maingain: { job: 'Turn new muscle into strength', line: 'Heavier weights for about 2 fewer reps, with the same sets, so the muscle you built lifts more.' },
+    Maingain: { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.' },
   },
   realisation: {
-    'Lean Bulk': { job: 'See your new strength', line: 'About half the sets at easy effort. Tiredness clears, so the strength you built shows in your lifts.' },
+    'Lean Bulk': { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.' },
     'Cut / Recomp': { job: 'Recover and see your strength', line: 'About half the sets at easy effort. Tiredness clears, so you can see how much strength you kept.' },
-    Maingain: { job: 'See your new strength', line: 'About half the sets at easy effort. Tiredness clears, so the strength you built shows in your lifts.' },
+    Maingain: { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.' },
   },
 };
 

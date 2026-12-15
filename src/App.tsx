@@ -1,4 +1,4 @@
-import { MAX_CUSTOM_GOALS, STEPS_GOAL_EXERCISE_ID, makeCustomGoal, ownGoalName } from './services/athleteGoals';
+import { CHOSEN_GOAL_ID, MAX_CUSTOM_GOALS, STEPS_GOAL_EXERCISE_ID, makeCustomGoal, ownGoalName } from './services/athleteGoals';
 import type { CoachPlace } from './services/coachContext';
 import {
   CoachIntervention,
@@ -126,7 +126,19 @@ import {
 import { ActivityLog, activeDayDates } from './engine/activeDays';
 import { useActivitySync } from './hooks/useActivitySync';
 import { startStravaConnect } from './services/activitySources';
-import { isIosApp, requestHealthConnectPermission } from './services/healthConnectBridge';
+import { getAppBridgeVersion, isIosApp, onAppMessage, requestHealthConnectPermission } from './services/healthConnectBridge';
+import {
+  areNativeRemindersAvailable,
+  buildStrengthLevelReminder,
+  buildTopUpReminder,
+  buildWeekReminder,
+  buildWeekSummaryReminder,
+  readReminderLog,
+  syncTrainingReminders,
+  WEEK_REMINDER_ID,
+  WEEK_REMINDERS_CHANGED_EVENT,
+  type PlannedReminder,
+} from './services/nativeReminders';
 import { prepareSessionForAthlete } from './services/sessionPreparation';
 import { completeWorkout } from './services/workoutCompletion';
 import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
@@ -218,7 +230,7 @@ export const App: React.FC = () => {
   const [restTimerContext, setRestTimerContext] = useState<RestTimerContext | undefined>(undefined);
   const [watchModalOpen, setWatchModalOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
-  // Workout focus mode (Start workout or the first logged set): the tab bar steps away until Finish or Pause.
+  // Workout focus mode (from the first logged set): the tab bar steps away until Finish or Pause.
   const [workoutFocus, setWorkoutFocus] = useState(false);
   const [coachMessages, setCoachMessages] = useState<AssistantChatMessage[]>([]);
   const [coachRevertedIds, setCoachRevertedIds] = useState<Record<string, boolean>>({});
@@ -257,6 +269,8 @@ export const App: React.FC = () => {
   const [onboardingOpen, setOnboardingOpen] = useState(!profile.onboardingCompleted);
   // Bumped by the "Log Weight" home-screen shortcut; the Progress tab opens its weigh-in form.
   const [logWeightRequest, setLogWeightRequest] = useState(0);
+  // The Sunday reminder (?review=current) opens the Week in review on Program.
+  const [weekInReviewRequest, setWeekInReviewRequest] = useState(0);
   const [logWaistRequest, setLogWaistRequest] = useState(0);
   const [logActivityOpen, setLogActivityOpen] = useState(false);
   const [activityAppsOpen, setActivityAppsOpen] = useState(false);
@@ -336,6 +350,7 @@ export const App: React.FC = () => {
     onOpenCoach: () => setAiCoachOpen(true),
     onOpenWatchSync: () => setWatchModalOpen(true),
     onOpenLogWeight: () => setLogWeightRequest((n) => n + 1),
+    onOpenWeekInReview: () => setWeekInReviewRequest((n) => n + 1),
     onOpenAuth: () => setAuthModalOpen(true),
     onAuthSuccess: handleAuthSuccess,
     onWearableOAuthFailed: (message) => notify(message, 'Not connected'),
@@ -377,6 +392,42 @@ export const App: React.FC = () => {
   // Everyone is on a 6-week plan: the starter plan for their goal, or the muscle plan on the owner's account.
   const activePlan = resolveActivePlan(profile);
   useDialogKeyboard();
+
+  // Android app (H1-19): keep the phone's reminder about this week up to date, so a missed training day brings the
+  // suggestion for the day after. The app announces itself after load, so a hello re-runs it.
+  const [appBridgeVersion, setAppBridgeVersion] = useState(() => getAppBridgeVersion());
+  useEffect(
+    () =>
+      onAppMessage((msg) => {
+        if (msg?.type === 'hello') window.setTimeout(() => setAppBridgeVersion(getAppBridgeVersion()), 0);
+      }),
+    []
+  );
+  // The Android app's reminders (nativeReminders.ts): the week, the Weekly summary, a strength level and a weekend
+  // top-up, kept to 1 a day and 2 a week when they are set.
+  const trainingReminders = useMemo((): PlannedReminder[] => {
+    if (appBridgeVersion < 6) return [];
+    const week = buildWeekReminder({ workouts, plan: activePlan, profile, exerciseCatalog: exercises });
+    return [
+      ...(week ? [{ ...week, id: WEEK_REMINDER_ID, path: '/' } as PlannedReminder] : []),
+      buildWeekSummaryReminder({ workouts }),
+      buildStrengthLevelReminder({ profile, workouts, biometrics, bodyweightKg: bodyweightEmaKg, log: readReminderLog() }),
+      buildTopUpReminder({ profile, workouts, plan: activePlan, exerciseCatalog: exercises }),
+    ].filter((r): r is PlannedReminder => Boolean(r));
+    // activePlan comes from the profile, so the profile stands in for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appBridgeVersion, workouts, profile, exercises, biometrics, bodyweightEmaKg]);
+  const weekReminderKey = trainingReminders.map((r) => `${r.id}@${r.at}|${r.title}|${r.body}`).join(';') || 'none';
+  const [weekRemindersToggled, setWeekRemindersToggled] = useState(0);
+  useEffect(() => {
+    const bump = () => setWeekRemindersToggled((n) => n + 1);
+    window.addEventListener(WEEK_REMINDERS_CHANGED_EVENT, bump);
+    return () => window.removeEventListener(WEEK_REMINDERS_CHANGED_EVENT, bump);
+  }, []);
+  useEffect(() => {
+    if (areNativeRemindersAvailable()) syncTrainingReminders(trainingReminders);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appBridgeVersion, weekReminderKey, weekRemindersToggled]);
 
   // Saved workouts only, so every page (cards, Program, Progress, Athlete, knowledge graph) shows the same count.
   const weeklyVolume = useMemo(() => calculateWeeklyMuscleVolume(workouts, exercises), [workouts, exercises]);
@@ -2044,6 +2095,7 @@ export const App: React.FC = () => {
         {activeTab === 'train' && (
           <TrainTab
             onFocusChange={setWorkoutFocus}
+            onLaunchWorkoutNumber={handleLaunchWorkoutNumber}
             knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
             activeWorkout={activeWorkout}
@@ -2059,16 +2111,12 @@ export const App: React.FC = () => {
             onFinishWorkout={handleFinishWorkout}
             onShiftWorkout={handleShiftWorkout}
             onSwitchLocation={handleSwitchTrainingLocation}
-            onOpenWatchSync={() => setWatchModalOpen(true)}
             onOpenProgram={() => {
               setActiveTab('program');
               window.scrollTo({ top: 0 });
             }}
             onUpdateProfile={handleUpdateProfile}
             activities={activities}
-            onLogActivity={() => setLogActivityOpen(true)}
-            onOpenActivityApps={() => setActivityAppsOpen(true)}
-            onRemoveActivity={activitySync.removeActivity}
             onSwitchSplitDay={
               isPlanProgram(profile.programType)
                 ? undefined
@@ -2143,6 +2191,8 @@ export const App: React.FC = () => {
 
         {activeTab === 'program' && (
           <ProgramTab
+            weekInReviewRequest={weekInReviewRequest}
+            onWeekInReviewOpened={() => setWeekInReviewRequest(0)}
             knowledgeGraph={knowledgeGraph}
             phaseChangeUndo={
               // Undo restores the workout from before the change, so it's offered only until a set is logged.
@@ -2197,6 +2247,11 @@ export const App: React.FC = () => {
             onPickTrainingDays={() => {
               setActiveTab('analytics');
               setProgressDetailRequest({ detail: 'goals', nonce: Date.now() });
+            }}
+            onOpenMainGoal={() => {
+              setActiveTab('analytics');
+              setProgressDetailRequest({ goalId: CHOSEN_GOAL_ID, nonce: Date.now() });
+              window.scrollTo({ top: 0 });
             }}
             onRemoveProgramOverride={handleRemoveProgramOverride}
             onClearProgramOverrides={handleClearProgramOverrides}

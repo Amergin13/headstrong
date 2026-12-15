@@ -539,7 +539,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const screenTwo = (
     <>
       {heading(editing ? 'Where you train' : 'Your setup', editing ? 'wk-h1' : 'wk-page-title')}
-      {!editing && <p className="wk-body mt-2">Every session is built from the kit you have where you train.</p>}
+      {!editing && <p className="wk-body mt-2">Every workout is built from the kit you have where you train.</p>}
       <fieldset style={{ marginTop: 20 }} aria-describedby={placesError ? placesErrorId : undefined}>
         <legend className="wk-meta-title mb-2" style={{ color: 'var(--color-text-muted)' }}>
           Where do you usually train?

@@ -11,7 +11,9 @@
  * - Section 5: Explicit persistence boundary — ephemeral chat state never auto-writes across threads unless
  *   persisted via explicit structured Knowledge Graph tool calls.
  */
-import type { ReadinessState, WorkoutSession } from '../engine/types';
+import type { ReadinessState, WeekdayShort, WorkoutSession } from '../engine/types';
+import { mentionsIn } from '../engine/objectModel';
+import { formatTrainingDays } from './sessionSchedule';
 import type { CoachPlace } from './coachContext';
 import { clinicalAdviceIn } from './factChecks';
 import { plainLanguagePromptRule } from '../engine/contentStrategy';
@@ -278,7 +280,37 @@ export type CoachTurnSubject =
     }
   | { kind: 'plan_goal'; liftDown?: string }
   | { kind: 'lift'; exerciseId: string; name: string; intent: 'today' | 'trend' | 'swap_options' | 'history' }
-  | { kind: 'swap_done'; from: string; to: string };
+  | { kind: 'swap_done'; from: string; to: string }
+  /** The athlete named a day they can or can't train without saying how long; the coach asked. */
+  | { kind: 'day_scope'; days: WeekdayShort[]; thisWeekDays: WeekdayShort[]; availability: 'unavailable' | 'available' };
+
+/**
+ * A day change said in full, for one week or every week, so a chip or a typed "just this week" runs the
+ * same change. Each wording reads back through mentionsIn to the same days, availability and scope.
+ */
+export function dayChangePrompt(days: WeekdayShort[], availability: 'unavailable' | 'available', scope: 'thisWeek' | 'everyWeek'): string {
+  const list = formatTrainingDays(days);
+  if (scope === 'thisWeek') return availability === 'unavailable' ? `I can't make ${list} this week` : `I can train ${list} this week`;
+  return availability === 'unavailable' ? `I can't train ${list} any more` : `I can also train ${list} every week`;
+}
+
+/**
+ * "Just this week" or "every week" in answer to the coach asking how long a day change lasts: the change in full.
+ * Unchanged unless the last reply asked that, and the message gives a length (or a yes, when only every week
+ * was offered) but names no day.
+ */
+export function resolveDayScopeFollowUp(message: string, memory: CoachThreadMemory | undefined): string {
+  const last = memory?.lastSubject;
+  if (last?.kind !== 'day_scope') return message;
+  // "Yes" to "Should your usual days be Wed and Fri from now on?", asked when the day is next week's.
+  if (last.thisWeekDays.length === 0 && /^\s*(?:yes|yeah|yep|yup|sure|ok|okay|please|do it|go ahead)\b[\s!.,]*(?:please|thanks)?[\s!.]*$/i.test(message)) {
+    return dayChangePrompt(last.days, last.availability, 'everyWeek');
+  }
+  const m = mentionsIn(message);
+  if (!m.scope || m.days.length > 0) return message;
+  if (m.scope === 'thisWeek' && last.thisWeekDays.length === 0) return message;
+  return dayChangePrompt(m.scope === 'thisWeek' ? last.thisWeekDays : last.days, last.availability, m.scope);
+}
 
 /**
  * Offers the coach makes in its own replies, and the exact question it asks. When the athlete answers

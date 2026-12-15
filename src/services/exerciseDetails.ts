@@ -67,11 +67,6 @@ const JOINT_DISPLAY: Record<string, string> = {
  * Concise, biomechanically accurate 3-step form fundamentals for core exercises
  * whose template omits multi-step `exerciseNotes`.
  */
-/**
- * A 4-digit tempo code (lower, pause at the bottom, lift, squeeze at the top; X = as fast as you can) as one figure:
- * the label names the parts of the rep that take time and the value gives their seconds, e.g. 3110 →
- * "Lower · pause · lift" / "3 · 1 · 1 s". Tempo is a control cue only; it never feeds load or progression.
- */
 /** A 4-digit tempo in words: "3110" → "Lower for 3 s, pause 1 s"; "31X0" → "Lower for 3 s, pause 1 s, lift fast".
  * The lift is named only when it is fast or slower than 1 s; a squeeze only when it is held. */
 export function tempoInWords(tempo: string): string {
@@ -87,8 +82,10 @@ export function tempoInWords(tempo: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A tempo as a figure: the 4-digit code itself ("3110", one digit per phase: lower, pause, lift, top), under a
- * metronome icon; screen readers hear it in words ("Tempo: lower for 3 s, pause 1 s"). */
+/** A tempo as a figure: the 4-digit code itself ("3110", one digit per phase: lower, pause, lift, top; X = as fast
+ * as you can), under a metronome icon; screen readers hear it in words ("Tempo: lower for 3 s, pause 1 s"). Like the
+ * set table's RIR heading, the code is a compact figure, not prose. Tempo is a control cue only; it never feeds load
+ * or progression. */
 export function tempoAsFigure(tempo: string): { value: string; spoken: string } {
   return { value: tempo.toUpperCase(), spoken: `Tempo: ${tempoInWords(tempo).toLowerCase()}` };
 }
@@ -1204,44 +1201,89 @@ export function muscleZoneLine(m: ExerciseWeeklyMuscleVolume): string {
   return words;
 }
 
-const listMuscles = (names: string[]): string => {
-  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
-  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
-};
-
 /**
- * Sets per muscle in two lines, answer first (the Program page's This week card). Line 1: how many muscles the week
- * gives enough sets to grow (or, losing fat, to keep): on a plan judged on the sets planned, off one on the last 7
- * days. Line 2: the muscles with too few, or how many reach the usual range for the most growth.
+ * Weekly hard sets, count first (the Program page's This week card, H1-19). Judged on the plan week's sets, done and
+ * still to come (off a plan, the last 7 days). Line 1 leads with how many muscles are on track; line 2 names up to 3
+ * that are light, or, with 4 or more, points to the muscle-by-muscle page (never "and N more"). When the week is short
+ * on days (`without`), line 2 says instead what the workouts that don't fit would cost.
  */
-export function weeklyMuscleSummary(muscles: ExerciseWeeklyMuscleVolume[], opts: { lighterWeek?: boolean } = {}): [string, string] {
+export function weeklyMuscleSummary(
+  muscles: ExerciseWeeklyMuscleVolume[],
+  opts: {
+    lighterWeek?: boolean;
+    /** The plan week's lifting workouts still to do (0 once the week is done). */
+    workoutsLeft?: number;
+    /** The workouts that don't fit this week: their names and the sets they give each muscle (plannedWeeklyMuscleSets). */
+    without?: { names: string[]; sets: Record<string, number> };
+  } = {}
+): string[] {
   const onPlan = muscles.some((m) => m.planned !== undefined);
   const judged = onPlan ? muscles.filter((m) => (m.planned ?? 0) > 0) : muscles;
   const aim = judged.find((m) => m.scale)?.scale?.aim ?? 'grow';
-  const verb = aim === 'keep' ? 'keep muscle' : 'grow';
-  if (onPlan && opts.lighterWeek) {
-    return ['A lighter week: fewer sets on purpose, back to normal next week.', 'Fewer sets let your body recover before the next block.'];
-  }
-  if (judged.length === 0) return ['No sets this week yet.', 'Sets you log count towards each muscle.'];
+  const keep = aim === 'keep';
+  const target = keep ? 'muscle-keeping target' : 'growth target';
+  const lower = (m: ExerciseWeeklyMuscleVolume) => m.muscleName.toLowerCase();
+  // "Rear shoulders, hamstrings, and calves" (a series comma); a name is plural when it ends in s ("calves", not "chest").
+  const series = (names: string[]) =>
+    names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+  const pluralNames = (names: string[]) => names.length > 1 || /s$/.test(names[0] ?? '');
+  const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const zones = judged.map((m) => ({ m, zone: weekMuscleZone(m) }));
-  const tooFew = zones.filter((z) => z.zone === 'too_few');
-  const best = zones.filter((z) => z.zone === 'best' || z.zone === 'beyond');
-  const enough = judged.length - tooFew.length;
-  const line1 = onPlan
-    ? enough === judged.length
-      ? `Your plan gives every muscle enough sets to ${verb} this week.`
-      : `Your plan gives ${enough} of ${judged.length} muscles enough sets to ${verb} this week.`
-    : enough === judged.length
-    ? `Every muscle got enough sets to ${verb} in the last 7 days.`
-    : `${enough} of ${judged.length} muscles got enough sets to ${verb} in the last 7 days.`;
-  const most = aim === 'keep' ? 'keep the most muscle' : 'grow the most';
-  const line2 =
-    tooFew.length > 0
-      ? `Too few for ${listMuscles(tooFew.map((z) => z.m.muscleName.toLowerCase()))}.`
-      : best.length === judged.length
-      ? `Every muscle gets enough sets to ${most}.`
-      : `${best.length} of ${judged.length} get enough sets to ${most}.`;
-  return [line1, line2];
+  // Furthest below the floor first (sets short of it), so "led by" names the biggest gaps.
+  const shortBy = (m: ExerciseWeeklyMuscleVolume) => (m.scale ? m.scale.floor - weekMuscleSets(m) : 0);
+  const light = zones.filter((z) => z.zone === 'too_few').map((z) => z.m).sort((a, b) => shortBy(b) - shortBy(a));
+  // Name every gap up to 3; with more, the count and the two biggest (the chevron opens the rest, never "Tap").
+  const gapLine = (past: boolean) => {
+    const names = light.map(lower);
+    if (names.length <= 3) return `${capital(series(names))} ${pluralNames(names) ? (past ? 'were' : 'are') : past ? 'was' : 'is'} below target.`;
+    return `${names.length} muscles ${past ? 'were' : 'are'} below target, led by ${names[0]} and ${names[1]}.`;
+  };
+  const total = judged.length;
+  const on = total - light.length;
+  const left = opts.workoutsLeft;
+  const done = onPlan && left === 0;
+  const allOf = total === 1 ? `your ${lower(judged[0])}` : `all ${total} muscles`;
+  const workoutWord = (n: number) => `${n} remaining ${n === 1 ? 'workout' : 'workouts'}`;
+
+  let lines: string[];
+  if (onPlan && opts.lighterWeek) {
+    lines = ['A lighter week: fewer hard sets on purpose.', 'Your body recovers before the next block.'];
+  } else if (total === 0) {
+    lines = ['No hard sets this week yet.', 'Each set you log counts towards its muscles.'];
+  } else if (!onPlan) {
+    const head = light.length === 0 ? `All ${total} muscles got enough hard sets to ${keep ? 'keep muscle' : 'grow'} in the last 7 days.` : `${on} of ${total} muscles got enough hard sets to ${keep ? 'keep muscle' : 'grow'} in the last 7 days.`;
+    lines =
+      light.length === 0
+        ? [head]
+        : [head, gapLine(true)];
+  } else if (light.length === 0) {
+    lines = done
+      ? [`${total} of ${total} muscles hit their weekly hard-set target.`, `Every muscle got the hard sets it needs to ${keep ? 'keep its muscle' : 'grow'}.`]
+      : left
+      ? [`On track for ${allOf}.`, `Finish your ${workoutWord(left)} to hit every ${target}.`]
+      : [`On track for ${allOf} this week.`];
+  } else if (light.length <= 3) {
+    lines = done
+      ? [`${on} of ${total} muscles hit their weekly hard-set target.`, gapLine(true)]
+      : [`On track for ${on} of ${total} muscles this week.`, gapLine(false)];
+  } else {
+    lines = done
+      ? [`${on} of ${total} muscles hit their weekly hard-set target.`, gapLine(true)]
+      : [`${on} of ${total} muscles ${on === 1 ? 'is' : 'are'} on track to hit their ${target} this week.`, gapLine(false)];
+  }
+
+  const without = opts.without;
+  if (!onPlan || !without || without.names.length === 0) return lines;
+  const workouts = series(without.names);
+  const dropping = zones
+    .filter((z) => z.zone !== 'too_few' && z.m.scale)
+    .filter((z) => muscleVolumeZone(Math.max(0, weekMuscleSets(z.m) - (without.sets[z.m.muscleKey] ?? 0)), z.m.scale!) === 'too_few')
+    .map((z) => lower(z.m));
+  const costLine =
+    dropping.length === 0
+      ? `Even without ${workouts} this week, no muscle drops below its ${target}.`
+      : `Without ${workouts} this week, your ${series(dropping.length > 3 ? [...dropping.slice(0, 2), `${dropping.length - 2} other muscles`] : dropping)} won't get enough hard sets to ${keep ? 'keep muscle' : 'grow'}.`;
+  return [lines[0], costLine];
 }
 
 export function buildProgramWeeklyMuscleVolumes(params: {

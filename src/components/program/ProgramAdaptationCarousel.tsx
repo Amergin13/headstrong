@@ -25,7 +25,23 @@ export interface ProgramAdaptationCarouselProps {
   onDismiss: (intervention: CoachIntervention) => void;
   /** Program page: the change and why (badge), without the rationale paragraph. */
   compact?: boolean;
+  /**
+   * Suggestions about this week that go first, ahead of the plan changes (H1-19): fitting a workout that doesn't fit
+   * into the week, or picking training days. The page owns their state; accepting or dismissing one removes it.
+   */
+  leads?: CarouselLead[];
   className?: string;
+}
+
+export interface CarouselLead {
+  id: string;
+  title: string;
+  headline: string;
+  reason: string;
+  illustration?: string;
+  onAccept?: () => void;
+  onDismiss?: () => void;
+  secondaryAction?: React.ReactNode;
 }
 
 export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps> = ({
@@ -33,6 +49,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
   onAccept,
   onDismiss,
   compact = false,
+  leads = [],
   className = '',
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -70,13 +87,14 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
     return list;
   }, [interventions, resolving]);
 
+  const count = leads.length + slides.length;
   useEffect(() => {
-    if (slides.length === 0) {
+    if (count === 0) {
       setActiveIndex(0);
       return;
     }
-    if (activeIndex >= slides.length) {
-      const clamped = Math.max(0, slides.length - 1);
+    if (activeIndex >= count) {
+      const clamped = Math.max(0, count - 1);
       setActiveIndex(clamped);
       const track = trackRef.current;
       const child = track?.children[clamped] as HTMLElement | undefined;
@@ -84,10 +102,10 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
         track.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
       }
     }
-  }, [activeIndex, slides.length]);
+  }, [activeIndex, count]);
 
   const goTo = (index: number) => {
-    const clamped = Math.max(0, Math.min(slides.length - 1, index));
+    const clamped = Math.max(0, Math.min(count - 1, index));
     const track = trackRef.current;
     if (track) {
       const child = track.children[clamped] as HTMLElement | undefined;
@@ -114,7 +132,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowRight' && activeIndex < slides.length - 1) {
+    if (e.key === 'ArrowRight' && activeIndex < count - 1) {
       e.preventDefault();
       goTo(activeIndex + 1);
     } else if (e.key === 'ArrowLeft' && activeIndex > 0) {
@@ -164,9 +182,11 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
     }, DISMISS_EXIT_MS);
   };
 
-  if (slides.length === 0) return null;
+  const total = count;
+  if (total === 0) return null;
 
-  const isMulti = slides.length > 1;
+  const isMulti = total > 1;
+  const titles = [...leads.map((l) => l.title), ...slides.map(({ item }) => item.title)];
 
   return (
     <section
@@ -185,7 +205,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
             className="wk-caption tabular-nums shrink-0"
             style={{ color: 'var(--color-text-secondary)' }}
           >
-            {Math.min(activeIndex + 1, slides.length)} of {slides.length}
+            {Math.min(activeIndex + 1, total)} of {total}
           </span>
         )}
       </div>
@@ -196,7 +216,28 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
         tabIndex={0}
         className="flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar focus:outline-none"
       >
-        {slides.map(({ item, phase }, idx) => {
+        {leads.map((lead, idx) => (
+          <article
+            key={lead.id}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`Suggestion ${idx + 1} of ${total}: ${formatSentenceCase(lead.title)}`}
+            className={`wk-card overflow-hidden shrink-0 snap-start flex flex-col gap-3 ${isMulti ? 'w-[92%]' : 'w-full'}`}
+            style={{ borderColor: 'var(--color-border-strong)' }}
+          >
+            <Suggestion
+              headline={lead.headline}
+              reason={lead.reason}
+              illustration={lead.illustration}
+              applied={false}
+              onAccept={lead.onAccept}
+              onDismiss={lead.onDismiss}
+              secondaryAction={lead.secondaryAction}
+            />
+          </article>
+        ))}
+        {slides.map(({ item, phase }, slideIdx) => {
+          const idx = slideIdx + leads.length;
           const isAccepted = phase === 'accepted' || phase === 'exiting';
           const isFadingOut = phase === 'exiting' || phase === 'dismissing';
 
@@ -205,7 +246,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
               key={item.id}
               role="group"
               aria-roledescription="slide"
-              aria-label={`Suggestion ${idx + 1} of ${slides.length}: ${formatSentenceCase(item.title)}`}
+              aria-label={`Suggestion ${idx + 1} of ${total}: ${formatSentenceCase(item.title)}`}
               className={`wk-card overflow-hidden shrink-0 snap-start flex flex-col gap-3 transition-all duration-200 ${
                 isMulti ? 'w-[92%]' : 'w-full'
               } ${isFadingOut ? 'opacity-0 scale-[0.98]' : 'opacity-100 scale-100'}`}
@@ -218,8 +259,8 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
               <Suggestion
                 {...suggestionChange(item)}
                 applied={isAccepted}
-                onAccept={() => handleAccept(item, idx)}
-                onDismiss={() => handleDismiss(item, idx)}
+                onAccept={() => handleAccept(item, slideIdx)}
+                onDismiss={() => handleDismiss(item, slideIdx)}
                 disabled={Boolean(phase)}
               />
             </article>
@@ -233,15 +274,15 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
           role="tablist"
           aria-label="Choose a suggested change"
         >
-          {slides.map(({ item }, idx) => {
+          {titles.map((title, idx) => {
             const isSelected = idx === activeIndex;
             return (
               <button
-                key={item.id}
+                key={`${idx}-${title}`}
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                aria-label={`Suggestion ${idx + 1}: ${formatSentenceCase(item.title)}`}
+                aria-label={`Suggestion ${idx + 1}: ${formatSentenceCase(title)}`}
                 onClick={() => goTo(idx)}
                 className="min-w-[28px] min-h-[44px] flex items-center justify-center focus:outline-none"
               >

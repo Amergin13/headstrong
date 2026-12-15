@@ -4,7 +4,10 @@
  * measurement views. Every figure comes from the function the detail screens use, so the overview
  * and the drill-ins agree.
  */
-import { stripThousandsCommas } from '../utils/typography';
+import { formatSentenceCase, sentenceCaseNamesInProse, stripThousandsCommas } from '../utils/typography';
+
+/** An exercise name inside a sentence, as the rest of the app writes it: "on barbell Romanian deadlift". */
+const nameInProse = (name: string): string => sentenceCaseNamesInProse(`, ${name}`, [name]).slice(2);
 import type { GoalExpectationProfile, PlanGoalStory } from './athleteGoals';
 import { runReadAloudQaGate } from '../engine/contentStrategy';
 import { bestSessionE1rmKg, isTimedExercise } from '../engine/e1rm';
@@ -413,7 +416,7 @@ export function buildSingleGoalSummary(
     const pullNote = goal.pillar === 'Vertical Pull' ? ' (bodyweight + added weight)' : '';
     const facts = [
       `Goal: ${movement} reaches ${m.level} (currently ${m.currentLevel}).`,
-      `Best set: ${m.currentReps} reps ${at} on ${m.exerciseName}; ${m.targetReps} reps reaches ${m.level} (${repDiff} away).`,
+      `Best set: ${m.currentReps} reps ${at} on ${nameInProse(m.exerciseName)}; ${m.targetReps} reps reaches ${m.level} (${repDiff} away).`,
       `Estimated max${pullNote}: ${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}.`,
     ];
     return {
@@ -421,7 +424,7 @@ export function buildSingleGoalSummary(
       categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
-      fallback: `Hit ${m.targetReps} reps ${at} on ${m.exerciseName} to reach ${m.level} (${repDiff} away from your ${m.currentReps}-rep best). Currently ${m.currentLevel} at a ${formatWeight(m.e1rmKg)} estimated max.`,
+      fallback: `Hit ${m.targetReps} reps ${at} on ${nameInProse(m.exerciseName)} to reach ${m.level} (${repDiff} away from your ${m.currentReps}-rep best). Currently ${m.currentLevel} at a ${formatWeight(m.e1rmKg)} estimated max.`,
       sparse: false,
       systemPrompt: SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT,
     };
@@ -433,14 +436,14 @@ export function buildSingleGoalSummary(
     const pullNote = goal.pillar === 'Vertical Pull' ? ' (bodyweight + added weight)' : '';
     const facts = [
       `Goal: ${movement} reaches ${m.level} (currently ${m.currentLevel}).`,
-      `Estimated max on ${m.exerciseName}${pullNote}: ${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)} (${formatWeight(gap)} needed).`,
+      `Estimated max on ${nameInProse(m.exerciseName)}${pullNote}: ${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)} (${formatWeight(gap)} needed).`,
     ];
     return {
       goalId: goal.id,
       categoryLabel: GOAL_TYPE_LABEL.strength,
       visContext: `${m.currentLevel} → ${m.level}`,
       facts,
-      fallback: `Build ${formatWeight(gap)} on your ${m.exerciseName} estimated max to reach ${m.level} (${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}). Currently ${m.currentLevel} at your bodyweight.`,
+      fallback: `Build ${formatWeight(gap)} on your ${nameInProse(m.exerciseName)} estimated max to reach ${m.level} (${formatWeight(m.e1rmKg)} of ${formatWeight(m.targetE1rmKg)}). Currently ${m.currentLevel} at your bodyweight.`,
       sparse: false,
       systemPrompt: SINGLE_GOAL_SUMMARY_SYSTEM_PROMPT,
     };
@@ -479,17 +482,17 @@ export function buildSingleGoalSummary(
     const bestText = byWeight ? formatWeight(m.best) : `${m.best} reps`;
     const gapText = byWeight ? formatWeight(gapVal) : `${gapVal} ${gapVal === 1 ? 'rep' : 'reps'}`;
     const facts = [
-      `Goal: ${goalText} on ${m.exerciseName}.`,
+      `Goal: ${goalText} on ${nameInProse(m.exerciseName)}.`,
       m.best > 0 ? `Best logged set: ${bestText} (${gapText} short).` : 'It has not been logged yet.',
     ];
     let fallback: string;
     const sparse = m.best <= 0;
     if (goal.achieved) {
-      fallback = `${m.exerciseName} reached your ${goalText} target (best set ${bestText}). Set a higher target when you are ready.`;
+      fallback = `${formatSentenceCase(m.exerciseName)} reached your ${goalText} target (best set ${bestText}). Set a higher target when you are ready.`;
     } else if (m.best > 0) {
-      fallback = `Best logged set is ${bestText}—${gapText} short of your ${goalText} goal on ${m.exerciseName}. Add reps before you add weight.`;
+      fallback = `Best logged set is ${bestText}—${gapText} short of your ${goalText} goal on ${nameInProse(m.exerciseName)}. Add reps before you add weight.`;
     } else {
-      fallback = `No sets logged yet on ${m.exerciseName} toward your ${goalText} goal. Your first working set sets your starting point.`;
+      fallback = `No sets logged yet on ${nameInProse(m.exerciseName)} toward your ${goalText} goal. Your first working set sets your starting point.`;
     }
     return {
       goalId: goal.id,
@@ -634,7 +637,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
     const m = strength.measure;
     const [movement] = strength.title.split(': ');
     const at = repsAt(m, formatWeight);
-    facts.push(`Closest strength level: ${movement} reaches ${m.level} with ${m.targetReps} reps ${at} on ${m.exerciseName}; the best so far is ${m.currentReps} reps.`);
+    facts.push(`Closest strength level: ${movement} reaches ${m.level} with ${m.targetReps} reps ${at} on ${nameInProse(m.exerciseName)}; the best so far is ${m.currentReps} reps.`);
     strengthAction = `${movement}: ${m.targetReps} reps ${at} reaches ${m.level} (best ${m.currentReps}).`;
   } else if (strength && strength.measure.type === 'load') {
     const m = strength.measure;
@@ -661,14 +664,14 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
     }
     const goalText = m.metric === 'weight' ? formatWeight(m.target) : `${m.target} reps`;
     const bestText = m.metric === 'weight' ? formatWeight(m.best) : `${m.best} reps`;
-    facts.push(`Your own goal: ${goalText} on ${m.exerciseName}. ${m.best > 0 ? `Best so far: ${bestText}.` : 'It has not been logged yet.'}`);
+    facts.push(`Your own goal: ${goalText} on ${nameInProse(m.exerciseName)}. ${m.best > 0 ? `Best so far: ${bestText}.` : 'It has not been logged yet.'}`);
     if (own.achieved && !ownAchievedAction) {
-      ownAchievedAction = `Goal reached: ${goalText} on ${m.exerciseName}.`;
+      ownAchievedAction = `Goal reached: ${goalText} on ${nameInProse(m.exerciseName)}.`;
     } else if (!ownLiftAction) {
       ownLiftAction =
         m.best > 0
-          ? `${m.exerciseName}: ${goalText} goal (best ${bestText}).`
-          : `${m.exerciseName}: log a set to start toward ${goalText}.`;
+          ? `${formatSentenceCase(m.exerciseName)}: ${goalText} goal (best ${bestText}).`
+          : `${formatSentenceCase(m.exerciseName)}: log a set to start toward ${goalText}.`;
     }
   }
 
