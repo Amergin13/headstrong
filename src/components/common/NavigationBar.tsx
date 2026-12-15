@@ -139,26 +139,24 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
       data-contracted={contracted ? 'true' : 'false'}
       className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none px-3 pt-2"
       style={{
-        paddingBottom: contracted
-          ? 'calc(14px + env(safe-area-inset-bottom, 0px))'
-          : 'calc(20px + env(safe-area-inset-bottom, 0px))',
-        transition: `padding-bottom 320ms ${EASE_SPRING}`,
+        paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))',
         background: 'linear-gradient(to top, rgb(var(--color-bg-canvas-rgb) / 0.94) 0%, rgb(var(--color-bg-canvas-rgb) / 0.72) 55%, rgb(var(--color-bg-canvas-rgb) / 0) 100%)',
       }}
     >
-      <div
-        className="mx-auto flex items-center pointer-events-auto"
-        style={{
-          maxWidth: contracted ? '284px' : '448px',
-          gap: contracted ? '6px' : '8px',
-          transition: `max-width 320ms ${EASE_SPRING}, gap 320ms ${EASE_SPRING}`,
-        }}
-      >
+      <div className="max-w-md mx-auto flex justify-center pointer-events-none">
+        <div
+          className="flex items-center pointer-events-auto"
+          style={{
+            width: contracted ? '86%' : '100%',
+            gap: '8px',
+            transition: `width 320ms ${EASE_SPRING}`,
+          }}
+        >
         {/* Connected segmented menu for primary app destinations */}
         <div
           className="flex-1 grid grid-cols-3 px-1 rounded-full overflow-hidden backdrop-blur-2xl"
           style={{
-            height: contracted ? '48px' : '64px',
+            height: contracted ? '54px' : '64px',
             transition: `height 300ms ${EASE_SPRING}`,
             background: 'linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)',
             border: '1px solid var(--color-border-strong)',
@@ -227,10 +225,10 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
           title="Treise"
           className="relative shrink-0 min-h-[44px] flex flex-col items-center justify-center rounded-full backdrop-blur-2xl group active:scale-95 overflow-hidden"
           style={{
-            height: contracted ? '48px' : '64px',
-            minWidth: contracted ? '52px' : '80px',
-            paddingLeft: contracted ? '12px' : '16px',
-            paddingRight: contracted ? '12px' : '16px',
+            height: contracted ? '54px' : '64px',
+            minWidth: contracted ? '68px' : '80px',
+            paddingLeft: contracted ? '14px' : '16px',
+            paddingRight: contracted ? '14px' : '16px',
             transition: `height 300ms ${EASE_SPRING}, min-width 320ms ${EASE_SPRING}, padding 320ms ${EASE_SPRING}, transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease`,
             background: isChatOpen
               ? 'radial-gradient(ellipse 78% 64% at 50% 104%, var(--color-glass-glow-strong) 0%, var(--color-glass-glow-soft) 55%, transparent 78%), linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)'
@@ -255,6 +253,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             Treise
           </span>
         </button>
+        </div>
       </div>
     </nav>
   );
