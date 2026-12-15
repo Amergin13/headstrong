@@ -26,6 +26,7 @@ import { trackMetric } from '../../services/telemetry';
 import {
   getHealthConnectStatus,
   HealthConnectStatus,
+  isIosApp,
   onHealthConnectStatus,
   requestHealthConnectPermission,
   startHealthConnectBridge,
@@ -41,11 +42,8 @@ import { HealthConnectIllustration, SessionsIllustration } from './OnboardingIll
 import { CONTROLLED_VOCABULARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../../engine/contentStrategy';
 import { HeaderActionButton } from '../common/Header';
 import {
-  FOUR_DAY_PLAN_FROM_DAYS,
   MIN_TRAINING_DAYS,
   TRAINING_WEEKDAYS,
-  backToBackTrainingDays,
-  formatTrainingDays,
   planTypeForTrainingDays,
   trainingDaysAnswered,
   trainingDaysOf,
@@ -223,10 +221,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [importedCompetitorHistory, setImportedCompetitorHistory] = useState<CompetitorCsvImportResult | null>(null);
 
   // Screen 3: Apple Health / Health Connect, inside the native apps only.
-  const [hcStatus, setHcStatus] = useState<HealthConnectStatus>(() => getHealthConnectStatus());
+  const [hcStatus, setHcStatus] = useState<HealthConnectStatus>(() => {
+    if (!inline) startHealthConnectBridge();
+    return getHealthConnectStatus();
+  });
   const isIosHealth = hcStatus.provider === 'apple_health' || isIosPlatform();
   const healthHubName = resolveNativeHealthHubName(isIosHealth);
-  const hasHealthStep = (hcStatus.bridge && hcStatus.available !== false) || forceHealthStep;
+  const hasHealthStep = (hcStatus.bridge && hcStatus.available !== false) || (!inline && isIosApp()) || forceHealthStep;
   const hcHasAnyPermission = Boolean(hcStatus.granted || hcStatus.stepsGranted || hcStatus.biometricsGranted);
   const [hcSyncing, setHcSyncing] = useState(false);
   const [hcError, setHcError] = useState<string | null>(null);
@@ -407,19 +408,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setDaysError(false);
     setTrainingDays((prev) => TRAINING_WEEKDAYS.filter((x) => (x === d ? !prev?.includes(d) : Boolean(prev?.includes(x)))));
   };
-  const backToBack = trainingDays ? backToBackTrainingDays(trainingDays) : null;
-  const trainingDaysCaption =
-    trainingDays === undefined
-      ? 'Your workouts go on these days, in plan order.'
-      : trainingDays.length === 0
-        ? 'Each workout goes on the first day your muscles have recovered.'
-        : backToBack
-          ? `${formatTrainingDays(backToBack, true)} are in a row, so some muscles won't have recovered. A day off between them helps.`
-          : editing || trainingDays.length < MIN_TRAINING_DAYS
-            ? 'Your workouts go on these days, in plan order.'
-            : trainingDays.length >= FOUR_DAY_PLAN_FROM_DAYS
-              ? `${trainingDays.length} days: a plan with 4 workouts a week.`
-              : `${trainingDays.length} days: a plan with 3 workouts a week. A missed day never drops a workout; it waits for the next one.`;
 
   const togglePlace = (id: UsualPlace) => {
     triggerHaptic('light');
@@ -490,11 +478,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div style={{ height: 80, marginTop: 4 }}>
         <SessionsIllustration weeks={6} perWeek={4} />
       </div>
-      {heading('Know exactly what to lift today')}
+      {heading('Know exactly what to lift')}
       <p className="wk-body mt-2">
-        Every set shows the weight, reps and reps in the tank, worked out from what you last lifted. Beat it, and the next session goes up.
+        Treise adapts your weights, sets and reps to how you&apos;re progressing and recovering—so every session moves you forward without guesswork.
       </p>
-      {evidence('Setting weights from reps in the tank matched or beat fixed-percentage programs (Helms et al., 2018).')}
       <fieldset style={{ marginTop: 20 }}>
         <legend className="wk-meta-title mb-2" style={{ color: 'var(--color-text-muted)' }}>
           Your goal
@@ -575,12 +562,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             );
           })}
         </div>
-        {placesError ? (
+        {placesError && (
           <p id={placesErrorId} role="alert" className="wk-caption mt-2" style={{ color: 'var(--color-status-danger)' }}>
             Pick the gym, home or both.
           </p>
-        ) : (
-          <p className="wk-caption mt-2">Can't get there one day? Switch that session to bodyweight in one tap.</p>
         )}
       </fieldset>
 
@@ -610,9 +595,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               );
             })}
           </div>
-          <p className="wk-caption mt-2">
-            {homeEquipment.length === 0 ? 'Nothing ticked: home sessions use your bodyweight.' : 'Home sessions use only what you ticked.'}
-          </p>
         </fieldset>
       )}
 
@@ -650,12 +632,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         >
           It varies
         </button>
-        {daysError ? (
+        {daysError && (
           <p id={daysErrorId} role="alert" className="wk-caption mt-2" style={{ color: 'var(--color-status-danger)' }}>
             Pick at least {MIN_TRAINING_DAYS} days, or It varies.
           </p>
-        ) : (
-          <p className="wk-caption mt-2">{trainingDaysCaption}</p>
         )}
       </fieldset>
 
@@ -681,11 +661,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </button>
             ))}
           </div>
-          <p className="wk-caption mt-2">
-            {experienceLevel === 'new'
-              ? 'Week 1 finds your starting weights. From week 2, every weight is set from what you lifted.'
-              : 'Week 1 finds your starting weights, and each set shows the reps you had left in the tank.'}
-          </p>
         </fieldset>
       )}
     </>

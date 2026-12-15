@@ -31,7 +31,7 @@ import {
 } from '../engine/continuityEngine';
 
 export type SingleExerciseContinuitySwapResult = ReturnType<typeof evaluateSingleExerciseContinuitySwap>;
-import { calculateE1RM, epleyOneRepMax, isTimedExercise, isUnilateralExercise, usesTwoDumbbells } from '../engine/e1rm';
+import { calculateE1RM, epleyOneRepMax, isTimedExercise, isUnilateralExercise, minimumImplementWeightKg, usesTwoDumbbells } from '../engine/e1rm';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import {
   canPerformExerciseInLocation,
@@ -338,8 +338,6 @@ function buildRecommendationReasons(params: {
     reasons.push(
       'Pick a moderate pin weight on Set 1—Sets 2 and 3 calibrate automatically from your effort.'
     );
-  } else if (continuity.prescription.calibrationSource === 'EFFORT_ONLY') {
-    reasons.push('Pick a weight that feels moderate on Set 1; the next sets calibrate from your effort.');
   } else if (isAnchorEstimate) {
     reasons.push(
       'Starting load is estimated from your current lift, a little lighter to be safe, and dials in automatically after Set 1.'
@@ -709,12 +707,49 @@ export function rankSwapRecommendations(
     };
   });
 
-  // A swap that breaks a blocking fit rule never outranks one that breaks none, however it scores.
+  // A swap that breaks a blocking fit rule (including an implement whose physical minimum weight
+  // would start heavier than today's planned estimate) never outranks one that breaks none.
   const breaksBlockingRule = new Map(
-    ranked.map((r) => [
-      r.exercise.id,
-      !!currentDef && swapMovementFitIssues(currentDef, r.exercise, location, homeEquipment).some((i) => i.severity === 'block'),
-    ])
+    ranked.map((r) => {
+      const hasMoveBlock =
+        !!currentDef &&
+        swapMovementFitIssues(currentDef, r.exercise, location, homeEquipment).some((i) => i.severity === 'block');
+      if (hasMoveBlock) return [r.exercise.id, true] as const;
+      const usedOwn =
+        r.prescription.usedOwnHistory || r.continuity.prescription.calibrationSource === 'OWN_HISTORY';
+      const isTimed = isTimedExercise(r.exercise);
+      const isPureBw = r.exercise.equipment === 'bodyweight' && !r.exercise.isWeightedCalisthenic;
+      const isEffortMach =
+        !isTimed &&
+        r.continuity.prescription.calibrationSource === 'EFFORT_ONLY' &&
+        r.continuity.targetMetadata.equipmentClass === 'VARIABLE_MACHINE_OR_CABLE';
+      if (!usedOwn && !isTimed && !isPureBw && !isEffortMach && !r.exercise.isWeightedCalisthenic && !r.exercise.isAssisted) {
+        const floorKg = minimumImplementWeightKg(r.exercise, unit);
+        const srcSet = currentExercise.sets.find((st) => isWorkingSet(st) && st.targetWeightKg > 0);
+        if (floorKg > 0 && srcSet) {
+          const repTarget = r.continuity.prescription.sets[0]?.targetRepsMin ?? r.prescription.targetReps;
+          const rirTarget = r.continuity.prescription.sets[0]?.targetRir ?? r.prescription.targetRir;
+          const replacementShape = {
+            ...currentExercise,
+            exerciseId: r.exercise.id,
+            name: r.exercise.name,
+            pillar: r.exercise.pillar,
+            equipment: r.exercise.equipment,
+            isRdl: r.exercise.isRdl,
+            isWeightedCalisthenic: r.exercise.isWeightedCalisthenic,
+            repTargetType: 'reps' as const,
+          };
+          if (loadsCompare(currentExercise, replacementShape)) {
+            const before = setEstimate(currentExercise, srcSet.targetWeightKg, srcSet.targetReps, srcSet.targetRir ?? 2, bodyweightEmaKg);
+            const afterAtFloor = setEstimate(replacementShape, floorKg, repTarget, rirTarget, bodyweightEmaKg);
+            if (before > 0 && afterAtFloor / before > 1.0) {
+              return [r.exercise.id, true] as const;
+            }
+          }
+        }
+      }
+      return [r.exercise.id, false] as const;
+    })
   );
   ranked.sort((a, b) => {
     const blockDiff = Number(breaksBlockingRule.get(a.exercise.id)) - Number(breaksBlockingRule.get(b.exercise.id));

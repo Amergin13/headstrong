@@ -3,7 +3,9 @@ import {
   equivalentWeightForReps,
   evaluateRepRangeDoubleProgression,
   hadQualityEffort,
+  isPlausibleHistoricalWorkingWeightKg,
   loadIncrementFor,
+  minimumImplementWeightKg,
   normalizeStraightSetRirs,
 } from './progressionRules';
 import {
@@ -116,9 +118,23 @@ export function learnStrengthRatios(
       const done = ex.sets.filter((s) => s.completed && isWorking(s));
       if (done.length === 0) continue;
       const top = Math.max(...done.map((s) => setWeightKg(s)));
-      if (top <= 0) continue;
+      if (
+        top <= 0 ||
+        !isPlausibleHistoricalWorkingWeightKg(top, {
+          equipment: ex.equipment,
+          exerciseId: ex.exerciseId,
+          name: ex.name,
+          pillar: ex.pillar,
+          isIsolation: ex.isIsolation,
+          isWeightedCalisthenic: ex.isWeightedCalisthenic,
+          isAssisted: isAssistedExercise(ex),
+          isTimed: isTimedExercise(ex),
+        })
+      ) {
+        continue;
+      }
       seen.add(ex.exerciseId);
-      const clampedRatio = Math.max(0.25, Math.min(1.75, top / def));
+      const clampedRatio = Math.max(0.25, Math.min(1.5, top / def));
       if (ex.equipment === 'barbell' || ex.equipment === 'dumbbell') {
         freeWeightSamples.push({ pillar: ex.pillar, ratio: clampedRatio });
       } else {
@@ -137,15 +153,24 @@ export function learnStrengthRatios(
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   };
 
+  const overall = samples.length > 0 ? median(samples.map((s) => s.ratio)) : null;
   const byPillar: Partial<Record<StrengthPillar, number>> = {};
   const pillars = new Set([...freeWeightSamples, ...fallbackCompoundSamples].map((s) => s.pillar));
   for (const p of pillars) {
     const fw = freeWeightSamples.filter((s) => s.pillar === p).map((s) => s.ratio);
     const fb = fallbackCompoundSamples.filter((s) => s.pillar === p).map((s) => s.ratio);
     const chosen = fw.length > 0 ? fw : fb;
-    if (chosen.length > 0) byPillar[p] = median(chosen);
+    if (chosen.length > 0) {
+      let pRatio = median(chosen);
+      // Dampen single-exercise unilateral outliers relative to multi-pillar overall baseline so
+      // one generous unilateral lift cannot prescribe a bilateral barbell row heavier than deadlift.
+      if (overall !== null && samples.length >= 2) {
+        pRatio = Math.max(overall * 0.65, Math.min(overall * 1.35, pRatio));
+      }
+      byPillar[p] = pRatio;
+    }
   }
-  return { byPillar, overall: samples.length > 0 ? median(samples.map((s) => s.ratio)) : null };
+  return { byPillar, overall };
 }
 
 function loadIncrementKg(ex: ExerciseSession, unit: WeightUnit): number {
@@ -203,7 +228,7 @@ function carryOverWeight(
     // Low recovery, mesocycle set+RIR step-up, or the same/higher rep target: never heavier than last time.
     weight = Math.min(weight, prevWeight);
   }
-  return capAndSnapEquipmentWeight(ex.equipment, weight, prevWeight, unit);
+  return capAndSnapEquipmentWeight(ex.equipment, weight, prevWeight, unit, undefined, ex);
 }
 
 /**
@@ -222,13 +247,27 @@ export function calibratedWeightKg(
   const last = done[done.length - 1];
   if (!last) return null;
   const kg = setWeightKg(last);
-  if (kg <= 0) return null;
+  if (
+    kg <= 0 ||
+    !isPlausibleHistoricalWorkingWeightKg(kg, {
+      equipment: ex.equipment,
+      exerciseId: ex.exerciseId,
+      name: ex.name,
+      pillar: ex.pillar,
+      isIsolation: ex.isIsolation,
+      isWeightedCalisthenic: ex.isWeightedCalisthenic,
+      isAssisted: isAssistedExercise(ex),
+      isTimed: isTimedExercise(ex),
+    })
+  ) {
+    return null;
+  }
   const reps = last.actualReps ?? last.targetReps;
   const rir = last.actualRir ?? last.targetRir ?? 3;
   const working = ex.sets.filter(isWorking);
   const newRir = working[working.length - 1]?.targetRir ?? 2;
   const matched = equivalentWeightForReps(kg, reps, rir, ex.minReps, newRir);
-  const capped = capAndSnapEquipmentWeight(ex.equipment, matched, kg, unit);
+  const capped = capAndSnapEquipmentWeight(ex.equipment, matched, kg, unit, undefined, ex);
   // Low recovery never raises the weight, calibrated or not.
   return readinessState === 'Amber Shield' ? Math.min(capped, kg) : capped;
 }
@@ -283,6 +322,10 @@ function progressThroughRepRange(
     targetRir: peakTargetWorking?.targetRir,
     currentWeightKg: prevWeight,
     equipment: ex.equipment,
+    exerciseId: ex.exerciseId,
+    exerciseName: ex.name,
+    pillar: ex.pillar,
+    isIsolation: ex.isIsolation,
     readinessState,
     unit,
     isPureBodyweight: isPureBodyweight(ex),
@@ -303,7 +346,11 @@ function applyWeightToExercise(
   repsBySet: number[] | undefined,
   isFirstCompound: boolean
 ): ExerciseSession {
-  const snapped = snapLoadKg(newWorkingKg, unit, ex.equipment);
+  const floorKg =
+    isPureBodyweight(ex) || isAssistedExercise(ex) || ex.isWeightedCalisthenic
+      ? 0
+      : minimumImplementWeightKg(ex, unit);
+  const snapped = snapLoadKg(newWorkingKg, unit, ex.equipment, floorKg);
   let workingIndex = 0;
 
   const workingSets = ex.sets.filter(isWorking).map((s) => {

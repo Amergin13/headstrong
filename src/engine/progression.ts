@@ -3,7 +3,9 @@ import { LOW_RECOVERY_OPTION_SENTENCE } from './recovery';
 import {
   evaluateRepRangeDoubleProgression,
   hadQualityEffort,
+  isPlausibleHistoricalWorkingWeightKg,
   loadIncrementFor,
+  minimumImplementWeightKg,
 } from './progressionRules';
 import {
   ExerciseDefinition,
@@ -271,6 +273,14 @@ export function canPerformExerciseInLocation(
   }
 
   // location === 'home'
+  const explicitlyGymOnly =
+    Array.isArray(def.environments) &&
+    def.environments.length > 0 &&
+    !def.environments.includes('home') &&
+    !def.environments.includes('travel') &&
+    (!def.requiredHomeEquipment || def.requiredHomeEquipment.length === 0);
+  if (explicitlyGymOnly) return false;
+
   const allowedInHome =
     def.environments?.includes('home') ||
     def.environments?.includes('travel') ||
@@ -283,6 +293,10 @@ export function canPerformExerciseInLocation(
   if (def.requiredHomeEquipment && def.requiredHomeEquipment.length > 0) {
     return def.requiredHomeEquipment.every((req) => homeEquipment.includes(req));
   }
+
+  if (def.equipment === 'dumbbell' && !homeEquipment.includes('dumbbells')) return false;
+  if (def.equipment === 'barbell' && !homeEquipment.includes('barbell')) return false;
+  if (def.equipment === 'weighted_bodyweight' && !homeEquipment.includes('pullup_bar')) return false;
 
   return true;
 }
@@ -518,7 +532,8 @@ export function prescribeExerciseSwap(params: {
       goalPhase
     );
     const prescribedReps = dp.nextTargetReps[0] ?? minReps;
-    const prescribedWeight = isPureBw ? 0 : snapLoadKg(dp.nextWeightKg, unit, targetDef.equipment);
+    const floorKg = isPureBw || targetDef.isAssisted || targetDef.isWeightedCalisthenic ? 0 : minimumImplementWeightKg(targetDef, unit);
+    const prescribedWeight = isPureBw ? 0 : snapLoadKg(dp.nextWeightKg, unit, targetDef.equipment, floorKg);
     return {
       targetWeightKg: prescribedWeight,
       targetReps: prescribedReps,
@@ -677,8 +692,9 @@ export function prescribeExerciseSwap(params: {
       : ` · 1.0× ${targetDef.primaryMuscle}`;
   const biomechanicalSummary = `${stretchNote} (${stabilityNote}${secNote}); your original lift's progress is saved.`;
 
+  const swapFloorKg = targetDef.isAssisted || targetDef.isWeightedCalisthenic ? 0 : minimumImplementWeightKg(targetDef, unit);
   return {
-    targetWeightKg: snapLoadKg(rawTargetWeightKg, unit, targetDef.equipment),
+    targetWeightKg: snapLoadKg(rawTargetWeightKg, unit, targetDef.equipment, swapFloorKg),
     targetReps,
     minReps,
     maxReps,
@@ -717,7 +733,21 @@ export function findLastCompletedExerciseSession(
     ? getMovementVectorId(targetSessionForVectorLookup)
     : null;
 
-  const hasWorkingSet = (ex: ExerciseSession) => ex.sets.some((s) => isDoneWorkingSet(s));
+  const hasWorkingSet = (ex: ExerciseSession) =>
+    ex.sets.some(
+      (s) =>
+        isDoneWorkingSet(s) &&
+        isPlausibleHistoricalWorkingWeightKg(setWeightKg(s), {
+          equipment: ex.equipment,
+          exerciseId: ex.exerciseId,
+          name: ex.name,
+          pillar: ex.pillar,
+          isIsolation: ex.isIsolation,
+          isWeightedCalisthenic: ex.isWeightedCalisthenic,
+          isAssisted: isAssistedExercise(ex),
+          isTimed: isTimedExercise(ex),
+        })
+    );
 
   // 1. The exercise's own last session, however long ago: its own history is the best guide to
   //    what to lift next, even when a similar movement was trained more recently.
@@ -744,9 +774,22 @@ export function findLastCompletedExerciseSession(
   }
 
   // 2. Never done before: the most recent exercise with the same movement pattern.
+  //    Non-standardized pulley/sled machines (`machine` / `cable`) never transfer 1:1 into free weights
+  //    or calisthenics (a 160 kg leg press sled is not a 160 kg barbell squat).
   if (targetVector) {
+    const targetEq = targetSessionForVectorLookup?.equipment;
+    const targetRejectsMachineAnchor =
+      targetEq === 'barbell' ||
+      targetEq === 'dumbbell' ||
+      targetEq === 'bodyweight' ||
+      targetEq === 'weighted_bodyweight';
     for (const w of completedWorkouts) {
-      const vectorMatch = w.exercises.find((ex) => getMovementVectorId(ex) === targetVector && hasWorkingSet(ex));
+      const vectorMatch = w.exercises.find(
+        (ex) =>
+          getMovementVectorId(ex) === targetVector &&
+          hasWorkingSet(ex) &&
+          (!targetRejectsMachineAnchor || (ex.equipment !== 'machine' && ex.equipment !== 'cable'))
+      );
       if (vectorMatch) {
         return {
           session: vectorMatch,
@@ -1083,6 +1126,10 @@ export function prescribeDoubleProgression(
     sourceMinReps: isCrossImplement ? minReps : sourceMinReps,
     sourceMaxReps: isCrossImplement ? maxReps : sourceMaxReps,
     sourceTargetRir: sourceWorkingSets[sourceWorkingSets.length - 1]?.targetRir ?? sets[sets.length - 1]?.targetRir,
+    exerciseId: session.exerciseId,
+    exerciseName: session.name,
+    pillar: session.pillar,
+    isIsolation: session.isIsolation,
     targetRir: targetSets[targetSets.length - 1]?.targetRir ?? firstWorkingInSession?.targetRir,
     currentWeightKg: currentWeight,
     equipment: session.equipment,

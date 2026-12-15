@@ -1041,7 +1041,9 @@ const onboardingModalSrc = fs.readFileSync(
 );
 
 assert(
-  onboardingModalSrc.includes("heading('Know exactly what to lift today')") &&
+  onboardingModalSrc.includes("heading('Know exactly what to lift')") &&
+    !onboardingModalSrc.includes('Setting weights from reps in the tank') &&
+    !onboardingModalSrc.includes("Can't get there one day?") &&
     onboardingModalSrc.includes("'Your setup'") &&
     onboardingModalSrc.includes("heading('Train to how you recovered')") &&
     onboardingModalSrc.includes('Where do you usually train?') &&
@@ -7414,9 +7416,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const weeklyStepMeasure = stepsGoalsList.find((g) => g.measure.type === 'frequency')!.measure;
         const stepWeeklySentence =
           weeklyStepMeasure.type === 'frequency' && weeklyStepMeasure.thisWeek >= weeklyStepMeasure.perWeek
-            ? `You've done all ${weeklyStepMeasure.perWeek} sessions this week.`
+            ? `You've done all ${weeklyStepMeasure.perWeek} workouts this week.`
             : weeklyStepMeasure.type === 'frequency'
-            ? `You've done ${weeklyStepMeasure.thisWeek} of ${weeklyStepMeasure.perWeek} sessions this week.`
+            ? `You've done ${weeklyStepMeasure.thisWeek} of ${weeklyStepMeasure.perWeek} workouts this week.`
             : '';
         const stepSummaryProblem = ov3.checkGoalsSummary(
           `${stepWeeklySentence} You have 8,500 of 10,000 steps today.`,
@@ -17825,6 +17827,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
   {
     const { runWorkoutBriefingSuite } = await import('./workoutBriefing.suite');
     runWorkoutBriefingSuite(assert);
+  }
+
+  // =========================================================================
+  // 88. Multi-scenario prescription integrity (weights, reps, sets, warmups & RIR)
+  // =========================================================================
+  {
+    const { runPrescriptionScenariosSuite } = await import('./prescriptionScenarios.suite');
+    await runPrescriptionScenariosSuite(assert);
   }
 
   console.log('\nALL 80 ENGINE, GOVERNANCE, DESIGN SYSTEM, TYPOGRAPHY, WEARABLES, WHOOP STRAIN, GOOGLE AUTH, ONBOARDING CONTEXT, 6-WEEK PROGRAM, SPREADSHEET IMPORT, AI COACH ACTIONS, GEMINI FLASH + KG, OOUX, AGENTIC COACH, PRODUCT UPGRADES, INFO EXPERIENCE, CONTENT DESIGN, GOAL CAROUSEL, SHIFT NUDGE COLOR POLISH, EXERCISE DRILL-IN MODAL, COMPOSITION WIDGET, MEASUREMENT UX, AI-NATIVE ACTIONS, PERMANENT PROGRAM ADAPTATION, HITL INTERVENTION, REP-RANGE DOUBLE PROGRESSION, TWO-DUMBBELL PER-HAND LOGGING, AI-NATIVE CONVERSATIONAL DESIGN, P0 CLOSED-BETA READINESS, P1 GYM-FLOOR ACTIVATION, MACROFACTOR EXERCISE SCIENCE, AI PERSONALISATION/MEMORY, LEAN PROGRESSIVE ONBOARDING, CROSS-SURFACE AI ECONOMY, EXERCISE CARD DECLUTTERING, ADAPTATION CAROUSEL, HEALTH CONNECT ONBOARDING, SEAMLESS CROSS-ENVIRONMENT SWAPPING, PRE-ANDROID COMPLETENESS, DUMBBELL INTEGRITY, SMART SWAP / BEST-SET TREND, CROSS-SURFACE AI CONTENT GUIDELINES & ADDITIVE-FIRST SINGLE-ENGINE / CANONICAL UI SUITES PASSED SUCCESSFULLY! 🎯');

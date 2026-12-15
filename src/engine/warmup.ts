@@ -4,6 +4,7 @@ import {
   WorkoutSet,
 } from './types';
 import { toCombinedExternalLoadKg } from './e1rm';
+import { isLightBarbellExercise } from './progressionRules';
 
 /**
  * Treise Evidence-Based Warmup Set Protocol
@@ -174,6 +175,14 @@ export function calculateWarmupPrescription(
 
   // 4. Very light external load (< 25 kg on barbell/machine, < 10 kg combined on dumbbell) -> 0 warmup sets
   const isDumbbell = equip === 'dumbbell';
+  const barFloorKg = equip === 'barbell' ? (isLightBarbellExercise(exercise) ? 10 : 20) : 0;
+  if (equip === 'barbell' && workingWeightKg <= barFloorKg + 0.05) {
+    return {
+      count: 0,
+      sets: [],
+      rationale: 'Empty bar working weight: go straight to your working sets.',
+    };
+  }
   const combinedWeightKg = toCombinedExternalLoadKg(workingWeightKg, {
     equipment: equip,
     exerciseId: exercise.exerciseId,
@@ -197,7 +206,7 @@ export function calculateWarmupPrescription(
       // 2-stage Ramp: 50% and 72% of working load
       let rawW1 = workingWeightKg * WARMUP_PROTOCOL.firstRampFraction;
       if (equip === 'barbell') {
-        rawW1 = Math.max(20, rawW1); // At least empty 20kg bar
+        rawW1 = Math.max(barFloorKg, rawW1);
       }
       const w1 = roundToImplementIncrement(rawW1, equip);
 
@@ -208,6 +217,26 @@ export function calculateWarmupPrescription(
       }
       if (w2 >= workingWeightKg) {
         w2 = Math.max(w1, workingWeightKg - step);
+      }
+      if (w2 <= w1 || w1 >= workingWeightKg - 0.05) {
+        return {
+          count: w1 < workingWeightKg - 0.05 ? 1 : 0,
+          sets:
+            w1 < workingWeightKg - 0.05
+              ? [
+                  {
+                    weightKg: w1,
+                    reps: WARMUP_PROTOCOL.singleRepsFirst,
+                    rir: 3,
+                    label: 'Warm-up (about 60% of your working weight)',
+                  },
+                ]
+              : [],
+          rationale:
+            w1 < workingWeightKg - 0.05
+              ? 'First lift for these muscles at a moderate weight: one warm-up set to practise the movement.'
+              : 'Light working weight: no warm-up sets needed.',
+        };
       }
 
       return {
@@ -232,13 +261,20 @@ export function calculateWarmupPrescription(
     }
 
     // Moderate compound (between 25kg and 40kg): 1 warmup set at ~60%
-    const rawW1 = Math.max(equip === 'barbell' ? 20 : 3, workingWeightKg * WARMUP_PROTOCOL.singleFraction);
-    const w1 = roundToImplementIncrement(rawW1, equip);
+    const rawW1 = Math.max(equip === 'barbell' ? barFloorKg : 3, workingWeightKg * WARMUP_PROTOCOL.singleFraction);
+    const w1 = Math.min(roundToImplementIncrement(rawW1, equip), workingWeightKg - step);
+    if (w1 < (equip === 'barbell' ? barFloorKg - 0.05 : 1)) {
+      return {
+        count: 0,
+        sets: [],
+        rationale: 'Light working weight: no warm-up sets needed.',
+      };
+    }
     return {
       count: 1,
       sets: [
         {
-          weightKg: Math.min(w1, workingWeightKg - step),
+          weightKg: w1,
           reps: WARMUP_PROTOCOL.singleRepsFirst,
           rir: 3,
           label: 'Warm-up (about 60% of your working weight)',
@@ -250,9 +286,17 @@ export function calculateWarmupPrescription(
 
   // 6. Secondary Compound Movement (e.g. Incline DB Press after Bench Press)
   // Muscles are already warm; only motor angle acclimation is needed: 1 warmup set at ~60%
-  const rawW = Math.max(isDumbbell ? 4 : 20, workingWeightKg * WARMUP_PROTOCOL.singleFraction);
+  const secFloor = isDumbbell ? 3 : equip === 'barbell' ? barFloorKg : 5;
+  const rawW = Math.max(isDumbbell ? 4 : secFloor, workingWeightKg * WARMUP_PROTOCOL.singleFraction);
   const w = roundToImplementIncrement(rawW, equip);
-  const finalW = Math.min(w, Math.max(isDumbbell ? 3 : 20, workingWeightKg - step));
+  const finalW = Math.min(w, workingWeightKg - step);
+  if (finalW < secFloor - 0.05 || finalW >= workingWeightKg - 0.05) {
+    return {
+      count: 0,
+      sets: [],
+      rationale: 'Light working weight: no warm-up sets needed.',
+    };
+  }
 
   return {
     count: 1,
@@ -350,11 +394,22 @@ export function warmupSetsForWorkingWeight(
   const prescription = calculateWarmupPrescription(exercise, workingWeightKg, isFirstCompound);
   const all = generateWarmupSets(exercise.exerciseId, prescription);
   const trimmed = options.maxCount === undefined ? all : options.maxCount <= 0 ? [] : all.slice(-options.maxCount);
-  return trimmed.map((s, idx) => {
-    const kg = options.snap && s.targetWeightKg > 0 ? options.snap(s.targetWeightKg) : s.targetWeightKg;
-    const prior = existing[existing.length - trimmed.length + idx];
-    return { ...s, id: prior?.id ?? s.id, targetWeightKg: kg, actualWeightKg: kg };
-  });
+  const snapped = trimmed
+    .map((s, idx) => {
+      const kg = options.snap && s.targetWeightKg > 0 ? options.snap(s.targetWeightKg) : s.targetWeightKg;
+      const prior = existing[existing.length - trimmed.length + idx];
+      return { ...s, id: prior?.id ?? s.id, targetWeightKg: kg, actualWeightKg: kg };
+    })
+    .filter((s) => s.targetWeightKg === 0 || s.targetWeightKg < workingWeightKg - 0.05);
+  // Deduplicate if unit snapping merged two close ramp sets onto the same bar weight
+  const deduped: WorkoutSet[] = [];
+  for (const s of snapped) {
+    if (deduped.length > 0 && Math.abs(deduped[deduped.length - 1].targetWeightKg - s.targetWeightKg) < 0.05) {
+      continue;
+    }
+    deduped.push({ ...s, setNumber: deduped.length + 1 });
+  }
+  return deduped;
 }
 
 /**
@@ -369,7 +424,9 @@ export function extraWarmupSet(
 ): { weightKg: number; reps: number; rir: number } {
   const equip = exercise.equipment || 'barbell';
   if (equip === 'bodyweight' && !exercise.isWeightedCalisthenic) return { weightKg: 0, reps: 6, rir: 3 };
+  const barFloor = equip === 'barbell' ? (isLightBarbellExercise(exercise) ? 10 : 20) : 0;
   const first = calculateWarmupPrescription(exercise, workingWeightKg, false).sets[0];
   if (first) return { weightKg: first.weightKg > 0 ? snap(first.weightKg) : first.weightKg, reps: first.reps, rir: first.rir };
-  return { weightKg: snap(roundToImplementIncrement(Math.max(equip === 'dumbbell' ? 2 : 20, workingWeightKg * WARMUP_PROTOCOL.singleFraction), equip)), reps: WARMUP_PROTOCOL.singleRepsFirst, rir: 3 };
+  const floor = equip === 'dumbbell' ? 2 : equip === 'barbell' ? barFloor : 2.5;
+  return { weightKg: snap(roundToImplementIncrement(Math.max(floor, workingWeightKg * WARMUP_PROTOCOL.singleFraction), equip)), reps: WARMUP_PROTOCOL.singleRepsFirst, rir: 3 };
 }

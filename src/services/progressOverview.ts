@@ -592,7 +592,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
     facts.push(
       `${weekly.title}: ${frequency.thisWeek} of ${frequency.perWeek} workouts done this week${frequency.thisWeek > 0 && left > 0 ? `, ${left} to go` : ''}.`
     );
-    if (frequency.streakWeeks > 0) facts.push(`Weeks in a row at ${frequency.perWeek} sessions: ${frequency.streakWeeks}.`);
+    if (frequency.streakWeeks > 0) facts.push(`Weeks in a row at ${frequency.perWeek} workouts: ${frequency.streakWeeks}.`);
     const streakClause =
       frequency.streakWeeks > 0
         ? ` (${frequency.streakWeeks} ${frequency.streakWeeks === 1 ? 'week' : 'weeks'} running)`
@@ -601,7 +601,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
       frequency.thisWeek >= frequency.perWeek
         ? `All ${frequency.perWeek} workouts done this week${streakClause}`
         : frequency.thisWeek === 0
-        ? `This week's ${frequency.perWeek} sessions are ahead`
+        ? `This week's ${frequency.perWeek} workouts are ahead`
         : `${frequency.thisWeek} of ${frequency.perWeek} workouts done this week`;
   }
 

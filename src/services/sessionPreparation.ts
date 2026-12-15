@@ -28,7 +28,7 @@ import { getTemplateDefaultWeight } from './workoutGenerator';
 import { snapLoadKg, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
 import { maxSwapStartWeightKg } from './swapRecommendations';
-import { loadIncrementFor } from '../engine/progressionRules';
+import { loadIncrementFor, minimumImplementWeightKg } from '../engine/progressionRules';
 import { getPlanById } from '../engine/trainingPlans';
 import { isCalibrationWeek, markFirstWorkoutBack } from '../engine/periodization';
 
@@ -68,18 +68,24 @@ export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPrep
   if (unit !== 'lb') return prepared;
   return {
     ...prepared,
-    exercises: personalized.exercises.map((ex) => ({
-      ...ex,
-      sets: ex.sets.map((s) =>
-        s.completed || s.targetWeightKg <= 0
-          ? s
-          : {
-              ...s,
-              targetWeightKg: snapLoadKg(s.targetWeightKg, 'lb', ex.equipment),
-              actualWeightKg: snapLoadKg(setWeightKg(s), 'lb', ex.equipment),
-            }
-      ),
-    })),
+    exercises: personalized.exercises.map((ex) => {
+      const floorKg =
+        !ex.isWeightedCalisthenic && !ex.isAssisted && ex.equipment !== 'bodyweight'
+          ? minimumImplementWeightKg(ex, 'lb')
+          : 0;
+      return {
+        ...ex,
+        sets: ex.sets.map((s) =>
+          s.completed || s.targetWeightKg <= 0
+            ? s
+            : {
+                ...s,
+                targetWeightKg: snapLoadKg(s.targetWeightKg, 'lb', ex.equipment, isWorkingSet(s) ? floorKg : 0),
+                actualWeightKg: snapLoadKg(setWeightKg(s), 'lb', ex.equipment, isWorkingSet(s) ? floorKg : 0),
+              }
+        ),
+      };
+    }),
   };
 }
 
@@ -215,6 +221,10 @@ export function buildSwappedSessionExercises(params: {
     !timed &&
     continuity.prescription.calibrationSource === 'EFFORT_ONLY' &&
     continuity.targetMetadata.equipmentClass === 'VARIABLE_MACHINE_OR_CABLE';
+  const targetFloorKg =
+    isPureBw || newDef.isAssisted || newDef.isWeightedCalisthenic
+      ? 0
+      : minimumImplementWeightKg(newDef, unit, activeInventory);
   const continuitySet1Weight = continuity.prescription.sets[0]?.suggestedWeightKg ?? null;
   const rawTargetWeight =
     isPureBw || isEffortMachine
@@ -224,13 +234,17 @@ export function buildSwappedSessionExercises(params: {
       : rx.targetWeightKg;
   const effectiveTargetWeight =
     rawTargetWeight > 0
-      ? snapWeightToInventory(rawTargetWeight, newDef.equipment, unit, activeInventory)
+      ? snapWeightToInventory(rawTargetWeight, newDef.equipment, unit, activeInventory, targetFloorKg)
+      : !isPureBw && !isEffortMachine && targetFloorKg > 0
+      ? snapWeightToInventory(targetFloorKg, newDef.equipment, unit, activeInventory, targetFloorKg)
       : 0;
   const defaultTargetReps = rx.targetReps;
+  const suppressMachineEffortCopy =
+    !isEffortMachine && continuity.prescription.calibrationSource === 'EFFORT_ONLY';
 
   const customNotes = timed
     ? rx.rationale
-    : continuity.prescription.copy?.tier1
+    : !suppressMachineEffortCopy && continuity.prescription.copy?.tier1
     ? continuity.prescription.copy.tier1
     : rx.tempoCue
     ? `${rx.tempoCue}. ${rx.rationale}.`
@@ -255,15 +269,15 @@ export function buildSwappedSessionExercises(params: {
         isPureBw || isEffortMachine
           ? 0
           : contSet?.suggestedWeightKg != null && contSet.suggestedWeightKg > 0
-          ? snapWeightToInventory(contSet.suggestedWeightKg, newDef.equipment, unit, activeInventory)
+          ? snapWeightToInventory(contSet.suggestedWeightKg, newDef.equipment, unit, activeInventory, targetFloorKg)
           : effectiveTargetWeight;
-      const setReps = timed ? 1 : (contSet?.targetRepsMin ?? defaultTargetReps);
-      const setRir = timed ? rx.targetRir : (contSet?.targetRir ?? rx.targetRir);
+      let setReps = timed ? 1 : (contSet?.targetRepsMin ?? defaultTargetReps);
+      const setRir = timed ? rx.targetRir : Math.max(s.targetRir ?? 2, contSet?.targetRir ?? rx.targetRir);
       // Without the athlete's own history, never start above today's estimate (swapRecommendations.ts
-      // maxSwapStartWeightKg): round down to the next real increment.
+      // maxSwapStartWeightKg): round down to the next real increment, never below the implement's physical floor.
       let startWeight = setWeight;
-      // "Calibrate on the first set" means no number: a converted guess would contradict the label.
-      if (!usedOwnHistory && !timed && continuity.prescription.calibrationSource === 'EFFORT_ONLY') startWeight = 0;
+      // "Calibrate on the first set" applies only to unfamiliar variable machines/cables, never free weights.
+      if (!usedOwnHistory && !timed && isEffortMachine) startWeight = 0;
       if (!usedOwnHistory && !timed && startWeight > 0) {
         const cap = maxSwapStartWeightKg({
           source: ex,
@@ -274,9 +288,24 @@ export function buildSwappedSessionExercises(params: {
         });
         if (cap !== undefined && startWeight > cap) {
           const step = loadIncrementFor(newDef.equipment, unit);
-          startWeight = Math.max(0, Math.floor(cap / step) * step);
+          const rawCapped = Math.max(0, Math.floor(cap / step) * step);
+          if (cap <= 0 && newDef.equipment !== 'barbell') {
+            startWeight = 0;
+          } else {
+            startWeight = snapWeightToInventory(Math.max(targetFloorKg, rawCapped), newDef.equipment, unit, activeInventory, targetFloorKg);
+            if (rawCapped < targetFloorKg) {
+              setReps = Math.max(1, Math.min(setReps, s.targetReps));
+            }
+          }
+        } else if (startWeight < targetFloorKg) {
+          startWeight = snapWeightToInventory(targetFloorKg, newDef.equipment, unit, activeInventory, targetFloorKg);
         }
       }
+      const effectiveSetCalSource = timed
+        ? undefined
+        : suppressMachineEffortCopy
+        ? 'ANCHOR_PRIOR'
+        : (contSet?.calibrationSource ?? continuity.prescription.calibrationSource);
       return {
         ...s,
         setNumber: sIdx + 1,
@@ -286,9 +315,9 @@ export function buildSwappedSessionExercises(params: {
         actualReps: setReps,
         targetRir: setRir,
         actualRir: setRir,
-        isWeightEstimated: !timed && (Boolean(contSet?.isWeightEstimated) || startWeight !== setWeight) && startWeight > 0,
-        setupLabel: timed ? null : (contSet?.setupLabel ?? null),
-        calibrationSource: timed ? undefined : (contSet?.calibrationSource ?? continuity.prescription.calibrationSource),
+        isWeightEstimated: !timed && (Boolean(contSet?.isWeightEstimated) || startWeight !== setWeight || suppressMachineEffortCopy) && startWeight > 0,
+        setupLabel: timed || suppressMachineEffortCopy ? null : (contSet?.setupLabel ?? null),
+        calibrationSource: effectiveSetCalSource,
         ...(timed
           ? {
               targetDurationSeconds: rx.targetDurationSeconds || 45,
@@ -377,10 +406,15 @@ export function buildSwappedSessionExercises(params: {
       anchorMinReps: preservedAnchorMin,
       anchorMaxReps: preservedAnchorMax,
       anchorReferenceLabel: keepAnchorMeta ? continuity.anchorReferenceLabel : undefined,
-      calibrationSource: timed ? undefined : continuity.prescription.calibrationSource,
-      continuityRationaleKind: timed ? undefined : continuity.prescription.rationaleKind,
+      calibrationSource: timed
+        ? undefined
+        : suppressMachineEffortCopy
+        ? 'ANCHOR_PRIOR'
+        : continuity.prescription.calibrationSource,
+      continuityRationaleKind:
+        timed || suppressMachineEffortCopy ? undefined : continuity.prescription.rationaleKind,
       coarseJumpPct: timed ? undefined : continuity.prescription.coarseJumpPct,
-      setupLabel: timed ? undefined : continuity.prescription.setupLabel,
+      setupLabel: timed || suppressMachineEffortCopy ? undefined : continuity.prescription.setupLabel,
       bodyweightLoadPct: timed ? undefined : continuity.prescription.bodyweightLoadPct,
       leverageTier: timed ? undefined : continuity.targetMetadata.leverageTier,
       isBridgeReentry: false,
@@ -426,7 +460,8 @@ export function swapExerciseInWorkout(params: SwapExerciseInWorkoutParams): {
   rx: SwapPrescription;
   continuity: SingleExerciseSwapPreview;
 } | null {
-  const { workout, exerciseSessionId, newDef, workouts, profile, unit } = params;
+  const { workout, exerciseSessionId, newDef, workouts, profile } = params;
+  const unit: WeightUnit = params.unit || profile.weightUnit || 'kg';
   const current = workout.exercises.find((e) => e.id === exerciseSessionId);
   if (!current) return null;
   const location = workout.location || profile.activeLocation || 'gym';
