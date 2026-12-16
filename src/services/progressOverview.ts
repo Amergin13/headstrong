@@ -709,7 +709,7 @@ export const STRENGTH_SUMMARY_SYSTEM_PROMPT =
 export const STRENGTH_RECENT_PB_DAYS = 30;
 
 export function buildStrengthSummary(input: {
-  /** Each main lift's level (movementStandards.ts); `firstLevel` is set when it has moved since first logged. */
+  /** Each main lift's level (movementStandards.ts); `firstLevel` is set when it has moved up since first logged. */
   levels: MovementLevel[];
   personalBests: PersonalBest[];
   /** The first balance finding (pulling vs pushing, a level gap, or left/right), as shown on the card. */

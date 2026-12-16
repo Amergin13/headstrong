@@ -2,6 +2,8 @@ import { ExerciseSession, LeverageUpgradeNudge, WorkoutSession, WorkoutSet } fro
 import { evaluateExerciseProgress, Milestone } from '../engine/milestones';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
+import { formatSentenceCase } from '../utils/typography';
+import { formatWeight, WeightUnit } from '../utils/units';
 
 /** What the rest timer shows: the exercise just done, what's next, and why this rest length. */
 export interface RestTimerContext {
@@ -68,7 +70,8 @@ export function evaluateSetPersonalBest(
   workout: WorkoutSession,
   history: WorkoutSession[],
   exercise: ExerciseSession,
-  completedSet: WorkoutSet
+  completedSet: WorkoutSet,
+  unit: WeightUnit = 'kg'
 ): Milestone | null {
   if (!isWorking(completedSet)) return null;
   if ((workout.celebratedSetIds || []).includes(completedSet.id)) return null;
@@ -94,11 +97,12 @@ export function evaluateSetPersonalBest(
   }
 
   return evaluateExerciseProgress(
-    exercise.name,
+    formatSentenceCase(exercise.name),
     setWeightKg(completedSet),
     completedSet.actualReps ?? completedSet.targetReps ?? 0,
     bestWeight > 0 ? bestWeight : undefined,
     bestReps > 0 ? bestReps : undefined,
-    exercise.maxReps || 12
+    exercise.maxReps || 12,
+    (kg) => formatWeight(kg, unit)
   );
 }

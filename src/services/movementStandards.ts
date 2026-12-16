@@ -229,7 +229,8 @@ export function buildMovementStandards(input: {
       const early = calculateBestPillarDetails(workouts, bwThen, { before: weekLaterDate, bodyweightOnDate: bwOnDate, standardLiftOnly: !proxy })[pillar];
       if (early.e1rmKg > 0) {
         const then = evaluateStrengthStandard(pillar, early.e1rmKg, bwThen, gender, age);
-        if (levelStep(then.tier, then.subDivision) !== step) {
+        // Only a rise: every reader says "up from". A level can also fall, when bodyweight rises faster than the lift.
+        if (levelStep(then.tier, then.subDivision) < step) {
           level.firstLevel = `${then.tier} ${then.subDivision}`;
           level.firstLoggedOn = firstDay;
         }

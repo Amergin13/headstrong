@@ -41,7 +41,6 @@ import { resetFlashLiteConversation, setCloudCoachConsent } from './services/gem
 import { resetOnDeviceConversation } from './services/onDeviceModel';
 import { calculateDailyReadiness, currentRecoveryLog } from './engine/readiness';
 import { getLatestBodyweightEma } from './engine/ema';
-import { snapLoadKg } from './utils/units';
 import { computeTrainingStreak, evaluateSessionRecovery } from './engine/recovery';
 import {
   calculateWeeklyMuscleVolume,
@@ -139,8 +138,8 @@ import {
   WEEK_REMINDERS_CHANGED_EVENT,
   type PlannedReminder,
 } from './services/nativeReminders';
-import { prepareSessionForAthlete } from './services/sessionPreparation';
-import { completeWorkout } from './services/workoutCompletion';
+import { needsFirstBackReplan, prepareSessionForAthlete, replanSessionForUnit } from './services/sessionPreparation';
+import { completeWorkout, withWhoopTelemetry } from './services/workoutCompletion';
 import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
 import { Milestone } from './engine/milestones';
 import { usePersistedState } from './hooks/usePersistedState';
@@ -563,28 +562,7 @@ export const App: React.FC = () => {
     if (unitRef.current === profile.weightUnit) return;
     unitRef.current = profile.weightUnit;
     if (activeWorkout.exercises.some((ex) => ex.sets.some((s) => s.completed))) return;
-    const unit = profile.weightUnit || 'kg';
-    commit('replan_for_unit', 'activeWorkout', (prev) => ({
-      ...prev,
-      exercises: prev.exercises.map((ex) => {
-        const floorKg =
-          !ex.isWeightedCalisthenic && !ex.isAssisted && ex.equipment !== 'bodyweight'
-            ? minimumImplementWeightKg(ex, unit)
-            : 0;
-        return {
-          ...ex,
-          sets: ex.sets.map((st) =>
-            st.targetWeightKg > 0
-              ? {
-                  ...st,
-                  targetWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment, isWorkingSet(st) ? floorKg : 0),
-                  actualWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment, isWorkingSet(st) ? floorKg : 0),
-                }
-              : st
-          ),
-        };
-      }),
-    }));
+    commit('replan_for_unit', 'activeWorkout', (prev) => replanSessionForUnit(prev, profile.weightUnit || 'kg'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.weightUnit]);
 
@@ -752,6 +730,25 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readiness.state, activeWorkout.programWorkoutNumber]);
 
+  // A workout left waiting through a long break becomes the first workout back: last time's weights, one
+  // set fewer (periodization.ts RETURN_AFTER_GAP_DAYS). Checked on opening, and when the app comes back on screen.
+  const [openedOn, setOpenedOn] = useState(() => localDateString());
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setOpenedOn(localDateString());
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  useEffect(() => {
+    if (!isPlanProgram(profile.programType) || !activeWorkout.programWorkoutNumber) return;
+    if (!needsFirstBackReplan(activeWorkout, workouts, openedOn)) return;
+    commit('first_back_replan', 'activeWorkout', (prev) =>
+      prepareSession({ ...prev, date: openedOn }, { isProgramPlan: true, location: prev.location })
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedOn, activeWorkout.id, workouts]);
+
   // Auto-expire temporary environment overlays cleanly when opening a workout past expiresAtEpochMs
   // with zero confirmation modals, restoring master anchor exercises and clean Home-Gym re-entry cues.
   useEffect(() => {
@@ -824,7 +821,7 @@ export const App: React.FC = () => {
       setRestTimerOpen(true);
     }
 
-    const best = evaluateSetPersonalBest(activeWorkout, workouts, exercise, completedSet);
+    const best = evaluateSetPersonalBest(activeWorkout, workouts, exercise, completedSet, weightUnit);
     if (best) {
       trackMetric('workout.personal_best', 1, {
         program_type: profile.programType,
@@ -1581,8 +1578,12 @@ export const App: React.FC = () => {
   };
 
 
-  // Handler: Complete the workout and advance the queue (see services/workoutCompletion.ts)
-  const handleFinishWorkout = (whoopTelemetry?: WhoopWorkoutStrainSummary) => {
+  // What to celebrate once the finish screen closes, and which saved workout a watch's readings belong to.
+  const finishedRef = useRef<{ id: string; date: string; milestones: Milestone[] } | null>(null);
+
+  // Handler: Complete the workout and advance the queue (see services/workoutCompletion.ts). Runs when
+  // Finish is pressed, so a workout is saved even if the app closes on the finish screen.
+  const handleFinishWorkout = () => {
     // A finished workout belongs to the new plan position, so a phase-timing change can't be undone after it.
     setPhaseChangeUndo(null);
     const result = completeWorkout({
@@ -1591,14 +1592,9 @@ export const App: React.FC = () => {
       profile,
       readiness,
       bodyweightKg: bodyweightEmaKg,
-      whoopTelemetry,
     });
     const { completedSession, nextHistory, nextMesocycleWeek } = result;
     const todayStr = completedSession.date;
-
-    if (whoopTelemetry) {
-      commit('finish_workout', 'biometrics', (prev) => mergeWhoopWorkoutTelemetryLog(prev, todayStr, whoopTelemetry));
-    }
 
     // Persist isolated per-exercise progression states (never merging dumbbell/bodyweight into barbell anchor)
     const nextProgressionStates: Record<string, ExerciseProgressionState> = {
@@ -1704,6 +1700,7 @@ export const App: React.FC = () => {
         : baseNextSession;
     commit('finish_workout', 'activeWorkout', nextSession);
     setRestTimerOpen(false);
+    setToast(null); // the last set's message must not cover the finish screen
     setActiveTab('train');
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
 
@@ -1733,8 +1730,25 @@ export const App: React.FC = () => {
       completedWeek,
       isBlockCompleted,
     });
-    if (strengthMilestone) celebrate(strengthMilestone);
-    if (weekMilestone) setTimeout(() => celebrate(weekMilestone), strengthMilestone ? 2600 : 0);
+    finishedRef.current = {
+      id: completedSession.id,
+      date: completedSession.date,
+      milestones: [strengthMilestone, weekMilestone].filter((m): m is Milestone => Boolean(m)),
+    };
+  };
+
+  // Handler: the finish screen closed. Adds what a watch measured, then celebrates.
+  const handleCloseFinish = (whoopTelemetry?: WhoopWorkoutStrainSummary) => {
+    const finished = finishedRef.current;
+    finishedRef.current = null;
+    if (!finished) return;
+    if (whoopTelemetry) {
+      commit('finish_workout', 'biometrics', (prev) => mergeWhoopWorkoutTelemetryLog(prev, finished.date, whoopTelemetry));
+      commit('finish_workout', 'workouts', (prev) =>
+        prev.map((w) => (w.id === finished.id ? withWhoopTelemetry(w, whoopTelemetry) : w))
+      );
+    }
+    finished.milestones.forEach((m, i) => setTimeout(() => celebrate(m), i * 2600));
   };
 
   // Handler: today's weight and body measurements
@@ -2109,6 +2123,8 @@ export const App: React.FC = () => {
             onUpdateWorkout={(next, by) => commit(by, 'activeWorkout', next)}
             onSetCompleted={handleSetCompleted}
             onFinishWorkout={handleFinishWorkout}
+            onCloseFinish={handleCloseFinish}
+            resting={restTimerOpen}
             onShiftWorkout={handleShiftWorkout}
             onSwitchLocation={handleSwitchTrainingLocation}
             onOpenProgram={() => {
@@ -2359,6 +2375,7 @@ export const App: React.FC = () => {
           key={`rest-${restTimerKey}`}
           initialSeconds={restTimerSeconds}
           context={restTimerContext}
+          aboveNav={!(activeTab === 'train' && workoutFocus)}
           onDismiss={() => setRestTimerOpen(false)}
         />
       )}
@@ -2438,7 +2455,7 @@ export const App: React.FC = () => {
 
       {toast && (
         <Toast
-          subtitle={toast.title ? (toast.tag ? `${toast.tag} · ${toast.title}` : toast.title) : toast.tag}
+          subtitle={toast.title && toast.tag && toast.tag !== toast.title ? `${toast.tag} · ${toast.title}` : toast.title || toast.tag}
           message={toast.message}
           tone={toast.progress ? 'progress' : 'neutral'}
           onDismiss={() => setToast(null)}

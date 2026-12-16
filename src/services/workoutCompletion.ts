@@ -48,7 +48,6 @@ export interface WorkoutCompletionInput {
   profile: UserProfile;
   readiness: { state: ReadinessState; score: number };
   bodyweightKg: number;
-  whoopTelemetry?: WhoopWorkoutStrainSummary;
   now?: Date;
 }
 
@@ -63,12 +62,25 @@ export interface WorkoutCompletionResult {
   weekMilestone: Milestone | null;
 }
 
+/** Heart rate, strain and energy a watch measured for this workout, added to its saved record. */
+export function withWhoopTelemetry(session: WorkoutSession, whoop: WhoopWorkoutStrainSummary): WorkoutSession {
+  return {
+    ...session,
+    avgHeartRate: whoop.avgHeartRate,
+    maxHeartRate: whoop.maxHeartRate,
+    hasMeasuredHeartRate: whoop.avgHeartRate !== undefined,
+    durationMinutes: whoop.workoutDurationMin || session.durationMinutes,
+    whoopStrain: whoop.workoutStrain,
+    kilojoules: whoop.kilojoules && whoop.kilojoules < 3500 ? whoop.kilojoules : undefined,
+  };
+}
+
 /**
  * Pure: turns the active workout into a completed record and works out what to celebrate and the
  * next training week. Only measured values are stored (no estimated heart rate or energy).
  */
 export function completeWorkout(input: WorkoutCompletionInput): WorkoutCompletionResult {
-  const { activeWorkout, history, profile, readiness, bodyweightKg, whoopTelemetry } = input;
+  const { activeWorkout, history, profile, readiness, bodyweightKg } = input;
   const now = input.now ?? new Date();
 
   const setTimes = activeWorkout.exercises
@@ -90,12 +102,13 @@ export function completeWorkout(input: WorkoutCompletionInput): WorkoutCompletio
     startedAt: firstSetAt ? new Date(firstSetAt).toISOString() : activeWorkout.startedAt,
     readinessState: readiness.state,
     readinessZScore: readiness.score,
-    avgHeartRate: whoopTelemetry?.avgHeartRate,
-    maxHeartRate: whoopTelemetry?.maxHeartRate,
-    hasMeasuredHeartRate: whoopTelemetry?.avgHeartRate !== undefined,
-    durationMinutes: whoopTelemetry?.workoutDurationMin || measuredDuration,
-    whoopStrain: whoopTelemetry?.workoutStrain,
-    kilojoules: whoopTelemetry?.kilojoules && whoopTelemetry.kilojoules < 3500 ? whoopTelemetry.kilojoules : undefined,
+    // A watch's heart rate and strain arrive later (withWhoopTelemetry).
+    avgHeartRate: undefined,
+    maxHeartRate: undefined,
+    hasMeasuredHeartRate: false,
+    durationMinutes: measuredDuration,
+    whoopStrain: undefined,
+    kilojoules: undefined,
     wearableSource: isWhoopActive ? 'whoop' : undefined,
   };
 

@@ -908,7 +908,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
                       triggerHaptic('light');
                       onRemoveProgramOverride(ov.id);
                     }}
-                    aria-label={`Remove adaptation: ${describeProgramOverride(ov, exerciseNameById)}`}
+                    aria-label={`Remove change: ${describeProgramOverride(ov, exerciseNameById)}`}
                     className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0"
                     style={{ color: 'var(--color-text-secondary)' }}
                   >
