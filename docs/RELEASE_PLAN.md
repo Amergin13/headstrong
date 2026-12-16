@@ -10,7 +10,7 @@ This is the one place work toward release is tracked, by any tool (Claude, Gemin
 |---|---|---|
 | **H1: smart tracker** | Take the fitness experience from ok to great: the right weight, reps and sets every session, wherever you train, explained plainly, with a coach that acts on the same objects as the screens. Release: Play Store production and the PWA (v1.1.0). | **Now** |
 | H2: habit | Behavioural psychology and neuroscience to reinforce training habits. | After H1 release. H1 keeps the ground ready: `computeTrainingStreak`, the Progress process-habit ring and the telemetry events below. No H2 features ship in H1. |
-| H3: nutrition *or* community | Not decided. | Decide about 6 weeks after H1 release, using [the H3 decision](#h3-decision). |
+| H3: nutrition *or* community | Not decided. | Decide about 6 weeks after H1 release, using [the H3 decision](#h3-decision). Nutrition is being tried on one phone first ([H3-01](#h3-01-nutrition-on-one-phone)). |
 
 ## What "great" means: the H1 release bar
 
@@ -80,6 +80,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | UC7 | Progress: strength, body, insights | `strength-imbalances-female`, `mid-plan-normal` | progress and AI-surface suites | Each fact once; insights lead with the answer; nothing shown without data. |
 | UC8 | Coach: questions, actions, safety | `mid-plan-normal` (open the coach) | suite 86; `eval:coach` | Safety and medical replies fixed; questions change nothing; actions confirm and undo. |
 | UC9 | Units and saved data | `imperial-lb` | storage, migration and backup round-trip tests | Every weight in the athlete's unit; nothing lost across updates, tabs or a backup restore. |
+| UC10 | Nutrition, on the phone it is unlocked for | `mid-plan-normal` | suite 91 | One page with a plan, only targets or neither; nobody else can tell it exists. |
 
 ## H1 board
 
@@ -105,6 +106,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
 | H1-19 | Training days anchor the week | Must | Review | UC1, UC6 |
 | H1-20 | Every use case meets a gold standard | Must | Review | all |
+| H3-01 | Nutrition on one phone | Trial | Review | UC10 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -521,6 +523,25 @@ Screens that render are not proof that the app works. Using the app end to end o
 - [ ] Walk the same standards on a real Android phone and an iPhone (needs you): back gestures, the keyboard and the lock-screen rest alert can't be checked here.
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
+
+### H3-01 Nutrition on one phone
+
+A trial for the owner's own use, not a decision on H3. Nobody else sees it: the tab, the coach's answer and the saved data appear only on a phone that opened a private link, and only for the first account signed in there (`src/services/nutritionAccess.ts`).
+
+- [x] One page (`NutritionTab.tsx`) for a meal plan, only targets, both or neither: the day's numbers, then the meals.
+- [x] The numbers (`src/engine/nutrition.ts`): an unknown figure is never zero, a new target never changes an earlier day, and a swap keeps the same protein, carbs or fat.
+- [x] 48 common foods with their USDA record (`src/engine/foodList.ts`); anything else is typed from its label.
+- [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal changes. They can set their own numbers instead.
+- [x] No target under 18, to lose weight that is already low, or under 1,200 calories a day: those go to a doctor or registered dietitian.
+- [x] A plan pasted as text supplies the foods. It is checked before it is saved, and its amounts are fitted to the target.
+- [ ] Once the food safety change (H1-05) is in: no target for someone with a saved eating disorder or condition (`foodRiskAcross`). Until then the page asks them to follow their doctor's or dietitian's numbers.
+- [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
+- [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model except an answer already in the conversation.
+- [x] Suite 91 and UC10 of the gold standard.
+- [ ] Two weeks of use on a real phone (needs you).
+- [ ] Before anyone else sees it: a dietitian's review, the privacy page and store listings, and the H3 decision.
+
+**Done when:** two weeks of real use show whether it is worth opening to others.
 
 ## H3 decision
 
