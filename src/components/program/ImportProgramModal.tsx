@@ -4,6 +4,10 @@ import { Upload, X } from 'lucide-react';
 import { ExerciseDefinition } from '../../engine/types';
 import {
   ParsedProgramImport,
+  SkippedProgramRow,
+  describeProgramImport,
+  describeProgramImportError,
+  describeSkippedRow,
   parseProgramSpreadsheet,
 } from '../../services/spreadsheetProgramImport';
 import {
@@ -29,18 +33,26 @@ interface ImportProgramModalProps {
   onImport?: (parsed: ParsedProgramImport, opts: { activateProgram: boolean; importHistory: boolean }) => void;
   onImportHistory?: (parsed: CompetitorCsvImportResult) => void;
   onNotify?: (toast: ImportToastNotification) => void;
+  /** Offered when a program file can't be read: carry on without one. */
+  onBuildInstead?: () => void;
   onClose: () => void;
 }
+
+type ProgramFileResult =
+  | { kind: 'reading'; fileName: string }
+  | { kind: 'found'; parsed: ParsedProgramImport }
+  | { kind: 'failed'; file: File; title: string; message: string; skippedRows: SkippedProgramRow[]; isWorkoutLog: boolean };
 
 const MIN_PROCESSING_TOAST_MS = 650;
 
 /**
  * Single-purpose, zero-configuration importer modal for either:
  * - `initialMode === 'history'`: Import training history (automatic format, unit, and catalog matching)
- * - `initialMode === 'spreadsheet'`: Import training program (automatic phase, workout, and set parsing)
+ * - `initialMode === 'spreadsheet'`: Import training program (phases, workouts and sets read from the sheet)
  *
- * Emits a processing toast immediately once a file is selected, then runs automatic client-side
- * processing and finishes with a completion toast via the parent handler.
+ * A training history runs in the background: a processing toast, then a completion toast from the parent.
+ * A program stays open and says what it found, what it left out or why it couldn't read the file; the athlete
+ * confirms before anything is saved.
  */
 export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
   exerciseCatalog,
@@ -49,6 +61,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
   onImport,
   onImportHistory,
   onNotify,
+  onBuildInstead,
   onClose,
 }) => {
   const units = useUnits();
@@ -60,14 +73,16 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
     initialMode ?? (canHistory && !canSpreadsheet ? 'history' : 'spreadsheet');
 
   const [programName, setProgramName] = useState('');
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [result, setResult] = useState<ProgramFileResult | null>(null);
 
-  const handleHistoryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHistoryFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !onImportHistory) return;
+    if (file) void importHistoryFile(file);
+  };
 
-    setFileError(null);
+  const importHistoryFile = async (file: File) => {
+    if (!onImportHistory) return;
     triggerHaptic('medium');
 
     const fileName = file.name;
@@ -114,59 +129,49 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
     e.target.value = '';
     if (!file || !onImport) return;
 
-    setFileError(null);
     triggerHaptic('medium');
+    setResult({ kind: 'reading', fileName: file.name });
 
-    const fileName = file.name;
-    const derivedName =
-      programName.trim() ||
-      fileName.replace(/\.(csv|tsv|txt)$/i, '').replace(/[_-]+/g, ' ').trim() ||
-      'Imported Program';
-    const catalog = exerciseCatalog;
-    const notifyFn = onNotify;
-    const importProgramFn = onImport;
-
-    notifyFn?.({
-      tag: 'Processing training program',
-      message: `Processing "${fileName}" — building your workouts and schedule…`,
-    });
-    onClose();
-
-    const startedAt = Date.now();
+    const options = {
+      programName: file.name.replace(/\.(csv|tsv|txt)$/i, '').replace(/[_-]+/g, ' ').trim() || 'Imported Program',
+      exerciseCatalog,
+      importHistory: true,
+      preferHistoricalStartDate: true,
+      defaultWeightUnit: units.unit,
+    };
     try {
       const content = await file.text();
-      let parsed = parseProgramSpreadsheet(content, {
-        programName: derivedName,
-        exerciseCatalog: catalog,
-        importHistory: true,
-        preferHistoricalStartDate: true,
-      });
+      let parsed = parseProgramSpreadsheet(content, options);
       if (parsed.summary.combinedDumbbellWarning) {
-        parsed = parseProgramSpreadsheet(content, {
-          programName: derivedName,
-          exerciseCatalog: catalog,
-          importHistory: true,
-          preferHistoricalStartDate: true,
-          halveCombinedTwoHandDumbbells: true,
-        });
-      }
-      const elapsed = Date.now() - startedAt;
-      if (elapsed < MIN_PROCESSING_TOAST_MS) {
-        await new Promise((resolve) => setTimeout(resolve, MIN_PROCESSING_TOAST_MS - elapsed));
+        parsed = parseProgramSpreadsheet(content, { ...options, halveCombinedTwoHandDumbbells: true });
       }
       triggerHaptic('success');
-      importProgramFn(parsed, { activateProgram: true, importHistory: true });
+      setResult({ kind: 'found', parsed });
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Could not parse the selected program spreadsheet.';
-      notifyFn?.({
-        tag: 'Import could not complete',
-        message: msg,
-      });
+      setResult({ kind: 'failed', file, ...describeProgramImportError(err) });
     }
   };
 
+  /** Nothing is saved until the athlete has seen what was read. */
+  const importFoundProgram = (parsed: ParsedProgramImport) => {
+    const name = programName.trim();
+    onClose();
+    onImport?.(name ? { ...parsed, savedPlan: { ...parsed.savedPlan, name }, summary: { ...parsed.summary, programName: name } } : parsed, {
+      activateProgram: true,
+      importHistory: true,
+    });
+  };
+
   const isHistory = mode === 'history';
+  const found = result?.kind === 'found' ? describeProgramImport(result.parsed) : null;
+  const skippedRows = result?.kind === 'found' ? result.parsed.summary.skippedRows : result?.kind === 'failed' ? result.skippedRows : [];
+  const chooseFile = () => {
+    triggerHaptic('light');
+    (isHistory ? historyFileInputRef : programFileInputRef).current?.click();
+  };
+  // Stacked for a program, whose labels are too long to sit side by side on a phone.
+  const buttonWidth = isHistory ? 'flex-1' : 'w-full';
+  const primaryStyle = { background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' };
 
   return createPortal(
     <div
@@ -184,9 +189,39 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
           </div>
         </div>
         <div className="wk-sheet-body">
-          <p className="wk-body">{isHistory ? 'Select an export file from your previous training app or log. Treise automatically detects the format, converts units, matches exercises, and documents your best 1-rep maxes and heaviest sets.' : 'Select your program spreadsheet (.csv or .tsv). Treise automatically parses your phases, workouts, sets, and rep ranges, and scales your starting weights.'}</p>
+          {!result && (
+            <p className="wk-body">{isHistory ? 'Select an export file from your previous training app or log. Treise automatically detects the format, converts units, matches exercises, and documents your best 1-rep maxes and heaviest sets.' : 'Choose a .csv or .tsv file. Treise reads your workouts, exercises, sets and rep targets, then sets your starting weights.'}</p>
+          )}
 
-        <div
+          <div role="status" className="flex flex-col gap-2 empty:hidden">
+            {result?.kind === 'reading' && <p className="wk-body">{`Processing training program "${result.fileName}"…`}</p>}
+            {found && (
+              <>
+                <h4 className="wk-title">{found.title}</h4>
+                <p className="wk-body">{found.found}</p>
+                {found.notes.map((note) => (
+                  <p key={note} className="wk-caption">{note}</p>
+                ))}
+              </>
+            )}
+            {result?.kind === 'failed' && (
+              <>
+                <h4 className="wk-title">{result.title}</h4>
+                <p className="wk-body">{result.message}</p>
+                {result.isWorkoutLog && canHistory && <p className="wk-body">Import it as a workout log to add those sets to your history.</p>}
+              </>
+            )}
+          </div>
+
+          {skippedRows.length > 0 && (
+            <ul className="wk-raised wk-caption flex flex-col gap-1 max-h-40 overflow-y-auto" aria-label="Rows left out" tabIndex={0}>
+              {skippedRows.map((r) => (
+                <li key={r.row}>{describeSkippedRow(r)}</li>
+              ))}
+            </ul>
+          )}
+
+        {!result && <div
           className="wk-raised flex flex-col gap-2"
           style={{
             background: 'var(--color-bg-canvas)',
@@ -194,7 +229,7 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
           }}
         >
           <div className="wk-label">
-            Automatic processing
+            {isHistory ? 'Automatic processing' : 'What your file needs'}
           </div>
           {isHistory ? (
             <ul className="wk-caption flex flex-col gap-1" style={{ color: 'var(--color-text-secondary)' }}>
@@ -204,14 +239,14 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
             </ul>
           ) : (
             <ul className="wk-caption flex flex-col gap-1" style={{ color: 'var(--color-text-secondary)' }}>
-              <li>• Reads phases, workout schedule, exercises, sets, rep targets, tempo, and rest</li>
-              <li>• Imports any completed sets logged inside the sheet into your training history</li>
-              <li>• Activates your program and calibrates Day 1 working loads automatically</li>
+              <li>• Name your columns Exercise, Sets and Reps</li>
+              <li>• Add Day, Week, Weight, Rest, Tempo or Notes columns if you use them</li>
+              <li>• Check what Treise read before you import it</li>
             </ul>
           )}
-        </div>
+        </div>}
 
-        {!isHistory && (
+        {result?.kind === 'found' && (
           <div>
             <label htmlFor="import-program-name" className="wk-meta-title block mb-1">
               Program name (optional)
@@ -221,21 +256,9 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
               type="text"
               value={programName}
               onChange={(e) => setProgramName(e.target.value)}
-              placeholder="Auto-named from file"
+              placeholder={result.parsed.savedPlan.name}
               className="wk-field"
             />
-          </div>
-        )}
-
-        {fileError && (
-          <div
-            className="wk-raised wk-caption"
-            style={{
-              background: 'var(--color-status-danger-soft)',
-              color: 'var(--color-status-danger)',
-            }}
-          >
-            {fileError}
           </div>
         )}
 
@@ -257,36 +280,39 @@ export const ImportProgramModal: React.FC<ImportProgramModalProps> = ({
           aria-label="Choose training program file"
         />
 
-        <div className="flex items-center gap-2">
+        <div className={isHistory ? 'flex items-center gap-2' : 'flex flex-col-reverse gap-2'}>
           <button
             type="button"
             onClick={() => {
               triggerHaptic('light');
-              onClose();
+              if (result?.kind === 'failed' && onBuildInstead) onBuildInstead();
+              else if (result?.kind === 'found') chooseFile();
+              else onClose();
             }}
-            className="wk-btn-secondary flex-1"
+            className={`wk-btn-secondary ${buttonWidth}`}
           >
-            Cancel
+            {result?.kind === 'found' ? 'Choose another file' : result?.kind === 'failed' && onBuildInstead ? 'Build a program instead' : 'Cancel'}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              if (isHistory) {
-                historyFileInputRef.current?.click();
-              } else {
-                programFileInputRef.current?.click();
-              }
-            }}
-            className="wk-button flex-1 inline-flex items-center justify-center gap-2"
-            style={{
-              background: 'var(--color-action-primary-bg)',
-              color: 'var(--color-action-primary-fg)',
-            }}
-          >
-            <Upload className="w-4 h-4" aria-hidden="true" />
-            <span>{isHistory ? 'Choose training file' : 'Choose program file'}</span>
-          </button>
+          {result?.kind === 'found' ? (
+            <button type="button" onClick={() => importFoundProgram(result.parsed)} className={`wk-button ${buttonWidth}`} style={primaryStyle}>
+              {skippedRows.length ? 'Use what was read' : 'Import program'}
+            </button>
+          ) : result?.kind === 'failed' && result.isWorkoutLog && canHistory ? (
+            <button type="button" onClick={() => void importHistoryFile(result.file)} className={`wk-button ${buttonWidth}`} style={primaryStyle}>
+              Import workout log
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={chooseFile}
+              disabled={result?.kind === 'reading'}
+              className={`wk-button ${buttonWidth} inline-flex items-center justify-center gap-2`}
+              style={primaryStyle}
+            >
+              <Upload className="w-4 h-4" aria-hidden="true" />
+              <span>{isHistory ? 'Choose training file' : result ? 'Choose another file' : 'Choose program file'}</span>
+            </button>
+          )}
         </div>
         </div>
       </div>

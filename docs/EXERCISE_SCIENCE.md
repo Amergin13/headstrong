@@ -213,7 +213,7 @@ When the next available weight is a big jump (over 7.5%, common with dumbbells),
 
 ### progression-personalized-start
 
-Starting weights come from the athlete's own history first, then from strength ratios learned from their other lifts, then from onboarding answers. Template weights are never shown unscaled.
+Starting weights come from the athlete's own history first, then from strength ratios learned from their other lifts, then from onboarding answers. Template weights are never shown unscaled; a weight written in the athlete's own imported program is used as written.
 
 - **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
 - **Sources:** Individualised load prescription

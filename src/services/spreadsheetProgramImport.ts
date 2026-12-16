@@ -20,8 +20,12 @@ import {
   toCombinedExternalLoadKg,
   usesOneDumbbell,
 } from '../engine/e1rm';
-import { SEED_EXERCISES, findCatalogExerciseByName } from './seedData';
+import { SEED_EXERCISES, expandExerciseAbbreviations, findCatalogExerciseByName } from './seedData';
+import { inferEquipmentFromName, inferMuscleAndPillar, matchCatalogExercise } from './competitorCsvImport';
+import { countOf } from './workoutBriefing';
 import { localDateOffset, parseLocalDate } from '../utils/date';
+import { type WeightUnit, unitToKg } from '../utils/units';
+import { STARTER_WEEKS } from '../engine/starterPlan';
 
 export const OWNER_PHASE_1_BT_ID = 'custom:phase-1-bt' as const;
 export const PHASE_1_BT_SHEET_MARKER = 'phase-1-bt-2017-v1';
@@ -398,8 +402,34 @@ export interface SpreadsheetImportOptions {
   preferHistoricalStartDate?: boolean;
   /** True when bilateral two-hand dumbbell cells log combined pair weight (e.g. 48 x 10 instead of 24 x 10 per DB). */
   halveCombinedTwoHandDumbbells?: boolean;
+  /** The unit of a weight with none written beside it (the athlete's own). Kilograms when not given. */
+  defaultWeightUnit?: WeightUnit;
   /** @deprecated No longer doubles because paired dumbbell lifts log per-dumbbell weight by default. */
   doubleTwoHandDumbbells?: boolean;
+}
+
+/** A table row that was left out, and what it was missing. */
+export interface SkippedProgramRow {
+  /** Its line in the spreadsheet, counted from 1. */
+  row: number;
+  text: string;
+  reason: 'exercise' | 'sets' | 'reps' | 'targets';
+}
+
+/** Why a file gave no program: not a spreadsheet or empty, a workout log, or a sheet with nothing readable in it. */
+export type ProgramImportProblem = 'unsupported' | 'workout_log' | 'no_workouts';
+
+export class ProgramImportError extends Error {
+  constructor(
+    readonly problem: ProgramImportProblem,
+    message: string,
+    readonly skippedRows: SkippedProgramRow[] = []
+  ) {
+    super(message);
+    this.name = 'ProgramImportError';
+    // Compiled to ES5-style classes, `instanceof` needs the prototype put back.
+    Object.setPrototypeOf(this, ProgramImportError.prototype);
+  }
 }
 
 export interface ParsedProgramImportSummary {
@@ -413,6 +443,12 @@ export interface ParsedProgramImportSummary {
   totalVolumeKg: number;
   heaviestLiftLabel?: string;
   addedExerciseCount: number;
+  /** Different exercises in the program. */
+  exerciseCount: number;
+  /** Rows left out because something was missing. */
+  skippedRows: SkippedProgramRow[];
+  /** Set when the sheet has one week: the weeks it is repeated for. */
+  repeatedForWeeks?: number;
   biometricCount: number;
   /** Set when imported paired two-dumbbell weights look like combined pair totals rather than per-dumbbell weights. */
   combinedDumbbellWarning?: CombinedDumbbellWarning;
@@ -638,6 +674,37 @@ const SYNTHETIC_SPECS: Record<string, SyntheticSpec> = {
   },
 };
 
+/** Short gym names that tables use, for the lift most people mean by them. */
+const EVERYDAY_NAMES: Record<string, string> = {
+  bench: 'ex-bench-press',
+  'barbell squat': 'ex-barbell-squat',
+  'dumbbell row': 'ex-single-arm-db-row',
+  'side raise': 'ex-db-lateral-raise',
+  'bicep curl': 'ex-barbell-curl',
+  'biceps curl': 'ex-barbell-curl',
+  'tricep extension': 'ex-overhead-db-extension',
+  'triceps extension': 'ex-overhead-db-extension',
+  'leg curl': 'ex-leg-curl',
+  'calf raise': 'ex-standing-calf-raise',
+  lunge: 'ex-db-walking-lunge',
+  'step up': 'ex-db-step-up',
+  'ab wheel': 'ex-ab-wheel-rollout',
+  'pec deck': 'ex-pec-deck',
+  shrug: 'ex-barbell-shrug',
+  'farmers walk': 'ex-farmers-walk',
+  'farmers carry': 'ex-farmers-walk',
+};
+
+/** The library exercise a table's name stands for, read as workout logs read them (matchCatalogExercise). */
+function matchEverydayName(rawName: string, catalogMap: Map<string, ExerciseDefinition>): ExerciseDefinition | null {
+  const key = expandExerciseAbbreviations(rawName.replace(/['’]/g, ''));
+  const id = EVERYDAY_NAMES[key] ?? EVERYDAY_NAMES[key.replace(/s$/, '')];
+  if (id && catalogMap.has(id)) return catalogMap.get(id)!;
+  const catalog = [...catalogMap.values()];
+  const one = rawName.trim().replace(/([^s])s$/i, '$1');
+  return matchCatalogExercise(rawName, catalog) ?? findCatalogExerciseByName(one, catalog) ?? matchCatalogExercise(one, catalog);
+}
+
 function normalizeExerciseKey(raw: string): string {
   return raw
     .trim()
@@ -654,10 +721,10 @@ function slugify(value: string): string {
 
 function parseTabularRows(rawText: string): string[][] {
   const cleaned = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-  const firstNonEmpty = cleaned.split('\n').find((line) => line.trim().length > 0) || '';
-  const tabCount = (firstNonEmpty.match(/\t/g) || []).length;
-  const commaCount = (firstNonEmpty.match(/,/g) || []).length;
-  const delimiter = tabCount > commaCount ? '\t' : ',';
+  // A title line has no separators, so count over the top of the sheet. Some countries' CSVs use semicolons.
+  const top = cleaned.split('\n').filter((line) => line.trim()).slice(0, 20).join('\n');
+  const count = (ch: string) => top.split(ch).length - 1;
+  const delimiter = count('\t') > count(',') && count('\t') >= count(';') ? '\t' : count(';') > count(',') ? ';' : ',';
 
   const rows: string[][] = [];
   let row: string[] = [];
@@ -752,10 +819,18 @@ function inferExerciseMetadata(rawName: string): SyntheticSpec {
   };
 }
 
+/** An exercise the library doesn't have, described from its name as workout logs describe theirs. */
+function customExerciseSpec(rawName: string): SyntheticSpec {
+  const equipment = inferEquipmentFromName(rawName);
+  const { pillar, primaryMuscle, secondaryMuscles, isIsolation } = inferMuscleAndPillar(rawName);
+  return { ...inferExerciseMetadata(rawName), equipment, pillar, primaryMuscle, secondaryMuscles, isIsolation };
+}
+
 function resolveSheetExercise(
   rawName: string,
   catalogMap: Map<string, ExerciseDefinition>,
-  addedById: Map<string, ExerciseDefinition>
+  addedById: Map<string, ExerciseDefinition>,
+  everydayNames = false
 ): { def: ExerciseDefinition; sheetLogsCombined: boolean } {
   const key = normalizeExerciseKey(rawName);
   const aliasId = KNOWN_ALIASES[key];
@@ -766,8 +841,10 @@ function resolveSheetExercise(
   // A catalog lift by its full name or an alias ("Incline BB Bench Press"), so a sheet never adds a second copy.
   const catalogMatch = findCatalogExerciseByName(rawName, [...catalogMap.values()]);
   if (catalogMatch) return { def: catalogMatch, sheetLogsCombined: false };
+  const everyday = everydayNames ? matchEverydayName(rawName, catalogMap) : null;
+  if (everyday) return { def: everyday, sheetLogsCombined: false };
 
-  const spec = inferExerciseMetadata(rawName);
+  const spec: SyntheticSpec = everydayNames ? customExerciseSpec(rawName) : inferExerciseMetadata(rawName);
   const existingSynthetic = catalogMap.get(spec.id) || addedById.get(spec.id);
   if (existingSynthetic) {
     return { def: existingSynthetic, sheetLogsCombined: Boolean(spec.sheetLogsCombined) };
@@ -1009,6 +1086,8 @@ interface RawExerciseWeekLog {
   restSeconds: number;
   notes: string;
   loggedSets: ParsedCellSet[];
+  /** The weight the sheet gives for this week, in kg. */
+  targetWeightKg?: number;
 }
 
 interface RawExerciseBlock {
@@ -1023,6 +1102,8 @@ interface RawWorkoutBlock {
   title: string;
   exercises: RawExerciseBlock[];
   biometrics: { weekNum: number; log: BiometricLog }[];
+  /** From a table: an exercise is only in the weeks its rows name (a section's first week fills any gap). */
+  exactWeeks?: boolean;
 }
 
 function splitDayForTitle(title: string): SavedPlanWorkout['splitDay'] {
@@ -1030,6 +1111,391 @@ function splitDayForTitle(title: string): SavedPlanWorkout['splitDay'] {
   if (/lower|leg/i.test(title)) return 'Legs';
   if (/push/i.test(title)) return 'Push';
   if (/pull/i.test(title)) return 'Pull';
+  return 'Upper';
+}
+
+/**
+ * Ordinary tables ("Day, Exercise, Sets, Reps"). Columns are found by their headings, in any order, and
+ * the rows become the same workout blocks the sectioned layout gives, so everything after is shared.
+ * A row without an exercise, sets or reps is left out and listed for the athlete: nothing is guessed.
+ */
+type TableField =
+  | 'order' | 'exercise' | 'phase' | 'week' | 'day' | 'workout' | 'date' | 'sets' | 'setNumber' | 'reps' | 'scheme'
+  | 'weight' | 'tempo' | 'rest' | 'notes';
+
+const TABLE_HEADINGS: [TableField, RegExp][] = [
+  ['exercise', /^(?:exercises?|movements?|lifts?)(?: (?:name|title))?$/],
+  ['phase', /^(?:phase|block|mesocycle)(?: (?:no|number))?$/],
+  ['week', /^(?:weeks?|wk)(?: (?:no|number))?$/],
+  ['day', /^(?:training )?(?:day|weekday)(?: (?:no|number|of week))?$/],
+  ['workout', /^(?:workout|session|routine|split|template)(?: (?:name|title|no|number))?$/],
+  ['date', /^(?:date|start time|end time|performed|completed)$/],
+  ['sets', /^(?:(?:working|total|target|no of|number of) )?sets$|^set count$/],
+  ['setNumber', /^set(?: (?:no|number|order|index|id))?$/],
+  ['reps', /^(?:target )?(?:reps?|repetitions)(?: (?:range|target|goal|per set))?$|^reps? or time$/],
+  ['scheme', /^sets? (?:x |and |by )?reps?$|^(?:scheme|prescription|rep scheme|set scheme)$/],
+  ['weight', /^(?:(?:target|starting|start|working) )?(?:weight|load)(?: (?:kgs?|lbs?|pounds))?$|^(?:kgs?|lbs?)$/],
+  ['tempo', /^tempo$/],
+  ['rest', /^rest(?: (?:time|period|between sets))?(?: (?:s|secs?|seconds|mins?|minutes))?$/],
+  ['notes', /^(?:notes?|comments?|cues?|instructions?)$/],
+  ['order', /^(?:order|no|number)$/],
+];
+
+interface TableColumns {
+  at: Partial<Record<TableField, number>>;
+  /** "Week 1", "Week 2"… columns, each holding that week's sets and reps. */
+  weeks: { week: number; col: number }[];
+  /** "Set 1", "Set 2"… columns, holding what was lifted. */
+  setCols: number[];
+  weightUnit?: WeightUnit;
+  restInMinutes: boolean;
+}
+
+const headingText = (cell: string) =>
+  cell.toLowerCase().replace(/#/g, ' no ').replace(/[×/*&+]/g, (c) => (c === '&' || c === '+' ? ' and ' : c === '/' ? ' ' : ' x ')).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** The columns a heading row names, or null when the row is not a heading row. */
+function readTableHeadings(row: string[]): TableColumns | null {
+  const cols: TableColumns = { at: {}, weeks: [], setCols: [], restInMinutes: false };
+  row.forEach((cell, i) => {
+    const h = headingText(cell);
+    if (!h) return;
+    const week = /^(?:week|wk|w) ?(\d{1,2})$/.exec(h);
+    if (week) {
+      cols.weeks.push({ week: parseInt(week[1], 10), col: i });
+      return;
+    }
+    if (/^set \d+$/.test(h)) {
+      cols.setCols.push(i);
+      return;
+    }
+    const field = TABLE_HEADINGS.find(([, re]) => re.test(h))?.[0];
+    if (!field || cols.at[field] !== undefined) return;
+    cols.at[field] = i;
+    if (field === 'weight') cols.weightUnit = /\b(?:lbs?|pounds)\b/.test(h) ? 'lb' : /\bkgs?\b/.test(h) ? 'kg' : undefined;
+    if (field === 'rest') cols.restInMinutes = /\bmin/.test(h);
+  });
+  // "Workout, Sets, Reps" with no exercise column: that column is the exercise.
+  if (cols.at.exercise === undefined && cols.at.workout !== undefined) {
+    cols.at.exercise = cols.at.workout;
+    delete cols.at.workout;
+  }
+  const hasTargets = cols.at.sets !== undefined || cols.at.reps !== undefined || cols.at.scheme !== undefined || cols.weeks.length > 0;
+  return cols.at.exercise !== undefined && hasTargets ? cols : null;
+}
+
+/** The sectioned layout the importer has always read: order, exercise, date, week, sets, reps, tempo, rest, notes, sets done. */
+const isSectionedHeading = (row: string[]) =>
+  (/^exercises?$/i.test((row[1] || '').trim()) || (/^exercises?$/i.test((row[0] || '').trim()) && !(row[1] || '').trim())) && /^sets$/i.test((row[4] || '').trim()) && /^reps$/i.test((row[5] || '').trim());
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** "8-10" saved by Excel as "10-Aug" or "08-Oct" is 8 to 10 reps either way round. */
+function undoSpreadsheetDate(raw: string): string {
+  const m = /^(\d{1,2})[-\s]([a-z]{3})$/i.exec(raw.trim()) ?? undefined;
+  const r = m ? undefined : /^([a-z]{3})[-\s](\d{1,2})$/i.exec(raw.trim());
+  const day = parseInt(m?.[1] ?? r?.[2] ?? '', 10);
+  const month = MONTHS.indexOf((m?.[2] ?? r?.[1] ?? '').toLowerCase()) + 1;
+  return day > 0 && month > 0 ? `${Math.min(day, month)}-${Math.max(day, month)}` : raw;
+}
+
+/** Sets from a cell: "3", "3 sets", "3-4" (the lower). Undefined when it has no number. */
+function readSets(raw: string): number | undefined {
+  const n = parseInt(/\d+/.exec(undoSpreadsheetDate(raw))?.[0] ?? '', 10);
+  return n >= 1 && n <= 20 ? n : undefined;
+}
+
+/** Reps or a time from a cell: "8-10", "8 to 10", "5,5,5", "10/side", "30s". Undefined when it has no number ("AMRAP"). */
+function readReps(raw: string): ReturnType<typeof parseRepsTarget> | undefined {
+  const text = undoSpreadsheetDate(raw)
+    .replace(/\s*(?:\/|per|each|e\/)\s*(?:side|leg|arm|way)\b|\beach\b|\breps?\b/gi, '')
+    .replace(/(\d+)\s*(?:m|mins?|minutes?)\b/i, (_, n: string) => `${parseInt(n, 10) * 60}s`)
+    .replace(/(\d+)\s*["”]/, '$1s')
+    .trim();
+  const n = parseInt(/\d+/.exec(text)?.[0] ?? '', 10);
+  if (!(n >= 1)) return undefined;
+  // "12/10/8" falls across the sets: the range it covers.
+  return parseRepsTarget(/^\d+(?:\s*\/\s*\d+)+$/.test(text) ? text.replace(/\//g, ',') : text.replace(/^[^\d]+/, ''));
+}
+
+/** "3x8-10", "3 × 8", "3 sets of 8", "3x8 @ 60 kg". */
+function readScheme(raw: string): { sets: number; reps: ReturnType<typeof parseRepsTarget>; weight?: string } | undefined {
+  const [target, load] = raw.split('@');
+  const m = /^\s*(\d{1,2})\s*(?:x|×|\*|sets?\s*(?:of|x|×)?)\s*(.+)$/i.exec(target);
+  const sets = m ? readSets(m[1]) : undefined;
+  const reps = m ? readReps(m[2]) : undefined;
+  return sets && reps ? { sets, reps, ...(load ? { weight: load.trim() } : {}) } : undefined;
+}
+
+/** A weight in kg. A percentage, an effort ("RPE 8") or "bodyweight" is not a weight. */
+function readWeightKg(raw: string, unit: WeightUnit): number | undefined {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(kgs?|lbs?|pounds)?\s*(?:each|per\s+\w+|x\b.*|×.*)?\s*$/i.exec(raw);
+  const n = m ? parseFloat(m[1].replace(',', '.')) : 0;
+  if (!(n > 0)) return undefined;
+  const said: WeightUnit = /^(?:lb|pound)/i.test(m?.[2] ?? '') ? 'lb' : /^kg/i.test(m?.[2] ?? '') ? 'kg' : unit;
+  return Math.round(unitToKg(n, said) * 100) / 100;
+}
+
+/** Rest in seconds: "90", "90s", "2 min", "2:00", "2-3 min" (the longer). */
+function readRestSeconds(raw: string, inMinutes: boolean): number | undefined {
+  const clock = /(\d+):(\d{2})/.exec(raw);
+  if (clock) return parseInt(clock[1], 10) * 60 + parseInt(clock[2], 10);
+  const nums = raw.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  if (!nums.length) return undefined;
+  const n = nums[nums.length - 1];
+  const minutes = /min|\d\s*m\b|['’]/i.test(raw) || (!/s/i.test(raw) && (inMinutes || n <= 10));
+  return Math.round(minutes ? n * 60 : n);
+}
+
+const WEEKDAY = /^(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b/i;
+const SECTION_WORD = /^(?:workout|session|day|week|wk|phase|block)\b/i;
+const SPLIT_WORD = /^(?:upper|lower|push|pull|legs?|full[\s-]?body|arms?|chest|back|shoulders?)(?:\s+(?:body|day|workout|[a-d]|\d)|\s*[&+/,]|\s+and\b|\s*$)/i;
+
+const titled = (s: string) => s.trim().toLowerCase().replace(/(^|[\s(/&-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase());
+
+/** A workout's shown name: "Day 1 - Push" and "WORKOUT 1: PUSH" are "Push"; "1" in a Day column is "Day 1". */
+function workoutTitle(raw: string, columnWord: 'Day' | 'Workout'): string {
+  const text = raw.trim();
+  if (/^\d+$/.test(text)) return `${columnWord} ${text}`;
+  return titled(text.replace(/^(?:workout|session|day)\s*\w{1,2}\s*[:\-–—.|]\s*(?=\S)/i, ''));
+}
+
+interface TableProgram {
+  blocks: RawWorkoutBlock[];
+  skippedRows: SkippedProgramRow[];
+}
+
+const orderLetter = (i: number) => String.fromCharCode(65 + Math.min(i, 25));
+
+function readTableProgram(rows: string[][], catalog: ExerciseDefinition[], defaultUnit: WeightUnit): TableProgram | null {
+  let cols: TableColumns | null = null;
+  let sections = 0;
+  let phaseName = '';
+  let phase = 1;
+  const phaseSeen = new Map<string, number>();
+  let week = 1;
+  let explicitWeek = false;
+  let dayKey = '';
+  let title = '';
+  let lastLine = '';
+  let daysThisWeek: string[] = [];
+  const blocks = new Map<string, RawWorkoutBlock>();
+  const skippedRows: SkippedProgramRow[] = [];
+  const occurrences = new Map<string, number>();
+  let previous: { key: string; log: RawExerciseWeekLog; setNumber: number } | undefined;
+
+  const setPhase = (name: string) => {
+    const key = name.trim().toLowerCase();
+    if (!key || key === phaseName) return;
+    phaseName = key;
+    if (!phaseSeen.has(key)) phaseSeen.set(key, phaseSeen.size + 1);
+    phase = phaseSeen.get(key)!;
+    daysThisWeek = [];
+    if (!explicitWeek) week = 1;
+  };
+  const setWeek = (n: number) => {
+    explicitWeek = true;
+    if (n !== week) daysThisWeek = [];
+    week = n;
+  };
+  const setDay = (raw: string, columnWord: 'Day' | 'Workout') => {
+    const key = raw.trim().toLowerCase();
+    if (!key || key === dayKey) return;
+    // Day 1, 2, 3, then Day 1 again with no week named: the next week has started.
+    if (!explicitWeek && daysThisWeek.includes(key)) {
+      week += 1;
+      daysThisWeek = [];
+    }
+    dayKey = key;
+    title = workoutTitle(raw, columnWord);
+    daysThisWeek.push(key);
+  };
+  /** "Week 2", "Phase 1 - Week 3 - Day 2: Pull", "Upper A", "Monday". */
+  const readSection = (text: string): boolean => {
+    if (!SECTION_WORD.test(text) && !WEEKDAY.test(text) && !SPLIT_WORD.test(text)) return false;
+    const p = /\b(?:phase|block)\s*(\w+)/i.exec(text);
+    const w = /\b(?:week|wk)\s*(\d+)/i.exec(text);
+    if (p) setPhase(p[0]);
+    if (w) setWeek(parseInt(w[1], 10));
+    const rest = text
+      .replace(/\b(?:phase|block|week|wk)\s*\w+/gi, '')
+      .replace(/^[\s:,|–—-]+|[\s:,|–—-]+$/g, '');
+    if (rest && !(p && !w)) setDay(rest, 'Workout');
+    else if (w) dayKey = '';
+    return true;
+  };
+
+  rows.forEach((row, index) => {
+    const filled = row.filter((c) => c.trim());
+    if (!filled.length) return;
+    const headings = readTableHeadings(row);
+    if (headings) {
+      // A heading row again starts the next workout, named by the line above it.
+      if (sections > 0 && headings.at.day === undefined && headings.at.workout === undefined) {
+        if (lastLine) readSection(lastLine) || setDay(lastLine, 'Workout');
+        else if (!dayKey || blocks.size >= sections) setDay(`Workout ${sections + 1}`, 'Workout');
+      }
+      cols = headings;
+      sections += 1;
+      lastLine = '';
+      previous = undefined;
+      return;
+    }
+    const only = filled.length === 1 ? filled[0].trim() : '';
+    if (!cols) {
+      if (only) readSection(only);
+      return;
+    }
+    const { at } = cols;
+    const cell = (f: TableField) => (at[f] === undefined ? '' : (row[at[f]!] || '').trim());
+
+    if (only) {
+      const isLift = Boolean(findCatalogExerciseByName(only, catalog));
+      if (!isLift && readSection(only)) {
+        lastLine = only;
+        previous = undefined;
+        return;
+      }
+      // Not a section and not a lift: the name of the workout whose headings come next, or a stray note.
+      if (cell('exercise') !== only) {
+        lastLine = only;
+        if (at.day !== undefined && cell('day') === only) setDay(only, 'Day');
+        else if (at.workout !== undefined && cell('workout') === only) setDay(only, 'Workout');
+        return;
+      }
+    }
+
+    if (cell('phase')) setPhase(cell('phase'));
+    const weekNums = (undoSpreadsheetDate(cell('week')).match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= 104);
+    if (weekNums.length) setWeek(weekNums[0]);
+    const day = cell('day');
+    const workout = cell('workout');
+    if (workout) setDay(day ? `${day} - ${workout}` : workout, 'Workout');
+    else if (day) setDay(day, 'Day');
+    if (workout) title = workoutTitle(workout, 'Workout');
+    if (!dayKey) setDay(`Workout ${Math.max(1, sections)}`, 'Workout');
+    const lastWeek = weekNums.length > 1 ? Math.max(week, weekNums[weekNums.length - 1]) : week;
+
+    const name = cell('exercise');
+    const skip = (reason: SkippedProgramRow['reason']) =>
+      skippedRows.push({ row: index + 1, text: name || filled.slice(0, 3).join(', '), reason });
+    const setNumber = readSets(cell('setNumber'));
+
+    if (!name) {
+      // One row per set: later sets often leave the name blank.
+      if (setNumber && previous) {
+        previous.log.sets = Math.max(previous.log.sets, setNumber);
+        return;
+      }
+      if (cell('sets') || cell('reps') || cell('scheme')) skip('exercise');
+      return;
+    }
+    if (/^rest(?:\s+day)?$/i.test(name)) return;
+
+    const unit = cols.weightUnit ?? defaultUnit;
+    const tempo = cell('tempo') || '2010';
+    const restSeconds = readRestSeconds(cell('rest'), cols.restInMinutes) ?? 90;
+    const notes = cell('notes');
+    // What was lifted in "Set 1", "Set 2"… only sets the starting weight: a table has no dates to log it on.
+    const lifted = cols.setCols.map((c) => readWeightKg((row[c] || '').trim(), unit)).find((kg) => kg !== undefined);
+    const baseWeightKg = readWeightKg(cell('weight'), unit) ?? lifted;
+    const baseSets = readSets(cell('sets'));
+    const targetFrom = (raw: string) => {
+      const scheme = readScheme(raw);
+      if (scheme) return { sets: scheme.sets, reps: scheme.reps, weightKg: scheme.weight ? readWeightKg(scheme.weight, unit) : undefined };
+      const reps = readReps(raw.split('@')[0]);
+      const sets = baseSets ?? (setNumber ? 1 : undefined) ?? (cols!.setCols.length || undefined);
+      return sets && reps ? { sets, reps, weightKg: undefined } : undefined;
+    };
+
+    const targets: { week: number; target: NonNullable<ReturnType<typeof targetFrom>> }[] = [];
+    if (cols.weeks.length) {
+      for (const w of cols.weeks) {
+        const raw = (row[w.col] || '').trim();
+        const target = raw ? targetFrom(raw) : undefined;
+        if (target) targets.push({ week: w.week, target });
+      }
+      const blank = cols.weeks.filter((w) => (row[w.col] || '').trim()).length;
+      if (blank > 0 && targets.length < blank) skip('targets');
+      else if (!targets.length) skip('targets');
+    } else {
+      const target = [cell('scheme'), cell('sets'), cell('reps')].map((raw) => (raw ? readScheme(raw) && targetFrom(raw) : undefined)).find(Boolean) ||
+        (cell('reps') ? targetFrom(cell('reps')) : undefined);
+      if (target) for (let w = week; w <= Math.min(lastWeek, week + 51); w += 1) targets.push({ week: w, target });
+      else skip(!readReps(cell('reps') || cell('scheme')) ? (baseSets ? 'reps' : 'targets') : 'sets');
+    }
+    if (!targets.length) return;
+
+    const blockKey = `${phase}|${dayKey}`;
+    let block = blocks.get(blockKey);
+    if (!block) {
+      block = { phase, slotInPhase: blocks.size + 1, title, exercises: [], biometrics: [], exactWeeks: true };
+      blocks.set(blockKey, block);
+    }
+    const liftKey = `${blockKey}|${week}|${name.toLowerCase()}`;
+    // One row per set: the next set of the same exercise.
+    if (setNumber && setNumber > 1 && previous?.key === liftKey && setNumber > previous.setNumber) {
+      previous.log.sets = Math.max(previous.log.sets, setNumber);
+      previous.setNumber = setNumber;
+      return;
+    }
+    const nth = (occurrences.get(liftKey) ?? 0) + 1;
+    occurrences.set(liftKey, nth);
+    const same = block.exercises.filter((e) => e.name.toLowerCase() === name.toLowerCase());
+    let exercise = same[nth - 1];
+    if (!exercise) {
+      // Letters, as plans use: "A1" and "A2" are done back to back, so a bare "1" and "10" must not look like a pair.
+      const written = cell('order').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      exercise = { order: /^[A-Z]\d?$/.test(written) ? written : orderLetter(block.exercises.length), name, weeks: [] };
+      block.exercises.push(exercise);
+    }
+    for (const { week: w, target } of targets) {
+      const targetWeightKg = target.weightKg ?? baseWeightKg;
+      const log: RawExerciseWeekLog = {
+        week: w,
+        sets: target.sets,
+        repsStr: target.reps.repsStr,
+        defaultReps: target.reps.defaultReps,
+        ...(target.reps.durationSeconds ? { durationSeconds: target.reps.durationSeconds } : {}),
+        tempo,
+        restSeconds,
+        notes,
+        loggedSets: [],
+        ...(targetWeightKg !== undefined ? { targetWeightKg } : {}),
+      };
+      exercise.weeks.push(log);
+      previous = { key: liftKey, log, setNumber: setNumber ?? 0 };
+    }
+  });
+
+  if (!cols) return null;
+
+  // Weeks count from the start of their phase ("Phase 2, week 5" is that phase's first week).
+  const list = [...blocks.values()];
+  for (const p of new Set(list.map((b) => b.phase))) {
+    const logs = list.filter((b) => b.phase === p).flatMap((b) => b.exercises.flatMap((e) => e.weeks));
+    const firstWeek = Math.min(...logs.map((l) => l.week));
+    for (const l of logs) l.week -= firstWeek - 1;
+  }
+  return { blocks: list, skippedRows };
+}
+
+/** Which table this is when it isn't a program: a log of workouts done, one dated row per set. */
+function looksLikeWorkoutLog(rows: string[][]): boolean {
+  return rows.slice(0, 30).some((row) => {
+    const h = row.map(headingText);
+    const dated = h.some((t) => /^(?:date|start time|end time|workout date)$/.test(t));
+    return dated && h.some((t) => /^(?:set (?:order|index|no|number)|exercise (?:name|title)|exercise)$/.test(t)) && h.some((t) => /^(?:set (?:order|index|no|number)|weight.*|reps?)$/.test(t)) && !h.includes('sets');
+  });
+}
+
+/** Where a workout sits by what its exercises train, when its name ("Day 1") doesn't say. */
+function splitDayForExercises(title: string, pillars: StrengthPillar[]): SavedPlanWorkout['splitDay'] {
+  if (/upper|lower|leg|push|pull/i.test(title) || !pillars.length) return splitDayForTitle(title);
+  const share = (test: (p: StrengthPillar) => boolean) => pillars.filter(test).length / pillars.length;
+  if (share((p) => p === 'Squat' || p === 'Hinge') > 0.5) return 'Legs';
+  if (share((p) => /Push/.test(p)) > 0.7) return 'Push';
+  if (share((p) => /Pull/.test(p)) > 0.7) return 'Pull';
   return 'Upper';
 }
 
@@ -1041,18 +1507,27 @@ export function parseProgramSpreadsheet(
   csvText: string,
   options: SpreadsheetImportOptions = {}
 ): ParsedProgramImport {
+  // An Excel workbook or PDF under another name, or nothing at all.
+  if (!csvText.trim() || /^PK\x03\x04|^%PDF|\u0000/.test(csvText.slice(0, 2000))) {
+    throw new ProgramImportError('unsupported', 'Choose a .csv or .tsv file with at least one workout in it.');
+  }
   const rows = parseTabularRows(csvText);
   const catalog = options.exerciseCatalog ?? SEED_EXERCISES;
   const catalogMap = new Map(catalog.map((e) => [e.id, e]));
   const addedById = new Map<string, ExerciseDefinition>();
 
-  const blocks: RawWorkoutBlock[] = [];
+  const defaultUnit = options.defaultWeightUnit ?? 'kg';
+  let blocks: RawWorkoutBlock[] = [];
+  let skippedRows: SkippedProgramRow[] = [];
+  let repeatedForWeeks: number | undefined;
+  // Any other heading row is a table, read by its headings; guessing columns would misread it.
+  const asTable = !rows.some(isSectionedHeading) && rows.some((r) => readTableHeadings(r) !== null);
   let currentPhase = 1;
   let currentWorkout: RawWorkoutBlock | null = null;
   let currentExercise: RawExerciseBlock | null = null;
   let lastSlotSeen = 0;
 
-  for (const row of rows) {
+  for (const row of asTable ? [] : rows) {
     const first = (row[0] || '').trim();
     const second = (row[1] || '').trim();
     const nonEmpty = row.filter((c) => c.trim().length > 0);
@@ -1130,7 +1605,10 @@ export function parseProgramSpreadsheet(
     const loggedSets: ParsedCellSet[] = [];
     for (const cell of setColumns) {
       if (!cell || !cell.trim()) continue;
-      const parsedCellSets = parseSetCell(cell, parsedReps.defaultReps, isBw);
+      const cellUnit: WeightUnit = /lb/i.test(cell) ? 'lb' : /kg/i.test(cell) ? 'kg' : defaultUnit;
+      const parsedCellSets = parseSetCell(cell, parsedReps.defaultReps, isBw).map((st) =>
+        cellUnit === 'lb' ? { ...st, weightKg: Math.round(unitToKg(st.weightKg, 'lb') * 100) / 100 } : st
+      );
       for (const st of parsedCellSets) {
         if (!isBw && st.weightKg === 0 && loggedSets.length > 0 && loggedSets[loggedSets.length - 1].weightKg > 0) {
           loggedSets.push({ ...st, weightKg: loggedSets[loggedSets.length - 1].weightKg });
@@ -1154,8 +1632,28 @@ export function parseProgramSpreadsheet(
     });
   }
 
-  if (blocks.length === 0) {
-    throw new Error('No workouts found. Make sure each workout starts with a header like "WORKOUT 1: LOWER BODY".');
+  if (asTable) {
+    if (looksLikeWorkoutLog(rows)) {
+      throw new ProgramImportError('workout_log', 'This file lists workouts already done, not a program.');
+    }
+    const table = readTableProgram(rows, catalog, defaultUnit);
+    blocks = table?.blocks ?? [];
+    skippedRows = table?.skippedRows ?? [];
+    // A single week is the usual split sheet, meant to be repeated.
+    const weeksNamed = new Set(blocks.flatMap((b) => b.exercises.flatMap((e) => e.weeks.map((r) => `${b.phase}|${r.week}`))));
+    if (weeksNamed.size === 1) {
+      repeatedForWeeks = STARTER_WEEKS;
+      for (const ex of blocks.flatMap((b) => b.exercises)) {
+        const [only] = ex.weeks;
+        ex.weeks = Array.from({ length: STARTER_WEEKS }, (_, i) => ({ ...only, week: i + 1 }));
+      }
+    }
+  }
+
+  if (!blocks.some((b) => b.exercises.length > 0)) {
+    throw looksLikeWorkoutLog(rows)
+      ? new ProgramImportError('workout_log', 'This file lists workouts already done, not a program.')
+      : new ProgramImportError('no_workouts', 'No workouts found. Each row needs an exercise, sets and reps under matching column headings.', skippedRows);
   }
 
   const rawTitle = (options.programName || 'Phase 1 BT').trim() || 'Imported Program';
@@ -1182,7 +1680,8 @@ export function parseProgramSpreadsheet(
       1,
       ...phaseBlocks.flatMap((b) => b.exercises.flatMap((e) => e.weeks.map((w) => w.week)))
     );
-    const workoutsPerWeek = Math.max(1, phaseBlocks.length);
+    const inWeek = (b: RawWorkoutBlock, w: number) => !b.exactWeeks || b.exercises.some((e) => e.weeks.some((r) => r.week === w));
+    const workoutsPerWeek = Math.max(1, ...Array.from({ length: weeksInPhase }, (_, i) => phaseBlocks.filter((b) => inWeek(b, i + 1)).length));
     const firstWeek = globalWeekOffset + 1;
     const weekEnd = globalWeekOffset + weeksInPhase;
 
@@ -1204,7 +1703,7 @@ export function parseProgramSpreadsheet(
     // Build templates week by week so every week's set/rep/duration progression is preserved
     for (let w = 1; w <= weeksInPhase; w += 1) {
       const absWeek = globalWeekOffset + w;
-      phaseBlocks.forEach((block, slotIdx) => {
+      phaseBlocks.filter((b) => inWeek(b, w)).forEach((block, slotIdx) => {
         globalWorkoutCounter += 1;
         const dayOffset = (absWeek - 1) * 7 + (DAY_OFFSETS_IN_WEEK[slotIdx] ?? slotIdx);
         const defaultDate = localDateOffset(dayOffset, startAnchor);
@@ -1215,8 +1714,8 @@ export function parseProgramSpreadsheet(
         let explicitDate: string | undefined;
 
         for (const rawEx of block.exercises) {
-          const { def, sheetLogsCombined } = resolveSheetExercise(rawEx.name, catalogMap, addedById);
-          const weekRow = rawEx.weeks.find((r) => r.week === w) ?? rawEx.weeks[0];
+          const { def, sheetLogsCombined } = resolveSheetExercise(rawEx.name, catalogMap, addedById, block.exactWeeks);
+          const weekRow = rawEx.weeks.find((r) => r.week === w) ?? (block.exactWeeks ? undefined : rawEx.weeks[0]);
           if (!weekRow) continue;
           if (weekRow.date && !explicitDate) explicitDate = weekRow.date;
 
@@ -1245,6 +1744,8 @@ export function parseProgramSpreadsheet(
           const defaultWeightKg =
             isPureBodyweightDef
               ? 0
+              : weekRow.targetWeightKg !== undefined
+              ? weekRow.targetWeightKg
               : rawSeedWeight !== undefined
               ? Math.round(rawSeedWeight * dbFactor * 10) / 10
               : undefined;
@@ -1261,6 +1762,7 @@ export function parseProgramSpreadsheet(
             restSeconds: weekRow.restSeconds,
             ...(weekRow.notes ? { notes: weekRow.notes } : {}),
             ...(defaultWeightKg !== undefined ? { defaultWeightKg } : {}),
+            ...(weekRow.targetWeightKg !== undefined && defaultWeightKg ? { writtenWeightFor: def.id } : {}),
             ...(weekRow.durationSeconds ? { durationSeconds: weekRow.durationSeconds } : {}),
             ...(def.isRdl ? { isRdl: true } : {}),
             ...(def.isWeightedCalisthenic ? { isWeightedCalisthenic: true } : {}),
@@ -1342,7 +1844,9 @@ export function parseProgramSpreadsheet(
           dayOfWeek,
           phase: phaseNum,
           title: block.title,
-          splitDay: splitDayForTitle(block.title),
+          splitDay: block.exactWeeks
+            ? splitDayForExercises(block.title, templateExercises.map((e) => e.pillar))
+            : splitDayForTitle(block.title),
           exercises: templateExercises,
         });
 
@@ -1378,7 +1882,8 @@ export function parseProgramSpreadsheet(
     globalWeekOffset += weeksInPhase;
   }
 
-  const primaryPerWeek = phases[0] ? blocks.filter((b) => b.phase === phases[0].phaseNumber).length : 4;
+  const firstPhase = templates.filter((t) => t.phase === phases[0]?.phaseNumber);
+  const primaryPerWeek = Math.max(0, ...firstPhase.map((t) => firstPhase.filter((o) => o.week === t.week).length));
   const savedPlan: SavedTrainingPlan = {
     id: planId,
     name: rawTitle,
@@ -1416,6 +1921,9 @@ export function parseProgramSpreadsheet(
       totalVolumeKg: Math.round(totalVolumeKg),
       heaviestLiftLabel: heaviestLabel,
       addedExerciseCount: newExercises.length,
+      exerciseCount: new Set(templates.flatMap((t) => t.exercises.map((e) => e.exerciseId))).size,
+      skippedRows,
+      ...(repeatedForWeeks ? { repeatedForWeeks } : {}),
       biometricCount: bioByDate.size,
       combinedDumbbellWarning,
     },
@@ -1522,4 +2030,61 @@ export function ensureOwnerPhase1BtSeeded(state: {
   });
 
   return { didImport: true, ...merged };
+}
+
+const SKIPPED_REASON: Record<SkippedProgramRow['reason'], string> = {
+  exercise: 'no exercise name',
+  sets: 'no number of sets',
+  reps: 'no rep target',
+  targets: 'no sets or rep target',
+};
+
+/** "Row 3: Bench Press, no rep target". */
+export const describeSkippedRow = (r: SkippedProgramRow) => `Row ${r.row}: ${r.text}, ${SKIPPED_REASON[r.reason]}`;
+
+/** What the importer tells the athlete it read, before anything is saved. */
+export function describeProgramImport(parsed: ParsedProgramImport): { title: string; found: string; notes: string[] } {
+  const { templateCount, weeksCount, exerciseCount, repeatedForWeeks, skippedRows } = parsed.summary;
+  const exercises = countOf(exerciseCount, 'exercise', 'exercises');
+  const custom = parsed.newExercises.map((e) => e.name);
+  const notes: string[] = [];
+  if (repeatedForWeeks) notes.push(`Your file has one week, so Treise repeats it for ${repeatedForWeeks} weeks.`);
+  if (parsed.savedPlan.templates.some((t) => t.exercises.some((e) => e.writtenWeightFor))) {
+    notes.push('Where your file gives a weight, Treise starts there, then sets the next one from what you log.');
+  }
+  if (custom.length) {
+    const named = custom.slice(0, 5).join(', ');
+    notes.push(
+      `${countOf(custom.length, 'exercise', 'exercises')} ${custom.length === 1 ? "isn't" : "aren't"} in Treise's library${custom.length > 5 ? `, including ${named}` : `: ${named}`}. Treise keeps ${custom.length === 1 ? 'it as a custom exercise' : 'them as custom exercises'}.`
+    );
+  }
+  // Last, so it sits above the list of those rows.
+  if (skippedRows.length) {
+    notes.push(`${countOf(skippedRows.length, 'row', 'rows')} left out. Fix ${skippedRows.length === 1 ? 'it' : 'them'} in your file and choose it again, or use what Treise read and add the rest later.`);
+  }
+  return {
+    title: skippedRows.length ? "Part of your program couldn't be read" : 'Program ready to import',
+    found: repeatedForWeeks
+      ? `Found ${countOf(templateCount / repeatedForWeeks, 'workout', 'workouts')} and ${exercises}.`
+      : `Found ${countOf(templateCount, 'workout', 'workouts')} across ${countOf(weeksCount, 'week', 'weeks')} and ${exercises}.`,
+    notes,
+  };
+}
+
+/** Why a file gave no program, and what to do about it. */
+export function describeProgramImportError(err: unknown): { title: string; message: string; skippedRows: SkippedProgramRow[]; isWorkoutLog: boolean } {
+  const problem = err instanceof ProgramImportError ? err.problem : 'no_workouts';
+  const skippedRows = err instanceof ProgramImportError ? err.skippedRows : [];
+  if (problem === 'workout_log') {
+    return { title: 'This file is a workout log', message: "It lists sets you've already done, not a program to follow.", skippedRows, isWorkoutLog: true };
+  }
+  return {
+    title: "This file couldn't be imported",
+    message:
+      problem === 'unsupported'
+        ? 'Treise reads .csv and .tsv files with at least one workout in them. In Excel, Numbers or Google Sheets, export your sheet as .csv and choose it again.'
+        : 'Treise looks for columns named Exercise, Sets and Reps, with one exercise on each row. Check the column names and choose the file again.',
+    skippedRows,
+    isWorkoutLog: false,
+  };
 }

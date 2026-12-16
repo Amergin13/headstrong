@@ -442,6 +442,8 @@ function loadForExercise(
   }
 
   if (templateWeight <= 0) return ex;
+  // Their own program's weight is theirs already, so nothing scales it.
+  if (ex.writtenWeightFor === ex.exerciseId) return apply(templateWeight);
   const athleteFactor =
     learned.byPillar[ex.pillar] ??
     learned.overall ??
@@ -511,6 +513,9 @@ export function explainExerciseLoad(
   const last = findLastCompletedExerciseSession(ex.exerciseId, history);
   if (!last && todayKg <= 0) {
     return decide('first_time', `${ex.name}: first time, at bodyweight. Your first sets set your rep targets.`);
+  }
+  if (!last && ex.writtenWeightFor === ex.exerciseId) {
+    return decide('first_time', `${ex.name}: ${load(todayKg)}, the weight in the program you imported. Your first sets show whether it fits.`);
   }
   if (!last) {
     return decide('first_time', `${ex.name}: first time, so today's ${load(todayKg)} is a starting point worked out from your other lifts. Your first sets show where you really are.`);
