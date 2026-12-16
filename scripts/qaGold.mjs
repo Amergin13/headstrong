@@ -110,9 +110,14 @@ const openCoach = async (p) => {
   if (await p.has('Not now')) await p.press('Not now');
 };
 /** Nutrition on a phone already unlocked for it (nutritionAccess.ts); the link's code is never in the repo. */
-const openNutrition = async (open, opts) => {
+const openNutrition = async (open, opts, profile = {}) => {
   const p = await open(at('mid-plan-normal'), opts);
-  await p.evaluate(`localStorage.setItem('treise_nutrition_phone_v1', JSON.stringify({ unlocked: true }))`);
+  // Without an age there is nothing to work a target out from, unless a check asks for one.
+  await p.evaluate(`(() => {
+    localStorage.setItem('treise_nutrition_phone_v1', JSON.stringify({ unlocked: true }));
+    const d = JSON.parse(localStorage.getItem('treise_profile_v3'));
+    localStorage.setItem('treise_profile_v3', JSON.stringify({ ...d, goalPhase: 'Cut / Recomp', ageEntered: false, ...${JSON.stringify(profile)} }));
+  })()`);
   await p.goto(`${BASE}/?tab=nutrition`, 2500);
   return p;
 };
@@ -681,11 +686,29 @@ export const STANDARD = [
         await p.press('Egg, large');
         await p.press('Add', { within: '[role=dialog]' });
         await p.press('Adjust targets');
+        await p.press('My own numbers');
         await p.type('Protein', '150');
         await p.press('Save targets');
         const text = (await p.text()).replace(/\s+/g, ' ');
         ok(/137 g protein left/.test(text) && /13 of 150 g eaten/.test(text), `Two eggs of 150 g protein: ${text.slice(0, 200)}`);
         ok(!/Calories 143 of/.test(text) && /Calories 143/.test(text), 'Calories should be a plain total');
+      } },
+      { good: 'Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods.', async check(open) {
+        const p = await openNutrition(open, undefined, { age: 35, ageEntered: true });
+        const target = async () => (await p.savedJson('treise_nutrition_v1')).targets.at(-1).every;
+        const cut = await target();
+        ok(cut.kcal > 1800 && /set for Get Lean at/.test(await p.text()), `No target from weight and goal: ${JSON.stringify(cut)}`);
+        await p.press('Adjust targets');
+        ok(/−500/.test(await p.front()) && /at rest/.test(await p.front()), 'It does not show how it is worked out');
+        await p.press('Meal plan');
+        await p.type('Paste your plan', 'Target: 1,500 kcal\nMeal 1: Whey 45 g, Oats 80 g\nMeal 2: Chicken breast 180 g, Rice 65 g, Olive oil 1 tbsp\nMeal 3: Lean beef 200 g, Rice 65 g, Almond butter 20 g');
+        await p.press('Check plan');
+        await p.press('Use this plan');
+        ok(same(await target(), cut), 'The plan replaced the target');
+        ok(!/These foods come to/.test(await p.text()), 'The amounts were not fitted to the target');
+        await p.evaluate(`(() => { const d = JSON.parse(localStorage.getItem('treise_profile_v3')); localStorage.setItem('treise_profile_v3', JSON.stringify({ ...d, goalPhase: 'Lean Bulk' })); })()`);
+        await p.goto(`${BASE}/?tab=nutrition`, 2500);
+        ok((await target()).kcal > cut.kcal + 600 && /set for Build Muscle at/.test(await p.text()), 'A new goal kept the old target');
       } },
       { good: 'A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone.', async check(open) {
         const p = await openNutrition(open, { width: 360, height: 740 });

@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**48 of 48 met.**
+**49 of 49 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -129,13 +129,14 @@ The athlete’s unit everywhere, and their training history never lost.
 
 One page for food, with a plan, only targets or neither; nobody else can tell it exists.
 
-**3 of 3 met**
+**4 of 4 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
 | UC10.1 | Without the private link there is no sign of Nutrition, and a wrong link changes nothing. | Met |
 | UC10.2 | With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals. | Met |
-| UC10.3 | A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone. | Met |
+| UC10.3 | Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods. | Met |
+| UC10.4 | A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone. | Met |
 
 ## ALL: Every screen
 

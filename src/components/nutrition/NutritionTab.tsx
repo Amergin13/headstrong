@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
 import type { WeekDayChanges, WeekdayShort } from '../../engine/types';
 import {
+  activityOf,
   buildFoodDay,
+  currentTarget,
   dayKindFor,
   describeIncomplete,
   eatSuggestions,
   formatAmount,
+  mealsGap,
   NUTRIENT_LABEL,
   NUTRIENT_UNIT,
   removeEntries,
@@ -16,13 +19,16 @@ import {
   type NutrientOnDay,
   type NutritionData,
 } from '../../engine/nutrition';
+import type { KnownBasis } from '../../engine/energyTargets';
+import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
+import { useUnits } from '../../utils/unitsContext';
 import { isTrainingDate } from '../../services/sessionSchedule';
 import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
 import { triggerHaptic } from '../../utils/haptics';
 import { HeaderActionButton } from '../common/Header';
 import { ObjectRow, ObjectRowList } from '../common/ObjectRow';
 import { StatRow } from '../analytics/ProgressOverviewCards';
-import { NutritionSheets, type NutritionSheet } from './NutritionSheets';
+import { NutritionSheets, type BodyDetails, type NutritionSheet } from './NutritionSheets';
 
 /**
  * Nutrition: the day's numbers, then its meals. One page whether the athlete has targets, a meal plan, both or
@@ -36,8 +42,10 @@ interface NutritionTabProps {
   weekDayChanges?: WeekDayChanges;
   /** Local dates with a finished workout. */
   trainedDates: ReadonlySet<string>;
-  /** 7-day average bodyweight; undefined without a weigh-in. */
-  bodyweightKg?: number;
+  /** What targets are worked out from, as far as the athlete has given it. */
+  known: KnownBasis;
+  /** Height, age or sex typed here belong to the profile. */
+  onDetails: (details: BodyDetails) => void;
   /** A meal plan that arrived in the private link, to check before saving. */
   planText?: string;
   onPlanTextUsed: () => void;
@@ -53,11 +61,12 @@ const statFor = (n: NutrientOnDay, eatenCount: number) => ({
   ...(n.target === undefined ? {} : { note: `of ${whole(n.target)}` }),
 });
 
-export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trainingDays, weekDayChanges, trainedDates, bodyweightKg, planText, onPlanTextUsed }) => {
+export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trainingDays, weekDayChanges, trainedDates, known, onDetails, planText, onPlanTextUsed }) => {
+  const units = useUnits();
   const today = localDateString();
   const [date, setDate] = useState(today);
   const [sheets, setSheets] = useState<NutritionSheet[]>([]);
-  const [undo, setUndo] = useState<{ label: string; ids: string[] } | null>(null);
+  const [undo, setUndo] = useState<{ label: string; revert: (d: NutritionData) => NutritionData } | null>(null);
 
   useEffect(() => {
     if (planText) setSheets([{ kind: 'adjust', section: 'plan' }]);
@@ -71,19 +80,21 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
   };
   const dateLabel = date === today ? 'Today' : date === localDateOffset(-1) ? 'Yesterday' : formatWorkoutDate(date);
 
-  // The number the day is led by: protein when it has a target, else calories; without either, all four share a row.
-  const leadKey = (['proteinG', 'kcal'] as NutrientKey[]).find((k) => day.nutrients[k].target !== undefined);
+  // The number the day is led by: calories when they have a target, else protein; without either, all four share a row.
+  const leadKey = (['kcal', 'proteinG'] as NutrientKey[]).find((k) => day.nutrients[k].target !== undefined);
   const lead = leadKey && day.nutrients[leadKey];
   const others = (['proteinG', 'kcal', 'carbsG', 'fatG', 'fibreG'] as NutrientKey[]).filter(
     (k) => k !== leadKey && (k !== 'fibreG' || day.nutrients.fibreG.target !== undefined)
   );
+  const basis = currentTarget(data)?.basis;
+  const gap = date === today ? mealsGap(data, kind) : undefined;
   const isSetUp = data.targets.length > 0 || data.meals.some((m) => m.suggestions.length > 0);
   const showNumbers = day.eatenCount > 0 || others.some((k) => day.nutrients[k].target !== undefined);
 
   const addSuggested = (m: MealOnDay) => {
     const result = eatSuggestions(data, date, m.meal, m.toAdd);
     onChange(result.data);
-    setUndo({ label: `${m.meal.name} added`, ids: result.addedIds });
+    setUndo({ label: `${m.meal.name} added`, revert: (d) => removeEntries(d, result.addedIds) });
   };
 
   const mealRow = (m: MealOnDay) => {
@@ -91,14 +102,17 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
       setUndo(null);
       setSheets([{ kind: 'meal', mealId: m.meal.id }]);
     };
-    const protein = m.eaten.filter((e) => e.numbers.proteinG !== undefined).reduce((n, e) => n + (e.numbers.proteinG as number), 0);
+    // Each meal's figure is the one the day is led by.
+    const figureKey: NutrientKey = leadKey ?? 'kcal';
+    const known = m.eaten.filter((e) => e.numbers[figureKey] !== undefined);
+    const eaten = known.reduce((n, e) => n + (e.numbers[figureKey] as number), 0);
     const foods = m.eaten.length ? m.eaten.map((e) => e.name) : m.toAdd.map((s) => `${s.name} ${formatAmount(s.amount, s.unit)}`);
     return (
       <ObjectRow
         key={m.meal.id}
         title={m.meal.name}
         meta={foods}
-        figure={m.eaten.some((e) => e.numbers.proteinG !== undefined) ? { value: whole(protein), unit: 'g protein' } : undefined}
+        figure={known.length ? { value: whole(eaten), unit: figureKey === 'kcal' ? 'kcal' : 'g protein' } : undefined}
         onOpen={open}
         ariaLabel={`${m.meal.name}: ${foods.length ? `${m.eaten.length ? 'eaten' : 'suggested'}, ${foods.join(', ')}` : 'nothing added'}`}
         action={
@@ -166,6 +180,7 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
             </div>
             <p className="wk-caption mt-2">
               {`${whole(lead.total)} of ${whole(lead.target as number)} ${NUTRIENT_UNIT[lead.key]} eaten`}
+              {basis && date === today && `, set for ${GOAL_DISPLAY_NAME[basis.goal]} at ${units.formatPrecise(basis.weightKg)}`}
             </p>
           </div>
         )}
@@ -198,7 +213,7 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
                 className="wk-btn-secondary"
                 onClick={() => {
                   triggerHaptic('light');
-                  onChange((d) => removeEntries(d, undo.ids));
+                  onChange(undo.revert);
                   setUndo(null);
                 }}
               >
@@ -207,6 +222,23 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
             </div>
           )}
         </div>
+        {gap && (
+          <div className="wk-raised flex items-center justify-between gap-3">
+            <span className="wk-body">{`These foods come to ${whole(gap.kcal)} calories. Your target is ${whole(gap.target)}.`}</span>
+            {gap.fitted && <button
+              type="button"
+              className="wk-btn-secondary shrink-0"
+              onClick={() => {
+                triggerHaptic('medium');
+                const before = data.meals;
+                onChange((d) => ({ ...d, meals: gap.fitted as typeof before }));
+                setUndo({ label: 'Amounts fitted to your target', revert: (d) => ({ ...d, meals: before }) });
+              }}
+            >
+              Fit amounts
+            </button>}
+          </div>
+        )}
         {day.meals.length ? (
           <ObjectRowList ariaLabel="Meals">{day.meals.map(mealRow)}</ObjectRowList>
         ) : (
@@ -223,7 +255,8 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
         onChange={onChange}
         day={day}
         today={today}
-        bodyweightKg={bodyweightKg}
+        known={{ ...known, activity: activityOf(data, known.activity) }}
+        onDetails={onDetails}
         planText={planText}
         onPlanTextUsed={onPlanTextUsed}
       />

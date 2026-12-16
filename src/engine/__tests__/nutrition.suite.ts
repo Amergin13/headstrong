@@ -5,9 +5,11 @@
 import { COMMON_FOODS } from '../foodList';
 import {
   addEntry, applyMealPlan, asksAboutFoodToday, buildFoodDay, cleanNutrition, dayKindFor, describeFoodDay, eatSuggestions, emptyNutrition, findFoodNamed,
-  foodSwaps, isTargetTooLow, numbersForAmount, parseMealPlan, readNutrientWords, removeEntries, scaleToWeight, searchFoods, setTarget, totalNumbers, usesDayKinds,
+  foodSwaps, isTargetTooLow, numbersForAmount, parseMealPlan, readNutrientWords, removeEntries, fitMeals, followGoal, mealsGap, planTargetIsChoice, searchFoods, setTarget, totalNumbers, usesDayKinds,
   type FoodEntry, type NutritionData,
 } from '../nutrition';
+import { activityFromSteps, describeEnergyTarget, proteinTargetG, restingKcal, workOutTarget, type EnergyTarget, type TargetBasis } from '../energyTargets';
+import { GOAL_RATE } from '../../services/progressSeries';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { canSeeNutrition, isNutritionCode, loadNutritionUnlock, NUTRITION_PHONE_KEY, readNutritionLink, saveNutritionUnlock } from '../../services/nutritionAccess';
 import { exportAllUserDataJSON, importUserDataJSON, loadNutrition, permanentlyEraseAllUserData, saveNutrition } from '../../services/storage';
@@ -74,7 +76,7 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(JSON.stringify(readNutrientWords('2,075 kcal, P200 F75 C150')) === JSON.stringify({ proteinG: 200, fatG: 75, carbsG: 150, kcal: 2075 }), 'Reads "2,075 kcal, P200 F75 C150"');
   assert(JSON.stringify(readNutrientWords('Protein: 180 g, 70g fat')) === JSON.stringify({ proteinG: 180, fatG: 70 }), 'Reads numbers written out in words');
   const plan = parseMealPlan(PLAN);
-  assert(plan.writtenForKg === 80 && plan.every?.kcal === 2400 && plan.every?.carbsG === 260 && plan.rest?.kcal === 2100 && plan.rest?.proteinG === 180, 'Reads the weight and both targets');
+  assert(plan.every?.kcal === 2400 && plan.every?.carbsG === 260 && plan.rest?.kcal === 2100 && plan.rest?.proteinG === 180, 'Reads both targets, and the weight it was written for is not a food or a mystery');
   assert(plan.meals.map((m) => `${m.name}:${m.suggestions.length}`).join() === 'Meal 1:4,Meal 2:4', `Meals with the same name hold both kinds of day (${plan.meals.map((m) => `${m.name}:${m.suggestions.length}`).join()})`);
   const [oats, eggs] = plan.meals[0].suggestions;
   assert(oats.amount === 80 && oats.unit === 'g' && oats.foodId === 'oats' && eggs.amount === 3 && eggs.unit === 'item' && eggs.foodId === 'egg', 'Reads weighed and counted foods');
@@ -89,7 +91,7 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(parseMealPlan('').meals.length === 0 && parseMealPlan('just some words\nand more').meals.length === 0, 'Text that is no plan gives no meals');
 
   // ---- Using it ----
-  const planned = applyMealPlan(ate, plan, DAY);
+  const planned = applyMealPlan(ate, plan, DAY, true);
   assert(usesDayKinds(planned) && planned.entries.length === 1, 'Using a plan keeps what was eaten');
   const trainingDay = buildFoodDay(planned, DAY, 'training');
   assert(trainingDay.meals.some((m) => m.meal.name === 'Lunch' && m.eaten.length === 1), 'Food in a meal the plan replaced still shows that day');
@@ -111,11 +113,70 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(sweet?.amount === 250 && Math.round(sweet.numbers.carbsG ?? 0) === 50, `65 g rice swaps for 250 g sweet potato, the same 50 g of carbs (${sweet?.amount})`);
   assert(swaps.every((s) => s.food.kind === 'carbs' && s.food.id !== 'white-rice') && foodSwaps({ amount: 100, unit: 'g', numbers: {} }, planned).length === 0, 'Swaps stay the same kind of food, and an unknown food offers none');
 
-  // ---- Another bodyweight ----
-  const scaled = scaleToWeight(planned, 88, '2026-03-20')!;
-  assert(scaled.targets[scaled.targets.length - 1].every.proteinG === 198 && scaled.targets[scaled.targets.length - 1].every.kcal === 2640 && scaled.meals[0].suggestions[0].amount === 90 && scaled.writtenForKg === 88, 'For 10% more bodyweight, targets and amounts rise 10%');
-  assert(scaled.entries === planned.entries && buildFoodDay(scaled, DAY, 'training').nutrients.kcal.target === 2400, 'Scaling never changes what was eaten or an earlier day');
-  assert(scaleToWeight(empty, 88, DAY) === undefined, 'Nothing to scale without the weight the numbers were written for');
+  // ---- Targets from weight and goal ----
+  // The regression gives its own study group's average (ten Haaf and Weijs, 2014, Table 2: 1,837 kcal for 53 men and 37 women).
+  const group = { weightKg: 70.3, heightCm: 178, age: 23.2 };
+  const average = (53 * restingKcal({ ...group, sex: 'male' }) + 37 * restingKcal({ ...group, sex: 'female' })) / 90;
+  assert(Math.abs(average - 1837) < 5, `Resting calories match the study they come from (${Math.round(average)})`);
+  const lean: TargetBasis = { goal: 'Cut / Recomp', weightKg: 80, heightCm: 180, age: 35, sex: 'male', workoutsPerWeek: 4, level: 'intermediate', activity: 'sitting' };
+  const cut = workOutTarget(lean) as EnergyTarget;
+  const build = workOutTarget({ ...lean, goal: 'Lean Bulk' }) as EnergyTarget;
+  const stay = workOutTarget({ ...lean, goal: 'Maingain' }) as EnergyTarget;
+  assert(cut.burnKcal === build.burnKcal && cut.changeKcal === -500 && stay.changeKcal === 0 && build.changeKcal > 250 && build.changeKcal < 400, `Losing is 500 under, staying matches, building is a little over (${cut.changeKcal}, ${stay.changeKcal}, ${build.changeKcal})`);
+  for (const goal of ['Cut / Recomp', 'Lean Bulk', 'Maingain'] as const) {
+    for (const weightKg of [55, 70, 90, 120]) {
+      for (const level of ['new', 'intermediate', 'experienced'] as const) {
+        const t = workOutTarget({ ...lean, heightCm: 165, goal, weightKg, level }) as EnergyTarget;
+        const pct = (t.perWeekKg / weightKg) * 100;
+        assert(pct >= GOAL_RATE[goal].min - 0.02 && pct <= GOAL_RATE[goal].max + 0.02, `${goal} at ${weightKg} kg, ${level}: the target's pace is the goal's own (${pct.toFixed(2)}% a week)`);
+        const n = t.numbers;
+        assert(Math.abs(n.proteinG * 4 + n.carbsG * 4 + n.fatG * 9 - n.kcal) <= 8, `${goal} at ${weightKg} kg: the grams add up to the calories`);
+      }
+    }
+  }
+  assert(cut.numbers.proteinG === 176 && proteinTargetG('Lean Bulk', 80) === 160 && proteinTargetG('Cut / Recomp', 140, 175) === 202, 'Protein follows bodyweight, up to a limit for height');
+  assert((workOutTarget({ ...lean, activity: 'physical' }) as EnergyTarget).burnKcal > cut.burnKcal + 500, 'A physical day burns more');
+  assert(workOutTarget({ ...lean, age: 17 }) === 'under_18' && workOutTarget({ ...lean, weightKg: 58 }) === 'underweight' && typeof workOutTarget({ ...lean, goal: 'Lean Bulk', weightKg: 58 }) !== 'string', 'No target under 18, or to lose weight that is already low');
+  const small = workOutTarget({ ...lean, sex: 'female', weightKg: 45, heightCm: 150, age: 60, workoutsPerWeek: 2 });
+  assert(typeof small === 'string' || small.numbers.kcal >= 1200, 'Never a target under 1,200 calories');
+  assert(typeof small === 'string' || small.numbers.kcal >= small.restingKcal, 'Never a target under resting calories');
+  const stepDays = (steps: number) => Array.from({ length: 8 }, (_, i) => ({ date: new Date(Date.now() - (i + 1) * 86400000).toISOString().slice(0, 10), bodyweightKg: 0, hrvRmssd: 0, restingHr: 0, sleepHours: 0, steps, activeZoneMinutes: 0 }));
+  assert(activityFromSteps(stepDays(9000)) === 'feet' && activityFromSteps(stepDays(4000)) === 'sitting' && activityFromSteps([]) === 'sitting', 'Logged steps give the first guess at the day');
+
+  // ---- The target follows the athlete ----
+  const followed = followGoal(empty, lean, DAY);
+  assert(followed.targets[0].every.kcal === cut.numbers.kcal && Boolean(followed.targets[0].basis), 'With weight, height, age and sex the target sets itself');
+  assert(followGoal(followed, { ...lean, weightKg: 80.6 }, '2026-03-10') === followed, 'Under 1 kg of change is water: the target stays');
+  const lighter = followGoal(followed, { ...lean, weightKg: 78.5 }, '2026-03-10');
+  assert(lighter.targets.length === 2 && (lighter.targets[1].every.kcal as number) < cut.numbers.kcal && buildFoodDay(lighter, DAY, 'training').nutrients.kcal.target === cut.numbers.kcal, 'A new weight gives a new target from that day, and earlier days keep theirs');
+  assert(followGoal(followed, { ...lean, goal: 'Lean Bulk' }, DAY).targets[0].every.kcal === build.numbers.kcal, 'A new goal gives a new target');
+  assert(followGoal(proteinOnly, lean, DAY) === proteinOnly, "The athlete's own numbers are never replaced");
+  const { heightCm: _height, ...noHeight } = lean;
+  assert(followGoal(empty, noHeight, DAY) === empty && followGoal(empty, { ...lean, age: 16 }, DAY) === empty, 'Nothing is guessed for a missing detail');
+
+  // ---- The plan brings the foods, the target the amounts ----
+  const whole = parseMealPlan(`Target: 1,900 kcal, 200 g protein
+Meal 1: Whey isolate 45 g (P40), Oats 80 g (F5 C50)
+Meal 2: Chicken breast 180 g (P40), White rice 65 g (C50), Broccoli 150 g, Olive oil 1 tbsp (F15)
+Meal 3: Lean beef 200 g (P40 F20), White rice 65 g (C50), Almond butter 20 g (F10)`);
+  assert(planTargetIsChoice(followed, whole) && !planTargetIsChoice(empty, whole), "A plan's target is a choice only when there is one already");
+  const onGoal = applyMealPlan(followed, whole, DAY);
+  const sums = totalNumbers(onGoal.meals.flatMap((m) => m.suggestions).map((s) => ({ numbers: s.numbers ?? {} })));
+  assert(onGoal.targets === followed.targets, "The plan's own target doesn't replace the one from weight and goal");
+  assert(Math.abs(sums.proteinG.total - cut.numbers.proteinG) < 8 && Math.abs(sums.kcal.total - cut.numbers.kcal) < cut.numbers.kcal * 0.05, `The plan's foods are fitted to it (${sums.proteinG.total} g protein, ${sums.kcal.total} of ${cut.numbers.kcal} kcal)`);
+  const names = (d: NutritionData) => d.meals.flatMap((m) => m.suggestions.map((s) => s.name)).join();
+  assert(names(onGoal) === whole.meals.flatMap((m) => m.suggestions.map((s) => s.name)).join() && onGoal.meals[1].suggestions[2].amount === 150, 'The same foods, with the vegetables as the plan wrote them');
+  const theirs = applyMealPlan(followed, whole, DAY, true);
+  assert(theirs.targets[0].every.kcal === 1900 && !theirs.targets[0].basis && theirs.meals === whole.meals, "The plan's target and amounts as written, when the athlete asks");
+  assert(applyMealPlan(empty, whole, DAY).targets[0].every.kcal === 1900, "With no target yet, the plan's is used");
+  assert(mealsGap(onGoal, 'training') === undefined, 'Nothing to fit once it fits');
+  const big = followGoal(empty, { ...lean, goal: 'Lean Bulk', weightKg: 95, activity: 'physical' }, DAY);
+  assert(applyMealPlan(big, whole, DAY).meals.flatMap((m) => m.suggestions).every((s) => s.foodId !== 'oats' || s.amount <= 150), 'No portion grows past two and a half usual ones');
+  const bulking = followGoal(onGoal, { ...lean, goal: 'Lean Bulk' }, '2026-03-12');
+  const gap = mealsGap(bulking, 'training');
+  assert(Boolean(gap) && bulking.meals === onGoal.meals && (mealsGap({ ...bulking, meals: gap!.fitted! }, 'training')?.kcal ?? Infinity) > gap!.kcal + 50, 'After a new goal the amounts are offered, not changed');
+  const dinnerOnly = parseMealPlan('Dinner: Salmon 150 g, White rice 65 g');
+  assert(fitMeals(followed, dinnerOnly.meals, followed.targets[0]) === dinnerOnly.meals, 'One meal is never stretched into a whole day');
 
   // ---- Words ----
   const said = describeFoodDay(after);
@@ -125,12 +186,16 @@ export async function runNutritionSuite(assert: AssertFn) {
   for (const q of ['what should i eat before training', 'how do i lose body fat', 'how much protein should i eat a day', 'what is my next workout']) assert(!asksAboutFoodToday(q), `"${q}" is not about today's food`);
   assert(searchFoods('chick', planned)[0]?.id === 'chicken-breast' && searchFoods('', planned)[0]?.id === 'chicken-breast', 'Search finds foods, and recent foods come first');
 
-  const ask = (userMessage: string, foodToday?: string) =>
+  const ask = (userMessage: string, foodToday?: string, foodTarget?: string) =>
     processAssistantMessage({
-      userMessage, foodToday, profile: { ...SAMPLE_DEMO_PROFILE }, activeWorkout: createTodaysActiveWorkout(), workouts: [], biometrics: generateSeedBiometrics(),
+      userMessage, foodToday, foodTarget, profile: { ...SAMPLE_DEMO_PROFILE }, activeWorkout: createTodaysActiveWorkout(), workouts: [], biometrics: generateSeedBiometrics(),
       exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal',
     } as AssistantProcessInput).then((r) => r.message.text);
   assert((await ask('How much protein do I have left today?', said)).includes('left today'), 'The coach answers from today\'s food');
+  const inKg = (kg: number) => `${Math.round(kg * 10) / 10} kg`;
+  const targetSaid = describeEnergyTarget(lean, cut, inKg);
+  assert(runReadAloudQaGate(targetSaid).passed && /500 less than you burn, for Get Lean at 80 kg/.test(targetSaid), `The coach's calorie target reads well (${targetSaid}) ${runReadAloudQaGate(targetSaid).violations.join('; ')}`);
+  assert((await ask('How many calories should I eat?', said, targetSaid)) === targetSaid, 'The coach gives the target Nutrition shows');
   assert(/don't track food/.test(await ask('How many calories should I eat?')), 'Without Nutrition the coach still says it doesn\'t track food');
   assert(/doctor|physio/i.test(await ask('I have chest pain, how much protein do I have left today?', said)), 'A warning symptom still gets the safety reply first');
 
@@ -156,6 +221,7 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(JSON.stringify(loadNutrition()) === JSON.stringify(cleanNutrition(added.data)), 'Nutrition survives a backup and restore');
   const broken = cleanNutrition({ meals: [{ id: 'm', name: 'Lunch' }, 5], entries: [{ id: 'x' }, { ...entry, numbers: { kcal: -5, proteinG: 'x' } }], targets: [{ from: 'soon' }] } as unknown) as NutritionData;
   assert(broken.meals.length === 1 && broken.entries.length === 1 && broken.entries[0].numbers.kcal === undefined && broken.targets.length === 0, 'Damaged data loses only what is damaged');
+  assert(cleanNutrition(followed)?.targets[0].basis?.weightKg === 80 && cleanNutrition({ ...followed, targets: [{ ...followed.targets[0], basis: { weightKg: 'x' } }] })?.targets[0].basis === undefined, 'What a target was worked out from is saved, and damage to it is dropped');
   permanentlyEraseAllUserData();
   assert(loadNutrition().entries.length === 0 && loadNutritionUnlock() === undefined && localStorage.getItem(NUTRITION_PHONE_KEY) === null, 'Deleting all data deletes Nutrition and its unlock');
 }

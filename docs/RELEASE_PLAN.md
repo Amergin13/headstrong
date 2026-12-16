@@ -531,8 +531,11 @@ A trial for the owner's own use, not a decision on H3. Nobody else sees it: the 
 - [x] One page (`NutritionTab.tsx`) for a meal plan, only targets, both or neither: the day's numbers, then the meals.
 - [x] The numbers (`src/engine/nutrition.ts`): an unknown figure is never zero, a new target never changes an earlier day, and a swap keeps the same protein, carbs or fat.
 - [x] 48 common foods with their USDA record (`src/engine/foodList.ts`); anything else is typed from its label.
-- [x] A plan pasted as text is checked before it is saved. Targets and amounts can be scaled to a new bodyweight when the athlete asks.
-- [x] Treise sets no calorie target, and won't save one under 1,200 calories a day.
+- [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal changes. They can set their own numbers instead.
+- [x] No target under 18, to lose weight that is already low, or under 1,200 calories a day: those go to a doctor or registered dietitian.
+- [x] A plan pasted as text supplies the foods. It is checked before it is saved, and its amounts are fitted to the target.
+- [ ] Once the food safety change (H1-05) is in: no target for someone with a saved eating disorder or condition (`foodRiskAcross`). Until then the page asks them to follow their doctor's or dietitian's numbers.
+- [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
 - [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model except an answer already in the conversation.
 - [x] Suite 91 and UC10 of the gold standard.
 - [ ] Two weeks of use on a real phone (needs you).

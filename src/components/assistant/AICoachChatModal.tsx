@@ -83,6 +83,8 @@ interface AICoachChatModalProps {
   activities?: ActivityLog[];
   /** Today's food in words, only where Nutrition shows. */
   foodToday?: string;
+  /** The daily calorie target in words, only where Nutrition shows. */
+  foodTarget?: string;
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
   onClose: () => void;
@@ -314,6 +316,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   weeklyVolume,
   activities,
   foodToday,
+  foodTarget,
   knowledgeGraph,
   place,
   onClose,
@@ -801,6 +804,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           weeklyVolume,
           activities,
           foodToday,
+          foodTarget,
           place,
           routeName: place.tab,
           threadMemory: {

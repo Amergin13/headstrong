@@ -829,6 +829,8 @@ export interface EverydayContext {
   progressSummary: () => string;
   /** Today's food in words, only where Nutrition shows. */
   foodToday?: string;
+  /** The daily calorie target in words, only where Nutrition shows. */
+  foodTarget?: string;
   place?: CoachPlace;
   knowledgeGraph?: AthleteKnowledgeGraph;
   now?: number;
@@ -1160,7 +1162,8 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Calories and supplements: fixed guidance, no invented figures.
   if (is('calories')) {
-    const tracked = ctx.foodToday ? "I don't set calorie targets" : "I don't track food";
+    if (ctx.foodTarget) return ctx.foodTarget;
+    const tracked = ctx.foodToday ? "Nutrition doesn't have a calorie target yet" : "I don't track food";
     const goal =
       profile.goalPhase === 'Cut / Recomp'
         ? 'To lose fat, eat a little less than you burn and keep protein high so you hold on to muscle.'

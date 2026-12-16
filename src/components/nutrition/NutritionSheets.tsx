@@ -5,11 +5,12 @@ import {
   addEntry,
   allFoods,
   applyMealPlan,
+  currentTarget,
   eatSuggestions,
   foodSwaps,
   formatAmount,
   isTargetTooLow,
-  LOWEST_DAILY_KCAL,
+  kcalFromMacros,
   mainFigure,
   newNutritionId,
   NUTRIENT_KEYS,
@@ -20,13 +21,13 @@ import {
   removeEntries,
   replaceEntry,
   scaleNumbers,
-  scaleToWeight,
   searchFoods,
+  planTargetIsChoice,
+  setGoalTarget,
   setTarget,
   suggestionNumbers,
   totalNumbers,
   updateMeal,
-  WEIGHT_CHANGE_WORTH_SCALING_KG,
   type Food,
   type FoodDay,
   type FoodEntry,
@@ -37,6 +38,18 @@ import {
   type NutrientKey,
   type NutritionData,
 } from '../../engine/nutrition';
+import {
+  describeTargetPace,
+  isComplete,
+  LOWEST_DAILY_KCAL,
+  missingDetails,
+  workOutTarget,
+  type DailyActivity,
+  type KnownBasis,
+  type NoTarget,
+} from '../../engine/energyTargets';
+import type { Gender } from '../../engine/types';
+import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
 import { HeaderActionButton } from '../common/Header';
@@ -52,6 +65,12 @@ export type NutritionSheet =
   | { kind: 'new-food'; mealId: string; name: string }
   | { kind: 'adjust'; section?: AdjustSection };
 
+export interface BodyDetails {
+  heightCm?: number;
+  ageYears?: number;
+  sex?: Gender;
+}
+
 interface SheetsProps {
   sheets: NutritionSheet[];
   setSheets: React.Dispatch<React.SetStateAction<NutritionSheet[]>>;
@@ -59,7 +78,8 @@ interface SheetsProps {
   onChange: React.Dispatch<React.SetStateAction<NutritionData>>;
   day: FoodDay;
   today: string;
-  bodyweightKg?: number;
+  known: KnownBasis;
+  onDetails: (details: BodyDetails) => void;
   planText?: string;
   onPlanTextUsed: () => void;
 }
@@ -199,7 +219,7 @@ const MealSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, b
       title={meal.name}
       onClose={back}
       footer={
-        <PrimaryButton  onClick={() => open({ kind: 'pick', mealId: meal.id })}>
+        <PrimaryButton onClick={() => open({ kind: 'pick', mealId: meal.id })}>
           Add food
         </PrimaryButton>
       }
@@ -302,7 +322,7 @@ const NewFoodSheet: React.FC<MealSheetProps & { name: string }> = ({ mealOnDay, 
       title="New food"
       onClose={back}
       footer={
-        <PrimaryButton disabled={!ready}  onClick={save}>
+        <PrimaryButton disabled={!ready} onClick={save}>
           Save food
         </PrimaryButton>
       }
@@ -392,7 +412,7 @@ const FoodSheet: React.FC<MealSheetProps & { entry?: FoodEntry; suggestion?: Mea
               {entry ? 'Remove' : 'Stop suggesting'}
             </button>
           )}
-          <PrimaryButton half disabled={!amount}  onClick={save}>
+          <PrimaryButton half disabled={!amount} onClick={save}>
             {entry ? 'Save' : 'Add'}
           </PrimaryButton>
         </>
@@ -464,32 +484,117 @@ const LowTargetNote: React.FC = () => (
   </p>
 );
 
-const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, onChange, today, bodyweightKg, onClose }) => {
+const NO_TARGET: Record<NoTarget, string> = {
+  under_18: "Treise doesn't set calorie targets under 18. Please ask a doctor or registered dietitian.",
+  underweight: "Your weight is already low for your height, so Treise won't set a target to lose more. Please talk to a doctor or registered dietitian.",
+  too_low: `This comes out under ${LOWEST_DAILY_KCAL.toLocaleString('en-US')} calories a day, so Treise won't set it. Please talk to a doctor or registered dietitian.`,
+};
+
+const ACTIVITY_OPTIONS: Array<[DailyActivity, string]> = [['sitting', 'Sitting'], ['feet', 'On my feet'], ['physical', 'Physical']];
+
+const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = (props) => {
+  const current = currentTarget(props.data);
+  const [from, setFrom] = useState<'goal' | 'own'>(current && !current.basis ? 'own' : 'goal');
+  return (
+    <>
+      <Segments label="Targets from" options={[['goal', 'My goal'], ['own', 'My own numbers']]} value={from} onSelect={setFrom} />
+      {from === 'goal' ? <GoalTargets {...props} /> : <OwnTargets {...props} />}
+    </>
+  );
+};
+
+/** Calories and macros from weight and goal, and how they're worked out. */
+const GoalTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ known, onChange, onDetails, today, onClose }) => {
   const units = useUnits();
-  const current = data.targets[data.targets.length - 1];
+  const [asked] = useState(() => missingDetails(known));
+  const [activity, setActivity] = useState(known.activity);
+  const [height, setHeight] = useState('');
+  const [age, setAge] = useState('');
+  const [sex, setSex] = useState<Gender>();
+  const inRange = (text: string, min: number, max: number) => {
+    const n = readNumber(text);
+    return n !== undefined && n >= min && n <= max ? Math.round(n) : undefined;
+  };
+  const typed: BodyDetails = {
+    ...(asked.includes('heightCm') ? { heightCm: inRange(height, 100, 250) } : {}),
+    ...(asked.includes('age') ? { ageYears: inRange(age, 10, 100) } : {}),
+    ...(asked.includes('sex') ? { sex } : {}),
+  };
+  const basis: KnownBasis = { ...known, activity, heightCm: known.heightCm ?? typed.heightCm, age: known.age ?? typed.ageYears, sex: known.sex ?? typed.sex };
+  const worked = isComplete(basis) ? workOutTarget(basis) : undefined;
+  if (asked.includes('weightKg')) {
+    return <p className="wk-body">Log your weight on Progress first. Your calories are worked out from your weight and goal.</p>;
+  }
+  return (
+    <>
+      {asked.length > 0 && (
+        <>
+          <p className="wk-body">Your calories depend on these too.</p>
+          {(asked.includes('heightCm') || asked.includes('age')) && (
+            <div className="grid grid-cols-2 gap-3">
+              {asked.includes('heightCm') && <NumberField label="Height" unit="cm" value={height} onChange={setHeight} />}
+              {asked.includes('age') && <NumberField label="Age" unit="years" value={age} onChange={setAge} />}
+            </div>
+          )}
+          {asked.includes('sex') && <Segments label="Sex" options={[['male', 'Male'], ['female', 'Female']]} value={sex as Gender} onSelect={setSex} />}
+        </>
+      )}
+      {typeof worked === 'string' && <p className="wk-body" role="alert">{NO_TARGET[worked]}</p>}
+      {worked && typeof worked !== 'string' && (
+        <>
+          <StatRow sentenceLabels flush fitContent stats={numbersRow(worked.numbers)} />
+          <ObjectRowList ariaLabel="How it's worked out">
+            <ObjectRow
+              title="You burn about"
+              meta={[`${worked.restingKcal.toLocaleString('en-US')} at rest`, `${known.workoutsPerWeek} workouts a week`]}
+              figure={{ value: worked.burnKcal.toLocaleString('en-US'), unit: 'kcal' }}
+            />
+            <ObjectRow
+              title={`${GOAL_DISPLAY_NAME[known.goal]} at ${units.formatPrecise(basis.weightKg as number)}`}
+              meta={[describeTargetPace(worked, units.formatPrecise)]}
+              figure={worked.changeKcal ? { value: `${worked.changeKcal < 0 ? '−' : '+'}${Math.abs(worked.changeKcal).toLocaleString('en-US')}`, unit: 'kcal' } : undefined}
+            />
+          </ObjectRowList>
+        </>
+      )}
+      <Segments label="Your day, apart from workouts" options={ACTIVITY_OPTIONS} value={activity} onSelect={setActivity} />
+      <p className="wk-caption">
+        This is an estimate, and it changes with your weight and goal. If you're pregnant, or have a health condition or a history of disordered eating, follow your doctor's or dietitian's numbers instead.
+      </p>
+      <PrimaryButton
+        disabled={!worked || typeof worked === 'string'}
+        onClick={() => {
+          if (!isComplete(basis)) return;
+          triggerHaptic('medium');
+          if (asked.length) onDetails(typed);
+          onChange((d) => setGoalTarget(d, basis, today));
+          onClose();
+        }}
+      >
+        Use these targets
+      </PrimaryButton>
+    </>
+  );
+};
+
+/** Calories and grams that don't add up can't both be reached. */
+const gramsMismatch = (n: FoodNumbers) => {
+  if (!n.kcal || !n.proteinG || !n.carbsG || !n.fatG) return null;
+  const grams = kcalFromMacros(n);
+  return Math.abs(grams - n.kcal) > n.kcal * 0.05 ? (
+    <p key="grams" className="wk-body" role="status">{`Those grams come to ${grams.toLocaleString('en-US')} calories, not ${n.kcal.toLocaleString('en-US')}.`}</p>
+  ) : null;
+};
+
+/** The athlete's own numbers: any of them, for every day or split by training and rest. */
+const OwnTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ data, onChange, today, onClose }) => {
+  const current = currentTarget(data);
   const [every, setEvery] = useState(draftOf(current?.every));
   const [split, setSplit] = useState(Boolean(current?.rest));
   const [rest, setRest] = useState(draftOf(current?.rest));
-  const [weight, setWeight] = useState(data.writtenForKg ? String(units.toDisplayPrecise(data.writtenForKg)) : '');
   const everyNumbers = numbersOf(every, true);
   const restNumbers = numbersOf(rest, true);
   const tooLow = isTargetTooLow(everyNumbers) || (split && isTargetTooLow(restNumbers));
-  const scaled = bodyweightKg && data.writtenForKg && Math.abs(bodyweightKg - data.writtenForKg) >= WEIGHT_CHANGE_WORTH_SCALING_KG ? scaleToWeight(data, bodyweightKg, today) : undefined;
-  const scaledTarget = scaled?.targets[scaled.targets.length - 1];
-  const scaledTooLow = Boolean(scaledTarget && (isTargetTooLow(scaledTarget.every) || (scaledTarget.rest && isTargetTooLow(scaledTarget.rest))));
-  const save = () => {
-    if (tooLow) return;
-    triggerHaptic('medium');
-    const typedWeight = readNumber(weight);
-    onChange((d) => {
-      const { writtenForKg: _before, ...others } = d;
-      // Unchanged text keeps the exact weight saved; a round trip through pounds would shift it.
-      const sameWeight = d.writtenForKg && typedWeight === units.toDisplayPrecise(d.writtenForKg);
-      const kg = sameWeight ? d.writtenForKg : typedWeight ? Math.round(units.fromDisplay(typedWeight) * 10) / 10 : undefined;
-      return setTarget({ ...others, ...(kg ? { writtenForKg: kg } : {}) }, today, everyNumbers, split ? restNumbers : undefined);
-    });
-    onClose();
-  };
   return (
     <>
       {split && <h4 className="wk-subhead">Training days</h4>}
@@ -503,25 +608,19 @@ const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data,
           <NumberGrid draft={rest} onChange={setRest} />
         </>
       )}
-      <NumberField label="Bodyweight these are for" unit={units.unit} value={weight} onChange={setWeight} />
       <p className="wk-caption">Fill in only what you follow. The rest stays a plain total.</p>
+      {[everyNumbers, ...(split ? [restNumbers] : [])].map(gramsMismatch).find(Boolean)}
       {tooLow && <LowTargetNote />}
-      <PrimaryButton disabled={tooLow}  onClick={save}>
+      <PrimaryButton
+        disabled={tooLow}
+        onClick={() => {
+          triggerHaptic('medium');
+          onChange((d) => setTarget(d, today, everyNumbers, split ? restNumbers : undefined));
+          onClose();
+        }}
+      >
         Save targets
       </PrimaryButton>
-      {scaled && !scaledTooLow && data.writtenForKg && bodyweightKg && (
-        <section className="wk-raised flex flex-col gap-3" aria-label="Adjust to your weight">
-          <p className="wk-body">
-            These are for {units.formatPrecise(data.writtenForKg)}. You're {units.formatPrecise(bodyweightKg)} now.
-            {scaledTarget?.every.proteinG !== undefined && current?.every.proteinG !== undefined && ` Scaled, protein goes from ${current.every.proteinG} to ${scaledTarget.every.proteinG} g`}
-            {scaledTarget?.every.kcal !== undefined && current?.every.kcal !== undefined && `${scaledTarget?.every.proteinG !== undefined ? ' and calories' : ' Scaled, calories go'} from ${current.every.kcal.toLocaleString('en-US')} to ${scaledTarget.every.kcal.toLocaleString('en-US')}`}
-            {scaledTarget?.every.proteinG !== undefined || scaledTarget?.every.kcal !== undefined ? '.' : ''}
-          </p>
-          <button type="button" className="wk-btn-secondary w-full" onClick={() => { triggerHaptic('medium'); onChange(scaled); onClose(); }}>
-            Scale targets and amounts
-          </button>
-        </section>
-      )}
     </>
   );
 };
@@ -556,11 +655,19 @@ const MealsSection: React.FC<SheetsProps> = ({ data, onChange }) => {
 
 const DAYS_LABEL = { every: 'Every day', training: 'Training days', rest: 'Rest days' } as const;
 
-const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, onChange, today, planText, onPlanTextUsed, onClose }) => {
+const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, known, onChange, today, planText, onPlanTextUsed, onClose }) => {
   const [text, setText] = useState(planText ?? '');
   const [plan, setPlan] = useState(() => (planText ? parseMealPlan(planText) : undefined));
   const replaces = data.meals.some((m) => m.suggestions.length);
-  const tooLow = Boolean(plan && ((plan.every && isTargetTooLow(plan.every)) || (plan.rest && isTargetTooLow(plan.rest))));
+  const [planTarget, setPlanTarget] = useState(false);
+  // With a target already, the plan brings the foods and the athlete's target sets the amounts.
+  const isChoice = Boolean(plan && planTargetIsChoice(data, plan));
+  const takesPlanTarget = Boolean(plan?.every) && (!isChoice || planTarget);
+  const tooLow = Boolean(plan && takesPlanTarget && ((plan.every && isTargetTooLow(plan.every)) || (plan.rest && isTargetTooLow(plan.rest))));
+  const result = plan && applyMealPlan(data, plan, today, planTarget);
+  const meals = plan && result && plan.meals.length ? result.meals : [];
+  const fitted = Boolean(plan && meals.some((m, i) => m !== plan.meals[i] && m.suggestions.some((x, k) => x !== plan.meals[i].suggestions[k])));
+  const mine = currentTarget(data)?.every;
   const useful = Boolean(plan && (plan.meals.length || plan.every));
   if (!plan) {
     return (
@@ -576,27 +683,43 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, on
           />
         </label>
         <p className="wk-caption">Any number of meals works. Leave out “Training days” and “Rest days” if every day is the same.</p>
-        <PrimaryButton disabled={!text.trim()}  onClick={() => setPlan(parseMealPlan(text))}>
+        <PrimaryButton disabled={!text.trim()} onClick={() => setPlan(parseMealPlan(text))}>
           Check plan
         </PrimaryButton>
       </>
     );
   }
-  const kinds = (['every', 'training', 'rest'] as const).filter((k) => plan.meals.some((m) => m.suggestions.some((s) => s.days === k)));
+  const kinds = (['every', 'training', 'rest'] as const).filter((k) => meals.some((m) => m.suggestions.some((s) => s.days === k)));
   const targetLine = (n: FoodNumbers) =>
     NUTRIENT_KEYS.filter((k) => n[k] !== undefined).map((k) => (k === 'kcal' ? `${(n[k] as number).toLocaleString('en-US')} kcal` : `${n[k]} g ${NUTRIENT_LABEL[k].toLowerCase()}`));
   return (
     <>
       {!useful && <p className="wk-body">No meals or targets found. Put each meal on its own line, like “Meal 1: Oats 80 g, Eggs 3”.</p>}
-      {plan.every && <ObjectRowList ariaLabel="Targets">
-        <ObjectRow title={plan.rest ? 'Training day target' : 'Daily target'} meta={targetLine(plan.every)} />
-        {plan.rest && <ObjectRow title="Rest day target" meta={targetLine(plan.rest)} />}
-      </ObjectRowList>}
+      {plan.every && takesPlanTarget && (
+        <ObjectRowList ariaLabel="Targets">
+          <ObjectRow title={plan.rest ? 'Training day target' : 'Daily target'} meta={targetLine(plan.every)} />
+          {plan.rest && <ObjectRow title="Rest day target" meta={targetLine(plan.rest)} />}
+        </ObjectRowList>
+      )}
+      {plan.every && takesPlanTarget && !isChoice && missingDetails(known).length > 0 && (
+        <p className="wk-body">To have Treise set your calories from your weight and goal instead, fill in My goal under Targets.</p>
+      )}
+      {mine && !takesPlanTarget && plan.meals.length > 0 && Object.keys(mine).length > 0 && (
+        <ObjectRowList ariaLabel="Targets">
+          <ObjectRow title="Your target" meta={targetLine(mine)} />
+        </ObjectRowList>
+      )}
+      {fitted && <p className="wk-body">The plan's foods, in amounts that fit your target.</p>}
+      {plan.every && isChoice && (
+        <ul className="wk-object-rows">
+          <ToggleRow title="Use the plan's target instead" description={targetLine(plan.every).join(', ')} checked={planTarget} onToggle={() => setPlanTarget((v) => !v)} />
+        </ul>
+      )}
       {kinds.map((k) => (
         <section key={k} aria-label={DAYS_LABEL[k]}>
           <h4 className="wk-subhead">{DAYS_LABEL[k]}</h4>
           <ObjectRowList>
-            {plan.meals
+            {meals
               .map((m) => ({ ...m, suggestions: m.suggestions.filter((s) => s.days === k) }))
               .filter((m) => m.suggestions.length)
               .map((m) => (
@@ -623,10 +746,9 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, on
           <PrimaryButton
             half
             disabled={tooLow}
-            
             onClick={() => {
               triggerHaptic('medium');
-              onChange((d) => applyMealPlan(d, plan, today));
+              onChange((d) => applyMealPlan(d, plan, today, planTarget));
               onPlanTextUsed();
               onClose();
             }}
