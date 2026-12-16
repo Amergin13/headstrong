@@ -184,6 +184,8 @@ export interface AssistantProcessInput {
   weeklyVolume?: Record<string, number>;
   /** Logged active days, so plan position and streak match the Program page and header. */
   activities?: ActivityLog[];
+  /** Today's food in words (describeFoodDay), only where Nutrition shows. Answered on the phone, never sent to a model. */
+  foodToday?: string;
   /** Screen / goal where the athlete opened the coach, used to contextualize advice and prompts. */
   place?: CoachPlace;
   /** Current active app route / tab name for working-state grounding. */
@@ -1552,6 +1554,7 @@ async function processAssistantMessageCore(
     progressSummary: () => buildProgressSummary(workouts, profile.weightUnit || 'kg'),
     strengthLevels: strengthLevelsAnswer,
     weeklySets: (message) => answerWeeklySets(message, kg),
+    foodToday: input.foodToday,
     place: input.place,
     knowledgeGraph: kg,
   });

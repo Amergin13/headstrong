@@ -109,6 +109,13 @@ const openCoach = async (p) => {
   await p.press('Open Treise AI coach', { settle: 1200 });
   if (await p.has('Not now')) await p.press('Not now');
 };
+/** Nutrition on a phone already unlocked for it (nutritionAccess.ts); the link's code is never in the repo. */
+const openNutrition = async (open, opts) => {
+  const p = await open(at('mid-plan-normal'), opts);
+  await p.evaluate(`localStorage.setItem('treise_nutrition_phone_v1', JSON.stringify({ unlocked: true }))`);
+  await p.goto(`${BASE}/?tab=nutrition`, 2500);
+  return p;
+};
 const planCounts = (w) => w.exercises.map((e) => `${e.exerciseId}:${e.sets.filter((s) => !s.isWarmup).length}`);
 
 /* ---- The standard -------------------------------------------------------------------------------------- */
@@ -650,6 +657,50 @@ export const STANDARD = [
         const w = await p.savedJson('treise_workouts_v3');
         ok(!w || !w.length, `${w?.length} workouts are still saved`);
         ok(await p.has('Build my plan'), 'Onboarding does not start again');
+      } },
+    ],
+  },
+  {
+    id: 'UC10', title: 'Nutrition, on the phone it is unlocked for',
+    goal: 'One page for food, with a plan, only targets or neither; nobody else can tell it exists.',
+    standards: [
+      { good: 'Without the private link there is no sign of Nutrition, and a wrong link changes nothing.', async check(open) {
+        const p = await open(at('mid-plan-normal'));
+        ok(!(await p.has('Nutrition tab')), 'The tab shows');
+        for (const to of ['/#nutrition=wrong', '/?tab=nutrition']) {
+          await p.goto('about:blank', 300);
+          await p.goto(`${BASE}${to}`, 2500);
+          ok(!(await p.has('Nutrition tab')) && !/nutrition/i.test(await p.text()), `${to} shows it`);
+        }
+      } },
+      { good: 'With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals.', async check(open) {
+        const p = await openNutrition(open);
+        ok(/Nothing added today/.test(await p.text()), 'An empty day does not say so');
+        await p.press('Add food to Breakfast');
+        await p.type('Search foods', 'egg');
+        await p.press('Egg, large');
+        await p.press('Add', { within: '[role=dialog]' });
+        await p.press('Adjust targets');
+        await p.type('Protein', '150');
+        await p.press('Save targets');
+        const text = (await p.text()).replace(/\s+/g, ' ');
+        ok(/137 g protein left/.test(text) && /13 of 150 g eaten/.test(text), `Two eggs of 150 g protein: ${text.slice(0, 200)}`);
+        ok(!/Calories 143 of/.test(text) && /Calories 143/.test(text), 'Calories should be a plain total');
+      } },
+      { good: 'A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone.', async check(open) {
+        const p = await openNutrition(open, { width: 360, height: 740 });
+        await p.press('Adjust targets');
+        await p.press('Meal plan');
+        await p.type('Paste your plan', 'Target: 2,400 kcal, 180 g protein\nMeal 1: Oats 80 g, 3 eggs\nMeal 2: Chicken breast 180 g, Rice 65 g');
+        await p.press('Check plan');
+        ok(/180 g protein/.test(await p.front()), 'The target was not read');
+        await p.press('Use this plan');
+        const before = await p.text();
+        await p.press('Add Meal 1 as suggested');
+        ok((await p.savedJson('treise_nutrition_v1')).entries.length === 2, 'One tap did not add both foods');
+        await p.press('Undo');
+        ok((await p.savedJson('treise_nutrition_v1')).entries.length === 0 && (await p.text()) === before, 'Undo left something behind');
+        ok((await p.evaluate('document.documentElement.scrollWidth - innerWidth')) <= 0, 'The page is wider than the phone');
       } },
     ],
   },

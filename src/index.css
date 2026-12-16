@@ -452,6 +452,10 @@ a:focus-visible {
   font-variant-numeric: inherit;
   font-feature-settings: inherit;
 }
+/* The box shows the focus ring; the field inside it doesn't draw a second one. */
+.wk-input input:focus-visible {
+  outline: none;
+}
 .wk-input:focus-within,
 .wk-input:focus {
   outline: 2px solid var(--color-border-focus);

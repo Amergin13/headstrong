@@ -45,6 +45,8 @@ export interface ObjectRowProps {
   nested?: boolean;
   /** A visual under the row's text, full width (sets per muscle: the zone scale). */
   below?: React.ReactNode;
+  /** A second thing to do with the object, beside the row and in place of its chevron (add a meal's foods). */
+  action?: React.ReactNode;
 }
 
 export const joinMeta = (parts: ObjectRowProps['meta']): string =>
@@ -72,7 +74,7 @@ export const RowFigureText: React.FC<{ figure: RowFigure; muted?: boolean; neste
   </span>
 );
 
-export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested, statusTrailing, below }) => {
+export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figure, figureMuted, onOpen, ariaLabel, raised, nested, statusTrailing, below, action }) => {
   const metaStatus = statusTrailing ? undefined : status;
   const metaParts = (meta ?? []).filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
   const metaText = joinMeta(metaParts);
@@ -96,11 +98,11 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
       {figure && <RowFigureText figure={figure} muted={figureMuted} nested={nested} />}
       {statusTrailing && status && <StatusMark status={status} pill />}
       {/* Every row that opens shows the chevron; a Done pill stands in for it, an Up next pill sits beside it (H1-19). */}
-      {onOpen && !(statusTrailing && status?.kind === 'done') && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
+      {onOpen && !action && !(statusTrailing && status?.kind === 'done') && <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />}
     </>
   );
-  return (
-    <li className={[raised && 'is-raised', nested && 'is-nested'].filter(Boolean).join(' ') || undefined}>
+  const row = (
+    <>
       {onOpen ? (
         <button
           type="button"
@@ -115,6 +117,18 @@ export const ObjectRow: React.FC<ObjectRowProps> = ({ title, meta, status, figur
         </button>
       ) : (
         <div className="wk-object-row">{body}</div>
+      )}
+    </>
+  );
+  return (
+    <li className={[raised && 'is-raised', nested && 'is-nested'].filter(Boolean).join(' ') || undefined}>
+      {action ? (
+        <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0">{row}</div>
+          {action}
+        </div>
+      ) : (
+        row
       )}
       {below}
     </li>

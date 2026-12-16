@@ -65,7 +65,7 @@ export function useLaunchLinks(handlers: LaunchLinkHandlers) {
     } else if (tabParam === 'character') {
       // The Athlete tab is now part of Progress; old links and shortcuts land there.
       handlers.onOpenTab('analytics');
-    } else if (tabParam && ['train', 'analytics', 'program'].includes(tabParam)) {
+    } else if (tabParam && ['train', 'analytics', 'program', 'nutrition'].includes(tabParam)) {
       handlers.onOpenTab(tabParam as TabId);
     }
 

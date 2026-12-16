@@ -145,6 +145,9 @@ import { Milestone } from './engine/milestones';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useWearableSync } from './hooks/useWearableSync';
 import { useLaunchLinks } from './hooks/useLaunchLinks';
+import { useNutrition } from './hooks/useNutrition';
+import { buildFoodDay, dayKindFor, describeFoodDay } from './engine/nutrition';
+import { isTrainingDate, trainingDaysOf } from './services/sessionSchedule';
 import { useDialogKeyboard } from './hooks/useDialogKeyboard';
 import { UnitsProvider } from './utils/unitsContext';
 import { HeightUnit, resolveHeightUnit, WeightUnit } from './utils/units';
@@ -161,7 +164,7 @@ import type {
 } from './components/onboarding/OnboardingModal';
 import { mergeDetectedActivities } from './engine/activeDays';
 import { loadDismissedActivityIds } from './services/storage';
-import { localDateString } from './utils/date';
+import { localDateString, workoutDay } from './utils/date';
 
 const ONBOARDING_LOCATION_STEP: OnboardingStep = 2;
 
@@ -170,6 +173,7 @@ import type { MeasurementEntry } from './components/analytics/WeightLogModal';
 import { isDoneWorkingSet, isLoggedWorkingSet, setWeightKg, isWorkingSet } from './engine/sets';
 const AnalyticsTab = lazy(() => import('./components/analytics/AnalyticsTab').then((m) => ({ default: m.AnalyticsTab })));
 const ProgramTab = lazy(() => import('./components/program/ProgramTab').then((m) => ({ default: m.ProgramTab })));
+const NutritionTab = lazy(() => import('./components/nutrition/NutritionTab').then((m) => ({ default: m.NutritionTab })));
 const AICoachChatModal = lazy(() => import('./components/assistant/AICoachChatModal').then((m) => ({ default: m.AICoachChatModal })));
 const OnboardingModal = lazy(() => import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal })));
 const GoogleAuthModal = lazy(() => import('./components/auth/GoogleAuthModal').then((m) => ({ default: m.GoogleAuthModal })));
@@ -344,8 +348,19 @@ export const App: React.FC = () => {
   const activitySync = useActivitySync({ profile, setProfile: activityWrites.profile, activities, setActivities: activityWrites.activities, setBiometrics: activityWrites.biometrics, workouts, notify });
   const activeDates = activeDayDates(activities);
 
+  // Nutrition, on a phone that opened its private link (nutritionAccess.ts). Before useLaunchLinks, which clears the link.
+  const nutrition = useNutrition(authUser?.id, () => {
+    setAiCoachOpen(false);
+    setActiveTab('nutrition');
+  });
+  // Signed out, or on a phone without the link: the tab isn't there to be on.
+  useEffect(() => {
+    if (activeTab === 'nutrition' && !nutrition.visible) setActiveTab('train');
+  }, [activeTab, nutrition.visible]);
   useLaunchLinks({
-    onOpenTab: (tab) => setActiveTab(tab),
+    onOpenTab: (tab) => {
+      if (tab !== 'nutrition' || nutrition.visible) setActiveTab(tab);
+    },
     onOpenCoach: () => setAiCoachOpen(true),
     onOpenWatchSync: () => setWatchModalOpen(true),
     onOpenLogWeight: () => setLogWeightRequest((n) => n + 1),
@@ -363,6 +378,8 @@ export const App: React.FC = () => {
 
   // Derived calculations
   const bodyweightEmaKg = getLatestBodyweightEma(biometrics, 80.0);
+  const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
+  const trainedDates = useMemo(() => new Set<string>(workouts.filter((w) => w.completed).map(workoutDay)), [workouts]);
   // The 80 kg fallback only seeds internal estimates (starting loads); it is never shown as the athlete's weight.
   // Zeros mean "no data" — never fabricate recovery metrics for athletes without a wearable.
   const latestBiometrics: BiometricLog = biometrics[biometrics.length - 1] || {
@@ -374,6 +391,18 @@ export const App: React.FC = () => {
     steps: 0,
     activeZoneMinutes: 0,
   };
+
+  // Today's food in words for the coach, answered on the phone; undefined while Nutrition is hidden.
+  const todayStr = localDateString();
+  const foodToday = nutrition.visible
+    ? describeFoodDay(
+        buildFoodDay(
+          nutrition.data,
+          todayStr,
+          dayKindFor(nutrition.data, todayStr, { days: trainingDaysOf(profile.habitAnchor), trainedDates, isTrainingDate, changes: profile.weekDayChanges })
+        )
+      )
+    : undefined;
 
   const activeWearable = getActiveWearableProvider(profile);
 
@@ -606,6 +635,7 @@ export const App: React.FC = () => {
       commit('restore_from_device_mirror', 'activeWorkout', loadActiveWorkout());
       setExercises(loadExercises());
       commit('restore_from_device_mirror', 'activities', loadActivities());
+      nutrition.reload();
     });
     return () => {
       cancelled = true;
@@ -1816,6 +1846,7 @@ export const App: React.FC = () => {
       commit('import_backup', 'activeWorkout', restored.activeWorkout);
       setExercises(restored.exercises);
       commit('import_backup', 'activities', restored.activities || []);
+      if (restored.nutrition) nutrition.setData(restored.nutrition);
       trackMetric('backup.executed', 1, { kind: 'json_import', outcome: 'success' });
       setToast({ message: 'Workout and biometric backup restored successfully!',
         tag: 'Restored',
@@ -1977,6 +2008,7 @@ export const App: React.FC = () => {
     commit('restore_cloud_backup', 'activeWorkout', restored.activeWorkout);
     setExercises(restored.exercises);
     commit('restore_cloud_backup', 'activities', restored.activities || []);
+    if (restored.nutrition) nutrition.setData(restored.nutrition);
     trackMetric('backup.executed', 1, { kind: 'drive_restore', outcome: 'success' });
     setToast({
       title: 'Encrypted backup restored',
@@ -2011,6 +2043,7 @@ export const App: React.FC = () => {
     commit('delete_all_data', 'activeWorkout', wiped.activeWorkout);
     setExercises(wiped.exercises);
     commit('delete_all_data', 'activities', []);
+    nutrition.reset();
     resetCoachSession();
     clearAiGenerationCaches();
     clearKnowledgeGraphCache();
@@ -2105,7 +2138,7 @@ export const App: React.FC = () => {
       {/* Main Mobile Container */}
       <main className="flex-1 max-w-md mx-auto w-full px-4 pt-3 relative">
         <Suspense fallback={<div className="wk-card wk-body" role="status">Loading…</div>}>
-        <ErrorBoundary key={activeTab} area={activeTab === 'train' ? 'Workout' : activeTab === 'analytics' ? 'Progress' : activeTab === 'program' ? 'Program' : 'Treise'}>
+        <ErrorBoundary key={activeTab} area={activeTab === 'train' ? 'Workout' : activeTab === 'analytics' ? 'Progress' : activeTab === 'program' ? 'Program' : activeTab === 'nutrition' ? 'Nutrition' : 'Treise'}>
         {activeTab === 'train' && (
           <TrainTab
             onFocusChange={setWorkoutFocus}
@@ -2202,6 +2235,19 @@ export const App: React.FC = () => {
             }
             onAcceptIntervention={handleAcceptIntervention}
             onDismissIntervention={handleDismissIntervention}
+          />
+        )}
+
+        {activeTab === 'nutrition' && nutrition.visible && (
+          <NutritionTab
+            data={nutrition.data}
+            onChange={nutrition.setData}
+            trainingDays={trainingDaysOf(profile.habitAnchor)}
+            weekDayChanges={profile.weekDayChanges}
+            trainedDates={trainedDates}
+            bodyweightKg={hasWeighIn ? bodyweightEmaKg : undefined}
+            planText={nutrition.planText}
+            onPlanTextUsed={nutrition.clearPlanText}
           />
         )}
 
@@ -2311,6 +2357,7 @@ export const App: React.FC = () => {
           readinessState={readiness.state}
           weeklyVolume={weeklyVolume}
           activities={activities}
+          foodToday={foodToday}
           place={
             coachLaunchRequest?.place ?? {
               tab: activeTab === 'program' ? 'program' : activeTab === 'analytics' ? 'analytics' : 'train',
@@ -2483,6 +2530,7 @@ export const App: React.FC = () => {
           }
         }}
         isChatOpen={aiCoachOpen}
+        showNutrition={nutrition.visible}
         onOpenAICoach={() => {
           setCoachLaunchRequest(null);
           setAiCoachOpen((prev) => !prev);

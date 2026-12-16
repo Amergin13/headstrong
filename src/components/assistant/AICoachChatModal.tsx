@@ -81,6 +81,8 @@ interface AICoachChatModalProps {
   /** The athlete's knowledge graph, built once in App.tsx; the component builds its own only when rendered alone (embed, design system). */
   knowledgeGraph?: AthleteKnowledgeGraph;
   activities?: ActivityLog[];
+  /** Today's food in words, only where Nutrition shows. */
+  foodToday?: string;
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
   onClose: () => void;
@@ -311,6 +313,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   readinessState,
   weeklyVolume,
   activities,
+  foodToday,
   knowledgeGraph,
   place,
   onClose,
@@ -797,6 +800,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           readinessState,
           weeklyVolume,
           activities,
+          foodToday,
           place,
           routeName: place.tab,
           threadMemory: {
