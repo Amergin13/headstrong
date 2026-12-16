@@ -494,7 +494,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <p className="wk-body mt-2">
         Every set shows the weight, reps and reps in the tank, worked out from what you last lifted. Beat it, and your next target goes up.
       </p>
-      {evidence('Setting weights from reps in the tank matched or beat fixed-percentage programs (Helms et al., 2018).')}
       <fieldset style={{ marginTop: 20 }}>
         <legend className="wk-meta-title mb-2" style={{ color: 'var(--color-text-muted)' }}>
           Your goal
