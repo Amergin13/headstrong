@@ -11,6 +11,8 @@ export type { RestTimerContext };
 interface RestTimerModalProps {
   initialSeconds?: number;
   context?: RestTimerContext;
+  /** The tab bar is on screen, so the timer sits above it; during a workout the tab bar is hidden. */
+  aboveNav?: boolean;
   onDismiss: () => void;
 }
 
@@ -25,6 +27,7 @@ interface RestTimerModalProps {
 export const RestTimerModal: React.FC<RestTimerModalProps> = ({
   initialSeconds = 90,
   context,
+  aboveNav = true,
   onDismiss,
 }) => {
   const [endsAt] = useState(() => Date.now() + initialSeconds * 1000);
@@ -86,7 +89,7 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
     <aside
       aria-label="Rest timer"
       className="fixed left-3 right-3 z-40 max-w-md mx-auto"
-      style={{ bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}
+      style={{ bottom: `calc(${aboveNav ? 96 : 16}px + env(safe-area-inset-bottom, 0px))` }}
     >
       <div
         className="wk-card transition-all duration-300 shadow-2xl"

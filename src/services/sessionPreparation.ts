@@ -30,7 +30,7 @@ import { isWorkingSet, setWeightKg } from '../engine/sets';
 import { maxSwapStartWeightKg } from './swapRecommendations';
 import { loadIncrementFor, minimumImplementWeightKg } from '../engine/progressionRules';
 import { getPlanById } from '../engine/trainingPlans';
-import { isCalibrationWeek, markFirstWorkoutBack } from '../engine/periodization';
+import { daysSinceLastWorkout, isCalibrationWeek, markFirstWorkoutBack, RETURN_AFTER_GAP_DAYS } from '../engine/periodization';
 
 export interface SessionPreparationContext {
   history: WorkoutSession[];
@@ -51,7 +51,9 @@ export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPrep
   const unit = ctx.unit || 'kg';
   // A new lifter's first week finds starting weights; a first workout back after a gap restarts gently.
   // Primary lifts first, whatever order the plan or import wrote (exerciseOrder.ts).
-  const session = markFirstWorkoutBack(markCalibration(withPrimaryLiftsFirstSession(input), ctx.history), ctx.history);
+  const ordered = markFirstWorkoutBack(markCalibration(withPrimaryLiftsFirstSession(input), ctx.history), ctx.history);
+  // Weights worked out again make any kept gym version out of date.
+  const session = { ...ordered, exercises: ordered.exercises.map((ex) => (ex.gymVersion ? { ...ex, gymVersion: undefined } : ex)) };
   const personalized = personalizeSessionLoads(session, {
     history: ctx.history,
     bodyweightKg: ctx.bodyweightKg,
@@ -87,6 +89,43 @@ export function prepareSessionForAthlete(input: WorkoutSession, ctx: SessionPrep
       };
     }),
   };
+}
+
+/**
+ * Switching kg/lb on a workout not yet started: each weight is rounded to real plates and dumbbells in
+ * the new unit, always from the weight as planned, so kg to lb and back changes nothing.
+ */
+export function replanSessionForUnit(session: WorkoutSession, unit: WeightUnit): WorkoutSession {
+  const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
+  const convert = (ex: ExerciseSession): ExerciseSession => {
+    const loaded = !ex.isWeightedCalisthenic && !ex.isAssisted && ex.equipment !== 'bodyweight';
+    return {
+      ...ex,
+      ...(ex.gymVersion ? { gymVersion: convert(ex.gymVersion) } : {}),
+      sets: ex.sets.map((s) => {
+        const now = setWeightKg(s);
+        if (now <= 0) return s;
+        const snap = (kg: number, u: WeightUnit) =>
+          snapLoadKg(kg, u, ex.equipment, loaded && isWorkingSet(s) ? minimumImplementWeightKg(ex, u) : 0);
+        const before = s.weightBeforeUnitSwitchKg;
+        // A weight changed by hand since the last switch is the one to keep.
+        const planned = before !== undefined && Math.abs(snap(before, other) - now) < 0.01 ? before : now;
+        const next = snap(planned, unit);
+        return { ...s, targetWeightKg: next, actualWeightKg: next, weightBeforeUnitSwitchKg: planned };
+      }),
+    };
+  };
+  return { ...session, exercises: session.exercises.map(convert) };
+}
+
+/**
+ * True when a plan workout waiting since before a long break should be worked out again as the first
+ * workout back (markFirstWorkoutBack): it was prepared when the break had not happened yet.
+ */
+export function needsFirstBackReplan(session: WorkoutSession, history: WorkoutSession[], today: string): boolean {
+  if (session.completed || session.exercises.some((ex) => ex.firstBackAfterDays !== undefined || ex.sets.some((s) => s.completed))) return false;
+  const gap = daysSinceLastWorkout(history, today);
+  return gap !== undefined && gap >= RETURN_AFTER_GAP_DAYS;
 }
 
 /**

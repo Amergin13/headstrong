@@ -625,6 +625,7 @@ export const SYSTEM_EVENTS = {
   seed_owner_program: "Load the owner's saved program once",
   sync_plan_workout: "Keep the unstarted workout equal to the plan's next one",
   recovery_replan: 'Re-plan an unstarted workout when recovery changes',
+  first_back_replan: 'Re-plan a waiting workout as the first one back after a long break',
   overlay_expired: 'End a temporary location when it expires',
   undo: 'Undo the last change (1-tap undo)',
   wearable_sync: 'Readings and workouts synced from a connected wearable',

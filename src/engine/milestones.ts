@@ -37,16 +37,17 @@ export function evaluateExerciseProgress(
   currentReps: number,
   previousBestWeightKg?: number,
   previousBestReps?: number,
-  maxReps: number = 12
+  maxReps: number = 12,
+  formatWeight: (kg: number) => string = (kg) => `${kg} kg`
 ): Milestone | null {
   if (!previousBestWeightKg || !previousBestReps) return null;
 
   if (currentWeightKg > previousBestWeightKg && currentReps >= 6) {
     const delta = Math.round((currentWeightKg - previousBestWeightKg) * 10) / 10;
     return {
-      title: 'Weight PR',
-      description: `Lifted +${delta} kg on ${exerciseName} (${currentWeightKg} kg × ${currentReps})!`,
-      tag: 'Weight PR',
+      title: 'Personal best',
+      description: `${exerciseName}: ${formatWeight(currentWeightKg)} × ${currentReps}, ${formatWeight(delta)} more than your best.`,
+      tag: 'Personal best',
     };
   }
 
@@ -61,9 +62,9 @@ export function evaluateExerciseProgress(
   if (currentWeightKg >= previousBestWeightKg && currentReps > previousBestReps) {
     const repDelta = currentReps - previousBestReps;
     return {
-      title: 'Rep PR',
-      description: `Added +${repDelta} rep${repDelta > 1 ? 's' : ''} on ${exerciseName} (${currentWeightKg} kg × ${currentReps})!`,
-      tag: 'Rep PR',
+      title: 'Personal best',
+      description: `${exerciseName}: ${formatWeight(currentWeightKg)} × ${currentReps}, ${repDelta} more rep${repDelta > 1 ? 's' : ''} than your best.`,
+      tag: 'Personal best',
     };
   }
 

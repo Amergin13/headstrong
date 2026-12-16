@@ -29,7 +29,7 @@ import { ExerciseSwapModal, ExerciseSwapScope } from './ExerciseSwapModal';
 import { PlateCalculatorModal } from './PlateCalculatorModal';
 import { WorkoutFinishScreen } from './WorkoutFinishScreen';
 import { PastWorkoutModal } from '../program/PastWorkoutModal';
-import { buildCompletedExerciseSummaries, buildWorkoutFinish } from '../../services/workoutFinish';
+import { buildCompletedExerciseSummaries, WorkoutFinish, buildWorkoutFinish } from '../../services/workoutFinish';
 import {
   WhoopWorkoutStrainSummary,
   fetchWhoopWorkoutStrain,
@@ -137,7 +137,12 @@ interface TrainTabProps {
       onApplyLeverageUpgrade?: () => void;
     }
   ) => void;
-  onFinishWorkout: (whoopTelemetry?: WhoopWorkoutStrainSummary) => void;
+  /** Saves the workout and moves the program on; called as soon as Finish is pressed. */
+  onFinishWorkout: () => void;
+  /** The finish screen closed, with anything a watch measured meanwhile. */
+  onCloseFinish?: (whoopTelemetry?: WhoopWorkoutStrainSummary) => void;
+  /** The rest timer is open: leaves room under the page so nothing sits behind it. */
+  resting?: boolean;
   onShiftWorkout: () => void;
   onSwitchLocation?: (location: TrainingLocation) => void;
   /** Opens the Program tab (plan overview, weeks, splits). */
@@ -194,6 +199,8 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onUpdateWorkout,
   onSetCompleted,
   onFinishWorkout,
+  onCloseFinish,
+  resting = false,
   onShiftWorkout,
   onSwitchLocation,
   onOpenProgram,
@@ -211,7 +218,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const [detailExerciseId, setDetailExerciseId] = useState<string | null>(null);
   const [swappingExercise, setSwappingExercise] = useState<ExerciseSession | null>(null);
   const [plateCalcWeight, setPlateCalcWeight] = useState<number | null>(null);
-  const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [workoutFinish, setWorkoutFinish] = useState<WorkoutFinish | null>(null);
   const [previewPastWorkout, setPreviewPastWorkout] = useState<WorkoutSession | null>(null);
   const [showWorkoutDisplayModal, setShowWorkoutDisplayModal] = useState(false);
   const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
@@ -466,12 +473,14 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   const activeWorkoutRef = useRef(activeWorkout);
   activeWorkoutRef.current = activeWorkout;
+  /** The workout just finished: its sets date the watch readings while the finish screen is open. */
+  const finishedWorkoutRef = useRef<WorkoutSession | null>(null);
   const whoopConfigured = isWhoopConfigured(profile);
 
   const syncWhoopWorkoutTelemetry = useCallback(() => {
     if (!profile.whoopAccessToken) return;
     setIsSyncingWhoopStrain(true);
-    const setTimes = activeWorkoutRef.current.exercises
+    const setTimes = (finishedWorkoutRef.current ?? activeWorkoutRef.current).exercises
       .flatMap((ex) => ex.sets)
       .filter((st) => st.completed && st.completedAt)
       .map((st) => new Date(st.completedAt as string).getTime())
@@ -493,7 +502,21 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const handleFinishWorkoutClick = () => {
     triggerHaptic('success');
     setWhoopStrainSummary(null);
-    setShowSummaryModal(true);
+    finishedWorkoutRef.current = activeWorkout;
+    // Built from the workout as logged, before it is saved and the next one takes its place.
+    setWorkoutFinish(
+      buildWorkoutFinish({
+        profile,
+        workouts,
+        finished: activeWorkout,
+        activities,
+        biometrics,
+        exerciseCatalog,
+        bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? bodyweightEmaKg : undefined,
+        formatWeight: (kg) => units.formatPrecise(kg),
+      })
+    );
+    onFinishWorkout();
 
     if (whoopConfigured && profile.whoopAccessToken) {
       syncWhoopWorkoutTelemetry();
@@ -501,30 +524,11 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   };
 
   const handleCloseSummary = () => {
-    setShowSummaryModal(false);
+    setWorkoutFinish(null);
     const syncedTelemetry = whoopStrainSummary || undefined;
     setWhoopStrainSummary(null);
-    onFinishWorkout(syncedTelemetry);
+    onCloseFinish?.(syncedTelemetry);
   };
-
-  // What the finish screen shows, built once when it opens (the workout is saved when it closes).
-  const workoutFinish = useMemo(
-    () =>
-      showSummaryModal
-        ? buildWorkoutFinish({
-            profile,
-            workouts,
-            finished: activeWorkout,
-            activities,
-            biometrics,
-            exerciseCatalog,
-            bodyweightKg: biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? bodyweightEmaKg : undefined,
-            formatWeight: (kg) => units.formatPrecise(kg),
-          })
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showSummaryModal]
-  );
 
   // Week name and rule from the shared training block (engine/periodization.ts).
   const phaseMeta = blockWeek(mesoWeek);
@@ -1477,16 +1481,18 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         <button
           type="button"
           onClick={handleFinishWorkoutClick}
-          className="wk-button transition-transform active:scale-[0.98]"
+          className="wk-button flex-col transition-transform active:scale-[0.98]"
           style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
         >
           Finish workout
-          <span className="wk-caption block tabular-nums" style={{ opacity: 0.75 }}>
+          <span className="wk-caption block tabular-nums" style={{ color: 'inherit', opacity: 0.75 }}>
             {completedSets} of {totalSets} sets logged
             {liveTonnageKg > 0 ? ` • ${Math.round(units.toDisplay(liveTonnageKg)).toLocaleString()} ${units.unit}` : ''}
           </span>
         </button>
       )}
+      {/* Room to scroll the last sets and Finish clear of the rest timer. */}
+      {resting && <div aria-hidden="true" style={{ height: 132 }} />}
       </>)}
       </div>
 
@@ -1714,7 +1720,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
       )}
 
       {/* Workout finished: summary, personal bests and goals moved */}
-      {showSummaryModal && workoutFinish && (
+      {workoutFinish && (
         <WorkoutFinishScreen
           finish={workoutFinish}
           onDone={handleCloseSummary}
