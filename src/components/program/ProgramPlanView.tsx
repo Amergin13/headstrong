@@ -10,6 +10,8 @@ import { useUnits } from '../../utils/unitsContext';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume, plannedWeeklyMuscleSets } from '../../services/storage';
 import {
+  PlanWeekForecast,
+  PlanWeekOverview,
   PlanWorkoutOverview,
   TrainingPlan,
   buildPlanOverview,
@@ -44,11 +46,55 @@ import {
 import { WeeklyVolumeCard, WeeklyVolumeDetail } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel, type CarouselLead } from './ProgramAdaptationCarousel';
 
-/** The study on a suggestion to fit this week's workouts in (H1-19): the bronze brain, as on the Workout tab. */
-const WEEK_CHANGE_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
 import { ExerciseDetailModal } from '../train/ExerciseDetailModal';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import { standardsAge } from '../../engine/strengthStandards';
+
+/** The study on a suggestion to fit this week's workouts in (H1-19): the bronze brain, as on the Workout tab. */
+export const WEEK_CHANGE_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
+
+/** Workout layer: a workout's main lifts as its row says them (the template's, or what was done). */
+export function planWorkoutMainLifts(w: PlanWorkoutOverview, trainingPlan: TrainingPlan): string {
+  const names = (w.session?.exercises ?? trainingPlan.templates.find((t) => t.workoutNumber === w.workoutNumber)?.exercises ?? []).map((ex) => ex.name);
+  if (names.length === 0) return '';
+  const first = formatSentenceCase(names[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim());
+  return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
+}
+
+/**
+ * Training days decide when (H1-19): each lifting workout left this week goes on the next training day, in plan
+ * order; one that falls after Sunday has no date ("Next week": it waits, nothing is lost).
+ */
+export function planWeekPlannedDays(input: {
+  week: PlanWeekOverview;
+  workouts: WorkoutSession[];
+  trainingDays: WeekdayShort[];
+  todayStr: string;
+  weekChanges?: WeekDayChanges;
+  firstWorkoutNumber?: number;
+}): Map<number, string | undefined> {
+  const map = new Map<number, string | undefined>();
+  if (input.trainingDays.length === 0) return map;
+  const left = workoutsLeftInOrder(input.week.workouts, input.firstWorkoutNumber);
+  const trainedToday = input.workouts.some((w) => w.completed && workoutDay(w) === input.todayStr);
+  const dates = datesForWorkoutsLeft({ count: left.length, trainingDays: input.trainingDays, todayStr: input.todayStr, trainedToday, weekDayChanges: input.weekChanges });
+  left.forEach((w, i) => map.set(w.workoutNumber, dates[i]));
+  return map;
+}
+
+/** Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle (Weekly hard sets line 2). */
+export function planWeekWithout(
+  forecast: PlanWeekForecast | undefined,
+  week: PlanWeekOverview,
+  trainingPlan: TrainingPlan,
+  exerciseCatalog: ExerciseDefinition[]
+): { names: string[]; sets: Record<string, number> } | undefined {
+  const numbers = forecast && !forecast.onTrack ? forecast.notFitting ?? [] : [];
+  if (numbers.length === 0) return undefined;
+  const rows = numbers.map((n) => week.workouts.find((w) => w.workoutNumber === n)).filter((w): w is NonNullable<typeof w> => Boolean(w));
+  const templates = numbers.map((n) => trainingPlan.templates.find((t) => t.workoutNumber === n)).filter((t): t is NonNullable<typeof t> => Boolean(t));
+  return { names: rows.map((w) => formatSentenceCase(w.label)), sets: plannedWeeklyMuscleSets(templates, exerciseCatalog) };
+}
 
 function describeProgramOverride(
   ov: NonNullable<UserProfile['programOverrides']>[number],
@@ -290,13 +336,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     () => activePlanWeekVolume(profile, workouts, exerciseCatalog, activities),
     [profile, workouts, exerciseCatalog, activities]
   );
-  // Workout layer: each workout's main lifts (the template's, or what was done).
-  const mainLifts = (w: PlanWorkoutOverview): string => {
-    const names = (w.session?.exercises ?? trainingPlan.templates.find((t) => t.workoutNumber === w.workoutNumber)?.exercises ?? []).map((ex) => ex.name);
-    if (names.length === 0) return '';
-    const first = formatSentenceCase(names[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim());
-    return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
-  };
+  const mainLifts = (w: PlanWorkoutOverview): string => planWorkoutMainLifts(w, trainingPlan);
   const [openPhases, setOpenPhases] = useState<number[]>([]);
   // Do legs first (H1-19): any lifting workout left this week can go before the next one, which stays next.
   // Not while another workout is under way on the Workout tab, so nothing logged is replaced.
@@ -323,16 +363,11 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const todayStr = localDateString();
   const trainingDays = trainingDaysOf(profile.habitAnchor);
   const weekChanges = weekChangesFor(profile.weekDayChanges, todayStr);
-  const plannedDays = useMemo(() => {
-    const map = new Map<number, string | undefined>();
-    if (trainingDays.length === 0) return map;
-    const left = workoutsLeftInOrder(currentWeek.workouts, activeProgramWorkoutNumber);
-    const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
-    const dates = datesForWorkoutsLeft({ count: left.length, trainingDays, todayStr, trainedToday, weekDayChanges: weekChanges });
-    left.forEach((w, i) => map.set(w.workoutNumber, dates[i]));
-    return map;
+  const plannedDays = useMemo(
+    () => planWeekPlannedDays({ week: currentWeek, workouts, trainingDays, todayStr, weekChanges, firstWorkoutNumber: activeProgramWorkoutNumber }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges, activeProgramWorkoutNumber]);
+    [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges, activeProgramWorkoutNumber]
+  );
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
@@ -395,13 +430,10 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   const setWeekChanges = (next: Omit<WeekDayChanges, 'weekStart'>) =>
     onSetWeekDayChanges?.(cleanWeekDayChanges({ ...next, weekStart: weekStart(todayStr) }));
   // Short on days (H1-19): the workouts that don't fit this week and the sets they give each muscle (Weekly hard sets line 2).
-  const weekWithout = useMemo(() => {
-    const numbers = weekForecast && !weekForecast.onTrack ? weekForecast.notFitting ?? [] : [];
-    if (numbers.length === 0) return undefined;
-    const rows = numbers.map((n) => currentWeek.workouts.find((w) => w.workoutNumber === n)).filter((w): w is NonNullable<typeof w> => Boolean(w));
-    const templates = numbers.map((n) => trainingPlan.templates.find((t) => t.workoutNumber === n)).filter((t): t is NonNullable<typeof t> => Boolean(t));
-    return { names: rows.map((w) => formatSentenceCase(w.label)), sets: plannedWeeklyMuscleSets(templates, exerciseCatalog) };
-  }, [weekForecast, currentWeek, trainingPlan, exerciseCatalog]);
+  const weekWithout = useMemo(
+    () => planWeekWithout(weekForecast, currentWeek, trainingPlan, exerciseCatalog),
+    [weekForecast, currentWeek, trainingPlan, exerciseCatalog]
+  );
   // This week's suggestions lead the Suggested changes (H1-19): pick training days, or fit the week's workouts in.
   const weekLeads: CarouselLead[] = [
     ...(askTrainingDays

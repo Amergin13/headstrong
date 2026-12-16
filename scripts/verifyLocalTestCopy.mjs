@@ -81,7 +81,7 @@ function verifyAllScenariosInChrome() {
   }
 
   const expectations = [
-    ['fresh-onboarding', ['Know exactly what to lift today', 'role="dialog"', 'Local Test Lab']],
+    ['fresh-onboarding', ['Know exactly what to lift', 'role="dialog"', 'Local Test Lab']],
     ['starter-day1-calibrated', ['Week 1: Start at weights that fit you', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
     ['returning-cycle-2', ['Cycle 2', '6-week starter plan', 'Open Local Test Lab']],

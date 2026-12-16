@@ -3743,6 +3743,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const stripAfter = (n: number) =>
           ss.buildWeekStrip({
             workouts: [doneAt(n, '2026-12-13T12:00:00')],
+            // Pinned to the scenario's day: a generated workout is otherwise dated the real today.
             nextSession: { ...genPlan(MUSCLE_BUILDING_PLAN, n + 1), date: '2026-12-13' },
             plan: MUSCLE_BUILDING_PLAN,
             programType: 'muscle_building_6wk' as never,
@@ -12618,11 +12619,12 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         pattern?.kind === 'frequency' &&
           pattern.best.label === 'twice a week' &&
           pattern.other.label === 'once a week' &&
-          /^Your estimated max rose fastest when you trained it twice a week: about [\d.]+ kg every 4 weeks, against [\d.]+ kg at once a week\./.test(patternSummary) &&
+          // The latest session set a new best: that leads, and the pattern is line 2 with how the lift is trained lately.
+          /^New best on .+\nIt rose fastest when you trained it twice a week \(about [\d.]+ kg every 4 weeks, against [\d.]+ kg at once a week\); lately it's been once a week\.$/.test(patternSummary) &&
           !/highest it has been|\d+ sessions, about/.test(patternSummary) &&
           learnedLiftPattern(shortChart, '2026-12-01') === undefined &&
           !/rose fastest/.test(shortSummary),
-        `Exercise History summary: the pattern learned from the athlete's own blocks leads, and is only stated with enough history ("${patternSummary.replace(/\n/g, ' / ')}" | "${shortSummary.replace(/\n/g, ' / ')}")`
+        `Exercise History summary: a new best leads, then the pattern learned from the athlete's own blocks, only stated with enough history ("${patternSummary.replace(/\n/g, ' / ')}" | "${shortSummary.replace(/\n/g, ' / ')}")`
       );
     }
 

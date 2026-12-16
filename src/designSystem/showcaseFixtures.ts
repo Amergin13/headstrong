@@ -50,7 +50,7 @@ import { buildWeekStrip } from '../services/sessionSchedule';
 import { calculateWeeklyMuscleVolume } from '../services/storage';
 import { buildWorkoutFinish, buildCompletedExerciseSummaries } from '../services/workoutFinish';
 import { knowledgeGraphFor, EXERCISE_SCIENCE_KNOWLEDGE_BASE } from '../engine/knowledgeGraph';
-import { localDateOffset, localDateString } from '../utils/date';
+import { DAY_MS, localDateOffset, localDateString, parseLocalDate } from '../utils/date';
 import { bodyFormatters, WeightUnit } from '../utils/units';
 import { isWorkingSet, setWeightKg } from '../engine/sets';
 
@@ -109,7 +109,70 @@ function buildEarlierHistory(recent: WorkoutSession[], now: Date): WorkoutSessio
       });
     });
   });
-  return out.sort((x, y) => x.date.localeCompare(y.date));
+  return benchTwiceAWeekSpells(out).sort((x, y) => x.date.localeCompare(y.date));
+}
+
+/** Twice-a-week bench spells: every other quarter (3 blocks of 4 weeks) the push workout comes twice a week. */
+const BENCH_SPELL_BLOCKS = 3;
+/** How much faster the bench rises in a twice-a-week week than in a once-a-week week. */
+const BENCH_TWICE_A_WEEK_PACE = 6;
+
+/**
+ * The bench press in the sample athlete's two earlier years, as their own history would teach it (learnedLiftPattern):
+ * every other quarter they benched twice a week, and those were the months it rose fastest. The push workout gains a
+ * second weekly session in those spells, and the bench climbs from the same start to the same end, faster in them.
+ */
+function benchTwiceAWeekSpells(history: WorkoutSession[]): WorkoutSession[] {
+  const benchOf = (w: WorkoutSession) => w.exercises.find((e) => e.exerciseId === BENCH_ID);
+  const push = history.filter((w) => benchOf(w)).sort((a, b) => a.date.localeCompare(b.date));
+  if (push.length < 2) return history;
+  const t0 = parseLocalDate(push[0].date).getTime();
+  const blockOf = (date: string) => Math.floor((parseLocalDate(date).getTime() - t0) / DAY_MS / 28);
+  const twice = (date: string) => Math.floor(blockOf(date) / BENCH_SPELL_BLOCKS) % 2 === 1;
+  // A second push session 3 days after each one in a twice-a-week spell.
+  const extra = push
+    .filter((w) => twice(w.date))
+    .map((w) => {
+      const date = localDateOffset(3, parseLocalDate(w.date));
+      return { ...w, id: `${w.id}-second`, date, completedAt: `${date}T18:45:00`, exercises: w.exercises.map((e) => ({ ...e, id: `${e.id}-second`, sets: e.sets.map((st) => ({ ...st, id: `${st.id}-second` })) })) };
+    })
+    .filter((w) => w.date < push[push.length - 1].date);
+  const sessions = [...push, ...extra].sort((a, b) => a.date.localeCompare(b.date));
+  // Where the bench is along its climb at each session: each week adds 1, or BENCH_TWICE_A_WEEK_PACE in a spell.
+  const pace = sessions.map((w) => (twice(w.date) ? BENCH_TWICE_A_WEEK_PACE / 2 : 1));
+  const climbed = pace.map((_, i) => pace.slice(0, i).reduce((a, b) => a + b, 0));
+  const total = climbed[climbed.length - 1] || 1;
+  const first = benchOf(push[0])!;
+  const last = benchOf(push[push.length - 1])!;
+  const weightOf = (e: ExerciseSession) => Math.max(0, ...e.sets.map((st) => setWeightKg(st)));
+  const [fromKg, toKg] = [weightOf(first), weightOf(last)];
+  // Reps climb at each weight (7 up to 10), then the weight goes up: the double progression the app prescribes.
+  let atWeight = 0;
+  let prevKg = -1;
+  const rebuilt = new Map(
+    sessions.map((w, i) => {
+      const weightKg = Math.round((fromKg + ((toKg - fromKg) * climbed[i]) / total) / 2.5) * 2.5;
+      atWeight = weightKg === prevKg ? atWeight + 1 : 0;
+      prevKg = weightKg;
+      const bench = benchOf(w)!;
+      const r = Math.min(10, 7 + atWeight);
+      return [
+        w.id,
+        {
+          ...w,
+          exercises: w.exercises.map((e) =>
+            e !== bench
+              ? e
+              : {
+                  ...e,
+                  sets: e.sets.map((st, n) => ({ ...st, targetWeightKg: weightKg, actualWeightKg: weightKg, targetReps: r, actualReps: n === e.sets.length - 1 ? r - 1 : r })),
+                }
+          ),
+        },
+      ];
+    })
+  );
+  return [...history.map((w) => rebuilt.get(w.id) ?? w), ...extra.map((w) => rebuilt.get(w.id)!)];
 }
 
 export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
