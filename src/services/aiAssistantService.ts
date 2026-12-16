@@ -32,6 +32,7 @@ import { standardsAge } from '../engine/strengthStandards';
 import { asksAboutFoodOrWeight, classifySafetySignal, exerciseStressesBodyPart, foodRiskAcross, withoutFoodOrWeightFigures, type FoodRisk } from '../engine/safetySignals';
 import { actionFor, isBodyReading, isTapeReading, mentionsIn, messageAllowsActions, readingTerms, TAPE_READINGS, termsPattern } from '../engine/objectModel';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { proteinTargetG } from '../engine/energyTargets';
 import {
   AssistantActionPayload,
   AssistantActionType,
@@ -185,6 +186,10 @@ export interface AssistantProcessInput {
   weeklyVolume?: Record<string, number>;
   /** Logged active days, so plan position and streak match the Program page and header. */
   activities?: ActivityLog[];
+  /** Today's food in words (describeFoodDay), only where Nutrition shows. Answered on the phone, never sent to a model. */
+  foodToday?: string;
+  /** The daily calorie target in words (describeEnergyTarget). Answered on the phone, never sent to a model. */
+  foodTarget?: string;
   /** Screen / goal where the athlete opened the coach, used to contextualize advice and prompts. */
   place?: CoachPlace;
   /** Current active app route / tab name for working-state grounding. */
@@ -1607,6 +1612,8 @@ async function processAssistantMessageCore(
     progressSummary: () => buildProgressSummary(workouts, profile.weightUnit || 'kg'),
     strengthLevels: strengthLevelsAnswer,
     weeklySets: (message) => answerWeeklySets(message, kg),
+    foodToday: input.foodToday,
+    foodTarget: input.foodTarget,
     place: input.place,
     knowledgeGraph: kg,
   });
@@ -3422,7 +3429,7 @@ async function processAssistantMessageCore(
         const isPostWorkout = /\b(after|post[\s-]?workout|post[\s-]?training)\b/.test(lowerMsg);
         // A gram figure needs a logged bodyweight; without one, only the per-kg guidance is given.
         const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
-        const dailyProtein = Math.round(bodyweightEmaKg * (profile.goalPhase === 'Cut / Recomp' ? 2.2 : 2.0));
+        const dailyProtein = proteinTargetG(profile.goalPhase, bodyweightEmaKg, profile.measuredHeightCm);
         const gramsNote = hasWeighIn ? ` (about ${dailyProtein} g)` : '';
         if (isPreWorkout) {
           answerText =

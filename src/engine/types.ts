@@ -1,7 +1,7 @@
 import type { ActivityLog } from './activeDays';
 
 /** The app's four tabs (Workout, Program, AI Coach, Progress). */
-export type TabId = 'train' | 'program' | 'chat' | 'analytics';
+export type TabId = 'train' | 'program' | 'nutrition' | 'chat' | 'analytics';
 
 export type StrengthPillar =
   | 'Squat'

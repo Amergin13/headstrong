@@ -9,6 +9,7 @@
  * - weight changes: the double progression rule (PROGRESSION_RULES), read from the logged sets
  */
 import { StrengthPillar } from '../engine/types';
+import { asksAboutFoodToday } from '../engine/nutrition';
 import { coachIntentMatches, CoachIntentId } from './coachIntents';
 import { evaluateHabitAnchor, forecastPlanWeek } from './sessionSchedule';
 import { formatSentenceCase, listAnd, plural } from '../utils/typography';
@@ -826,6 +827,10 @@ export interface EverydayContext {
   weeklySets?: (message: string) => string;
   /** The same progress summary the coach gives for "am I getting stronger". */
   progressSummary: () => string;
+  /** Today's food in words, only where Nutrition shows. */
+  foodToday?: string;
+  /** The daily calorie target in words, only where Nutrition shows. */
+  foodTarget?: string;
   place?: CoachPlace;
   knowledgeGraph?: AthleteKnowledgeGraph;
   now?: number;
@@ -874,6 +879,9 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (is('thanks') && words <= 4) {
     return `Any time. Next up is ${activeWorkout.name}.`;
   }
+
+  // Food logged today, against the athlete's own targets and meals.
+  if (ctx.foodToday && asksAboutFoodToday(msg)) return ctx.foodToday;
 
   // How hard to push: reps in reserve and failure, from today's plan.
   if (is('effort')) {
@@ -1154,13 +1162,15 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Calories and supplements: fixed guidance, no invented figures.
   if (is('calories')) {
+    if (ctx.foodTarget) return ctx.foodTarget;
+    const tracked = ctx.foodToday ? "Nutrition doesn't have a calorie target yet" : "I don't track food";
     const goal =
       profile.goalPhase === 'Cut / Recomp'
         ? 'To lose fat, eat a little less than you burn and keep protein high so you hold on to muscle.'
         : profile.goalPhase === 'Maingain'
         ? 'To stay lean, eat about what you burn, with enough protein.'
         : 'To build muscle, eat a little more than you burn, with enough protein.';
-    return `I don't track food, so I can't give you a calorie number. ${goal} Your weekly average weight is the check: log it in Progress → Body weight and adjust your portions by how it moves over two or three weeks. Ask me about protein for a daily target.`;
+    return `${tracked}, so I can't give you a calorie number. ${goal} Your weekly average weight is the check: log it in Progress → Body weight and adjust your portions by how it moves over two or three weeks. Ask me about protein for a daily target.`;
   }
   if (is('supplements')) {
     return `Creatine monohydrate is the one supplement with strong evidence for strength and muscle: 3–5 g a day, at any time, every day. It's considered safe for healthy adults; check with your doctor first if you have a kidney condition or take regular medication. Everything else matters far less than training, protein and sleep.`;

@@ -50,6 +50,17 @@ import {
   WAIST_CM_PER_KG_LOST,
 } from '../services/athleteGoals';
 import { GOAL_RATE } from '../services/progressSeries';
+import {
+  ACTIVITY_FACTOR,
+  FAT_LOSS_DEFICIT_KCAL,
+  FAT_MIN_G_PER_KG,
+  FAT_SHARE_OF_KCAL,
+  KCAL_PER_KG_BODYWEIGHT,
+  LOWEST_DAILY_KCAL,
+  PROTEIN_BMI_CAP,
+  PROTEIN_G_PER_KG,
+  WORKOUT_KCAL_PER_KG,
+} from './energyTargets';
 import { DEFAULT_ANCHOR_TRANSFER_RATIO, OWN_HISTORY_WINDOW_MS, UNILATERAL_ANCHOR_TRANSFER_RATIO } from './continuityEngine';
 import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
 import {
@@ -561,6 +572,36 @@ export const SCIENCE_RULES: ScienceRule[] = [
       'Garthe et al. (2011): losing 0.7% of bodyweight a week kept and built lean mass; 1.4% a week did not',
       'Iraki et al. (2019): a lean gain of 0.25–0.5% of bodyweight a week',
       'Helms et al. (2014): 0.5–1% a week when losing fat',
+    ],
+    poliquin: { relation: 'not_in_book', note: '' },
+    review: unreviewed,
+  },
+  {
+    id: 'energy-target',
+    area: 'Body composition',
+    rule: 'On Nutrition (one phone only, H3-01), daily calories = what the athlete burns, less or more what moves their weight at the goal\'s own pace. Burn = resting calories (from weight, height, age and sex) × their day apart from workouts, plus their workouts. Get Lean takes off 500 kcal a day, kept inside the 0.5–1% pace; Build Muscle adds the middle of its 0.25–0.5% pace, or the slow end for experienced lifters; Stay Lean matches the burn. Never under resting calories. Protein is 2.2 g per kg when losing fat and 2 g otherwise, fat a quarter of calories, carbs the rest. It is worked out again when the 7-day average moves by 1 kg or the goal, training or details change. No target under 18, with a saved eating disorder or condition that affects food, when underweight and losing, or under 1,200 kcal: those go to a doctor or registered dietitian. An equation is an estimate (about 8 in 10 people are within 10% at rest), so the weight trend is the check.',
+    values: {
+      'Day apart from workouts: sitting / on feet / physical': `× ${ACTIVITY_FACTOR.sitting} / ${ACTIVITY_FACTOR.feet} / ${ACTIVITY_FACTOR.physical}`,
+      'A workout (kcal per kg)': WORKOUT_KCAL_PER_KG,
+      'Energy in 1 kg of bodyweight (kcal)': KCAL_PER_KG_BODYWEIGHT,
+      'Fat-loss deficit (kcal a day)': FAT_LOSS_DEFICIT_KCAL,
+      'Protein (g per kg): Get Lean / others': `${PROTEIN_G_PER_KG['Cut / Recomp']} / ${PROTEIN_G_PER_KG.Maingain}`,
+      'Bodyweight counted for protein up to BMI': PROTEIN_BMI_CAP,
+      'Fat (share of calories)': FAT_SHARE_OF_KCAL,
+      'Least fat (g per kg)': FAT_MIN_G_PER_KG,
+      'Lowest target (kcal)': LOWEST_DAILY_KCAL,
+    },
+    code: ['src/engine/energyTargets.ts#workOutTarget', 'src/engine/energyTargets.ts#restingKcal', 'src/engine/energyTargets.ts#proteinTargetG'],
+    evidence: 'established',
+    sources: [
+      'ten Haaf and Weijs (2014): resting calories in recreational athletes aged 18–35; the weight-based equation was within 10% for 83% of men and 76% of women, general equations for under half',
+      'FAO/WHO/UNU (2004): activity levels, 1.40–1.69 sedentary or light and 1.70–1.99 active',
+      '2024 Adult Compendium of Physical Activities: lifting at 3.5–6 METs',
+      'Murphy and Koehler (2022): a deficit near 500 kcal a day stops gains in lean mass; larger ones should be avoided to keep it',
+      'Helms et al. (2014): losing 0.5–1% a week, with fat at 15–30% of calories',
+      'Iraki et al. (2019): 10–20% over maintenance for a gain of 0.25–0.5% a week (less when advanced), protein 1.6–2.2 g/kg and fat 0.5–1.5 g/kg',
+      'Morton et al. (2018): gains level off at 1.6 g/kg of protein (95% CI 1.0–2.2)',
+      'Energy per kg, the workout figure and the BMI cap for protein are common working values, not measured for the athlete',
     ],
     poliquin: { relation: 'not_in_book', note: '' },
     review: unreviewed,

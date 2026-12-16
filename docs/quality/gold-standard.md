@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**45 of 45 met.**
+**49 of 49 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -124,6 +124,19 @@ The athlete’s unit everywhere, and their training history never lost.
 | UC9.2 | Switching to lb and back leaves every weight as it was. | Met |
 | UC9.3 | A backup restores everything on a new phone. | Met |
 | UC9.4 | Delete all data asks first, then leaves nothing. | Met |
+
+## UC10: Nutrition, on the phone it is unlocked for
+
+One page for food, with a plan, only targets or neither; nobody else can tell it exists.
+
+**4 of 4 met**
+
+| ID | What good looks like | Result |
+|---|---|---|
+| UC10.1 | Without the private link there is no sign of Nutrition, and a wrong link changes nothing. | Met |
+| UC10.2 | With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals. | Met |
+| UC10.3 | Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods. | Met |
+| UC10.4 | A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone. | Met |
 
 ## ALL: Every screen
 
