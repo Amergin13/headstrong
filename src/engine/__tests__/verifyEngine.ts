@@ -9538,8 +9538,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         !onbIllusSrc.includes('stopColor="var(--color-status-info)"') &&
         /tone === 'telemetry'\s*\?\s*'var\(--color-status-info\)'/.test(sparklineSrc) &&
         setRowSrc.includes("set.completed ? 'var(--color-text-primary)' : 'var(--color-text-secondary)'") &&
-        setRowSrc.includes("background: 'var(--color-status-positive)'") && setRowSrc.includes("set.completed ? 'wk-tap' : 'wk-btn-secondary'") &&
-        setRowSrc.includes("stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
+        setRowSrc.includes("background: 'var(--color-status-positive)'") && setRowSrc.includes("done ? 'wk-tap' : 'wk-btn-secondary'") && setRowSrc.includes('done={set.completed}') &&
+        setRowSrc.includes("stroke={done ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
         setRowSrc.includes('wk-input-readonly'),
       'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header omits the streak flame icon, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
     );
@@ -10599,8 +10599,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     );
     assert(
       COACH_TOOL_DECLARATIONS.map((t) => t.name).join(',') ===
-        'reset_program,swap_exercise,adjust_workout_volume,save_athlete_memory,modify_workout_exercises,switch_location,update_home_equipment,switch_program,switch_goal_phase,log_rest_day,update_goals,update_progress_widgets,log_entry,delete_entry,modify_program,rebalance_program,log_workout_set,reorder_workout_exercises,update_exercise_note,override_recovery_gate,delete_athlete_memory,update_athlete_profile',
-      'All 22 AI-native coach tool declarations are registered'
+        'log_food,remove_food,reset_program,swap_exercise,adjust_workout_volume,save_athlete_memory,modify_workout_exercises,switch_location,update_home_equipment,switch_program,switch_goal_phase,log_rest_day,update_goals,update_progress_widgets,log_entry,delete_entry,modify_program,rebalance_program,log_workout_set,reorder_workout_exercises,update_exercise_note,override_recovery_gate,delete_athlete_memory,update_athlete_profile',
+      'All 24 coach tool declarations are registered'
     );
 
     const s51Profile: UserProfile = {
@@ -12356,7 +12356,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       setRowSrc57.includes("background: 'var(--color-status-positive)'") &&
-        setRowSrc57.includes("stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
+        setRowSrc57.includes("stroke={done ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
         setRowSrc57.includes('readOnly={set.completed}') &&
         setRowSrc57.includes('wk-input-readonly') &&
         setRowSrc57.includes("color: 'var(--wk-muted)'") &&
@@ -13254,7 +13254,10 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const fs61 = await import('fs');
     const path61 = await import('path');
     const generateHandlerSrc = fs61.readFileSync(path61.join(process.cwd(), 'api/coach/generate.ts'), 'utf8');
-    const { COACH_TOOL_DECLARATIONS: tools61 } = await import('../../services/coachTools');
+    const { COACH_TOOL_DECLARATIONS: allTools61, PHONE_ONLY_TOOLS: phoneOnly61 } = await import('../../services/coachTools');
+    // What the model is offered: every tool but the food ones, which run on the phone only.
+    const tools61 = allTools61.filter((t) => !phoneOnly61.includes(t.name));
+    assert(allTools61.length === 24 && phoneOnly61.join() === 'log_food,remove_food', 'Food tools are never offered to a model');
     const { resetFlashLiteState } = await import('../../services/geminiFlashLite');
     const { buildStarterPlan: buildStarter61 } = await import('../starterPlan');
     const { generatePlanWorkout: generatePlanWorkout61 } = await import('../muscleBuildingProgram');

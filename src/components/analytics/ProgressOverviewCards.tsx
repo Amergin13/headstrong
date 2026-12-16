@@ -389,6 +389,8 @@ interface Stat extends StatFigure {
   /** A well-known symbol that stands in for the label on screen (dumbbell for weight, clock for rest); the label is
    * still read aloud. Only for figures whose meaning the icon carries on its own. */
   icon?: LucideIcon;
+  /** The figure's own colour, as a dot beside its label (protein, carbs and fat on Nutrition). */
+  dot?: string;
   /** A change flag that belongs to this figure, shown right under it. */
   flag?: React.ReactNode;
   /** A second figure a tap turns the first over to, with what each side says aloud. */
@@ -434,7 +436,8 @@ export const StatRow: React.FC<{
               <span className="sr-only">{s.label}</span>
             </dt>
           ) : (
-            <dt className={sentenceLabels ? 'wk-meta-title' : 'wk-label'} style={{ overflowWrap: 'anywhere' }}>
+            <dt className={`${sentenceLabels ? 'wk-meta-title' : 'wk-label'}${s.dot ? ' flex items-center gap-1' : ''}`} style={{ overflowWrap: 'anywhere' }}>
+              {s.dot && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.dot }} aria-hidden="true" />}
               {s.label}
             </dt>
           )}

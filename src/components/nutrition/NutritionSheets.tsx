@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
 import {
   addEntry,
   allFoods,
@@ -9,8 +9,6 @@ import {
   eatSuggestions,
   foodSwaps,
   formatAmount,
-  isTargetTooLow,
-  kcalFromMacros,
   mainFigure,
   newNutritionId,
   NUTRIENT_KEYS,
@@ -18,13 +16,12 @@ import {
   NUTRIENT_UNIT,
   numbersForAmount,
   parseMealPlan,
+  recentFoods,
   removeEntries,
   replaceEntry,
   scaleNumbers,
   searchFoods,
-  planTargetIsChoice,
   setGoalTarget,
-  setTarget,
   suggestionNumbers,
   totalNumbers,
   updateMeal,
@@ -34,6 +31,7 @@ import {
   type FoodKind,
   type FoodNumbers,
   type FoodUnit,
+  type MacroKey,
   type MealSuggestion,
   type NutrientKey,
   type NutritionData,
@@ -44,11 +42,11 @@ import {
   LOWEST_DAILY_KCAL,
   missingDetails,
   workOutTarget,
-  type DailyActivity,
   type KnownBasis,
   type NoTarget,
 } from '../../engine/energyTargets';
 import type { Gender } from '../../engine/types';
+import { createFrameReader, lookUpBarcode, readBarcodeNumber } from '../../services/foodBarcode';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
@@ -56,13 +54,14 @@ import { HeaderActionButton } from '../common/Header';
 import { ObjectRow, ObjectRowList, ToggleRow } from '../common/ObjectRow';
 import { StatRow } from '../analytics/ProgressOverviewCards';
 
-/** Nutrition's sheets: a meal, one food, the food list, a food typed from its label, and Adjust. The last one shows. */
+/** Nutrition's sheets: a meal, one food, the food list, the barcode scanner, a food typed from its label, and Adjust. The last one shows. */
 export type AdjustSection = 'targets' | 'meals' | 'plan';
 export type NutritionSheet =
   | { kind: 'meal'; mealId: string }
   | { kind: 'food'; mealId: string; entryId?: string; suggestionId?: string; foodId?: string }
   | { kind: 'pick'; mealId: string }
-  | { kind: 'new-food'; mealId: string; name: string }
+  | { kind: 'scan'; mealId: string }
+  | { kind: 'new-food'; mealId: string; name: string; barcode?: string }
   | { kind: 'adjust'; section?: AdjustSection };
 
 export interface BodyDetails {
@@ -79,6 +78,7 @@ interface SheetsProps {
   day: FoodDay;
   today: string;
   known: KnownBasis;
+  stepsPerDay?: number;
   onDetails: (details: BodyDetails) => void;
   planText?: string;
   onPlanTextUsed: () => void;
@@ -166,11 +166,17 @@ const NumberGrid: React.FC<{ draft: NumberDraft; onChange: (d: NumberDraft) => v
   </div>
 );
 
-const numbersRow = (numbers: FoodNumbers) =>
+export const MACRO_COLOUR: Record<MacroKey, string> = {
+  proteinG: 'var(--color-macro-protein)',
+  carbsG: 'var(--color-macro-carbs)',
+  fatG: 'var(--color-macro-fat)',
+};
+
+export const numbersRow = (numbers: FoodNumbers) =>
   (['kcal', 'proteinG', 'carbsG', 'fatG'] as NutrientKey[]).map((k) => ({
     label: NUTRIENT_LABEL[k],
     value: numbers[k] === undefined ? '—' : Math.round(numbers[k] as number).toLocaleString('en-US'),
-    ...(k === 'kcal' ? {} : { unit: 'g' }),
+    ...(k === 'kcal' ? {} : { unit: 'g', dot: MACRO_COLOUR[k as MacroKey] }),
   }));
 
 export const NutritionSheets: React.FC<SheetsProps> = (props) => {
@@ -195,7 +201,8 @@ export const NutritionSheets: React.FC<SheetsProps> = (props) => {
   const shared = { ...props, mealOnDay: meal, back, open };
   if (sheet.kind === 'meal') return <MealSheet {...shared} />;
   if (sheet.kind === 'pick') return <PickSheet {...shared} />;
-  if (sheet.kind === 'new-food') return <NewFoodSheet {...shared} name={sheet.name} />;
+  if (sheet.kind === 'new-food') return <NewFoodSheet {...shared} name={sheet.name} barcode={sheet.barcode} />;
+  if (sheet.kind === 'scan') return <ScanSheet {...shared} />;
   const entry = data.entries.find((e) => e.id === sheet.entryId);
   const suggestion = meal.meal.suggestions.find((s) => s.id === sheet.suggestionId);
   const food = allFoods(data).find((f) => f.id === sheet.foodId);
@@ -263,45 +270,205 @@ const MealSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, b
   );
 };
 
-const per = (f: Food) => (f.unit === 'item' ? 'each' : `per ${f.per} ${f.unit}`);
-
-const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, back, open }) => {
+const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, back, open, setSheets }) => {
   const [query, setQuery] = useState('');
-  const foods = useMemo(() => searchFoods(query, data), [query, data]);
-  const mealId = mealOnDay.meal.id;
+  // As it was when the list opened, so a food just added doesn't jump to the top under the athlete's thumb.
+  const [listed] = useState(data);
+  const [recent] = useState(() => recentFoods(data));
+  const [added, setAdded] = useState<string[]>([]);
+  const searching = query.trim().length > 0;
+  const foods = useMemo(() => searchFoods(query, listed).filter((f) => searching || !recent.some((r) => r.key === f.id)), [query, listed, recent, searching]);
+  const { meal } = mealOnDay;
+  const log = (key: string, food: Pick<FoodEntry, 'name' | 'amount' | 'unit' | 'numbers' | 'foodId' | 'kind'>) => {
+    onChange((d) => addEntry(d, { ...food, id: newNutritionId(), date: day.date, mealId: meal.id, mealName: meal.name }));
+    setAdded((a) => [...a, key]);
+  };
+  const row = (key: string, food: Pick<FoodEntry, 'name' | 'amount' | 'unit' | 'numbers' | 'foodId' | 'kind'>) => {
+    const times = added.filter((k) => k === key).length;
+    return (
+      <ObjectRow
+        key={key}
+        title={food.name}
+        meta={[food.numbers.kcal !== undefined && `${Math.round(food.numbers.kcal)} kcal`, formatAmount(food.amount, food.unit), times > 0 && (times === 1 ? 'Added' : `Added ${times} times`)]}
+        onOpen={food.foodId ? () => open({ kind: 'food', mealId: meal.id, foodId: food.foodId }) : undefined}
+        action={<HeaderActionButton icon={Plus} label={`Add ${food.name}`} onClick={() => log(key, food)} />}
+      />
+    );
+  };
   return (
     <Sheet
-      title={`Add to ${mealOnDay.meal.name}`}
+      title={meal.name}
       onClose={back}
       footer={
-        <button type="button" className="wk-btn-secondary w-full" onClick={() => open({ kind: 'new-food', mealId, name: query.trim() })}>
-          Type in a food from its label
-        </button>
+        <>
+          <button type="button" className="wk-btn-secondary flex-1" onClick={() => open({ kind: 'new-food', mealId: meal.id, name: query.trim() })}>
+            New food
+          </button>
+          {added.length > 0 && (
+            <PrimaryButton half onClick={() => setSheets([])}>
+              Done
+            </PrimaryButton>
+          )}
+        </>
       }
     >
-      <input type="search" className="wk-field" placeholder="Search foods" aria-label="Search foods" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {foods.length ? (
-        <ObjectRowList ariaLabel="Foods">
-          {foods.map((f) => (
-            <ObjectRow
-              key={f.id}
-              title={f.name}
-              meta={[f.kind !== 'greens' && f.kind !== 'other' && f.numbers.kcal !== undefined ? `${Math.round(f.numbers.kcal)} kcal ${per(f)}` : per(f)]}
-              figure={mainFigure(f.kind, f.numbers)}
-              onOpen={() => open({ kind: 'food', mealId, foodId: f.id })}
-            />
-          ))}
-        </ObjectRowList>
-      ) : (
-        <p className="wk-body">No food called “{query.trim()}” yet. Type it in from its label and it's saved for next time.</p>
+      <div className="flex items-center gap-2">
+        <input type="search" className="wk-field min-w-0 flex-1" placeholder="Search foods" aria-label="Search foods" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <HeaderActionButton icon={ScanBarcode} label="Scan a barcode" onClick={() => open({ kind: 'scan', mealId: meal.id })} />
+      </div>
+      {!searching && recent.length > 0 && (
+        <section aria-labelledby="foods-recent">
+          <h4 id="foods-recent" className="wk-subhead">Recent</h4>
+          <ObjectRowList ariaLabel="Recent foods">{recent.map(({ key, ...food }) => row(key, food))}</ObjectRowList>
+        </section>
       )}
+      {foods.length ? (
+        <section aria-label="Foods">
+          {!searching && recent.length > 0 && <h4 className="wk-subhead">All foods</h4>}
+          <ObjectRowList ariaLabel="Foods">
+            {foods.map((f) => row(f.id, { name: f.name, amount: f.usual, unit: f.unit, numbers: numbersForAmount(f, f.usual), foodId: f.id, kind: f.kind }))}
+          </ObjectRowList>
+        </section>
+      ) : (
+        searching && <p className="wk-body">No food called “{query.trim()}” yet. Add it from its label with New food, and it's saved for next time.</p>
+      )}
+    </Sheet>
+  );
+};
+
+type ScanState = 'starting' | 'scanning' | 'blocked' | 'no-camera' | 'looking' | 'not_found' | 'offline';
+
+/** The camera on a product's barcode, or the number typed. A product scanned before needs no connection. */
+const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, open, setSheets }) => {
+  const video = useRef<HTMLVideoElement>(null);
+  const [state, setState] = useState<ScanState>('starting');
+  const [code, setCode] = useState<string>();
+  const [typed, setTyped] = useState('');
+  const [round, setRound] = useState(0);
+  const foods = useRef(data);
+  foods.current = data;
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => { closed.current = true; };
+  }, []);
+
+  const lookUp = async (found: string) => {
+    triggerHaptic('success');
+    setCode(found);
+    const show = (foodId: string) =>
+      setSheets((s) => [...s.filter((x) => x.kind !== 'scan' && x.kind !== 'pick'), { kind: 'food', mealId: mealOnDay.meal.id, foodId }]);
+    const saved = allFoods(foods.current).find((f) => f.barcode === found);
+    if (saved) return show(saved.id);
+    setState('looking');
+    const result = await lookUpBarcode(found);
+    if (closed.current) return;
+    if (result.status !== 'found') return setState(result.status);
+    onChange((d) => ({ ...d, foods: [result.food, ...d.foods.filter((f) => f.id !== result.food.id)] }));
+    show(result.food.id);
+  };
+
+  useEffect(() => {
+    // Below zero: a number was typed, so the camera isn't needed.
+    if (round < 0) return;
+    let stopped = false;
+    let stream: MediaStream | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      stopped = true;
+      clearTimeout(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera');
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+        if (stopped || !video.current) return stop();
+        video.current.srcObject = stream;
+        await video.current.play();
+        const read = await createFrameReader();
+        if (stopped) return;
+        setState('scanning');
+        const next = async () => {
+          const found = video.current ? await read(video.current) : undefined;
+          if (stopped) return;
+          if (found) {
+            stop();
+            void lookUp(found);
+          } else timer = setTimeout(next, 120);
+        };
+        void next();
+      } catch (problem) {
+        if (stopped) return;
+        stop();
+        const name = problem instanceof DOMException ? problem.name : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError') return setState('blocked');
+        // Another app can hold the camera for a moment, so it gets one more try by itself.
+        if (round === 0 && navigator.mediaDevices) setTimeout(() => !closed.current && setRound((n) => (n === 0 ? 1 : n)), 600);
+        else setState('no-camera');
+      }
+    })();
+    return stop;
+    // The camera starts once for each try; a lookup reads the latest foods itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [round]);
+
+  const typedCode = readBarcodeNumber(typed);
+  const isCameraOn = state === 'starting' || state === 'scanning';
+  const canType = isCameraOn || state === 'blocked' || state === 'no-camera';
+  const again = () => {
+    setState('starting');
+    setCode(undefined);
+    setTyped('');
+    setRound((n) => Math.max(1, n + 1));
+  };
+  return (
+    <Sheet title="Scan a barcode" onClose={back}>
+      {isCameraOn && (
+        <video ref={video} muted playsInline aria-label="Camera" className="w-full object-cover" style={{ aspectRatio: '4 / 3', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-surface-raised)' }} />
+      )}
+      <p className="wk-body" role="status">
+        {state === 'starting' && 'Starting the camera…'}
+        {state === 'scanning' && 'Hold the barcode in the middle of the picture.'}
+        {state === 'looking' && 'Finding the product…'}
+        {state === 'blocked' && "Treise isn't allowed to use the camera. Allow it for this site in your browser's settings, or type the number under the barcode."}
+        {state === 'no-camera' && "The camera didn't start. Close any other app that's using it and try again, or type the number under the barcode."}
+        {state === 'not_found' && `No product found for ${code}. Add it once from its label, and the barcode finds it next time.`}
+        {state === 'offline' && "Couldn't reach the product list. Check your connection, then try again, or add the food from its label."}
+      </p>
+      {(state === 'not_found' || state === 'offline') && (
+        <div className="flex gap-3">
+          <button type="button" className="wk-btn-secondary flex-1" onClick={state === 'offline' && code ? () => void lookUp(code) : again}>
+            {state === 'offline' ? 'Try again' : 'Scan again'}
+          </button>
+          <PrimaryButton half onClick={() => open({ kind: 'new-food', mealId: mealOnDay.meal.id, name: '', barcode: code })}>
+            Add from label
+          </PrimaryButton>
+        </div>
+      )}
+      {(state === 'no-camera' || state === 'blocked') && (
+        <button type="button" className="wk-btn-secondary w-full" onClick={again}>
+          Try again
+        </button>
+      )}
+      {canType && (
+        <form className="flex items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (typedCode) { setRound(-1); void lookUp(typedCode); } }}>
+          <label className="flex flex-col gap-2 min-w-0 flex-1">
+            <span className="wk-meta-title">Or type the number</span>
+            <input type="text" inputMode="numeric" autoComplete="off" className="wk-field" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <button type="submit" className="wk-btn-secondary" disabled={!typedCode}>Find</button>
+        </form>
+      )}
+      {typed.replace(/\D/g, '').length >= 12 && !typedCode && canType && <p className="wk-caption" role="status">That isn't a product barcode. Check each digit.</p>}
+      <p className="wk-caption">Products come from Open Food Facts, a free public list. Only the barcode's number is sent; the picture stays on your phone.</p>
     </Sheet>
   );
 };
 
 const KIND_LABEL: Record<FoodKind, string> = { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', greens: 'Veg', other: 'Other' };
 
-const NewFoodSheet: React.FC<MealSheetProps & { name: string }> = ({ mealOnDay, onChange, back, setSheets, name: startName }) => {
+const NewFoodSheet: React.FC<MealSheetProps & { name: string; barcode?: string }> = ({ mealOnDay, onChange, back, setSheets, name: startName, barcode }) => {
   const [name, setName] = useState(startName);
   const [unit, setUnit] = useState<FoodUnit>('g');
   const [amount, setAmount] = useState('100');
@@ -312,10 +479,10 @@ const NewFoodSheet: React.FC<MealSheetProps & { name: string }> = ({ mealOnDay, 
   const save = () => {
     if (!ready) return;
     triggerHaptic('medium');
-    const food: Food = { id: `own-${newNutritionId()}`, name: name.trim(), kind, unit, per: size as number, usual: size as number, numbers: numbersOf(draft) };
+    const food: Food = { id: `own-${newNutritionId()}`, name: name.trim(), kind, unit, per: size as number, usual: size as number, numbers: numbersOf(draft), ...(barcode ? { barcode } : {}) };
     onChange((d) => ({ ...d, foods: [food, ...d.foods] }));
     // On to how much of it was eaten, in place of this form and the search behind it.
-    setSheets((s) => [...s.filter((x) => x.kind !== 'new-food' && x.kind !== 'pick'), { kind: 'food', mealId: mealOnDay.meal.id, foodId: food.id }]);
+    setSheets((s) => [...s.filter((x) => x.kind !== 'new-food' && x.kind !== 'pick' && x.kind !== 'scan'), { kind: 'food', mealId: mealOnDay.meal.id, foodId: food.id }]);
   };
   return (
     <Sheet
@@ -340,7 +507,7 @@ const NewFoodSheet: React.FC<MealSheetProps & { name: string }> = ({ mealOnDay, 
   );
 };
 
-function Segments<T extends string>({ label, labelHidden, options, value, onSelect }: { label: string; labelHidden?: boolean; options: Array<[T, string]>; value: T; onSelect: (v: T) => void }) {
+export function Segments<T extends string>({ label, labelHidden, options, value, onSelect }: { label: string; labelHidden?: boolean; options: Array<[T, string]>; value: T; onSelect: (v: T) => void }) {
   return (
     <div className="flex flex-col gap-2">
       {!labelHidden && <span className="wk-meta-title">{label}</span>}
@@ -377,8 +544,8 @@ const FoodSheet: React.FC<MealSheetProps & { entry?: FoodEntry; suggestion?: Mea
 
   const finish = () => {
     triggerHaptic('medium');
-    // Back to the meal, past the food list it was picked from.
-    setSheets((s) => s.slice(0, -1).filter((x) => x.kind !== 'pick'));
+    // Back to the meal, past the food list or scanner it was picked from.
+    setSheets((s) => s.slice(0, -1).filter((x) => x.kind !== 'pick' && x.kind !== 'scan'));
   };
   const save = () => {
     if (!amount) return;
@@ -422,6 +589,7 @@ const FoodSheet: React.FC<MealSheetProps & { entry?: FoodEntry; suggestion?: Mea
         <NumberField label="Amount" unit={base.unit === 'item' ? 'items' : base.unit} value={amountText} onChange={setAmountText} />
       </div>
       <StatRow sentenceLabels flush fitContent stats={numbersRow(numbers)} />
+      {base.foodId?.startsWith('barcode-') && <p className="wk-caption">From Open Food Facts. Check the numbers against the label.</p>}
       {(!offeredBy || changed) && (
         <ul className="wk-object-rows">
           <ToggleRow
@@ -478,36 +646,16 @@ const AdjustSheet: React.FC<SheetsProps & { section?: AdjustSection; onClose: ()
   );
 };
 
-const LowTargetNote: React.FC = () => (
-  <p className="wk-body" role="alert">
-    Treise doesn't save targets under {LOWEST_DAILY_KCAL.toLocaleString('en-US')} calories a day. Please talk to a doctor or registered dietitian before eating that little.
-  </p>
-);
-
 const NO_TARGET: Record<NoTarget, string> = {
   under_18: "Treise doesn't set calorie targets under 18. Please ask a doctor or registered dietitian.",
   underweight: "Your weight is already low for your height, so Treise won't set a target to lose more. Please talk to a doctor or registered dietitian.",
   too_low: `This comes out under ${LOWEST_DAILY_KCAL.toLocaleString('en-US')} calories a day, so Treise won't set it. Please talk to a doctor or registered dietitian.`,
 };
 
-const ACTIVITY_OPTIONS: Array<[DailyActivity, string]> = [['sitting', 'Sitting'], ['feet', 'On my feet'], ['physical', 'Physical']];
-
-const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = (props) => {
-  const current = currentTarget(props.data);
-  const [from, setFrom] = useState<'goal' | 'own'>(current && !current.basis ? 'own' : 'goal');
-  return (
-    <>
-      <Segments label="Targets from" options={[['goal', 'My goal'], ['own', 'My own numbers']]} value={from} onSelect={setFrom} />
-      {from === 'goal' ? <GoalTargets {...props} /> : <OwnTargets {...props} />}
-    </>
-  );
-};
-
 /** Calories and macros from weight and goal, and how they're worked out. */
-const GoalTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ known, onChange, onDetails, today, onClose }) => {
+const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = ({ known, stepsPerDay, onChange, onDetails, today, onClose }) => {
   const units = useUnits();
   const [asked] = useState(() => missingDetails(known));
-  const [activity, setActivity] = useState(known.activity);
   const [height, setHeight] = useState('');
   const [age, setAge] = useState('');
   const [sex, setSex] = useState<Gender>();
@@ -520,7 +668,7 @@ const GoalTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ known, o
     ...(asked.includes('age') ? { ageYears: inRange(age, 10, 100) } : {}),
     ...(asked.includes('sex') ? { sex } : {}),
   };
-  const basis: KnownBasis = { ...known, activity, heightCm: known.heightCm ?? typed.heightCm, age: known.age ?? typed.ageYears, sex: known.sex ?? typed.sex };
+  const basis: KnownBasis = { ...known, heightCm: known.heightCm ?? typed.heightCm, age: known.age ?? typed.ageYears, sex: known.sex ?? typed.sex };
   const worked = isComplete(basis) ? workOutTarget(basis) : undefined;
   if (asked.includes('weightKg')) {
     return <p className="wk-body">Log your weight on Progress first. Your calories are worked out from your weight and goal.</p>;
@@ -546,7 +694,7 @@ const GoalTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ known, o
           <ObjectRowList ariaLabel="How it's worked out">
             <ObjectRow
               title="You burn about"
-              meta={[`${worked.restingKcal.toLocaleString('en-US')} at rest`, `${known.workoutsPerWeek} workouts a week`]}
+              meta={[`${worked.restingKcal.toLocaleString('en-US')} at rest`, `${known.workoutsPerWeek} workouts a week`, stepsPerDay ? `${Math.round(stepsPerDay).toLocaleString('en-US')} steps a day` : 'no steps logged']}
               figure={{ value: worked.burnKcal.toLocaleString('en-US'), unit: 'kcal' }}
             />
             <ObjectRow
@@ -557,70 +705,23 @@ const GoalTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ known, o
           </ObjectRowList>
         </>
       )}
-      <Segments label="Your day, apart from workouts" options={ACTIVITY_OPTIONS} value={activity} onSelect={setActivity} />
       <p className="wk-caption">
-        This is an estimate, and it changes with your weight and goal. If you're pregnant, or have a health condition or a history of disordered eating, follow your doctor's or dietitian's numbers instead.
+        This is an estimate. It changes with your weight, goal, workouts and steps. If you're pregnant, or have a health condition or a history of disordered eating, follow your doctor's or dietitian's numbers instead.
       </p>
-      <PrimaryButton
-        disabled={!worked || typeof worked === 'string'}
-        onClick={() => {
-          if (!isComplete(basis)) return;
-          triggerHaptic('medium');
-          if (asked.length) onDetails(typed);
-          onChange((d) => setGoalTarget(d, basis, today));
-          onClose();
-        }}
-      >
-        Use these targets
-      </PrimaryButton>
-    </>
-  );
-};
-
-/** Calories and grams that don't add up can't both be reached. */
-const gramsMismatch = (n: FoodNumbers) => {
-  if (!n.kcal || !n.proteinG || !n.carbsG || !n.fatG) return null;
-  const grams = kcalFromMacros(n);
-  return Math.abs(grams - n.kcal) > n.kcal * 0.05 ? (
-    <p key="grams" className="wk-body" role="status">{`Those grams come to ${grams.toLocaleString('en-US')} calories, not ${n.kcal.toLocaleString('en-US')}.`}</p>
-  ) : null;
-};
-
-/** The athlete's own numbers: any of them, for every day or split by training and rest. */
-const OwnTargets: React.FC<SheetsProps & { onClose: () => void }> = ({ data, onChange, today, onClose }) => {
-  const current = currentTarget(data);
-  const [every, setEvery] = useState(draftOf(current?.every));
-  const [split, setSplit] = useState(Boolean(current?.rest));
-  const [rest, setRest] = useState(draftOf(current?.rest));
-  const everyNumbers = numbersOf(every, true);
-  const restNumbers = numbersOf(rest, true);
-  const tooLow = isTargetTooLow(everyNumbers) || (split && isTargetTooLow(restNumbers));
-  return (
-    <>
-      {split && <h4 className="wk-subhead">Training days</h4>}
-      <NumberGrid draft={every} onChange={setEvery} />
-      <ul className="wk-object-rows">
-        <ToggleRow title="Different on rest days" checked={split} onToggle={() => { if (!split && !Object.keys(restNumbers).length) setRest(every); setSplit(!split); }} />
-      </ul>
-      {split && (
-        <>
-          <h4 className="wk-subhead">Rest days</h4>
-          <NumberGrid draft={rest} onChange={setRest} />
-        </>
+      {asked.length > 0 && (
+        <PrimaryButton
+          disabled={!worked || typeof worked === 'string'}
+          onClick={() => {
+            if (!isComplete(basis)) return;
+            triggerHaptic('medium');
+            onDetails(typed);
+            onChange((d) => setGoalTarget(d, basis, today));
+            onClose();
+          }}
+        >
+          Use these targets
+        </PrimaryButton>
       )}
-      <p className="wk-caption">Fill in only what you follow. The rest stays a plain total.</p>
-      {[everyNumbers, ...(split ? [restNumbers] : [])].map(gramsMismatch).find(Boolean)}
-      {tooLow && <LowTargetNote />}
-      <PrimaryButton
-        disabled={tooLow}
-        onClick={() => {
-          triggerHaptic('medium');
-          onChange((d) => setTarget(d, today, everyNumbers, split ? restNumbers : undefined));
-          onClose();
-        }}
-      >
-        Save targets
-      </PrimaryButton>
     </>
   );
 };
@@ -655,20 +756,16 @@ const MealsSection: React.FC<SheetsProps> = ({ data, onChange }) => {
 
 const DAYS_LABEL = { every: 'Every day', training: 'Training days', rest: 'Rest days' } as const;
 
-const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, known, onChange, today, planText, onPlanTextUsed, onClose }) => {
+const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, known, onChange, planText, onPlanTextUsed, onClose }) => {
   const [text, setText] = useState(planText ?? '');
   const [plan, setPlan] = useState(() => (planText ? parseMealPlan(planText) : undefined));
   const replaces = data.meals.some((m) => m.suggestions.length);
-  const [planTarget, setPlanTarget] = useState(false);
-  // With a target already, the plan brings the foods and the athlete's target sets the amounts.
-  const isChoice = Boolean(plan && planTargetIsChoice(data, plan));
-  const takesPlanTarget = Boolean(plan?.every) && (!isChoice || planTarget);
-  const tooLow = Boolean(plan && takesPlanTarget && ((plan.every && isTargetTooLow(plan.every)) || (plan.rest && isTargetTooLow(plan.rest))));
-  const result = plan && applyMealPlan(data, plan, today, planTarget);
+  // The plan brings the foods; the athlete's own target sets the amounts.
+  const result = plan && applyMealPlan(data, plan);
   const meals = plan && result && plan.meals.length ? result.meals : [];
   const fitted = Boolean(plan && meals.some((m, i) => m !== plan.meals[i] && m.suggestions.some((x, k) => x !== plan.meals[i].suggestions[k])));
   const mine = currentTarget(data)?.every;
-  const useful = Boolean(plan && (plan.meals.length || plan.every));
+  const useful = Boolean(plan?.meals.length);
   if (!plan) {
     return (
       <>
@@ -678,11 +775,11 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, kn
             className="wk-textarea"
             rows={9}
             value={text}
-            placeholder={'Training days\nTarget: 2,400 kcal, 180 g protein\nMeal 1: Oats 80 g, Eggs 3\nMeal 2: Chicken breast 180 g, Rice 70 g\n\nRest days\nMeal 1: …'}
+            placeholder={'Training days\nMeal 1: Oats 80 g, Eggs 3\nMeal 2: Chicken breast 180 g, Rice 70 g\n\nRest days\nMeal 1: …'}
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        <p className="wk-caption">Any number of meals works. Leave out “Training days” and “Rest days” if every day is the same.</p>
+        <p className="wk-caption">Any number of meals works. Leave out “Training days” and “Rest days” if every day is the same. Calories and macros come from your weight and goal, not the plan.</p>
         <PrimaryButton disabled={!text.trim()} onClick={() => setPlan(parseMealPlan(text))}>
           Check plan
         </PrimaryButton>
@@ -694,27 +791,16 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, kn
     NUTRIENT_KEYS.filter((k) => n[k] !== undefined).map((k) => (k === 'kcal' ? `${(n[k] as number).toLocaleString('en-US')} kcal` : `${n[k]} g ${NUTRIENT_LABEL[k].toLowerCase()}`));
   return (
     <>
-      {!useful && <p className="wk-body">No meals or targets found. Put each meal on its own line, like “Meal 1: Oats 80 g, Eggs 3”.</p>}
-      {plan.every && takesPlanTarget && (
-        <ObjectRowList ariaLabel="Targets">
-          <ObjectRow title={plan.rest ? 'Training day target' : 'Daily target'} meta={targetLine(plan.every)} />
-          {plan.rest && <ObjectRow title="Rest day target" meta={targetLine(plan.rest)} />}
-        </ObjectRowList>
-      )}
-      {plan.every && takesPlanTarget && !isChoice && missingDetails(known).length > 0 && (
-        <p className="wk-body">To have Treise set your calories from your weight and goal instead, fill in My goal under Targets.</p>
-      )}
-      {mine && !takesPlanTarget && plan.meals.length > 0 && Object.keys(mine).length > 0 && (
+      {!useful && <p className="wk-body">No meals found. Put each meal on its own line, like “Meal 1: Oats 80 g, Eggs 3”.</p>}
+      {mine && Object.keys(mine).length > 0 && useful && (
         <ObjectRowList ariaLabel="Targets">
           <ObjectRow title="Your target" meta={targetLine(mine)} />
         </ObjectRowList>
       )}
-      {fitted && <p className="wk-body">The plan's foods, in amounts that fit your target.</p>}
-      {plan.every && isChoice && (
-        <ul className="wk-object-rows">
-          <ToggleRow title="Use the plan's target instead" description={targetLine(plan.every).join(', ')} checked={planTarget} onToggle={() => setPlanTarget((v) => !v)} />
-        </ul>
+      {useful && !mine && missingDetails(known).length > 0 && (
+        <p className="wk-body">Add your details under Targets, and Treise fits these amounts to your weight and goal.</p>
       )}
+      {fitted && <p className="wk-body">The plan's foods, in amounts that fit your target.</p>}
       {kinds.map((k) => (
         <section key={k} aria-label={DAYS_LABEL[k]}>
           <h4 className="wk-subhead">{DAYS_LABEL[k]}</h4>
@@ -736,8 +822,7 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, kn
           ))}
         </section>
       )}
-      {tooLow && <LowTargetNote />}
-      {useful && replaces && plan.meals.length > 0 && <p className="wk-caption">This replaces your meals and what they suggest. Food you've logged stays.</p>}
+      {useful && replaces && <p className="wk-caption">This replaces your meals and what they suggest. Food you've logged stays.</p>}
       <div className="flex gap-3">
         <button type="button" className="wk-btn-secondary flex-1" onClick={() => setPlan(undefined)}>
           Edit text
@@ -745,10 +830,9 @@ const PlanSection: React.FC<SheetsProps & { onClose: () => void }> = ({ data, kn
         {useful && (
           <PrimaryButton
             half
-            disabled={tooLow}
             onClick={() => {
               triggerHaptic('medium');
-              onChange((d) => applyMealPlan(d, plan, today, planTarget));
+              onChange((d) => applyMealPlan(d, plan));
               onPlanTextUsed();
               onClose();
             }}

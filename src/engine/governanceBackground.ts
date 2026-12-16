@@ -619,7 +619,7 @@ export const CODIFIED_DESIGN_HEURISTICS: DesignHeuristicRule[] = [
     id: 'vd-5',
     pillar: 'Visual Design',
     principle: 'Emotional Resonance',
-    rule: 'Each hue does one job so a screen reads at a glance (COLOUR_ROLES in src/styles/semanticTokens.ts): white acts and selects, mint is progress only, amber is the wrong way or take care, red is stop or error and never training data, blue is a device reading, copper is the coach\'s signature, the slate ramp is neutral data.',
+    rule: 'Each hue does one job so a screen reads at a glance (COLOUR_ROLES in src/styles/semanticTokens.ts): white acts and selects, mint is progress only, amber is the wrong way or take care, red is stop or error and never training data, blue is a device reading, copper is the coach\'s signature, violet, teal and orchid are protein, carbs and fat on Nutrition, the slate ramp is neutral data.',
   },
   {
     id: 'vd-6',

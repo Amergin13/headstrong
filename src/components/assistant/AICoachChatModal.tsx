@@ -15,6 +15,8 @@ import {
   WorkoutSession,
 } from '../../engine/types';
 import type { CoachToolName } from '../../engine/types';
+import type { NutritionData } from '../../engine/nutrition';
+import type { CoachNutrition } from '../../services/coachTools';
 import {
   confirmAssistantPendingAction,
   processAssistantMessage,
@@ -85,6 +87,8 @@ interface AICoachChatModalProps {
   foodToday?: string;
   /** The daily calorie target in words, only where Nutrition shows. */
   foodTarget?: string;
+  /** Food data the coach may log to, only where Nutrition shows. */
+  nutrition?: CoachNutrition;
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
   onClose: () => void;
@@ -94,13 +98,14 @@ interface AICoachChatModalProps {
     updatedBiometrics?: BiometricLog[],
     updatedActivities?: ActivityLog[],
     /** The coach tool (ACTIONS) that made the change. */
-    by?: CoachToolName
+    by?: CoachToolName,
+    updatedNutrition?: NutritionData
   ) => void;
   onUndoAction?: (snapshot: CoachUndoSnapshot) => void;
   /** The athlete's answer to "may questions go to Google's Gemini?" (App Store 5.1.2(i)); asked once. */
   onSetCloudConsent?: (allowed: boolean) => void;
   onNavigateTab?: (
-    tab: 'train' | 'program' | 'analytics',
+    tab: 'train' | 'program' | 'analytics' | 'nutrition',
     detail?: AssistantChatMessage['navigateDetail']
   ) => void;
   onViewAllEquipment?: () => void;
@@ -317,6 +322,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   activities,
   foodToday,
   foodTarget,
+  nutrition,
   knowledgeGraph,
   place,
   onClose,
@@ -351,8 +357,9 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         readinessState,
         bodyweightEmaKg,
         knowledgeGraph,
+        foodToday,
       }),
-    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg, knowledgeGraph]
+    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg, knowledgeGraph, foodToday]
   );
 
   const placeMeta = useMemo(
@@ -805,6 +812,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           activities,
           foodToday,
           foodTarget,
+          nutrition,
           place,
           routeName: place.tab,
           threadMemory: {
@@ -858,7 +866,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         result.updatedProfile ||
         result.updatedWorkout ||
         result.updatedBiometrics ||
-        result.updatedActivities
+        result.updatedActivities ||
+        result.updatedNutrition
       ) {
         triggerHaptic('success');
         if (!embedded) {
@@ -871,7 +880,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           result.updatedWorkout,
           result.updatedBiometrics,
           result.updatedActivities,
-          result.actionTaken?.toolName
+          result.actionTaken?.toolName,
+          result.updatedNutrition
         );
       }
     } catch (err) {
@@ -936,7 +946,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         result.updatedProfile ||
         result.updatedWorkout ||
         result.updatedBiometrics ||
-        result.updatedActivities
+        result.updatedActivities ||
+        result.updatedNutrition
       ) {
         triggerHaptic('success');
         if (!embedded) {
@@ -949,7 +960,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           result.updatedWorkout,
           result.updatedBiometrics,
           result.updatedActivities,
-          result.actionTaken?.toolName
+          result.actionTaken?.toolName,
+          result.updatedNutrition
         );
       }
       startProgressiveReveal(result.message.id, result.message.text, '');
@@ -1062,9 +1074,9 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       {
         id: `undo-${Date.now()}`,
         sender: 'assistant',
-        text: `Reverted "${snapshot.label}". Your previous workout and profile state are restored.`,
+        text: snapshot.nutrition ? `Undone: ${snapshot.label}.` : `Reverted "${snapshot.label}". Your previous workout and profile state are restored.`,
         timestamp: liveClockTime(),
-        suggestedActions: [
+        suggestedActions: snapshot.nutrition ? [{ label: "What's left today?", prompt: "What's left today?" }] : [
           { label: 'Today workout brief', prompt: 'What am I lifting today?' },
           { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
         ],

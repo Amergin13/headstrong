@@ -15,8 +15,11 @@ import { averageRecentSteps } from './wearableReadings';
 export type DailyActivity = 'sitting' | 'feet' | 'physical';
 /** Times resting calories (FAO/WHO/UNU: sedentary or light 1.40–1.69, active 1.70–1.99). Workouts are added on top. */
 export const ACTIVITY_FACTOR: Record<DailyActivity, number> = { sitting: 1.4, feet: 1.6, physical: 1.8 };
-/** Average daily steps from which a day counts as on your feet. */
+/** Average daily steps from which a day counts as on your feet, and as physical (Tudor-Locke and Bassett, 2004). */
 export const ON_FEET_STEPS = 7500;
+export const PHYSICAL_STEPS = 12500;
+/** How far the average must fall below a step before the day drops back, so a target doesn't flip from week to week. */
+export const STEPS_MARGIN = 1000;
 /** Calories a lifting session adds per kg of bodyweight: about an hour at 5 METs, less the 1 spent anyway. */
 export const WORKOUT_KCAL_PER_KG = 4;
 /** Energy in a kg of bodyweight gained or lost. */
@@ -108,14 +111,32 @@ export function basisChanged(before: TargetBasis, now: TargetBasis): boolean {
   return (['goal', 'heightCm', 'age', 'sex', 'workoutsPerWeek', 'level', 'activity'] as const).some((k) => before[k] !== now[k]);
 }
 
-/** A first guess at the athlete's day, from the last two weeks of steps; sitting when there are none. */
-export const activityFromSteps = (biometrics: BiometricLog[]): DailyActivity => ((averageRecentSteps(biometrics, 14, undefined, 1) ?? 0) >= ON_FEET_STEPS ? 'feet' : 'sitting');
+/** The athlete's day apart from workouts, from the last two weeks of steps; sitting when there are none. `before` is the day the current target uses. */
+export function activityFromSteps(biometrics: BiometricLog[], before?: DailyActivity): DailyActivity {
+  const steps = averageRecentSteps(biometrics, 14, undefined, 1) ?? 0;
+  const reaches = (level: DailyActivity, from: number) => {
+    const isThere = before !== undefined && ACTIVITY_FACTOR[before] >= ACTIVITY_FACTOR[level];
+    return steps >= (isThere ? from - STEPS_MARGIN : from);
+  };
+  return reaches('physical', PHYSICAL_STEPS) ? 'physical' : reaches('feet', ON_FEET_STEPS) ? 'feet' : 'sitting';
+}
 
 const kcalText = (n: number) => Math.round(Math.abs(n)).toLocaleString('en-US');
 
 /** "About 0.5 kg a week down"; for the target's own page and the coach. */
 export function describeTargetPace(t: EnergyTarget, formatWeight: (kg: number) => string): string {
   return Math.abs(t.perWeekKg) < 0.05 ? 'Your weight stays the same' : `About ${formatWeight(Math.abs(t.perWeekKg))} ${t.perWeekKg < 0 ? 'lost' : 'gained'} a week`;
+}
+
+/** The coach's answer to "how are my calories worked out?", in the order the sums are done. */
+export function describeHowWorkedOut(b: TargetBasis, t: EnergyTarget, formatWeight: (kg: number) => string): string {
+  const step = Math.abs(t.changeKcal) < 5 ? `${GOAL_DISPLAY_NAME[b.goal]} keeps you there` : `${GOAL_DISPLAY_NAME[b.goal]} ${t.changeKcal < 0 ? 'takes off' : 'adds'} ${kcalText(t.changeKcal)}`;
+  return (
+    `At rest you burn about ${kcalText(t.restingKcal)} calories a day, from your weight (${formatWeight(b.weightKg)}), height, age and sex. ` +
+    `Your steps and ${b.workoutsPerWeek} workouts a week bring that to about ${kcalText(t.burnKcal)}. ` +
+    `${step}, which makes ${kcalText(t.numbers.kcal)}. ${describeTargetPace(t, formatWeight)}. ` +
+    `Protein is set for your weight (${t.numbers.proteinG} g), fat is ${t.numbers.fatG} g and carbs fill the rest. It changes by itself when your weight, goal, workouts or steps do.`
+  );
 }
 
 /** The coach's answer to "how many calories should I eat?" */

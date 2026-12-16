@@ -26,7 +26,9 @@ export type ObjectType =
   | 'Memory'
   | 'BiometricReading'
   | 'ActiveDay'
-  | 'StrengthStandard';
+  | 'StrengthStandard'
+  | 'Meal'
+  | 'Food';
 
 /** Where an attribute's value comes from. */
 export type AttributeSource =
@@ -136,6 +138,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       { relation: 'PURSUES', to: 'Goal', cardinality: '1:many' },
       { relation: 'LOGS', to: 'Workout', cardinality: '1:many' },
       { relation: 'LOGS', to: 'ActiveDay', cardinality: '1:many' },
+      { relation: 'EATS', to: 'Meal', cardinality: '1:many' },
       { relation: 'RECORDS', to: 'BiometricReading', cardinality: '1:many' },
       { relation: 'REMEMBERS', to: 'Memory', cardinality: '1:many' },
       { relation: 'COMPARED_WITH', to: 'StrengthStandard', cardinality: '1:many' },
@@ -432,6 +435,28 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
     relationships: [],
     exposure: 'destination',
   },
+  Meal: {
+    type: 'Meal',
+    description: 'Breakfast, lunch or any meal of the day: the foods it offers and what was eaten. Only where Nutrition shows.',
+    storedIn: 'NutritionData.meals (treise_nutrition_v1)',
+    attributes: {
+      numbers: { source: 'calculated', calculatedBy: 'summarizeMeal' },
+    },
+    relationships: [{ relation: 'CONTAINS', to: 'Food', cardinality: 'many:many' }],
+    exposure: 'destination',
+  },
+  Food: {
+    type: 'Food',
+    description: 'Something eaten or offered, with its calories, protein, carbs and fat for an amount.',
+    storedIn: 'foodList.ts, NutritionData.foods (typed or scanned) and NutritionData.entries (eaten)',
+    attributes: {
+      numbers: { source: 'reviewed' },
+      amount: { source: 'logged' },
+    },
+    relationships: [],
+    exposure: 'inContext',
+    shownOn: ['Meal'],
+  },
   ActiveDay: {
     type: 'ActiveDay',
     description: 'A non-lifting session such as a run or ride that counts as the plan’s active day.',
@@ -570,6 +595,8 @@ export const ACTIONS: ActionDefinition[] = [
   { id: 'log_rest_day', object: 'ActiveDay', label: 'Log a rest day', scope: 'log', confirmation: 'undo' },
   { id: 'log_entry', object: 'BiometricReading', label: 'Log a measurement', scope: 'log', confirmation: 'undo' },
   { id: 'delete_entry', object: 'BiometricReading', label: 'Remove a measurement', scope: 'log', confirmation: 'undo' },
+  { id: 'log_food', object: 'Meal', label: 'Log food', scope: 'log', confirmation: 'undo', performedBy: ['applyFoodRequest'], coachOnly: ['applyFoodRequest'] },
+  { id: 'remove_food', object: 'Meal', label: 'Remove food', scope: 'log', confirmation: 'undo', performedBy: ['applyFoodRequest'], coachOnly: ['applyFoodRequest'] },
   { id: 'modify_program', object: 'Program', label: 'Change the program', scope: 'program', confirmation: 'confirm' },
   { id: 'rebalance_program', object: 'Program', label: 'Rebalance the program', scope: 'program', confirmation: 'confirm' },
   { id: 'switch_program', object: 'Program', label: 'Switch program', scope: 'program', confirmation: 'undo' },

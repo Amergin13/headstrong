@@ -604,7 +604,7 @@ export function findExerciseNamed(
   // A distinctive last word on its own ("lunges", "pulldowns"), but not one shared by many lifts.
   const byWord = exerciseCatalog.find((d) => {
     const last = exerciseCore(d.name).split(' ').pop() ?? '';
-    return last.length >= 5 && !/^(press|raise|curl|extension|squat|deadlift|crunch|bridge|thrust)$/.test(last) && exerciseNamedIn(text, last);
+    return last.length >= 5 && !/^(press|raise|curl|extension|squat|deadlift|crunch|bridge|thrust|morning)$/.test(last) && exerciseNamedIn(text, last);
   });
   if (byWord) return { def: byWord };
   // Last resorts, for today's exercises only: the name's last word, then a movement word ("bench", "row").

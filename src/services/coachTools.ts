@@ -45,6 +45,8 @@ import {
 } from '../engine/programOverrides';
 import { minimumImplementWeightKg, reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
+import { buildFoodDay, type DayKind, type MealSuggestion, type NutritionData } from '../engine/nutrition';
+import { applyFoodRequest, describeFoodChange, describeLeft, describeSaidFood, describeUnknownFoods, readFoodRequest } from '../engine/foodRequests';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { canUseMusclePlan, getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import {
@@ -130,7 +132,20 @@ const TAPE_SITE_TERMS_HINT = BODY_MEASUREMENT_SITES.map((site) => {
   return words.length ? `${site.id} (${words.join(', ')})` : site.id;
 }).join('; ');
 
+/** Read and run on the phone only: what someone eats is never sent to a model, so neither are these tools. */
+export const PHONE_ONLY_TOOLS: readonly string[] = ['log_food', 'remove_food'];
+
 export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
+  {
+    name: 'log_food',
+    description: 'Log food eaten today, or add it to a meal for every day, training days or rest days, from the athlete\'s own sentence.',
+    parameters: { type: 'object', properties: { message: { type: 'string', description: 'The athlete\'s sentence.' } }, required: ['message'] },
+  },
+  {
+    name: 'remove_food',
+    description: 'Take a food off today, or stop a meal offering it, from the athlete\'s own sentence.',
+    parameters: { type: 'object', properties: { message: { type: 'string', description: 'The athlete\'s sentence.' } }, required: ['message'] },
+  },
   {
     name: 'reset_program',
     description:
@@ -826,6 +841,8 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
 
 export function formatStateDiffText(diff?: CoachStateDiff): string {
   if (!diff) return '';
+  // Something added where there was nothing before: just what it is now.
+  if (!Object.keys(diff.previous_state).length && typeof diff.new_state.display === 'string') return diff.new_state.display;
   const prev =
     typeof diff.previous_state.display === 'string'
       ? diff.previous_state.display
@@ -858,6 +875,14 @@ export interface CoachToolExecutionContext {
   supabaseSyncFn?: SupabaseSyncHook;
   /** Kit taken or missing in this conversation; swaps never pick an exercise that needs it. */
   unavailableKit?: SessionKit[];
+  /** Food data, only where Nutrition shows. */
+  nutrition?: CoachNutrition;
+}
+
+export interface CoachNutrition {
+  data: NutritionData;
+  /** Whether today is a training day, from the Workout week. */
+  kind: DayKind;
 }
 
 export interface CoachToolOutcome {
@@ -869,11 +894,12 @@ export interface CoachToolOutcome {
   updatedWorkout?: WorkoutSession;
   updatedBiometrics?: BiometricLog[];
   updatedActivities?: ActivityLog[];
+  updatedNutrition?: NutritionData;
   stateDiff?: CoachStateDiff;
   undoSnapshot?: CoachUndoSnapshot;
   pendingConfirmation?: CoachPendingConfirmation;
   memorySaved?: AthleteMemoryFact;
-  navigateTarget?: 'train' | 'program' | 'analytics';
+  navigateTarget?: 'train' | 'program' | 'analytics' | 'nutrition';
   navigateLabel?: string;
   navigateDetail?: {
     detail?: string;
@@ -956,7 +982,7 @@ async function commitMutationTransaction(args: {
   stateDiff: CoachStateDiff;
   summaryText: string;
   memorySaved?: AthleteMemoryFact;
-  navigateTarget?: 'train' | 'program' | 'analytics';
+  navigateTarget?: 'train' | 'program' | 'analytics' | 'nutrition';
   navigateLabel?: string;
   navigateDetail?: {
     detail?: string;
@@ -3217,6 +3243,54 @@ function syncActiveWorkoutWithOverrides(
   return touched ? current : undefined;
 }
 
+export interface FoodToolArgs {
+  /** The athlete's sentence, read by readFoodRequest. */
+  message?: string;
+}
+
+/** Logs food, adds it to a meal for every day, or takes it off. Read on the phone; never sent to a model. */
+export async function executeFoodRequest(toolName: 'log_food' | 'remove_food', args: FoodToolArgs, context: CoachToolExecutionContext): Promise<CoachToolOutcome> {
+  const actionType = toolName === 'log_food' ? ('LOG_FOOD' as const) : ('REMOVE_FOOD' as const);
+  const { nutrition } = context;
+  const request = nutrition && readFoodRequest(args.message ?? '', { data: nutrition.data, hour: new Date().getHours(), onNutrition: context.place?.tab === 'nutrition' });
+  if (!nutrition || !request) return { toolName, actionType, mutationStatus: 'noop', summaryText: 'Tell me the food and how much, like “2 eggs and 40 g oats”.' };
+  const today = localDateString();
+  const before = nutrition.data;
+  const date = request.yesterday ? localDateOffset(-1) : today;
+  const planned = request.yesterday ? undefined : buildFoodDay(before, today, nutrition.kind).meals.find((m) => m.meal.id === request.mealId);
+  if (request.asPlanned && request.yesterday) return { toolName, actionType, mutationStatus: 'noop', summaryText: 'Pick yesterday in the week on Nutrition, then mark the meal done there.' };
+  if (request.asPlanned && !planned?.toAdd.length) {
+    const name = planned?.meal.name ?? 'that meal';
+    return { toolName, actionType, mutationStatus: 'noop', summaryText: planned?.eaten.length ? `${name} is already logged today.` : `What did you have for ${name.toLowerCase()}? Tell me the food and how much, like “2 eggs and 40 g oats”.` };
+  }
+  if (!request.foods.length && !request.asPlanned) return { toolName, actionType, mutationStatus: 'noop', summaryText: describeUnknownFoods(request.unknown) };
+  const change = applyFoodRequest(before, request, date, planned?.toAdd ?? []);
+  const day = buildFoodDay(change.data, today, nutrition.kind);
+  const left = request.days || request.yesterday || request.action === 'remove' ? '' : describeLeft(day);
+  const foods = change.foods.map(describeSaidFood).join(', ');
+  const said = `${foods.charAt(0).toUpperCase()}${foods.slice(1)}`;
+  const name = change.meal?.name ?? 'Today';
+  return {
+    toolName,
+    actionType,
+    mutationStatus: 'success',
+    summaryText: [describeFoodChange(request, change), left].filter(Boolean).join(' '),
+    updatedNutrition: change.data,
+    stateDiff: {
+      object_type: 'Meal',
+      object_id: change.meal?.id ?? 'today',
+      label: request.action === 'remove' ? 'Food removed' : request.days ? `${name}, ${FOOD_DAYS_LABEL[request.days]}` : `${name}, ${request.yesterday ? 'yesterday' : 'today'}`,
+      previous_state: {},
+      new_state: { display: said },
+    },
+    undoSnapshot: { label: request.action === 'remove' ? 'food removed' : 'food added', nutrition: { before, after: change.data } },
+    navigateTarget: 'nutrition',
+    navigateLabel: 'View Nutrition',
+  };
+}
+
+const FOOD_DAYS_LABEL: Record<MealSuggestion['days'], string> = { every: 'every day', training: 'training days', rest: 'rest days' };
+
 export interface ApplyCoachInterventionInput {
   intervention: CoachIntervention;
   profile: UserProfile;
@@ -4586,7 +4660,7 @@ export async function executeUpdateAthleteProfile(
   const prevParts: string[] = [];
   const nextParts: string[] = [];
   let updatedWorkout: WorkoutSession | undefined;
-  let navTarget: 'train' | 'program' | 'analytics' | undefined;
+  let navTarget: 'train' | 'program' | 'analytics' | 'nutrition' | undefined;
   let navLabel: string | undefined;
   let deviceCardDetail: 'weight' | 'measurements' | undefined;
   let deviceCardSummary: string | undefined;
@@ -4930,6 +5004,9 @@ export async function executeCoachToolCall(
       return executeLogEntry(rawArgs as unknown as LogEntryArgs, context);
     case 'delete_entry':
       return executeDeleteEntry(rawArgs as unknown as DeleteEntryArgs, context);
+    case 'log_food':
+    case 'remove_food':
+      return executeFoodRequest(toolName, rawArgs as unknown as FoodToolArgs, context);
     case 'log_workout_set':
       return executeLogWorkoutSet(rawArgs as unknown as LogWorkoutSetArgs, context);
     case 'reorder_workout_exercises':
@@ -5097,7 +5174,7 @@ function chipCase(text: string): string {
   return sentenceCaseNamesInProse(text, names);
 }
 
-function dedupeAgainstUserMessage(
+export function dedupeAgainstUserMessage(
   chips: CoachSuggestedAction[],
   lastUserMessage?: string,
   maxCount = 3
@@ -5210,6 +5287,14 @@ function chipsForSubject(
       return [];
   }
 }
+
+/** What follows a reply about food. */
+export const FOOD_NEXT_STEPS: CoachSuggestedAction[] = [
+  { label: "What's left today?", prompt: "What's left today?" },
+  { label: 'What should I eat next?', prompt: 'What should I eat next?' },
+  { label: 'Log food', prompt: 'I had ', fill: true },
+  { label: 'Add an everyday food', prompt: 'Every morning I have ', fill: true },
+];
 
 export function buildSuggestedActions(params: {
   toolName?: CoachToolName;
@@ -5583,6 +5668,8 @@ export function buildSuggestedActions(params: {
       lastUserMessage
     );
   }
+
+  if (place?.tab === 'nutrition') return dedupeAgainstUserMessage(FOOD_NEXT_STEPS, lastUserMessage);
 
   if (place?.tab === 'program') {
     return dedupeAgainstUserMessage(
