@@ -4,7 +4,7 @@
  */
 import { COMMON_FOODS } from '../foodList';
 import {
-  addEntry, applyMealPlan, asksAboutFoodToday, buildFoodDay, cleanNutrition, dayKindFor, describeFoodDay, eatSuggestions, emptyNutrition, findFoodNamed,
+  addEntry, applyMealPlan, asksAboutFoodToday, buildFoodDay, cleanNutrition, describeFoodDay, macroShares, recentFoods, summarizeMeal, uneatSuggestions, eatSuggestions, emptyNutrition, findFoodNamed,
   foodSwaps, isTargetTooLow, numbersForAmount, parseMealPlan, readNutrientWords, removeEntries, fitMeals, followGoal, mealsGap, planTargetIsChoice, searchFoods, setTarget, totalNumbers, usesDayKinds,
   type FoodEntry, type NutritionData,
 } from '../nutrition';
@@ -13,7 +13,9 @@ import { GOAL_RATE } from '../../services/progressSeries';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { canSeeNutrition, isNutritionCode, loadNutritionUnlock, NUTRITION_PHONE_KEY, readNutritionLink, saveNutritionUnlock } from '../../services/nutritionAccess';
 import { exportAllUserDataJSON, importUserDataJSON, loadNutrition, permanentlyEraseAllUserData, saveNutrition } from '../../services/storage';
-import { isTrainingDate } from '../../services/sessionSchedule';
+import { isWorkoutTrainingDay, workoutWeekFor, type StripDay } from '../../services/sessionSchedule';
+import type { UserProfile } from '../types';
+import { localDateString } from '../../utils/date';
 import { processAssistantMessage, type AssistantProcessInput } from '../../services/aiAssistantService';
 import { createTodaysActiveWorkout, generateSeedBiometrics, SAMPLE_DEMO_PROFILE, SEED_EXERCISES } from '../../services/seedData';
 
@@ -102,10 +104,34 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(after.meals[0].eaten.length === 2 && after.meals[0].toAdd.length === 0 && added.addedIds.length === 2, 'One tap adds a meal as suggested');
   assert(removeEntries(added.data, added.addedIds).entries.length === planned.entries.length, 'Undo takes off exactly what was added');
 
-  // ---- Training or rest ----
-  const week = { days: ['Mon', 'Wed'] as any, trainedDates: new Set(['2026-03-05']), isTrainingDate };
-  assert(dayKindFor(empty, DAY, week) === 'training' && dayKindFor(empty, '2026-03-06', week) === 'rest' && dayKindFor(empty, '2026-03-05', week) === 'training', 'The kind of day follows training days and finished workouts');
-  assert(dayKindFor({ ...empty, dayKinds: { [DAY]: 'rest' } }, DAY, week) === 'rest', 'What the athlete marks wins');
+  // ---- Training or rest is Workout's to say ----
+  const week = workoutWeekFor({ profile: { ...SAMPLE_DEMO_PROFILE, habitAnchor: { ...SAMPLE_DEMO_PROFILE.habitAnchor, preferredDays: ['Mon', 'Wed', 'Fri'] }, weekDayChanges: undefined } as UserProfile, workouts: [], activeWorkout: createTodaysActiveWorkout(), plan: undefined, exerciseCatalog: SEED_EXERCISES });
+  const ahead = week.filter((d) => !d.isToday && d.date > localDateString());
+  assert(week.length === 7 && ahead.every((d) => isWorkoutTrainingDay(d) === ['Mon', 'Wed', 'Fri'].includes(d.label)), "Days ahead are training days exactly where Workout's week puts them");
+  const idle: StripDay = { date: DAY, label: 'Mon', isToday: true, status: 'rest' };
+  const started = createTodaysActiveWorkout();
+  started.exercises[0].sets[0].completed = true;
+  assert(!isWorkoutTrainingDay(idle, createTodaysActiveWorkout()) && isWorkoutTrainingDay(idle, started), 'A rest day becomes a training day once a set is logged on it');
+  assert(isWorkoutTrainingDay({ ...idle, isToday: false, missed: true }) && !isWorkoutTrainingDay({ ...idle, isToday: false }, started), 'A training day that passed without a workout keeps its numbers; a past rest day stays one');
+  assert(!('dayKinds' in (cleanNutrition({ ...empty, dayKinds: { [DAY]: 'rest' } }) as object)), 'Nutrition keeps no training or rest days of its own, and drops any saved before');
+
+  // ---- One meal, and the macros ----
+  const planMeal = trainingDay.meals[0];
+  const asPlanned = summarizeMeal(planMeal, planned);
+  assert(asPlanned.isPlanned && !asPlanned.isDone && asPlanned.items.length === planMeal.toAdd.length && (asPlanned.numbers.kcal ?? 0) > 0, "A planned meal shows its foods and what they come to before it's eaten");
+  const checkedDay = addEntry(eatSuggestions(planned, DAY, planMeal.meal, planMeal.toAdd).data, { ...entry, id: 'extra', mealId: planMeal.meal.id, mealName: planMeal.meal.name });
+  const checkedMeal = buildFoodDay(checkedDay, DAY, 'training').meals[0];
+  assert(summarizeMeal(checkedMeal, checkedDay).isDone && uneatSuggestions(checkedDay, checkedMeal).entries.filter((e) => e.mealId === planMeal.meal.id).map((e) => e.id).join() === 'extra', 'Unchecking a meal takes off its planned foods only');
+  const dragonMeal = summarizeMeal(restDay.meals[1], planned);
+  assert(dragonMeal.missing.join() === 'Dragon fruit', `A meal names the food whose numbers are missing (${dragonMeal.missing.join()})`);
+  const bareMeal = summarizeMeal(bare.meals[0], empty);
+  assert(!bareMeal.isPlanned && bareMeal.items.length === 0 && bareMeal.numbers.kcal === undefined, 'A meal with nothing in it has no numbers, not zeros');
+  const shares = macroShares({ proteinG: 100, carbsG: 100, fatG: 100 / 9 });
+  assert(shares.proteinG + shares.carbsG + shares.fatG === 100 && shares.fatG === 11, `Shares of calories always add up to 100 (${Object.values(shares).join()})`);
+  assert(Object.values(macroShares({})).join() === '0,0,0', 'Nothing eaten is 0% of each');
+  const eatenTwice = addEntry(addEntry(ate, { ...entry, id: 'e3', name: 'Soup', foodId: undefined }), { ...entry, id: 'e4', amount: 120, numbers: numbersForAmount(chicken, 120) });
+  assert(recentFoods(eatenTwice).map((f) => `${f.name} ${f.amount}`).join() === 'Chicken breast 120,Soup 180', 'Recent foods are newest first, once each, in the amount last eaten');
+  assert(cleanNutrition({ ...empty, macroView: 'share' })?.macroView === 'share' && !('macroView' in (cleanNutrition({ ...empty, macroView: 'pie' }) as object)), 'The macro view is remembered, and an unknown one is dropped');
 
   // ---- Swaps ----
   const swaps = foodSwaps({ ...rice, numbers: rice.numbers! }, planned);

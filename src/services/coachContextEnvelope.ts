@@ -7,7 +7,7 @@
  * 2. Episodic Memory: last 5 workout summaries, recent PRs, stalled lifts, adherence streak
  * 3. Semantic Memory & Knowledge Graph Edges: persistent athlete attributes & injury/contraindication edges
  */
-import { buildWeekStrip, recoveryClashLines, trainingDaysOf, weekChangesFor } from './sessionSchedule';
+import { recoveryClashLines, workoutWeekFor } from './sessionSchedule';
 import { formatPreciseWeight } from '../utils/units';
 import { buildWeeklySummary, weeklySummaryFacts } from './weeklySummary';
 import { ActivityLog, activeDayDates, describeActivity } from '../engine/activeDays';
@@ -620,16 +620,7 @@ export function buildContextEnvelope(input: {
       ...(muscleSets.length ? { week_muscle_sets: muscleSets } : {}),
       ...(() => {
         // The week strip's recovery check, in the same words as its day sheet.
-        const strip = buildWeekStrip({
-          workouts,
-          nextSession: activeWorkout,
-          programType: profile.programType,
-          plan,
-          exerciseCatalog,
-          trainingDays: trainingDaysOf(profile.habitAnchor),
-          weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
-          planNextWorkoutNumber: overview.nextWorkoutNumber,
-        });
+        const strip = workoutWeekFor({ profile, workouts, activeWorkout, plan, exerciseCatalog });
         const clashes = strip
           .filter((d) => d.recoveryClash && d.plannedSession)
           .map((d) => `${formatSentenceCase(d.plannedSession!.name)} on ${d.label}: ${recoveryClashLines(d.recoveryClash!, d.date, d.plannedSession!.name).join(' ')}`);

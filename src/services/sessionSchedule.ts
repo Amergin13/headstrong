@@ -7,6 +7,7 @@ import { isTimedExercise } from '../engine/e1rm';
 import {
   TrainingPlan,
   generatePlanWorkout,
+  getNextProgramWorkoutNumber,
   getProgramWorkoutNumber,
   getSessionPlanId,
   isActiveSlot,
@@ -406,6 +407,40 @@ function toUpcomingPreview(session: WorkoutSession, plan?: TrainingPlan): Upcomi
       };
     }),
   };
+}
+
+/**
+ * The week the Workout tab shows, for this athlete: every surface that asks about a day (Workout, Nutrition, the
+ * coach) reads this one, so a day is a training day or a rest day everywhere or nowhere.
+ */
+export function workoutWeekFor(input: {
+  profile: Pick<UserProfile, 'programType' | 'habitAnchor' | 'weekDayChanges' | 'planCycleStarts' | 'planStartWorkouts'>;
+  workouts: WorkoutSession[];
+  /** The queued session, or the one in progress. */
+  activeWorkout: WorkoutSession;
+  plan?: TrainingPlan;
+  exerciseCatalog: ExerciseDefinition[];
+}): StripDay[] {
+  const { profile, workouts, activeWorkout, plan, exerciseCatalog } = input;
+  return buildWeekStrip({
+    workouts,
+    nextSession: activeWorkout,
+    programType: profile.programType,
+    plan,
+    exerciseCatalog,
+    trainingDays: trainingDaysOf(profile.habitAnchor),
+    weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
+    planNextWorkoutNumber: plan ? getNextProgramWorkoutNumber(workouts, plan, profile.planCycleStarts, profile.planStartWorkouts) : undefined,
+  });
+}
+
+/**
+ * Whether the Workout tab treats a day as a training day: a workout done or planned on it, one of the training days
+ * even if it passed without a workout, or today once a set of today's workout is logged.
+ */
+export function isWorkoutTrainingDay(day: StripDay, activeWorkout?: WorkoutSession): boolean {
+  if (day.status !== 'rest' || day.missed) return true;
+  return day.isToday && Boolean(activeWorkout?.exercises.some((ex) => ex.sets.some((s) => s.completed)));
 }
 
 export function buildWeekStrip(input: {

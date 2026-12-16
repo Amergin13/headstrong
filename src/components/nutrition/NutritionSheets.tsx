@@ -18,6 +18,7 @@ import {
   NUTRIENT_UNIT,
   numbersForAmount,
   parseMealPlan,
+  recentFoods,
   removeEntries,
   replaceEntry,
   scaleNumbers,
@@ -263,37 +264,64 @@ const MealSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, b
   );
 };
 
-const per = (f: Food) => (f.unit === 'item' ? 'each' : `per ${f.per} ${f.unit}`);
-
-const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, back, open }) => {
+const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, back, open, setSheets }) => {
   const [query, setQuery] = useState('');
-  const foods = useMemo(() => searchFoods(query, data), [query, data]);
-  const mealId = mealOnDay.meal.id;
+  // As it was when the list opened, so a food just added doesn't jump to the top under the athlete's thumb.
+  const [listed] = useState(data);
+  const [recent] = useState(() => recentFoods(data));
+  const [added, setAdded] = useState<string[]>([]);
+  const searching = query.trim().length > 0;
+  const foods = useMemo(() => searchFoods(query, listed).filter((f) => searching || !recent.some((r) => r.key === f.id)), [query, listed, recent, searching]);
+  const { meal } = mealOnDay;
+  const log = (key: string, food: Pick<FoodEntry, 'name' | 'amount' | 'unit' | 'numbers' | 'foodId' | 'kind'>) => {
+    onChange((d) => addEntry(d, { ...food, id: newNutritionId(), date: day.date, mealId: meal.id, mealName: meal.name }));
+    setAdded((a) => [...a, key]);
+  };
+  const row = (key: string, food: Pick<FoodEntry, 'name' | 'amount' | 'unit' | 'numbers' | 'foodId' | 'kind'>) => {
+    const times = added.filter((k) => k === key).length;
+    return (
+      <ObjectRow
+        key={key}
+        title={food.name}
+        meta={[food.numbers.kcal !== undefined && `${Math.round(food.numbers.kcal)} kcal`, formatAmount(food.amount, food.unit), times > 0 && (times === 1 ? 'Added' : `Added ${times} times`)]}
+        onOpen={food.foodId ? () => open({ kind: 'food', mealId: meal.id, foodId: food.foodId }) : undefined}
+        action={<HeaderActionButton icon={Plus} label={`Add ${food.name}`} onClick={() => log(key, food)} />}
+      />
+    );
+  };
   return (
     <Sheet
-      title={`Add to ${mealOnDay.meal.name}`}
+      title={meal.name}
       onClose={back}
       footer={
-        <button type="button" className="wk-btn-secondary w-full" onClick={() => open({ kind: 'new-food', mealId, name: query.trim() })}>
-          Type in a food from its label
-        </button>
+        <>
+          <button type="button" className="wk-btn-secondary flex-1" onClick={() => open({ kind: 'new-food', mealId: meal.id, name: query.trim() })}>
+            New food
+          </button>
+          {added.length > 0 && (
+            <PrimaryButton half onClick={() => setSheets([])}>
+              Done
+            </PrimaryButton>
+          )}
+        </>
       }
     >
       <input type="search" className="wk-field" placeholder="Search foods" aria-label="Search foods" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {!searching && recent.length > 0 && (
+        <section aria-labelledby="foods-recent">
+          <h4 id="foods-recent" className="wk-subhead">Recent</h4>
+          <ObjectRowList ariaLabel="Recent foods">{recent.map(({ key, ...food }) => row(key, food))}</ObjectRowList>
+        </section>
+      )}
       {foods.length ? (
-        <ObjectRowList ariaLabel="Foods">
-          {foods.map((f) => (
-            <ObjectRow
-              key={f.id}
-              title={f.name}
-              meta={[f.kind !== 'greens' && f.kind !== 'other' && f.numbers.kcal !== undefined ? `${Math.round(f.numbers.kcal)} kcal ${per(f)}` : per(f)]}
-              figure={mainFigure(f.kind, f.numbers)}
-              onOpen={() => open({ kind: 'food', mealId, foodId: f.id })}
-            />
-          ))}
-        </ObjectRowList>
+        <section aria-label="Foods">
+          {!searching && recent.length > 0 && <h4 className="wk-subhead">All foods</h4>}
+          <ObjectRowList ariaLabel="Foods">
+            {foods.map((f) => row(f.id, { name: f.name, amount: f.usual, unit: f.unit, numbers: numbersForAmount(f, f.usual), foodId: f.id, kind: f.kind }))}
+          </ObjectRowList>
+        </section>
       ) : (
-        <p className="wk-body">No food called “{query.trim()}” yet. Type it in from its label and it's saved for next time.</p>
+        searching && <p className="wk-body">No food called “{query.trim()}” yet. Add it from its label with New food, and it's saved for next time.</p>
       )}
     </Sheet>
   );

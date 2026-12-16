@@ -1,7 +1,6 @@
 import { COMMON_FOODS, type Food, type FoodKind, type FoodNumbers, type FoodUnit } from './foodList';
 import { ACTIVITY_FACTOR, basisChanged, isComplete, LOWEST_DAILY_KCAL, workOutTarget, type DailyActivity, type KnownBasis, type TargetBasis } from './energyTargets';
 import { round1 } from '../utils/units';
-import type { WeekDayChanges, WeekdayShort } from './types';
 
 /**
  * Nutrition (H3): what was eaten, against whatever the athlete has: daily targets, a meal plan, both or neither.
@@ -11,6 +10,7 @@ import type { WeekDayChanges, WeekdayShort } from './types';
  * and goal (energyTargets.ts) unless they set their own; a meal plan supplies foods, fitted to the target.
  */
 export type { Food, FoodKind, FoodNumbers, FoodUnit };
+/** Which of a target's and plan's two sides a day uses. Workout decides it (isWorkoutTrainingDay); Nutrition only reads it. */
 export type DayKind = 'training' | 'rest';
 export type NutrientKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'fibreG';
 
@@ -69,8 +69,8 @@ export interface NutritionData {
   entries: FoodEntry[];
   /** Foods the athlete typed in from a label. */
   foods: Food[];
-  /** Days the athlete marked as training or rest themselves. */
-  dayKinds: Record<string, DayKind>;
+  /** How the macros card was last shown. */
+  macroView?: MacroView;
 }
 
 export const newNutritionId = (): string => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -82,7 +82,6 @@ export function emptyNutrition(): NutritionData {
     meals: ['Breakfast', 'Lunch', 'Snack', 'Dinner'].map((name) => ({ id: `meal-${name.toLowerCase()}`, name, suggestions: [] })),
     entries: [],
     foods: [],
-    dayKinds: {},
   };
 }
 
@@ -141,6 +140,28 @@ export function searchFoods(query: string, data: NutritionData): Food[] {
 }
 
 const KIND_NUTRIENT: Partial<Record<FoodKind, NutrientKey>> = { protein: 'proteinG', carbs: 'carbsG', fat: 'fatG' };
+export interface RecentFood {
+  key: string;
+  name: string;
+  amount: number;
+  unit: FoodUnit;
+  numbers: FoodNumbers;
+  foodId?: string;
+  kind?: FoodKind;
+}
+
+/** What was eaten lately, newest first, in the amount it was last eaten. */
+export function recentFoods(data: NutritionData, limit = 8): RecentFood[] {
+  const out = new Map<string, RecentFood>();
+  for (const e of [...data.entries].reverse()) {
+    const key = e.foodId ?? tidy(e.name);
+    if (out.has(key)) continue;
+    out.set(key, { key, name: e.name, amount: e.amount, unit: e.unit, numbers: e.numbers, ...(e.foodId ? { foodId: e.foodId } : {}), ...(e.kind ? { kind: e.kind } : {}) });
+    if (out.size === limit) break;
+  }
+  return [...out.values()];
+}
+
 const roundAmount = (n: number, unit: FoodUnit) => (unit === 'item' ? Math.max(1, Math.round(n)) : Math.max(5, Math.round(n / 5) * 5));
 
 export interface FoodSwap {
@@ -163,19 +184,6 @@ export function foodSwaps(item: Pick<FoodEntry, 'foodId' | 'kind' | 'amount' | '
 }
 
 /* ---- The day ---- */
-
-/** Training or rest, in this order: what the athlete marked, a workout done that day, then their training days. */
-export function dayKindFor(
-  data: NutritionData,
-  date: string,
-  training: { days: WeekdayShort[]; trainedDates: ReadonlySet<string>; isTrainingDate: (date: string, days: WeekdayShort[], changes?: WeekDayChanges) => boolean; changes?: WeekDayChanges }
-): DayKind {
-  if (data.dayKinds[date]) return data.dayKinds[date];
-  if (training.trainedDates.has(date)) return 'training';
-  // Training days never picked: every day uses the training-day numbers.
-  if (!training.days.length) return 'training';
-  return training.isTrainingDate(date, training.days, training.changes) ? 'training' : 'rest';
-}
 
 /** Whether training and rest days differ at all; if not, the page never mentions them. */
 export const usesDayKinds = (data: NutritionData): boolean =>
@@ -272,6 +280,72 @@ export function buildFoodDay(data: NutritionData, date: string, kind: DayKind): 
     return { meal, eaten, suggested, toAdd: suggested.filter((s) => !eaten.some((e) => e.suggestionId === s.id)) };
   });
   return { date, kind, meals, nutrients, eatenCount: entries.length, incompleteCount: entries.filter((e) => MACRO_KEYS.some((k) => e.numbers[k] === undefined)).length };
+}
+
+/* ---- Macros ---- */
+
+export type MacroKey = 'proteinG' | 'carbsG' | 'fatG';
+export const MACROS: readonly MacroKey[] = ['proteinG', 'carbsG', 'fatG'];
+/** The macros card's views: grams eaten, grams left, and the share of calories each brings. */
+export type MacroView = 'eaten' | 'left' | 'share';
+export const MACRO_VIEWS: readonly MacroView[] = ['eaten', 'left', 'share'];
+const KCAL_PER_G: Record<MacroKey, number> = { proteinG: 4, carbsG: 4, fatG: 9 };
+
+/** Each macro's share of the calories the three bring, in whole percents that add up to 100 (0 each when there are none). */
+export function macroShares(n: FoodNumbers): Record<MacroKey, number> {
+  const kcal = MACROS.map((k) => (n[k] ?? 0) * KCAL_PER_G[k]);
+  const all = kcal.reduce((a, b) => a + b, 0);
+  const exact = kcal.map((x) => (all ? (x / all) * 100 : 0));
+  const out = exact.map(Math.floor);
+  // The percents lost to rounding go to the largest remainders.
+  const order = exact.map((x, i) => ({ i, r: x - out[i] })).sort((a, b) => b.r - a.r);
+  for (let left = all ? 100 - out.reduce((a, b) => a + b, 0) : 0, i = 0; left > 0; left--, i++) out[order[i].i]++;
+  return Object.fromEntries(MACROS.map((k, i) => [k, out[i]])) as Record<MacroKey, number>;
+}
+
+/* ---- One meal ---- */
+
+export interface MealItem {
+  id: string;
+  name: string;
+  amount: number;
+  unit: FoodUnit;
+  numbers: FoodNumbers;
+}
+
+export interface MealSummary {
+  /** What was eaten, then what the plan still suggests. */
+  items: MealItem[];
+  /** Totals of the items that give a figure; a figure none of them give is left out. */
+  numbers: FoodNumbers;
+  /** Names of items with a calorie, protein, carbs or fat figure missing. */
+  missing: string[];
+  isPlanned: boolean;
+  /** Everything the plan suggests for this meal has been eaten. */
+  isDone: boolean;
+}
+
+export function summarizeMeal(m: MealOnDay, data: NutritionData): MealSummary {
+  const items: MealItem[] = [
+    ...m.eaten.map(({ id, name, amount, unit, numbers }) => ({ id, name, amount, unit, numbers })),
+    ...m.toAdd.map((s) => ({ id: s.id, name: s.name, amount: s.amount, unit: s.unit, numbers: suggestionNumbers(s, data) })),
+  ];
+  const totals = totalNumbers(items);
+  const numbers: FoodNumbers = {};
+  for (const k of NUTRIENT_KEYS) if (items.length && totals[k].unknown < items.length) numbers[k] = totals[k].total;
+  return {
+    items,
+    numbers,
+    missing: items.filter((i) => MACRO_KEYS.some((k) => i.numbers[k] === undefined)).map((i) => i.name),
+    isPlanned: m.suggested.length > 0,
+    isDone: m.suggested.length > 0 && m.toAdd.length === 0,
+  };
+}
+
+/** Takes a meal's planned foods off a day again. Anything else eaten in it stays. */
+export function uneatSuggestions(data: NutritionData, m: MealOnDay): NutritionData {
+  const planned = new Set(m.suggested.map((s) => s.id));
+  return removeEntries(data, m.eaten.filter((e) => e.suggestionId && planned.has(e.suggestionId)).map((e) => e.id));
 }
 
 /* ---- Changes ---- */
@@ -536,8 +610,6 @@ export function cleanNutrition(raw: unknown): NutritionData | undefined {
   const named = (v: unknown): v is Record<string, unknown> & { id: string; name: string } => isRecord(v) && typeof v.id === 'string' && typeof v.name === 'string';
   const measured = (v: Record<string, unknown>) => typeof v.amount === 'number' && v.amount > 0 && ['g', 'ml', 'item'].includes(v.unit as string);
   const list = (v: unknown) => (Array.isArray(v) ? v : []);
-  const dayKinds: Record<string, DayKind> = {};
-  if (isRecord(raw.dayKinds)) for (const [d, k] of Object.entries(raw.dayKinds)) if (isDate(d) && (k === 'training' || k === 'rest')) dayKinds[d] = k;
   return {
     version: 1,
     targets: list(raw.targets)
@@ -550,7 +622,7 @@ export function cleanNutrition(raw: unknown): NutritionData | undefined {
     })),
     entries: raw.entries.filter((e) => named(e) && isDate(e.date) && typeof e.mealId === 'string' && measured(e)).map((e) => ({ ...e, mealName: typeof e.mealName === 'string' ? e.mealName : 'Meal', numbers: numbers(e.numbers) })),
     foods: list(raw.foods).filter((f) => named(f) && typeof f.per === 'number' && f.per > 0).map((f) => ({ ...f, numbers: numbers(f.numbers) })),
-    dayKinds,
+    ...(MACRO_VIEWS.includes(raw.macroView as MacroView) ? { macroView: raw.macroView as MacroView } : {}),
   };
 }
 

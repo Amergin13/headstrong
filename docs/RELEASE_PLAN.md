@@ -528,7 +528,9 @@ Screens that render are not proof that the app works. Using the app end to end o
 
 A trial for the owner's own use, not a decision on H3. Nobody else sees it: the tab, the coach's answer and the saved data appear only on a phone that opened a private link, and only for the first account signed in there (`src/services/nutritionAccess.ts`).
 
-- [x] One page (`NutritionTab.tsx`) for a meal plan, only targets, both or neither: the day's numbers, then the meals.
+- [x] One page (`NutritionTab.tsx`) for a meal plan, only targets, both or neither: the Workout tab's week, calories, macros (grams eaten, grams left or share of calories), then the meals. A planned meal shows its foods and macros and is checked off; any other is logged from the food list, recent foods first.
+- [x] Training and rest days come only from the Workout tab's week (`workoutWeekFor`, `isWorkoutTrainingDay`); Nutrition can't set or change one.
+- [x] Protein, carbs and fat have their own colours (`COLOUR_ROLES`), apart from every status colour.
 - [x] The numbers (`src/engine/nutrition.ts`): an unknown figure is never zero, a new target never changes an earlier day, and a swap keeps the same protein, carbs or fat.
 - [x] 48 common foods with their USDA record (`src/engine/foodList.ts`); anything else is typed from its label.
 - [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal changes. They can set their own numbers instead.

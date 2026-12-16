@@ -680,24 +680,30 @@ export const STANDARD = [
       } },
       { good: 'With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals.', async check(open) {
         const p = await openNutrition(open);
-        ok(/Nothing added today/.test(await p.text()), 'An empty day does not say so');
-        await p.press('Add food to Breakfast');
+        ok(/Calories\s+0\s+eaten/.test(await p.text()), 'An empty day does not say so');
+        await p.press('Log Breakfast');
         await p.type('Search foods', 'egg');
-        await p.press('Egg, large');
-        await p.press('Add', { within: '[role=dialog]' });
+        await p.press('Add Egg, large');
+        await p.press('Done');
         await p.press('Adjust targets');
         await p.press('My own numbers');
         await p.type('Protein', '150');
         await p.press('Save targets');
         const text = (await p.text()).replace(/\s+/g, ' ');
-        ok(/137 g protein left/.test(text) && /13 of 150 g eaten/.test(text), `Two eggs of 150 g protein: ${text.slice(0, 200)}`);
-        ok(!/Calories 143 of/.test(text) && /Calories 143/.test(text), 'Calories should be a plain total');
+        ok(/Protein 13 g of 150/.test(text) && /Carbs 1 g Fat/.test(text), `Two eggs of 150 g protein: ${text.slice(0, 300)}`);
+        ok(/Calories 143 eaten/.test(text), 'Calories should be a plain total');
+        await p.press('Show macros left');
+        ok(/Protein 137 g of 150/.test((await p.text()).replace(/\s+/g, ' ')), 'Grams left are wrong');
+        await p.press('Show share of calories');
+        ok(/Protein 36%/.test((await p.text()).replace(/\s+/g, ' ')), 'The share of calories is wrong');
+        await p.goto(`${BASE}/?tab=nutrition`, 2500);
+        ok(/Share of calories/.test(await p.text()), 'The chosen view was forgotten');
       } },
       { good: 'Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods.', async check(open) {
         const p = await openNutrition(open, undefined, { age: 35, ageEntered: true });
         const target = async () => (await p.savedJson('treise_nutrition_v1')).targets.at(-1).every;
         const cut = await target();
-        ok(cut.kcal > 1800 && /set for Get Lean at/.test(await p.text()), `No target from weight and goal: ${JSON.stringify(cut)}`);
+        ok(cut.kcal > 1800 && /Set for Get Lean at/.test(await p.text()), `No target from weight and goal: ${JSON.stringify(cut)}`);
         await p.press('Adjust targets');
         ok(/−500/.test(await p.front()) && /at rest/.test(await p.front()), 'It does not show how it is worked out');
         await p.press('Meal plan');
@@ -708,9 +714,9 @@ export const STANDARD = [
         ok(!/These foods come to/.test(await p.text()), 'The amounts were not fitted to the target');
         await p.evaluate(`(() => { const d = JSON.parse(localStorage.getItem('treise_profile_v3')); localStorage.setItem('treise_profile_v3', JSON.stringify({ ...d, goalPhase: 'Lean Bulk' })); })()`);
         await p.goto(`${BASE}/?tab=nutrition`, 2500);
-        ok((await target()).kcal > cut.kcal + 600 && /set for Build Muscle at/.test(await p.text()), 'A new goal kept the old target');
+        ok((await target()).kcal > cut.kcal + 600 && /Set for Build Muscle at/.test(await p.text()), 'A new goal kept the old target');
       } },
-      { good: 'A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone.', async check(open) {
+      { good: 'A pasted plan is checked first, then each meal shows its foods and macros and is checked off in one tap, on a 360 px phone.', async check(open) {
         const p = await openNutrition(open, { width: 360, height: 740 });
         await p.press('Adjust targets');
         await p.press('Meal plan');
@@ -718,12 +724,36 @@ export const STANDARD = [
         await p.press('Check plan');
         ok(/180 g protein/.test(await p.front()), 'The target was not read');
         await p.press('Use this plan');
-        const before = await p.text();
-        await p.press('Add Meal 1 as suggested');
-        ok((await p.savedJson('treise_nutrition_v1')).entries.length === 2, 'One tap did not add both foods');
+        ok(/Oats\s\d+\sg · Eggs?\s×\s\d/.test(await p.text()) && /Protein \d+ g\s+Carbs \d+ g\s+Fat \d+ g/.test(await p.text()), 'Meal 1 does not show its foods and macros');
+        const eaten = async () => (await p.savedJson('treise_nutrition_v1')).entries.length;
+        await p.press('Mark Meal 1 as eaten');
+        ok((await eaten()) === 2, 'One tap did not log both foods');
+        await p.press('Meal 1 eaten');
+        ok((await eaten()) === 0, 'Unchecking left something behind');
         await p.press('Undo');
-        ok((await p.savedJson('treise_nutrition_v1')).entries.length === 0 && (await p.text()) === before, 'Undo left something behind');
+        ok((await eaten()) === 2, 'Undo did not bring the meal back');
         ok((await p.evaluate('document.documentElement.scrollWidth - innerWidth')) <= 0, 'The page is wider than the phone');
+      } },
+      { good: 'Training and rest days are the Workout tab\'s: the same week shows on both, and Nutrition cannot change a day.', async check(open) {
+        const p = await openNutrition(open);
+        const week = () => p.q(`[...document.querySelectorAll('ol[aria-label="This week"] button')].map((b) => b.getAttribute('aria-label')).join(' | ')`);
+        await p.press('Adjust targets');
+        await p.press('Meal plan');
+        await p.type('Paste your plan', 'Training days\nMeal 1: Oats 80 g\nRest days\nMeal 1: Salmon 150 g');
+        await p.press('Check plan');
+        await p.press('Use this plan');
+        const here = await week();
+        const days = here.split(' | ');
+        for (const [i, d] of days.entries()) {
+          const [weekday] = d.split(/[,:]/);
+          await p.press(weekday);
+          const isRest = /: rest day/.test(d);
+          const text = await p.text();
+          ok((isRest ? /Rest day/ : /Training day/).test(text) && (isRest ? /Salmon/ : /Oats/).test(text), `${d} (day ${i + 1}) has the other day's meals`);
+        }
+        ok(!/Change to (rest|training) day/.test(await p.evaluate('document.body.innerHTML')), 'Nutrition can still change the kind of day');
+        await p.press('Workout tab');
+        ok((await week()) === here, 'Workout shows a different week');
       } },
     ],
   },

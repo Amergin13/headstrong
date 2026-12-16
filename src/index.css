@@ -911,6 +911,12 @@ a:focus-visible {
 .wk-icon-button:active .wk-icon-button-face {
   transform: scale(0.95);
 }
+/* A check that stays on: mint with a tick once done, like a trained day on the week strip. */
+.wk-icon-button.is-check[aria-pressed='true'] .wk-icon-button-face {
+  background: var(--color-status-positive);
+  border-color: transparent;
+  color: var(--color-text-on-accent);
+}
 
 /* A figure that turns over when tapped (a personal best to its estimated max). The whole column is
  * the tap target. */

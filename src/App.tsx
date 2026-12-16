@@ -146,9 +146,9 @@ import { usePersistedState } from './hooks/usePersistedState';
 import { useWearableSync } from './hooks/useWearableSync';
 import { useLaunchLinks } from './hooks/useLaunchLinks';
 import { useNutrition } from './hooks/useNutrition';
-import { activityOf, buildFoodDay, currentTarget, dayKindFor, describeFoodDay, followGoal } from './engine/nutrition';
+import { activityOf, buildFoodDay, currentTarget, describeFoodDay, followGoal } from './engine/nutrition';
 import { activityFromSteps, describeEnergyTarget, workOutTarget, type KnownBasis } from './engine/energyTargets';
-import { isTrainingDate, trainingDaysOf } from './services/sessionSchedule';
+import { isWorkoutTrainingDay, workoutWeekFor } from './services/sessionSchedule';
 import { useDialogKeyboard } from './hooks/useDialogKeyboard';
 import { UnitsProvider } from './utils/unitsContext';
 import { HeightUnit, resolveHeightUnit, WeightUnit, formatPreciseWeight } from './utils/units';
@@ -165,7 +165,7 @@ import type {
 } from './components/onboarding/OnboardingModal';
 import { mergeDetectedActivities } from './engine/activeDays';
 import { loadDismissedActivityIds } from './services/storage';
-import { localDateString, workoutDay } from './utils/date';
+import { localDateString } from './utils/date';
 
 const ONBOARDING_LOCATION_STEP: OnboardingStep = 2;
 
@@ -380,7 +380,6 @@ export const App: React.FC = () => {
   // Derived calculations
   const bodyweightEmaKg = getLatestBodyweightEma(biometrics, 80.0);
   const hasWeighIn = biometrics.some((b) => (b.bodyweightKg || 0) > 0);
-  const trainedDates = useMemo(() => new Set<string>(workouts.filter((w) => w.completed).map(workoutDay)), [workouts]);
   // The 80 kg fallback only seeds internal estimates (starting loads); it is never shown as the athlete's weight.
   // Zeros mean "no data" — never fabricate recovery metrics for athletes without a wearable.
   const latestBiometrics: BiometricLog = biometrics[biometrics.length - 1] || {
@@ -395,14 +394,14 @@ export const App: React.FC = () => {
 
   // Today's food in words for the coach, answered on the phone; undefined while Nutrition is hidden.
   const todayStr = localDateString();
+  // Training or rest is the Workout tab's to say: Nutrition and the coach read the same week.
+  const foodWeek = useMemo(
+    () => (nutrition.visible ? workoutWeekFor({ profile, workouts, activeWorkout, plan: resolveActivePlan(profile), exerciseCatalog: exercises }) : []),
+    [nutrition.visible, profile, workouts, activeWorkout, exercises, todayStr]
+  );
+  const isFoodTrainingDay = (date: string) => foodWeek.some((d) => d.date === date && isWorkoutTrainingDay(d, activeWorkout));
   const foodToday = nutrition.visible
-    ? describeFoodDay(
-        buildFoodDay(
-          nutrition.data,
-          todayStr,
-          dayKindFor(nutrition.data, todayStr, { days: trainingDaysOf(profile.habitAnchor), trainedDates, isTrainingDate, changes: profile.weekDayChanges })
-        )
-      )
+    ? describeFoodDay(buildFoodDay(nutrition.data, todayStr, isFoodTrainingDay(todayStr) ? 'training' : 'rest'))
     : undefined;
   // What daily targets are worked out from: only a logged weight and details the athlete gave.
   const foodBasis: KnownBasis = {
@@ -2268,9 +2267,8 @@ export const App: React.FC = () => {
           <NutritionTab
             data={nutrition.data}
             onChange={nutrition.setData}
-            trainingDays={trainingDaysOf(profile.habitAnchor)}
-            weekDayChanges={profile.weekDayChanges}
-            trainedDates={trainedDates}
+            week={foodWeek}
+            isTrainingDay={isFoodTrainingDay}
             known={foodBasis}
             onDetails={handleSaveMeasurements}
             planText={nutrition.planText}
