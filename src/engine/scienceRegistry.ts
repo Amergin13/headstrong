@@ -254,7 +254,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'progression-personalized-start',
     area: 'Weights and progression',
-    rule: 'Starting weights come from the athlete\'s own history first, then from strength ratios learned from their other lifts, then from onboarding answers. Template weights are never shown unscaled.',
+    rule: 'Starting weights come from the athlete\'s own history first, then from strength ratios learned from their other lifts, then from onboarding answers. Template weights are never shown unscaled; a weight written in the athlete\'s own imported program is used as written.',
     values: {},
     code: ['src/engine/loadPersonalization.ts#personalizeSessionLoads'],
     evidence: 'framework',

@@ -280,6 +280,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Home with nothing ticked gives bodyweight sessions (`createOverlayForTrainingLocation`).
 - [x] Moved out: habit anchor (training days came back as a screen 2 question under H1-19), own goal (Progress), reps-in-the-tank switch (follows experience), health file import (Settings), the summary, the sample-data demo (onboarding itself shows what Treise does). Settings no longer loads sample data either.
 - [x] Home gear adds Barbell and rack, Kettlebells and Cable machine; one label per tag in `CONTROLLED_VOCABULARY.homeEquipment`.
+- [x] Importing a program reads ordinary tables (a heading row with Exercise, Sets and Reps in any order; days, weeks, phases and weights if given), not only the "WORKOUT 1:" layout. The importer says what it found before saving, lists rows it left out, names custom exercises, and offers a workout log as a log (`parseProgramSpreadsheet`, suite 89).
 - [ ] Finalise the content: the headline, body and evidence line on each screen, read on a phone with the user.
 - [ ] Finalise the illustrations: three Forged Bronze images (`public/illustrations/onboarding/onboarding-lift`, `-setup`, `-recovery`; @2x/@3x WebP and PNG), each screen led by its image centred, then the content, then one primary or a primary and secondary action. Screen 1 still fits a 375×812 phone without scrolling.
 

@@ -201,6 +201,7 @@ export interface ProgramExerciseTemplate {
   intensityProtocol?: IntensityProtocol;
   notes?: string;
   defaultWeightKg?: number;
+  writtenWeightFor?: string;
   isRdl?: boolean;
   isWeightedCalisthenic?: boolean;
 }
@@ -851,6 +852,7 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
       name: e.name,
       pillar: e.pillar,
       equipment: e.equipment,
+      ...(e.writtenWeightFor ? { writtenWeightFor: e.writtenWeightFor } : {}),
       ...(e.isRdl ? { isRdl: true } : {}),
       ...(e.isWeightedCalisthenic ? { isWeightedCalisthenic: true } : {}),
       minReps: range

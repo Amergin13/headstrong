@@ -432,6 +432,8 @@ export interface ExerciseDefinition {
 export interface ExerciseSession {
   id: string;
   exerciseId: string;
+  /** The exercise id the athlete's own program gives this weight for: used as written until they log it. A swap leaves it behind. */
+  writtenWeightFor?: string;
   name: string;
   pillar: StrengthPillar;
   equipment: EquipmentType;
@@ -628,6 +630,8 @@ export interface SavedPlanExercise {
   restSeconds: number;
   notes?: string;
   defaultWeightKg?: number;
+  /** The exercise id the athlete's own program gives this weight for: used as written until they log it. A swap leaves it behind. */
+  writtenWeightFor?: string;
   durationSeconds?: number;
   isRdl?: boolean;
   isWeightedCalisthenic?: boolean;

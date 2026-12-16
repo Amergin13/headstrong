@@ -790,6 +790,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               message: `${parsed.summary.workoutsCount} workout${parsed.summary.workoutsCount === 1 ? '' : 's'} and ${parsed.summary.documentedMaxesCount} lift maxes.`,
             });
           }}
+          onBuildInstead={() => setImportModalMode(null)}
           onClose={() => setImportModalMode(null)}
         />
       )}
