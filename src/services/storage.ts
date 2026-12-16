@@ -1,3 +1,5 @@
+import { cleanNutrition, emptyNutrition, type NutritionData } from '../engine/nutrition';
+import { NUTRITION_PHONE_KEY } from './nutritionAccess';
 import { seedBodyweightKg } from '../engine/ema';
 import { cleanWeekDayChanges } from './sessionSchedule';
 import {
@@ -57,6 +59,8 @@ const KEYS = {
   ACTIVITIES: 'treise_activities_v1',
   /** Source ids of found workouts the athlete removed, so they aren't imported again. */
   DISMISSED_ACTIVITIES: 'treise_activities_dismissed_v1',
+  /** Food eaten, meals and targets (engine/nutrition.ts); written only once Nutrition is in use. */
+  NUTRITION: 'treise_nutrition_v1',
 };
 
 const LEGACY_KEYS = {
@@ -725,6 +729,7 @@ const BACKUP_TRIGGER_KEYS = new Set<string>([
   KEYS.WORKOUTS,
   KEYS.EXERCISES,
   KEYS.ACTIVITIES,
+  KEYS.NUTRITION,
 ]);
 const MIRRORED_STORAGE_KEYS = new Set<string>([
   KEYS.PROFILE,
@@ -734,6 +739,7 @@ const MIRRORED_STORAGE_KEYS = new Set<string>([
   KEYS.EXERCISES,
   KEYS.ACTIVITIES,
   KEYS.DISMISSED_ACTIVITIES,
+  KEYS.NUTRITION,
 ]);
 const IDB_MIRROR_DB_NAME = 'treise_idb_mirror_v1';
 const IDB_MIRROR_STORE_NAME = 'kv';
@@ -1744,6 +1750,22 @@ export interface TreiseDataBackup {
   exercises: ExerciseDefinition[];
   /** Added with active days; older backups don't have it. */
   activities?: ActivityLog[];
+  /** Only there once something was saved in Nutrition. */
+  nutrition?: NutritionData;
+}
+
+export function loadNutrition(): NutritionData {
+  try {
+    const raw = localStorage.getItem(KEYS.NUTRITION);
+    if (raw) return cleanNutrition(JSON.parse(raw)) ?? emptyNutrition();
+  } catch (e) {
+    console.error('Failed to load nutrition:', e);
+  }
+  return emptyNutrition();
+}
+
+export function saveNutrition(data: NutritionData): void {
+  persist(KEYS.NUTRITION, JSON.stringify(data));
 }
 
 export function loadActivities(): ActivityLog[] {
@@ -1789,6 +1811,7 @@ export function exportAllUserDataJSON(): string {
     activeWorkout: loadActiveWorkout(),
     exercises: loadExercises(),
     activities: loadActivities(),
+    ...(localStorage.getItem(KEYS.NUTRITION) ? { nutrition: loadNutrition() } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -1857,6 +1880,9 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
   localStorage.setItem(SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));
   const activities = Array.isArray(parsed.activities) ? (parsed.activities as ActivityLog[]) : loadActivities();
   saveActivities(activities);
+  // A backup from before Nutrition, or without it, leaves what's on this phone alone.
+  const nutrition = cleanNutrition(parsed.nutrition);
+  if (nutrition) saveNutrition(nutrition);
 
   return {
     appVersion: parsed.appVersion || '1.0.0',
@@ -1867,6 +1893,7 @@ export function importUserDataJSON(rawJson: string): TreiseDataBackup {
     activeWorkout,
     exercises,
     activities,
+    ...(nutrition ? { nutrition } : {}),
   };
 }
 
@@ -1880,6 +1907,7 @@ export function permanentlyEraseAllUserData() {
     Object.values(LEGACY_KEYS).forEach((k) => localStorage.removeItem(k));
     localStorage.removeItem('treise_renpho_devices_v1');
     localStorage.removeItem('treise_telemetry_v1');
+    localStorage.removeItem(NUTRITION_PHONE_KEY);
     clearDriveSessionCredentials();
     void clearIndexedDbMirror();
     if (typeof sessionStorage !== 'undefined') {

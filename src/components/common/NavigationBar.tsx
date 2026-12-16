@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dumbbell, CalendarDays, TrendingUp } from 'lucide-react';
+import { Dumbbell, CalendarDays, TrendingUp, Utensils } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 
 import type { TabId } from '../../engine/types';
@@ -10,6 +10,8 @@ interface NavigationBarProps {
   onTabChange: (tab: TabId) => void;
   isChatOpen?: boolean;
   onOpenAICoach?: () => void;
+  /** Nutrition shows only on a phone it's unlocked for (nutritionAccess.ts). */
+  showNutrition?: boolean;
 }
 
 const EASE_SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -42,6 +44,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   onTabChange,
   isChatOpen = false,
   onOpenAICoach,
+  showNutrition = false,
 }) => {
   const [isContracted, setIsContracted] = useState(false);
   const lastScrollYRef = useRef(0);
@@ -121,6 +124,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   const tabs = [
     { id: 'train', label: 'Workout', icon: Dumbbell },
     { id: 'program', label: 'Program', icon: CalendarDays },
+    ...(showNutrition ? [{ id: 'nutrition', label: 'Nutrition', icon: Utensils } as const] : []),
     { id: 'analytics', label: 'Progress', icon: TrendingUp },
   ] as const;
 
@@ -154,7 +158,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
         >
         {/* Connected segmented menu for primary app destinations */}
         <div
-          className="flex-1 grid grid-cols-3 px-1 rounded-full overflow-hidden backdrop-blur-2xl"
+          className={`flex-1 min-w-0 grid ${showNutrition ? 'grid-cols-4' : 'grid-cols-3'} px-1 rounded-full overflow-hidden backdrop-blur-2xl`}
           style={{
             height: contracted ? '56px' : '64px',
             transition: `height 300ms ${EASE_SPRING}`,
