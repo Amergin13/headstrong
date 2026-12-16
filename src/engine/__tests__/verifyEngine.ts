@@ -3941,6 +3941,20 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           leftTrained[0] === undefined,
         `This week's workouts left go on the next training days; past Sunday they read "Next week" (${left.join(',')})`
       );
+      const trainedOn = (...days: string[]) =>
+        days.map((d) => ({ ...generate6WeekMuscleBuildingWorkout(1, 80), completed: true, date: d, completedAt: new Date(`${d}T18:00:00`).toISOString() }));
+      // Monday 2026-12-07 trained; today is Thursday the 10th.
+      const missedOn = (workouts: ReturnType<typeof trainedOn>, removed?: ('Wed')[]) =>
+        sched.missedDaysLabel({ workouts, trainingDays: ['Mon', 'Wed', 'Sat'], todayStr: '2026-12-10', weekDayChanges: removed ? { weekStart: '2026-12-07', removed } : undefined });
+      assert(
+        missedOn(trainedOn('2026-12-07')) === 'Missed Wednesday' &&
+          missedOn(trainedOn('2026-12-04')) === 'Missed Monday and Wednesday' &&
+          missedOn(trainedOn('2026-12-07', '2026-12-08')) === undefined &&
+          missedOn(trainedOn('2026-12-07', '2026-12-10')) === undefined &&
+          missedOn(trainedOn('2026-12-07'), ['Wed']) === undefined &&
+          missedOn([]) === undefined,
+        'A passed training day is named as missed unless made up, called off, or before the first workout'
+      );
       const run = sched.backToBackTrainingDays(['Mon', 'Fri', 'Sat', 'Sun']);
       assert(
         run?.join(',') === 'Fri,Sat,Sun,Mon' &&

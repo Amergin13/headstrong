@@ -168,6 +168,33 @@ export function datesForWorkoutsLeft(input: {
   );
 }
 
+/**
+ * The quiet "Missed Wednesday" on Program's next workout: training days that passed this week without a workout,
+ * unless a workout on another day made them up. Days before the first workout ever, and days the athlete said they
+ * can't make, were not missed.
+ */
+export function missedDaysLabel(input: {
+  workouts: WorkoutSession[];
+  trainingDays: WeekdayShort[];
+  todayStr: string;
+  weekDayChanges?: WeekDayChanges;
+}): string | undefined {
+  const monday = weekStart(input.todayStr);
+  const trained = input.workouts.filter((w) => w.completed).map((w) => localDateString(new Date(getWorkoutCompletedAt(w)))).sort();
+  if (trained.length === 0) return undefined;
+  const passed = Array.from({ length: 7 }, (_, i) => localDateOffset(i, parseLocalDate(monday))).filter(
+    (d) => d < input.todayStr && d > trained[0] && isTrainingDate(d, input.trainingDays, input.weekDayChanges)
+  );
+  // Today's workout on a training day is today's own; on any other day it makes up an earlier one.
+  const todayIsTrainingDay = isTrainingDate(input.todayStr, input.trainingDays, input.weekDayChanges);
+  const done = trained.filter((d) => d >= monday && d <= input.todayStr && !(d === input.todayStr && todayIsTrainingDay));
+  const open = passed.filter((d) => !done.includes(d));
+  const madeUp = done.filter((d) => !passed.includes(d) && d > trained[0]).length;
+  const missed = open.slice(madeUp).map((d) => parseLocalDate(d).toLocaleDateString('en-US', { weekday: 'long' }));
+  if (missed.length === 0) return undefined;
+  return `Missed ${missed.length === 1 ? missed[0] : `${missed.slice(0, -1).join(', ')} and ${missed[missed.length - 1]}`}`;
+}
+
 /** A planned workout's day in a row: "Today", "Tomorrow", "Fri, Dec 18", or "Next week". */
 export function plannedDayLabel(date: string | undefined, todayStr: string): string {
   if (!date) return 'Next week';
