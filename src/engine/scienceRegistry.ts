@@ -56,6 +56,9 @@ import {
   FAT_SHARE_OF_KCAL,
   KCAL_PER_KG_BODYWEIGHT,
   LOWEST_DAILY_KCAL,
+  ON_FEET_STEPS,
+  PHYSICAL_STEPS,
+  STEPS_MARGIN,
   PROTEIN_BMI_CAP,
   PROTEIN_G_PER_KG,
   WORKOUT_KCAL_PER_KG,
@@ -578,8 +581,10 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'energy-target',
     area: 'Body composition',
-    rule: 'On Nutrition (one phone only, H3-01), daily calories = what the athlete burns, less or more what moves their weight at the goal\'s own pace. Burn = resting calories (from weight, height, age and sex) × their day apart from workouts, plus their workouts. Get Lean takes off 500 kcal a day, kept inside the 0.5–1% pace; Build Muscle adds the middle of its 0.25–0.5% pace, or the slow end for experienced lifters; Stay Lean matches the burn. Never under resting calories. Protein is 2.2 g per kg when losing fat and 2 g otherwise, fat a quarter of calories, carbs the rest. It is worked out again when the 7-day average moves by 1 kg or the goal, training or details change. No target under 18, when underweight and losing, or under 1,200 kcal: those go to a doctor or registered dietitian. An equation is an estimate (about 8 in 10 people are within 10% at rest), so the weight trend is the check.',
+    rule: 'On Nutrition (one phone only, H3-01), daily calories = what the athlete burns, less or more what moves their weight at the goal\'s own pace. Burn = resting calories (from weight, height, age and sex) × their day apart from workouts, plus their workouts. The day comes from the average steps of the last two weeks, and moves to a lower level only once it is 1,000 steps under it, so the target does not flicker. Nobody types a target or picks an activity level. Get Lean takes off 500 kcal a day, kept inside the 0.5–1% pace; Build Muscle adds the middle of its 0.25–0.5% pace, or the slow end for experienced lifters; Stay Lean matches the burn. Never under resting calories. Protein is 2.2 g per kg when losing fat and 2 g otherwise, fat a quarter of calories, carbs the rest. It is worked out again when the 7-day average moves by 1 kg or the goal, training or details change. No target under 18, when underweight and losing, or under 1,200 kcal: those go to a doctor or registered dietitian. An equation is an estimate (about 8 in 10 people are within 10% at rest), so the weight trend is the check.',
     values: {
+      'Steps a day: on feet / physical from': `${ON_FEET_STEPS} / ${PHYSICAL_STEPS}`,
+      'Steps under a level before it drops': STEPS_MARGIN,
       'Day apart from workouts: sitting / on feet / physical': `× ${ACTIVITY_FACTOR.sitting} / ${ACTIVITY_FACTOR.feet} / ${ACTIVITY_FACTOR.physical}`,
       'A workout (kcal per kg)': WORKOUT_KCAL_PER_KG,
       'Energy in 1 kg of bodyweight (kcal)': KCAL_PER_KG_BODYWEIGHT,
@@ -595,6 +600,7 @@ export const SCIENCE_RULES: ScienceRule[] = [
     sources: [
       'ten Haaf and Weijs (2014): resting calories in recreational athletes aged 18–35; the weight-based equation was within 10% for 83% of men and 76% of women, general equations for under half',
       'FAO/WHO/UNU (2004): activity levels, 1.40–1.69 sedentary or light and 1.70–1.99 active',
+      'Tudor-Locke and Bassett (2004): under 7,500 steps a day is low activity, 7,500–12,499 somewhat active to active, 12,500 or more highly active',
       '2024 Adult Compendium of Physical Activities: lifting at 3.5–6 METs',
       'Murphy and Koehler (2022): a deficit near 500 kcal a day stops gains in lean mass; larger ones should be avoided to keep it',
       'Helms et al. (2014): losing 0.5–1% a week, with fat at 15–30% of calories',

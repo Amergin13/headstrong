@@ -39,6 +39,47 @@ interface SetRowProps {
   onComplete: () => void;
 }
 
+/**
+ * The Done button of the set table, and of a planned meal (Nutrition). Still to do: the secondary button with its tick
+ * showing, so it reads as a button to press, never one more empty input beside the weight, reps and
+ * reps-in-the-tank boxes. Done: the same shape filled Mint (H1-19).
+ */
+export const DoneButton: React.FC<{ done: boolean; celebrating?: boolean; label: string; title?: string; onClick: () => void }> = ({ done, celebrating = false, label, title, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    data-set-done
+    aria-label={label}
+    title={title}
+    aria-pressed={done}
+    className={`${done ? 'wk-tap' : 'wk-btn-secondary'} flex w-full items-center justify-center transition-transform active:scale-[0.98] ${
+      celebrating && done ? 'wk-tick-pop' : ''
+    }`}
+    style={{
+      minHeight: 48,
+      minWidth: 48,
+      height: 48,
+      padding: 0,
+      borderRadius: 'var(--radius-control)',
+      ...(done ? { background: 'var(--color-status-positive)', border: '1px solid transparent' } : {}),
+    }}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      style={{ width: 22, height: 22 }}
+      fill="none"
+      stroke={done ? 'var(--color-text-on-accent)' : 'currentColor'}
+      strokeWidth={done ? 3 : 2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className={celebrating && done ? 'wk-check-draw' : undefined} />
+    </svg>
+    {celebrating && done && <span className="wk-tick-ripple" aria-hidden="true" />}
+  </button>
+);
+
 export const SetRow: React.FC<SetRowProps> = ({
   set,
   previous,
@@ -360,41 +401,13 @@ export const SetRow: React.FC<SetRowProps> = ({
         </label>
       )}
 
-      <button
-        type="button"
-        onClick={handleToggleComplete}
-        data-set-done
-        aria-label={set.completed ? `Mark ${label.toLowerCase()} not done` : `Complete ${label.toLowerCase()}`}
+      <DoneButton
+        done={set.completed}
+        celebrating={celebration > 0}
+        label={set.completed ? `Mark ${label.toLowerCase()} not done` : `Complete ${label.toLowerCase()}`}
         title={set.completed ? `${label} logged` : `Log ${label.toLowerCase()}`}
-        aria-pressed={set.completed}
-        // Still to do: the secondary button with its tick showing, so it reads as a button to press, never one more
-        // empty input beside the weight, reps and reps-in-the-tank boxes. Logged: the same shape filled Mint (H1-19).
-        className={`${set.completed ? 'wk-tap' : 'wk-btn-secondary'} flex w-full items-center justify-center transition-transform active:scale-[0.98] ${
-          celebration > 0 && set.completed ? 'wk-tick-pop' : ''
-        }`}
-        style={{
-          minHeight: 48,
-          minWidth: 48,
-          height: 48,
-          padding: 0,
-          borderRadius: 'var(--radius-control)',
-          ...(set.completed ? { background: 'var(--color-status-positive)', border: '1px solid transparent' } : {}),
-        }}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          style={{ width: 22, height: 22 }}
-          fill="none"
-          stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}
-          strokeWidth={set.completed ? 3 : 2.4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} className={celebration > 0 && set.completed ? 'wk-check-draw' : undefined} />
-        </svg>
-        {celebration > 0 && set.completed && <span className="wk-tick-ripple" aria-hidden="true" />}
-      </button>
+        onClick={handleToggleComplete}
+      />
     </div>
     {perSide && (
       <div className="flex justify-end gap-3" role="group" aria-label={`${label} reps for each side`}>

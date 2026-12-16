@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**49 of 49 met.**
+**52 of 52 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -129,14 +129,17 @@ The athlete’s unit everywhere, and their training history never lost.
 
 One page for food, with a plan, only targets or neither; nobody else can tell it exists.
 
-**4 of 4 met**
+**7 of 7 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
 | UC10.1 | Without the private link there is no sign of Nutrition, and a wrong link changes nothing. | Met |
-| UC10.2 | With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals. | Met |
+| UC10.2 | With no plan, a meal takes an eaten food, with the numbers as plain totals until there is a target, and no target can be typed. | Met |
 | UC10.3 | Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods. | Met |
-| UC10.4 | A pasted plan is checked first, then each meal is one tap with Undo, on a 360 px phone. | Met |
+| UC10.4 | A pasted plan is checked first, then each meal shows its foods and macros and is marked done with the Done button a set uses, on a 360 px phone. | Met |
+| UC10.5 | A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label. | Met |
+| UC10.6 | The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent. | Met |
+| UC10.7 | Training and rest days are the Workout tab's: the same week shows on both, and Nutrition cannot change a day. | Met |
 
 ## ALL: Every screen
 

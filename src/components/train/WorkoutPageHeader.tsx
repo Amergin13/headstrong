@@ -2,7 +2,6 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { StripDay } from '../../services/sessionSchedule';
 import { triggerHaptic } from '../../utils/haptics';
-import { formatSentenceCase } from '../../utils/typography';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 
 interface WorkoutPageHeaderProps {
@@ -14,6 +13,8 @@ interface WorkoutPageHeaderProps {
   onSelectDay?: (day: StripDay) => void;
   /** Unified overflow menu items rendered from the canonical 44x44 header menu. */
   menuItems?: OverflowMenuItem[];
+  /** Another page's own button in place of the menu: Nutrition shows this week too. */
+  action?: React.ReactNode;
 }
 
 const STATUS_TEXT: Record<StripDay['status'], string> = {
@@ -69,11 +70,11 @@ const DayCircle: React.FC<{ day: StripDay }> = ({ day }) => {
   );
 };
 
-export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, days, selectedDate, onSelectDay, menuItems }) => {
+export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, days, selectedDate, onSelectDay, menuItems, action }) => {
   return (
     <header className="relative pt-2">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="wk-page-title">{formatSentenceCase(title)}</h1>
+        <h1 className="wk-page-title">{title}</h1>
         {menuItems && menuItems.length > 0 && (
           <OverflowMenu
             triggerAriaLabel="Workout options: location, customize workout page, rest day and last workout"
@@ -81,6 +82,7 @@ export const WorkoutPageHeader: React.FC<WorkoutPageHeaderProps> = ({ title, day
             items={menuItems}
           />
         )}
+        {action}
       </div>
 
       {days.length > 0 && (

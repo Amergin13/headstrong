@@ -35,6 +35,11 @@
   --palette-crimson-600: #B91C2E;
   --palette-crimson-900: #5B2A33;
 
+  /* Macros: violet, teal and orchid, each 15 or more from every other hue in use (OKLab ΔE ×100) */
+  --palette-violet-500: #7B6EF2;
+  --palette-teal-600: #15969E;
+  --palette-orchid-400: #EE7BF5;
+
   /* Treise Coach Identity */
   --palette-copper-500: #F29468;
   --palette-cream-100: #F3EEE3;
@@ -131,6 +136,9 @@
 
 
   /* The coach's signature: wordmark dot, coach tab and the sparkle on coach-written notes. Never a border, fill or status (copper sits within ΔE 15 of amber and red). Contrast: 7.84:1 / 5.83:1 / 4.60:1 on canvas/card/raised; never copper text on cream (#F3EEE3, 1.97:1). */
+  --color-macro-protein: var(--palette-violet-500);
+  --color-macro-carbs: var(--palette-teal-600);
+  --color-macro-fat: var(--palette-orchid-400);
   --color-coach-accent: var(--palette-copper-500);
   --color-coach-accent-rgb: 242 148 104;
   --color-coach-surface: var(--palette-cream-100);
