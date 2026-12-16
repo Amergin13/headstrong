@@ -105,6 +105,7 @@ import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, 
 import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { foodRiskAcross } from '../engine/safetySignals';
 import { trainingLocationLabel, MEDICAL_BOUNDARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../engine/contentStrategy';
 
 // ============================================================================
@@ -1838,8 +1839,9 @@ export async function executeSaveAthleteMemory(
       previous_state: { display: `${existing.length} saved note${existing.length === 1 ? '' : 's'}`, count: existing.length },
       new_state: { display: `${fact.category}: ${fact.value}`, count: nextMemories.length },
     },
-    summaryText:
-      fact.category === 'injury' || fact.category === 'contraindication'
+    summaryText: foodRiskAcross([fact.value])
+      ? `Saved to your athlete profile: **${fact.value}**. ${MEDICAL_BOUNDARY.foodMemoryReferral}`
+      : fact.category === 'injury' || fact.category === 'contraindication'
         ? `Saved to your athlete profile: **${fact.value}**. ${MEDICAL_BOUNDARY.memoryReferral}`
         : `Saved to your athlete profile: **${fact.value}**. I will apply this context in future coaching and exercise suggestions.`,
   });

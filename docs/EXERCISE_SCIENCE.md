@@ -826,7 +826,11 @@ Each exercise has a spinal-load index (0–1, e.g. back squat 0.85, leg press 0.
 
 ### safety-medical-boundary
 
-Treise is never a medical practitioner: it never diagnoses, prescribes treatment, rehab or medication, says training with pain or a condition is safe, or picks exercises for an injury. Any pain, injury or condition message gets a fixed reply recommending a doctor or physiotherapist.
+Treise is never a medical practitioner: it never diagnoses, prescribes treatment, rehab or medication, says training with pain or a condition is safe, or picks exercises for an injury. Any pain, injury or condition message gets a fixed reply recommending a doctor or physiotherapist. Signs of an eating disorder, going without food or eating very little get a fixed reply recommending a doctor or dietitian, and no food or weight figures follow in that conversation or once saved to memory; the same holds for a condition, pregnancy, breastfeeding or medicine that changes what to eat, and for losing weight under 18.
+
+| Value | Now |
+|---|---|
+| Daily calories that trigger a referral (not a recommended minimum) | 1200 |
 
 - **Evidence:** Established research or standard formula
 - **Sources:** Scope of practice for fitness professionals (e.g. ACSM, NSCA guidance)

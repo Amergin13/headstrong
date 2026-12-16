@@ -13,6 +13,7 @@
  */
 import type { ReadinessState, WeekdayShort, WorkoutSession } from '../engine/types';
 import { mentionsIn } from '../engine/objectModel';
+import type { FoodRisk } from '../engine/safetySignals';
 import { formatTrainingDays } from './sessionSchedule';
 import type { CoachPlace } from './coachContext';
 import { clinicalAdviceIn } from './factChecks';
@@ -259,6 +260,8 @@ export interface CoachThreadMemory {
   lastSubject?: CoachTurnSubject;
   /** The athlete's last question, as it was answered (after references were resolved). */
   lastQuestion?: string;
+  /** Set once the conversation names a reason not to give food or weight figures; it holds until a new chat. */
+  foodRisk?: FoodRisk;
 }
 
 /**
@@ -728,6 +731,7 @@ export function updateThreadMemoryFromTurn(
     openOffer: assistantReply !== undefined ? offerIn(assistantReply) : base.openOffer,
     lastSubject: base.lastSubject,
     lastQuestion: assistantReply !== undefined ? userMessage : base.lastQuestion,
+    foodRisk: base.foodRisk,
   };
 }
 

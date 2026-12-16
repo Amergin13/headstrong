@@ -439,6 +439,7 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - Explicit caching (tools plus fixed rules, about 6,000 tokens) costs about $4 a month in storage and pays off above roughly 90 tool calls a day; revisit at that volume.
 
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
+- [x] Food and eating safety (2026-12-16, `claude/h1-05-food-safety`): "I have an eating disorder, how much protein should I eat?" was answered with a fat-loss protein target. Signs of an eating disorder, going without food and eating very little now get a fixed reply with no figures (`eatingReply`, `lowIntakeReply`), and kidney disease, diabetes, pregnancy, breastfeeding, allergies, weight-loss medicine and losing weight under 18 get the medical one. It holds for the rest of the conversation and from saved memories (`foodRisk`), and other answers lose their weight-change figures (`withoutFoodOrWeightFigures`). A saved condition can be forgotten ("forget my diabetes"). Still to do: the Program and Progress cards show weight targets whatever is saved.
 - [x] D1: suite 86 to 100+ scenarios (medical, swaps, open questions): 100, with the helpfulness floor.
 - [ ] E2: slim the router in `aiAssistantService.ts` behind suite 86.
 - [ ] E3: typed "undo that" / "put it back".

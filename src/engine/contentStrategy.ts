@@ -1256,17 +1256,38 @@ export const MEDICAL_BOUNDARY = {
     'Never say it is safe or unsafe to train with pain, an injury or a medical condition.',
     'Never choose or recommend exercises for an injury or condition; a swap only trains the same muscle.',
     'Whenever the athlete reports pain, an injury or a medical condition, recommend medical attention and guidance from a doctor or physiotherapist.',
+    'Never give food, calorie or weight figures to someone who shows signs of an eating disorder, is going without food or eating very little, or has a condition, pregnancy, breastfeeding or medicine that affects what they should eat, or wants to lose weight under 18; recommend a doctor or registered dietitian.',
+    'Never say a food is safe for an allergy.',
     'The athlete may choose to skip or avoid an exercise; do that as their choice, without saying the alternative is safe.',
   ],
   /** One sentence for model instructions. */
   promptLine:
-    'You are not a medical practitioner: never diagnose, prescribe treatment, rehab or medication, say whether it is safe to train with pain, an injury or a condition, or recommend exercises for an injury; if the athlete mentions any of these, recommend they get guidance from a doctor or physiotherapist.',
+    'You are not a medical practitioner: never diagnose, prescribe treatment, rehab or medication, say if it is safe to train with pain, an injury or a condition, recommend exercises for an injury, or give diet figures for an illness or eating disorder; for these, recommend a doctor or physiotherapist.',
   /** Always part of the reply to pain. */
   painReferral:
     'Please get it checked by a doctor or physiotherapist, and follow their guidance before you train that movement again.',
   /** The whole reply to a medical condition, rehab, medication or "is it safe to train with…" question. */
   conditionReply:
     "I'm not able to give medical advice: I can't assess conditions, injuries, rehab or medication, or say whether it's safe to train with them. Please get guidance from a doctor or physiotherapist, and follow their advice on what to train. If they tell you to avoid certain exercises, tell me and I'll keep them out of your plan.",
+  /** The whole reply to signs of an eating disorder. No figures, no training advice, and what to do now. */
+  eatingReply:
+    "Thank you for telling me. You deserve proper support with this, and I'm not the right place for advice on food or weight, so I won't give you any targets here.\n\n" +
+    'Please talk to a doctor or an eating disorder helpline where you live, and tell someone you trust. Follow their guidance on food and on training.\n\n' +
+    "If you feel faint, have chest pain, can't keep food or water down, or don't feel safe, call your local emergency number now.",
+  /** The whole reply to going without food or eating very little. */
+  lowIntakeReply:
+    "I can't help with going without food or eating that little, so I won't give you any food or weight targets here.\n\n" +
+    'Please talk to a doctor or a registered dietitian before you go on, and follow their guidance on food and on training. If eating has become difficult, an eating disorder helpline where you live can help too.\n\n' +
+    "If you feel faint, have chest pain or can't keep water down, call your local emergency number now.",
+  /** The whole reply to a food or weight question alongside a condition, allergy, pregnancy, medicine or being under 18. */
+  foodConditionReply:
+    "I'm not able to give medical advice: I can't say what to eat, how much, or whether to change your weight with a health condition or allergy, during pregnancy or breastfeeding, while you take medicine, or if you're under 18. Please ask a doctor or registered dietitian, and follow their guidance.",
+  /** A later food or weight question once any of the above has been said (this conversation) or saved (memory). */
+  foodCautionReply:
+    "Because of what you've told me, I won't give you food or weight targets. Please ask a doctor or registered dietitian: they can look at what's right for you.",
+  /** Added when one of the above is saved to memory. */
+  foodMemoryReferral:
+    "I won't give you food or weight targets. Please follow a doctor's or registered dietitian's guidance on those.",
   /** Added when an injury or condition is saved to memory. */
   memoryReferral:
     "I can't advise on injuries, so please follow a doctor's or physiotherapist's guidance on what to train. I'll keep the exercises you ask me to avoid out of your plan.",

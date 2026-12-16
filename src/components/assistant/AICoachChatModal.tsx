@@ -1,6 +1,7 @@
 import { CoachPlace, buildCoachOpening, describeCoachPlace } from '../../services/coachContext';
 import { formatSentenceCase } from '../../utils/typography';
 import type { ActivityLog } from '../../engine/activeDays';
+import { foodRiskAcross } from '../../engine/safetySignals';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   AssistantChatMessage,
@@ -801,6 +802,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           routeName: place.tab,
           threadMemory: {
             ...threadMemoryRef.current,
+            // Read from the messages too: closing the coach clears the thread memory but keeps the chat.
+            foodRisk: threadMemoryRef.current.foodRisk ?? foodRiskAcross(messages.filter((m) => m.sender === 'user').map((m) => m.text)),
             pendingActionSummary: activePendingMessage?.pendingConfirmation?.summary || undefined,
           },
           onPartial: (textSoFar) => {
