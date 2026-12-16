@@ -390,7 +390,8 @@ export function markFirstWorkoutBack(session: WorkoutSession, history: WorkoutSe
   return {
     ...session,
     exercises: session.exercises.map((ex) => {
-      if (ex.sets.some((s) => s.completed)) return ex;
+      // Once only: re-planning the same workout must not take another set away.
+      if (ex.firstBackAfterDays !== undefined || ex.sets.some((s) => s.completed)) return ex;
       const working = ex.sets.filter(isWorkingSet);
       const drop = working.length > 1 ? working[working.length - 1] : undefined;
       const sets = drop ? ex.sets.filter((s) => s !== drop).map((s, i) => ({ ...s, setNumber: i + 1 })) : ex.sets;

@@ -713,8 +713,10 @@ export function resolveSlotForOverlay(params: {
   exerciseCatalog: ExerciseDefinition[];
   anchorE1rmKg?: number | null;
   userBodyweightKg?: number;
+  /** Exercises already in this workout: never chosen again while another suits the slot. */
+  takenExerciseIds?: ReadonlySet<string>;
 }): SlotResolutionResult {
-  const { slot, overlay, exerciseCatalog, anchorE1rmKg, userBodyweightKg = SEED_BODYWEIGHT_KG } = params;
+  const { slot, overlay, exerciseCatalog, anchorE1rmKg, userBodyweightKg = SEED_BODYWEIGHT_KG, takenExerciseIds } = params;
   const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
   const anchorDef =
     exMap.get(slot.anchorExerciseId) ??
@@ -731,22 +733,16 @@ export function resolveSlotForOverlay(params: {
   }
 
   const targetPattern = slot.movementPattern || resolveMovementPattern(anchorDef);
-  const compatible = exerciseCatalog.filter((e) => {
-    if (e.id === anchorDef.id) return false;
-    if (!isExerciseCompatibleWithOverlay(e, overlay)) return false;
-    return resolveMovementPattern(e) === targetPattern;
-  });
-
+  const usable = exerciseCatalog.filter((e) => e.id !== anchorDef.id && isExerciseCompatibleWithOverlay(e, overlay));
+  const free = usable.filter((e) => !takenExerciseIds?.has(e.id));
+  const samePattern = (e: ExerciseDefinition) => resolveMovementPattern(e) === targetPattern;
+  const samePillar = (e: ExerciseDefinition) => e.pillar === anchorDef.pillar;
+  const sameKind = (e: ExerciseDefinition) => samePillar(e) && Boolean(e.isIsolation) === Boolean(anchorDef.isIsolation);
+  // The closest match not yet in the workout: same movement, then same muscle group. Repeating one is the last resort.
   const pool =
-    compatible.length > 0
-      ? compatible
-      : exerciseCatalog.filter(
-          (e) =>
-            e.id !== anchorDef.id &&
-            isExerciseCompatibleWithOverlay(e, overlay) &&
-            e.pillar === anchorDef.pillar &&
-            Boolean(e.isIsolation) === Boolean(anchorDef.isIsolation)
-        );
+    [free.filter(samePattern), free.filter(sameKind), free.filter(samePillar), usable.filter(samePattern), usable.filter(sameKind)].find(
+      (options) => options.length > 0
+    ) ?? [];
 
   if (pool.length === 0) {
     return {
@@ -1496,7 +1492,7 @@ export function recalibrateSetsAfterSet1(params: {
       estimated1rmSet1Kg: Math.round(e1rmS1 * 10) / 10,
       restBarStatus: leverageUpgradeNudge
         ? leverageUpgradeNudge.promptText
-        : `Dialed in from Set 1 → Sets 2–${updatedSets.length} adjusted for fatigue`,
+        : `Your first set changed the rest: aim for ${updatedSets[1]?.targetRepsMin ?? updatedSets[0].targetRepsMin} reps next.`,
       leverageUpgradeNudge,
       updatedProgressionState,
     };
@@ -1666,14 +1662,14 @@ export function recalibrateSetsAfterSet1(params: {
   const formattedRemaining = formatWeight(remainingWeight, unit);
   let restBarStatus: string;
   if (bumpedUp) {
-    restBarStatus = `Dialed in from Set 1 → bumped Set 2 to ${formattedRemaining} (saved for future trips)`;
+    restBarStatus = `Your first set was strong: set 2 goes up to ${formattedRemaining}.`;
   } else if (steppedDown) {
-    restBarStatus = `Dialed in from Set 1 → adjusted Set 2 to ${formattedRemaining} to keep reps crisp`;
+    restBarStatus = `Your first set was hard: set 2 drops to ${formattedRemaining}.`;
   } else if (coarseJump?.expanded) {
-    restBarStatus = `Dialed in from Set 1 → holding ${formattedRemaining}, targeting up to ${effectiveRepMax} reps`;
+    restBarStatus = `Keep ${formattedRemaining} and aim for up to ${effectiveRepMax} reps.`;
   } else {
     const set2Reps = nextPrescriptions[1]?.targetRepsMin ?? slot.targetRepMin;
-    restBarStatus = `Dialed in from Set 1 → Set 2 set to ${formattedRemaining} × ${set2Reps} (saved for future trips)`;
+    restBarStatus = `From your first set: ${formattedRemaining} for ${set2Reps} reps next.`;
   }
 
   return {
@@ -2029,7 +2025,8 @@ export function buildReentryPrescription(params: {
     };
   }
 
-  // Find substitute sessions logged AFTER lastAnchorWorkout.date
+  // Substitute sessions logged AFTER lastAnchorWorkout.date: done away from the gym, or standing in for this
+  // lift. Another gym workout that happens to train the same movement is not time away.
   const bridgeWorkouts = completed.filter((w) => {
     if (w.date <= lastAnchorWorkout!.date) return false;
     return w.exercises.some((ex) => {
@@ -2037,10 +2034,13 @@ export function buildReentryPrescription(params: {
       const hasSets = ex.sets.some((s) => isDoneWorkingSet(s));
       if (!hasSets) return false;
       const def = exMap.get(ex.exerciseId);
+      if (ex.anchorExerciseId === anchorExerciseId) return true;
+      const awayFromGym =
+        (w.location !== undefined && w.location !== 'gym') ||
+        (w.environmentProfileType !== undefined && w.environmentProfileType !== 'HOME_GYM');
       return (
-        ex.anchorExerciseId === anchorExerciseId ||
-        Boolean(slotId && ex.slotId === slotId) ||
-        Boolean(pattern && def && resolveMovementPattern(def) === pattern)
+        awayFromGym &&
+        (Boolean(slotId && ex.slotId === slotId) || Boolean(pattern && def && resolveMovementPattern(def) === pattern))
       );
     });
   });
@@ -2498,10 +2498,22 @@ export function applyEnvironmentOverlayToSession(params: {
   const { active } = resolveActiveOverlay(overlay, nowMs);
   const exMap = new Map(exerciseCatalog.map((e) => [e.id, e]));
 
+  // Exercises that stay as they are (started, or possible here as planned) are taken first, so a
+  // replacement never repeats one of them.
+  const taken = new Set<string>();
+  for (const ex of session.exercises) {
+    const anchor = exMap.get(ex.anchorExerciseId ?? ex.exerciseId);
+    if (ex.sets.some((s) => s.completed)) taken.add(ex.exerciseId);
+    else if (anchor && active && isExerciseCompatibleWithOverlay(anchor, active)) taken.add(anchor.id);
+  }
+
   // When returning to HOME_GYM (no active overlay), restore anchor exercises if previously overlaid
   const nextExercises: ExerciseSession[] = session.exercises.map((ex, idx) => {
     const anyCompleted = ex.sets.some((s) => s.completed);
     if (anyCompleted) return ex;
+    // The exercise as planned at the gym, kept from the first change of place.
+    const gymVersion: ExerciseSession | undefined =
+      ex.gymVersion ?? (ex.anchorExerciseId || ex.anchorMinReps !== undefined ? undefined : ex);
 
     const anchorId = ex.anchorExerciseId ?? ex.exerciseId;
     const anchorDef = exMap.get(anchorId) ?? exMap.get(ex.exerciseId);
@@ -2595,6 +2607,8 @@ export function applyEnvironmentOverlayToSession(params: {
         unit,
       });
 
+      if (ex.gymVersion && !reentry.isBridgeReentry) return ex.gymVersion;
+
       const needsOverlayRestore =
         ex.exerciseId !== anchorDef.id ||
         reentry.isBridgeReentry ||
@@ -2619,6 +2633,7 @@ export function applyEnvironmentOverlayToSession(params: {
           coarseJumpPct: undefined,
           isBridgeReentry: false,
           reentryFromLabel: undefined,
+          gymVersion: undefined,
         };
       }
 
@@ -2687,6 +2702,7 @@ export function applyEnvironmentOverlayToSession(params: {
         setupLabel: undefined,
         bodyweightLoadPct: undefined,
         leverageTier: undefined,
+        gymVersion: undefined,
         isBridgeReentry: reentry.isBridgeReentry,
         reentryFromLabel: reentry.reentryFromLabel,
         sets: restoredSets,
@@ -2700,8 +2716,10 @@ export function applyEnvironmentOverlayToSession(params: {
       exerciseCatalog,
       anchorE1rmKg: toBarbellEquivalentAnchorE1rm(anchorState, anchorDef),
       userBodyweightKg,
+      takenExerciseIds: taken,
     });
     const targetDef = resolved.exerciseDef;
+    taken.add(targetDef.id);
 
     // Fast path: the master anchor lift is ALREADY compatible with the new overlay (e.g., Incline DB Press
     // when switching Gym -> Home with dumbbells). Preserve the athlete's personalized working weight and
@@ -2762,6 +2780,7 @@ export function applyEnvironmentOverlayToSession(params: {
         anchorTargetWeightKg: origWeightKg,
         continuityRationaleKind: rationaleKind,
         coarseJumpPct,
+        gymVersion,
         isBridgeReentry: false,
         reentryFromLabel: undefined,
         sets: preservedSets,
@@ -2847,6 +2866,7 @@ export function applyEnvironmentOverlayToSession(params: {
       setupLabel: presc.setupLabel,
       bodyweightLoadPct: presc.bodyweightLoadPct,
       leverageTier: resolved.metadata.leverageTier,
+      gymVersion,
       isBridgeReentry: false,
       reentryFromLabel: undefined,
       sets: newSets,

@@ -9,7 +9,7 @@
  * if every number comes from the facts and it passes the read-aloud gate, otherwise the fact-based
  * text stays. Nothing leaves the device.
  */
-import { listAnd, plural } from '../utils/typography';
+import { listAnd, plural, sentenceCaseNamesInProse } from '../utils/typography';
 import { ActivityLog } from '../engine/activeDays';
 import { runReadAloudQaGate, supersetLabel } from '../engine/contentStrategy';
 import { knowledgeGraphFor } from '../engine/knowledgeGraph';
@@ -99,6 +99,26 @@ export function personalBestsIn(finished: WorkoutSession): FinishPersonalBest[] 
     bests.push({ exerciseName: ex.name, weightKg: weight(best), reps: best.actualReps ?? 0, isBodyweight: weight(best) <= 0 });
   }
   return bests;
+}
+
+/** The heaviest working set of an exercise the last time it was done, in kg; 0 when never. */
+function lastTopWeightKg(exerciseId: string, before: WorkoutSession[]): number {
+  const previous = [...before]
+    .sort((x, y) => (x.completedAt || x.date).localeCompare(y.completedAt || y.date))
+    .map((w) => w.exercises.find((e) => e.exerciseId === exerciseId && e.sets.some(isDone)))
+    .filter((e): e is NonNullable<typeof e> => Boolean(e))
+    .pop();
+  return previous ? Math.max(...previous.sets.filter(isDone).map((s) => setWeightKg(s))) : 0;
+}
+
+/** Lifts whose heaviest set today beat the heaviest last time: the same test as each lift's own "moved up" line. */
+function liftsHeavierThanLastTime(finished: WorkoutSession, before: WorkoutSession[]): string[] {
+  return finished.exercises
+    .filter((ex) => {
+      const last = lastTopWeightKg(ex.exerciseId, before);
+      return last > 0 && Math.max(0, ...ex.sets.filter(isDone).map((s) => setWeightKg(s))) > last + 0.01;
+    })
+    .map((ex) => ex.name);
 }
 
 function describeGoal(g: GoalProgress, formatWeight: (kg: number) => string): string {
@@ -196,8 +216,15 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
     facts.push('Every exercise today was logged for the first time, so these sets are the starting point.');
     sentences.push('Every lift today sets your starting point, so next time you have targets to beat.');
   } else {
-    facts.push('No personal bests today; the loads and reps stayed at their current level.');
-    sentences.push('Your weights and reps stayed at their current level today, ready for the next step up.');
+    const heavier = liftsHeavierThanLastTime(finished, before);
+    if (heavier.length > 0) {
+      facts.push(`Lifts that went up in weight today (${heavier.length}): ${listAnd(heavier)}.`);
+      const more = heavier.length - 2;
+      sentences.push(`${more > 0 ? `${heavier[0]}, ${heavier[1]} and ${more} more` : listAnd(heavier)} went up in weight today.`);
+    } else {
+      facts.push('No personal bests today, and no lift went up in weight.');
+      sentences.push('No lift went up in weight today; your next targets come from the reps you logged.');
+    }
   }
   // The longer view on one lift: its estimated max since the first session on it (concrete load).
   const climbing = [...report.trends]
@@ -237,7 +264,7 @@ export function buildWorkoutFinish(input: WorkoutFinishInput): WorkoutFinish | n
     weeklyTargetsByMuscle,
   });
 
-  return { report, personalBests: records, goals, goalProgress, headline, facts, fallback: sentences.join(' '), continuity };
+  return { report, personalBests: records, goals, goalProgress, headline, facts, fallback: sentenceCaseNamesInProse(sentences.join(' '), finished.exercises.map((e) => e.name)), continuity };
 }
 
 export function buildWorkoutSummaryPrompt(finish: Pick<WorkoutFinish, 'facts'>): string {
@@ -445,13 +472,7 @@ export function buildCompletedExerciseSummaries(input: {
       const val = (h: ExerciseInsight['history'][number]) => h.value ?? h.e1rmKg;
       const change = Math.round((val(history[history.length - 1]) - val(history[history.length - 2])) * 10) / 10;
       // The heaviest working set the last time this exercise was done.
-      const previous = input.workouts
-        .filter((w) => w.completed && w.id !== finished.id)
-        .sort((x, y) => (x.completedAt || x.date).localeCompare(y.completedAt || y.date))
-        .map((w) => w.exercises.find((e) => e.exerciseId === ex.exerciseId && e.sets.some(isDone)))
-        .filter((e): e is NonNullable<typeof e> => Boolean(e))
-        .pop();
-      const previousTop = previous ? Math.max(...previous.sets.filter(isDone).map(weight)) : 0;
+      const previousTop = lastTopWeightKg(ex.exerciseId, input.workouts.filter((w) => w.completed && w.id !== finished.id));
       if (insight.metric === 'reps') {
         const repWord = Math.abs(change) === 1 ? 'rep' : 'reps';
         if (isPersonalBest) {

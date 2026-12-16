@@ -605,7 +605,7 @@ function chosenGoal(input: AthleteGoalsInput): AthleteGoal {
       ? hasWeighIn
         ? 'Needs a week of weigh-ins.'
         : 'Log your weight to measure this.'
-      : `7-day average ${pace.direction === 'steady' ? 'steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${fmtKg(Math.abs(round1(pace.perWeekKg)))} a week`}: ${
+      : `7-day average ${pace.direction === 'steady' ? 'steady' : `${pace.perWeekKg > 0 ? 'up' : 'down'} ${formatPreciseWeight(Math.abs(round1(pace.perWeekKg)), input.profile.weightUnit || 'kg')} a week`}: ${
           pace.pace === 'on' ? 'on pace for' : pace.wrongWay ? 'the wrong way for' : pace.pace === 'faster' ? 'faster than suits' : 'slower than suits'
         } ${pace.goalLabel}.`,
     short: !pace

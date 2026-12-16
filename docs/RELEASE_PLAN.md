@@ -53,13 +53,17 @@ Type check, engine suites (incl. suite 85 coherence and suite 86 coach conversat
 
 Renders every scenario on Workout, Program and Progress as a 412px phone (full page height) and writes `qa/screens/<branch>-<sha>/index.html`, grouped by use case. It flags error screens, sideways scrolling and console errors automatically. Pass the use cases you touched to sweep only those (`npm run qa:screens -- UC3 UC4`). Look at every touched row: right numbers, right words, nothing clipped or repeated. Say in the PR which use cases you checked.
 
-### 3. Every unit of work: on a phone
+### 3. Every change to what the app does: the gold standard (`npm run qa:gold`)
+
+`scripts/qaGold.mjs` states what each use case must do for the athlete and checks it by using the app: it presses controls where they are drawn, moves the clock forward days, closes and reopens the app, then reads the screen and the saved data. It takes about 4 minutes, or run the use cases you touched (`npm run qa:gold -- UC2`). The standard and the latest score are in `docs/quality/gold-standard.md`. Add a standard for every fault an athlete could meet, and never loosen one to make it pass. It is not in CI, so run it before opening a PR.
+
+### 4. Every unit of work: on a phone
 
 `npm run local`, open the LAN address on a phone, and walk each touched use case in the Local Test Lab. Add the unit's **Done when** check to the suites.
 
-### 4. Release candidate
+### 5. Release candidate
 
-`npm run qa:release` (everything above, plus `audit:swaps` and `verify:playstore`), `eval:coach` against the release deployment, a walk-through of all use cases on a real Android phone, the privacy policy and store data-safety answers checked against what the code sends, version bump, release notes. Build the bundle only with `./gradlew bundleRelease`.
+`npm run qa:release` (everything automated above, plus `audit:swaps` and `verify:playstore`), `eval:coach` against the release deployment, a walk-through of all use cases on a real Android phone, the privacy policy and store data-safety answers checked against what the code sends, version bump, release notes. Build the bundle only with `./gradlew bundleRelease`.
 
 ## Use cases: the QA matrix
 
@@ -100,6 +104,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-17 | Onboarding in three screens | Must | Review | UC1 |
 | H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
 | H1-19 | Training days anchor the week | Must | Review | UC1, UC6 |
+| H1-20 | Every use case meets a gold standard | Must | Review | all |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
 
@@ -499,6 +504,23 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
 - [ ] Root docs that contradict the rules: `PRODUCT_REQUIREMENTS_SPEC.md` calls itself "Locked & Final" and `PRODUCT_GOVERNANCE.md` still describes an XP economy and leaderboards (rule: none). Archive or correct them.
 
 **Done when:** a fresh clone is code only, and every root doc agrees with `AGENTS.md`.
+
+### H1-20 Every use case meets a gold standard
+
+Screens that render are not proof that the app works. Using the app end to end on 2026-12-16 met 32 of the first 43 standards.
+
+- [x] The standard, as checks that use the app: `scripts/qaGold.mjs` and `scripts/qaDriver.mjs`, in `npm run qa:release`.
+- [x] A workout is saved when Finish is pressed. It was saved only when the finish screen was closed, so closing the app there lost it from the history.
+- [x] Strength levels: "moved up a level" was said of any change, including a level that fell because bodyweight rose.
+- [x] The rest timer no longer covers the last set and Finish workout; the line on the Finish button was white on white.
+- [x] Home or bodyweight and back to the gym restores the same exercises and targets; no exercise appears twice. Another gym workout no longer counts as time away from the gym.
+- [x] Switching kg to lb and back restores every weight.
+- [x] A workout left waiting through 14 days or more restarts as the first one back, and loses one set only once.
+- [x] One weight pace, to 0.1, on the goal page as elsewhere. The finish message agrees with each lift. The rest timer and personal-best messages use plain words and the athlete's unit.
+- [x] Suite 90 keeps each of these fixed at its source.
+- [ ] Walk the same standards on a real Android phone and an iPhone (needs you): back gestures, the keyboard and the lock-screen rest alert can't be checked here.
+
+**Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
 
 ## H3 decision
 

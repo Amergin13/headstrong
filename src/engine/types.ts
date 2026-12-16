@@ -387,6 +387,8 @@ export interface WorkoutSet {
   isWeightEstimated?: boolean;
   /** Non-numeric setup label for bodyweight or unfamiliar machines (e.g. "Elevated (~74% BW)", "Pick moderate"). */
   setupLabel?: string | null;
+  /** The weight before a kg/lb switch rounded it to real plates, so switching back restores it exactly. */
+  weightBeforeUnitSwitchKg?: number;
   /** How this set's target was calibrated (OWN_HISTORY | ANCHOR_PRIOR | SET_1_RECALIBRATED | EFFORT_ONLY). */
   calibrationSource?: CalibrationSource;
 }
@@ -474,6 +476,11 @@ export interface ExerciseSession {
   anchorMaxReps?: number;
   /** Original uncapped anchor working weight (kg) preserved before an environment overlay caps/swaps it. */
   anchorTargetWeightKg?: number;
+  /**
+   * This exercise as planned at the gym, kept while the workout is adapted to another place, so going back
+   * restores the same weights, reps and sets (continuityEngine.ts applyEnvironmentOverlayToSession).
+   */
+  gymVersion?: ExerciseSession;
   /** Compact Set-1 parent anchor reference shown in PREV/REF (e.g., "BB 77.5×8"). */
   anchorReferenceLabel?: string;
   /** Calibration mode for this exercise session. */

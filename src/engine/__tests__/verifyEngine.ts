@@ -1450,9 +1450,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
   // C. Personal bests on a set
   const loadPr = evaluateExerciseProgress('Barbell Bench Press', 95, 8, 92.5, 8);
-  assert(loadPr !== null && loadPr.title === 'Weight PR', `More weight (+2.5 kg) is a Weight PR`);
+  assert(loadPr !== null && loadPr.title === 'Personal best' && /more than your best/.test(loadPr.description), `More weight (+2.5 kg) is a personal best (${loadPr?.description})`);
   const repPr = evaluateExerciseProgress('Barbell Bench Press', 92.5, 10, 92.5, 8);
-  assert(repPr !== null && repPr.title === 'Rep PR', `More reps at the same weight is a Rep PR`);
+  assert(repPr !== null && repPr.title === 'Personal best' && /more rep/.test(repPr.description), `More reps at the same weight is a personal best`);
   const topRep = evaluateExerciseProgress('Barbell Bench Press', 92.5, 12, 92.5, 10, 12);
   assert(topRep !== null && topRep.title === 'Top of the range', `Reaching the top of the rep range says to add weight next time`);
   const nonPr = evaluateExerciseProgress('Barbell Bench Press', 90, 8, 92.5, 8);
@@ -3453,7 +3453,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const prSet = { ...g.sets[0], completed: true, actualWeightKg: 42.5, actualReps: 12 };
     const liveWithSet = { ...live, exercises: live.exercises.map((e) => (e.id === g.id ? { ...e, sets: [prSet, ...e.sets.slice(1)] } : e)) };
     const award = evaluateSetPersonalBest(liveWithSet, [prev], g, prSet);
-    assert(award?.title === 'Weight PR', 'A heavier set than last session is celebrated as a Weight PR');
+    assert(award?.title === 'Personal best', 'A heavier set than last session is celebrated as a personal best');
     const again = evaluateSetPersonalBest({ ...liveWithSet, celebratedSetIds: [prSet.id] }, [prev], g, prSet);
     assert(again === null, 'Unticking and re-ticking the same set is not celebrated twice');
     const secondSet = { ...g.sets[1], completed: true, actualWeightKg: 42.5, actualReps: 12 };
@@ -4388,7 +4388,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           keep.join(' / ') === 'On track for 1 of 2 muscles this week. / Calves are below target.' &&
           midWeek.join(' / ') === 'On track for all 2 muscles. / Finish your 2 remaining workouts to hit every growth target.' &&
           weekDone.join(' / ') === '2 of 2 muscles hit their weekly hard-set target. / Every muscle got the hard sets it needs to grow.' &&
-          manyLight.join(' / ') === '1 of 5 muscles is on track to hit their growth target this week. / 4 muscles are below target, led by back and calves.' &&
+          manyLight.join(' / ') === '1 of 5 muscles is on track to hit its growth target this week. / 4 muscles are below target, led by back and calves.' &&
           without[1] === "Without Lower body B this week, your hamstrings won't get enough hard sets to grow." &&
           withoutNone[1] === 'Even without Upper body B this week, no muscle drops below its growth target.' &&
           !all.some((l) => /and \d+ more|Every muscle except|\bTap\b/.test(l)) &&
@@ -18143,6 +18143,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
   // 89. Program spreadsheets laid out as tables
   // =========================================================================
   {
+    const { runGoldStandardSuite } = await import('./goldStandard.suite');
+    runGoldStandardSuite(assert);
     const { runProgramImportTablesSuite } = await import('./programImportTables.suite');
     runProgramImportTablesSuite(assert);
   }

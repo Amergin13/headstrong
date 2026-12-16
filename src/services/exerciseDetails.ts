@@ -1269,7 +1269,7 @@ export function weeklyMuscleSummary(
   } else {
     lines = done
       ? [`${on} of ${total} muscles hit their weekly hard-set target.`, gapLine(true)]
-      : [`${on} of ${total} muscles ${on === 1 ? 'is' : 'are'} on track to hit their ${target} this week.`, gapLine(false)];
+      : [`${on} of ${total} muscles ${on === 1 ? 'is' : 'are'} on track to hit ${on === 1 ? 'its' : 'their'} ${target} this week.`, gapLine(false)];
   }
 
   const without = opts.without;
