@@ -25,7 +25,7 @@ import { formatSentenceCase } from '../utils/typography';
 import { buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
 import { UserProfile, WeekdayShort, WorkoutSession } from '../engine/types';
-import { cleanWeekDayChanges, forecastPlanWeek, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
+import { cleanWeekDayChanges, forecastPlanWeek, missedDaysLabel, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
 import { formatWorkoutDate, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 
 /**
@@ -222,6 +222,7 @@ const Week: React.FC = () => {
   const [option] = useState(() => forecastPlanWeek({ week, plan: WEEK_PLAN, profile: weekProfile, exerciseCatalog: fixtures.exerciseCatalog, todayStr: WEEK_TODAY })?.options.find((o) => o.kind === 'add_day'));
   const applied = Boolean(changes?.added?.length);
   const planned = planWeekPlannedDays({ week, workouts: weekWorkouts, trainingDays: WEEK_DAYS, todayStr: WEEK_TODAY, weekChanges: changes });
+  const missedNote = missedDaysLabel({ workouts: weekWorkouts, trainingDays: WEEK_DAYS, todayStr: WEEK_TODAY, weekDayChanges: changes });
   const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done').length;
   const leads: CarouselLead[] =
     option?.days && !applied
@@ -262,6 +263,7 @@ const Week: React.FC = () => {
                   key={w.workoutNumber}
                   name={formatSentenceCase(w.label)}
                   status={done ? 'done' : w.status === 'next' ? 'next' : 'upcoming'}
+                  note={w.status === 'next' ? missedNote : undefined}
                   day={day}
                   detail={planWorkoutMainLifts(w, WEEK_PLAN)}
                 />

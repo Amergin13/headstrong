@@ -299,6 +299,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Athletes who joined earlier get a one-time "Pick your training days" suggestion in This week; Pick days opens Goal settings, the X means It varies. Stored as `habitAnchor.preferredDays` (`[]` = It varies), so the saved profile shape is unchanged.
 - [x] The coach sets days from chat ("I can only train Monday, Wednesday and Friday", "my schedule varies") through `update_athlete_profile` with the receipt and one-tap undo; a day said without a length ("can't train Monday") asks before it changes them (suite 86 `training-days-set-then-vary`).
 
+- [x] Program's next workout says which training day was missed this week ("Missed Wednesday", `missedDaysLabel`), unless a workout on another day made it up; the website's week card shows the same.
+
 **PR 2 (missed-day planning):**
 - [x] One proposal when the week's workouts left don't fit the training days left. On Program > This week, under a "Workouts left" heading, line 2 says which workout goes on which day ("Upper body B today and Lower body B on Friday") and one suggestion offers the best fix: add a day, or fold two workouts into one through the coach. On the Workout tab, a non-training day offers "Train today, this week only". Dismissing hides it for the week; next week starts fresh (`forecastPlanWeek`, one answer for both tabs).
 - [x] "Add a day" for this week only: `UserProfile.weekDayChanges` (`added`, `removed`, `dismissed`, keyed by the week's Monday and ignored once the week has passed). Storage v13 migration plus a backup round-trip test (`cleanWeekDayChanges`). "This week only: Sat added. Undo" sits under the forecast.

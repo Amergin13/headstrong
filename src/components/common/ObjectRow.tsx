@@ -177,6 +177,8 @@ export const ExerciseRow: React.FC<ExerciseRowProps> = ({ name, context, e1rmKg,
 export interface WorkoutRowProps {
   name: string;
   status: 'done' | 'next' | 'upcoming';
+  /** A quiet note before the day ("Missed Wednesday"). */
+  note?: string;
   /** "Thu, Dec 10" when known. */
   day?: string;
   /** What it holds: its main lifts, or "5 exercises · 18 sets". */
@@ -187,12 +189,12 @@ export interface WorkoutRowProps {
 
 /** The Workout row: name · [day · detail], its status as a pill on the right (Up next filled, Done quiet with a
  * tick). Every row looks the same otherwise; Done stands in for the chevron, Up next keeps it beside the pill. */
-export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, day, detail, onOpen, ariaLabel }) => (
+export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, note, day, detail, onOpen, ariaLabel }) => (
   <ObjectRow
     title={formatSentenceCase(name)}
     status={status === 'done' ? { kind: 'done' } : status === 'next' ? { kind: 'current', label: 'Up next' } : undefined}
     statusTrailing
-    meta={[day, detail]}
+    meta={[note, day, detail]}
     onOpen={onOpen}
     ariaLabel={ariaLabel}
   />

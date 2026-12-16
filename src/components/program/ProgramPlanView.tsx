@@ -37,6 +37,7 @@ import {
   datesForWorkoutsLeft,
   forecastPlanWeek,
   formatTrainingDays,
+  missedDaysLabel,
   plannedDayLabel,
   trainingDaysAnswered,
   trainingDaysOf,
@@ -368,6 +369,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges, activeProgramWorkoutNumber]
   );
+  const missedNote = missedDaysLabel({ workouts, trainingDays, todayStr, weekDayChanges: weekChanges });
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
@@ -391,6 +393,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
         key={w.workoutNumber}
         name={name}
         status={done ? 'done' : isNext ? 'next' : 'upcoming'}
+        note={isNext ? missedNote : undefined}
         day={done && doneDay ? formatWorkoutDate(doneDay) : plannedDay !== null ? plannedDayLabel(plannedDay, todayStr) : undefined}
         detail={detail}
         onOpen={tappable ? () => openWorkout(w) : undefined}
