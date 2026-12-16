@@ -16,19 +16,17 @@ import { COACH_OFFERS } from '../services/coachPersonalization';
 import { buildStrengthSummary, trophyCase } from '../services/progressOverview';
 import { localDateOffset } from '../utils/date';
 import { UnitsProvider } from '../utils/unitsContext';
-import { Suggestion } from '../components/common/Header';
-import { ExerciseRow, ObjectRowList } from '../components/common/ObjectRow';
-import { WorkoutPageHeader } from '../components/train/WorkoutPageHeader';
-import { bestSessionE1rmKg } from '../engine/e1rm';
+import { ObjectRowList, WorkoutRow } from '../components/common/ObjectRow';
+import { planWeekPlannedDays, planWeekWithout, planWorkoutMainLifts, WEEK_CHANGE_ILLUSTRATION } from '../components/program/ProgramPlanView';
+import { ProgramAdaptationCarousel, type CarouselLead } from '../components/program/ProgramAdaptationCarousel';
+import { WeeklyVolumeCard } from '../components/program/WeeklyVolumeCard';
+import { activePlanWeekVolume } from '../services/storage';
+import { formatSentenceCase } from '../utils/typography';
 import { buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
 import { UserProfile, WeekdayShort, WorkoutSession } from '../engine/types';
-import { WEEKLY_GOAL_ID } from '../services/athleteGoals';
-import { knowledgeGraphFor } from '../engine/knowledgeGraph';
-import { buildGoalRings } from '../services/progressOverview';
-import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, weekChangesFor } from '../services/sessionSchedule';
-import { buildGoalDrivenLine1 } from '../services/exerciseInsight';
-import { localDateString, parseLocalDate, weekStart } from '../utils/date';
+import { cleanWeekDayChanges, forecastPlanWeek, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
+import { formatWorkoutDate, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 
 /**
  * Marketing embeds: embed.html?card=<name> shows one real app card for the website to frame, so
@@ -172,9 +170,10 @@ const History: React.FC = () => {
 };
 
 /**
- * A week that changed: the sample athlete trains Monday, Wednesday, Saturday and Sunday on the four-day plan, did every
- * workout for 4 weeks, trained this Monday, missed Wednesday and is busy today (Thursday). The strip, the suggestion and
- * its Accept are the Workout tab's own (buildWeekStrip, forecastPlanWeek); the squat row is the sample athlete's history.
+ * A week that changed, on the Program page: the sample athlete trains Monday, Wednesday, Saturday and Sunday on the
+ * four-day plan, did every workout for 4 weeks, trained this Monday, missed Wednesday and can't make today (Thursday).
+ * This week's rows, Weekly hard sets and the suggestion are Program's own (planWeekPlannedDays, planWeekWithout,
+ * forecastPlanWeek); Accept adds the day, as on Program.
  */
 const WEEK_DAYS: WeekdayShort[] = ['Mon', 'Wed', 'Sat', 'Sun'];
 const WEEK_PLAN = getPlanById('starter_4day', fixtures.profile.goalPhase);
@@ -185,7 +184,6 @@ const dayOfWeek = (offset: number) => {
   return localDateString(d);
 };
 const WEEK_TODAY = dayOfWeek(3);
-const WEEK_NOW = parseLocalDate(WEEK_TODAY).getTime() + 10 * 60 * 60 * 1000;
 const weekWorkouts: WorkoutSession[] = (() => {
   const done = (n: number, date: string): WorkoutSession => {
     const w = generatePlanWorkout(WEEK_PLAN, n);
@@ -210,82 +208,77 @@ const weekProfile: UserProfile = {
   weekDayChanges: { weekStart: monday, removed: ['Thu'] },
 } as UserProfile;
 
-/** The sample athlete's squat over the same 4 weeks, as its exercise card says it. */
-const SQUAT_ID = 'ex-barbell-squat';
-function squatLine(): { name: string; line: string } {
-  const id = SQUAT_ID;
-  const since = dayOfWeek(-28);
-  const sessions = fixtures.workouts
-    .filter((w) => w.completed && w.date >= since)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((w) => w.exercises.find((e) => e.exerciseId === id))
-    .filter((e): e is ExerciseSession => Boolean(e))
-    .map((e) => bestSessionE1rmKg(e, fixtures.bodyweightKg))
-    .filter((v) => v > 0);
-  const name = fixtures.exerciseCatalog.find((d) => d.id === id)?.name ?? 'Barbell back squat';
-  const { line1 } = buildGoalDrivenLine1({
-    exerciseName: name,
-    metric: 'e1rm',
-    sessionCount: sessions.length,
-    firstValue: sessions[0],
-    latestValue: sessions[sessions.length - 1],
-    formatLoad: formatEmbedWeight,
-  });
-  return { name, line: line1 };
-}
+const WEEK_OVERVIEW = buildPlanOverview(weekWorkouts, WEEK_PLAN, [], undefined, undefined);
+const WEEK = buildPlanWeeks(WEEK_PLAN, WEEK_OVERVIEW).find((w) => w.week === WEEK_OVERVIEW.activeWeek)!;
 
 const Week: React.FC = () => {
   const [profile, setProfile] = useState(weekProfile);
   const ref = useRef<HTMLDivElement>(null);
   useOnlyResponds(ref, '[aria-label^="Accept"]');
-  const overview = buildPlanOverview(weekWorkouts, WEEK_PLAN, [], undefined, undefined);
-  // Loaded today, as the Workout tab has it.
-  const next = { ...generatePlanWorkout(WEEK_PLAN, overview.nextWorkoutNumber), date: WEEK_TODAY };
+  const week = WEEK;
   const changes = weekChangesFor(profile.weekDayChanges, WEEK_TODAY);
-  const days = buildWeekStrip({
-    workouts: weekWorkouts,
-    nextSession: next,
-    plan: WEEK_PLAN,
-    programType: profile.programType,
-    exerciseCatalog: fixtures.exerciseCatalog,
-    trainingDays: WEEK_DAYS,
-    weekDayChanges: changes,
-    planNextWorkoutNumber: overview.nextWorkoutNumber,
-    now: WEEK_NOW,
-  });
-  const week = buildPlanWeeks(WEEK_PLAN, overview).find((w) => w.week === overview.activeWeek);
-  // Once accepted, the suggestion stays as it was, marked applied, and the strip shows the added day.
-  const [option] = useState(() => {
-    const forecast = week ? forecastPlanWeek({ week, plan: WEEK_PLAN, profile: weekProfile, exerciseCatalog: fixtures.exerciseCatalog, todayStr: WEEK_TODAY }) : undefined;
-    return forecast?.options.find((o) => o.kind === 'add_day');
-  });
+  const forecast = forecastPlanWeek({ week, plan: WEEK_PLAN, profile, exerciseCatalog: fixtures.exerciseCatalog, todayStr: WEEK_TODAY });
+  // The suggestion the page opened with stays until accepted; Accept adds its days, as on Program.
+  const [option] = useState(() => forecastPlanWeek({ week, plan: WEEK_PLAN, profile: weekProfile, exerciseCatalog: fixtures.exerciseCatalog, todayStr: WEEK_TODAY })?.options.find((o) => o.kind === 'add_day'));
   const applied = Boolean(changes?.added?.length);
-  const weekly = buildGoalRings(
-    knowledgeGraphFor(undefined, weekWorkouts, [], fixtures.exerciseCatalog, profile).goals.filter((g) => g.id === WEEKLY_GOAL_ID),
-    formatEmbedWeight
-  )[0];
-  const squat = squatLine();
-  return (
-    <div ref={ref} className="embed-live-only flex flex-col gap-3">
-      <WorkoutPageHeader title={next.name} days={days} />
-      {option?.days && (
-        <section aria-label="This week" className="wk-card overflow-hidden">
-          <Suggestion
-            headline={option.headline}
-            reason={option.reason}
-            applied={applied}
-            onAccept={() =>
+  const planned = planWeekPlannedDays({ week, workouts: weekWorkouts, trainingDays: WEEK_DAYS, todayStr: WEEK_TODAY, weekChanges: changes });
+  const left = week.workouts.filter((w) => !w.isActive && w.status !== 'done').length;
+  const leads: CarouselLead[] =
+    option?.days && !applied
+      ? [
+          {
+            id: `week-${option.kind}`,
+            title: option.headline,
+            headline: option.headline,
+            reason: option.reason,
+            illustration: WEEK_CHANGE_ILLUSTRATION,
+            onAccept: () =>
               setProfile((p) => ({
                 ...p,
                 weekDayChanges: cleanWeekDayChanges({ ...changes, weekStart: monday, added: [...(changes?.added ?? []), ...(option.days as WeekdayShort[])] }),
-              }))
-            }
-          />
-        </section>
-      )}
-      <ObjectRowList ariaLabel="Progress">
-        <ExerciseRow name={squat.name} context={weekly?.caption} extra={squat.line} />
-      </ObjectRowList>
+              })),
+          },
+        ]
+      : [];
+  return (
+    <div ref={ref} className="embed-live-only flex flex-col">
+      <section aria-labelledby="embed-week-title" className="wk-card flex flex-col gap-3 text-left">
+        <div className="wk-card-header">
+          <div className="min-w-0">
+            <span className="wk-label block">This week</span>
+            <h2 id="embed-week-title" className="wk-title mt-1">
+              Week {week.week}
+            </h2>
+          </div>
+        </div>
+        <ObjectRowList ariaLabel="This week's workouts">
+          {week.workouts
+            .filter((w) => !w.isActive)
+            .map((w) => {
+              const done = w.status === 'done';
+              const day = done && w.session ? formatWorkoutDate(workoutDay(w.session)) : planned.has(w.workoutNumber) ? plannedDayLabel(planned.get(w.workoutNumber), WEEK_TODAY) : undefined;
+              return (
+                <WorkoutRow
+                  key={w.workoutNumber}
+                  name={formatSentenceCase(w.label)}
+                  status={done ? 'done' : w.status === 'next' ? 'next' : 'upcoming'}
+                  day={day}
+                  detail={planWorkoutMainLifts(w, WEEK_PLAN)}
+                />
+              );
+            })}
+        </ObjectRowList>
+        <WeeklyVolumeCard
+          workouts={weekWorkouts}
+          exerciseCatalog={fixtures.exerciseCatalog}
+          goalPhase={profile.goalPhase}
+          experienceLevel={profile.experienceLevel}
+          planWeek={activePlanWeekVolume(profile, weekWorkouts, fixtures.exerciseCatalog)}
+          without={planWeekWithout(forecast, week, WEEK_PLAN, fixtures.exerciseCatalog)}
+          workoutsLeft={left}
+        />
+      </section>
+      {leads.length > 0 && <ProgramAdaptationCarousel leads={leads} interventions={[]} onAccept={nothing} onDismiss={nothing} className="mt-4" />}
     </div>
   );
 };

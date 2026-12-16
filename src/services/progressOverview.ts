@@ -604,7 +604,7 @@ export function buildGoalsSummary(goals: AthleteGoal[], formatWeight: (kg: numbe
       frequency.thisWeek >= frequency.perWeek
         ? `All ${frequency.perWeek} workouts done this week${streakClause}`
         : frequency.thisWeek === 0
-        ? `This week's ${frequency.perWeek} sessions are ahead`
+        ? `This week's ${frequency.perWeek} workouts are ahead`
         : `${frequency.thisWeek} of ${frequency.perWeek} workouts done this week`;
   }
 

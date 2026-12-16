@@ -589,12 +589,27 @@ export function exerciseWindowSummary(chart: ProgressChart, points: ProgressPoin
   const pattern = learnedLiftPattern(chart);
   if (pattern && points.length >= 2) {
     const how = pattern.kind === 'frequency' ? `you trained it ${pattern.best.label}` : `your best sets were ${pattern.best.label}`;
-    const otherHow = pattern.kind === 'frequency' ? `at ${pattern.other.label}` : `at ${pattern.other.label}`;
+    const otherHow = `at ${pattern.other.label}`;
+    // A pace "about" a figure reads to one decimal.
+    const about = (v: number) => chart.format(Math.round(v * 10) / 10);
     const against =
       pattern.other.gain > 0.05
-        ? `against ${chart.format(pattern.other.gain)} ${otherHow}`
+        ? `against ${about(pattern.other.gain)} ${otherHow}`
         : `while it stayed flat or slipped ${otherHow}`;
-    const line1 = `${what} rose fastest when ${how}: about ${chart.format(pattern.best.gain)} every 4 weeks, ${against}.`;
+    const pace = `about ${about(pattern.best.gain)} every 4 weeks, ${against}`;
+    // A finding from the latest session (a new best, reps rising) leads; what moves the lift is then line 2, with how it
+    // is trained lately, so the athlete sees what to keep or change.
+    const progressFirst = exerciseProgressInsight(chart, points, 'progress');
+    if (progressFirst && !progressFirst.includes('\n')) {
+      const lately =
+        pattern.current === pattern.best.label
+          ? ', as you train it now'
+          : pattern.current
+          ? `; lately ${pattern.kind === 'frequency' ? `it's been ${pattern.current}` : `your best sets have been ${pattern.current}`}`
+          : '';
+      return `${progressFirst}\nIt rose fastest when ${how} (${pace})${lately}.`;
+    }
+    const line1 = `${what} rose fastest when ${how}: ${pace}.`;
     // After "Lately …", the best yet as a number only, so the line stays within two lines.
     const bestAfter = best.value > last.value + 0.05 ? bestLine : `${chart.format(last.value)} is your best yet.`;
     const line2 =
