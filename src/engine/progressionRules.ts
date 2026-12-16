@@ -5,7 +5,14 @@ import { isMesocycleLoadHoldTransition } from './hypertrophyVolume';
 import {
   DEFAULT_EPLEY_DENOMINATOR,
   epleyRepCredit,
+  ImplementFloorMeta,
+  inferIsolationFromImplementMeta,
+  isLightBarbellExercise,
+  minimumImplementWeightKg,
 } from './e1rm';
+
+export { isLightBarbellExercise, minimumImplementWeightKg };
+export type { ImplementFloorMeta };
 import { isWorkingSet, setWeightKg } from './sets';
 
 /**
@@ -42,19 +49,50 @@ export const LOW_RECOVERY_LOAD_FRACTION = 0.95;
 export const LOW_RECOVERY_MAX_DROP_FRACTION = 0.1;
 
 /**
- * A lighter weight: `fraction` of `weightKg`, snapped to the nearest weight the equipment can load,
- * but always at least one step lighter than `weightKg` (and never below one step).
+ * True when a logged external weight is physically plausible for an implement/exercise (e.g. >= 15 kg
+ * for an Olympic barbell, >= 7.5 kg for an EZ-bar, >= 3 kg for a compound dumbbell/machine lift).
+ * Prevents corrupted/misparsed sub-floor rows (such as a 2 kg note delta on Bench Press or DB Row)
+ * from poisoning historical anchors or strength ratios.
  */
-export function reduceWeightKg(weightKg: number, fraction: number, equipment: string, unit: WeightUnit = 'kg'): number {
+export function isPlausibleHistoricalWorkingWeightKg(
+  weightKg: number,
+  meta: ImplementFloorMeta & { isAssisted?: boolean; isTimed?: boolean }
+): boolean {
+  if (!Number.isFinite(weightKg)) return false;
+  if (meta.isTimed || meta.isAssisted || meta.isWeightedCalisthenic) return weightKg >= 0;
+  if (!meta.equipment || meta.equipment === 'bodyweight' || meta.equipment === 'weighted_bodyweight') {
+    return weightKg >= 0;
+  }
+  if (meta.equipment === 'barbell') {
+    return weightKg >= (isLightBarbellExercise(meta) ? 7.5 : 15);
+  }
+  const isIso = inferIsolationFromImplementMeta(meta);
+  if (isIso) return weightKg > 0;
+  return weightKg >= 3;
+}
+
+/**
+ * A lighter weight: `fraction` of `weightKg`, snapped to the nearest weight the equipment can load,
+ * but always at least one step lighter than `weightKg` (and never below the implement's physical floor).
+ */
+export function reduceWeightKg(
+  weightKg: number,
+  fraction: number,
+  equipment: string,
+  unit: WeightUnit = 'kg',
+  meta?: ImplementFloorMeta
+): number {
   if (weightKg <= 0) return weightKg;
   const step = loadIncrementFor(equipment, unit);
-  let snapped = snapLoadKg(weightKg * fraction, unit, equipment);
+  const floor = Math.max(step, minimumImplementWeightKg(meta ?? equipment, unit));
+  if (weightKg <= floor + 1e-9) return snapLoadKg(weightKg, unit, equipment, Math.min(floor, weightKg));
+  let snapped = snapLoadKg(weightKg * fraction, unit, equipment, floor);
   for (let i = 0; i < 10 && snapped >= weightKg - 1e-9; i++) {
-    const lower = snapLoadKg(snapped - step, unit, equipment);
+    const lower = snapLoadKg(snapped - step, unit, equipment, floor);
     if (lower >= snapped - 1e-9) break;
     snapped = lower;
   }
-  return Math.max(Math.min(step, weightKg), snapped);
+  return Math.max(Math.min(floor, weightKg), snapped);
 }
 
 /**
@@ -66,11 +104,11 @@ export function lowRecoveryWeightKg(
   weightKg: number,
   equipment: string,
   unit: WeightUnit = 'kg',
-  options: { isAssisted?: boolean } = {}
+  options: { isAssisted?: boolean; meta?: ImplementFloorMeta } = {}
 ): number {
   if (weightKg <= 0 && !options.isAssisted) return weightKg;
   if (options.isAssisted) return snapLoadKg(weightKg + loadIncrementFor(equipment, unit), unit, equipment);
-  const lighter = reduceWeightKg(weightKg, LOW_RECOVERY_LOAD_FRACTION, equipment, unit);
+  const lighter = reduceWeightKg(weightKg, LOW_RECOVERY_LOAD_FRACTION, equipment, unit, options.meta);
   return lighter < weightKg * (1 - LOW_RECOVERY_MAX_DROP_FRACTION) - 1e-9 ? weightKg : lighter;
 }
 
@@ -323,20 +361,23 @@ export function equivalentWeightForReps(
   return e1rm / (1 + epleyRepCredit(Math.max(1, newReps), newRir) / denom);
 }
 
-/** Snaps a load to real equipment increments (or custom gym/home inventory) while enforcing the max session jump cap. */
+/** Snaps a load to real equipment increments (or custom gym/home inventory) while enforcing the max session jump cap and implement floor. */
 export function capAndSnapWeight(
   equipment: EquipmentType | string,
   weightKg: number,
   prevWeightKg: number,
   unit: WeightUnit = 'kg',
-  inventory?: EquipmentInventory | null
+  inventory?: EquipmentInventory | null,
+  meta?: ImplementFloorMeta
 ): number {
   const step = inventory ? getInventoryStepKg(equipment, unit, inventory) : loadIncrementFor(equipment, unit);
-  const cap = prevWeightKg * (1 + PROGRESSION_RULES.maxSessionIncreaseFraction) + step;
+  const floorKg = minimumImplementWeightKg(meta ?? equipment, unit, inventory);
+  const effectivePrev = Math.max(floorKg, prevWeightKg);
+  const cap = effectivePrev * (1 + PROGRESSION_RULES.maxSessionIncreaseFraction) + step;
   const snapFn = (w: number) =>
-    inventory ? snapWeightToInventory(w, equipment, unit, inventory) : snapLoadKg(w, unit, equipment);
-  let snapped = snapFn(Math.min(weightKg, cap));
-  while (snapped > cap + 1e-9 && snapped > prevWeightKg) {
+    snapWeightToInventory(w, equipment, unit, inventory, floorKg);
+  let snapped = snapFn(Math.min(Math.max(floorKg, weightKg), cap));
+  while (snapped > cap + 1e-9 && snapped > effectivePrev) {
     const lower = snapFn(snapped - step);
     if (lower >= snapped - 1e-9) break;
     snapped = lower;
@@ -373,6 +414,12 @@ export interface RepRangeEvaluationInput {
   rirTrackingEnabled?: boolean;
   /** Optional gym/home plate and dumbbell inventory so prescribed loads match actually loadable weights. */
   inventory?: EquipmentInventory | null;
+  /** Optional exercise identity so implement minimum floors distinguish Olympic bars, EZ-bars, and compound vs isolation dumbbells. */
+  exerciseId?: string;
+  exerciseName?: string;
+  implementLabel?: string;
+  pillar?: string;
+  isIsolation?: boolean;
   /** Optional personalized Epley strength-endurance slope denominator (default 30; Nuzzo et al., 2024). */
   epleyDenominator?: number;
   weightOfSetKg?: (s: WorkoutSet) => number;
@@ -451,8 +498,24 @@ export function evaluateRepRangeDoubleProgression(
     jumpFraction: ceilingInfo.jumpFraction,
     ...(ceilingInfo.explanation ? { repCeilingExplanation: ceilingInfo.explanation } : {}),
   };
+  const floorKg = isPureBodyweight || isAssisted
+    ? 0
+    : minimumImplementWeightKg(
+        input.exerciseId || input.exerciseName || input.isIsolation !== undefined
+          ? {
+              equipment,
+              exerciseId: input.exerciseId,
+              name: input.exerciseName,
+              implementLabel: input.implementLabel,
+              pillar: input.pillar,
+              isIsolation: input.isIsolation,
+            }
+          : equipment,
+        unit,
+        inventory
+      );
   const snap = (wKg: number) =>
-    inventory ? snapWeightToInventory(wKg, equipment, unit, inventory) : snapLoadKg(wKg, unit, equipment);
+    snapWeightToInventory(wKg, equipment, unit, inventory, floorKg);
   const weightOf =
     input.weightOfSetKg ?? ((s: WorkoutSet) => setWeightKg(s));
   const repsOf = (s: WorkoutSet) => s.actualReps ?? s.targetReps ?? minReps;
@@ -630,15 +693,16 @@ export function evaluateRepRangeDoubleProgression(
     const anchorRir = effectiveRirAt(weakestIdx);
     const rawMatched = equivalentWeightForReps(prevWeight, repAnchor, anchorRir, minReps, newRir, epleyDenominator);
     const snappedMatched = snap(rawMatched);
-    const canStepDown = prevWeight > step + 0.05;
+    const minAllowed = Math.max(step, floorKg);
+    const canStepDown = prevWeight > minAllowed + 0.05;
     const oneStepDown = canStepDown
-      ? snap(Math.max(step, prevWeight - step))
+      ? snap(Math.max(minAllowed, prevWeight - step))
       : snap(prevWeight);
-    const maxDropFloor = snap(Math.max(step, prevWeight * 0.85));
+    const maxDropFloor = snap(Math.max(minAllowed, prevWeight * 0.85));
     const bounded = canStepDown
       ? Math.max(maxDropFloor, Math.min(snappedMatched, oneStepDown))
       : oneStepDown;
-    const nextWeightKg = Math.min(prevWeight, bounded);
+    const nextWeightKg = Math.max(floorKg, Math.min(Math.max(floorKg, prevWeight), bounded));
 
     return {
       status: 'reduce_load',

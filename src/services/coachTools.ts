@@ -43,7 +43,7 @@ import {
   matchesWorkoutTemplateFilter,
   previewProgramOverrides,
 } from '../engine/programOverrides';
-import { reduceWeightKg } from '../engine/progressionRules';
+import { minimumImplementWeightKg, reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { canUseMusclePlan, getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
@@ -1708,7 +1708,7 @@ export async function executeAdjustWorkoutVolume(
       // `recovery-low-day-load`). Rounded down to a loadable weight by the shared helper.
       const nextWorking = working.map((s) => {
         if (s.completed || s.targetWeightKg <= 0) return s;
-        const reduced = reduceWeightKg(s.targetWeightKg, 1 - loadDropPct / 100, ex.equipment, unit);
+        const reduced = reduceWeightKg(s.targetWeightKg, 1 - loadDropPct / 100, ex.equipment, unit, ex);
         if (reduced >= s.targetWeightKg) return s;
         changed = true;
         return { ...s, targetWeightKg: reduced, actualWeightKg: reduced };
@@ -4601,18 +4601,34 @@ export async function executeUpdateAthleteProfile(
       if (!hasStarted) {
         updatedWorkout = {
           ...context.activeWorkout,
-          exercises: context.activeWorkout.exercises.map((ex) => ({
-            ...ex,
-            sets: ex.sets.map((st) =>
-              st.targetWeightKg > 0
-                ? {
-                    ...st,
-                    targetWeightKg: snapLoadKg(st.targetWeightKg, rawArgs.weight_unit!, ex.equipment),
-                    actualWeightKg: snapLoadKg(st.targetWeightKg, rawArgs.weight_unit!, ex.equipment),
-                  }
-                : st
-            ),
-          })),
+          exercises: context.activeWorkout.exercises.map((ex) => {
+            const floorKg =
+              ex.equipment === 'bodyweight' || ex.isWeightedCalisthenic || ex.isAssisted
+                ? 0
+                : minimumImplementWeightKg(ex, rawArgs.weight_unit!);
+            return {
+              ...ex,
+              sets: ex.sets.map((st) =>
+                st.targetWeightKg > 0
+                  ? {
+                      ...st,
+                      targetWeightKg: snapLoadKg(
+                        st.targetWeightKg,
+                        rawArgs.weight_unit!,
+                        ex.equipment,
+                        isWorkingSet(st) ? floorKg : 0
+                      ),
+                      actualWeightKg: snapLoadKg(
+                        st.targetWeightKg,
+                        rawArgs.weight_unit!,
+                        ex.equipment,
+                        isWorkingSet(st) ? floorKg : 0
+                      ),
+                    }
+                  : st
+              ),
+            };
+          }),
         };
       }
       navTarget = 'train';

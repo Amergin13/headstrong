@@ -209,7 +209,8 @@ export const MIN_SHIFTED_BOTTOM_REPS = 5;
 
 /** The rule for a block week (clamped to 1–6). */
 export function blockWeek(week: number): BlockWeekRule {
-  const w = Math.min(BLOCK_LENGTH_WEEKS, Math.max(1, Math.round(week || 1)));
+  const safeWeek = Number.isFinite(week) ? week : 1;
+  const w = Math.min(BLOCK_LENGTH_WEEKS, Math.max(1, Math.round(safeWeek || 1)));
   return BLOCK_WEEKS[w - 1];
 }
 

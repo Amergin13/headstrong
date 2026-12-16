@@ -3,6 +3,13 @@ import { localDateString } from '../../utils/date';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import {
+  ObjectRow,
+  ObjectRowList,
+  SettingControlRow,
+  ToggleRow,
+  joinMeta,
+} from '../common/ObjectRow';
+import {
   BiometricLog,
   EquipmentInventory,
   ExerciseDefinition,
@@ -271,412 +278,371 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
           </div>
 
           <p className="wk-caption mt-2">
-            {[
+            {joinMeta([
               profile.name,
-              profile.measuredHeightCm && formatHeight(profile.measuredHeightCm, heightUnit),
+              profile.measuredHeightCm ? formatHeight(profile.measuredHeightCm, heightUnit) : undefined,
               maxHrKnown && `Max HR ${profile.maxHr} bpm`,
               restingHrKnown && `Resting ${profile.restingHrBaseline} bpm`,
-            ]
-              .filter(Boolean)
-              .join(' • ')}
+            ])}
           </p>
         </button>
 
         {openSection === 'profile' && (
-          <div className="flex flex-col mt-4 pt-4 gap-4" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="athlete-name-input" className="wk-meta-title">
-                Name
-              </label>
-              <input
-                id="athlete-name-input"
-                type="text"
-                value={profile.name}
-                onChange={(e) => onUpdateProfile({ name: e.target.value })}
-                className="wk-field w-40"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="wk-meta-title">Strength standard category</span>
-              <div className="wk-segments grid grid-cols-2 shrink-0">
-                {(['male', 'female'] as const).map((g) => {
-                  const isSelected = profile.gender === g;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => onUpdateProfile({ gender: g, sexEntered: true })}
-                      className={`wk-segment px-3 ${isSelected ? 'is-active' : ''}`}
-                    >
-                      {g === 'male' ? 'Male' : 'Female'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="athlete-age-input" className="wk-meta-title">
-                Age
-              </label>
-              <input
-                id="athlete-age-input"
-                type="number"
-                inputMode="numeric"
-                min={16}
-                max={99}
-                value={ageDraft}
-                placeholder="—"
-                aria-describedby="athlete-age-help"
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setAgeDraft(raw);
-                  if (!raw.trim()) {
-                    onUpdateProfile({ ageEntered: false });
-                    return;
-                  }
-                  const v = Math.round(Number(raw));
-                  if (Number.isFinite(v) && v >= 16 && v <= 99) {
-                    onUpdateProfile({ age: v, ageEntered: true });
-                  }
-                }}
-                onBlur={() => {
-                  const trimmed = ageDraft.trim();
-                  if (!trimmed) return;
-                  const v = Math.round(Number(trimmed));
-                  if (!Number.isFinite(v) || v < 16 || v > 99) {
-                    setAgeDraft(profile.ageEntered && profile.age ? String(profile.age) : '');
-                  }
-                }}
-                className="wk-field w-20"
-              />
-            </div>
-            <p id="athlete-age-help" className="wk-body -mt-2 max-w-prose">
-              Strength levels compare you with lifters of your sex, bodyweight and age group.
-            </p>
-
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor={heightUnit === 'ft_in' ? 'athlete-height-ft-input' : 'athlete-height-cm-input'} className="wk-meta-title">
-                Height ({heightUnit === 'ft_in' ? 'ft / in' : 'cm'})
-              </label>
-              {heightUnit === 'cm' ? (
+          <div className="mt-4" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+            <ObjectRowList>
+              <SettingControlRow label="Name" htmlFor="athlete-name-input">
                 <input
-                  id="athlete-height-cm-input"
+                  id="athlete-name-input"
+                  type="text"
+                  value={profile.name}
+                  onChange={(e) => onUpdateProfile({ name: e.target.value })}
+                  className="wk-field w-40"
+                />
+              </SettingControlRow>
+
+              <SettingControlRow label="Strength standard category">
+                <div className="wk-segments grid grid-cols-2 shrink-0">
+                  {(['male', 'female'] as const).map((g) => {
+                    const isSelected = profile.gender === g;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => onUpdateProfile({ gender: g, sexEntered: true })}
+                        className={`wk-segment px-3 ${isSelected ? 'is-active' : ''}`}
+                      >
+                        {g === 'male' ? 'Male' : 'Female'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </SettingControlRow>
+
+              <SettingControlRow
+                label="Age"
+                htmlFor="athlete-age-input"
+                description="Strength levels compare you with lifters of your sex, bodyweight and age group."
+                descriptionId="athlete-age-help"
+              >
+                <input
+                  id="athlete-age-input"
                   type="number"
                   inputMode="numeric"
-                  min={100}
-                  max={250}
-                  value={heightCmDraft}
+                  min={16}
+                  max={99}
+                  value={ageDraft}
                   placeholder="—"
+                  aria-describedby="athlete-age-help"
                   onChange={(e) => {
                     const raw = e.target.value;
-                    setHeightCmDraft(raw);
+                    setAgeDraft(raw);
                     if (!raw.trim()) {
-                      onUpdateProfile({ measuredHeightCm: undefined });
+                      onUpdateProfile({ ageEntered: false });
                       return;
                     }
                     const v = Math.round(Number(raw));
-                    if (Number.isFinite(v) && v >= 100 && v <= 250) {
-                      onUpdateProfile({ measuredHeightCm: v, heightCm: v });
+                    if (Number.isFinite(v) && v >= 16 && v <= 99) {
+                      onUpdateProfile({ age: v, ageEntered: true });
                     }
                   }}
-                  className="wk-field w-24"
+                  onBlur={() => {
+                    const trimmed = ageDraft.trim();
+                    if (!trimmed) return;
+                    const v = Math.round(Number(trimmed));
+                    if (!Number.isFinite(v) || v < 16 || v > 99) {
+                      setAgeDraft(profile.ageEntered && profile.age ? String(profile.age) : '');
+                    }
+                  }}
+                  className="wk-field w-20"
                 />
-              ) : (
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="relative">
-                    <input
-                      id="athlete-height-ft-input"
-                      type="number"
-                      inputMode="numeric"
-                      min={3}
-                      max={8}
-                      value={heightFeetDraft}
-                      placeholder="—"
-                      aria-label="Height in feet"
-                      onChange={(e) => commitFeetInches(e.target.value, heightInchesDraft)}
-                      className="wk-field w-20 pr-7"
-                    />
-                    <span
-                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 wk-caption"
-                      style={{ color: 'var(--wk-muted)' }}
-                    >
-                      ft
-                    </span>
+              </SettingControlRow>
+
+              <SettingControlRow
+                label={`Height (${heightUnit === 'ft_in' ? 'ft / in' : 'cm'})`}
+                htmlFor={heightUnit === 'ft_in' ? 'athlete-height-ft-input' : 'athlete-height-cm-input'}
+              >
+                {heightUnit === 'cm' ? (
+                  <input
+                    id="athlete-height-cm-input"
+                    type="number"
+                    inputMode="numeric"
+                    min={100}
+                    max={250}
+                    value={heightCmDraft}
+                    placeholder="—"
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setHeightCmDraft(raw);
+                      if (!raw.trim()) {
+                        onUpdateProfile({ measuredHeightCm: undefined });
+                        return;
+                      }
+                      const v = Math.round(Number(raw));
+                      if (Number.isFinite(v) && v >= 100 && v <= 250) {
+                        onUpdateProfile({ measuredHeightCm: v, heightCm: v });
+                      }
+                    }}
+                    className="wk-field w-24"
+                  />
+                ) : (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="relative">
+                      <input
+                        id="athlete-height-ft-input"
+                        type="number"
+                        inputMode="numeric"
+                        min={3}
+                        max={8}
+                        value={heightFeetDraft}
+                        placeholder="—"
+                        aria-label="Height in feet"
+                        onChange={(e) => commitFeetInches(e.target.value, heightInchesDraft)}
+                        className="wk-field w-20 pr-7"
+                      />
+                      <span
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 wk-caption"
+                        style={{ color: 'var(--wk-muted)' }}
+                      >
+                        ft
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="athlete-height-in-input"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={11}
+                        value={heightInchesDraft}
+                        placeholder="—"
+                        aria-label="Height in inches"
+                        onChange={(e) => commitFeetInches(heightFeetDraft, e.target.value)}
+                        className="wk-field w-20 pr-7"
+                      />
+                      <span
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 wk-caption"
+                        style={{ color: 'var(--wk-muted)' }}
+                      >
+                        in
+                      </span>
+                    </div>
                   </div>
-                  <div className="relative">
-                    <input
-                      id="athlete-height-in-input"
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={11}
-                      value={heightInchesDraft}
-                      placeholder="—"
-                      aria-label="Height in inches"
-                      onChange={(e) => commitFeetInches(heightFeetDraft, e.target.value)}
-                      className="wk-field w-20 pr-7"
-                    />
-                    <span
-                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 wk-caption"
-                      style={{ color: 'var(--wk-muted)' }}
-                    >
-                      in
-                    </span>
-                  </div>
+                )}
+              </SettingControlRow>
+
+              <SettingControlRow label="Weight units">
+                <div
+                  className="wk-segments grid grid-cols-2 shrink-0"
+                  role="group"
+                  aria-label="Weight units"
+                >
+                  {(['kg', 'lb'] as const).map((u) => {
+                    const isSelected = (profile.weightUnit || 'kg') === u;
+                    return (
+                      <button
+                        key={u}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          onUpdateProfile({ weightUnit: u });
+                        }}
+                        className={`wk-segment px-4 ${isSelected ? 'is-active' : ''}`}
+                      >
+                        {u}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
+              </SettingControlRow>
 
-            <div className="flex items-center justify-between gap-3">
-              <span className="wk-meta-title">Weight units</span>
-              <div
-                className="wk-segments grid grid-cols-2 shrink-0"
-                role="group"
-                aria-label="Weight units"
-              >
-                {(['kg', 'lb'] as const).map((u) => {
-                  const isSelected = (profile.weightUnit || 'kg') === u;
-                  return (
-                    <button
-                      key={u}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onUpdateProfile({ weightUnit: u });
-                      }}
-                      className={`wk-segment px-4 ${isSelected ? 'is-active' : ''}`}
-                    >
-                      {u}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              <SettingControlRow label="Height units">
+                <div
+                  className="wk-segments grid grid-cols-2 shrink-0"
+                  role="group"
+                  aria-label="Height units"
+                >
+                  {([
+                    { id: 'cm', label: 'cm' },
+                    { id: 'ft_in', label: 'ft / in' },
+                  ] as Array<{ id: HeightUnit; label: string }>).map((opt) => {
+                    const isSelected = heightUnit === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          triggerHaptic('light');
+                          onUpdateProfile({ heightUnit: opt.id });
+                        }}
+                        className={`wk-segment px-3 ${isSelected ? 'is-active' : ''}`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </SettingControlRow>
 
-            <div className="flex items-center justify-between gap-3">
-              <span className="wk-meta-title">Height units</span>
-              <div
-                className="wk-segments grid grid-cols-2 shrink-0"
-                role="group"
-                aria-label="Height units"
-              >
-                {([
-                  { id: 'cm', label: 'cm' },
-                  { id: 'ft_in', label: 'ft / in' },
-                ] as Array<{ id: HeightUnit; label: string }>).map((opt) => {
-                  const isSelected = heightUnit === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onUpdateProfile({ heightUnit: opt.id });
-                      }}
-                      className={`wk-segment px-3 ${isSelected ? 'is-active' : ''}`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              <SettingControlRow label="Training experience">
+                <div
+                  className="wk-segments grid grid-cols-3 shrink-0"
+                  role="group"
+                  aria-label="Training experience"
+                >
+                  {([
+                    { id: 'new', label: 'New' },
+                    { id: 'intermediate', label: '1–3 yrs' },
+                    { id: 'experienced', label: '3+ yrs' },
+                  ] as const).map((opt) => {
+                    const isSelected = (profile.experienceLevel || 'intermediate') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => onUpdateProfile({ experienceLevel: opt.id })}
+                        className={`wk-segment px-2 ${isSelected ? 'is-active' : ''}`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </SettingControlRow>
 
-            <div className="flex items-center justify-between gap-3">
-              <span className="wk-meta-title">Training experience</span>
-              <div
-                className="wk-segments grid grid-cols-3 shrink-0"
-                role="group"
-                aria-label="Training experience"
-              >
-                {([
-                  { id: 'new', label: 'New' },
-                  { id: 'intermediate', label: '1–3 yrs' },
-                  { id: 'experienced', label: '3+ yrs' },
-                ] as const).map((opt) => {
-                  const isSelected = (profile.experienceLevel || 'intermediate') === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => onUpdateProfile({ experienceLevel: opt.id })}
-                      className={`wk-segment px-2 ${isSelected ? 'is-active' : ''}`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="wk-meta-title block">Track reps in the tank (RIR)</span>
-                <span className="wk-caption block">
-                  {rirEnabled
+              <ToggleRow
+                title="Track reps in the tank (RIR)"
+                description={
+                  rirEnabled
                     ? 'Each set gets an RIR column for the good reps you had left. One odd set won’t skew your numbers.'
-                    : 'Hidden, so you can focus on weight and reps.'}
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={rirEnabled}
-                onClick={() => {
-                  triggerHaptic('light');
+                    : 'Hidden, so you can focus on weight and reps.'
+                }
+                checked={rirEnabled}
+                onToggle={() =>
                   onUpdateProfile({
                     workoutDisplay: {
                       ...(profile.workoutDisplay ?? {}),
                       showRirTracking: !rirEnabled,
                     },
-                  });
-                }}
-                className="wk-btn-secondary min-h-[44px] shrink-0"
-              >
-                {rirEnabled ? 'On' : 'Off'}
-              </button>
-            </div>
+                  })
+                }
+              />
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <span className="wk-meta-title block">Rest chime</span>
-                <span className="wk-caption block">
-                  {restChimeOn
+              <ToggleRow
+                title="Rest chime"
+                description={
+                  restChimeOn
                     ? 'A short chime when rest ends. Your music keeps playing.'
-                    : 'Off. The phone still vibrates when rest ends.'}
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={restChimeOn}
-                onClick={() => {
-                  triggerHaptic('light');
+                    : 'Off. The phone still vibrates when rest ends.'
+                }
+                checked={restChimeOn}
+                onToggle={() => {
                   setRestChimeMuted(restChimeOn);
                   setRestChimeOn(!restChimeOn);
                 }}
-                className="wk-btn-secondary min-h-[44px] shrink-0"
-              >
-                {restChimeOn ? 'On' : 'Off'}
-              </button>
-            </div>
+              />
 
-            {restAlertStatus !== 'unsupported' && (
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="wk-meta-title block">Rest alerts on a locked screen</span>
-                  <span className="wk-caption block">
-                    {restAlertStatus === 'granted'
+              {restAlertStatus !== 'unsupported' && (
+                <SettingControlRow
+                  label="Rest alerts on a locked screen"
+                  labelRole="subhead"
+                  description={
+                    restAlertStatus === 'granted'
                       ? 'On. You get a notification when rest ends, even with the phone locked.'
                       : restAlertStatus === 'denied'
                         ? 'Blocked in your phone’s settings for this app.'
-                        : 'Get a notification when rest ends, even with the phone locked.'}
-                  </span>
-                </div>
-                {restAlertStatus === 'default' && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      triggerHaptic('light');
-                      setRestAlertStatus(await requestRestNotificationPermission());
-                    }}
-                    className="wk-btn-secondary min-h-[44px] shrink-0"
-                  >
-                    Allow
-                  </button>
-                )}
-              </div>
-            )}
+                        : 'Get a notification when rest ends, even with the phone locked.'
+                  }
+                >
+                  {restAlertStatus === 'default' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        triggerHaptic('light');
+                        setRestAlertStatus(await requestRestNotificationPermission());
+                      }}
+                      className="wk-btn-secondary min-h-[44px] shrink-0"
+                    >
+                      Allow
+                    </button>
+                  )}
+                </SettingControlRow>
+              )}
 
-            {remindersAvailable && (
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="wk-meta-title block">Training week reminders</span>
-                  <span className="wk-caption block">
-                    {!weekRemindersOn
-                      ? 'Off.'
-                      : remindersAllowed
-                        ? 'On. Your phone suggests a day when a workout no longer fits your week, says when your week in review is ready, and marks a new strength level. At most 2 a week.'
-                        : 'Allow notifications for a day when a workout no longer fits your week, your Sunday week in review and new strength levels. At most 2 a week.'}
-                  </span>
-                </div>
-                {weekRemindersOn && !remindersAllowed ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      triggerHaptic('light');
-                      setRemindersAllowed(await requestReminderPermission());
-                      setWeekRemindersEnabled(true);
-                    }}
-                    className="wk-btn-secondary min-h-[44px] shrink-0"
+              {remindersAvailable &&
+                (weekRemindersOn && !remindersAllowed ? (
+                  <SettingControlRow
+                    label="Training week reminders"
+                    labelRole="subhead"
+                    description="Allow notifications for a day when a workout no longer fits your week, your Sunday week in review and new strength levels. At most 2 a week."
                   >
-                    Allow
-                  </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        triggerHaptic('light');
+                        setRemindersAllowed(await requestReminderPermission());
+                        setWeekRemindersEnabled(true);
+                      }}
+                      className="wk-btn-secondary min-h-[44px] shrink-0"
+                    >
+                      Allow
+                    </button>
+                  </SettingControlRow>
                 ) : (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={weekRemindersOn}
-                    onClick={() => {
-                      triggerHaptic('light');
+                  <ToggleRow
+                    title="Training week reminders"
+                    description={
+                      !weekRemindersOn
+                        ? 'Off.'
+                        : 'On. Your phone suggests a day when a workout no longer fits your week, says when your week in review is ready, and marks a new strength level. At most 2 a week.'
+                    }
+                    checked={weekRemindersOn}
+                    onToggle={() => {
                       setWeekRemindersEnabled(!weekRemindersOn);
                       setWeekRemindersOn(!weekRemindersOn);
                     }}
-                    className="wk-btn-secondary min-h-[44px] shrink-0"
-                  >
-                    {weekRemindersOn ? 'On' : 'Off'}
-                  </button>
-                )}
-              </div>
-            )}
+                  />
+                ))}
 
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="max-hr-input" className="wk-meta-title">
-                Max heart rate (bpm)
-              </label>
-              <input
-                id="max-hr-input"
-                type="number"
-                value={maxHrKnown ? profile.maxHr : ''}
-                placeholder="—"
-                onChange={(e) => {
-                  const bpm = parseInt(e.target.value, 10);
-                  onUpdateProfile(
-                    bpm > 0
-                      ? { maxHr: bpm, maxHrEntered: true }
-                      : { maxHr: PLACEHOLDER_MAX_HR, maxHrEntered: false }
-                  );
-                }}
-                className="wk-field w-24"
-              />
-            </div>
+              <SettingControlRow label="Max heart rate (bpm)" htmlFor="max-hr-input">
+                <input
+                  id="max-hr-input"
+                  type="number"
+                  value={maxHrKnown ? profile.maxHr : ''}
+                  placeholder="—"
+                  onChange={(e) => {
+                    const bpm = parseInt(e.target.value, 10);
+                    onUpdateProfile(
+                      bpm > 0
+                        ? { maxHr: bpm, maxHrEntered: true }
+                        : { maxHr: PLACEHOLDER_MAX_HR, maxHrEntered: false }
+                    );
+                  }}
+                  className="wk-field w-24"
+                />
+              </SettingControlRow>
 
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="resting-hr-input" className="wk-meta-title">
-                Normal resting HR (bpm)
-              </label>
-              <input
-                id="resting-hr-input"
-                type="number"
-                value={restingHrKnown ? profile.restingHrBaseline : ''}
-                placeholder="—"
-                onChange={(e) => {
-                  const bpm = parseInt(e.target.value, 10);
-                  onUpdateProfile(
-                    bpm > 0
-                      ? { restingHrBaseline: bpm, restingHrEntered: true }
-                      : { restingHrBaseline: PLACEHOLDER_RESTING_HR, restingHrEntered: false }
-                  );
-                }}
-                className="wk-field w-24"
-              />
-            </div>
+              <SettingControlRow label="Normal resting HR (bpm)" htmlFor="resting-hr-input">
+                <input
+                  id="resting-hr-input"
+                  type="number"
+                  value={restingHrKnown ? profile.restingHrBaseline : ''}
+                  placeholder="—"
+                  onChange={(e) => {
+                    const bpm = parseInt(e.target.value, 10);
+                    onUpdateProfile(
+                      bpm > 0
+                        ? { restingHrBaseline: bpm, restingHrEntered: true }
+                        : { restingHrBaseline: PLACEHOLDER_RESTING_HR, restingHrEntered: false }
+                    );
+                  }}
+                  className="wk-field w-24"
+                />
+              </SettingControlRow>
+            </ObjectRowList>
           </div>
         )}
       </div>
@@ -753,7 +719,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                             : [...currentGear, item.id];
                           onUpdateProfile({ homeEquipment: next });
                         }}
-                        className="wk-btn-secondary min-h-[44px] px-3"
+                        className="wk-btn-secondary min-h-[44px] px-3 flex items-center gap-2"
                         style={
                           selected
                             ? {
@@ -764,7 +730,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                             : undefined
                         }
                       >
-                        {item.label}
+                        {selected && <Check className="w-4 h-4 stroke-[2]" style={{ color: 'var(--color-state-selected)' }} aria-hidden="true" />}
+                        <span>{item.label}</span>
                       </button>
                     );
                   })}
@@ -772,17 +739,14 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-1">
               <span className="wk-label block">Available barbell plate pairs ({unit})</span>
-              {STANDARD_PLATES_BY_UNIT[unit].map((plate) => {
-                const key = String(plate);
-                const pairs = activeInv.platePairs[key] ?? 0;
-                return (
-                  <div key={plate} className="wk-raised flex items-center justify-between gap-2">
-                    <span className="wk-meta-title tabular-nums">
-                      {plate} {unit}
-                    </span>
-                    <div className="flex items-center gap-2">
+              <ObjectRowList>
+                {STANDARD_PLATES_BY_UNIT[unit].map((plate) => {
+                  const key = String(plate);
+                  const pairs = activeInv.platePairs[key] ?? 0;
+                  return (
+                    <SettingControlRow key={plate} label={`${plate} ${unit}`}>
                       <button
                         type="button"
                         onClick={() => {
@@ -812,17 +776,17 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                       >
                         +
                       </button>
-                    </div>
-                  </div>
-                );
-              })}
+                    </SettingControlRow>
+                  );
+                })}
+              </ObjectRowList>
             </div>
 
-            <div className="space-y-3 pt-2 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
+            <div className="space-y-3 pt-3 border-t" style={{ borderColor: 'var(--color-border-subtle)' }}>
               <span className="wk-label block">Dumbbell increment &amp; max ({unit})</span>
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="wk-caption">Step ({unit})</span>
+                  <span className="wk-meta-title">Step ({unit})</span>
                   <input
                     type="number"
                     step="0.5"
@@ -842,7 +806,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="wk-caption">Heaviest DB ({unit})</span>
+                  <span className="wk-meta-title">Heaviest DB ({unit})</span>
                   <input
                     type="number"
                     step="1"
@@ -896,27 +860,28 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
           <p className="wk-caption mt-2">
             {activeWearableMeta
-              ? `${activeWearableMeta.name} • Connected`
+              ? `${activeWearableMeta.name} · Connected`
               : profile.healthConnectActivities
-              ? `${isIos ? 'Apple Health' : 'Android Health Connect'} • Workouts on`
+              ? `${isIos ? 'Apple Health' : 'Android Health Connect'} · Workouts on`
               : `Connect Whoop or ${isIos ? 'Apple Health' : 'Health Connect'}`}
           </p>
         </button>
 
         {openSection === 'wearable' && (
-          <div className="flex flex-col mt-4 pt-4 gap-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="wk-meta-title">Connected device</span>
-              <span className="wk-pill">{activeWearableMeta?.name || 'None'}</span>
-            </div>
-            {latestBiometrics && latestBiometrics.hrvRmssd > 0 && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="wk-meta-title">Recent recovery</span>
-                <span className="wk-pill tabular-nums">
-                  HRV {latestBiometrics.hrvRmssd} ms • RHR {latestBiometrics.restingHr} bpm
-                </span>
-              </div>
-            )}
+          <div className="flex flex-col mt-4 gap-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+            <ObjectRowList endRule>
+              <ObjectRow
+                title="Connected device"
+                figure={{ value: activeWearableMeta?.name || 'None' }}
+                figureMuted={!activeWearableMeta}
+              />
+              {latestBiometrics && latestBiometrics.hrvRmssd > 0 && (
+                <ObjectRow
+                  title="Recent recovery"
+                  meta={[`HRV ${latestBiometrics.hrvRmssd} ms`, `RHR ${latestBiometrics.restingHr} bpm`]}
+                />
+              )}
+            </ObjectRowList>
 
             {onOpenWatchSync && (
               <button
@@ -925,62 +890,75 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                   triggerHaptic('light');
                   onOpenWatchSync();
                 }}
-                className="wk-btn-secondary w-full mt-1"
+                className="wk-btn-secondary w-full"
               >
                 Manage wearables &amp; sync recovery
               </button>
             )}
 
-            {([
-              { key: 'showScaleCard', title: 'Smart scale', where: 'Log weight', what: 'weight, body fat and lean mass' },
-              { key: 'showTapeCard', title: 'Smart tape', where: 'Log measurements', what: 'body measurements' },
-            ] as const).map((device) => {
-              const shown = profile.workoutDisplay?.[device.key] !== false;
-              return (
-                <div key={device.key} className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="wk-meta-title block">{device.title}</span>
-                    <span className="wk-caption block">
-                      {shown
+            <ObjectRowList>
+              {([
+                { key: 'showScaleCard', title: 'Smart scale', where: 'Log weight', what: 'weight, body fat and lean mass' },
+                { key: 'showTapeCard', title: 'Smart tape', where: 'Log measurements', what: 'body measurements' },
+              ] as const).map((device) => {
+                const shown = profile.workoutDisplay?.[device.key] !== false;
+                return (
+                  <ToggleRow
+                    key={device.key}
+                    title={device.title}
+                    ariaLabel={`${device.title} card on ${device.where}`}
+                    description={
+                      shown
                         ? `Pair a Renpho ${device.title.toLowerCase().replace('smart ', '')} from ${device.where} to save your ${device.what} automatically.`
-                        : `Hidden from ${device.where}. Turn on to pair a Renpho ${device.title.toLowerCase().replace('smart ', '')}.`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={shown}
-                    aria-label={`${device.title} card on ${device.where}`}
-                    onClick={() => {
-                      triggerHaptic('light');
+                        : `Hidden from ${device.where}. Turn on to pair a Renpho ${device.title.toLowerCase().replace('smart ', '')}.`
+                    }
+                    checked={shown}
+                    onToggle={() =>
                       onUpdateProfile({
                         workoutDisplay: { ...(profile.workoutDisplay ?? {}), [device.key]: !shown },
-                      });
-                    }}
-                    className="wk-btn-secondary min-h-[44px] shrink-0"
-                  >
-                    {shown ? 'On' : 'Off'}
-                  </button>
-                </div>
-              );
-            })}
+                      })
+                    }
+                  />
+                );
+              })}
+            </ObjectRowList>
           </div>
         )}
       </div>
 
       {/* 3. Activity Apps */}
-      {onOpenActivityApps && (
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light');
-            onOpenActivityApps();
-          }}
-          className="wk-btn-secondary w-full"
-        >
-          Activity apps
-        </button>
-      )}
+      {onOpenActivityApps && (() => {
+        const connectedSources = [
+          profile.stravaConnected ? 'Strava' : null,
+          profile.healthConnectActivities ? (isIos ? 'Apple Health' : 'Health Connect') : null,
+          activeWearableMeta?.name ?? null,
+        ].filter((label): label is string => Boolean(label));
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              onOpenActivityApps();
+            }}
+            className="wk-card wk-hit w-full text-left block"
+          >
+            <div className="wk-card-header">
+              <h3 className="wk-h1 min-w-0">Activity apps</h3>
+              <div className="flex items-center shrink-0 gap-2">
+                <span className="wk-pill">
+                  {connectedSources.length > 0 ? 'Connected' : 'Off'}
+                </span>
+                <ChevronRight className="wk-chevron" strokeWidth={2} aria-hidden="true" />
+              </div>
+            </div>
+            <p className="wk-caption mt-2">
+              {connectedSources.length > 0
+                ? joinMeta(connectedSources)
+                : `Connect Strava, ${isIos ? 'Apple Health' : 'Health Connect'} or a watch`}
+            </p>
+          </button>
+        );
+      })()}
 
       {/* 4. Training Data & Lift Maxes Card */}
       {(onOpenCompetitorImport || personalBests.length > 0) && (
@@ -1012,7 +990,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
             <p className="wk-caption mt-2">
               {personalBests.length > 0
-                ? `${workouts?.length ?? 0} workouts logged • ${personalBests.length} documented lift maxes${
+                ? `${workouts?.length ?? 0} workouts logged · ${personalBests.length} documented lift maxes${
                     testedOneRmCount > 0 ? ` (${testedOneRmCount} best 1RMs)` : ''
                   }`
                 : 'Import your past workouts, logged sets, and 1-rep maxes'}
@@ -1048,11 +1026,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
               {personalBests.length > 0 && (
                 <div
-                  className="rounded-xl p-3 flex flex-col gap-2 border"
-                  style={{
-                    background: 'var(--wk-raised)',
-                    borderColor: 'var(--color-border-subtle)',
-                  }}
+                  className="pt-3 flex flex-col gap-2"
+                  style={{ borderTop: '1px solid var(--color-border-subtle)' }}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="wk-label">Documented lift maxes</span>
@@ -1070,47 +1045,27 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                       </button>
                     )}
                   </div>
-                  <div className="flex flex-col gap-1">
+                  <ObjectRowList ariaLabel="Documented lift maxes">
                     {personalBests.slice(0, 5).map((pb) => (
-                      <div
+                      <ObjectRow
                         key={pb.exerciseId}
-                        className="flex items-baseline justify-between gap-2 py-1"
-                        style={{ borderBottom: '1px solid var(--color-border-subtle)' }}
-                      >
-                        <span className="wk-caption truncate" style={{ color: 'var(--color-text-primary)' }}>
-                          {pb.exerciseName}
-                        </span>
-                        <span className="wk-caption tabular-nums shrink-0 text-right">
-                          {pb.bestOneRepMaxKg && pb.bestOneRepMaxKg > 0 ? (
-                            <span style={{ color: 'var(--color-text-primary)' }}>
-                              1RM {units.formatPrecise(pb.bestOneRepMaxKg)}
-                            </span>
-                          ) : (
-                            <span style={{ color: 'var(--color-text-primary)' }}>
-                              {units.formatPrecise(pb.weightKg)} × {pb.reps}
-                            </span>
-                          )}
-                          {pb.bestOneRepMaxKg &&
-                            pb.bestOneRepMaxKg > 0 &&
-                            pb.reps > 1 &&
-                            pb.weightKg > 0 && (
-                              <span style={{ color: 'var(--wk-muted)' }}>
-                                {' · '}
-                                {units.formatPrecise(pb.weightKg)} × {pb.reps}
-                              </span>
-                            )}
-                          {(!pb.bestOneRepMaxKg ||
-                            Math.round(pb.e1rmKg) > Math.round(pb.bestOneRepMaxKg)) &&
-                            pb.e1rmKg > 0 && (
-                              <span style={{ color: 'var(--wk-muted)' }}>
-                                {' · est '}
-                                {units.format(pb.e1rmKg)}
-                              </span>
-                            )}
-                        </span>
-                      </div>
+                        title={pb.exerciseName}
+                        meta={[
+                          pb.bestOneRepMaxKg && pb.bestOneRepMaxKg > 0 && pb.reps > 1 && pb.weightKg > 0
+                            ? `${units.formatPrecise(pb.weightKg)} × ${pb.reps}`
+                            : undefined,
+                          (!pb.bestOneRepMaxKg || Math.round(pb.e1rmKg) > Math.round(pb.bestOneRepMaxKg)) && pb.e1rmKg > 0
+                            ? `Estimated max ${units.format(pb.e1rmKg)}`
+                            : undefined,
+                        ]}
+                        figure={
+                          pb.bestOneRepMaxKg && pb.bestOneRepMaxKg > 0
+                            ? { value: `1RM ${units.formatPrecise(pb.bestOneRepMaxKg)}` }
+                            : { value: `${units.formatPrecise(pb.weightKg)} × ${pb.reps}` }
+                        }
+                      />
                     ))}
-                  </div>
+                  </ObjectRowList>
                 </div>
               )}
             </div>
@@ -1147,14 +1102,14 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
           <p className="wk-caption mt-2">
             {profile.cloudBackup?.enabled
-              ? `Local-first • Opt-in encrypted Google Drive backup${
+              ? `Local-first · Opt-in encrypted Google Drive backup${
                   profile.cloudBackup.lastBackedUpAt
                     ? ` (${new Date(profile.cloudBackup.lastBackedUpAt).toLocaleDateString()})`
                     : ''
                 }`
               : onEnableDriveBackup || onRestoreDriveBackup
-              ? 'Stored privately on your device • Export, import CSV, or enable encrypted backup'
-              : 'Stored privately on your device • Export a backup or import CSV'}
+              ? 'Stored privately on your device · Export, import CSV, or enable encrypted backup'
+              : 'Stored privately on your device · Export a backup or import CSV'}
           </p>
         </button>
 
@@ -1227,8 +1182,8 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
             {(onEnableDriveBackup || onRestoreDriveBackup) && (
               <div
-                className="rounded-xl p-3 flex flex-col gap-3 border"
-                style={{ background: 'var(--wk-raised)', borderColor: 'var(--color-border-subtle)' }}
+                className="pt-3 flex flex-col gap-3"
+                style={{ borderTop: '1px solid var(--color-border-subtle)' }}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -1400,41 +1355,9 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               </div>
             )}
 
-            <div className="pt-3 space-y-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+            <div className="pt-1" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
               {(() => {
                 const cloudOn = profile.coachCloudConsent === 'granted';
-                return (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={cloudOn}
-                    aria-label="Coach answers from Google's Gemini"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      onUpdateProfile({ coachCloudConsent: cloudOn ? 'declined' : 'granted' });
-                    }}
-                    className="w-full text-left flex items-center justify-between gap-3 py-1 min-h-[44px]"
-                  >
-                    <span className="min-w-0">
-                      <span className="wk-subhead block">Coach answers from Google's Gemini</span>
-                      <span className="wk-caption block mt-1">
-                        Where this device has no AI model of its own, open questions and summaries go to Google's Gemini with the training facts they need. Never your name, email or notes. Off: built-in answers from your data.
-                      </span>
-                    </span>
-                    <span
-                      className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
-                      style={{
-                        background: cloudOn ? 'var(--color-state-selected)' : 'transparent',
-                        border: cloudOn ? 'none' : '1.5px solid var(--color-border-strong)',
-                      }}
-                      aria-hidden="true"
-                    >
-                      {cloudOn && <Check className="w-4 h-4" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
-                    </span>
-                  </button>
-                );
-              })()}
-              {(() => {
                 const telemetryEnabled = !profile.telemetryOptOut;
                 const summary = getTelemetryGoalsSummary();
                 const hasRecordedSignals =
@@ -1444,53 +1367,40 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                   summary.programAdherence.programsCompleted > 0;
                 return (
                   <>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={telemetryEnabled}
-                      aria-label="Anonymous product metrics"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        onUpdateProfile({ telemetryOptOut: telemetryEnabled });
-                      }}
-                      className="w-full text-left flex items-center justify-between gap-3 py-1 min-h-[44px]"
-                    >
-                      <span className="min-w-0">
-                        <span className="wk-subhead block">Anonymous product metrics</span>
-                        <span className="wk-caption block mt-1">
-                          Counts workouts started/completed, program progress, and feature reliability. Never includes your name, email, body metrics, or lift weights.
-                        </span>
-                      </span>
-                      <span
-                        className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
-                        style={{
-                          background: telemetryEnabled ? 'var(--color-state-selected)' : 'transparent',
-                          border: telemetryEnabled ? 'none' : '1.5px solid var(--color-border-strong)',
-                        }}
-                        aria-hidden="true"
-                      >
-                        {telemetryEnabled && (
-                          <Check
-                            className="w-4 h-4"
-                            style={{ color: 'var(--color-state-selected-fg)' }}
-                            strokeWidth={3}
-                          />
-                        )}
-                      </span>
-                    </button>
+                    <ObjectRowList endRule={hasRecordedSignals}>
+                      <ToggleRow
+                        title="Coach answers from Google's Gemini"
+                        ariaLabel="Coach answers from Google's Gemini"
+                        description="Where this device has no AI model of its own, open questions and summaries go to Google's Gemini with the training facts they need. Never your name, email or notes. Off: built-in answers from your data."
+                        checked={cloudOn}
+                        onToggle={() =>
+                          onUpdateProfile({ coachCloudConsent: cloudOn ? 'declined' : 'granted' })
+                        }
+                      />
+                      <ToggleRow
+                        title="Anonymous product metrics"
+                        ariaLabel="Anonymous product metrics"
+                        description="Counts workouts started/completed, program progress, and feature reliability. Never includes your name, email, body metrics, or lift weights."
+                        checked={telemetryEnabled}
+                        onToggle={() =>
+                          onUpdateProfile({ telemetryOptOut: telemetryEnabled })
+                        }
+                      />
+                    </ObjectRowList>
 
                     {hasRecordedSignals && (
-                      <div className="wk-raised space-y-2">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="wk-meta-title">On-device usage signals</span>
-                          {summary.workoutExecution.workoutCompletionRatePct !== null && (
-                            <span className="wk-pill tabular-nums">
-                              {summary.workoutExecution.workoutCompletionRatePct}% finished
-                            </span>
-                          )}
-                        </div>
+                      <div className="pt-3 space-y-2">
+                        <span className="wk-meta-title block">On-device usage signals</span>
                         <p className="wk-caption tabular-nums">
-                          {summary.workoutExecution.workoutsStarted} started · {summary.workoutExecution.workoutsCompleted} completed · {summary.programAdherence.programsChanged} plan switches · {summary.programAdherence.programsCompleted} blocks graduated
+                          {joinMeta([
+                            `${summary.workoutExecution.workoutsStarted} started`,
+                            `${summary.workoutExecution.workoutsCompleted} completed`,
+                            summary.workoutExecution.workoutCompletionRatePct !== null
+                              ? `${summary.workoutExecution.workoutCompletionRatePct}% finished`
+                              : undefined,
+                            `${summary.programAdherence.programsChanged} plan switches`,
+                            `${summary.programAdherence.programsCompleted} blocks graduated`,
+                          ])}
                         </p>
                         <button
                           type="button"

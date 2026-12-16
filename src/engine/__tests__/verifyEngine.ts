@@ -1041,7 +1041,9 @@ const onboardingModalSrc = fs.readFileSync(
 );
 
 assert(
-  onboardingModalSrc.includes("heading('Know exactly what to lift today')") &&
+  onboardingModalSrc.includes("heading('Know exactly what to lift')") &&
+    !onboardingModalSrc.includes('Setting weights from reps in the tank') &&
+    !onboardingModalSrc.includes("Can't get there one day?") &&
     onboardingModalSrc.includes("'Your setup'") &&
     onboardingModalSrc.includes("heading('Train to how you recovered')") &&
     onboardingModalSrc.includes('Where do you usually train?') &&
@@ -7698,9 +7700,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         const weeklyStepMeasure = stepsGoalsList.find((g) => g.measure.type === 'frequency')!.measure;
         const stepWeeklySentence =
           weeklyStepMeasure.type === 'frequency' && weeklyStepMeasure.thisWeek >= weeklyStepMeasure.perWeek
-            ? `You've done all ${weeklyStepMeasure.perWeek} sessions this week.`
+            ? `You've done all ${weeklyStepMeasure.perWeek} workouts this week.`
             : weeklyStepMeasure.type === 'frequency'
-            ? `You've done ${weeklyStepMeasure.thisWeek} of ${weeklyStepMeasure.perWeek} sessions this week.`
+            ? `You've done ${weeklyStepMeasure.thisWeek} of ${weeklyStepMeasure.perWeek} workouts this week.`
             : '';
         const stepSummaryProblem = ov3.checkGoalsSummary(
           `${stepWeeklySentence} You have 8,500 of 10,000 steps today.`,
@@ -9499,7 +9501,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       `Disabled controls stay cleanly subordinate (${disabledOnCardRatio.toFixed(2)}:1 on card >= 3.0 & < 4.5 WCAG 1.4.3 exempt) while active secondary CTAs stay crisp (${secondaryActionRatio.toFixed(2)}:1 >= 7.5:1)`
     );
 
-    // Semantic purity gate: Info Blue (#8FD3FF) strictly telemetry, Header streak flame not Amber, SetRow pending polarity >= 1.9x delta
+    // Semantic purity gate: Info Blue (#8FD3FF) strictly telemetry, Header has no streak flame badge, SetRow pending polarity >= 1.9x delta
     const headerSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/common/Header.tsx'), 'utf8') as string;
     const finishSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/train/WorkoutFinishScreen.tsx'), 'utf8') as string;
     const muscleCardSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/analytics/MuscleProgressCard.tsx'), 'utf8') as string;
@@ -9511,6 +9513,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const sparklineSrc = fsMod.readFileSync(pathMod.join(repoRoot, 'src/components/analytics/ProgressOverviewCards.tsx'), 'utf8') as string;
     assert(
       !headerSrc.includes('--color-status-warning') &&
+        !headerSrc.includes('Flame') &&
         !finishSrc.includes('--color-status-info') &&
         !muscleCardSrc.includes('--color-status-info') &&
         !goalScreenSrc.includes('--color-status-info') &&
@@ -9524,7 +9527,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         setRowSrc.includes("background: 'var(--color-status-positive)'") && setRowSrc.includes("set.completed ? 'wk-tap' : 'wk-btn-secondary'") &&
         setRowSrc.includes("stroke={set.completed ? 'var(--color-text-on-accent)' : 'currentColor'}") &&
         setRowSrc.includes('wk-input-readonly'),
-      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header streak flame avoids Caution Amber, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
+      'Semantic color purity enforced: no Info Blue in progress/plan/onboarding/finish cards (sparklines use it only for the telemetry tone), Header omits the streak flame icon, and SetRow separates pending editable boxes vs solid-Mint completed read-only rows'
     );
 
     const walkFiles = (dir: string, exts: string[], ignoreDirs: string[] = []): string[] => {
@@ -18112,6 +18115,14 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
   {
     const { runWorkoutBriefingSuite } = await import('./workoutBriefing.suite');
     runWorkoutBriefingSuite(assert);
+  }
+
+  // =========================================================================
+  // 88. Multi-scenario prescription integrity (weights, reps, sets, warmups & RIR)
+  // =========================================================================
+  {
+    const { runPrescriptionScenariosSuite } = await import('./prescriptionScenarios.suite');
+    await runPrescriptionScenariosSuite(assert);
   }
 
   console.log('\nALL 80 ENGINE, GOVERNANCE, DESIGN SYSTEM, TYPOGRAPHY, WEARABLES, WHOOP STRAIN, GOOGLE AUTH, ONBOARDING CONTEXT, 6-WEEK PROGRAM, SPREADSHEET IMPORT, AI COACH ACTIONS, GEMINI FLASH + KG, OOUX, AGENTIC COACH, PRODUCT UPGRADES, INFO EXPERIENCE, CONTENT DESIGN, GOAL CAROUSEL, SHIFT NUDGE COLOR POLISH, EXERCISE DRILL-IN MODAL, COMPOSITION WIDGET, MEASUREMENT UX, AI-NATIVE ACTIONS, PERMANENT PROGRAM ADAPTATION, HITL INTERVENTION, REP-RANGE DOUBLE PROGRESSION, TWO-DUMBBELL PER-HAND LOGGING, AI-NATIVE CONVERSATIONAL DESIGN, P0 CLOSED-BETA READINESS, P1 GYM-FLOOR ACTIVATION, MACROFACTOR EXERCISE SCIENCE, AI PERSONALISATION/MEMORY, LEAN PROGRESSIVE ONBOARDING, CROSS-SURFACE AI ECONOMY, EXERCISE CARD DECLUTTERING, ADAPTATION CAROUSEL, HEALTH CONNECT ONBOARDING, SEAMLESS CROSS-ENVIRONMENT SWAPPING, PRE-ANDROID COMPLETENESS, DUMBBELL INTEGRITY, SMART SWAP / BEST-SET TREND, CROSS-SURFACE AI CONTENT GUIDELINES & ADDITIVE-FIRST SINGLE-ENGINE / CANONICAL UI SUITES PASSED SUCCESSFULLY! 🎯');

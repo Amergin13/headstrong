@@ -160,43 +160,41 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
         <div className="flex flex-col mt-5 gap-3">
           {/* Account & Sign-In Card */}
           <div className="wk-card w-full text-left block">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div
-                  className="rounded-full flex items-center justify-center shrink-0 overflow-hidden w-12 h-12 border"
-                  style={{
-                    background: 'var(--wk-raised)',
-                    borderColor: 'var(--color-border-subtle)',
-                  }}
-                >
-                  {profile.avatarUrl ? (
-                    <img
-                      src={profile.avatarUrl}
-                      alt={profile.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="wk-h1">
-                      {profile.name !== 'Athlete' ? profile.name.charAt(0).toUpperCase() : 'G'}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <h2 className="wk-h1">
-                    {currentUser ? 'Your athlete account' : inIosApp ? 'Your profile' : 'Sign in to Treise'}
-                  </h2>
-                  <p className="wk-body mt-1">
-                    {currentUser
-                      ? 'Your workouts are saved on this device'
-                      : inIosApp
-                      ? 'Saved on this iPhone'
-                      : 'Add your name and photo to your profile'}
-                  </p>
-                </div>
-              </div>
+            <div className="wk-card-header">
+              <h2 className="wk-h1 min-w-0">
+                {currentUser ? 'Your athlete account' : inIosApp ? 'Your profile' : 'Sign in to Treise'}
+              </h2>
               <span className="wk-pill shrink-0">
                 {currentUser ? 'Signed in' : 'Local only'}
               </span>
+            </div>
+            <div className="flex items-center gap-3 mt-3">
+              <div
+                className="rounded-full flex items-center justify-center shrink-0 overflow-hidden w-12 h-12 border"
+                style={{
+                  background: 'var(--wk-raised)',
+                  borderColor: 'var(--color-border-subtle)',
+                }}
+              >
+                {profile.avatarUrl ? (
+                  <img
+                    src={profile.avatarUrl}
+                    alt={profile.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="wk-h1">
+                    {profile.name !== 'Athlete' ? profile.name.charAt(0).toUpperCase() : 'G'}
+                  </span>
+                )}
+              </div>
+              <p className="wk-body">
+                {currentUser
+                  ? 'Your workouts are saved on this device'
+                  : inIosApp
+                  ? 'Saved on this iPhone'
+                  : 'Add your name and photo to your profile'}
+              </p>
             </div>
 
             {statusMessage && (
@@ -219,12 +217,8 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSignOutClick}
-                  className="wk-button"
-                  style={{
-                    background: 'var(--wk-raised)',
-                    color: 'var(--color-status-danger)',
-                    border: '1px solid var(--color-border-subtle)',
-                  }}
+                  className="wk-btn-secondary w-full"
+                  style={{ color: 'var(--color-status-danger)' }}
                 >
                   Sign out
                 </button>
@@ -254,8 +248,7 @@ export const GoogleAuthModal: React.FC<GoogleAuthModalProps> = ({
                   <a
                     href={supabaseUrl}
                     onClick={markLinkSignInStarted}
-                    className="wk-button min-h-[48px]"
-                    style={{ background: 'var(--wk-pill)', color: 'var(--color-text-primary)' }}
+                    className="wk-btn-secondary w-full"
                   >
                     Sign in via Supabase Auth
                   </a>

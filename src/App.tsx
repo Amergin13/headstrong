@@ -86,6 +86,7 @@ import {
   trackMetric,
   trackWorkoutCompletedMetrics,
 } from './services/telemetry';
+import { minimumImplementWeightKg } from './engine/progressionRules';
 import {
   CompetitorCsvImportResult,
   mergeImportedWorkouts,
@@ -484,14 +485,51 @@ export const App: React.FC = () => {
     return { ...prepared, readinessState: readiness.state };
   };
 
-  /** Gives loaded exercises that have no weight yet (e.g. swapped in for a bodyweight move) a starting weight, while respecting EFFORT_ONLY machine/cable calibration. */
-  const isWeightless = (ex: ExerciseSession) =>
-    ex.calibrationSource !== 'EFFORT_ONLY' &&
-    !(ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic) &&
-    !ex.sets.some((s) => s.completed) &&
-    ex.sets.filter(isWorkingSet).every((s) => (s.targetWeightKg ?? 0) <= 0);
+  /** Gives loaded exercises that have no weight yet (or a sub-floor / bogus free-weight EFFORT_ONLY state) a personalized starting weight, while respecting EFFORT_ONLY machine/cable calibration. */
+  const isWeightless = (ex: ExerciseSession) => {
+    if (ex.equipment === 'bodyweight' && !ex.isWeightedCalisthenic) return false;
+    if (ex.sets.some((s) => s.completed)) return false;
+    const isFreeWeight = ex.equipment === 'barbell' || ex.equipment === 'dumbbell';
+    const allowsFill = isFreeWeight || ex.calibrationSource !== 'EFFORT_ONLY';
+    if (!allowsFill) return false;
+    const working = ex.sets.filter(isWorkingSet);
+    if (working.every((s) => (s.targetWeightKg ?? 0) <= 0)) return true;
+    if (!ex.isWeightedCalisthenic && !ex.isAssisted) {
+      const floorKg = minimumImplementWeightKg(ex, weightUnit);
+      if (floorKg > 0 && working.some((s) => (s.targetWeightKg ?? 0) < floorKg - 0.05)) return true;
+    }
+    return false;
+  };
   const fillWeightless = (session: WorkoutSession): WorkoutSession => {
-    const weightless = session.exercises.filter(isWeightless);
+    const weightless = session.exercises
+      .filter(isWeightless)
+      .map((ex) => ({
+        ...ex,
+        calibrationSource:
+          ex.calibrationSource === 'EFFORT_ONLY' && (ex.equipment === 'barbell' || ex.equipment === 'dumbbell')
+            ? ('ANCHOR_PRIOR' as const)
+            : ex.calibrationSource,
+        continuityRationaleKind:
+          ex.continuityRationaleKind === 'EFFORT_ONLY' && (ex.equipment === 'barbell' || ex.equipment === 'dumbbell')
+            ? undefined
+            : ex.continuityRationaleKind,
+        setupLabel:
+          ex.setupLabel === 'Pick moderate' && (ex.equipment === 'barbell' || ex.equipment === 'dumbbell')
+            ? undefined
+            : ex.setupLabel,
+        sets: ex.sets.map((s) =>
+          isWorkingSet(s)
+            ? {
+                ...s,
+                targetWeightKg: 0,
+                actualWeightKg: 0,
+                ...(s.calibrationSource === 'EFFORT_ONLY' && (ex.equipment === 'barbell' || ex.equipment === 'dumbbell')
+                  ? { calibrationSource: 'ANCHOR_PRIOR' as const, setupLabel: null }
+                  : {}),
+              }
+            : s
+        ),
+      }));
     if (weightless.length === 0) return session;
     const filled = prepareSession(
       { ...session, exercises: weightless },
@@ -528,14 +566,24 @@ export const App: React.FC = () => {
     const unit = profile.weightUnit || 'kg';
     commit('replan_for_unit', 'activeWorkout', (prev) => ({
       ...prev,
-      exercises: prev.exercises.map((ex) => ({
-        ...ex,
-        sets: ex.sets.map((st) =>
-          st.targetWeightKg > 0
-            ? { ...st, targetWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment), actualWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment) }
-            : st
-        ),
-      })),
+      exercises: prev.exercises.map((ex) => {
+        const floorKg =
+          !ex.isWeightedCalisthenic && !ex.isAssisted && ex.equipment !== 'bodyweight'
+            ? minimumImplementWeightKg(ex, unit)
+            : 0;
+        return {
+          ...ex,
+          sets: ex.sets.map((st) =>
+            st.targetWeightKg > 0
+              ? {
+                  ...st,
+                  targetWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment, isWorkingSet(st) ? floorKg : 0),
+                  actualWeightKg: snapLoadKg(st.targetWeightKg, unit, ex.equipment, isWorkingSet(st) ? floorKg : 0),
+                }
+              : st
+          ),
+        };
+      }),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.weightUnit]);
@@ -1022,7 +1070,7 @@ export const App: React.FC = () => {
       nowMs,
       unit: profile.weightUnit || 'kg',
     });
-    commit('switch_location', 'activeWorkout', overlaid);
+    commit('switch_location', 'activeWorkout', fillWeightless(overlaid));
   };
 
   // Handler: Switch Training Location ('gym' | 'home' | 'travel') in 1 tap from the 3-dots menu.

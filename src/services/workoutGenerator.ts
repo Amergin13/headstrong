@@ -24,7 +24,7 @@ import {
   translateWeightBetweenImplements,
 } from '../engine/e1rm';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
-import { prescribeFatigueAwareSetRirs } from '../engine/progressionRules';
+import { minimumImplementWeightKg, prescribeFatigueAwareSetRirs } from '../engine/progressionRules';
 import { blockHoldsLoad, blockPhaseForWeek, blockRepRange, blockRir, blockSetCount } from '../engine/periodization';
 import { lighterWeekWeightKg } from '../engine/loadPersonalization';
 import { WORKOUT_TEMPLATES_24 } from '../engine/muscleBuildingProgram';
@@ -299,10 +299,16 @@ const CATALOG_FALLBACK_WEIGHTS_KG: Record<string, number> = {
   'ex-t-bar-row': 65,
   'ex-seal-row': 65,
   'ex-meadows-row': 30,
-  'ex-helms-db-row': 22,
-  'ex-kroc-row': 28,
-  'ex-gorilla-kb-row': 20,
-  'ex-single-arm-db-row': 22,
+  'ex-helms-db-row': 28,
+  'ex-kroc-row': 36,
+  'ex-gorilla-kb-row': 24,
+  'ex-single-arm-db-row': 34,
+  'ex-lat-pulldown': 70,
+  'ex-iso-lateral-pulldown': 75,
+  'ex-machine-dip': 75,
+  'ex-assisted-chinup': 25,
+  'ex-assisted-dip': 25,
+  'ex-weighted-dip': 15,
   'ex-barbell-shrug': 85,
   'ex-trap-bar-shrug': 90,
   'ex-db-shrug': 28,
@@ -994,16 +1000,11 @@ export function generateSmartWorkoutSession(
   const todayStr = localDateString();
 
   // Sets, reps in reserve, rep ranges and load rule for the week all come from the shared block.
+  // Low recovery holds load without altering sets, reps, or target RIR (scienceRegistry `recovery-low-day-load`).
   const weekRir = blockRir(mesocycleWeek, goalPhase);
-  let baseRir = weekRir.maxRir;
-  let finalSetRir = weekRir.finalRir;
+  const baseRir = weekRir.maxRir;
+  const finalSetRir = weekRir.finalRir;
   const holdLoad = blockHoldsLoad(mesocycleWeek);
-
-  // Amber Shield overrides RIR to conservative 2-3 RIR
-  if (readinessState === 'Amber Shield') {
-    baseRir = Math.max(baseRir, 3);
-    finalSetRir = Math.max(finalSetRir, 2);
-  }
 
   const exercises: ExerciseSession[] = template.exercises.map((item, exIdx) => {
     const def = exMap.get(item.exerciseId);
@@ -1078,10 +1079,14 @@ export function generateSmartWorkoutSession(
     const heldWeight = lastNormal && !lastNormal.isCrossImplementTransfer ? lighterWeekWeightKg(lastNormal.session) : null;
     const baseWorkingWeight = heldWeight ?? (prescription.nextWeightKg || item.defaultWeightKg);
     const isPureBw = pureBodyweight;
+    const floorKg =
+      isPureBw || def?.isAssisted || def?.isWeightedCalisthenic
+        ? 0
+        : minimumImplementWeightKg(seedSession, 'kg');
     const prescribedWeight = isPureBw
       ? 0
       : baseWorkingWeight > 0
-      ? snapLoadKg(baseWorkingWeight, 'kg', def?.equipment) || baseWorkingWeight
+      ? snapLoadKg(baseWorkingWeight, 'kg', def?.equipment, floorKg) || baseWorkingWeight
       : 0;
 
     const calibratedSets: WorkoutSet[] = seedSets.map((s, idx) => ({

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
+import { ObjectRowList, ToggleRow } from '../common/ObjectRow';
 import { GoalPhase, GoalSettings, StrengthPillar, UserProfile, WeekdayShort } from '../../engine/types';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { isActiveSlot } from '../../engine/muscleBuildingProgram';
@@ -38,45 +39,11 @@ const GOAL_NOTE: Record<GoalPhase, string> = {
   Maingain: 'A steady 3 sets per exercise to get stronger without wearing yourself down.',
 };
 
-/** One choice in a list: the selected one is ticked. */
-const Choice: React.FC<{ selected: boolean; title: string; note?: string; tag?: string; onSelect: () => void }> = ({ selected, title, note, tag, onSelect }) => (
-  <li style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={() => {
-        triggerHaptic('light');
-        onSelect();
-      }}
-      className="w-full text-left flex items-center justify-between gap-3 py-3 min-h-[44px]"
-    >
-      <span className="min-w-0">
-        <span className="flex items-center flex-wrap gap-2">
-          <span className="wk-subhead">
-            {title}
-          </span>
-          {tag && <span className="wk-pill">{tag}</span>}
-        </span>
-        {note && (
-          <span className="wk-caption block mt-1 max-w-prose">
-            {note}
-          </span>
-        )}
-      </span>
-      <span
-        className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-        style={{
-          background: selected ? 'var(--color-state-selected)' : 'transparent',
-          border: selected ? 'none' : '2px solid var(--color-border-strong)',
-        }}
-        aria-hidden="true"
-      >
-        {selected && <Check className="w-3.5 h-3.5" style={{ color: 'var(--color-state-selected-fg)' }} strokeWidth={3} />}
-      </span>
-    </button>
-  </li>
-);
+const pillChoiceStyle = (selected: boolean): React.CSSProperties => ({
+  background: selected ? 'var(--color-state-selected-soft)' : 'var(--wk-raised)',
+  color: 'var(--color-text-primary)',
+  border: `1px solid ${selected ? 'var(--color-state-selected)' : 'var(--color-border-subtle)'}`,
+});
 
 interface GoalSettingsScreenProps {
   profile: UserProfile;
@@ -180,11 +147,18 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         <p className="wk-body mt-2 max-w-prose">
           This shapes your plan&apos;s sets and reps, and how your progress is judged.
         </p>
-        <ul role="radiogroup" aria-labelledby="goal-main" className="flex flex-col mt-3">
+        <ObjectRowList className="mt-3" ariaLabel="Your main goal">
           {(Object.keys(GOAL_DISPLAY_NAME) as GoalPhase[]).map((p) => (
-            <Choice key={p} selected={phase === p} title={GOAL_DISPLAY_NAME[p]} note={GOAL_NOTE[p]} onSelect={() => phase !== p && onUpdateGoalPhase(p)} />
+            <ToggleRow
+              key={p}
+              role="radio"
+              checked={phase === p}
+              title={GOAL_DISPLAY_NAME[p]}
+              description={GOAL_NOTE[p]}
+              onToggle={() => phase !== p && onUpdateGoalPhase(p)}
+            />
           ))}
-        </ul>
+        </ObjectRowList>
       </section>
 
       <section className="wk-card" aria-labelledby="goal-days">
@@ -207,12 +181,8 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleDay(d)}
-                className="wk-subhead flex items-center justify-center min-h-[48px] h-12 rounded-xl"
-                style={{
-                  background: on ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
-                  color: on ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
-                  border: on ? 'none' : '1px solid var(--color-border-subtle)',
-                }}
+                className="wk-subhead flex items-center justify-center min-h-[48px] h-12 rounded-xl transition-colors"
+                style={pillChoiceStyle(on)}
               >
                 {d}
               </button>
@@ -226,12 +196,8 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
             triggerHaptic('light');
             saveDays([]);
           }}
-          className="wk-subhead flex items-center justify-center gap-2 min-h-[44px] rounded-xl mt-2 w-full"
-          style={{
-            background: varies ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
-            color: varies ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
-            border: varies ? 'none' : '1px solid var(--color-border-subtle)',
-          }}
+          className="wk-subhead flex items-center justify-center gap-2 min-h-[44px] rounded-xl mt-2 w-full transition-colors"
+          style={pillChoiceStyle(varies)}
         >
           It varies
         </button>
@@ -265,12 +231,8 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
                 triggerHaptic('light');
                 save({ ...settings, sessionsPerWeek: n });
               }}
-              className={`wk-subhead flex flex-col items-center justify-center tabular-numbers min-h-[48px] h-12 rounded-xl`}
-              style={{
-                background: perWeek === n ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
-                color: perWeek === n ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
-                border: perWeek === n ? 'none' : '1px solid var(--color-border-subtle)',
-              }}
+              className="wk-subhead flex flex-col items-center justify-center tabular-numbers min-h-[48px] h-12 rounded-xl transition-colors"
+              style={pillChoiceStyle(perWeek === n)}
             >
               {n}
             </button>
@@ -291,27 +253,29 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         <p className="wk-body mt-2 max-w-prose">
           The lift whose next level is one of your goals. Every lift&apos;s level is still tracked in Strength standards.
         </p>
-        <ul role="radiogroup" aria-labelledby="goal-strength" className="flex flex-col mt-3">
-          <Choice
-            selected={settings.strengthFocus === undefined}
+        <ObjectRowList className="mt-3" ariaLabel="Strength level to follow">
+          <ToggleRow
+            role="radio"
+            checked={settings.strengthFocus === undefined}
             title="Closest to the next level"
             tag="Your plan"
-            note="Follows whichever lift is nearest its next level."
-            onSelect={() => save({ ...settings, strengthFocus: undefined })}
+            description="Follows whichever lift is nearest its next level."
+            onToggle={() => save({ ...settings, strengthFocus: undefined })}
           />
           {movements.map((pillar) => {
             const goal = strengthGoal(pillar);
             return (
-              <Choice
+              <ToggleRow
                 key={pillar}
-                selected={settings.strengthFocus === pillar}
+                role="radio"
+                checked={settings.strengthFocus === pillar}
                 title={MOVEMENT_NAME[pillar]}
-                note={goal ? `${goal.title.split(': ')[1]}: ${describeGoalStanding(goal, (kg) => units.format(kg))}` : 'Not logged yet. It leads once you have logged it and your weight.'}
-                onSelect={() => save({ ...settings, strengthFocus: pillar })}
+                description={goal ? `${goal.title.split(': ')[1]}: ${describeGoalStanding(goal, (kg) => units.format(kg))}` : 'Not logged yet. It leads once you have logged it and your weight.'}
+                onToggle={() => save({ ...settings, strengthFocus: pillar })}
               />
             );
           })}
-        </ul>
+        </ObjectRowList>
       </section>
 
       <section className="wk-card" aria-labelledby="goal-own">
@@ -364,11 +328,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
                   }
                 }}
                 className="wk-btn-secondary wk-tap"
-                style={{
-                  background: active ? 'var(--color-action-primary-bg)' : 'var(--wk-raised)',
-                  color: active ? 'var(--color-action-primary-fg)' : 'var(--color-text-primary)',
-                  border: active ? '1px solid var(--color-action-primary-bg)' : '1px solid var(--color-border-strong)',
-                }}
+                style={pillChoiceStyle(active)}
               >
                 {opt.label}
               </button>
@@ -467,19 +427,14 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         )}
       </section>
 
-      {customised && (
+        {customised && (
         <button
           type="button"
           onClick={() => {
             triggerHaptic('medium');
             onUpdateProfile({ goalSettings: undefined });
           }}
-          className="wk-button"
-          style={{
-            background: 'var(--color-action-secondary-bg)',
-            color: 'var(--color-action-secondary-fg)',
-            border: '1px solid var(--color-border-strong)',
-          }}
+          className="wk-btn-secondary w-full"
         >
           Use my plan&apos;s goals
         </button>

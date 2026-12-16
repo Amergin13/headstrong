@@ -1220,14 +1220,34 @@ export function parseProgramSpreadsheet(
           if (!weekRow) continue;
           if (weekRow.date && !explicitDate) explicitDate = weekRow.date;
 
-          // Seed a sensible starting weight from Week 1 logged sets (or best available week) if numeric
-          const seedRow = rawEx.weeks.find((r) => r.loggedSets.some((st) => st.weightKg > 0));
+          // Seed a sensible starting weight from Week 1 logged sets (or best available week) ONLY when
+          // those logged sets actually belonged to this template movement (never from an inline swap hint
+          // like "Leg press 107 x 8" on Bulgarian Split Squats or "54 kg push down" on bodyweight Dips).
+          const isPureBodyweightDef = def.equipment === 'bodyweight' && !def.isWeightedCalisthenic;
+          const firstLoggedWeekForSeed = rawEx.weeks.find((r) => r.loggedSets.length > 0);
+          const week1SetSwapForSeed = firstLoggedWeekForSeed?.loggedSets.find((st) => st.swapHint)?.swapHint;
+          const rowMatchesTemplateDef = (r: (typeof rawEx.weeks)[number]) => {
+            const hint =
+              detectInlineSwapHint(r.notes) ||
+              r.loggedSets.find((st) => st.swapHint)?.swapHint ||
+              week1SetSwapForSeed;
+            if (!hint) return true;
+            return resolveSheetExercise(hint, catalogMap, addedById).def.id === def.id;
+          };
+          const seedRow = isPureBodyweightDef
+            ? undefined
+            : rawEx.weeks.find((r) => rowMatchesTemplateDef(r) && r.loggedSets.some((st) => st.weightKg > 0));
           const rawSeedWeight = seedRow?.loggedSets.find((st) => st.weightKg > 0)?.weightKg;
           const dbFactor =
             def.equipment === 'dumbbell' && !usesOneDumbbell(def) && (halveCombinedDb || sheetLogsCombined)
               ? 0.5
               : 1;
-          const defaultWeightKg = rawSeedWeight !== undefined ? Math.round(rawSeedWeight * dbFactor * 10) / 10 : def.equipment === 'bodyweight' ? 0 : undefined;
+          const defaultWeightKg =
+            isPureBodyweightDef
+              ? 0
+              : rawSeedWeight !== undefined
+              ? Math.round(rawSeedWeight * dbFactor * 10) / 10
+              : undefined;
 
           templateExercises.push({
             order: rawEx.order,

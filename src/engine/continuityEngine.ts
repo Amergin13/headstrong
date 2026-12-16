@@ -30,6 +30,8 @@ import {
   epleyRepsToReach,
   getBodyweightLoadRatio,
   HARD_SET_MAX_RIR,
+  isAssistedExercise,
+  isTimedExercise,
   isUnilateralExercise,
   MAX_LOGGABLE_RIR,
   usesTwoDumbbells,
@@ -37,6 +39,8 @@ import {
 import {
   EQUIPMENT_JUMP_EXPANSION_THRESHOLD,
   hasInvertedStraightSetRir,
+  isPlausibleHistoricalWorkingWeightKg,
+  minimumImplementWeightKg,
 } from './progressionRules';
 import { localDateString, DAY_MS } from '../utils/date';
 import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units';
@@ -952,7 +956,9 @@ export function prescribeSet1WithAnchorPrior(params: {
       };
     }
 
-    let workingWeight = snapLoadKg(targetState.lastWorkingWeightKg ?? 0, unit, targetDef.equipment);
+    const targetFloorKg =
+      targetDef.isAssisted || targetDef.isWeightedCalisthenic ? 0 : minimumImplementWeightKg(targetDef, unit);
+    let workingWeight = snapLoadKg(targetState.lastWorkingWeightKg ?? 0, unit, targetDef.equipment, targetFloorKg);
     let repMax = slot.targetRepMax;
     let rationaleKind: ContinuityRationaleKind | undefined;
     let coarseJumpPct: number | undefined;
@@ -1011,21 +1017,44 @@ export function prescribeSet1WithAnchorPrior(params: {
 
   // -------------------------------------------------------------------------
   // Branch B — Standardized Free-Weight Prior (ANCHOR_PRIOR)
+  // Standard barbells & dumbbells NEVER fall through to Branch D (EFFORT_ONLY / "Machines vary by gym").
   // -------------------------------------------------------------------------
-  if (
-    meta.equipmentClass === 'STANDARDIZED_FREE_WEIGHT' &&
-    anchorState?.estimated1rmKg != null &&
-    anchorState.estimated1rmKg > 0
-  ) {
+  if (meta.equipmentClass === 'STANDARDIZED_FREE_WEIGHT') {
+    const targetFloorKg =
+      targetDef.isAssisted || targetDef.isWeightedCalisthenic ? 0 : minimumImplementWeightKg(targetDef, unit);
     const rTarget = (slot.targetRepMin + slot.targetRepMax) / 2;
     const targetEpleyDivisor = epleyOneRepMax(1, rTarget, initialRir);
+    const effectiveAnchorE1rm =
+      anchorState?.estimated1rmKg != null && anchorState.estimated1rmKg > 0
+        ? anchorState.estimated1rmKg
+        : (() => {
+            // Conservative bodyweight-derived barbell-equivalent E1RM seed when no anchor history exists yet
+            // (e.g. Day 1 swap from bodyweight/cable onto a barbell or dumbbell).
+            const bw = seedBodyweightKg(userBodyweightKg);
+            const patternFactor =
+              meta.movementPattern === 'HIP_HINGE'
+                ? 0.9
+                : meta.movementPattern === 'KNEE_DOMINANT'
+                ? 0.75
+                : meta.movementPattern === 'VERTICAL_PRESS'
+                ? 0.4
+                : meta.movementPattern.includes('ISOLATION') ||
+                  meta.movementPattern === 'BICEP_ISOLATION' ||
+                  meta.movementPattern === 'TRICEP_ISOLATION'
+                ? 0.25
+                : 0.55;
+            return bw * patternFactor;
+          })();
+    const synthesizedFromBw = !(anchorState?.estimated1rmKg != null && anchorState.estimated1rmKg > 0);
     let rawPerHand: number;
     let perUnitPriorE1rm: number;
-    if (isSameAsAnchor) {
-      perUnitPriorE1rm = anchorState.estimated1rmKg;
+    if (isSameAsAnchor && !synthesizedFromBw) {
+      perUnitPriorE1rm = effectiveAnchorE1rm;
       rawPerHand = perUnitPriorE1rm / targetEpleyDivisor;
     } else {
-      const canonicalBarbellAnchorE1rm = toBarbellEquivalentAnchorE1rm(anchorState, anchorDef);
+      const canonicalBarbellAnchorE1rm = synthesizedFromBw
+        ? effectiveAnchorE1rm
+        : toBarbellEquivalentAnchorE1rm(anchorState, anchorDef);
       const transferRatio = meta.anchorTransferRatio ?? 0.78;
       const priorTotalE1rm = canonicalBarbellAnchorE1rm * transferRatio;
       const totalLoad = priorTotalE1rm / targetEpleyDivisor;
@@ -1033,10 +1062,11 @@ export function prescribeSet1WithAnchorPrior(params: {
       perUnitPriorE1rm = meta.isUnilateralPerHand ? priorTotalE1rm / 2 : priorTotalE1rm;
     }
 
-    // Round DOWN to nearest available gym increment
+    // Round DOWN to nearest available gym increment, never below the implement's physical minimum floor.
     let suggested = Math.max(stepKg, Math.floor(rawPerHand / stepKg) * stepKg);
+    suggested = snapLoadKg(Math.max(targetFloorKg, suggested), unit, targetDef.equipment, targetFloorKg);
     if (unit === 'kg' && targetDef.equipment === 'dumbbell') {
-      suggested = Math.max(1, Math.round(suggested));
+      suggested = Math.max(Math.ceil(targetFloorKg), Math.round(suggested));
     }
     let repMax = slot.targetRepMax;
     let rationaleKind: ContinuityRationaleKind = 'ANCHOR_PRIOR';
@@ -1102,8 +1132,8 @@ export function prescribeSet1WithAnchorPrior(params: {
       rationaleKind,
       coarseJumpPct,
       copy: buildContinuityCopy(rationaleKind, {
-        anchorName: anchorDef?.name ?? 'Barbell anchor',
-        anchorWeightKg: anchorState.lastWorkingWeightKg ?? undefined,
+        anchorName: anchorDef?.name ?? 'Starting estimate',
+        anchorWeightKg: anchorState?.lastWorkingWeightKg ?? undefined,
         coarseJumpPct,
         unit,
       }),
@@ -1561,9 +1591,15 @@ export function recalibrateSetsAfterSet1(params: {
       remainingWeight = nextStepWeight;
       bumpedUp = true;
     }
-  } else if (undershotSignificantly && wS1 - stepKg >= stepKg) {
-    remainingWeight = Math.max(stepKg, wS1 - stepKg);
-    steppedDown = true;
+  } else if (undershotSignificantly) {
+    const implFloorKg =
+      targetDef.isAssisted || targetDef.isWeightedCalisthenic
+        ? stepKg
+        : Math.max(stepKg, minimumImplementWeightKg(targetDef, unit));
+    if (wS1 - stepKg >= implFloorKg - 1e-6) {
+      remainingWeight = Math.max(implFloorKg, wS1 - stepKg);
+      steppedDown = true;
+    }
   }
 
   const effectiveRepMax = coarseJump?.expanded ? coarseJump.expandedRepMax : slot.targetRepMax;
@@ -2318,7 +2354,24 @@ export function deriveIsolatedProgressionStateFromHistory(
   defaultBodyweightKg: number = SEED_BODYWEIGHT_KG
 ): ExerciseProgressionState | null {
   if (storedStates && storedStates[exerciseId]) {
-    return storedStates[exerciseId];
+    const candidate = storedStates[exerciseId];
+    const sampleEx = workouts.flatMap((w) => w.exercises).find((e) => e.exerciseId === exerciseId);
+    if (
+      candidate.lastWorkingWeightKg == null ||
+      !sampleEx ||
+      isPlausibleHistoricalWorkingWeightKg(candidate.lastWorkingWeightKg, {
+        equipment: sampleEx.equipment,
+        exerciseId: sampleEx.exerciseId,
+        name: sampleEx.name,
+        pillar: sampleEx.pillar,
+        isIsolation: sampleEx.isIsolation,
+        isWeightedCalisthenic: sampleEx.isWeightedCalisthenic,
+        isAssisted: isAssistedExercise(sampleEx),
+        isTimed: isTimedExercise(sampleEx),
+      })
+    ) {
+      return candidate;
+    }
   }
   const completed = workouts
     .filter((w) => w.completed)
@@ -2341,6 +2394,21 @@ export function deriveIsolatedProgressionStateFromHistory(
         const wt = setWeightKg(s);
         const rp = s.actualReps ?? s.targetReps ?? 0;
         if (rp <= 0) continue;
+        if (
+          !isBodyweight &&
+          !isPlausibleHistoricalWorkingWeightKg(wt, {
+            equipment: ex.equipment,
+            exerciseId: ex.exerciseId,
+            name: ex.name,
+            pillar: ex.pillar,
+            isIsolation: ex.isIsolation,
+            isWeightedCalisthenic: ex.isWeightedCalisthenic,
+            isAssisted: isAssistedExercise(ex),
+            isTimed: isTimedExercise(ex),
+          })
+        ) {
+          continue;
+        }
         const rir = clampRir(s.actualRir ?? s.targetRir ?? 2);
         const score = isBodyweight
           ? rp * 10 - rir
@@ -2495,12 +2563,27 @@ export function applyEnvironmentOverlayToSession(params: {
       restSeconds: ex.restSeconds ?? (anchorDef.isIsolation ? 75 : 120),
     };
 
-    const anchorState = deriveIsolatedProgressionStateFromHistory(
+    let anchorState = deriveIsolatedProgressionStateFromHistory(
       anchorDef.id,
       historicalWorkouts,
       storedProgressionStates,
       userBodyweightKg
     );
+    if (!anchorState && origWeightKg !== undefined && origWeightKg > 0) {
+      const firstR = workingSets[0]?.targetReps ?? origMinReps ?? 8;
+      const firstRir = clampRir(workingSets[0]?.targetRir ?? 2);
+      if (firstR > 0) {
+        anchorState = {
+          exerciseId: anchorDef.id,
+          lastLoggedAt: nowMs,
+          estimated1rmKg: computeLoggedWeightEpley1rm(origWeightKg, firstR, firstRir),
+          lastWorkingWeightKg: origWeightKg,
+          lastWorkingReps: firstR,
+          lastLoggedRir: firstRir,
+          calibratedSessionCount: 0,
+        };
+      }
+    }
 
     // No active overlay -> restore master anchor exercise & check clean Home-Gym Re-Entry (REQ-5)
     if (!active) {
@@ -2546,10 +2629,14 @@ export function applyEnvironmentOverlayToSession(params: {
         workingSets[0]?.targetWeightKg ??
         0;
       const isAnchorPureBw = anchorDef.equipment === 'bodyweight' && !anchorDef.isWeightedCalisthenic;
+      const anchorFloorKg =
+        isAnchorPureBw || anchorDef.isAssisted || anchorDef.isWeightedCalisthenic
+          ? 0
+          : minimumImplementWeightKg(anchorDef, unit);
       const restoredWeight = isAnchorPureBw
         ? 0
         : rawRestoredWeight > 0
-        ? snapLoadKg(rawRestoredWeight, unit, anchorDef.equipment)
+        ? snapLoadKg(rawRestoredWeight, unit, anchorDef.equipment, anchorFloorKg)
         : 0;
       const rawRestoredReps =
         reentry.lastGymReps ??
@@ -2621,7 +2708,11 @@ export function applyEnvironmentOverlayToSession(params: {
     // rep range rather than overwriting them with a generic anchor prior; only enforce maxDumbbellKg cap.
     if (!resolved.wasSwapped && ex.exerciseId === anchorDef.id && origWeightKg !== undefined && origWeightKg > 0) {
       const stepKg = resolveEffectiveStepKg(targetDef.equipment, active, unit);
-      let workingWeight = snapLoadKg(origWeightKg, unit, targetDef.equipment);
+      const targetFloorKg =
+        targetDef.isAssisted || targetDef.isWeightedCalisthenic
+          ? 0
+          : minimumImplementWeightKg(targetDef, unit);
+      let workingWeight = snapLoadKg(origWeightKg, unit, targetDef.equipment, targetFloorKg);
       let repMax = slot.targetRepMax;
       let rationaleKind: ContinuityRationaleKind | undefined;
       let coarseJumpPct: number | undefined;
@@ -2631,8 +2722,8 @@ export function applyEnvironmentOverlayToSession(params: {
         active.maxDumbbellKg != null &&
         workingWeight > active.maxDumbbellKg
       ) {
-        workingWeight = Math.max(stepKg, Math.floor(active.maxDumbbellKg / stepKg) * stepKg);
-        if (unit === 'kg') workingWeight = Math.max(1, Math.round(workingWeight));
+        workingWeight = Math.max(targetFloorKg, stepKg, Math.floor(active.maxDumbbellKg / stepKg) * stepKg);
+        if (unit === 'kg') workingWeight = Math.max(Math.ceil(targetFloorKg), Math.round(workingWeight));
         const coarse = evaluateCoarseJumpRepExpansion({
           currentWeightKg: workingWeight,
           nextAvailableWeightKg: null,
@@ -2810,6 +2901,21 @@ export function rebuildIsolatedProgressionStates(
         const wt = setWeightKg(s);
         const rp = s.actualReps ?? s.targetReps ?? 0;
         if (rp <= 0) continue;
+        if (
+          !isBodyweight &&
+          !isPlausibleHistoricalWorkingWeightKg(wt, {
+            equipment: ex.equipment,
+            exerciseId: ex.exerciseId,
+            name: ex.name,
+            pillar: ex.pillar,
+            isIsolation: ex.isIsolation,
+            isWeightedCalisthenic: ex.isWeightedCalisthenic,
+            isAssisted: isAssistedExercise(ex),
+            isTimed: isTimedExercise(ex),
+          })
+        ) {
+          continue;
+        }
         const rir = clampRir(s.actualRir ?? s.targetRir ?? 2);
         if (isBodyweight) {
           const score = rp * 10 - rir;
@@ -2818,7 +2924,21 @@ export function rebuildIsolatedProgressionStates(
             bestSet = s;
           }
         } else {
-          if (wt <= 0) continue;
+          if (
+            wt <= 0 ||
+            !isPlausibleHistoricalWorkingWeightKg(wt, {
+              equipment: ex.equipment,
+              exerciseId: ex.exerciseId,
+              name: ex.name,
+              pillar: ex.pillar,
+              isIsolation: ex.isIsolation,
+              isWeightedCalisthenic: ex.isWeightedCalisthenic,
+              isAssisted: isAssistedExercise(ex),
+              isTimed: isTimedExercise(ex),
+            })
+          ) {
+            continue;
+          }
           const score = epleyOneRepMax(wt, rp, rir);
           if (score > bestScore) {
             bestScore = score;

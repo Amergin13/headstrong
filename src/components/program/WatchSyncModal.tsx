@@ -33,6 +33,7 @@ import { formatHeight, resolveHeightUnit } from '../../utils/units';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { HeaderActionButton } from '../common/Header';
+import { ObjectRow, ObjectRowList } from '../common/ObjectRow';
 
 interface WatchSyncModalProps {
   profile: UserProfile;
@@ -359,21 +360,14 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
     reader.readAsText(file);
   };
 
-  const content = (
-    <div className="wk-card w-full text-left block shadow-xl">
-      {/* Header & Close */}
-      <div className="wk-card-header">
-        <h3 className="wk-h1 min-w-0">Wearable &amp; recovery sync</h3>
-        {onClose && (
-          <HeaderActionButton icon={X} label="Close watch sync modal" onClick={onClose} />
-        )}
-      </div>
+  const body = (
+    <>
       <p className="wk-body">
         Auto-regulate daily training loads with biometric telemetry
       </p>
 
       {/* Provider Selector Tabs */}
-      <div className="wk-segments grid grid-cols-2 mt-4">
+      <div className="wk-segments grid grid-cols-2">
         {(['whoop', 'health_connect'] as const).map((prov) => {
           const isSelected = selectedProvider === prov;
           const shortLabels: Record<'whoop' | 'health_connect', string> = {
@@ -400,7 +394,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
       </div>
 
       {/* Selected Provider Summary */}
-      <div className="mt-5 flex items-end justify-between gap-2">
+      <div className="flex items-end justify-between gap-2">
         <span className="wk-subhead">
           {providerMeta.name}
         </span>
@@ -421,7 +415,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
         )}
       </div>
 
-      <div className="wk-bar mt-3">
+      <div className="wk-bar">
         <div
           style={{
             width:
@@ -433,32 +427,36 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
       </div>
 
       {isProviderConnected ? (
-        <div className="flex flex-col mt-4 pt-4 gap-3" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+        <ObjectRowList ariaLabel="Latest biometrics">
           {selectedProvider === 'whoop' && typeof latestBiometrics.recoveryScore === 'number' && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="wk-meta-title">Whoop recovery score</span>
-              <span className="wk-pill tabular-nums">{latestBiometrics.recoveryScore}%</span>
-            </div>
+            <ObjectRow
+              title="Whoop recovery score"
+              figure={{ value: `${latestBiometrics.recoveryScore}`, unit: '%' }}
+            />
           )}
-          <div className="flex items-center justify-between gap-2">
-            <span className="wk-meta-title">Last night&apos;s HRV</span>
-            <span className="wk-pill tabular-nums">{latestBiometrics.hrvRmssd > 0 ? `${latestBiometrics.hrvRmssd} ms` : '—'}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="wk-meta-title">Resting heart rate</span>
-            <span className="wk-pill tabular-nums">{latestBiometrics.restingHr > 0 ? `${latestBiometrics.restingHr} bpm` : '—'}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="wk-meta-title">Sleep duration</span>
-            <span className="wk-pill tabular-nums">{latestBiometrics.sleepHours > 0 ? `${latestBiometrics.sleepHours} hrs` : '—'}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="wk-meta-title">Daily steps</span>
-            <span className="wk-pill tabular-nums">{latestBiometrics.steps > 0 ? latestBiometrics.steps.toLocaleString() : '—'}</span>
-          </div>
-        </div>
+          <ObjectRow
+            title="Last night's HRV"
+            figure={latestBiometrics.hrvRmssd > 0 ? { value: `${latestBiometrics.hrvRmssd}`, unit: 'ms' } : { value: '—' }}
+            figureMuted={latestBiometrics.hrvRmssd <= 0}
+          />
+          <ObjectRow
+            title="Resting heart rate"
+            figure={latestBiometrics.restingHr > 0 ? { value: `${latestBiometrics.restingHr}`, unit: 'bpm' } : { value: '—' }}
+            figureMuted={latestBiometrics.restingHr <= 0}
+          />
+          <ObjectRow
+            title="Sleep duration"
+            figure={latestBiometrics.sleepHours > 0 ? { value: `${latestBiometrics.sleepHours}`, unit: 'hrs' } : { value: '—' }}
+            figureMuted={latestBiometrics.sleepHours <= 0}
+          />
+          <ObjectRow
+            title="Daily steps"
+            figure={latestBiometrics.steps > 0 ? { value: latestBiometrics.steps.toLocaleString() } : { value: '—' }}
+            figureMuted={latestBiometrics.steps <= 0}
+          />
+        </ObjectRowList>
       ) : (
-        <p className="wk-body mt-4 max-w-prose">
+        <p className="wk-body max-w-prose">
           {selectedProvider === 'whoop' &&
             'Syncs your overnight recovery, HRV, resting heart rate and sleep, so each day’s workout matches how recovered you are.'}
           {selectedProvider === 'health_connect' &&
@@ -474,7 +472,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
 
       {/* Sync Progress Bar */}
       {syncProgress && (
-        <div className="mt-4">
+        <div>
           <div className="flex justify-between items-center gap-2">
             <span className="wk-meta-title">{syncProgress.message}</span>
             <span className="wk-pill tabular-nums">{syncProgress.percent}%</span>
@@ -486,7 +484,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
       )}
 
       {/* Action Buttons */}
-      <div className="flex flex-col mt-4 gap-2">
+      <div className="flex flex-col gap-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -613,10 +611,10 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
         )}
       </div>
 
-      <p className="wk-caption mt-4 max-w-prose">
+      <p className="wk-caption max-w-prose">
         Treise fetches your wearable data through its own server, which doesn&apos;t store it. Your history stays on this phone.
       </p>
-    </div>
+    </>
   );
 
   if (isModal) {
@@ -625,14 +623,34 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Wearable and recovery sync"
-        className="wk fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md"
+        className="wk fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-md"
         style={{ background: 'var(--color-bg-scrim)' }}
       >
-        <div className="w-full max-w-md">{content}</div>
+        <div className="wk-card wk-sheet w-full max-w-lg max-h-[90vh] shadow-2xl flex flex-col overflow-hidden">
+          <div className="wk-sheet-header">
+            <div className="wk-card-header">
+              <h3 className="wk-h1 min-w-0">Wearable &amp; recovery sync</h3>
+              {onClose && (
+                <HeaderActionButton icon={X} label="Close watch sync modal" onClick={onClose} />
+              )}
+            </div>
+          </div>
+          <div className="wk-sheet-body">{body}</div>
+        </div>
       </div>
     );
   }
 
-  return content;
+  return (
+    <div className="wk-card w-full text-left block shadow-xl space-y-4">
+      <div className="wk-card-header">
+        <h3 className="wk-h1 min-w-0">Wearable &amp; recovery sync</h3>
+        {onClose && (
+          <HeaderActionButton icon={X} label="Close watch sync modal" onClick={onClose} />
+        )}
+      </div>
+      {body}
+    </div>
+  );
 };
 

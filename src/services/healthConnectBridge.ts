@@ -145,7 +145,7 @@ export function attachAppPort(appPort: MessagePort, version = 1): void {
   iosHandler = null;
   appVersion = version;
   port.onmessage = (e) => handleAppMessage(e.data);
-  setStatus({ bridge: true, provider: 'health_connect' });
+  setStatus({ bridge: true, available: true, provider: 'health_connect' });
   send({ type: 'status' });
 }
 
@@ -177,7 +177,7 @@ export function attachIosHealthHandler(handler: IosWebKitHealthHandler | null, v
   }
   port = null;
   appVersion = version;
-  setStatus({ bridge: true, provider: 'apple_health' });
+  setStatus({ bridge: true, available: true, provider: 'apple_health' });
   send({ type: 'status' });
 }
 

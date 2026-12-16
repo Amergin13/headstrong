@@ -76,17 +76,22 @@ export function formatPreciseWeight(kg: number, unit: WeightUnit): string {
 
 /**
  * Snaps a kg load to the nearest loadable increment in the athlete's unit so prescriptions
- * match real plates and dumbbells (2.5 kg / 5 lb for barbells & cables, 1 kg / 5 lb per dumbbell).
+ * match real plates and dumbbells (2.5 kg / 5 lb for barbells & cables, 1 kg / 5 lb per dumbbell),
+ * never dropping below an optional physical implement minimum (`minKg`, e.g. 20 kg / 45 lb Olympic bar).
  */
-export function snapLoadKg(kg: number, unit: WeightUnit, equipment?: string): number {
-  if (kg <= 0) return 0;
+export function snapLoadKg(kg: number, unit: WeightUnit, equipment?: string, minKg?: number): number {
+  const floor = minKg && minKg > 0 ? minKg : 0;
+  if (kg <= 0 && floor <= 0) return 0;
+  const effectiveKg = Math.max(floor, kg);
   if (unit === 'lb') {
     const stepLb = 5;
-    const lb = Math.max(stepLb, Math.round((kg * LB_PER_KG) / stepLb) * stepLb);
+    const minLb = floor > 0 ? Math.max(stepLb, Math.ceil((floor * LB_PER_KG - 1e-6) / stepLb) * stepLb) : stepLb;
+    const lb = Math.max(minLb, Math.round((effectiveKg * LB_PER_KG) / stepLb) * stepLb);
     return lb / LB_PER_KG;
   }
   const stepKg = equipment === 'dumbbell' ? 1 : 2.5;
-  return Math.max(stepKg, Math.round(kg / stepKg) * stepKg);
+  const minStepKg = floor > 0 ? Math.max(stepKg, Math.ceil((floor - 1e-6) / stepKg) * stepKg) : stepKg;
+  return Math.max(minStepKg, Math.round(effectiveKg / stepKg) * stepKg);
 }
 
 /** A weight written with its unit ("80 kg", "175 lbs"): value in group 1, unit in group 2. */

@@ -989,6 +989,12 @@ function disambiguateRowExerciseAndWeight(
       // 0 kg or echoed athlete bodyweight (e.g. 87–100 kg) -> pure bodyweight Chin-Up / Pull-Up
       return { exerciseName: 'Pull-Up Bar Chin-Up / Pull-Up', weightKg: 0, resolvedExerciseIdHint: 'ex-chinup' };
     }
+    // Small added belt/ankle load (< 6 kg, e.g. +2.5 kg / +5 lb) or explicit chin/pull note without row/db -> Weighted Pull-Up
+    const explicitChinNote = /\b(chin|pull)[- ]?ups?\b/.test(noteLower) && !/\b(row|db|dumbbell)\b/.test(noteLower);
+    const tinyBeltWeight = weightKg > 0 && weightKg < 6 && !/\b(row|db|dumbbell)\b/.test(noteLower);
+    if (explicitChinNote || tinyBeltWeight) {
+      return { exerciseName: 'Weighted Pull-Up', weightKg, resolvedExerciseIdHint: 'ex-weighted-pullup' };
+    }
     return { exerciseName: 'Single-Arm Dumbbell Row', weightKg, resolvedExerciseIdHint: 'ex-single-arm-db-row' };
   }
 
@@ -1144,14 +1150,38 @@ export function detectTrainHeroicLbAsKgBug(kilogramTaggedNumbers: number[]): boo
   return rawRatio < 0.35 && convertedRatio >= 0.75;
 }
 
-function extractExplicitNoteWeightKg(note?: string): number {
+function extractExplicitNoteWeightKg(note?: string, rawExerciseTitle?: string): number {
   if (!note) return 0;
+  // Never mistake progression deltas ("up 2 kg", "add 2.5kg", "+5 lbs", "drop 2 kg", "2 kg heavier/lighter")
+  // for the total working weight of an unlogged prescribed set.
+  if (
+    /\b(?:add|added|up|plus|drop|dropped|down|minus|increase|increased|decrease|decreased|extra|next\s+time)\s+\d+(?:\.\d+)?\s*(?:kgs?|kilograms?|lbs?|pounds?)\b/i.test(
+      note
+    ) ||
+    /[+-]\s*\d+(?:\.\d+)?\s*(?:kgs?|kilograms?|lbs?|pounds?)\b/i.test(note) ||
+    /\b\d+(?:\.\d+)?\s*(?:kgs?|kilograms?|lbs?|pounds?)\s+(?:heavier|lighter|more|less|up|down)\b/i.test(note)
+  ) {
+    return 0;
+  }
   const m = note.match(/(?:^|\b)(\d+(?:\.\d+)?)\s*(kgs?|kilograms?|lbs?|pounds?)\b/i);
   if (!m) return 0;
   const val = Number(m[1]);
   if (!Number.isFinite(val) || val <= 0 || val > 500) return 0;
   const isLb = /^lb|pound/i.test(m[2]);
-  return isLb ? snapQuarterIfClose(val / LB_PER_KG) : snapQuarterIfClose(val);
+  const kg = isLb ? snapQuarterIfClose(val / LB_PER_KG) : snapQuarterIfClose(val);
+  if (rawExerciseTitle) {
+    const titleLower = rawExerciseTitle.toLowerCase();
+    const isDedicatedBarbell =
+      !/\bor\b/.test(titleLower) &&
+      !/\b(db|dumbbell|kb|kettlebell|cable|machine|ez|curl|skull|landmine)\b/.test(titleLower) &&
+      /\b(barbell|bb|bench\s+press|back\s+squat|front\s+squat|deadlift|overhead\s+press)\b/.test(titleLower);
+    if (isDedicatedBarbell && kg < 15) return 0;
+    const isCompoundRowOrPress =
+      !/\b(raise|fly|curl|extension|rotation|kickback)\b/.test(titleLower) &&
+      /\b(press|row|squat|deadlift|rdl|pulldown)\b/.test(titleLower);
+    if (isCompoundRowOrPress && kg < 3) return 0;
+  }
+  return kg;
 }
 
 function inferNoteEffortRir(note?: string): { allSetsRir?: number; lastSetRir?: number } {
@@ -1278,7 +1308,9 @@ function parseTrainHeroicDataExportRows(rows: string[][]): {
       const exNote = cleanTextSpaces(cellOf(r, iExNotes)) || undefined;
       if (!/\d/.test(ed) && !exNote) continue;
 
-      const xMatch = ed.match(/^(.*?)\bx\b(.*)$/i);
+      const xMatch =
+        ed.match(/^(.*?\b(?:reps?|times?|seconds?|secs?|minutes?|meters?|calories?|cals?))\s+x\b(.*)$/i) ??
+        ed.match(/^(.*?)\bx\b(.*)$/i);
       const leftPart = (xMatch ? xMatch[1] : ed).trim();
       const rightPart = (xMatch ? xMatch[2] : '').trim();
 
@@ -1306,7 +1338,7 @@ function parseTrainHeroicDataExportRows(rows: string[][]): {
         return snapQuarterIfClose(val);
       };
 
-      const noteFallbackKg = extractExplicitNoteWeightKg(exNote);
+      const noteFallbackKg = extractExplicitNoteWeightKg(exNote, rawExTitle);
       const hasRightNumbers = rightNumsRaw.length > 0;
 
       // If this row expects external weight (`x  kilogram` / `x  pound`), has zero logged right-hand numbers,
@@ -2108,8 +2140,22 @@ export function parseCompetitorCsv(
         const iDate = col('date', 'recorded', 'completed', 'day');
         const iWorkout = col('workout', 'session', 'title', 'routine');
         const iExercise = col('exercise name', 'exercise', 'lift', 'movement', 'activity');
-        const iOneRm = col('best 1rm', 'tested 1rm', '1rm', 'one rep max', 'working max', 'working_max', 'max');
-        const iWeight = col('weight (kg)', 'weight (lbs)', 'best weight', 'weight', 'load', 'kg', 'lb');
+        const iOneRm = (() => {
+          const exact = col('best 1rm', 'tested 1rm', '1rm', 'one rep max', 'working max', 'working_max');
+          if (exact >= 0) return exact;
+          return headers.findIndex(
+            (h) => /\bmax\b/.test(h) && !/\b(reps?|rir|rpe|sets?|hr|heart|time|sec|min)\b/.test(h)
+          );
+        })();
+        const iWeight = (() => {
+          const exact = col('weight (kg)', 'weight (lbs)', 'weight_kg', 'weight_lbs', 'best weight', 'weight');
+          if (exact >= 0) return exact;
+          return headers.findIndex(
+            (h) =>
+              /\b(load|kgs?|lbs?|kilograms?|pounds?)\b/.test(h) &&
+              !/\b(deload|workload|reps?|rir|rpe|sets?|body\s*weight|bw)\b/.test(h)
+          );
+        })();
         const iSetsCount = headers.findIndex((h) => h === 'sets' || h === 'set count' || h === 'num sets');
         const iReps = col('reps', 'repetitions');
         const iRpe = col('rpe');

@@ -48,7 +48,7 @@ import { TrainingPlan, getSessionPlanId, planWorkoutLabel } from '../../engine/m
 import { ActivityLog } from '../../engine/activeDays';
 import { formatShortDate, formatWorkoutDate, localDateString, weekStart } from '../../utils/date';
 import { CoachSummaryText } from '../common/CoachSummaryText';
-import { ExerciseRow, ObjectRowList, joinMeta } from '../common/ObjectRow';
+import { ExerciseRow, ObjectRowList, ToggleRow, joinMeta } from '../common/ObjectRow';
 import { buildPersonalBests } from '../../services/progressOverview';
 import { formatSentenceCase } from '../../utils/typography';
 import {
@@ -96,7 +96,6 @@ import {
   SplitDayType,
 } from '../../services/workoutGenerator';
 import {
-  Check,
   Calendar,
   History,
   SlidersHorizontal,
@@ -1510,77 +1509,53 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             <div className="wk-sheet-body">
               <p className="wk-caption">Choose which cards, summaries and charts appear on your Workout screen.</p>
 
-            <ul className="flex flex-col overflow-y-auto no-scrollbar" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
-              {(
-                [
-                  {
-                    key: 'showProgramCard' as const,
-                    title: 'Program & phase card',
-                    description: 'Show the current phase summary and link to your Program.',
-                  },
-                  {
-                    key: 'showSessionCard' as const,
-                    title: 'Current session card',
-                    description: "Show today's workout title and completed sets progress bar.",
-                  },
-                  {
-                    key: 'showExerciseSummaries' as const,
-                    title: 'Exercise written summaries',
-                    description: '2-line weight history and session focus on each exercise card.',
-                  },
-                  {
-                    key: 'showExerciseCharts' as const,
-                    title: 'Exercise trend charts',
-                    description: 'Estimated 1-rep max or best-set chart inside each exercise card.',
-                  },
-                  {
-                    key: 'showRirTracking' as const,
-                    title: 'Track reps in the tank (RIR)',
-                    description: 'Adds an RIR column to every set: how many good reps you had left. Off by default for new lifters.',
-                  },
-                ]
-              ).map((item) => {
-                const enabled = item.key === 'showRirTracking' ? showRir : Boolean(workoutDisplay[item.key]);
-                return (
-                  <li key={item.key} style={{ borderBottom: '1px solid var(--color-border-subtle)' }}>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={enabled}
-                      onClick={() => {
+            <div className="overflow-y-auto no-scrollbar" style={{ borderTop: '1px solid var(--color-border-subtle)' }}>
+              <ObjectRowList endRule>
+                {(
+                  [
+                    {
+                      key: 'showProgramCard' as const,
+                      title: 'Program & phase card',
+                      description: 'Show the current phase summary and link to your Program.',
+                    },
+                    {
+                      key: 'showSessionCard' as const,
+                      title: 'Current session card',
+                      description: "Show today's workout title and completed sets progress bar.",
+                    },
+                    {
+                      key: 'showExerciseSummaries' as const,
+                      title: 'Exercise written summaries',
+                      description: '2-line weight history and session focus on each exercise card.',
+                    },
+                    {
+                      key: 'showExerciseCharts' as const,
+                      title: 'Exercise trend charts',
+                      description: 'Estimated 1-rep max or best-set chart inside each exercise card.',
+                    },
+                    {
+                      key: 'showRirTracking' as const,
+                      title: 'Track reps in the tank (RIR)',
+                      description: 'Adds an RIR column to every set: how many good reps you had left. Off by default for new lifters.',
+                    },
+                  ]
+                ).map((item) => {
+                  const enabled = item.key === 'showRirTracking' ? showRir : Boolean(workoutDisplay[item.key]);
+                  return (
+                    <ToggleRow
+                      key={item.key}
+                      title={item.title}
+                      description={item.description}
+                      checked={enabled}
+                      onToggle={() => {
                         triggerHaptic('light');
                         handleToggleWorkoutDisplay(item.key);
                       }}
-                      className="w-full text-left flex items-center justify-between gap-3 py-3"
-                      style={{ minHeight: 44 }}
-                    >
-                      <span className="min-w-0">
-                        <span className="wk-subhead block">{item.title}</span>
-                        <span className="wk-caption block mt-1">
-                          {item.description}
-                        </span>
-                      </span>
-                      <span
-                        className="rounded-full flex items-center justify-center shrink-0 w-6 h-6"
-                        style={{
-                          background: enabled ? 'var(--color-state-selected)' : 'transparent',
-                          border: enabled ? 'none' : '1.5px solid var(--color-border-strong)',
-                        }}
-                        aria-hidden="true"
-                      >
-                        {enabled && (
-                          <Check
-                            className="w-3.5 h-3.5"
-                            style={{ color: 'var(--color-state-selected-fg)' }}
-                            strokeWidth={3}
-                          />
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                    />
+                  );
+                })}
+              </ObjectRowList>
+            </div>
 
             <div className="flex flex-col gap-2">
               {!isDefaultWorkoutDisplay && (

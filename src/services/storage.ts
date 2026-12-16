@@ -39,6 +39,7 @@ import { prepareSessionForAthlete } from './sessionPreparation';
 import { buildStarterPlan } from '../engine/starterPlan';
 import { ActivityLog } from '../engine/activeDays';
 import { rebuildIsolatedProgressionStates } from '../engine/continuityEngine';
+import { minimumImplementWeightKg } from '../engine/progressionRules';
 import { snapLoadKg, WeightUnit } from '../utils/units';
 import {
   clearDriveSessionCredentials,
@@ -71,7 +72,7 @@ const LEGACY_KEYS = {
  * Version of the saved-data format. Bump it and add a step to runStorageMigrations whenever
  * the shape of stored data changes, so existing athletes' history keeps loading.
  */
-export const STORAGE_SCHEMA_VERSION = 13;
+export const STORAGE_SCHEMA_VERSION = 14;
 const SCHEMA_VERSION_KEY = 'treise_schema_version';
 
 /**
@@ -402,11 +403,43 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
       let nextMaxReps = ex.maxReps;
       let nextRationale = ex.continuityRationaleKind;
       let nextCoarsePct = ex.coarseJumpPct;
+      let nextCalSource = ex.calibrationSource;
+      let nextSetupLabel = ex.setupLabel;
+      const isFreeWeight = ex.equipment === 'barbell' || ex.equipment === 'dumbbell';
+      if (isFreeWeight && nextCalSource === 'EFFORT_ONLY') {
+        nextCalSource = 'ANCHOR_PRIOR';
+        if (nextRationale === 'EFFORT_ONLY') nextRationale = undefined;
+        if (nextSetupLabel === 'Pick moderate') nextSetupLabel = undefined;
+        exChanged = true;
+        activeChanged = true;
+        didChange = true;
+      }
+      const exFloorKg =
+        ex.equipment === 'bodyweight' || ex.isWeightedCalisthenic || ex.isAssisted
+          ? 0
+          : minimumImplementWeightKg(
+              {
+                equipment: ex.equipment,
+                exerciseId: ex.exerciseId,
+                name: ex.name,
+                pillar: exMeta.pillar,
+                isIsolation: exMeta.isIsolation,
+                isWeightedCalisthenic: ex.isWeightedCalisthenic,
+              },
+              unit
+            );
 
-      // 3a. Repair un-halved paired-DB loads and snap illegal fractional kg dumbbell increments
+      // 3a. Repair un-halved paired-DB loads, snap illegal fractional kg dumbbell increments, and lift sub-floor free-weight sets
       const nextSets = ex.sets.map((s) => {
         let tw = s.targetWeightKg;
         let aw = s.actualWeightKg;
+        let setCal = s.calibrationSource;
+        let setLabel = s.setupLabel;
+        if (isFreeWeight && setCal === 'EFFORT_ONLY') {
+          setCal = 'ANCHOR_PRIOR';
+          if (setLabel === 'Pick moderate') setLabel = null;
+          didChange = true;
+        }
         if (ex.equipment === 'dumbbell' && usesTwoDumbbells(ex)) {
           const fixedT = repairSetWeightIfCombined(tw, exMeta);
           if (fixedT !== undefined) tw = fixedT;
@@ -415,29 +448,36 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
             if (fixedA !== undefined) aw = fixedA;
           }
         }
+        if (isWorkingSet(s) && exFloorKg > 0 && tw > 0 && tw < exFloorKg - 0.05) {
+          tw = snapLoadKg(exFloorKg, unit, ex.equipment, exFloorKg);
+          if (aw !== undefined) aw = tw;
+          didChange = true;
+        }
         if (ex.equipment === 'dumbbell' && unit === 'kg') {
           if (tw > 0) {
-            const snappedT = snapLoadKg(tw, 'kg', 'dumbbell');
+            const snappedT = snapLoadKg(tw, 'kg', 'dumbbell', isWorkingSet(s) ? exFloorKg : 0);
             if (Math.abs(snappedT - tw) > 0.01) {
               tw = snappedT;
               didChange = true;
             }
           }
           if (aw !== undefined && aw > 0) {
-            const snappedA = snapLoadKg(aw, 'kg', 'dumbbell');
+            const snappedA = snapLoadKg(aw, 'kg', 'dumbbell', isWorkingSet(s) ? exFloorKg : 0);
             if (Math.abs(snappedA - aw) > 0.01) {
               aw = snappedA;
               didChange = true;
             }
           }
         }
-        if (tw !== s.targetWeightKg || aw !== s.actualWeightKg) {
+        if (tw !== s.targetWeightKg || aw !== s.actualWeightKg || setCal !== s.calibrationSource || setLabel !== s.setupLabel) {
           exChanged = true;
           activeChanged = true;
           return {
             ...s,
             targetWeightKg: tw,
             ...(s.actualWeightKg !== undefined ? { actualWeightKg: aw } : {}),
+            ...(setCal !== s.calibrationSource ? { calibrationSource: setCal } : {}),
+            ...(setLabel !== s.setupLabel ? { setupLabel: setLabel } : {}),
           };
         }
         return s;
@@ -492,6 +532,8 @@ export function repairCorruptedDumbbellAndRepRangeState(params: {
         ...ex,
         minReps: nextMinReps,
         maxReps: nextMaxReps,
+        calibrationSource: nextCalSource,
+        setupLabel: nextSetupLabel,
         continuityRationaleKind: nextRationale,
         coarseJumpPct: nextCoarsePct,
         sets: clampedSets,
@@ -658,6 +700,11 @@ export function runStorageMigrations(): void {
           localStorage.setItem(KEYS.PROFILE, JSON.stringify(parsed));
         }
       }
+    }
+    if (current < 14) {
+      // v14 repairs sub-floor unstarted prescriptions, clears bogus EFFORT_ONLY on free weights, and rebuilds
+      // isolated progression states ignoring physically impossible sub-barbell/sub-compound-dumbbell sets.
+      migrateRepairCorruptedDumbbellAndRepRangeData();
     }
     if (current < STORAGE_SCHEMA_VERSION) {
       localStorage.setItem(SCHEMA_VERSION_KEY, String(STORAGE_SCHEMA_VERSION));

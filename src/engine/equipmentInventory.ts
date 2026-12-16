@@ -194,18 +194,25 @@ export function snapWeightToInventory(
   kg: number,
   equipment: string | undefined,
   unit: WeightUnit,
-  inventory?: EquipmentInventory | null
+  inventory?: EquipmentInventory | null,
+  minKg?: number
 ): number {
-  if (kg <= 0) return 0;
-  if (!inventory) return snapLoadKg(kg, unit, equipment);
+  const floor = minKg && minKg > 0 ? minKg : 0;
+  if (kg <= 0 && floor <= 0) return 0;
+  const effectiveKg = Math.max(floor, kg);
+  if (!inventory || (inventory.plateUnit && inventory.plateUnit !== unit)) {
+    return snapLoadKg(effectiveKg, unit, equipment, floor);
+  }
 
   if (equipment === 'dumbbell') {
-    const weights = getAvailableDumbbellWeightsKg(inventory);
-    if (weights.length === 0) return snapLoadKg(kg, unit, equipment);
+    const allWeights = getAvailableDumbbellWeightsKg(inventory);
+    if (allWeights.length === 0) return snapLoadKg(effectiveKg, unit, equipment, floor);
+    const eligible = floor > 0 ? allWeights.filter((w) => w >= floor - 1e-6) : allWeights;
+    const weights = eligible.length > 0 ? eligible : [allWeights[allWeights.length - 1]];
     let best = weights[0];
-    let bestDiff = Math.abs(weights[0] - kg);
+    let bestDiff = Math.abs(weights[0] - effectiveKg);
     for (const w of weights) {
-      const diff = Math.abs(w - kg);
+      const diff = Math.abs(w - effectiveKg);
       if (diff < bestDiff) {
         bestDiff = diff;
         best = w;
@@ -215,16 +222,20 @@ export function snapWeightToInventory(
   }
 
   if (equipment === 'barbell') {
+    // Specialty light bars (EZ-bar, curl bar, single-arm landmine sleeve) have floor < inventory Olympic barWeightKg.
+    if (floor > 0 && floor + 0.5 < inventory.barWeightKg) {
+      return snapLoadKg(effectiveKg, unit, equipment, floor);
+    }
     const toInvUnit = (vKg: number) => (inventory.plateUnit === 'lb' ? vKg * LB_PER_KG : vKg);
     const fromInvUnit = (vInv: number) => (inventory.plateUnit === 'lb' ? vInv / LB_PER_KG : vInv);
     const barInv = Math.round(toInvUnit(inventory.barWeightKg) * 2) / 2;
-    const targetInv = toInvUnit(kg);
+    const targetInv = toInvUnit(effectiveKg);
     if (targetInv <= barInv) return fromInvUnit(barInv);
     const solved = calculateBarbellPlatesForInventory(targetInv, barInv, inventory.platePairs);
     return Math.round(fromInvUnit(solved.achievedTotal) * 100) / 100;
   }
 
-  return snapLoadKg(kg, unit, equipment);
+  return snapLoadKg(effectiveKg, unit, equipment, floor);
 }
 
 /** Returns the smallest loadable weight step (in kg) for an equipment type given an inventory. */

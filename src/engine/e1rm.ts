@@ -1,6 +1,7 @@
 import { SEED_BODYWEIGHT_KG } from './ema';
-import { EquipmentType, WorkoutSession } from './types';
+import { EquipmentInventory, EquipmentType, WorkoutSession } from './types';
 import { setWeightKg, isDoneWorkingSet, isWorkingSet, isStrengthSet, SetShape } from './sets';
+import { LB_PER_KG, WeightUnit } from '../utils/units';
 
 /** Above this many reps from failure, rep-max equations stop being reliable. */
 export const MAX_E1RM_REPS_FROM_FAILURE = 15;
@@ -416,6 +417,92 @@ export function calculateEffectiveLoad(
   return effectiveLoad;
 }
 
+export interface ImplementFloorMeta {
+  equipment?: EquipmentType | string;
+  exerciseId?: string;
+  name?: string;
+  implementLabel?: string;
+  pillar?: string;
+  isIsolation?: boolean;
+  isWeightedCalisthenic?: boolean;
+}
+
+/**
+ * True for EZ-bar, fixed curl-bar, and single-arm landmine sleeve movements tagged `equipment: 'barbell'`
+ * whose unloaded implement weighs ~10 kg (25 lb) rather than a full 20 kg (45 lb) Olympic bar.
+ */
+export function isLightBarbellExercise(meta?: ImplementFloorMeta | string): boolean {
+  if (!meta || typeof meta === 'string') return false;
+  const hay = `${meta.exerciseId ?? ''} ${meta.name ?? ''} ${meta.implementLabel ?? ''}`.toLowerCase();
+  return /\b(ez[- ]?bar|ez[- ]?(preacher|curl|skull)|skull\s*crusher|preacher[- ]?curl|barbell[- ]?(strict[- ]?)?curl|bicep[- ]?curl|wrist[- ]?curl|landmine[- ]?(single|press)|half[- ]?kneeling[- ]?landmine|meadows)\b/.test(
+    hay
+  );
+}
+
+export function inferIsolationFromImplementMeta(meta?: ImplementFloorMeta): boolean {
+  if (!meta) return false;
+  if (meta.isIsolation !== undefined) return meta.isIsolation;
+  const hay = `${meta.exerciseId ?? ''} ${meta.name ?? ''}`.toLowerCase();
+  return /\b(raise|fly|flye|curl|pushdown|extension|kickback|calf|crunch|plank|face[- ]?pull|shrug|rotation|halo|pull[- ]?apart|dislocate)\b/.test(
+    hay
+  );
+}
+
+/**
+ * Canonical physical minimum load (in kg) for an implement/exercise so prescriptions never recommend
+ * sub-bar weights on Olympic barbells (20 kg / 45 lb), sub-bar EZ-bars (10 kg / 25 lb), or 2 kg toy
+ * weights on compound dumbbell presses, rows, squats, and hinges.
+ */
+export function minimumImplementWeightKg(
+  metaOrEquipment: ImplementFloorMeta | EquipmentType | string | undefined,
+  unit: WeightUnit = 'kg',
+  inventory?: EquipmentInventory | null
+): number {
+  const meta: ImplementFloorMeta =
+    !metaOrEquipment
+      ? {}
+      : typeof metaOrEquipment === 'string'
+      ? { equipment: metaOrEquipment }
+      : metaOrEquipment;
+  const equipment = meta.equipment;
+  if (!equipment || (equipment === 'bodyweight' && !meta.isWeightedCalisthenic)) return 0;
+  if (equipment === 'weighted_bodyweight' || meta.isWeightedCalisthenic) return 0;
+
+  if (equipment === 'barbell') {
+    if (isLightBarbellExercise(meta)) {
+      return unit === 'lb' ? 25 / LB_PER_KG : 10;
+    }
+    if (inventory && inventory.barWeightKg > 0) {
+      return inventory.barWeightKg;
+    }
+    return unit === 'lb' ? 45 / LB_PER_KG : 20;
+  }
+
+  const isIso = inferIsolationFromImplementMeta(meta);
+  if (equipment === 'dumbbell') {
+    if (typeof metaOrEquipment === 'string' || isIso) {
+      return unit === 'lb' ? 5 / LB_PER_KG : 2;
+    }
+    const hay = `${meta.exerciseId ?? ''} ${meta.name ?? ''}`.toLowerCase();
+    const isLighterCompound =
+      meta.pillar === 'Vertical Push' ||
+      /\b(shoulder[- ]?press|arnold|ohp|bottoms[- ]?up|split[- ]?squat|lunge|step[- ]?up|single[- ]?leg|turkish|waiter|snatch|upright[- ]?row|pullover)\b/.test(
+        hay
+      );
+    if (unit === 'lb') return 10 / LB_PER_KG;
+    return isLighterCompound ? 4 : 5;
+  }
+
+  if (equipment === 'cable' || equipment === 'machine') {
+    if (typeof metaOrEquipment === 'string' || isIso) {
+      return unit === 'lb' ? 5 / LB_PER_KG : 2.5;
+    }
+    return unit === 'lb' ? 10 / LB_PER_KG : 5;
+  }
+
+  return unit === 'lb' ? 5 / LB_PER_KG : 2.5;
+}
+
 /**
  * Inverse of calculateEffectiveLoad:
  * Converts a Canonical Barbell-Equivalent Load into the logged external load
@@ -452,8 +539,13 @@ export function convertEffectiveToExternalLoad(
       name: targetExerciseName,
     });
     const perDumbbellKg = rawExternal / pairCount;
-    // Standard 1 kg per dumbbell step (minimum 2 kg per dumbbell)
-    return Math.max(2, Math.round(perDumbbellKg));
+    const minDbKg = minimumImplementWeightKg(
+      targetExerciseId || targetExerciseName
+        ? { equipment: 'dumbbell', exerciseId: targetExerciseId, name: targetExerciseName, pillar: targetPillar }
+        : 'dumbbell',
+      'kg'
+    );
+    return Math.max(minDbKg, Math.round(perDumbbellKg));
   }
 
   // Counterweight-assisted calisthenics (e.g. Assisted Chin-Up): assistance = BW - effectiveLoad
@@ -471,7 +563,14 @@ export function convertEffectiveToExternalLoad(
     return Math.round(rawExternal / 1.25) * 1.25;
   }
 
-  // Standard Barbell / Cable / Machine: round to nearest 2.5kg
+  // Standard Barbell (20 kg Olympic / 10 kg EZ-bar) vs Cable / Machine: round to nearest 2.5 kg
+  if (targetEquipment === 'barbell') {
+    const minBarKg = minimumImplementWeightKg(
+      { equipment: 'barbell', exerciseId: targetExerciseId, name: targetExerciseName },
+      'kg'
+    );
+    return Math.max(minBarKg, Math.round(rawExternal / 2.5) * 2.5);
+  }
   return Math.max(5, Math.round(rawExternal / 2.5) * 2.5);
 }
 
