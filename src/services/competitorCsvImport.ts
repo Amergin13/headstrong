@@ -479,7 +479,7 @@ function isInherentBodyweightOrBandMovement(rawName: string): boolean {
   );
 }
 
-function inferEquipmentFromName(rawName: string): EquipmentType {
+export function inferEquipmentFromName(rawName: string): EquipmentType {
   const s = rawName.toLowerCase();
   if (/(assisted.*(chin|pull|dip)|(chin|pull|dip).*assisted)/.test(s)) return 'machine';
   if (/(cable|pulldown|pushdown|face pull|rope|pallof|woodchop)/.test(s) && !/\bband|trx\b/.test(s)) {
@@ -507,7 +507,7 @@ function inferEquipmentFromName(rawName: string): EquipmentType {
   return 'bodyweight';
 }
 
-function inferMuscleAndPillar(
+export function inferMuscleAndPillar(
   rawName: string,
   category?: string
 ): {
@@ -798,7 +798,7 @@ export function matchCatalogExercise(
     return pick('ex-spoto-press') ?? pick('ex-bench-press');
   }
   if (/incline.*(pec )?fly/.test(base)) return pick('ex-incline-db-fly') ?? pick('ex-db-fly');
-  if (/(chest |pec )?fly$/.test(base)) {
+  if (/(chest |pec )?fly$/.test(base) && !/rear delt|reverse/.test(base)) {
     if (equip === 'cable') return pick('ex-cable-fly');
     if (equip === 'machine') return pick('ex-pec-deck');
     return pick('ex-db-fly');
@@ -2974,6 +2974,7 @@ function parseSingleTrainingTextWithFallback(
         exerciseCatalog: options.exerciseCatalog,
         importHistory: true,
         preferHistoricalStartDate: true,
+        defaultWeightUnit: options.defaultWeightUnit,
         halveCombinedTwoHandDumbbells: options.halveCombinedTwoHandDumbbells,
       });
       if (
@@ -2986,6 +2987,7 @@ function parseSingleTrainingTextWithFallback(
           exerciseCatalog: options.exerciseCatalog,
           importHistory: true,
           preferHistoricalStartDate: true,
+          defaultWeightUnit: options.defaultWeightUnit,
           halveCombinedTwoHandDumbbells: true,
         });
       }

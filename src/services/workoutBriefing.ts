@@ -155,7 +155,8 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
     (w) => w.completed && w.id !== session.id && workoutKey(w.name) === key && w.exercises.some((ex) => ex.sets.some((s) => isDoneWorkingSet(s)))
   );
   if (!doneBefore) {
-    const otherLifts = workouts.some((w) => w.completed && w.exercises.some((ex) => ex.sets.some(isDoneWorkingSet)));
+    const fromFile = session.exercises.some((ex) => ex.writtenWeightFor === ex.exerciseId);
+    const otherLifts = !fromFile && workouts.some((w) => w.completed && w.exercises.some((ex) => ex.sets.some(isDoneWorkingSet)));
     return line(
       'first_time',
       otherLifts
@@ -172,7 +173,7 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
 }
 
 const COUNT_WORDS = ['', 'a', 'two', 'three'];
-const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The last finished time this workout was done (same name, with logged working sets). */
 function lastTimeOf(session: WorkoutSession, workouts: WorkoutSession[]): WorkoutSession | undefined {
