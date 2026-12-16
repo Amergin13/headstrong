@@ -528,18 +528,21 @@ Screens that render are not proof that the app works. Using the app end to end o
 
 A trial for the owner's own use, not a decision on H3. Nobody else sees it: the tab, the coach's answer and the saved data appear only on a phone that opened a private link, and only for the first account signed in there (`src/services/nutritionAccess.ts`).
 
-- [x] One page (`NutritionTab.tsx`) for a meal plan, only targets, both or neither: the Workout tab's week, calories, macros (grams eaten, grams left or share of calories), then the meals. A planned meal shows its foods and macros and is checked off; any other is logged from the food list, recent foods first.
+- [x] One page (`NutritionTab.tsx`) with or without a meal plan: the Workout tab's week, calories, macros (grams eaten, grams left or share of calories), then the meals. Each meal is the exercise card: its name and menu, its foods as rows, its figures beside the set table's Done button. A planned meal is marked done; any other is logged from the food list, recent foods first. No component of its own.
 - [x] Training and rest days come only from the Workout tab's week (`workoutWeekFor`, `isWorkoutTrainingDay`); Nutrition can't set or change one.
 - [x] Protein, carbs and fat have their own colours (`COLOUR_ROLES`), apart from every status colour.
 - [x] The numbers (`src/engine/nutrition.ts`): an unknown figure is never zero, a new target never changes an earlier day, and a swap keeps the same protein, carbs or fat.
-- [x] 48 common foods with their USDA record (`src/engine/foodList.ts`); anything else is typed from its label.
-- [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal changes. They can set their own numbers instead.
+- [x] 76 common foods with their USDA record (`src/engine/foodList.ts`); anything else is scanned, or typed from its label.
+- [x] Barcodes (`src/services/foodBarcode.ts`): read on the phone by its own reader or ours, looked up by number in Open Food Facts, then saved. A refused or busy camera, no connection and an unknown product each say what to do.
+- [x] The coach knows it was opened on Nutrition: today's food first, food questions from the app's numbers, and `log_food` / `remove_food` from a sentence (“I have a cappuccino with 300ml of whole milk every morning”) with undo. Read on the phone (`src/engine/foodRequests.ts`); never sent to a model.
+- [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal, workouts or steps change. Nobody types a target or picks an activity level: the day comes from logged steps.
 - [x] No target under 18, to lose weight that is already low, or under 1,200 calories a day: those go to a doctor or registered dietitian.
 - [x] A plan pasted as text supplies the foods. It is checked before it is saved, and its amounts are fitted to the target.
 - [ ] Once the food safety change (H1-05) is in: no target for someone with a saved eating disorder or condition (`foodRiskAcross`). Until then the page asks them to follow their doctor's or dietitian's numbers.
 - [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
-- [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model except an answer already in the conversation.
+- [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model (suite 86, `food-never-sent`).
 - [x] Suite 91 and UC10 of the gold standard.
+- [ ] Scan real products with a real phone's camera (needs you).
 - [ ] Two weeks of use on a real phone (needs you).
 - [ ] Before anyone else sees it: a dietitian's review, the privacy page and store listings, and the H3 decision.
 

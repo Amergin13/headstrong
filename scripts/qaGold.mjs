@@ -678,26 +678,21 @@ export const STANDARD = [
           ok(!(await p.has('Nutrition tab')) && !/nutrition/i.test(await p.text()), `${to} shows it`);
         }
       } },
-      { good: 'With no plan, a meal takes an eaten food, and a protein target alone leaves the other numbers as totals.', async check(open) {
+      { good: 'With no plan, a meal takes an eaten food, with the numbers as plain totals until there is a target, and no target can be typed.', async check(open) {
         const p = await openNutrition(open);
         ok(/Calories\s+0\s+eaten/.test(await p.text()), 'An empty day does not say so');
-        await p.press('Log Breakfast');
+        await p.press('Log food in Breakfast');
         await p.type('Search foods', 'egg');
         await p.press('Add Egg, large');
         await p.press('Done');
-        await p.press('Adjust targets');
-        await p.press('My own numbers');
-        await p.type('Protein', '150');
-        await p.press('Save targets');
         const text = (await p.text()).replace(/\s+/g, ' ');
-        ok(/Protein 13 g of 150/.test(text) && /Carbs 1 g Fat/.test(text), `Two eggs of 150 g protein: ${text.slice(0, 300)}`);
-        ok(/Calories 143 eaten/.test(text), 'Calories should be a plain total');
-        await p.press('Show macros left');
-        ok(/Protein 137 g of 150/.test((await p.text()).replace(/\s+/g, ' ')), 'Grams left are wrong');
-        await p.press('Show share of calories');
+        ok(/Protein 13 ?g Carbs 1 ?g/.test(text) && /Calories 143 eaten/.test(text), `Two eggs should be plain totals: ${text.slice(0, 300)}`);
+        await p.press('%');
         ok(/Protein 36%/.test((await p.text()).replace(/\s+/g, ' ')), 'The share of calories is wrong');
         await p.goto(`${BASE}/?tab=nutrition`, 2500);
-        ok(/Share of calories/.test(await p.text()), 'The chosen view was forgotten');
+        ok(/Protein 36%/.test((await p.text()).replace(/\s+/g, ' ')), 'The chosen view was forgotten');
+        await p.press('Adjust targets');
+        ok(!/own numbers|Sitting|On my feet|Physical/.test(await p.front()), 'A target or an activity level can still be picked by hand');
       } },
       { good: 'Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods.', async check(open) {
         const p = await openNutrition(open, undefined, { age: 35, ageEntered: true });
@@ -706,6 +701,10 @@ export const STANDARD = [
         ok(cut.kcal > 1800 && /Set for Get Lean at/.test(await p.text()), `No target from weight and goal: ${JSON.stringify(cut)}`);
         await p.press('Adjust targets');
         ok(/−500/.test(await p.front()) && /at rest/.test(await p.front()), 'It does not show how it is worked out');
+        await p.press('Close');
+        await p.press('Left');
+        ok(new RegExp(`Protein ${cut.proteinG} ?g of ${cut.proteinG}`).test((await p.text()).replace(/\s+/g, ' ')), 'Grams left are wrong');
+        await p.press('Adjust targets');
         await p.press('Meal plan');
         await p.type('Paste your plan', 'Target: 1,500 kcal\nMeal 1: Whey 45 g, Oats 80 g\nMeal 2: Chicken breast 180 g, Rice 65 g, Olive oil 1 tbsp\nMeal 3: Lean beef 200 g, Rice 65 g, Almond butter 20 g');
         await p.press('Check plan');
@@ -716,23 +715,64 @@ export const STANDARD = [
         await p.goto(`${BASE}/?tab=nutrition`, 2500);
         ok((await target()).kcal > cut.kcal + 600 && /Set for Build Muscle at/.test(await p.text()), 'A new goal kept the old target');
       } },
-      { good: 'A pasted plan is checked first, then each meal shows its foods and macros and is checked off in one tap, on a 360 px phone.', async check(open) {
+      { good: 'A pasted plan is checked first, then each meal shows its foods and macros and is marked done with the Done button a set uses, on a 360 px phone.', async check(open) {
         const p = await openNutrition(open, { width: 360, height: 740 });
         await p.press('Adjust targets');
         await p.press('Meal plan');
         await p.type('Paste your plan', 'Target: 2,400 kcal, 180 g protein\nMeal 1: Oats 80 g, 3 eggs\nMeal 2: Chicken breast 180 g, Rice 65 g');
         await p.press('Check plan');
-        ok(/180 g protein/.test(await p.front()), 'The target was not read');
+        ok(!/2,400/.test(await p.front().then((t) => t.replace(/Target: 2,400 kcal/, ''))), "The plan's own target is offered");
         await p.press('Use this plan');
-        ok(/Oats\s\d+\sg · Eggs?\s×\s\d/.test(await p.text()) && /Protein \d+ g\s+Carbs \d+ g\s+Fat \d+ g/.test(await p.text()), 'Meal 1 does not show its foods and macros');
+        ok(/Meal 1 Oats 80 ?g Eggs? × 3 Calories \d+ Protein \d+ ?g Carbs \d+ ?g Fat \d+ ?g/.test((await p.text()).replace(/\s+/g, ' ')), `Meal 1 does not show its foods and macros: ${(await p.text()).replace(/\s+/g, ' ').slice(-400)}`);
         const eaten = async () => (await p.savedJson('treise_nutrition_v1')).entries.length;
-        await p.press('Mark Meal 1 as eaten');
+        await p.press('Complete Meal 1');
         ok((await eaten()) === 2, 'One tap did not log both foods');
-        await p.press('Meal 1 eaten');
+        await p.press('Mark Meal 1 not done');
         ok((await eaten()) === 0, 'Unchecking left something behind');
         await p.press('Undo');
         ok((await eaten()) === 2, 'Undo did not bring the meal back');
         ok((await p.evaluate('document.documentElement.scrollWidth - innerWidth')) <= 0, 'The page is wider than the phone');
+      } },
+      { good: 'A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label.', async check(open) {
+        const p = await openNutrition(open);
+        // The product list, answered here: the checks never call the real one.
+        const answerWith = (product) => p.evaluate(`(() => { window.__sent = []; const real = window.__realFetch ??= window.fetch; window.fetch = (u, o) => String(u).includes('openfoodfacts') ? (window.__sent.push(String(u)), Promise.resolve(new Response(JSON.stringify(${JSON.stringify(product)}), { status: 200 }))) : real(u, o); navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); })()`);
+        await answerWith({ status: 1, product: { product_name: 'Oat bar', serving_quantity: 45, nutriments: { 'energy-kcal_100g': 400, proteins_100g: 8, carbohydrates_100g: 60, fat_100g: 14 } } });
+        const scan = async (number) => {
+          await p.press('Log food in Lunch');
+          await p.press('Scan a barcode');
+          ok(/isn't allowed to use the camera/.test(await p.front()), 'A refused camera is not explained');
+          await p.type('Or type the number', number);
+          await p.press('Find', { settle: 1200 });
+        };
+        await scan('5000159407236');
+        ok(/Oat bar/.test(await p.front()) && /180/.test(await p.front()), `The product is wrong: ${(await p.front()).slice(0, 200)}`);
+        await p.press('Add');
+        ok(/Calories 180/.test((await p.text()).replace(/\s+/g, ' ')), 'The serving was not logged');
+        const sent = await p.evaluate('window.__sent');
+        ok(sent.length === 1 && /\/5000159407236\.json\?fields=[a-z_,]+$/.test(sent[0]), `More than the number was sent: ${sent}`);
+        await scan('5000159407236');
+        ok((await p.evaluate('window.__sent')).length === 1, 'A saved product was looked up again');
+        await p.press('Close');
+        await answerWith({ status: 0 });
+        await scan('4006381333931');
+        ok(/No product found/.test(await p.front()), 'A missing product is not explained');
+        await p.press('Add from label');
+        await p.type('Name', 'Own brand yogurt');
+        await p.press('Save food');
+        ok((await p.savedJson('treise_nutrition_v1')).foods[0].barcode === '4006381333931', 'The label was saved without its barcode');
+      } },
+      { good: 'The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent.', async check(open) {
+        const p = await openNutrition(open, undefined, { age: 35, ageEntered: true });
+        await p.press('Open Treise AI coach', { settle: 1200 });
+        ok(/left today/.test(await p.front()) && /Log food/.test(await p.front()), `It does not open on today's food: ${(await p.front()).slice(0, 300)}`);
+        const meals = async () => (await p.savedJson('treise_nutrition_v1')).meals.map((m) => m.suggestions.map((s) => `${s.name} ${s.amount}`).join()).join('|');
+        await p.type('Message your coach', 'I have a cappuccino with 300ml of whole milk every morning');
+        await p.press('Send message', { settle: 2500 });
+        ok((await meals()) === 'Cappuccino with whole milk 300|||' && /191 calories, 10 g protein/.test(await p.front()), `The cappuccino was not added: ${await meals()}`);
+        ok(!p.requests.some((r) => /cappuccino/i.test(`${r.url}${r.body ?? ''}`)), 'Food was sent somewhere');
+        await p.press('Undo');
+        ok((await meals()) === '|||', 'Undo left it there');
       } },
       { good: 'Training and rest days are the Workout tab\'s: the same week shows on both, and Nutrition cannot change a day.', async check(open) {
         const p = await openNutrition(open);

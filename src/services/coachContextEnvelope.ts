@@ -412,6 +412,7 @@ export const OOUX_OBJECT_SCHEMAS = {
 function routeFromPlace(place?: CoachPlace): string {
   if (!place) return '/train';
   if (place.tab === 'program') return '/program';
+  if (place.tab === 'nutrition') return '/nutrition';
   if (place.tab === 'analytics') {
     if (place.goalId) return `/progress/goals/${place.goalId}`;
     if (place.detail) return `/progress/${place.detail}`;
@@ -521,7 +522,7 @@ export function buildContextEnvelope(input: {
   weeklyVolume?: Record<string, number>;
   activities?: ActivityLog[];
   place?: CoachPlace;
-  routeName?: 'train' | 'program' | 'analytics';
+  routeName?: 'train' | 'program' | 'analytics' | 'nutrition';
   knowledgeGraph?: AthleteKnowledgeGraph;
 }): ContextEnvelope {
   const {

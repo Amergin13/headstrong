@@ -493,7 +493,7 @@ export function resolveCoachMode(
   place?: CoachPlace,
   activeWorkout?: WorkoutSession
 ): CoachInteractionMode {
-  if (place?.tab === 'program' || place?.tab === 'analytics') {
+  if (place?.tab === 'program' || place?.tab === 'analytics' || place?.tab === 'nutrition') {
     return 'planning_review';
   }
   if (activeWorkout?.completed) {
@@ -512,7 +512,7 @@ export function resolveContextSliceScope(
 ): CoachContextSliceScope {
   if (place?.exerciseId) return 'exercise_focus';
   if (place?.tab === 'program') return 'program_planning';
-  if (place?.tab === 'analytics') return 'progress_review';
+  if (place?.tab === 'analytics' || place?.tab === 'nutrition') return 'progress_review';
   if (activeWorkout?.completed) return 'progress_review';
   return 'mid_workout';
 }

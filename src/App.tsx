@@ -146,8 +146,9 @@ import { usePersistedState } from './hooks/usePersistedState';
 import { useWearableSync } from './hooks/useWearableSync';
 import { useLaunchLinks } from './hooks/useLaunchLinks';
 import { useNutrition } from './hooks/useNutrition';
-import { activityOf, buildFoodDay, currentTarget, describeFoodDay, followGoal } from './engine/nutrition';
+import { buildFoodDay, carryChange, currentTarget, describeFoodDay, followGoal, type NutritionData } from './engine/nutrition';
 import { activityFromSteps, describeEnergyTarget, workOutTarget, type KnownBasis } from './engine/energyTargets';
+import { averageRecentSteps } from './engine/wearableReadings';
 import { isWorkoutTrainingDay, workoutWeekFor } from './services/sessionSchedule';
 import { useDialogKeyboard } from './hooks/useDialogKeyboard';
 import { UnitsProvider } from './utils/unitsContext';
@@ -408,14 +409,14 @@ export const App: React.FC = () => {
     goal: profile.goalPhase,
     workoutsPerWeek: sessionsPerWeekTarget(profile).perWeek,
     level: effectiveExperience(profile, workouts),
-    activity: activityOf(nutrition.data, activityFromSteps(biometrics)),
+    activity: activityFromSteps(biometrics, currentTarget(nutrition.data)?.basis?.activity),
     ...(hasWeighIn ? { weightKg: Math.round(bodyweightEmaKg * 10) / 10 } : {}),
     ...(profile.measuredHeightCm ? { heightCm: profile.measuredHeightCm } : {}),
     ...(profile.ageEntered ? { age: profile.age } : {}),
     ...(profile.sexEntered ? { sex: profile.gender } : {}),
   };
   const foodBasisKey = JSON.stringify(foodBasis);
-  // The target follows the athlete's weight and goal; their own numbers are left alone.
+  // The target follows the athlete's weight, goal, workouts and steps.
   useEffect(() => {
     if (nutrition.visible) nutrition.setData((d) => followGoal(d, JSON.parse(foodBasisKey) as KnownBasis, localDateString()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -425,9 +426,7 @@ export const App: React.FC = () => {
   const foodTarget =
     workedTarget && typeof workedTarget !== 'string'
       ? describeEnergyTarget(foodTargetNow!.basis!, workedTarget, (kg) => formatPreciseWeight(kg, profile.weightUnit || 'kg'))
-      : foodTargetNow?.every.kcal
-        ? `Your calorie target is ${Math.round(foodTargetNow.every.kcal).toLocaleString('en-US')} a day${foodTargetNow.rest?.kcal ? `, and ${Math.round(foodTargetNow.rest.kcal).toLocaleString('en-US')} on rest days` : ''}, the number you set yourself on Nutrition.`
-        : undefined;
+      : undefined;
 
   const activeWearable = getActiveWearableProvider(profile);
 
@@ -918,8 +917,10 @@ export const App: React.FC = () => {
     updatedWorkout?: WorkoutSession,
     updatedBiometrics?: BiometricLog[],
     updatedActivities?: ActivityLog[],
-    by: StateChangeBy = 'coach_change'
+    by: StateChangeBy = 'coach_change',
+    updatedNutrition?: NutritionData
   ) => {
+    if (updatedNutrition) nutrition.setData(updatedNutrition);
     if (updatedProfile?.goalPhase && !updatedWorkout) {
       handleUpdateGoalPhase(updatedProfile.goalPhase);
     }
@@ -940,6 +941,10 @@ export const App: React.FC = () => {
   };
 
   const handleUndoAssistantAction = (snapshot: CoachUndoSnapshot) => {
+    if (snapshot.nutrition) {
+      const { before, after } = snapshot.nutrition;
+      nutrition.setData((now) => carryChange(now, after, before));
+    }
     if (snapshot.previousProfile) {
       const prevSnap = snapshot.previousProfile;
       commit('undo', 'profile', (prev) => {
@@ -2270,6 +2275,7 @@ export const App: React.FC = () => {
             week={foodWeek}
             isTrainingDay={isFoodTrainingDay}
             known={foodBasis}
+            stepsPerDay={averageRecentSteps(biometrics, 14, undefined, 1) ?? undefined}
             onDetails={handleSaveMeasurements}
             planText={nutrition.planText}
             onPlanTextUsed={nutrition.clearPlanText}
@@ -2384,9 +2390,10 @@ export const App: React.FC = () => {
           activities={activities}
           foodToday={foodToday}
           foodTarget={foodTarget}
+          nutrition={nutrition.visible ? { data: nutrition.data, kind: isFoodTrainingDay(todayStr) ? 'training' : 'rest' } : undefined}
           place={
             coachLaunchRequest?.place ?? {
-              tab: activeTab === 'program' ? 'program' : activeTab === 'analytics' ? 'analytics' : 'train',
+              tab: activeTab === 'program' || activeTab === 'analytics' || activeTab === 'nutrition' ? activeTab : 'train',
               ...(activeTab === 'analytics' ? progressContext : {}),
             }
           }
