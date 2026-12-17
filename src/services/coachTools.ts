@@ -46,7 +46,7 @@ import {
 import { minimumImplementWeightKg, reduceWeightKg } from '../engine/progressionRules';
 import { isTapeReading, mentionsIn, OBJECT_MODEL } from '../engine/objectModel';
 import { buildFoodDay, type DayKind, type MealSuggestion, type NutritionData } from '../engine/nutrition';
-import { applyFoodRequest, describeFoodChange, describeLeft, describeSaidFood, describeUnknownFoods, readFoodRequest } from '../engine/foodRequests';
+import { applyFoodRequest, describeFoodChange, describeLeft, describeReplaced, describeSaidFood, describeUnknownFoods, readFoodRequest } from '../engine/foodRequests';
 import { computeTrainingStreak, evaluateSessionRecovery, formatReadyTime, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_LOAD_PERCENT, LOW_RECOVERY_OPTION_LABEL, LOW_RECOVERY_OPTION_SENTENCE, MUSCLE_FRIENDLY_NAMES } from '../engine/recovery';
 import { canUseMusclePlan, getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
 import {
@@ -140,12 +140,12 @@ export const PHONE_ONLY_TOOLS: readonly string[] = ['log_food', 'remove_food'];
 export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'log_food',
-    description: 'Log food eaten today, or add it to a meal for every day, training days or rest days, from the athlete\'s own sentence.',
+    description: 'Log food eaten today, in place of a planned meal or food when asked, or add it to a meal for every day, training days or rest days, from the athlete\'s own sentence.',
     parameters: { type: 'object', properties: { message: { type: 'string', description: 'The athlete\'s sentence.' } }, required: ['message'] },
   },
   {
     name: 'remove_food',
-    description: 'Take a food off today, or stop a meal offering it, from the athlete\'s own sentence.',
+    description: 'Take a food or a whole meal off today, or stop a meal offering it, from the athlete\'s own sentence.',
     parameters: { type: 'object', properties: { message: { type: 'string', description: 'The athlete\'s sentence.' } }, required: ['message'] },
   },
   {
@@ -3294,13 +3294,21 @@ export async function executeFoodRequest(toolName: 'log_food' | 'remove_food', a
     const name = planned?.meal.name ?? 'that meal';
     return { toolName, actionType, mutationStatus: 'noop', summaryText: planned?.eaten.length ? `${name} is already logged today.` : `What did you have for ${name.toLowerCase()}? Tell me the food and how much, like “2 eggs and 40 g oats”.` };
   }
-  if (!request.foods.length && !request.asPlanned) return { toolName, actionType, mutationStatus: 'noop', summaryText: describeUnknownFoods(request.unknown) };
+  // Nothing comes off a meal until everything that replaces it has numbers.
+  if (request.replaces && request.unknown.length) return { toolName, actionType, mutationStatus: 'noop', summaryText: `${describeUnknownFoods(request.unknown)} Nothing has changed.` };
+  if (!request.foods.length && !request.asPlanned && !request.replaces) return { toolName, actionType, mutationStatus: 'noop', summaryText: describeUnknownFoods(request.unknown) };
+  if (request.replaces?.food) {
+    const { food, mealIds } = request.replaces;
+    const onDay = buildFoodDay(before, date, nutrition.kind).meals.filter((m) => mealIds.includes(m.meal.id));
+    const isThere = onDay.some((m) => [...m.eaten, ...(request.days ? m.meal.suggestions : m.suggested)].some((x) => x.name === food));
+    if (!isThere) return { toolName, actionType, mutationStatus: 'noop', summaryText: `${food} isn't in ${request.yesterday ? "yesterday's" : "today's"} food, so nothing has changed.` };
+  }
   const change = applyFoodRequest(before, request, date, planned?.toAdd ?? []);
   const day = buildFoodDay(change.data, today, nutrition.kind);
   const left = nutrition.withholdFigures || request.days || request.yesterday || request.action === 'remove' ? '' : describeLeft(day);
   const foods = change.foods.map(describeSaidFood).join(', ');
-  const said = `${foods.charAt(0).toUpperCase()}${foods.slice(1)}`;
-  const name = change.meal?.name ?? 'Today';
+  const said = foods ? `${foods.charAt(0).toUpperCase()}${foods.slice(1)}` : 'Nothing planned';
+  const name = request.replaces && !request.replaces.food ? describeReplaced(request, before) : change.meal?.name ?? 'Today';
   return {
     toolName,
     actionType,
@@ -3310,7 +3318,7 @@ export async function executeFoodRequest(toolName: 'log_food' | 'remove_food', a
     stateDiff: {
       object_type: 'Meal',
       object_id: change.meal?.id ?? 'today',
-      label: request.action === 'remove' ? 'Food removed' : request.days ? `${name}, ${FOOD_DAYS_LABEL[request.days]}` : `${name}, ${request.yesterday ? 'yesterday' : 'today'}`,
+      label: request.action === 'remove' && !request.replaces ? 'Food removed' : request.days ? `${name}, ${FOOD_DAYS_LABEL[request.days]}` : `${name}, ${request.yesterday ? 'yesterday' : 'today'}`,
       previous_state: {},
       new_state: { display: said },
     },

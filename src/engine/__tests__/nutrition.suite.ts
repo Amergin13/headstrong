@@ -9,7 +9,7 @@ import {
   foodSwaps, numbersForAmount, parseMealPlan, readNutrientWords, removeEntries, fitMeals, followGoal, mealsGap, carryChange, numbersForMeasure, searchFoods, setTarget, totalNumbers, usesDayKinds,
   type FoodEntry, type NutritionData,
 } from '../nutrition';
-import { answerFoodQuestion, applyFoodRequest, readFoodRequest, type FoodRequestContext } from '../foodRequests';
+import { answerFoodQuestion, applyFoodRequest, describeUnreadFood, readFoodRequest, type FoodRequestContext } from '../foodRequests';
 import { foodFromProduct, isCompleteFood, readBarcodeNumber, readLabelFood } from '../productFood';
 import { decodeBarcodeLine, lookUpBarcode, shareScannedFood } from '../../services/foodBarcode';
 import { activityFromSteps, describeEnergyTarget, proteinTargetG, restingKcal, workOutTarget, type EnergyTarget, type TargetBasis } from '../energyTargets';
@@ -292,6 +292,43 @@ Meal 3: Lean beef 200 g (P40 F20), White rice 65 g (C50), Almond butter 20 g (F1
   assert(saidIn('2 eggs and toast', true) !== 'nothing' && saidIn('2 eggs and toast') === 'nothing', 'On Nutrition a food on its own is one to log');
   const milk = COMMON_FOODS.find((f) => f.id === 'whole-milk')!;
   assert(Math.round(numbersForMeasure(milk, 300, 'ml')!.kcal!) > Math.round(numbersForAmount(milk, 300).kcal!) && numbersForMeasure(chicken, 100, 'ml') === undefined, 'Millilitres are weighed, and only for foods that pour');
+
+  // ---- Instead of a planned meal ----
+  const fiveMeals = applyMealPlan(empty, parseMealPlan('Meal 1: Oats 80 g\nMeal 2: Chicken breast 180 g, White rice 60 g\nMeal 3: Cod 200 g\nMeal 4: Eggs 3\nMeal 5: Salmon 150 g'));
+  const onPlan = (m: string, data = fiveMeals) => readFoodRequest(m, { data, hour: 14, onNutrition: true });
+  const replaceSaid = (m: string, data = fiveMeals) => {
+    const r = onPlan(m, data);
+    return r ? `${r.action} ${r.replaces?.mealIds.join('+').replace(/meal-meal/g, 'meal') ?? '-'}${r.replaces?.food ? `(${r.replaces.food})` : ''}${r.days ? `/${r.days}` : ''}${r.yesterday ? '/yesterday' : ''}: ${r.foods.map((f) => `${f.name} ${['kcal', 'proteinG', 'carbsG', 'fatG'].map((k) => Math.round(f.numbers[k as 'kcal'] ?? -1)).join('/')}`).join(', ')}${r.unknown.length ? ` ?${r.unknown.join()}` : ''}` : 'nothing';
+  };
+  const SANDWICH = 'Sandwich 1050/50/95/50';
+  for (const [m, want] of [
+    ['Replace meals 2 and 3 with a 1,050 calories, 50g protein, 95g carbs and 50g fat sandwich', `log meal-2+meal-3: ${SANDWICH}`],
+    ['replace meal 2 and meal 3 with a sandwich, 1050 kcal, 50 g protein, 95 g carbs, 50 g fat', `log meal-2+meal-3: ${SANDWICH}`],
+    ['Can you swap meals 2 & 3 for a 1,050 calorie sandwich with 50g protein, 95g carbs and 50g fat?', `log meal-2+meal-3: ${SANDWICH}`],
+    ['I had a 1,050 calorie sandwich with 50g protein, 95g carbs and 50g fat instead of meals 2 and 3', `log meal-2+meal-3: ${SANDWICH}`],
+    ['Replace meals 2 to 4 with a sandwich, 50 g protein, 95 g carbs, 50 g fat', 'log meal-2+meal-3+meal-4: Sandwich 1030/50/95/50'],
+    ['Replace lunch with 2 eggs', 'log meal-2: Egg, large 143/13/1/10'],
+    ['Replace meal 3 with a sandwich', 'log meal-3:  ?sandwich'],
+    ['Skip meal 3', 'remove meal-3: '],
+    ['Remove meals 2 and 3', 'remove meal-2+meal-3: '],
+    ['Replace bench press with squat', 'nothing'],
+    ['Skip leg day', 'nothing'],
+    ['Change my dinner time to 7', 'nothing'],
+    ['Replace meal 3 with 2 eggs tomorrow', 'nothing'],
+  ]) assert(replaceSaid(m) === want, `Reads "${m}" (${replaceSaid(m)})`);
+  assert(/^log meal-2\(Chicken breast\): Cod/.test(replaceSaid('Swap the chicken for 200g cod')), `One food can be swapped (${replaceSaid('Swap the chicken for 200g cod')})`);
+  assert(/\/every:/.test(replaceSaid('Replace meal 3 with 2 eggs from now on')) && /\/training:/.test(replaceSaid('Replace meal 3 with 2 eggs on training days')), 'A lasting change says its days');
+  const swapped = applyFoodRequest(fiveMeals, onPlan('Replace meals 2 and 3 with a 1,050 calories, 50g protein, 95g carbs and 50g fat sandwich')!, DAY).data;
+  const dayAfter = buildFoodDay(swapped, DAY, 'training');
+  assert(dayAfter.nutrients.kcal.total === 1050 && dayAfter.meals[1].eaten.length === 1 && !dayAfter.meals[1].toAdd.length && !dayAfter.meals[2].toAdd.length && dayAfter.meals[3].toAdd.length === 1, 'The sandwich is counted once and neither meal still offers its food');
+  assert(/Meal 1 is next/.test(describeFoodDay(dayAfter)) && buildFoodDay(swapped, '2026-04-02', 'training').meals[2].toAdd.length === 1, 'Every other day keeps the plan');
+  assert(JSON.stringify(cleanNutrition(JSON.parse(JSON.stringify(swapped)))) === JSON.stringify(swapped), 'What was replaced survives a save and a backup');
+  const undone = buildFoodDay(carryChange(swapped, swapped, fiveMeals), DAY, 'training');
+  assert(undone.eatenCount === 0 && undone.meals[1].toAdd.length === 2 && undone.meals[2].toAdd.length === 1, 'Undo brings both meals back');
+  const restOnly = applyFoodRequest(fiveMeals, onPlan('Replace meal 3 with 2 eggs on training days')!, DAY).data;
+  assert(buildFoodDay(restOnly, DAY, 'rest').meals[2].toAdd.map((x) => x.name).join() === 'Cod' && buildFoodDay(restOnly, DAY, 'training').meals[2].toAdd.map((x) => x.name).join() === 'Egg, large', 'A change for training days leaves rest days alone');
+  assert(readNutrientWords('protein 200 carbs 250 fat 70').carbsG === 250 && readNutrientWords('bar 210 kcal 20 g protein').kcal === 210, 'Figures are read whichever way round they are said');
+  assert(describeUnreadFood('Move meal 3 to Friday', fiveMeals, true) !== undefined && describeUnreadFood('Change today to a lunch workout', fiveMeals, true) === undefined && describeUnreadFood('Swap bench for squat', fiveMeals, true) === undefined, 'A meal request that can\'t be read is answered about food; a workout one is left alone');
 
   // ---- Undo leaves what came after ----
   const laterFood = addEntry(had, { ...entry, id: 'since' });

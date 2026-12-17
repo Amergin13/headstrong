@@ -70,8 +70,16 @@ export interface NutritionData {
   entries: FoodEntry[];
   /** Foods the athlete typed in from a label, or scanned. */
   foods: Food[];
+  /** Planned foods left out on one day, because something else was eaten instead. The plan keeps them. */
+  skipped?: SkippedFood[];
   /** How the macros card was last shown. */
   macroView?: MacroView;
+}
+
+export interface SkippedFood {
+  id: string;
+  date: string;
+  suggestionId: string;
 }
 
 export const newNutritionId = (): string => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -277,7 +285,8 @@ export function buildFoodDay(data: NutritionData, date: string, kind: DayKind): 
   const goneMeals: Meal[] = [...new Map(gone.map((e) => [e.mealId, { id: e.mealId, name: e.mealName, suggestions: [] }])).values()];
   const meals = [...data.meals, ...goneMeals].map((meal): MealOnDay => {
     const eaten = entries.filter((e) => e.mealId === meal.id);
-    const suggested = meal.suggestions.filter((s) => s.days === 'every' || s.days === kind);
+    const isSkipped = (s: MealSuggestion) => Boolean(data.skipped?.some((x) => x.date === date && x.suggestionId === s.id));
+    const suggested = meal.suggestions.filter((s) => (s.days === 'every' || s.days === kind) && !isSkipped(s));
     return { meal, eaten, suggested, toAdd: suggested.filter((s) => !eaten.some((e) => e.suggestionId === s.id)) };
   });
   return { date, kind, meals, nutrients, eatenCount: entries.length, incompleteCount: entries.filter((e) => MACRO_KEYS.some((k) => e.numbers[k] === undefined)).length };
@@ -361,6 +370,13 @@ export function eatSuggestions(data: NutritionData, date: string, meal: Meal, su
     numbers: suggestionNumbers(s, data), suggestionId: s.id, ...(s.foodId ? { foodId: s.foodId } : {}), ...(s.kind ? { kind: s.kind } : {}),
   }));
   return { data: { ...data, entries: [...data.entries, ...added] }, addedIds: added.map((e) => e.id) };
+}
+
+/** Takes foods off one day: what was eaten is removed, and what the plan suggests is left out of that day only. */
+export function leaveOut(data: NutritionData, date: string, off: { entries: FoodEntry[]; suggestions: MealSuggestion[] }): NutritionData {
+  const skipped = off.suggestions.map((s): SkippedFood => ({ id: `${date}:${s.id}`, date, suggestionId: s.id }));
+  const had = data.skipped ?? [];
+  return { ...removeEntries(data, off.entries.map((e) => e.id)), skipped: [...had, ...skipped.filter((x) => !had.some((h) => h.id === x.id))] };
 }
 
 export const addEntry = (data: NutritionData, entry: FoodEntry): NutritionData => ({ ...data, entries: [...data.entries, entry] });
@@ -459,8 +475,8 @@ export interface ParsedMealPlan {
   unread: string[];
 }
 
-const LETTER_KEY: Record<string, NutrientKey> = { p: 'proteinG', protein: 'proteinG', f: 'fatG', fat: 'fatG', c: 'carbsG', carb: 'carbsG', carbs: 'carbsG', fi: 'fibreG', fibre: 'fibreG', fiber: 'fibreG', kcal: 'kcal', cal: 'kcal', cals: 'kcal', calories: 'kcal' };
-const NUTRIENT_WORDS = 'protein|fibre|fiber|carbs?|calories|cals?|kcal|fat|fi|p|f|c';
+const LETTER_KEY: Record<string, NutrientKey> = { p: 'proteinG', protein: 'proteinG', f: 'fatG', fat: 'fatG', c: 'carbsG', carb: 'carbsG', carbs: 'carbsG', fi: 'fibreG', fibre: 'fibreG', fiber: 'fibreG', kcal: 'kcal', cal: 'kcal', cals: 'kcal', calorie: 'kcal', calories: 'kcal' };
+const NUTRIENT_WORDS = 'protein|fibre|fiber|carbs?|calories?|cals?|kcal|fat|fi|p|f|c';
 
 /** "P40 F5 C50", "40 g protein, 2,075 kcal" and the like. */
 export function readNutrientWords(text: string): FoodNumbers {
@@ -478,8 +494,11 @@ export function readNutrientWords(text: string): FoodNumbers {
   const wordFirst = new RegExp(`\\b(${NUTRIENT_WORDS})\\s*:?\\s*(\\d+(?:\\.\\d+)?)`, 'g');
   const numberFirst = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*g?\\s*(?:of\\s+)?(${NUTRIENT_WORDS})\\b`, 'g');
   for (const part of rest.split(/[,;]/)) {
-    if (/^\W*[a-z]/.test(part)) for (const m of part.matchAll(wordFirst)) put(m[1], m[2]);
-    else for (const m of part.matchAll(numberFirst)) put(m[2], m[1]);
+    const words = [...part.matchAll(wordFirst)];
+    const numbers = [...part.matchAll(numberFirst)];
+    // Whichever way round reads more of it: "protein 200 carbs 250", or "a 1050 calories" and "bar 210 kcal 20 g protein".
+    if (words.length > numbers.length || (words.length === numbers.length && /^\W*[a-z]/.test(part))) for (const m of words) put(m[1], m[2]);
+    else for (const m of numbers) put(m[2], m[1]);
   }
   return out;
 }
@@ -584,7 +603,9 @@ const hasTarget = (data: NutritionData): boolean => hasAny(currentTarget(data)?.
 
 /** Uses the plan's foods, in amounts fitted to the athlete's target. A target the plan gives is never taken. Everything eaten stays. */
 export function applyMealPlan(data: NutritionData, plan: ParsedMealPlan): NutritionData {
-  const next: NutritionData = { ...data, meals: plan.meals.length ? plan.meals : data.meals };
+  // A new plan can reuse the old one's ids, so what was left out of the old one is forgotten.
+  const { skipped, ...kept } = data;
+  const next: NutritionData = plan.meals.length ? { ...kept, meals: plan.meals } : { ...kept, ...(skipped ? { skipped } : {}) };
   return hasTarget(data) ? { ...next, meals: fitMeals(next, next.meals, currentTarget(data) as FoodTarget) } : next;
 }
 
@@ -618,6 +639,7 @@ export function cleanNutrition(raw: unknown): NutritionData | undefined {
     })),
     entries: raw.entries.filter((e) => named(e) && isDate(e.date) && typeof e.mealId === 'string' && measured(e)).map((e) => ({ ...e, mealName: typeof e.mealName === 'string' ? e.mealName : 'Meal', numbers: numbers(e.numbers) })),
     foods: list(raw.foods).filter((f) => named(f) && typeof f.per === 'number' && f.per > 0).map((f) => ({ ...f, numbers: numbers(f.numbers) })),
+    ...(Array.isArray(raw.skipped) ? { skipped: raw.skipped.filter((x) => isRecord(x) && typeof x.id === 'string' && isDate(x.date) && typeof x.suggestionId === 'string') as SkippedFood[] } : {}),
     ...(MACRO_VIEWS.includes(raw.macroView as MacroView) ? { macroView: raw.macroView as MacroView } : {}),
   };
 }
@@ -641,6 +663,7 @@ export function carryChange(now: NutritionData, from: NutritionData, to: Nutriti
   return {
     ...now,
     entries: carry(now.entries, from.entries, to.entries),
+    ...(now.skipped || from.skipped || to.skipped ? { skipped: carry(now.skipped ?? [], from.skipped ?? [], to.skipped ?? []) } : {}),
     meals: now.meals.map((m) => ({ ...m, suggestions: carry(m.suggestions, suggested(from, m.id), suggested(to, m.id)) })),
   };
 }
