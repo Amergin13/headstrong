@@ -193,22 +193,32 @@ export interface WorkoutRowProps {
   status: 'done' | 'next' | 'upcoming';
   /** A quiet note before the day ("Missed Wednesday"). */
   note?: string;
-  /** "Thu, Dec 10" when known. */
+  /** The day it is planned for or was done: "Mon" this week, else "Thu, Dec 10". */
   day?: string;
-  /** What it holds: its main lifts, or "5 exercises · 18 sets". */
+  /** Workout time in minutes: logged once done, else the planned length. */
+  minutes?: number;
+  /** Hard sets planned, and how many were done once it is finished ("14/16 hard sets"). */
+  hardSets?: { planned: number; done?: number };
+  /** Anything that isn't a lifting workout (an active day): what it asks for. */
   detail?: string;
   onOpen?: () => void;
   ariaLabel?: string;
 }
 
-/** The Workout row: name · [day · detail], its status as a pill on the right (Up next filled, Done quiet with a
+/** The Workout row: name · [day · length · hard sets], its status as a pill on the right (Up next filled, Done quiet with a
  * tick). Every row looks the same otherwise; Done stands in for the chevron, Up next keeps it beside the pill. */
-export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, note, day, detail, onOpen, ariaLabel }) => (
+export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, note, day, minutes, hardSets, detail, onOpen, ariaLabel }) => (
   <ObjectRow
     title={formatSentenceCase(name)}
     status={status === 'done' ? { kind: 'done' } : status === 'next' ? { kind: 'current', label: 'Up next' } : undefined}
     statusTrailing
-    meta={[note, day, detail]}
+    meta={[
+      note,
+      day,
+      minutes && minutes > 0 ? `${Math.round(minutes)} min` : undefined,
+      hardSets && (hardSets.done !== undefined ? `${hardSets.done}/${hardSets.planned} hard sets` : `${hardSets.planned} hard sets`),
+      detail,
+    ]}
     onOpen={onOpen}
     ariaLabel={ariaLabel}
   />

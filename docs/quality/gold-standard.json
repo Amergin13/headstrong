@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-17",
- "met": 88,
- "total": 88,
+ "met": 94,
+ "total": 94,
  "useCases": [
   {
    "id": "UC1",
@@ -10,6 +10,20 @@
    "standards": [
     {
      "id": "UC1.1",
+     "good": "In the iPhone app, Apple Health is the third step, and tapping Connect twice never skips it.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “It varies”",
+      "Press “Continue”",
+      "Press “Connect Apple Health”"
+     ],
+     "picture": "docs/quality/gold/UC1.1.webp"
+    },
+    {
+     "id": "UC1.2",
      "good": "The first workout takes at most 8 taps, and every chosen answer shapes it.",
      "covers": [
       "complete_onboarding"
@@ -66,10 +80,10 @@
       "Press “1–3 years”",
       "Press “Start my first workout”"
      ],
-     "picture": "docs/quality/gold/UC1.1.webp"
+     "picture": "docs/quality/gold/UC1.2.webp"
     },
     {
-     "id": "UC1.2",
+     "id": "UC1.3",
      "good": "A missed question says what is missing and keeps the answers already given.",
      "covers": [],
      "met": true,
@@ -81,10 +95,10 @@
       "Press “Wed”",
       "Press “Start my first workout”"
      ],
-     "picture": "docs/quality/gold/UC1.2.webp"
+     "picture": "docs/quality/gold/UC1.3.webp"
     },
     {
-     "id": "UC1.3",
+     "id": "UC1.4",
      "good": "Home with no kit gives only exercises that need no kit, each once.",
      "covers": [],
      "met": true,
@@ -99,10 +113,10 @@
       "Press “1–3 years”",
       "Press “Start my first workout”"
      ],
-     "picture": "docs/quality/gold/UC1.3.webp"
+     "picture": "docs/quality/gold/UC1.4.webp"
     },
     {
-     "id": "UC1.4",
+     "id": "UC1.5",
      "good": "Before anything is logged, no estimated max, level or trend is shown as if measured.",
      "covers": [],
      "met": true,
@@ -116,10 +130,10 @@
       "Press “Start my first workout”",
       "Press “Progress tab”"
      ],
-     "picture": "docs/quality/gold/UC1.4.webp"
+     "picture": "docs/quality/gold/UC1.5.webp"
     },
     {
-     "id": "UC1.5",
+     "id": "UC1.6",
      "good": "An athlete’s own spreadsheet becomes their program, at their own weights, after they confirm.",
      "covers": [
       "import_program"
@@ -132,10 +146,10 @@
       "Choose the file “block.csv”",
       "Press “Import program”"
      ],
-     "picture": "docs/quality/gold/UC1.5.webp"
+     "picture": "docs/quality/gold/UC1.6.webp"
     },
     {
-     "id": "UC1.6",
+     "id": "UC1.7",
      "good": "An imported workout log sets the first weights, so there is no calibration week.",
      "covers": [
       "import_history"
@@ -147,7 +161,7 @@
       "Press “My workout log”",
       "Choose the file “hevy.csv”"
      ],
-     "picture": "docs/quality/gold/UC1.6.webp"
+     "picture": "docs/quality/gold/UC1.7.webp"
     }
    ]
   },
@@ -233,17 +247,11 @@
       "Press “Complete set 3” on Barbell Romanian deadlift",
       "Press “Skip rest”",
       "Press “Complete set 1” on Dumbbell lateral raise",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Dumbbell lateral raise",
-      "Press “Skip rest”",
       "Press “Complete set 3” on Dumbbell lateral raise",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Cable tricep pushdown",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Cable tricep pushdown",
-      "Press “Skip rest”",
       "Press “Complete set 3” on Cable tricep pushdown",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Standing calf raise",
       "Press “Skip rest”",
       "Press “Complete set 2” on Standing calf raise",
@@ -340,7 +348,7 @@
     },
     {
      "id": "UC2.7",
-     "good": "An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the plan alone.",
+     "good": "An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the program alone.",
      "covers": [
       "modify_workout_exercises"
      ],
@@ -398,7 +406,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day",
+      "Open the app the next day, 2 times",
       "Log all 18 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -485,16 +493,12 @@
       "Press “Skip rest”",
       "Press “Complete set 1” on Dumbbell lateral raise",
       "Type “8” in “Set 2 repetitions”",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Dumbbell lateral raise",
       "Type “8” in “Set 1 repetitions”",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Cable tricep pushdown",
       "Type “8” in “Set 2 repetitions”",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Cable tricep pushdown",
       "Type “8” in “Set 1 repetitions”",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Standing calf raise",
       "Type “8” in “Set 2 repetitions”",
       "Press “Skip rest”",
@@ -508,9 +512,7 @@
       "Press “Complete set 2” on Leg press",
       "Press “Skip rest”",
       "Press “Complete set 1” on Seated dumbbell shoulder press",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Seated dumbbell shoulder press",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Seated cable row",
       "Press “Skip rest”",
       "Press “Complete set 2” on Seated cable row",
@@ -520,17 +522,13 @@
       "Press “Complete set 2” on Incline dumbbell press",
       "Press “Skip rest”",
       "Press “Complete set 1” on Seated leg curl",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Seated leg curl",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Incline dumbbell curl",
       "Press “Skip rest”",
       "Press “Complete set 2” on Incline dumbbell curl",
       "Press “Skip rest”",
       "Press “Complete set 1” on Cable face pull",
-      "Press “Skip rest”",
       "Press “Complete set 2” on Cable face pull",
-      "Press “Skip rest”",
       "Press “Complete set 1” on Seated calf raise",
       "Press “Skip rest”",
       "Press “Complete set 2” on Seated calf raise",
@@ -710,7 +708,7 @@
     },
     {
      "id": "UC3.3",
-     "good": "After a month off, nothing is heavier than last time and the plan is where it was left.",
+     "good": "After a month off, nothing is heavier than last time and the program is where it was left.",
      "covers": [],
      "met": true,
      "steps": [
@@ -733,7 +731,7 @@
     },
     {
      "id": "UC3.5",
-     "good": "When the plan moves to a new phase, the workout changes the way Program said it would.",
+     "good": "When the program moves to a new phase, the workout changes the way Program said it would.",
      "covers": [],
      "met": true,
      "steps": [
@@ -752,7 +750,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day",
+      "Open the app the next day, 2 times",
       "Log all 18 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -825,14 +823,14 @@
     },
     {
      "id": "UC4.2",
-     "good": "A permanent swap is saved to the plan, listed on Program, and one tap there puts the exercise back.",
+     "good": "A permanent swap is saved to the program, listed on Program, and one tap there puts the exercise back.",
      "covers": [],
      "met": true,
      "steps": [
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “More options for Incline dumbbell press”",
       "Press “Swap exercise”",
-      "Press “Swap permanently in plan”",
+      "Press “Swap permanently in program”",
       "Press “Program tab”",
       "Press “Remove change”",
       "Press “Workout tab”"
@@ -961,7 +959,7 @@
   {
    "id": "UC6",
    "title": "Program: is it working, where am I, what changes",
-   "goal": "In one look: what this week holds, whether the plan is working, and one change worth making.",
+   "goal": "In one look: what this week holds, whether the program is working, and one change worth making.",
    "standards": [
     {
      "id": "UC6.1",
@@ -989,7 +987,7 @@
     },
     {
      "id": "UC6.3",
-     "good": "Accepting a suggestion changes the plan once, says so, lists it, and one tap takes it out.",
+     "good": "Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out.",
      "covers": [
       "accept_suggestion",
       "remove_program_edit"
@@ -1041,7 +1039,7 @@
     },
     {
      "id": "UC6.6",
-     "good": "Finishing the last week starts the next round of the plan at today’s weights, with every workout kept.",
+     "good": "Finishing the last week starts the next round of the program at today’s weights, with every workout kept.",
      "covers": [],
      "met": true,
      "steps": [
@@ -1060,7 +1058,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day",
+      "Open the app the next day, 2 times",
       "Log all 18 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1122,7 +1120,7 @@
     },
     {
      "id": "UC6.7",
-     "good": "Restarting the plan asks first, goes back to week 1 and keeps every logged workout.",
+     "good": "Restarting the program asks first, goes back to week 1 and keeps every logged workout.",
      "covers": [
       "reset_program"
      ],
@@ -1173,7 +1171,7 @@
     },
     {
      "id": "UC6.10",
-     "good": "Every change made to the plan can be undone at once, and the plan is as it was.",
+     "good": "Every change made to the program can be undone at once, and the program is as it was.",
      "covers": [
       "clear_program_edits"
      ],
@@ -1338,7 +1336,7 @@
     },
     {
      "id": "UC7.5",
-     "good": "A new main goal changes the plan and how progress is judged, under one name everywhere.",
+     "good": "A new main goal changes the program and how progress is judged, under one name everywhere.",
      "covers": [
       "switch_goal_phase"
      ],
@@ -1961,6 +1959,67 @@
       "Open the app the next day"
      ],
      "picture": "docs/quality/gold/UC10.9.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC11",
+   "title": "Pictures: the showcase athlete for the stores and website",
+   "goal": "A public picture shows the product at its best: a realistic log whose strength rises for six months, with every number worked out by the app.",
+   "standards": [
+    {
+     "id": "UC11.1",
+     "good": "The workout leads with the bench press, its estimated max up and its line rising.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as the showcase athlete, 28 weeks in"
+     ],
+     "picture": "docs/quality/gold/UC11.1.webp"
+    },
+    {
+     "id": "UC11.2",
+     "good": "A low day shows one calm offer to lift lighter, with the workout still there.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as the showcase athlete on a low-recovery day"
+     ],
+     "picture": "docs/quality/gold/UC11.2.webp"
+    },
+    {
+     "id": "UC11.3",
+     "good": "Progress says every main lift moved up a level, with new personal bests.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as the showcase athlete, 28 weeks in"
+     ],
+     "picture": "docs/quality/gold/UC11.3.webp"
+    },
+    {
+     "id": "UC11.4",
+     "good": "Asked “Is my program working?”, the coach says yes, then body weight, strength with its numbers, and what each phase ahead does.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as the showcase athlete, 28 weeks in",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Is my program working?” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC11.4.webp"
+    },
+    {
+     "id": "UC11.5",
+     "good": "Program shows a week nearly done: each workout with its day, length and hard sets.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as the showcase athlete, 28 weeks in"
+     ],
+     "picture": "docs/quality/gold/UC11.5.webp"
     }
    ]
   },

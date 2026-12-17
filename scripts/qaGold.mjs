@@ -179,6 +179,21 @@ export const STANDARD = [
     id: 'UC1', title: 'Start: onboarding to first workout',
     goal: 'In under a minute a new athlete is looking at a first workout built from their own answers, with nothing invented.',
     standards: [
+      { good: 'In the iPhone app, Apple Health is the third step, and tapping Connect twice never skips it.', async check(open) {
+        const p = await open(at('fresh-onboarding'), { iphone: true });
+        await p.until(() => p.evaluate(`!!document.querySelector('[aria-label="Step 1 of 3"]')`), 8000, 'three onboarding steps');
+        await p.press('Build my plan');
+        await p.press('It varies');
+        await p.press('Continue', { settle: 900 });
+        ok(!(await p.has('Not now')), 'Not now shows before Apple’s own question');
+        const spot = await p.press('Connect Apple Health', { settle: 400 });
+        ok((await p.evaluate('window.__healthAsked')) === 1, 'Apple Health was not asked for');
+        for (const type of ['mousePressed', 'mouseReleased']) await p.cdp('Input.dispatchMouseEvent', { type, x: spot.x, y: spot.y, button: 'left', clickCount: 1 });
+        await p.wait(600);
+        ok(await p.has('Connect Apple Health'), 'A second tap in the same place skipped Apple Health');
+        ok(await p.has('Not now'), 'No way on without Apple Health once asked');
+        await p.keep();
+      } },
       { good: 'The first workout takes at most 8 taps, and every chosen answer shapes it.', covers: ['complete_onboarding'], async check(open) {
         const p = await open(at('fresh-onboarding'));
         await onboard(p);
@@ -341,7 +356,7 @@ export const STANDARD = [
           ok(new Set(t).size === t.length, `${place} repeats ${t.filter((n, i) => t.indexOf(n) !== i).join(', ')}`);
         }
       } },
-      { good: 'An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the plan alone.', covers: ['modify_workout_exercises'], async check(open) {
+      { good: 'An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the program alone.', covers: ['modify_workout_exercises'], async check(open) {
         const p = await open(at('mid-plan-normal'));
         const before = await p.tables();
         const plan = (await p.savedJson('treise_profile_v3')).programOverrides ?? [];
@@ -467,7 +482,7 @@ export const STANDARD = [
         const now = Math.max(...found.map((s) => num(s.weight) || 0));
         ok(now <= was, `${name} went from ${was} to ${now} kg after missing its reps`);
       } },
-      { good: 'After a month off, nothing is heavier than last time and the plan is where it was left.', async check(open) {
+      { good: 'After a month off, nothing is heavier than last time and the program is where it was left.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         const before = await snapshot(p);
         await p.later(days(30), `${BASE}/`);
@@ -483,7 +498,7 @@ export const STANDARD = [
           ok(await linesMatchTables(p, sc), `${sc}: no card says what to lift`);
         }
       } },
-      { good: 'When the plan moves to a new phase, the workout changes the way Program said it would.', async check(open) {
+      { good: 'When the program moves to a new phase, the workout changes the way Program said it would.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         const weeks = {};
         const read = async () => {
@@ -519,12 +534,12 @@ export const STANDARD = [
         const after = await p.savedJson('treise_profile_v3');
         ok(same(plan.programOverrides ?? [], after.programOverrides ?? []), 'The plan changed too');
       } },
-      { good: 'A permanent swap is saved to the plan, listed on Program, and one tap there puts the exercise back.', async check(open) {
+      { good: 'A permanent swap is saved to the program, listed on Program, and one tap there puts the exercise back.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         const before = await p.tables();
         await p.press(`More options for ${before[0]}`);
         await p.press('Swap exercise', { settle: 1200 });
-        await p.press('Swap permanently in plan', { settle: 1200 });
+        await p.press('Swap permanently in program', { settle: 1200 });
         const after = await p.savedJson('treise_profile_v3');
         ok((after.programOverrides ?? []).length >= 1, 'Nothing was saved to the plan');
         await p.press('Program tab');
@@ -626,7 +641,7 @@ export const STANDARD = [
   },
   {
     id: 'UC6', title: 'Program: is it working, where am I, what changes',
-    goal: 'In one look: what this week holds, whether the plan is working, and one change worth making.',
+    goal: 'In one look: what this week holds, whether the program is working, and one change worth making.',
     standards: [
       { good: 'How fast weight is changing is the same number on Program, Progress, the goal page and Body.', async check(open) {
         const rate = (t) => [...t.matchAll(/([\d.]+)\s*kg (?:a|per) week/gi)].map((m) => Math.round(num(m[1]) * 10) / 10).filter((n) => n > 0);
@@ -651,7 +666,7 @@ export const STANDARD = [
         const none = /lifts getting stronger\s*:?\s*:?\s*not showing/i.exec(goal.replace(/\n+/g, ' '));
         ok(!(says && none), `Progress: “${says?.[0]}”. Goal page: “${/\d+ of \d+ repeated lifts[^.]*/i.exec(goal)?.[0]}”, not showing yet`);
       } },
-      { good: 'Accepting a suggestion changes the plan once, says so, lists it, and one tap takes it out.', covers: ['accept_suggestion', 'remove_program_edit'], async check(open) {
+      { good: 'Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out.', covers: ['accept_suggestion', 'remove_program_edit'], async check(open) {
         const p = await open(at('mid-plan-normal', 'program'));
         const before = (await p.savedJson('treise_profile_v3')).programOverrides ?? [];
         const card = (await p.controls()).map((c) => c.replace(/^\w+: /, '')).find((c) => /^accept: add 2 sets/i.test(c));
@@ -661,7 +676,7 @@ export const STANDARD = [
         await p.wait(800);
         const after = (await p.savedJson('treise_profile_v3')).programOverrides ?? [];
         ok(after.length === before.length + 1, `${after.length - before.length} changes saved`);
-        ok(/applied to your plan/i.test(said), 'Nothing confirms the change');
+        ok(/applied to your program/i.test(said), 'Nothing confirms the change');
         await p.press('Remove change: ', { settle: 1200 });
         ok(same((await p.savedJson('treise_profile_v3')).programOverrides ?? [], before), 'The change is still in the plan');
       } },
@@ -692,7 +707,7 @@ export const STANDARD = [
         await change('Switch to Lift 4 days');
         ok((await place()) === was, `Came back at ${await place()}, not ${was}`);
       } },
-      { good: 'Finishing the last week starts the next round of the plan at today’s weights, with every workout kept.', async check(open) {
+      { good: 'Finishing the last week starts the next round of the program at today’s weights, with every workout kept.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         let last;
         const names = [];
@@ -713,7 +728,7 @@ export const STANDARD = [
         ok(/week 1\b/i.test(t.split('THIS WEEK')[1] ?? ''), `Program does not start a new week 1: ${(t.split('THIS WEEK')[1] ?? t).slice(0, 80)}`);
         await p.keep();
       } },
-      { good: 'Restarting the plan asks first, goes back to week 1 and keeps every logged workout.', covers: ['reset_program'], async check(open) {
+      { good: 'Restarting the program asks first, goes back to week 1 and keeps every logged workout.', covers: ['reset_program'], async check(open) {
         const p = await open(at('mid-plan-normal'));
         const count = async () => (await p.savedJson('treise_workouts_v3')).length;
         const had = await count();
@@ -748,7 +763,7 @@ export const STANDARD = [
         await p.later(days(1), `${BASE}/?tab=program`);
         ok(!(await offers()).includes(first), 'It came back the next day');
       } },
-      { good: 'Every change made to the plan can be undone at once, and the plan is as it was.', covers: ['clear_program_edits'], async check(open) {
+      { good: 'Every change made to the program can be undone at once, and the program is as it was.', covers: ['clear_program_edits'], async check(open) {
         const p = await open(at('mid-plan-normal', 'program'));
         const overrides = async () => (await p.savedJson('treise_profile_v3')).programOverrides ?? [];
         const before = (await overrides()).length;
@@ -759,7 +774,7 @@ export const STANDARD = [
         }
         ok((await overrides()).length === before + 2, `${(await overrides()).length - before} changes saved`);
         await p.keep();
-        const all = (await p.controls()).map((c) => c.replace(/^\w+: /, '')).find((c) => /(remove|undo|clear|reset) all|original plan/i.test(c));
+        const all = (await p.controls()).map((c) => c.replace(/^\w+: /, '')).find((c) => /(remove|undo|clear|reset) all|original program/i.test(c));
         ok(all, 'No way to undo them all');
         await p.press(all, { settle: 1200 });
         ok((await overrides()).length === 0, `${(await overrides()).length} changes are still in the plan`);
@@ -859,7 +874,7 @@ export const STANDARD = [
         await p.press('Confirm delete', { settle: 1200 });
         ok((await p.savedJson('treise_workouts_v3')).length === before - 1, 'The workout is still saved');
       } },
-      { good: 'A new main goal changes the plan and how progress is judged, under one name everywhere.', covers: ['switch_goal_phase'], async check(open) {
+      { good: 'A new main goal changes the program and how progress is judged, under one name everywhere.', covers: ['switch_goal_phase'], async check(open) {
         const p = await open(at('mid-plan-normal', 'analytics'));
         await p.press('Progress options');
         await p.press('Change goals', { settle: 1000 });
@@ -1386,6 +1401,53 @@ export const STANDARD = [
     ],
   },
   {
+    id: 'UC11', title: 'Pictures: the showcase athlete for the stores and website',
+    goal: 'A public picture shows the product at its best: a realistic log whose strength rises for six months, with every number worked out by the app.',
+    standards: [
+      { good: 'The workout leads with the bench press, its estimated max up and its line rising.', async check(open) {
+        const p = await open(at('showcase-strength'), { day: daysUntil('Thu') });
+        ok((await p.tables())[0] === 'Barbell bench press', `First exercise: ${(await p.tables())[0]}`);
+        const t = await p.text();
+        const up = /Estimated max: ([\d.]+) kg \(up ([\d.]+) kg over \d+ sessions\)/.exec(t);
+        ok(up && num(up[2]) >= 5, `Bench press says: ${/Estimated max[^\n]*/.exec(t)?.[0]}`);
+        ok(!/\(down /i.test(t), `A lift is going down: ${/Estimated max[^\n]*down[^\n]*/i.exec(t)?.[0]}`);
+      } },
+      { good: 'A low day shows one calm offer to lift lighter, with the workout still there.', async check(open) {
+        const p = await open(at('showcase-low-recovery'), { day: daysUntil('Tue') });
+        ok(await p.has('Go lighter today'), 'No offer to lift lighter');
+        ok((await p.tables()).length >= 4, 'The workout is hidden');
+      } },
+      { good: 'Progress says every main lift moved up a level, with new personal bests.', async check(open) {
+        const p = await open(at('showcase-strength', 'analytics'), { day: daysUntil('Thu') });
+        const t = await p.text();
+        ok(/All 5 of your main lifts moved up a level/.test(t), `Strength says: ${/[^\n]*main lifts[^\n]*/.exec(t)?.[0]}`);
+        ok(/\d+ new personal bests in the last 30 days/.test(t), 'No new personal bests');
+        ok(!/Untrained/.test(t), 'A lift reads as untrained');
+        await p.evaluate(`[...document.querySelectorAll('main *')].filter((e) => !e.children.length && e.textContent.trim() === 'Strength').pop()?.scrollIntoView({ block: 'start' })`);
+        await p.keep();
+      } },
+      { good: 'Asked “Is my program working?”, the coach says yes, then body weight, strength with its numbers, and what each phase ahead does.', async check(open) {
+        const p = await open(at('showcase-strength'), { day: daysUntil('Tue') });
+        await openCoach(p);
+        const reply = await ask(p, 'Is my program working?');
+        ok(/Yes—your Build Muscle program is on track\./.test(reply), `Opens: ${reply.trim().slice(0, 120)}`);
+        ok(/Bodyweight: Up ~[\d.]+ kg\/week, right in the target zone/.test(reply), 'No body weight pace');
+        ok(/led by barbell bench press with the biggest increase in estimated max, from [\d.]+ kg to [\d.]+ kg since the program started/.test(reply), `Strength: ${/Strength:[^\n]*/.exec(reply)?.[0]}`);
+        ok(/What happens next:[\s\S]*Weeks 1–4 \(where you are\):[\s\S]*Week 5:[\s\S]*Week 6:/.test(reply), 'No phases ahead');
+        ok(!/\bplan\b/i.test(reply), 'The reply says plan, not program');
+      } },
+      { good: 'Program shows a week nearly done: each workout with its day, length and hard sets.', async check(open) {
+        const p = await open(at('showcase-strength', 'program'), { day: daysUntil('Tue') });
+        const t = await p.text();
+        const rows = [...t.matchAll(/(\w{3})(?:, \w{3} \d+)?\s*·\s*(\d+) min\s*·\s*(?:(\d+)\/)?(\d+) hard sets/g)].slice(0, 4);
+        ok(rows.length === 4 && rows.filter((r) => r[3]).length === 3, `Rows: ${rows.map((r) => r[0]).join(' | ')}`);
+        ok(rows.every((r) => num(r[2]) >= 45 && num(r[2]) <= 60), `Lengths: ${rows.map((r) => r[2]).join(', ')}`);
+        await p.evaluate(`[...document.querySelectorAll('main *')].filter((e) => !e.children.length && /^this week$/i.test(e.textContent.trim())).pop()?.scrollIntoView({ block: 'start' })`);
+        await p.keep();
+      } },
+    ],
+  },
+  {
     id: 'ALL', title: 'Every screen',
     goal: 'Every control can be found, reached, named and left again.',
     standards: [
@@ -1582,6 +1644,8 @@ const START = {
   'imperial-lb': 'an athlete who uses pounds',
   'strength-imbalances-female': 'an athlete with a long history and one side stronger',
   'active-days-wearables': 'an athlete with a connected watch',
+  'showcase-strength': 'the showcase athlete, 28 weeks in',
+  'showcase-low-recovery': 'the showcase athlete on a low-recovery day',
 };
 
 /** Presses of the same kind in a row become one line. */

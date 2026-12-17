@@ -268,7 +268,7 @@ export const COACH_INTENTS: CoachIntent[] = [
       /\b(short on time|in a (rush|hurry)|not much time|pressed for time|running late|limited time|quick (workout|session)|shorter (workout|session))\b/.test(
         m,
       ) ||
-      (/\b\d+ ?(min|mins|minutes)\b/.test(m) && /\b(only|just|have|got)\b/.test(m) && !REST_WORD.test(m)),
+      (/\b(\d+ ?(min|mins|minutes)|half an? hour)\b/.test(m) && /\b(only|just|have|got)\b/.test(m) && !REST_WORD.test(m)),
   },
   {
     id: 'workout_length',
@@ -692,6 +692,7 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: 'should i train every day?', intent: 'two_a_day' },
   { msg: 'can i do a second session tonight', intent: 'two_a_day' },
   { msg: 'i only have 30 minutes', intent: 'short_on_time' },
+  { msg: "i've got half an hour", intent: 'short_on_time' },
   { msg: "i'm in a rush today", intent: 'short_on_time' },
   { msg: 'how long will today take', intent: 'workout_length' },
   { msg: 'restart my plan from day 1', intent: 'plan_reset' },

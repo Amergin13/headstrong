@@ -274,12 +274,12 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     topic: 'What is realistic',
     title: 'What your goal can realistically deliver, and how you are tracking',
     formula:
-      'Weight change = weekly pace × weeks in your plan × your 7-day average weight (gain 0.25–0.5% a week to build muscle, lose 0.5–1% a week to lose fat). Losing fat: about 0.5–1 cm off the waist per kg lost. Main lifts: about 1–2% a week for new lifters, 0.5–1% intermediate, 0.2–0.5% experienced; held while losing fat. Progress since the plan began is compared with the change expected by now.',
+      'Weight change = weekly pace × weeks in your program × your 7-day average weight (gain 0.25–0.5% a week to build muscle, lose 0.5–1% a week to lose fat). Losing fat: about 0.5–1 cm off the waist per kg lost. Main lifts: about 1–2% a week for new lifters, 0.5–1% intermediate, 0.2–0.5% experienced; held while losing fat. Progress since the program began is compared with the change expected by now.',
     scientificRationale:
-      'Losing about 0.7% of bodyweight a week kept and built lean mass where 1.4% did not (Garthe et al., 2011), and gaining 0.25–0.5% a week keeps a gain lean (Iraki et al., 2019), so the plan’s length sets what is realistic. Strength rises fastest in new lifters and slows with training age (Rhea et al., 2003; Kraemer & Ratamess, 2004). Water and food move weight by about half a kilo day to day, so weight is judged from week 2 and with that margin; strength is not called behind before the heavier weeks, when fatigue hides it.',
+      'Losing about 0.7% of bodyweight a week kept and built lean mass where 1.4% did not (Garthe et al., 2011), and gaining 0.25–0.5% a week keeps a gain lean (Iraki et al., 2019), so the program’s length sets what is realistic. Strength rises fastest in new lifters and slows with training age (Rhea et al., 2003; Kraemer & Ratamess, 2004). Water and food move weight by about half a kilo day to day, so weight is judged from week 2 and with that margin; strength is not called behind before the heavier weeks, when fatigue hides it.',
     academicCitation: 'Garthe et al. (2011); Iraki et al. (2019); Helms et al. (2014); Rhea et al. (2003); Kraemer & Ratamess (2004)',
     practicalApplication:
-      'Treise tells you what your goal can realistically deliver over your plan (any length, including one you imported), using your own weight, training history and lifts from before the plan, and then whether you are ahead, in line or behind. The Program page, the goal and Body cards and the coach all say the same thing.',
+      'Treise tells you what your goal can realistically deliver over your program (any length, including one you imported), using your own weight, training history and lifts from before the program, and then whether you are ahead, in line or behind. The Program page, the goal and Body cards and the coach all say the same thing.',
     keywords: ['what is realistic for my goal', 'realistic progress', 'realistic rate of weight loss', 'realistic rate of weight gain', 'how fast should i lose weight', 'how fast should i gain weight', 'how much muscle in 6 weeks'],
   },
   {
@@ -292,7 +292,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Lifts done early in a session, while you are fresh, gain more strength than the same lifts done late (Simão et al., 2012; Nunes et al., 2021). Muscle growth is similar whichever order you use, so smaller lifts lose nothing by going last, while a main lift done tired moves less weight and needs more care with technique.',
     academicCitation: 'Simão et al. (2012); Nunes et al. (2021)',
     practicalApplication:
-      'Every Treise workout starts with its main lifts and ends with the smaller ones, in every plan and after every swap, added exercise or suggestion. You can ask the coach to reorder exercises within each group, and to put a smaller lift first among the smaller lifts.',
+      'Every Treise workout starts with its main lifts and ends with the smaller ones, in every program and after every swap, added exercise or suggestion. You can ask the coach to reorder exercises within each group, and to put a smaller lift first among the smaller lifts.',
     keywords: ['exercise order', 'order of exercises', 'why is this first', 'why are curls last', 'curls first', 'arms first', 'isolation first', 'compound first', 'main lifts first', 'pre-exhaust', 'pre exhaust', 'which exercise first', 'move curls', 'primary lifts', 'secondary lifts'],
   },
   {
@@ -417,7 +417,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'Prevents both premature load jumps and chronically heavy grinding below the target repetition zone. Lifters first earn the bottom of the rep range across all working sets (dropping weight slightly if any set falls short of the minimum), accumulate repetitions at that constant load until every set hits the top of the range with 1+ RIR, and only then add load and reset to the bottom.',
     academicCitation: 'Helms, Morgan & Valdez (2019); Israetel, Feather & Helms (2020)',
     practicalApplication:
-      `Double progression tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight stays the same while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week plan workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
+      `Double progression tells you exactly what to lift on each set across any rep range (for example 6–8). If you cannot hit the bottom (6) on every set, weight comes down so all sets stay in range; if every set hits at least 6, weight stays the same while you build toward 8 across every set; once every set hits 8 with a rep or two in the tank, weight steps up by ${PROGRESSION_RULES.barbellIncrementKg} kg (${PROGRESSION_RULES.dumbbellIncrementKg} kg per dumbbell) and reps reset to 6. In fixed-rep 6-week program workouts, hitting the target on every set steps weight up, while missing drops weight to match what you lifted.`,
     keywords: ['double progression auto-regulation logic', 'double progression', 'progression', 'add weight', 'add rep', 'rep range', 'auto-regulation', 'overload', 'progressive overload'],
   },
   {
@@ -436,7 +436,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   {
     id: 'sp-starter-plan',
     topic: 'Plans',
-    title: 'The 6-week starter plan: 4 sessions a week, set for your goal',
+    title: 'The 6-week starter program: 4 sessions a week, set for your goal',
     formula:
       `24 sessions = 6 weeks x 4. Default: 3 full-body workouts (A and B alternating) + 1 active day (any ride, run, walk, swim or class of 20+ minutes). Or: 4 upper/lower workouts with the same weekly sets per muscle. Weeks follow the training block: ${BLOCK_WEEKS.map((w) => `week ${w.week} ${w.name.toLowerCase()} (${w.rule.toLowerCase()})`).join('; ')}. Reps: big lifts 6-10 (Get Lean 5-8), other compounds 8-12 (Get Lean 6-10), isolation 10-15, small muscles 12-20.`,
     scientificRationale:
@@ -444,8 +444,8 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     academicCitation:
       'Kaushal & Rhodes (2015); ACSM Progression Models (2009); Schoenfeld, Ogborn & Krieger (2016, 2017); Schoenfeld et al. (2017, 2019); Helms et al. (2014); Murphy & Koehler (2022); Refalo et al. (2023)',
     practicalApplication:
-      'Each week has 4 sessions. By default that is 3 lifting workouts we set for you plus 1 active day of anything you enjoy; a watch or Health Connect can add the active day automatically. If you can lift 4 days, choose 4 shorter upper and lower body workouts instead. If you have no lifting data yet, week 1 is calibration: you find your starting weights and week 2 onwards is set from them. Importing your past workouts or lift maxes (in onboarding or from the Program page) skips calibration. Then come accumulation (sets and effort build to week 4), intensification (week 5: heavier loads, fewer reps) and realisation (week 6: a deload). Missing a day never resets the plan.',
-    keywords: ['the 6-week starter plan: 4 sessions a week, set for your goal', 'starter plan', 'plan', 'program', 'full body', '3 days', 'three days', '4 days', 'four days', 'active day', 'habit', 'cardio', 'cycling', 'beginner', 'frequency', 'how often', 'split', 'lose fat', 'build muscle', 'stay lean', 'goal'],
+      'Each week has 4 sessions. By default that is 3 lifting workouts we set for you plus 1 active day of anything you enjoy; a watch or Health Connect can add the active day automatically. If you can lift 4 days, choose 4 shorter upper and lower body workouts instead. If you have no lifting data yet, week 1 is calibration: you find your starting weights and week 2 onwards is set from them. Importing your past workouts or lift maxes (in onboarding or from the Program page) skips calibration. Then come accumulation (sets and effort build to week 4), intensification (week 5: heavier loads, fewer reps) and realisation (week 6: a deload). Missing a day never resets the program.',
+    keywords: ['the 6-week starter program: 4 sessions a week, set for your goal', 'starter program', 'plan', 'program', 'full body', '3 days', 'three days', '4 days', 'four days', 'active day', 'habit', 'cardio', 'cycling', 'beginner', 'frequency', 'how often', 'split', 'lose fat', 'build muscle', 'stay lean', 'goal'],
   },
   {
     id: 'sp-hypertrophy-landmarks',
@@ -487,13 +487,25 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-rest-intervals',
     topic: 'Recovery',
     title: 'How long to rest between sets',
-    formula: 'About 2–3 min for heavy compound lifts; 60–90 sec for smaller muscles',
+    formula: 'About 2–3 min for heavy compound lifts; 60–90 sec for smaller muscles; supersets rest after the pair',
     scientificRationale:
       'Resynthesis of cellular phosphocreatine (PCr) follows a biphasic recovery curve: ~70% in 30 seconds, ~90% in 90 seconds, and >98% by 3 minutes. Truncating rest on compound squats or bench presses impairs subsequent set volume load and motor unit recruitment.',
     academicCitation: 'Henselmans & Schoenfeld (2014); Schoenfeld et al. (2016)',
     practicalApplication:
-      'The rest timer counts each exercise\'s planned rest: about 2.5 minutes for the main lifts, 2 minutes for other compound lifts, and 60–75 seconds for smaller muscles. Ask the coach "how long should I rest" for today\'s exact times.',
+      'The rest timer counts each exercise\'s planned rest: about 2.5 minutes for the main lifts (3 in the heavy week), 2 minutes for other compound lifts, and 60–75 seconds for smaller muscles. Full-body days pair lifts for different muscles as supersets, so one muscle rests while the other works and the workout fits in an hour. Ask the coach "how long should I rest" for today\'s exact times.',
     keywords: ['rest interval physiology & neuromuscular recovery', 'rest', 'rest time', 'rest interval', 'between sets', 'how long to rest', 'pcr', 'phosphocreatine', 'timer', 'rest duration'],
+  },
+  {
+    id: 'sp-workout-length',
+    topic: 'Training block',
+    title: 'How long a workout takes',
+    formula: 'Warm-up + each set’s reps at their tempo + planned rest + time to set up each exercise',
+    scientificRationale:
+      'Weekly hard sets drive growth, and rest long enough to keep the weight up protects them, so a workout is made shorter by pairing lifts for different muscles before any set is cut. Reviews of time-efficient training find supersets save time with similar results.',
+    academicCitation: 'Iversen et al. (2021)',
+    practicalApplication:
+      'Every full week on the built-in programs is written to take 45–60 minutes. The easy first week and the lighter last week have fewer sets, so they are shorter. Tell the coach how long you have, e.g. "I only have 30 minutes", and it cuts smaller lifts first and keeps the main lifts.',
+    keywords: ['workout length', 'session length', 'how long is a workout', 'workout duration', 'short on time', '45 minutes', 'supersets', 'time efficient'],
   },
   {
     id: 'sp-stretch-hypertrophy',
@@ -513,10 +525,10 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     title: 'The 6-week training block: accumulation, intensification, realisation',
     formula: BLOCK_WEEKS.map((w) => `W${w.week} ${w.phase}: ${w.rule}`).join(' -> '),
     scientificRationale:
-      'Hard sets per muscle each week drive growth, with diminishing returns, so sets and effort rise across the first four weeks. A heavier week for slightly fewer reps lets strength catch up; periodised and simpler plans build similar muscle, with a small strength advantage for the heavier phase. A lighter week with about half the sets at the same weights lets fatigue drop without losing strength or muscle.',
+      'Hard sets per muscle each week drive growth, with diminishing returns, so sets and effort rise across the first four weeks. A heavier week for slightly fewer reps lets strength catch up; periodised and simpler programs build similar muscle, with a small strength advantage for the heavier phase. A lighter week with about half the sets at the same weights lets fatigue drop without losing strength or muscle.',
     academicCitation: 'Schoenfeld, Ogborn & Krieger (2017); Pelland et al. (2026); Moesgaard et al. (2022); Bell et al. (2023); Coleman et al. (2024); Issurin (2010)',
     practicalApplication:
-      'Sets, reps in the tank and rep ranges follow the block automatically in the starter plan and in split workouts. The 6-week muscle plan has its own phases (high volume, then high intensity, then density) and no lighter week.',
+      'Sets, reps in the tank and rep ranges follow the block automatically in the starter program and in split workouts. The 6-week muscle program has its own phases (high volume, then high intensity, then density) and no lighter week.',
     keywords: ['the 6-week training block: accumulation, intensification, realisation', 'mesocycle', 'periodization', 'periodisation', 'deload', 'week 1', 'week 5', 'week 6', 'accumulation', 'intensification', 'realisation', 'realization', 'lighter week', 'heavier week', 'training block', 'periodize'],
   },
   {
@@ -633,10 +645,10 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     title: 'Treise vs a paper training diary',
     formula: 'Treise Engine = Auto(Weights, Sets, Reps, Double Progression, Periodization) vs. Manual Paper Diary',
     scientificRationale:
-      'Historically, serious lifters maintained physical training diaries to record loads, track reps in reserve, and manually plan weekly progressions. While vital for progressive overload, manual notebooks suffer from high friction, missed session logs, calculation errors, and arbitrary load jumps. Treise completely automates the training diary: tracking every set, rep, weight, tempo, and rest interval, and calculating optimal weekly progression (+1 rep or +2.5kg/+2.0kg) and mesocycle waves. The athlete simply shows up and executes.',
+      'Historically, serious lifters maintained physical training diaries to record loads, track reps in reserve, and manually program weekly progressions. While vital for progressive overload, manual notebooks suffer from high friction, missed session logs, calculation errors, and arbitrary load jumps. Treise completely automates the training diary: tracking every set, rep, weight, tempo, and rest interval, and calculating optimal weekly progression (+1 rep or +2.5kg/+2.0kg) and mesocycle waves. The athlete simply shows up and executes.',
     academicCitation: 'Helms et al. (2014); Schoenfeld (2020); ACSM Guidelines for Exercise Testing and Prescription',
     practicalApplication:
-      'Treise does the job of a gym notebook: Treise plans every set and rep, so you never have to remember what you did last week. You just show up.',
+      'Treise does the job of a gym notebook: Treise programs every set and rep, so you never have to remember what you did last week. You just show up.',
     keywords: ['automated progressive overload vs. traditional paper training diary', 
       'training diary',
       'paper diary',
@@ -645,7 +657,7 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
       'track progress',
       'what the app does',
       'automatic planning',
-      'plan for you',
+      'program for you',
       'just show up',
       'automated diary',
       'log workout',
@@ -742,20 +754,20 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
   {
     id: 'sp-6wk-muscle-building-plan',
     topic: 'Plans',
-    title: 'The 6-week muscle building plan',
+    title: 'The 6-week muscle building program',
     formula: 'Phase 1: Antagonist Supersets (4x12) + 10x10 Squats -> Phase 2: Rest-Pause / Drop-Sets (2x12) + 10x8 Squats -> Phase 3: Giant Sets / Tri-Sets + 10x6 Squats',
     scientificRationale:
       'An intensive 6-week, 24-workout periodized hypertrophy mesocycle structured into three distinct 2-week microcycles based on the Nick Mitchell & Joe Warner body transformation methodology. Phase 1 accumulates volume and structural work capacity through antagonist pairings (Chest & Back) and a 10-set Squat volume foundation (10x10 down to 10x9). Phase 2 cuts set volume to 2 high-intensity sets taken beyond form failure via double/triple rest-pause, triple drop-sets, and heavy partial holds (Squats 10x8). Phase 3 maximizes muscular density and lactate buffering through 4-exercise Giant Sets and 3-exercise Tri-Sets with 0-second intra-group rest (Squats 10x6 peak load). Strict 4-digit tempo control (e.g. 4010, 3110) guarantees time under tension and maximal stretch-mediated hypertrophy.',
     academicCitation: 'Mitchell & Warner (2012); Schoenfeld et al. (2019); Fink et al. (2018); Israetel (2017)',
     practicalApplication:
       '24 workouts with supersets and giant sets (A1–A4), tempo cues, warm-up sets and finisher instructions.',
-    keywords: ['6-week muscle building plan (high-volume, high-intensity & giant sets)', 
+    keywords: ['6-week muscle building program (high-volume, high-intensity & giant sets)', 
       '6-week',
-      '6 week muscle building plan',
-      'muscle building plan',
+      '6 week muscle building program',
+      'muscle building program',
       'nick mitchell',
       'joe warner',
-      '12-week body plan',
+      '12-week body program',
       'guillotine press',
       'ring press-up',
       'rest-pause',
@@ -874,7 +886,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
         'Maximum 4 distinct font sizes allowed across the entire application: text-xs (12px), text-base (16px), text-xl (20px), and text-3xl (32px) — spanning 2.67x on the 4px grid.',
         'Strict 12px (text-xs) minimum floor across all metadata/caption surfaces; interactive buttons (.wk-button, .wk-btn-secondary), body prose (.wk-body with 65ch measure cap), nested row titles (.wk-subhead), and form inputs enforce >= 16px.',
         'Apple HIG 4-weight polarity: 700 is reserved exclusively for Tier 4 32px Display hero numerals (.wk-display) and top-level Large Titles (.wk-page-title); 600 anchors Tier 3 20px card headers (.wk-h1/.wk-title), centered drill-in .wk-nav-title, KPI .wk-number/.wk-input, and primary .wk-button CTAs; 500 carries Tier 2 16px .wk-subhead rows, .wk-btn-secondary, .wk-field, and Tier 1 .wk-label/.wk-meta-title/.wk-pill/active .wk-segment; 400 carries .wk-body prose, .wk-caption footnotes/units/dates, chart intermediate ticks, and inactive controls.',
-        'A page title stands alone: no eyebrow or caption above it (the plan, week and progress live in the cards below).',
+        'A page title stands alone: no eyebrow or caption above it (the program, week and progress live in the cards below).',
         'A figure may show an icon in place of its label only when the symbol carries the meaning on its own (dumbbell = weight, gauge = effort with the unit "in the tank", clock = rest, metronome = the tempo code such as 3110); the label is still read aloud. Measures without a clear symbol (estimated max, best set) keep their word.',
         'Top-level tabs use left-aligned 32px/700 .wk-page-title Large Titles; drill-in screens with back navigation center at 20px/600 .wk-nav-title; nested row/subsection headings inside cards use .wk-subhead (16px/500 --color-text-primary).',
         '3 measured ink tiers keep contrast clear without flattening: --color-text-primary (1.00), --color-text-secondary (0.78 for sentence-case meta titles, pills, date ranges, .wk-body), and --color-text-muted (0.60 for eyebrows, units, footnotes, inactive tabs — all >= 4.5:1 AA on Slate raised surfaces). Semantic accents stay rationed to trend lines, delta pills, and completion checks.',
@@ -1114,10 +1126,10 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       typography:
         'Line 1, the change: wk-subhead in primary ink. Line 2, why: wk-body in secondary ink. Dismiss: an X HeaderActionButton in the top right. Accept: a small wk-btn-secondary under the lines, never a primary button.',
       colors:
-        'Line 1 --color-text-primary; line 2 --color-text-secondary; Accept --color-action-secondary-bg; once accepted, a positive "Applied to your plan" line replaces Accept.',
+        'Line 1 --color-text-primary; line 2 --color-text-secondary; Accept --color-action-secondary-bg; once accepted, a positive "Applied to your program" line replaces Accept.',
       states: {
         open: 'Open: two lines, the X and Accept.',
-        applied: 'Applied: "Applied to your plan" (role="status") replaces Accept and the X, then the suggestion leaves.',
+        applied: 'Applied: "Applied to your program" (role="status") replaces Accept and the X, then the suggestion leaves.',
         dismissed: 'Dismissed (X): the suggestion fades out.',
       },
       touchTarget: 'The X and Accept are 44px targets.',
@@ -1161,8 +1173,8 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     logic: {
       rules: [
         'Every object shown in a list draws its row from ObjectRow, so the same object looks the same on every screen. Slots, in order: name, one metadata line, one figure, chevron.',
-        'Exercise (ExerciseRow): metadata is the context first (the day last done, "Dec 10", or the plan\'s "3 sets of 8–12 reps"), then "Estimated max 112 kg"; the figure is what the card measures (heaviest set, today\'s target, level). It opens the exercise details.',
-        'Workout (WorkoutRow): metadata is status, day ("Thu, Dec 10"), then what it holds; chevron when it opens. Raised only when it is up next.',
+        'Exercise (ExerciseRow): metadata is the context first (the day last done, "Dec 10", or the program\'s "3 sets of 8–12 reps"), then "Estimated max 112 kg"; the figure is what the card measures (heaviest set, today\'s target, level). It opens the exercise details.',
+        'Workout (WorkoutRow): metadata is day ("Mon" this week, else "Thu, Dec 10"), length ("46 min": planned to come, logged once done), then hard sets ("16 hard sets" to come, "14/16 hard sets" done); chevron when it opens. Raised only when it is up next.',
         'Session (SessionRow): a saved workout named by its date ("Thu, Dec 10"); metadata is the workout, the estimated max when the list is about one exercise, then the time.',
         'Set (LoggedSetRow): nested under its exercise or session, "Set 2" in body ink; metadata is the reps in the tank in words ("2 reps in the tank", "Nothing in the tank"), never RIR or "@2R"; the figure is load × reps ("70 kg × 8", "45 s hold"). It never opens. The saved-workout sheet and the exercise history show the same Set row.',
         'A row drops any metadata its card already says (a session sheet\'s rows don\'t repeat its date).',
@@ -1170,7 +1182,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       ],
       variants: {
         exercise: 'Exercise row · Strength standards, Personal bests, planned workout, saved workout',
-        workout: 'Workout row · Program this week and every plan week',
+        workout: 'Workout row · Program this week and every program week',
         session: 'Session row · Exercise history',
         set: 'Set row · Exercise history, saved-workout sheet',
       },
@@ -1404,7 +1416,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     logic: {
       rules: [
         'Opening line stands alone cleanly before conversation starts; subsequent turns align user right and assistant left at 82% max width with max-w-prose.',
-        'Plan and workout mutations surface structured inline receipt diffs (with Undo) or amber confirmation cards instead of hiding changes in prose.',
+        'Program and workout mutations surface structured inline receipt diffs (with Undo) or amber confirmation cards instead of hiding changes in prose.',
         'Quick-reply and follow-up chips stay in a single horizontal scrollable row above the >= 16px multiline composer; message thread increases bottom padding whenever the New message jump pill is visible.',
       ],
       variants: {
@@ -1445,7 +1457,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       accessibility: 'Every object field, relationship edge, and prompt fact is human-readable and mirrored by deterministic on-screen receipts or labels',
     },
     tailwindTokens: 'wk-card wk-raised wk-label wk-body wk-caption --color-status-info --color-status-positive --color-status-warning --color-status-danger',
-    rationale: 'AI quality depends on a single-source object graph. Providing explicit OOUX schemas, COPE domain links, and contraindication edges prevents invented anatomy, unit mix-ups, and stale plan advice.',
+    rationale: 'AI quality depends on a single-source object graph. Providing explicit OOUX schemas, COPE domain links, and contraindication edges prevents invented anatomy, unit mix-ups, and stale program advice.',
   },
   {
     id: 'ds-ai-tool-grounding',
@@ -1487,7 +1499,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       typography: 'Screen titles use .wk-page-title (32px/700); the editing sheet heading uses 20px/600; cited findings use .wk-caption in --color-text-muted (--color-text-primary); body 16px/400 (var(--wk-body), 65ch max); fieldset legends 12px/500 (--color-text-muted); option rows 16px/500 with 12px detail',
       colors: 'Step progress bar & active selection ring use var(--wk-accent) over --color-status-positive-soft; primary Continue/Start CTA uses --color-action-primary-bg / --color-action-primary-fg; inline validation alert uses --color-status-danger-fill; unselected choices sit on --wk-card + --color-border-subtle',
       states: {
-        step1: 'What Treise does (one cited finding) + goal + Build my plan; Import my plan or log skips screen 2',
+        step1: 'What Treise does (one cited finding) + goal + Build my program; Import my program or log skips screen 2',
         step2: 'Your setup: where you usually train (Gym, Home or both, multi-select), home gear only when Home is picked (none = bodyweight), how long you have lifted',
         step3: 'Train to how you recovered: Apple Health or Health Connect (one cited finding, read only), inside the native apps only; Not now finishes',
         editing: 'Returning athlete "Where you train" sheet: screen 2 alone with Close and Escape; keeps today\'s place when it is still a usual place or bodyweight',
@@ -1526,7 +1538,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     },
     logic: {
       rules: [
-        'Separate abstract organizing Concepts (Scheduled Day, Performance & Standards, Body & Recovery Insights, Plan & Progression) from data-backed Object instances (Workout, ActiveDay, RestDay, Exercise, Set, ExerciseNote, Goal).',
+        'Separate abstract organizing Concepts (Scheduled Day, Performance & Standards, Body & Recovery Insights, Program & Progression) from data-backed Object instances (Workout, ActiveDay, RestDay, Exercise, Set, ExerciseNote, Goal).',
         'Enforce a single Controlled Vocabulary across UI and AI Coach: locations are Full Gym / At Home / Bodyweight (never Travel); unlifted days read Rest day (never Non-training day); replacements use Swap exercise.',
         'Separate Training insights (KnowledgeGraphCard + Exercise notes timeline) as its own top-level Progress surface rather than nesting it under Strength standards.',
         'Bind Pragmatics visibility strictly per mode (Active Set Logging suppresses Steps card; Future Day Preview suppresses today session & Finish button) and display BW rather than misleading 0 on zero-added-load sets.',
@@ -1580,7 +1592,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       colors: 'Copper intelligence accent (--color-coach-accent) while pending; transitions in-place to Positive Mint (--wk-accent / --color-status-positive-soft) on Accept before auto-dismissing; Accept uses primary CTA (--color-action-primary-bg); Dismiss uses quiet secondary CTA (.wk-btn-secondary)',
       states: {
         pending: 'Priority-ordered standalone suggestion slide with left-accented change line and Accept / Dismiss buttons',
-        accepted: 'Executes ProgramExerciseOverride rules immediately, signals Positive Mint "Applied to your plan" confirmation in-place inside the card (~900ms), then smoothly fades and auto-dismisses with zero extra components or taps',
+        accepted: 'Executes ProgramExerciseOverride rules immediately, signals Positive Mint "Applied to your program" confirmation in-place inside the card (~900ms), then smoothly fades and auto-dismisses with zero extra components or taps',
         dismissed: 'Persists DismissedCoachIntervention on UserProfile and fades the card out quietly (~180ms) with zero confirmation banner or undo toast',
       },
       touchTarget: '>= 44px Accept/Dismiss CTAs and pagination pill tabs',
@@ -2830,7 +2842,7 @@ export function buildAthleteKnowledgeGraph(
     if (planWeek && planned === 0 && weeklySets === 0) {
       recommendation = planWeek.volumeNotes?.muscles.includes(mKey)
         ? planWeek.volumeNotes.note
-        : `Not trained in your current plan.`;
+        : `Not trained in your current program.`;
     } else if (planWeek?.blockPhase === 'realisation') {
       recommendation = `Realisation (deload) week: fewer sets on purpose (${planned ?? 0} planned). Back to normal next week.`;
     } else if (planWeek && planned !== undefined) {
@@ -2839,8 +2851,8 @@ export function buildAthleteKnowledgeGraph(
         weeklySets < planned
           ? `${Math.round((planned - weeklySets) * 10) / 10} of ${planned} planned sets still to do in week ${planWeek.week}.`
           : weeklySets <= planned + 1
-          ? `On plan for week ${planWeek.week} (${weeklySets} of ${planned} sets). The usual range at your experience is ${personalMin}–${personalMax}.`
-          : `More than your plan this week (${weeklySets} sets; ${planned} planned).`;
+          ? `On program for week ${planWeek.week} (${weeklySets} of ${planned} sets). The usual range at your experience is ${personalMin}–${personalMax}.`
+          : `More than your program this week (${weeklySets} sets; ${planned} planned).`;
     } else if (weeklySets < personalMin) {
       recommendation = `Currently ${Math.round((personalMin - weeklySets) * 10) / 10} sets below your target range (${personalMin}–${personalMax} sets). Add 2–3 sets this week.`;
     } else if (stats.total > 0 && lengthenedBiasPct < 40) {

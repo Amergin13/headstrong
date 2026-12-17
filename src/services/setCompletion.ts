@@ -1,6 +1,7 @@
 import { ExerciseSession, LeverageUpgradeNudge, WorkoutSession, WorkoutSet } from '../engine/types';
 import { evaluateExerciseProgress, Milestone } from '../engine/milestones';
 import { isPillarBenchmarkExercise } from '../engine/strengthStandards';
+import { SESSION_LENGTH } from '../engine/sessionLength';
 import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { formatSentenceCase } from '../utils/typography';
 import { formatWeight, WeightUnit } from '../utils/units';
@@ -68,7 +69,7 @@ export function planRestAfterSet(
   const restSecs = exercise.restSeconds;
   const isCompound = isPillarBenchmarkExercise(exercise) && exercise.equipment !== 'bodyweight';
   const hasPlannedRest = restSecs !== undefined && restSecs > 0;
-  const seconds = restSecs === 0 ? 0 : hasPlannedRest ? (restSecs as number) : isCompound ? 150 : 90;
+  const seconds = restSecs === 0 ? 0 : hasPlannedRest ? (restSecs as number) : SESSION_LENGTH.defaultRestSeconds[isCompound ? 'primary' : 'secondary'];
 
   const workingSets = exercise.sets.filter(isWorking);
   const nextSet = exercise.sets.find((s) => !s.completed && s.id !== completedSetId);

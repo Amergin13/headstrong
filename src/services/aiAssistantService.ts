@@ -1,7 +1,8 @@
 import { currentRecoveryLog } from '../engine/readiness';
 import { formatTrainingDays, TRAINING_WEEKDAYS, trainingDaysOf, upcomingDaysThisWeek, weekdayOf } from './sessionSchedule';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
-import { soundsLikeSurveillance } from './coachPersonalization';
+import { minutesAvailableToday, soundsLikeSurveillance } from './coachPersonalization';
+import { minutesAvailableIn } from '../engine/sessionLength';
 import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
 import { DAY_MS, localDateOffset, localDateString, weekStart, workoutDay } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
@@ -762,7 +763,7 @@ export function buildCoachSystemPrompt(
       ? `, history ${completedDates[0]} to ${completedDates[completedDates.length - 1]}`
       : '';
   kgFacts.push(
-    `Plan: ${planPos.plan.name}, week ${planPos.week} of ${planPos.totalWeeks}, Phase ${planPos.phase.phaseNumber} (${planPos.phase.shortName}), ${planPos.overview.completedCount} of ${planPos.total} workouts in current run (${completedDates.length} workouts saved overall${historySpanClause})${streakDays > 0 ? `, ${streakDays}-day streak` : ''}.`
+    `Program: ${planPos.plan.name}, week ${planPos.week} of ${planPos.totalWeeks}, Phase ${planPos.phase.phaseNumber} (${planPos.phase.shortName}), ${planPos.overview.completedCount} of ${planPos.total} workouts in current run (${completedDates.length} workouts saved overall${historySpanClause})${streakDays > 0 ? `, ${streakDays}-day streak` : ''}.`
   );
   if ((!isFloorSlice || asksSteps) && (kg.stepsSummary.loggedDays > 0 || kg.stepsSummary.goalTarget)) {
     kgFacts.push(`Steps: ${kg.stepsSummary.summary}`);
@@ -888,9 +889,9 @@ export function buildCoachSystemPrompt(
       : 'none listed';
   const availablePlanNames = [
     ...(profile.customPlans ?? []).map((p) => `${p.name} (${p.id})`),
-    '6-Week Starter Plan (starter_6wk)',
-    '4-Day Starter Plan (starter_4day)',
-    ...(canUseMusclePlan(profile.email) ? ['6-Week Muscle Building Plan (muscle_building_6wk)'] : []),
+    '6-Week Starter (starter_6wk)',
+    '4-Day Starter (starter_4day)',
+    ...(canUseMusclePlan(profile.email) ? ['6-Week Muscle Building (muscle_building_6wk)'] : []),
   ].join('; ');
   const activePlanResolved = resolveActivePlan(profile);
   const overrideCount = (profile.programOverrides ?? []).filter((o) => o.planId === activePlanResolved.id).length;
@@ -960,13 +961,13 @@ export function buildCoachSystemPrompt(
       : '';
   const activeOverlay = resolveActiveOverlay(profile.activeEnvironmentOverlay).active;
   const overlayClause = activeOverlay ? ` (${activeOverlay.label})` : '';
-  const head = `You are ${VOICE_TONE_MATRIX.steadyVoice.replace(/^The /, 'the ').replace(/\.$/, '')}, speaking directly to ${athleteName || 'the athlete'} using "I" and "you". ${voicePersonaContract} ${personalizationContract} Front-load one direct sentence answering the question with the key figure or outcome first (no greeting, and never repeat visible set tables). Keep each paragraph to 1-2 short sentences, and use concise bold-lead bullets (- **Topic:** detail) for multi-part guidance unless the athlete asked for plain prose. Never draw charts, graphs or tables in text; the app shows its own chart beside your answer. For anything about their plan, weights, sets or progress, use only the facts below. When the athlete asks you to do something (even politely, "Can you..."), call the matching tool; when they only ask a question, answer it and change nothing. Training locations are named Gym, Home, Bodyweight / No equipment. Ask clarifying questions only when an essential target cannot be inferred. Never claim a mutation happened unless a tool call succeeded. ${MEDICAL_BOUNDARY.promptLine} For general training questions (timing, motivation, habits, technique, recovery, sleep, food), give practical, widely accepted advice in your own words without inventing numbers (avoid ungrounded weights, reps, sets, percentages, minutes, seconds, or hours—say "a short rest" or "a focused session" instead). Never say the plan or the facts don't cover something. Never call a muscle's sets enough unless it is on target. High recovery means today's targets stand. Don't praise effort the facts don't show. Never guess or invent how individual sets or reps went in past workouts. The plan sets weights and raises them itself when every set reaches the top of the range; never tell them to change the weight. When explaining a swapped or substituted lift, state plainly what it replaces, which muscle keeps growing, and that the original lift's progression stays intact—never use vague idioms like "standing in for" or "covering <exercise>". No hype, cheerleading or percentages; say why something works in one plain clause.
+  const head = `You are ${VOICE_TONE_MATRIX.steadyVoice.replace(/^The /, 'the ').replace(/\.$/, '')}, speaking directly to ${athleteName || 'the athlete'} using "I" and "you". ${voicePersonaContract} ${personalizationContract} Front-load one direct sentence answering the question with the key figure or outcome first (no greeting, and never repeat visible set tables). Keep each paragraph to 1-2 short sentences, and use concise bold-lead bullets (- **Topic:** detail) for multi-part guidance unless the athlete asked for plain prose. Never draw charts, graphs or tables in text; the app shows its own chart beside your answer. For anything about their program, weights, sets or progress, use only the facts below. When the athlete asks you to do something (even politely, "Can you..."), call the matching tool; when they only ask a question, answer it and change nothing. Training locations are named Gym, Home, Bodyweight / No equipment. Ask clarifying questions only when an essential target cannot be inferred. Never claim a mutation happened unless a tool call succeeded. ${MEDICAL_BOUNDARY.promptLine} For general training questions (timing, motivation, habits, technique, recovery, sleep, food), give practical, widely accepted advice in your own words without inventing numbers (avoid ungrounded weights, reps, sets, percentages, minutes, seconds, or hours—say "a short rest" or "a focused session" instead). Never say the program or the facts don't cover something. Never call a muscle's sets enough unless it is on target. High recovery means today's targets stand. Don't praise effort the facts don't show. Never guess or invent how individual sets or reps went in past workouts. The program sets weights and raises them itself when every set reaches the top of the range; never tell them to change the weight. When explaining a swapped or substituted lift, state plainly what it replaces, which muscle keeps growing, and that the original lift's progression stays intact—never use vague idioms like "standing in for" or "covering <exercise>". No hype, cheerleading or percentages; say why something works in one plain clause.
 Athlete: ${hasWeighIn ? `${formatWeight(bodyweightEmaKg, unit)}, ` : ''}${athleteAge && !cloud ? `age ${athleteAge}, ` : ''}location ${trainingLocationLabel(profile.activeLocation)}${overlayClause}, home gear: ${homeGearList}, goal ${goalLabel}, week ${planPos.week}/${planPos.totalWeeks}, recovery ${recovery}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}${readinessZClause}${
     latestBio && latestBio.sleepHours > 0 ? `, slept ${latestBio.sleepHours} h` : ''
   }.${placeFacts.length ? `\nViewing: ${placeFacts.join(' ')}.` : ''}`;
   const middle = [
     ...kgFacts,
-    `Available plans: ${availablePlanNames}.`,
+    `Available programs: ${availablePlanNames}.`,
     ...serializeContextEnvelopeForPrompt(contextEnvelope, {
       mode: coachMode,
       scope: contextScope,
@@ -975,7 +976,7 @@ Athlete: ${hasWeighIn ? `${formatWeight(bodyweightEmaKg, unit)}, ` : ''}${athlet
     }).split('\n'),
   ];
   const tail = [
-    `Today's plan (not done yet): ${activeWorkout?.name || 'rest'}: ${exercisesDesc || 'nothing planned'}.`,
+    `Today's workout (not done yet): ${activeWorkout?.name || 'rest'}: ${exercisesDesc || 'nothing planned'}.`,
     `Weekly hard sets (done of target): ${musclesDesc || 'none yet'}.`,
   ];
   return fitCoachPromptToBudget(head, middle, tail);
@@ -996,7 +997,7 @@ const PROMPT_DROP_ORDER: RegExp[] = [
   /^Strength levels: /,
   /^Body composition: /,
   /^Whoop telemetry: /,
-  /^Available plans: /,
+  /^Available programs: /,
   /^Joint load: /,
   /^Exercise note \(/,
 ];
@@ -1045,7 +1046,7 @@ export function misnamesEquipment(answer: string, exercises: { name: string; equ
 export function changesPlanWeight(answer: string): boolean {
   // Allow explaining how automatic double progression works (e.g. "the plan raises weight once all sets reach the top").
   const scrubbedRule = answer
-    .replace(/\b(?:the\s+plan|treise|double\s+progression|it)\s+(?:automatically\s+)?(?:raises?|increases?|lowers?|reduces?|adjusts?|bumps?|drops?)\s+(?:the\s+|your\s+)?(?:weight|load)\b/gi, '')
+    .replace(/\b(?:the\s+(?:plan|program)|treise|double\s+progression|it)\s+(?:automatically\s+)?(?:raises?|increases?|lowers?|reduces?|adjusts?|bumps?|drops?)\s+(?:the\s+|your\s+)?(?:weight|load)\b/gi, '')
     .replace(/\bweight\s+(?:goes\s+up|increases?|rises?|drops?|lowers?)\s+(?:automatically|by\s+itself|once|when|if)\b/gi, '')
     // "Lowering the weight slowly" is the lowering part of the rep, not a lighter load.
     .replace(/\b(?:lower|drop)(?:ping|ing|s|ed)?\s+(?:the\s+|your\s+)?(?:weight|bar|barbell|dumbbells?|load)\s+(?:slowly|quickly|fast|under\s+control|with\s+control|in\s+control|down|steadily|smoothly|over\s+(?:\d|two|three|four))/gi, '');
@@ -2272,7 +2273,7 @@ async function processAssistantMessageCore(
     applyToolOutcome(
       await executeCoachToolCall(
         'adjust_workout_volume',
-        { workout_id: activeWorkout.id, modifier_type: 'short_on_time', details: 'Shortened with the main lifts first, as offered' },
+        { workout_id: activeWorkout.id, modifier_type: 'short_on_time', target_minutes: minutesAvailableToday(input.threadMemory), details: 'Shortened with the main lifts first, as offered' },
         toolCtx
       )
     );
@@ -2586,6 +2587,7 @@ async function processAssistantMessageCore(
         workout_id: activeWorkout.id,
         modifier_type: modifierType,
         ...(targetSetsM ? { target_sets: parseInt(targetSetsM[1], 10) } : {}),
+        ...(modifierType === 'short_on_time' ? { target_minutes: minutesAvailableIn(cleanLowerForCmd) ?? minutesAvailableToday(input.threadMemory) } : {}),
         details: userMessage.trim().slice(0, 120),
       },
       toolCtx
@@ -2778,7 +2780,7 @@ async function processAssistantMessageCore(
         actionTaken.details = { week: targetWeek, location: targetLoc };
       }
       citations.push({
-        label: `Week ${targetWeek} Plan`,
+        label: `Week ${targetWeek} Program`,
         metric: 'Location Override',
         value: trainingLocationLabel(targetLoc),
       });
@@ -2865,7 +2867,7 @@ async function processAssistantMessageCore(
   ) {
     // Honest explanation without fabricating a green actionApplied receipt.
     answerText =
-      "Your training runs on 6-week plans shaped by your goal rather than a separate Push/Pull/Legs split: you can switch between the **3-Day Full Body** Starter Plan, the **4-Day Upper/Lower** Starter Plan, or any custom saved plan. Say \"switch to 4-day upper/lower\" or \"switch to 3-day full body\" whenever you want to change.";
+      "Your training runs on 6-week programs shaped by your goal rather than a separate Push/Pull/Legs split: you can switch between the **3-Day Full Body** Starter Program, the **4-Day Upper/Lower** Starter Program, or any custom saved program. Say \"switch to 4-day upper/lower\" or \"switch to 3-day full body\" whenever you want to change.";
   }
 
   // ============================================================================
@@ -2915,7 +2917,7 @@ async function processAssistantMessageCore(
     // "Should I skip today?" is a question: answer it from recovery and change nothing.
     const check = answerShouldTrain(activeWorkout, workouts, exerciseCatalog, readinessState);
     const lead = /^Not yet\. /.test(check) ? 'Yes, rest today. ' : /^Yes\. /.test(check) ? "You don't need to. " : '';
-    answerText = `${lead}${check.replace(/^(Not yet|Yes)\. /, '')} ${lead.startsWith('Yes') ? 'Say' : "If you'd rather rest, say"} "take a rest day" and ${activeWorkout.name} moves to tomorrow; missing a day doesn't set your plan back.`;
+    answerText = `${lead}${check.replace(/^(Not yet|Yes)\. /, '')} ${lead.startsWith('Yes') ? 'Say' : "If you'd rather rest, say"} "take a rest day" and ${activeWorkout.name} moves to tomorrow; missing a day doesn't set your program back.`;
   } else if (
     coachIntentMatches('rest_day', lowerMsg)
   ) {
@@ -3282,7 +3284,7 @@ async function processAssistantMessageCore(
         const athleteAge = standardsAge(profile);
         const parts = [
           `Goal: ${GOAL_DISPLAY_NAME[profile.goalPhase] ?? profile.goalPhase}`,
-          `Plan: ${planPos.plan.name} (Week ${planPos.week} of ${planPos.totalWeeks})`,
+          `Program: ${planPos.plan.name} (Week ${planPos.week} of ${planPos.totalWeeks})`,
           hasBw ? `7-day avg weight: ${formatPreciseWeight(bodyweightEmaKg, unit)}` : 'Weight: not logged yet',
           athleteAge ? `Age group: ${athleteAge} (${profile.gender === 'female' ? 'Female' : 'Male'} standards)` : `${profile.gender === 'female' ? 'Female' : 'Male'} standards`,
           `Recovery: ${recoveryLevelLabel(readinessState)}${kg.recoveryEfficiencyScore > 0 ? ` (${kg.recoveryEfficiencyScore}%)` : ''}`,
@@ -3415,7 +3417,7 @@ async function processAssistantMessageCore(
         } else if (kg.recoveryEfficiencyScore > 0) {
           answerText = `Your recovery looks normal${scoreText}${readings}. Follow today's targets as planned.`;
         } else {
-          answerText = `I don't have any recovery data from a watch yet, so your plan runs at normal effort. Connect a Pixel Watch, Fitbit or Whoop in Profile → Settings → Wearable & Recovery and I'll adjust each day to your sleep and heart rate. Meanwhile, your workout page shows when each muscle group has recovered from your last session.`;
+          answerText = `I don't have any recovery data from a watch yet, so your program runs at normal effort. Connect a Pixel Watch, Fitbit or Whoop in Profile → Settings → Wearable & Recovery and I'll adjust each day to your sleep and heart rate. Meanwhile, your workout page shows when each muscle group has recovered from your last session.`;
         }
 
         citations.push({
@@ -3534,7 +3536,7 @@ async function processAssistantMessageCore(
         }
         const stepLabel = formatWeight(PROGRESSION_RULES.barbellIncrementKg, profile.weightUnit || 'kg');
         answerText =
-          `Your plan does the job of a paper training diary, and I plan each next step for you:\n\n` +
+          `Your program does the job of a paper training diary, and I plan each next step for you:\n\n` +
           `• **Logging:** your weights, sets, reps, tempo and rest.\n` +
           `• **Double progression:** add reps within your range, then add weight (${stepLabel} on barbells) once every working set hits the top.\n` +
           `• **A queue that waits:** a missed session waits for you and adapts to gym, home or bodyweight workouts.`;
@@ -3558,7 +3560,7 @@ async function processAssistantMessageCore(
           `You can track body metrics friction-free with direct smart-device capture or quick manual logging:\n\n` +
           `• **RENPHO Smart Scale (Bluetooth):** Connect your RENPHO scale in **Progress → Body weight → Log weight** via Web Bluetooth (or Android native BLE) to capture weight, body fat %, and lean mass directly, or say "Log weight 80 kg" right here.\n` +
           `• **RENPHO Smart Body Tape Measure:** Capture circumference sites (Neck, Shoulder, Chest, Waist at the navel, Hip, Biceps, Thighs, Calves) in **Progress → Measurements**, or log any site in chat (e.g. "Log waist 82 cm").\n` +
-          `• **Wearable Telemetry:** Syncs with Fitbit, Whoop, Strava, and Android Health Connect to feed daily recovery readiness, sleep, steps, and active days into your plan.`;
+          `• **Wearable Telemetry:** Syncs with Fitbit, Whoop, Strava, and Android Health Connect to feed daily recovery readiness, sleep, steps, and active days into your program.`;
       } else if (
         /^(hi|hello|hey|heya|howdy|greetings|good\s*(morning|afternoon|evening)|help|who\s*are\s*you|what\s*can\s*you\s*do)\b/i.test(
           lowerMsg
@@ -3568,7 +3570,7 @@ async function processAssistantMessageCore(
         const workoutNameForGreeting = (activeWorkout?.exercises[0]?.name ?? 'a squat').toLowerCase();
         const greetPos = planPosition(profile, workouts, input.activities ?? []);
         // Per Personalisation & Memory Guidelines §4 (Name Use): never repeat the athlete's name at the start of a chat.
-        answerText = `Hey — I'm Treise, your strength coach. You're in Week ${greetPos.week} of ${greetPos.totalWeeks} on ${greetPos.plan.name}${activeWorkout?.name ? ` with **${activeWorkout.name}** queued` : ''}, and I can answer questions or update your workout, plan, goals, and logs directly.\n\nHere are a few things we can do right now:\n• "What am I lifting today?" or "Log 24 kg × 10 on ${workoutNameForGreeting}"\n• "Swap ${workoutNameForGreeting} across my whole program" or "Rebalance my program"\n• "Shorten today's workout" or "Switch to bodyweight today"\n• "Set a 100 kg bench press goal" or "Log waist 82 cm"\n• "Why did my weight change?" or "What does tempo 3010 mean?"\n\nWhat would you like to tackle first?`;
+        answerText = `Hey — I'm Treise, your strength coach. You're in Week ${greetPos.week} of ${greetPos.totalWeeks} on ${greetPos.plan.name}${activeWorkout?.name ? ` with **${activeWorkout.name}** queued` : ''}, and I can answer questions or update your workout, program, goals, and logs directly.\n\nHere are a few things we can do right now:\n• "What am I lifting today?" or "Log 24 kg × 10 on ${workoutNameForGreeting}"\n• "Swap ${workoutNameForGreeting} across my whole program" or "Rebalance my program"\n• "Shorten today's workout" or "Switch to bodyweight today"\n• "Set a 100 kg bench press goal" or "Log waist 82 cm"\n• "Why did my weight change?" or "What does tempo 3010 mean?"\n\nWhat would you like to tackle first?`;
       } else {
         // ============================================================================
         // 8. ATHLETIC COACHING & TACTICAL GUIDANCE
@@ -3655,7 +3657,7 @@ async function processAssistantMessageCore(
               return 'it named the wrong equipment for an exercise';
             }
             if (changesPlanWeight(answer)) {
-              return 'it told the athlete to choose or change a weight, but the plan sets every weight';
+              return 'it told the athlete to choose or change a weight, but the program sets every weight';
             }
             if (contradictsRecovery(answer, readinessState)) {
               return `it went against today's recovery, which is ${recoveryLevelLabel(readinessState)}`;
@@ -3664,7 +3666,7 @@ async function processAssistantMessageCore(
               return 'it gave a rep target without naming the exercise it belongs to';
             }
             if (contradictsPlanSchedule(answer)) {
-              return 'it suggested training every day, but the plan is 4 sessions a week';
+              return 'it suggested training every day, but the program is 4 sessions a week';
             }
             return null;
           };
@@ -4029,7 +4031,7 @@ async function processAssistantMessageCore(
                 bestSet
                   ? `Last time you did ${formatWeight(setWeightKg(bestSet), unit)}${pairSuffix} × ${bestSet.actualReps ?? bestSet.targetReps}.`
                   : "You haven't logged it yet, so the first session will set your starting point."
-              } Your plan sets the weight when it comes up.`;
+              } Your program sets the weight when it comes up.`;
               turnSubject = { kind: 'lift', exerciseId: targetEx.id, name: targetEx.name, intent: 'history' };
             } else {
             const workingSets = isWorkoutEx

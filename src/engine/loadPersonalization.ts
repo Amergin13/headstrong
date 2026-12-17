@@ -534,7 +534,7 @@ export function explainExerciseLoad(
     return decide('low_recovery_lighter', `${ex.name}: ${load(todayKg)} today, about 5% lighter because you chose the lighter option on a low-recovery day. Sets and reps stay the same.`);
   }
   if (ex.firstBackAfterDays !== undefined && todayKg <= lastKg + 0.01) {
-    return decide('first_back', `${ex.name}: stays at ${load(todayKg)}, the weight you last lifted, with one set fewer. It's your first workout in ${ex.firstBackAfterDays} days, so it restarts comfortably and the plan builds on from what you log.`);
+    return decide('first_back', `${ex.name}: stays at ${load(todayKg)}, the weight you last lifted, with one set fewer. It's your first workout in ${ex.firstBackAfterDays} days, so it restarts comfortably and the program builds on from what you log.`);
   }
   if (readinessState === 'Amber Shield' && todayKg <= lastKg + 0.01) {
     return decide('low_recovery_hold', `${ex.name}: stays at ${load(todayKg)} because your recovery is low today, so nothing goes up. Sets and reps stay as planned.`);

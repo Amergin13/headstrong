@@ -374,7 +374,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       priority: 'high',
       surface: 'program',
       badgeLabel: 'You asked to avoid',
-      title: `Swap ${lift(def.name)} in your plan`,
+      title: `Swap ${lift(def.name)} in your program`,
       rationale: `You asked to avoid ${def.name} (${edge.reason}). ${replacement.name} trains the same ${plainMuscleName(def.primaryMuscle)}; I can't say what is safe for an injury, so follow your doctor's or physiotherapist's guidance.`,
       ctaLabel: `Swap ${def.name} in program`,
       coachPrompt: `Swap ${def.name} for ${replacement.name} across my whole program because of ${edge.reason.toLowerCase()}`,
@@ -648,7 +648,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       surface: 'exercise',
       badgeLabel: 'Stalled lift',
       title: `Freshen up your ${lift(def.name)}`,
-      rationale: `Your ${lift(def.name)} has been flat for your last 3 sessions. Switching to ${lift(freshVariation.name)} for the rest of the plan gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
+      rationale: `Your ${lift(def.name)} has been flat for your last 3 sessions. Switching to ${lift(freshVariation.name)} for the rest of the program gives your ${plainMuscleName(def.primaryMuscle)} something new to adapt to.`,
       ctaLabel: `Rotate ${def.name} in program`,
       coachPrompt: `Swap stalled ${def.name} for ${freshVariation.name} across my whole program`,
       exerciseId: def.id,
@@ -664,7 +664,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
           replacementEquipment: freshVariation.equipment,
           replacementRepRange: freshVariation.defaultRepRange,
           reason: 'break 3-session plateau',
-          humanSummary: `${Lift(def.name)} becomes ${lift(freshVariation.name)} for the rest of the plan`,
+          humanSummary: `${Lift(def.name)} becomes ${lift(freshVariation.name)} for the rest of the program`,
         },
       ],
     });
@@ -783,7 +783,7 @@ const BLOCK_TIMING_HEADLINE: Record<BlockTimingKind, string> = {
 const BLOCK_TIMING_EFFECT: Record<BlockTimingKind, string> = {
   early_realisation: 'Your next workouts become week 6: about half the sets at the same weights, with easy effort.',
   extend_accumulation: 'Your next workouts repeat week 4 before the heavier week starts.',
-  skip_realisation: 'The plan starts again at week 1, with weights set from your latest numbers.',
+  skip_realisation: 'The program starts again at week 1, with weights set from your latest numbers.',
 };
 
 /** The block-timing suggestion for the athlete's plan right now, if any. */
@@ -842,7 +842,7 @@ export function blockTimingSuggestion(input: {
     reason: move.brief,
     rationale: `${move.reason} ${BLOCK_TIMING_EFFECT[move.kind]}`,
     ctaLabel: 'Accept',
-    coachPrompt: `Move my plan to week ${move.targetWeek}`,
+    coachPrompt: `Move my program to week ${move.targetWeek}`,
     athleteSex: profile.gender,
     remainingAffectedCount: sessions,
     totalAffectedCount: sessions,

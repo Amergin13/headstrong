@@ -181,6 +181,7 @@ export const LocalTestDrawer: React.FC<LocalTestDrawerProps> = ({
     'Recovery & Readiness',
     'Location & Units',
     'Standards & Cardio',
+    'Marketing Pictures',
   ];
 
   return (

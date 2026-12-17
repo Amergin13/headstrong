@@ -2106,7 +2106,7 @@ export const App: React.FC = () => {
       date: tomorrowStr,
     }));
     setToast({
-      message: `${activeWorkout.name} will be ready tomorrow. Missing a day doesn't set your plan back.`,
+      message: `${activeWorkout.name} will be ready tomorrow. Missing a day doesn't set your program back.`,
       tag: 'Rest day',
     });
   };

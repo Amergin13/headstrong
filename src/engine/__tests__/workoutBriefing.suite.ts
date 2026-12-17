@@ -7,8 +7,14 @@
 import { blockWeekLine, blockPhaseBrief, blockPhaseNumber, BLOCK_PHASE_GOAL_VALUE, BLOCK_LENGTH_WEEKS } from '../periodization';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { checkSummaryVoiceGuidelines } from '../../services/coachPersonalization';
-import { buildWorkoutBriefingLine, describeChangesSinceLastTime, measuredWorkoutMinutes, typicalWorkoutMinutes, WorkoutBriefingInput } from '../../services/workoutBriefing';
+import { buildWorkoutBriefingLine, describeChangesSinceLastTime, measuredWorkoutMinutes, planWorkoutFacts, typicalWorkoutMinutes, WorkoutBriefingInput } from '../../services/workoutBriefing';
 import { SEED_EXERCISES, generateSeedWorkouts } from '../../services/seedData';
+import { buildPlanOverview, generatePlanWorkout, isActiveSlot } from '../muscleBuildingProgram';
+import { minutesAvailableIn, plannedWorkoutMinutes, SESSION_LENGTH, sessionMinutesLeft, trimSessionToMinutes } from '../sessionLength';
+import { isPrimaryLift } from '../exerciseOrder';
+import { generateSmartWorkoutSession } from '../../services/workoutGenerator';
+import { isWorkingSet } from '../sets';
+import { getPlanById } from '../trainingPlans';
 import type { GoalPhase, WorkoutSession } from '../types';
 import type { SessionRecoveryGate } from '../recovery';
 
@@ -167,7 +173,7 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
   assert(blockPhaseBrief(2, 'Lean Bulk', false, 2).line.startsWith('Phase 2 '), 'A plan can number its own phases');
   assert(blockPhaseBrief(1, 'Lean Bulk', true).line === 'Week 1 finds your starting weights from your own lifts.', blockPhaseBrief(1, 'Lean Bulk', true).line);
   const newPlan = run({ startsNewPlan: true });
-  assert(newPlan.case === 'new_plan' && /^Today starts this plan from your last plan's lifts and [a-z]/.test(newPlan.text), `A new plan building on earlier lifts says so (${newPlan.text})`);
+  assert(newPlan.case === 'new_plan' && /^Today starts this program from your last program's lifts and [a-z]/.test(newPlan.text), `A new plan building on earlier lifts says so (${newPlan.text})`);
 
   // Line 2 from built sessions: sets against the last time this workout was done, weights from each card's decision.
   const seedHistory = generateSeedWorkouts();
@@ -196,4 +202,70 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
   }
 
   assert(typicalWorkoutMinutes(today, generateSeedWorkouts()) !== null && typicalWorkoutMinutes(today, []) === null && measuredWorkoutMinutes(today, []) === null, 'The eyebrow time is measured; none until a workout is timed');
+
+  // Program's workout rows: length and hard sets, planned to come and logged once done.
+  const rowPlan = getPlanById('starter_4day', 'Lean Bulk');
+  const rowOf = (history: WorkoutSession[], n: number) => buildPlanOverview(history, rowPlan).workouts.find((w) => w.workoutNumber === n)!;
+  const planned = rowPlan.templates.find((t) => t.workoutNumber === 1)!.exercises.reduce((n, e) => n + e.sets, 0);
+  const first = generatePlanWorkout(rowPlan, 1);
+  let logged = 0;
+  const finished: WorkoutSession = {
+    ...first,
+    completed: true,
+    durationMinutes: 47,
+    completedAt: `${first.date}T18:30:00.000Z`,
+    // Everything done but the last working set.
+    exercises: first.exercises.map((e) => ({
+      ...e,
+      sets: e.sets.map((st) => (isWorkingSet(st) && ++logged < planned ? { ...st, completed: true, actualReps: st.targetReps, actualRir: 2 } : { ...st, completed: false })),
+    })),
+  };
+  const toCome = planWorkoutFacts(rowOf([], 1), rowPlan);
+  const plannedMinutes = plannedWorkoutMinutes(rowPlan.templates.find((t) => t.workoutNumber === 1)!.exercises);
+  assert(toCome.minutes === plannedMinutes && toCome.hardSets.planned === planned && toCome.hardSets.done === undefined, `A workout to come shows its planned hard sets and length (${JSON.stringify(toCome)})`);
+  const doneRow = planWorkoutFacts(rowOf([finished], 1), rowPlan);
+  assert(doneRow.minutes === 47 && doneRow.hardSets.done === planned - 1 && doneRow.hardSets.planned === planned, `A finished workout shows its logged time and hard sets done of planned (${JSON.stringify(doneRow)})`);
+
+  // Every full week of the built-in plans takes 45–60 minutes, for every goal; weeks 1 and 6 have fewer sets, so less time.
+  for (const id of ['starter_6wk', 'starter_4day'] as const) {
+    for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
+      const plan = getPlanById(id, goal);
+      for (const t of plan.templates.filter((x) => !isActiveSlot(x))) {
+        const minutes = plannedWorkoutMinutes(t.exercises);
+        const where = `${id} ${goal} week ${t.week} ${t.title}: ${minutes} min`;
+        if (t.week === 1 || t.week === 6) assert(minutes >= 30 && minutes <= SESSION_LENGTH.maxMinutes, `An easy week is shorter (${where})`);
+        else assert(minutes >= SESSION_LENGTH.minMinutes && minutes <= SESSION_LENGTH.maxMinutes, `A full week takes 45–60 minutes (${where})`);
+        const session = generatePlanWorkout(plan, t.workoutNumber);
+        assert(sessionMinutesLeft(session) === minutes, `The Workout tab and Program agree on length (${where})`);
+
+        // Cut to the time available: it fits, main lifts keep at least as much of their work, and nothing rests for zero alone.
+        for (const available of [40, 30, 20]) {
+          const cut = trimSessionToMinutes(session.exercises, available);
+          const total = sessionMinutesLeft({ exercises: cut });
+          assert(total <= available && total >= Math.min(minutes, available) - 6, `Cut to ${available} minutes it takes ${total} (${where})`);
+          const setsOf = (list: typeof cut, primary: boolean) => list.filter((e) => isPrimaryLift(e) === primary).reduce((n, e) => n + e.sets.filter(isWorkingSet).length, 0);
+          const share = (primary: boolean) => setsOf(cut, primary) / setsOf(session.exercises, primary);
+          assert(share(true) >= share(false), `Main lifts keep the larger share of their sets at ${available} minutes (${where})`);
+          assert(cut.every((e, i) => e.restSeconds !== 0 || cut[i + 1]?.orderCode?.[0] === e.orderCode?.[0]), `No exercise is left without rest (${where})`);
+        }
+      }
+    }
+  }
+  for (const split of ['Push', 'Pull', 'Legs', 'Upper'] as const) {
+    for (const week of [2, 3, 4, 5]) {
+      const minutes = sessionMinutesLeft(generateSmartWorkoutSession(split, [], SEED_EXERCISES, 'Normal', week));
+      assert(minutes >= SESSION_LENGTH.minMinutes && minutes <= SESSION_LENGTH.maxMinutes, `${split} day off a plan takes 45–60 minutes in week ${week} (${minutes})`);
+    }
+  }
+
+  // Logged sets are never cut.
+  const started = { ...first, exercises: first.exercises.map((e, i) => (i === first.exercises.length - 1 ? { ...e, sets: e.sets.map((st) => ({ ...st, completed: true })) } : e)) };
+  const cutLate = trimSessionToMinutes(started.exercises, 10);
+  const lastId = first.exercises[first.exercises.length - 1].id;
+  assert(cutLate.find((e) => e.id === lastId)?.sets.length === first.exercises[first.exercises.length - 1].sets.length, 'Logged sets stay when a workout is cut');
+
+  assert(
+    minutesAvailableIn('i only have 30 minutes') === 30 && minutesAvailableIn('I have half an hour') === 30 && minutesAvailableIn('just 25 min today') === 25 && minutesAvailableIn('got an hour') === 60 && minutesAvailableIn('rest 3 minutes') === undefined,
+    'The minutes available are read from the athlete\'s words'
+  );
 }
