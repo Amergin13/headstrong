@@ -15,11 +15,13 @@ import { GOAL_RATE } from '../../services/progressSeries';
 import { runReadAloudQaGate } from '../contentStrategy';
 import { canSeeNutrition, isNutritionCode, loadNutritionUnlock, NUTRITION_PHONE_KEY, readNutritionLink, saveNutritionUnlock } from '../../services/nutritionAccess';
 import { exportAllUserDataJSON, importUserDataJSON, loadNutrition, permanentlyEraseAllUserData, saveNutrition } from '../../services/storage';
-import { isWorkoutTrainingDay, workoutWeekFor, type StripDay } from '../../services/sessionSchedule';
+import { firstWorkoutWeekChanges, isWorkoutTrainingDay, weekChangesFor, workoutWeekFor, type StripDay } from '../../services/sessionSchedule';
+import { generatePlanWorkout } from '../muscleBuildingProgram';
+import { resolveActivePlan } from '../trainingPlans';
 import type { UserProfile } from '../types';
 import { localDateString } from '../../utils/date';
 import { processAssistantMessage, type AssistantProcessInput } from '../../services/aiAssistantService';
-import { createTodaysActiveWorkout, generateSeedBiometrics, SAMPLE_DEMO_PROFILE, SEED_EXERCISES } from '../../services/seedData';
+import { createTodaysActiveWorkout, generateSeedBiometrics, NEW_USER_PROFILE, SAMPLE_DEMO_PROFILE, SEED_EXERCISES } from '../../services/seedData';
 
 type AssertFn = (condition: boolean, message: string) => void;
 
@@ -109,6 +111,29 @@ export async function runNutritionSuite(assert: AssertFn) {
   const week = workoutWeekFor({ profile: { ...SAMPLE_DEMO_PROFILE, habitAnchor: { ...SAMPLE_DEMO_PROFILE.habitAnchor, preferredDays: ['Mon', 'Wed', 'Fri'] }, weekDayChanges: undefined } as UserProfile, workouts: [], activeWorkout: createTodaysActiveWorkout(), plan: undefined, exerciseCatalog: SEED_EXERCISES });
   const ahead = week.filter((d) => !d.isToday && d.date > localDateString());
   assert(week.length === 7 && ahead.every((d) => isWorkoutTrainingDay(d) === ['Mon', 'Wed', 'Fri'].includes(d.label)), "Days ahead are training days exactly where Workout's week puts them");
+  // Sign up on each weekday with Mon, Wed and Fri chosen: today holds workout 1 on every tab, the days chosen stay as
+  // they are, nothing is logged, and next week is back to the usual days.
+  const signUp = { ...NEW_USER_PROFILE, programType: 'starter_6wk', habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] } } as UserProfile;
+  const signUpPlan = resolveActivePlan(signUp);
+  const firstWorkout = generatePlanWorkout(signUpPlan, 1);
+  for (let i = 0; i < 7; i++) {
+    const now = new Date(2026, 11, 14 + i, 9, 0).getTime();
+    const todayStr = localDateString(new Date(now));
+    const joined = { ...signUp, weekDayChanges: firstWorkoutWeekChanges(signUp, [], todayStr) };
+    const strip = workoutWeekFor({ profile: joined, workouts: [], activeWorkout: { ...firstWorkout, date: todayStr }, plan: signUpPlan, exerciseCatalog: SEED_EXERCISES, now });
+    const today = strip.find((d) => d.isToday)!;
+    const chosen = ['Mon', 'Wed', 'Fri'].includes(today.label);
+    assert(today.status === 'planned' && today.plannedSession?.programWorkoutNumber === 1 && isWorkoutTrainingDay(today), `Signing up on a ${today.label} opens on workout 1 on Workout, Nutrition and the coach`);
+    assert(strip.filter((d) => !d.isToday && d.status === 'planned').every((d) => ['Mon', 'Wed', 'Fri'].includes(d.label)) && strip.every((d) => d.status !== 'trained' && !d.missed), `After a ${today.label} sign-up every other workout is on a day they chose, and nothing is logged or missed`);
+    assert(joined.habitAnchor!.preferredDays!.join() === 'Mon,Wed,Fri' && (joined.weekDayChanges?.added ?? []).join() === (chosen ? '' : today.label), `A ${today.label} sign-up keeps the days chosen; today joins this week only when it isn't one of them`);
+    assert(weekChangesFor(joined.weekDayChanges, localDateString(new Date(2026, 11, 21 + i))) === undefined, `The week after a ${today.label} sign-up is back to the usual days`);
+    // Not today: logging a rest day moves the same workout to the next training day.
+    const rested = workoutWeekFor({ profile: joined, workouts: [], activeWorkout: { ...firstWorkout, date: localDateString(new Date(2026, 11, 15 + i)) }, plan: signUpPlan, exerciseCatalog: SEED_EXERCISES, now });
+    assert(!isWorkoutTrainingDay(rested.find((d) => d.isToday)!) && rested.find((d) => d.status === 'planned')?.plannedSession?.programWorkoutNumber === 1, `Logging a rest day on a ${today.label} sign-up keeps workout 1 next`);
+  }
+  const thursday = '2026-12-17';
+  assert(firstWorkoutWeekChanges({ habitAnchor: { preferredDays: [] } }, [], thursday) === undefined, '"It varies" has no days to add to');
+  assert(firstWorkoutWeekChanges(signUp, [{ ...firstWorkout, completed: true, date: thursday, completedAt: new Date(2026, 11, 17, 8).toISOString() }], thursday) === undefined, 'An imported log with a workout today adds nothing');
   const idle: StripDay = { date: DAY, label: 'Mon', isToday: true, status: 'rest' };
   const started = createTodaysActiveWorkout();
   started.exercises[0].sets[0].completed = true;

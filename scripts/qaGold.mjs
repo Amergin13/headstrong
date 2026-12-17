@@ -6,6 +6,7 @@
  *   npm run qa:gold            # every use case
  *   npm run qa:gold -- UC2 UC6 # only these
  *   npm run qa:gold -- UC2.4   # one standard
+ *   QA_GOLD_DAY=Thu npm run qa:gold   # every phone's clock starts on the next Thursday (today, if it is one)
  *
  * Prints a score per use case and writes docs/quality/gold-standard.md, which is this file's STANDARD as a
  * table. Add a standard here for every bug an athlete could meet; never loosen one to make it pass.
@@ -20,6 +21,12 @@ import { openPhone } from './qaDriver.mjs';
 const PORT = Number(process.env.QA_GOLD_PORT || 5177);
 const BASE = `http://127.0.0.1:${PORT}`;
 const PARALLEL = 4;
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Days from now to the next `weekday` (0 when it is today). */
+const daysUntil = (weekday) => (WEEKDAYS.indexOf(weekday) - new Date().getDay() + 7) % 7;
+const CLOCK = process.env.QA_GOLD_DAY;
+if (CLOCK && !WEEKDAYS.includes(CLOCK)) throw new Error(`QA_GOLD_DAY is one of ${WEEKDAYS.join(', ')}`);
 
 const ok = (cond, message) => {
   if (!cond) throw new Error(message);
@@ -83,6 +90,20 @@ const closeFinish = async (p) => {
   if (await p.has('Done')) await p.press('Done', { settle: 1000 });
 };
 
+/** The week strip: each day, whether it is today, and what it holds. */
+const weekStrip = async (p) =>
+  (await p.controls()).map((c) => /: (sun|mon|tue|wed|thu|fri|sat)(, today)?: (.+)/i.exec(c)).filter(Boolean)
+    .map(([, day, today, holds]) => ({ day: day.toLowerCase(), today: !!today, workout: /workout/i.test(holds) }));
+
+/** Closes the app and opens it on the next day the week strip has a workout, as an athlete who trains on their days does. */
+async function nextTrainingDay(p) {
+  for (let i = 0; i < 7; i++) {
+    await p.later(days(1), `${BASE}/`);
+    if ((await weekStrip(p)).find((d) => d.today)?.workout) return;
+  }
+  throw new Error('No workout on any of the next 7 days');
+}
+
 const snapshot = async (p) => Object.fromEntries(await Promise.all((await p.tables()).map(async (t) => [t, await p.sets(t)])));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const openSettings = async (p, section) => {
@@ -139,12 +160,24 @@ export const STANDARD = [
         const t = await p.tables();
         ok(t.length >= 4, `First workout has ${t.length} exercises`);
         ok(/week 1/i.test(await p.text()), 'The first workout does not say it is week 1');
-        const week = (await p.controls()).map((c) => /: (sun|mon|tue|wed|thu|fri|sat)(?:, today)?: (.+)/i.exec(c)).filter(Boolean);
-        const on = week.filter((d) => /workout/i.test(d[2])).map((d) => d[1].toLowerCase());
-        // Today can hold the first workout whatever day it is; every other training day is one they chose.
-        const today = new Date().toLocaleDateString('en-US', { weekday: 'short' }).toLowerCase();
-        ok(on.filter((d) => d !== today).every((d) => ['mon', 'wed', 'fri'].includes(d)) && on.length >= 2, `Chose Mon, Wed, Fri; the week shows ${on.join(', ')}`);
         ok(profile.goalPhase === 'Lean Bulk', `Goal saved as ${profile.goalPhase}`);
+        // Today can hold the first workout whatever day it is; every other training day is one they chose.
+        const opensOnWorkout = async (phone) => {
+          const signedUp = WEEKDAYS[phone.now().getDay()];
+          const week = await weekStrip(phone);
+          const on = week.filter((d) => d.workout);
+          ok((await phone.tables()).length >= 4 && on.some((d) => d.today), `Signing up on a ${signedUp} does not open on a workout`);
+          ok(on.filter((d) => !d.today).every((d) => ['mon', 'wed', 'fri'].includes(d.day)) && on.length >= 2, `Chose Mon, Wed, Fri on a ${signedUp}; the week shows ${on.map((d) => d.day).join(', ')}`);
+          const saved = await phone.savedJson('treise_profile_v3');
+          ok(saved.habitAnchor.preferredDays.join() === 'Mon,Wed,Fri', `The days chosen became ${saved.habitAnchor.preferredDays.join(', ')}`);
+          ok(!(await phone.savedJson('treise_workouts_v3'))?.length, 'Signing up logged a workout');
+        };
+        await opensOnWorkout(p);
+        for (const day of WEEKDAYS.filter((d) => d !== WEEKDAYS[p.now().getDay()])) {
+          const other = await open(at('fresh-onboarding'), { day: daysUntil(day) });
+          await onboard(other);
+          await opensOnWorkout(other);
+        }
       } },
       { good: 'A missed question says what is missing and keeps the answers already given.', async check(open) {
         const p = await open(at('fresh-onboarding'));
@@ -188,7 +221,7 @@ export const STANDARD = [
       { good: 'An imported workout log sets the first weights, so there is no calibration week.', async check(open) {
         const p = await open(at('fresh-onboarding'));
         const rows = [40, 33, 26, 19, 12, 5].flatMap((ago, i) => {
-          const d = new Date(Date.now() - ago * 864e5);
+          const d = new Date(p.now() - ago * 864e5);
           const when = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}, 18:00`;
           return [0, 1, 2].flatMap((s) => [`"Full",${JSON.stringify(when)},${JSON.stringify(when)},"Squat (Barbell)",${s},normal,${100 + i * 2.5},8`, `"Full",${JSON.stringify(when)},${JSON.stringify(when)},"Bench Press (Barbell)",${s},normal,${60 + i},8`]);
         });
@@ -292,12 +325,12 @@ export const STANDARD = [
         await trainAndFinish(p, { reps: (name) => (/squat/i.test(name) ? 10 : 8) });
         await closeFinish(p);
         // Full body A comes round again after Full body B.
-        await p.later(days(2), `${BASE}/`);
+        await nextTrainingDay(p);
         await trainAndFinish(p);
         await closeFinish(p);
-        await p.later(days(3), `${BASE}/`);
+        await nextTrainingDay(p);
         const next = await p.sets('Barbell back squat');
-        ok(next, `No squat on day 5: ${(await p.tables()).join(', ')}`);
+        ok(next, `No squat in the third workout: ${(await p.tables()).join(', ')}`);
         const was = Math.max(...before.map((s) => num(s.weight) || 0));
         const now = Math.max(...next.map((s) => num(s.weight) || 0));
         ok(now > was, `Squat stays at ${now} kg after every set reached the top of the range at ${was} kg`);
@@ -485,7 +518,10 @@ export const STANDARD = [
         const p = await open(at('fresh-onboarding'));
         await onboard(p);
         const first = await p.tables();
-        await p.later(days(9), `${BASE}/`);
+        ok(first.length >= 4, `First workout has ${first.length} exercises`);
+        // More than a week passes, then the app opens on a training day.
+        await p.later(days(8), `${BASE}/`);
+        await nextTrainingDay(p);
         ok(same(await p.tables(), first), 'The missed workout was replaced');
         await p.press('Program tab');
         ok(/up next|today/i.test(await p.text()), 'Program does not say what is next');
@@ -938,7 +974,7 @@ async function main() {
         for (let job = queue.shift(); job; job = queue.shift()) {
           const phones = [];
           const open = async (url, opts) => {
-            const p = await openPhone(browser, url, opts);
+            const p = await openPhone(browser, url, { day: CLOCK ? daysUntil(CLOCK) : 0, ...opts });
             phones.push(p);
             return p;
           };
@@ -967,7 +1003,7 @@ async function main() {
   results.sort((a, b) => jobs.findIndex((j) => j.id === a.id) - jobs.findIndex((j) => j.id === b.id));
   const met = results.filter((r) => r.pass).length;
   console.log(`\n${met} of ${results.length} standards met`);
-  if (!wanted.length) {
+  if (!wanted.length && !CLOCK) {
     fs.writeFileSync(reportFile, report(results));
     writeQaStatus('gold', { at: new Date().toISOString(), ...gitState(), met, total: results.length, notMet: results.filter((r) => !r.pass).map(({ id, good, why }) => ({ id, good, why: why.slice(0, 300) })) });
     console.log(`Report: ${path.relative(process.cwd(), reportFile)}`);

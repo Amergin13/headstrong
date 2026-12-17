@@ -64,8 +64,8 @@ const IN_PAGE = String.raw`(() => {
   };
 })()`;
 
-/** A phone with its own saved data. `seed` is localStorage to start from (as after an app update). */
-export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000 } = {}) {
+/** A phone with its own saved data. `seed` is localStorage to start from (as after an app update); `day` is how many days from now its clock starts. */
+export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000, day = 0 } = {}) {
   const { send, listeners } = browser;
   const { browserContextId } = await send('Target.createBrowserContext');
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -116,6 +116,8 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
       await cdp('Page.navigate', { url: to });
       await wait(ms);
     },
+    /** The date and time on the phone's clock. */
+    now: () => new Date(Date.now() + dayOffset * 864e5),
     /** The same phone, `days` later: the app is closed and opened again on that day. */
     async later(days, to) {
       await setClock(dayOffset + days);
@@ -184,6 +186,7 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
       await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
     },
   };
+  if (day) await setClock(day);
   if (url) await phone.goto(url);
   return phone;
 }
