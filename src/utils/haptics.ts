@@ -1,8 +1,15 @@
+import { isIosApp, sendAppMessage } from '../services/healthConnectBridge';
+
 /**
- * Web Vibration API helper for tactile gym floor feedback
+ * Tactile gym floor feedback: the Web Vibration API, or the iPhone app's own haptics (Safari has no vibration).
  */
 export function triggerHaptic(type: 'light' | 'medium' | 'success' | 'warning' = 'light'): void {
-  if (typeof window === 'undefined' || !('vibrate' in navigator)) return;
+  if (typeof window === 'undefined') return;
+  if (isIosApp()) {
+    sendAppMessage({ type: 'haptic', style: type });
+    return;
+  }
+  if (!('vibrate' in navigator)) return;
 
   try {
     switch (type) {

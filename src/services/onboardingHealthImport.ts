@@ -17,6 +17,7 @@ import {
   HealthConnectDemographics,
 } from './healthConnectProfile';
 import {
+  APPLE_HEALTH_EMPTY,
   isIosPlatform,
   parseAppleHealthXmlExport,
   parseHealthConnectExport,
@@ -176,6 +177,11 @@ export function importFromAppleHealthXml(
   };
 }
 
+/** Whether anything came back. iOS never says a category was refused, so an empty read is not a connection. */
+export function hasHealthReadings(r: OnboardingHealthImportResult): boolean {
+  return Boolean(r.gender || r.age || r.latestBodyweightKg || r.latestHeightCm || r.biometricDaysCount > 0 || r.sessionsCount > 0);
+}
+
 /** Concise, truthful 1-line summary of what Health Connect or Apple Health actually imported. */
 export function formatOnboardingHealthSummary(
   result: OnboardingHealthImportResult,
@@ -203,6 +209,7 @@ export function formatOnboardingHealthSummary(
   }
   if (parts.length === 0) {
     const hub = result.source.startsWith('apple_health') ? 'Apple Health' : resolveNativeHealthHubName(isIosPlatform());
+    if (hub === 'Apple Health') return APPLE_HEALTH_EMPTY;
     return `Connected — no recent ${hub} records found yet.`;
   }
   return parts.join(' · ');

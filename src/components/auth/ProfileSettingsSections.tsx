@@ -26,6 +26,7 @@ import {
 } from '../../engine/equipmentInventory';
 import { getWearableProviderMeta, WEARABLE_PROVIDERS } from '../../services/wearableSyncService';
 import { isIosPlatform } from '../../services/healthConnectService';
+import { isIosApp } from '../../services/healthConnectBridge';
 import { MIN_BACKUP_PASSPHRASE_LENGTH } from '../../services/encryptedBackup';
 import { buildPersonalBests } from '../../services/progressOverview';
 import { exportTelemetryReportJSON, getTelemetryGoalsSummary } from '../../services/telemetry';
@@ -43,6 +44,7 @@ import {
   getRestNotificationStatus,
   isRestChimeMuted,
   requestRestNotificationPermission,
+  watchRestNotificationStatus,
   RestNotificationStatus,
   setRestChimeMuted,
 } from '../../services/restAlerts';
@@ -173,10 +175,19 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
   };
   const [restChimeOn, setRestChimeOn] = useState(() => !isRestChimeMuted());
   const [restAlertStatus, setRestAlertStatus] = useState<RestNotificationStatus>(() => getRestNotificationStatus());
-  // Android app only (H1-19): a phone reminder when a workout no longer fits the week.
+  // The Android and iPhone apps (H1-19): a phone reminder when a workout no longer fits the week.
   const remindersAvailable = areNativeRemindersAvailable();
   const [weekRemindersOn, setWeekRemindersOn] = useState(() => weekRemindersEnabled());
   const [remindersAllowed, setRemindersAllowed] = useState(false);
+  // iPhone: one permission covers both, so allowing either answers the other.
+  useEffect(
+    () =>
+      watchRestNotificationStatus((status) => {
+        setRestAlertStatus(status);
+        setRemindersAllowed(status === 'granted');
+      }),
+    [remindersAvailable]
+  );
   useEffect(() => {
     if (!remindersAvailable) return;
     let live = true;
@@ -557,7 +568,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                         : 'Get a notification when rest ends, even with the phone locked.'
                   }
                 >
-                  {restAlertStatus === 'default' && (
+                  {(restAlertStatus === 'default' || (restAlertStatus === 'denied' && isIosApp())) && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -566,7 +577,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                       }}
                       className="wk-btn-secondary min-h-[44px] shrink-0"
                     >
-                      Allow
+                      {restAlertStatus === 'denied' ? 'Open settings' : 'Allow'}
                     </button>
                   )}
                 </SettingControlRow>
@@ -928,11 +939,11 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
 
       {/* 3. Activity Apps */}
       {onOpenActivityApps && (() => {
-        const connectedSources = [
+        const connectedSources = [...new Set([
           profile.stravaConnected ? 'Strava' : null,
           profile.healthConnectActivities ? (isIos ? 'Apple Health' : 'Health Connect') : null,
           activeWearableMeta?.name ?? null,
-        ].filter((label): label is string => Boolean(label));
+        ].filter((label): label is string => Boolean(label)))];
         return (
           <button
             type="button"
@@ -954,7 +965,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
             <p className="wk-caption mt-2">
               {connectedSources.length > 0
                 ? joinMeta(connectedSources)
-                : `Connect Strava, ${isIos ? 'Apple Health' : 'Health Connect'} or a watch`}
+                : `Connect ${isIos ? 'Apple Health' : 'Health Connect'} or a watch`}
             </p>
           </button>
         );
@@ -1494,7 +1505,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
               {showPrivacyDetails && (
                 <div className="wk-body mt-2 max-w-prose space-y-2">
                   <p>
-                    <strong style={{ color: 'var(--color-text-primary)' }}>Privacy:</strong> Your workouts, bodyweight and recovery logs are stored on this device. When you connect Whoop, data passes through our server only to fetch it and is not stored there. Health data is never sold or shared.
+                    <strong style={{ color: 'var(--color-text-primary)' }}>Privacy:</strong> Your workouts, bodyweight and recovery logs are stored on this device. When you connect Whoop, data passes through our server only to fetch it and is not stored there. Health data is never sold or used for advertising, and goes to Google&rsquo;s Gemini only if you allow coach answers from it.
                   </p>
                   <p>
                     <strong style={{ color: 'var(--color-text-primary)' }}>Fitness disclaimer:</strong> Recovery scores and target weights are for informational fitness tracking only and are not medical advice.
@@ -1508,6 +1519,9 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                     </a>
                     <a href="/terms.html" target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center hover:underline">
                       Terms of service &rarr;
+                    </a>
+                    <a href="mailto:hello@treise.app" className="min-h-[44px] inline-flex items-center hover:underline">
+                      Contact support &rarr;
                     </a>
                   </div>
                 </div>

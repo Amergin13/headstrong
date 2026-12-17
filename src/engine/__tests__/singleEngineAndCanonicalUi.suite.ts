@@ -1170,6 +1170,92 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
     'iOS WKWebView HealthKit bridge (attachIosHealthHandler) syncs Apple Health workouts, steps, biometrics, and profile demographics end-to-end'
   );
 
+  // The iPhone app (H1-08): what the page sends it and hides in it, with the app itself standing in.
+  {
+    const g = globalThis as any;
+    const hadWindow = 'window' in g;
+    const savedWindow = g.window;
+    const sent: any[] = [];
+    let permission: { granted: boolean; denied: boolean } = { granted: false, denied: false };
+    const handler = {
+      postMessage: (raw: string) => {
+        const msg = JSON.parse(raw);
+        sent.push(msg);
+        // The version comes with the status alone: the page missed the app's hello.
+        if (msg.type === 'status') receiveNativeBridgeMessage({ type: 'status', version: 6, provider: 'apple_health', available: true, granted: true });
+        if (msg.type === 'reminder-status') receiveNativeBridgeMessage({ type: 'reminder-status', ...permission });
+      },
+    };
+    g.window = Object.assign(Object.create(savedWindow ?? null), {
+      webkit: { messageHandlers: { treiseHealth: handler } },
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => true,
+    });
+    try {
+      const rest = await import('../../services/restAlerts');
+      const { areNativeRemindersAvailable } = await import('../../services/nativeReminders');
+      const { isNativeScaleAvailable } = await import('../../services/nativeScale');
+      const { canSeeNutrition } = await import('../../services/nutritionAccess');
+      const { answerAppHelp } = await import('../../services/coachAnswers');
+      const { hasHealthReadings, formatOnboardingHealthSummary } = await import('../../services/onboardingHealthImport');
+      const { triggerHaptic } = await import('../../utils/haptics');
+
+      attachIosHealthHandler(handler);
+      assert(areNativeRemindersAvailable(), 'The iPhone app offers reminders when only its status reply says the version');
+
+      const seen: string[] = [];
+      const stop = rest.watchRestNotificationStatus((s) => seen.push(s));
+      permission = { granted: false, denied: true };
+      receiveNativeBridgeMessage({ type: 'reminder-status', ...permission });
+      permission = { granted: true, denied: false };
+      receiveNativeBridgeMessage({ type: 'reminder-status', ...permission });
+      stop();
+      assert(seen.join() === 'default,denied,granted' && rest.getRestNotificationStatus() === 'granted', `Rest alerts follow the iPhone's own permission (${seen})`);
+
+      sent.length = 0;
+      const endsAt = Date.now() + 90_000;
+      const cancel = rest.scheduleNativeRestAlert(endsAt, { exerciseName: 'Barbell Back Squat', nextLabel: 'set 2 of 2' });
+      const set = sent.find((m) => m.type === 'reminder-set');
+      cancel();
+      assert(
+        set?.id === rest.REST_ALERT_ID && set.at === endsAt && set.body === 'Next up: set 2 of 2 (Barbell back squat)' &&
+          sent.some((m) => m.type === 'reminder-cancel' && m.id === rest.REST_ALERT_ID),
+        `The iPhone app is given the rest alert when the rest starts, and it is cancelled when the rest is skipped (${JSON.stringify(set)})`
+      );
+      sent.length = 0;
+      rest.scheduleNativeRestAlert(Date.now() - 1000, {});
+      assert(sent.length === 0, 'A rest already over is never scheduled');
+
+      triggerHaptic('light');
+      assert(sent.some((m) => m.type === 'haptic'), 'The iPhone app vibrates through its own bridge (web pages cannot on iPhone)');
+      assert(!isNativeScaleAvailable(), 'The iPhone app never offers the Bluetooth scale it cannot read');
+      assert(!canSeeNutrition({} as any, undefined), 'Nutrition is never in the iPhone app');
+
+      const help = answerAppHelp('connections', 'does it work with apple watch?', {} as any);
+      assert(/Apple Health/.test(help) && !/Android|Health Connect|Play Store/.test(help), `The iPhone coach names Apple Health and no other phone (${help})`);
+
+      const empty = { source: 'apple_health_bridge', biometrics: [], activities: [], biometricDaysCount: 0, sessionsCount: 0 } as any;
+      assert(
+        !hasHealthReadings(empty) && hasHealthReadings({ ...empty, biometricDaysCount: 1 }) && !/connected/i.test(formatOnboardingHealthSummary(empty, 'kg')),
+        'Apple Health that returns nothing is never said to be connected'
+      );
+    } finally {
+      if (hadWindow) g.window = savedWindow;
+      else delete g.window;
+      attachIosHealthHandler(null);
+    }
+  }
+
+  // iOS runs the service worker (opening without a connection) only when both halves are set.
+  const iosWebViewSrc = read('ios/Treise/WebViewController.swift');
+  const iosPlist = read('ios/Treise/Info.plist');
+  const boundDomains = iosPlist.slice(iosPlist.indexOf('WKAppBoundDomains'));
+  assert(
+    iosWebViewSrc.includes('limitsNavigationsToAppBoundDomains') && boundDomains.includes('treise.vercel.app') && boundDomains.includes('whoop.com'),
+    'The iPhone app opens without a connection, and Whoop sign-in is still one of its allowed sites'
+  );
+
   const swiftBridgeSrc = read('ios/Treise/HealthKitBridge.swift');
   const watchModalSrc = read('src/components/program/WatchSyncModal.tsx');
   const activityModalSrc = read('src/components/activity/ActivityConnectionsModal.tsx');
