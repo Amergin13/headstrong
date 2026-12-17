@@ -8,6 +8,7 @@ import stravaToken from '../api/strava/token';
 import stravaActivities from '../api/strava/activities';
 import coachGenerate, { resetCoachRateLimitForTests } from '../api/coach/generate';
 import telemetryIngest from '../api/telemetry/ingest';
+import foodBarcode, { resetFoodRateLimitForTests } from '../api/foods/barcode';
 import { EmittedMetricRecord, setMetricSinkForTests } from '../api/_lib/metrics';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -644,6 +645,107 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
   );
   delete process.env.GEMINI_API_KEY;
   setMetricSinkForTests(null);
+
+  // ---------------------------------------------------------------- Shared food list
+  console.log('\n[Shared food list]');
+  {
+    const db = new Map<string, string>();
+    let isDbUp = true;
+    let product: any = null;
+    let isOffUp = true;
+    // Answers Redis commands as the real one does: NX writes only when there is no record.
+    const redis = (command: any[]): unknown => {
+      const [name, key, value] = command;
+      if (name === 'GET') return db.get(key) ?? null;
+      if (name === 'SET') {
+        if (command.includes('NX') && db.has(key)) return null;
+        db.set(key, value);
+        return 'OK';
+      }
+      if (name === 'INCR') { db.set(key, String(Number(db.get(key) ?? 0) + 1)); return Number(db.get(key)); }
+      return 1;
+    };
+    const install = () => installFetch((url, init) =>
+      url.startsWith('https://db.test') ? (isDbUp ? { status: 200, body: { result: redis(JSON.parse(init.body)) } } : { status: 500, body: {} })
+      : url.startsWith('https://world.openfoodfacts.org/') ? (isOffUp ? (product ? { status: 200, body: { status: 1, product } } : { status: 404, body: {} }) : { status: 503, body: {} })
+      : undefined);
+    const toOff = () => calls.filter((c) => c.url.includes('openfoodfacts')).length;
+    const scan = async (body: any, headers: any = APP_HEADERS) => {
+      const r = mockRes();
+      await foodBarcode({ method: 'POST', headers, body }, r);
+      return r;
+    };
+    const foods = () => [...db.keys()].filter((k) => k.startsWith('food:'));
+    const CODE = '5000159407236';
+    const oat = { product_name: 'Oat bar', nutriments: { 'energy-kcal_100g': 400, proteins_100g: 8, carbohydrates_100g: 60, fat_100g: 14 } };
+    const yogurt = { name: 'Own brand yogurt', kind: 'protein', unit: 'g', per: 100, usual: 150, numbers: { kcal: 60, proteinG: 10, carbsG: 4, fatG: 0.2 } };
+    resetFoodRateLimitForTests();
+
+    product = oat;
+    install();
+    res = await scan({ code: CODE });
+    assert(res.statusCode === 200 && res.body.food.name === 'Oat bar' && res.body.shared === false && db.size === 0, 'With no database connected a product is still found, and reported as not saved');
+
+    process.env.KV_REST_API_URL = 'https://db.test';
+    process.env.KV_REST_API_TOKEN = 'db-token';
+    install();
+    const many = await Promise.all([1, 2, 3, 4, 5].map((n) => scan({ code: CODE }, { ...APP_HEADERS, 'x-forwarded-for': `10.1.0.${n}` })));
+    assert(many.every((r) => r.body.shared === true && r.body.food.id === `barcode-${CODE}`) && foods().length === 1, 'Five people scanning one product at the same moment leave one entry, and all get it');
+    assert(!/10\.1\.0|origin|address/i.test([...db.values()].join()), 'An entry holds nothing about who scanned it');
+
+    product = { ...oat, product_name: 'Renamed later' };
+    install();
+    res = await scan({ code: `0${CODE}` });
+    assert(res.body.food.name === 'Oat bar' && toOff() === 0 && foods().length === 1, 'The next scan, in any written form of the number, reads that entry and asks nobody else');
+    res = await scan({ code: CODE, food: { ...yogurt, name: 'Something else' } });
+    assert(res.body.food.name === 'Oat bar' && foods().length === 1, "A typed label can't replace an entry");
+
+    product = null;
+    install();
+    res = await scan({ code: '4006381333931' });
+    assert(res.statusCode === 200 && res.body.status === 'not_found' && foods().length === 1, 'A product nobody has is not found, and nothing is saved');
+    const typed = await Promise.all([yogurt, { ...yogurt, name: 'Yogurt, typed by another' }].map((food) => scan({ code: '4006381333931', food })));
+    assert(foods().length === 2 && typed[0].body.food.name === typed[1].body.food.name && typed.every((r) => r.body.shared), 'Two people typing the same product leave one entry, and both get it');
+    res = await scan({ code: '3017620422003', food: { ...yogurt, name: 'me@example.com' } });
+    assert(res.body.status === 'not_found' && foods().length === 2, "A label with someone's details in its name is not saved");
+
+    product = { product_name: 'Half a label', nutriments: { 'energy-kcal_100g': 100 } };
+    install();
+    res = await scan({ code: '3017620422003' });
+    assert(res.body.food.name === 'Half a label' && !res.body.shared && foods().length === 2, 'A product with figures missing is shown but not saved, so a full one can still be added');
+
+    isOffUp = false;
+    install();
+    res = await scan({ code: '3017620422003', food: yogurt });
+    assert(res.statusCode === 502 && foods().length === 2, "A typed label waits until Open Food Facts has answered");
+    res = await scan({ code: CODE });
+    assert(res.body.food.name === 'Oat bar', 'A product in the list is found while Open Food Facts is down');
+    isOffUp = true;
+
+    db.set('label-foods', '300');
+    product = null;
+    install();
+    res = await scan({ code: '3017620422003', food: yogurt });
+    assert(res.body.shared === false && foods().length === 2, 'Typed labels stop being added past the daily limit');
+
+    isDbUp = false;
+    product = oat;
+    install();
+    res = await scan({ code: '3017620422003' });
+    assert(res.statusCode === 200 && res.body.food.name === 'Oat bar' && res.body.shared === false, 'A database that is down never stops a lookup');
+    isDbUp = true;
+
+    install();
+    const refused = [await scan({ code: CODE }, {}), await scan({ code: '2000000000008' }), await scan({ code: '5000159407235' }), await scan({ code: '../x' })];
+    assert(refused.map((r) => r.statusCode).join() === '403,400,400,400' && calls.length === 0, "Other sites, a shop's own label and wrong numbers are refused before anything is asked");
+    resetFoodRateLimitForTests();
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await scan({ code: CODE })).statusCode);
+    assert(statuses.slice(0, 20).every((st) => st === 200) && statuses[20] === 429, 'One address can look up 20 products a minute');
+    delete process.env.KV_REST_API_URL;
+    delete process.env.KV_REST_API_TOKEN;
+    resetFoodRateLimitForTests();
+  }
 
   // ---------------------------------------------------------------- Deployability
   // package.json is "type": "module", so Vercel runs api/ as ES modules, which need explicit

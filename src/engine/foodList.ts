@@ -30,6 +30,10 @@ export interface Food {
   fdcId?: number;
   /** The barcode it was scanned from, so the next scan finds it without the internet. */
   barcode?: string;
+  /** Where a scanned product's figures come from. */
+  source?: 'open-food-facts' | 'label';
+  /** It is in the shared food list, under its barcode. */
+  shared?: boolean;
   /** Grams in one of it ("2 apples", "a slice of toast"); without it, one is the usual amount. A portion to check, not a measured figure. */
   each?: number;
   /** Grams in 1 ml, for what people measure by volume. */

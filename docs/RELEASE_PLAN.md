@@ -533,14 +533,16 @@ A trial for the owner's own use, not a decision on H3. Nobody else sees it: the 
 - [x] Protein, carbs and fat have their own colours (`COLOUR_ROLES`), apart from every status colour.
 - [x] The numbers (`src/engine/nutrition.ts`): an unknown figure is never zero, a new target never changes an earlier day, and a swap keeps the same protein, carbs or fat.
 - [x] 76 common foods with their USDA record (`src/engine/foodList.ts`); anything else is scanned, or typed from its label.
-- [x] Barcodes (`src/services/foodBarcode.ts`): read on the phone by its own reader or ours, looked up by number in Open Food Facts, then saved. A refused or busy camera, no connection and an unknown product each say what to do.
+- [x] Barcodes (`src/services/foodBarcode.ts`): read on the phone by its own reader or ours, looked up by number in the shared food list, then Open Food Facts, then saved. A refused or busy camera, no connection and an unknown product each say what to do.
+- [x] One shared food list (`api/foods/barcode.ts`, `api/_lib/foodStore.ts`): the first scan of a product by anyone adds it, and everyone after gets that entry. The barcode is the database's key and is only written when empty, so there is never a second one. Open Food Facts figures are read by the server; a typed label is checked first (`readLabelFood`). A product with figures missing isn't added.
+- [ ] Before others scan: a way to correct a wrong entry, and publish the list's Open Food Facts part under its licence (ODbL: credit and share alike).
 - [x] The coach knows it was opened on Nutrition: today's food first, food questions from the app's numbers, and `log_food` / `remove_food` from a sentence (“I have a cappuccino with 300ml of whole milk every morning”) with undo. Read on the phone (`src/engine/foodRequests.ts`); never sent to a model.
 - [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal, workouts or steps change. Nobody types a target or picks an activity level: the day comes from logged steps.
 - [x] No target under 18, to lose weight that is already low, or under 1,200 calories a day: those go to a doctor or registered dietitian.
 - [x] A plan pasted as text supplies the foods. It is checked before it is saved, and its amounts are fitted to the target.
 - [ ] Once the food safety change (H1-05) is in: no target for someone with a saved eating disorder or condition (`foodRiskAcross`). Until then the page asks them to follow their doctor's or dietitian's numbers.
 - [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
-- [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model (suite 86, `food-never-sent`).
+- [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model (suite 86, `food-never-sent`); the shared food list holds products, not people.
 - [x] Suite 91 and UC10 of the gold standard.
 - [ ] Scan real products with a real phone's camera (needs you).
 - [ ] Two weeks of use on a real phone (needs you).
