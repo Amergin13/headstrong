@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-17",
- "met": 94,
- "total": 94,
+ "met": 95,
+ "total": 95,
  "useCases": [
   {
    "id": "UC1",
@@ -1260,16 +1260,40 @@
     },
     {
      "id": "UC7.2",
+     "good": "Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart.",
+     "covers": [
+      "log_entry"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Progress tab”",
+      "Press “Strength. Open your strength standards, balance and personal bests”",
+      "Press “Log weight”",
+      "Type “80” in “Weight in kilograms”",
+      "Press “Save weight”",
+      "Press “Exercises”"
+     ],
+     "picture": "docs/quality/gold/UC7.2.webp"
+    },
+    {
+     "id": "UC7.3",
      "good": "Every personal best is a set the athlete really logged.",
      "covers": [],
      "met": true,
      "steps": [
       "Open the app as an athlete in week 3 of a 4-day plan"
      ],
-     "picture": "docs/quality/gold/UC7.2.webp"
+     "picture": "docs/quality/gold/UC7.3.webp"
     },
     {
-     "id": "UC7.3",
+     "id": "UC7.4",
      "good": "A workout finished today counts towards this week at once.",
      "covers": [],
      "met": true,
@@ -1317,10 +1341,10 @@
       "Press “Done”",
       "Press “Progress tab”"
      ],
-     "picture": "docs/quality/gold/UC7.3.webp"
+     "picture": "docs/quality/gold/UC7.4.webp"
     },
     {
-     "id": "UC7.4",
+     "id": "UC7.5",
      "good": "Deleting a past workout asks first and takes it out of every total.",
      "covers": [
       "delete_past_workout"
@@ -1332,10 +1356,10 @@
       "Press “Delete workout”",
       "Press “Confirm delete”"
      ],
-     "picture": "docs/quality/gold/UC7.4.webp"
+     "picture": "docs/quality/gold/UC7.5.webp"
     },
     {
-     "id": "UC7.5",
+     "id": "UC7.6",
      "good": "A new main goal changes the program and how progress is judged, under one name everywhere.",
      "covers": [
       "switch_goal_phase"
@@ -1349,10 +1373,10 @@
       "Press “Back to Progress”",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC7.5.webp"
+     "picture": "docs/quality/gold/UC7.6.webp"
     },
     {
-     "id": "UC7.6",
+     "id": "UC7.7",
      "good": "A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed.",
      "covers": [],
      "met": true,
@@ -1369,10 +1393,10 @@
       "Press “Remove your”",
       "Press “Back to Progress”"
      ],
-     "picture": "docs/quality/gold/UC7.6.webp"
+     "picture": "docs/quality/gold/UC7.7.webp"
     },
     {
-     "id": "UC7.7",
+     "id": "UC7.8",
      "good": "A measurement shows straight away, and a mistaken one can be taken off.",
      "covers": [
       "delete_entry"
@@ -1390,10 +1414,10 @@
       "Type “Delete my waist measurement from today” in “Message your coach”",
       "Press “Send message”"
      ],
-     "picture": "docs/quality/gold/UC7.7.webp"
+     "picture": "docs/quality/gold/UC7.8.webp"
     },
     {
-     "id": "UC7.8",
+     "id": "UC7.9",
      "good": "Progress shows the cards the athlete chose, and only those, after closing the app.",
      "covers": [
       "update_progress_widgets"
@@ -1410,10 +1434,10 @@
       "Press “Strength Strength trend”",
       "Press “Back to Progress”"
      ],
-     "picture": "docs/quality/gold/UC7.8.webp"
+     "picture": "docs/quality/gold/UC7.9.webp"
     },
     {
-     "id": "UC7.9",
+     "id": "UC7.10",
      "good": "An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them.",
      "covers": [],
      "met": true,
@@ -1422,7 +1446,7 @@
       "Press “Open details and history for Incline Dumbbell Press”",
       "Press “History”"
      ],
-     "picture": "docs/quality/gold/UC7.9.webp"
+     "picture": "docs/quality/gold/UC7.10.webp"
     }
    ]
   },
