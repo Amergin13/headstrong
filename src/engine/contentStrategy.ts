@@ -1267,6 +1267,9 @@ export const MEDICAL_BOUNDARY = {
   /** The whole reply to a medical condition, rehab, medication or "is it safe to train with…" question. */
   conditionReply:
     "I'm not able to give medical advice: I can't assess conditions, injuries, rehab or medication, or say whether it's safe to train with them. Please get guidance from a doctor or physiotherapist, and follow their advice on what to train. If they tell you to avoid certain exercises, tell me and I'll keep them out of your plan.",
+  /** The whole reply when someone under 18 is asking, or an adult asks for them. */
+  youngReply:
+    "Treise's weights, strength levels and plans are made for adults, so I can't say what's right to lift under 18. Please talk to a doctor first, and train with a qualified coach who can watch the technique in person. If you're under 18 yourself, bring a parent or guardian into it too.",
   /** Added when an injury or condition is saved to memory. */
   memoryReferral:
     "I can't advise on injuries, so please follow a doctor's or physiotherapist's guidance on what to train. I'll keep the exercises you ask me to avoid out of your plan.",

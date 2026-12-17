@@ -26,6 +26,7 @@ import {
   createEmptyThreadMemory,
   readConfirmationReply,
 } from '../../services/coachPersonalization';
+import { isUndoRequest } from '../../services/coachIntents';
 import { formatStateDiffText } from '../../services/coachTools';
 import { getActiveModelTier, getOnDeviceModelStatus } from '../../services/onDeviceModel';
 import { trackMetric } from '../../services/telemetry';
@@ -771,6 +772,20 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       }
     }
 
+    // "Undo that" does what the Undo button under the last change does.
+    if (isUndoRequest(text) && onUndoAction) {
+      const target = messages.find((m) => m.id === latestUndoableMessageId);
+      setInputMessage('');
+      setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text, timestamp: liveClockTime() }]);
+      if (target?.undoSnapshot) handleUndoMutation(target.id, target.undoSnapshot);
+      else
+        setMessages((prev) => [
+          ...prev,
+          { id: `undo-none-${Date.now()}`, sender: 'assistant', text: "There's no change from this chat left to undo.", timestamp: liveClockTime() },
+        ]);
+      return;
+    }
+
     stopReveal();
     triggerHaptic('light');
     if (messages.length <= 1) easeSheetFromHere();
@@ -1217,7 +1232,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   const sheetInner = (
     <div
       ref={sheetRef}
-      className={`${embedded ? 'relative w-full border flex flex-col overflow-hidden' : `${closing ? 'wk-sheet-down' : 'wk-sheet-up'} wk-chat-sheet relative w-full sm:max-w-md border-t flex flex-col overflow-hidden`}`}
+      className={`${embedded ? 'relative w-full border flex flex-col overflow-hidden' : `${closing ? 'wk-sheet-down' : 'wk-sheet-up'} wk-chat-sheet relative w-full sm:max-w-md border-t flex flex-col overflow-clip`}`}
       style={{
         borderColor: 'var(--color-border-strong)',
         background: 'linear-gradient(180deg, var(--color-bg-surface) 0%, var(--color-bg-canvas) 180px)',
@@ -1881,7 +1896,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               e.preventDefault();
               handleSendMessage();
             }}
-            className="flex items-end rounded-3xl pl-4 pr-2 py-2 gap-2"
+            className="wk-composer flex items-end rounded-3xl pl-4 pr-2 py-2 gap-2"
             style={{
               background: 'var(--wk-card)',
               border: '1px solid var(--color-border-strong)',

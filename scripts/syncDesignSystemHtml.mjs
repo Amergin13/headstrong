@@ -102,6 +102,7 @@ function buildHtmlDocument({ compiledCss, renderedRootMarkup }) {
         var catalogPanel = document.querySelector('[data-ds-page-panel="catalog"]');
         var flowsPanel = document.querySelector('[data-ds-page-panel="flows"]');
         var projectPanel = document.querySelector('[data-ds-page-panel="project"]');
+        var useCasesPanel = document.querySelector('[data-ds-page-panel="usecases"]');
         var catalogControls = document.querySelector('[data-ds-catalog-controls="true"]');
         var catalogNav = document.querySelector('[data-ds-catalog-nav="true"]');
         function setStandalonePage(pageId) {
@@ -109,6 +110,7 @@ function buildHtmlDocument({ compiledCss, renderedRootMarkup }) {
           if (catalogPanel) catalogPanel.style.display = isCatalog ? 'block' : 'none';
           if (flowsPanel) flowsPanel.style.display = pageId === 'flows' ? 'block' : 'none';
           if (projectPanel) projectPanel.style.display = pageId === 'project' ? 'block' : 'none';
+          if (useCasesPanel) useCasesPanel.style.display = pageId === 'usecases' ? 'block' : 'none';
           if (catalogControls) catalogControls.style.display = isCatalog ? 'flex' : 'none';
           if (catalogNav) catalogNav.style.display = isCatalog ? 'flex' : 'none';
           pageBtns.forEach(function (b) {
@@ -126,7 +128,8 @@ function buildHtmlDocument({ compiledCss, renderedRootMarkup }) {
           });
         });
         var startHash = window.location.hash.replace('#', '');
-        if (startHash === 'flows' || startHash === 'catalog' || startHash === 'project') setStandalonePage(startHash);
+        if (startHash === 'flows' || startHash === 'catalog' || startHash === 'project' || startHash === 'usecases') setStandalonePage(startHash);
+        else if (/^(UC\\d|ALL)/.test(startHash)) { setStandalonePage('usecases'); var target = document.getElementById(startHash); if (target) target.scrollIntoView(); }
         else if (startHash && document.getElementById(startHash) && catalogPanel && catalogPanel.contains(document.getElementById(startHash))) setStandalonePage('catalog');
         document.querySelectorAll('[data-ds-catalog-nav="true"] a').forEach(function (a) {
           a.addEventListener('click', function () { setStandalonePage('catalog'); });

@@ -426,7 +426,8 @@ export function restDayLines(
   const names = recovering.map((r) => plainMuscleName(r.muscle));
   const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
   const list = shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`;
-  const verb = past ? (names.length === 1 ? 'was' : 'were') : names.length === 1 ? 'is' : 'are';
+  const one = names.length === 1 && !names[0].endsWith('s'); // "your chest is", "your hamstrings are"
+  const verb = past ? (one ? 'was' : 'were') : one ? 'is' : 'are';
   const ready = formatReadyTime(recovering[0].readyAt, now);
   // Seen from a day already gone, "tomorrow" is the next day and "today" is later that day.
   const when = past ? ready.replace(/^tomorrow\b/, 'the next day').replace(/^today\b/, 'later that day').replace(/^in (\d+|1|under an) hours?$/, 'later that day') : ready;

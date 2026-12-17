@@ -28,7 +28,7 @@ import {
   CoachTurnSubject,
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
-import { classifySafetySignal, exerciseStressesBodyPart } from '../engine/safetySignals';
+import { classifySafetySignal, exerciseStressesBodyPart, straightQuotes } from '../engine/safetySignals';
 import { actionFor, isBodyReading, isTapeReading, mentionsIn, messageAllowsActions, readingTerms, TAPE_READINGS, termsPattern } from '../engine/objectModel';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { proteinTargetG } from '../engine/energyTargets';
@@ -77,7 +77,7 @@ import {
   resolveActivePlan,
 } from '../engine/trainingPlans';
 import { planWorkoutLabel } from '../engine/muscleBuildingProgram';
-import { formatPreciseWeight, formatWeight } from '../utils/units';
+import { formatPreciseWeight, formatWeight, LB_PER_KG } from '../utils/units';
 import { calculateWarmupPrescription } from '../engine/warmup';
 import { PROGRESSION_RULES } from '../engine/progressionRules';
 import { calculateE1RM, isTimedExercise, usesOneDumbbell, usesTwoDumbbells } from '../engine/e1rm';
@@ -134,6 +134,7 @@ import {
   findExerciseNamed,
   kitUnavailableIn,
   planPosition,
+  answerAppHelp,
 } from './coachAnswers';
 import { liftName, planLiftChanges, PLAN_LIFT_STEADY_KG } from './athleteGoals';
 import { sentenceCaseNamesInProse } from '../utils/typography';
@@ -389,8 +390,10 @@ async function anyModelReady(): Promise<boolean> {
 }
 
 export async function processAssistantMessage(
-  rawInput: AssistantProcessInput
+  typedInput: AssistantProcessInput
 ): Promise<AssistantProcessResult> {
+  // Phones type ’ where every pattern here has ', so "Shorten today’s workout" is read like "today's".
+  const rawInput = { ...typedInput, userMessage: straightQuotes(typedInput.userMessage) };
   // "Swap it" means the exercise this conversation is about (thread memory), resolved before anything reads the message.
   const exerciseIdIn = (text: string) => {
     const named = findExerciseNamed(text.toLowerCase(), rawInput.activeWorkout, rawInput.exerciseCatalog);
@@ -449,12 +452,15 @@ export async function processAssistantMessage(
         text: safety,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         answerSource: 'safety',
-        suggestedActions: buildSuggestedActions({
-          envelope,
-          place: input.place,
-          lastUserMessage: input.userMessage,
-          isSafetyResponse: true,
-        }),
+        // Stop and get help, or train with a qualified coach: no workout step belongs under either reply.
+        suggestedActions: ['urgent', 'young'].includes(classifySafetySignal(input.userMessage).level)
+          ? []
+          : buildSuggestedActions({
+              envelope,
+              place: input.place,
+              lastUserMessage: input.userMessage,
+              isSafetyResponse: true,
+            }),
       },
     };
   }
@@ -617,6 +623,7 @@ export function buildSafetyResponse(message: string, activeWorkout?: WorkoutSess
     );
   }
   if (signal.level === 'medical') return MEDICAL_BOUNDARY.conditionReply;
+  if (signal.level === 'young') return MEDICAL_BOUNDARY.youngReply;
   // "Sore" or "stiff" alone (normal muscle soreness) is handled by the regular coach.
   if (signal.level !== 'pain') return null;
   const part = signal.bodyPart;
@@ -1237,6 +1244,8 @@ const EQUIPMENT_KEYWORDS: { tag: HomeEquipmentTag; pattern: string; name: string
 /** Only these words may sit between the verb and the gear, so "got 8 reps on bench" isn't a purchase. */
 const EQUIPMENT_FILLER =
   '(?:\\s+(?:a|an|some|new|the|my|me|myself|our|this|that|adjustable|flat|incline|exercise|weight|lifting|workout|home|pair|set|of|second|spare|old|own))*';
+/** "Dumbbells up to 20 kg": the heaviest pair, said straight after the gear. */
+const EQUIPMENT_LIMIT = '(?:\\s+(?:that\\s+)?(?:go(?:es|ing)?\\s+)?(?:up\\s+to|to\\s+a\\s+max(?:imum)?\\s+of|max(?:imum)?)\\s+\\d+(?:\\.\\d+)?\\s*(?:kgs?|kilos?|lbs?|pounds?)?(?:\\s+each)?)?';
 /** "Bench" is also a lift: "got a new bench PR" and "have bench today" are about training, not gear. */
 const NOT_EQUIPMENT_AFTER =
   '(?!\\s+(?:press|presses|pressing|row|rows|curl|curls|fly|flies|flyes|squat|squats|raise|raises|extension|extensions|lunge|lunges|rdl|deadlift|deadlifts|pull|pulls|pr|prs|pb|pbs|max|1rm|e1rm|record|best|rep|reps|set|sets|today|tonight|tomorrow|day|session|workout|next)\\b)';
@@ -1248,6 +1257,13 @@ const EQUIPMENT_REMOVE_VERBS =
  * Extracts all home-gear additions/removals requested ("I got dumbbells and a bench",
  * "Can you add a pull-up bar to my home equipment?"), while ignoring questions and lift names.
  */
+function dumbbellLimitKg(lowerMsg: string, unit: 'kg' | 'lb'): number | undefined {
+  const m = /\b(?:dumbbells?|dbs?)\s+(?:that\s+)?(?:go(?:es|ing)?\s+)?(?:up\s+to|to\s+a\s+max(?:imum)?\s+of|max(?:imum)?)\s+(\d+(?:\.\d+)?)\s*(kgs?|kilos?|lbs?|pounds?)?/.exec(lowerMsg);
+  if (!m) return undefined;
+  const inLb = m[2] ? /^(?:lb|pound)/.test(m[2]) : unit === 'lb';
+  return inLb ? Number(m[1]) / LB_PER_KG : Number(m[1]);
+}
+
 function detectEquipmentChanges(
   lowerMsg: string
 ): { equipment: (typeof EQUIPMENT_KEYWORDS)[number]; action: 'add' | 'remove' }[] {
@@ -1270,7 +1286,7 @@ function detectEquipmentChanges(
 
   const scanAction = (verbs: string, action: 'add' | 'remove') => {
     const chainRegex = new RegExp(
-      `\\b(?:${verbs})${EQUIPMENT_FILLER}\\s+((?:${allPattern})(?:${NOT_EQUIPMENT_AFTER})(?:\\s*(?:,|and|&|\\+)${EQUIPMENT_FILLER}\\s*(?:${allPattern})(?:${NOT_EQUIPMENT_AFTER}))*)`,
+      `\\b(?:${verbs})${EQUIPMENT_FILLER}\\s+((?:${allPattern})(?:${NOT_EQUIPMENT_AFTER})${EQUIPMENT_LIMIT}(?:\\s*(?:,\\s*and|,|and|&|\\+)${EQUIPMENT_FILLER}\\s*(?:${allPattern})(?:${NOT_EQUIPMENT_AFTER})${EQUIPMENT_LIMIT})*)`,
       'gi'
     );
     for (const m of lowerMsg.matchAll(chainRegex)) {
@@ -1864,7 +1880,7 @@ async function processAssistantMessageCore(
 
   const overrideRecoveryIntent =
     !isAdvisoryQuestion &&
-    /\b(train\s+anyway|override\s+(?:the\s+)?recovery(?:\s+gate)?|unlock\s+(?:today'?s?\s+)?(?:workout|session)|let\s+me\s+train\s+today)\b/i.test(
+    /\b(train(?:ing)?\s+(?:today\s+)?anyway|override\s+(?:the\s+)?recovery(?:\s+gate)?|unlock\s+(?:today'?s?\s+)?(?:workout|session)|let\s+me\s+train\s+today)\b/i.test(
       cleanLowerForCmd
     );
 
@@ -2012,7 +2028,7 @@ async function processAssistantMessageCore(
       /\blighter\s+weights?\s+today\b|\b(?:take|knock)\s+(?:about\s+|around\s+)?\d+(?:\.\d+)?\s*%\s+off\b|\b(?:lower|lighten|reduce|drop)\s+(?:my\s+|the\s+)?(?:today'?s?\s+)?(?:weights|loads)\b|\bdeload\s+(?:today'?s?\s+)?(?:workout|weights|loads|session)\b|\b(?:shorten|trim)\s+(?:today'?s?\s+)?(?:workout|session)\b|\bmake\s+(?:today'?s?\s+)?(?:workout|session)\s+shorter\b/i.test(
         cleanLowerForCmd
       ) ||
-      /\bshorten\s+(?:today'?s?\s+)?(?:workout|session)\b|\badjust\s+(?:today'?s?\s+)?(?:workout|session)\s+to\s+(?:fit|be\s+shorter)\b/i.test(
+      /\bshorten\s+(?:it|this|(?:(?:my|the|this)\s+)?(?:today'?s?\s+)?(?:workout|session))\b|\b(?:make|keep)\s+(?:it|this|(?:(?:my|the|this)\s+)?(?:today'?s?\s+)?(?:workout|session)|today)\s+(?:a\s+(?:bit|little)\s+|even\s+|much\s+)?(?:shorter|quicker)\b|\badjust\s+(?:today'?s?\s+)?(?:workout|session)\s+to\s+(?:fit|be\s+shorter)\b/i.test(
         lowerMsg
       ));
   const volumeCmdMatch = !isAdvisoryQuestion && hasVolumeVerbTarget;
@@ -2155,6 +2171,23 @@ async function processAssistantMessageCore(
             cleanPromptForCmd
           )
         : null));
+  // "More chest work in my plan", "give my legs more volume": the plan gets more of that muscle, after a yes.
+  const moreOfMuscle = (() => {
+    if (isAdvisoryQuestion || resetProgramIntent || /\b(?:today'?s?|this\s+(?:workout|session))\b/.test(lowerMsg)) return null;
+    const muscle = '(chest|back|shoulders?|rear\\s*delts?|side\\s*delts?|quads?|hamstrings?|glutes?|biceps?|triceps?|calves|calf|legs?|arms?|abs|core)';
+    const work = '(?:work|volume|sets?|exercises?|training|focus)';
+    for (const pattern of [
+      `\\b(?:more|extra|additional)\\s+${muscle}\\s+${work}\\b`,
+      `\\b(?:more|extra|additional)\\s+${work}\\s+(?:on|for)\\s+(?:my\\s+|the\\s+)?${muscle}\\b`,
+      `\\bmore\\s+${muscle}\\b.*\\b(?:plan|program|programme|routine)\\b`,
+      `\\bgive\\s+(?:my\\s+)?${muscle}\\s+more\\b`,
+      `\\b(?:bring\\s+up|prioriti[sz]e|emphasi[sz]e)\\s+(?:my\\s+)?${muscle}\\b`,
+    ]) {
+      const m = new RegExp(pattern).exec(lowerMsg);
+      if (m) return m[1];
+    }
+    return null;
+  })();
   const rebalanceProgramIntent =
     !isAdvisoryQuestion &&
     !resetProgramIntent &&
@@ -2312,6 +2345,9 @@ async function processAssistantMessageCore(
   } else if (profileUpdateCandidate) {
     const outcome = await executeCoachToolCall('update_athlete_profile', profileUpdateCandidate, toolCtx);
     applyToolOutcome(outcome);
+  } else if (asks('delete_workout') || asks('connections') || asks('your_data')) {
+    // Things the athlete does on a screen: said once, with where to find it, whether asked or told.
+    answerText = answerAppHelp(asks('delete_workout') ? 'delete_workout' : asks('connections') ? 'connections' : 'your_data', lowerMsg, profile);
   } else if (dayScopeAnswer) {
     // "I can't make Monday": this week, or every week? Asked once, with both changes spelled out.
     answerText = dayScopeAnswer.text;
@@ -2429,6 +2465,13 @@ async function processAssistantMessageCore(
       toolCtx
     );
     applyToolOutcome(outcome);
+  } else if (moreOfMuscle) {
+    const outcome = await executeCoachToolCall(
+      'rebalance_program',
+      { target_muscle_or_pillar: moreOfMuscle, confirmation_required: wantsImmediateNoHitl ? false : undefined },
+      toolCtx
+    );
+    applyToolOutcome(outcome);
   } else if (rebalanceProgramIntent && !programSwapTwoMatch && !programAddMatch && !programRemoveMatch) {
     let focus: 'auto' | 'pull_vs_push' | 'level_gap' | 'left_right_symmetry' | 'plateau' | 'contraindication' | 'muscle_volume' = 'auto';
     if (/\bpull(?:ing)?\b|\bchin[\s-]?up|\bpoliquin\b/i.test(lowerMsg)) focus = 'pull_vs_push';
@@ -2533,7 +2576,7 @@ async function processAssistantMessageCore(
       ? 'increase_sets'
       : /\bdeload\b|\blighter\s+weights?\b|%\s+off\b|\b(?:lower|lighten|reduce|drop)\s+(?:my\s+|the\s+)?(?:today'?s?\s+)?(?:weights|loads)\b/i.test(cleanLowerForCmd)
         ? 'deload_load'
-        : /\b(shorten|trim|shorter)\b/i.test(cleanLowerForCmd)
+        : /\b(shorten|trim|shorter|quicker)\b/i.test(cleanLowerForCmd)
           ? 'short_on_time'
           : 'reduce_sets';
     const targetSetsM = /\b(?:to|at)\s+(\d+)\s+(?:working\s+)?sets?\b/i.exec(cleanLowerForCmd);
@@ -2669,10 +2712,14 @@ async function processAssistantMessageCore(
       applyToolOutcome(outcome);
     }
   } else if (matchedEquip) {
-    const toolCallsForEquip = equipmentChanges.map((change) => ({
-      name: 'update_home_equipment' as const,
-      args: { action: change.action, equipment: [change.equipment.tag] },
-    }));
+    const dumbbellMaxKg = dumbbellLimitKg(lowerMsg, profile.weightUnit || 'kg');
+    const toolCallsForEquip = (['remove', 'add'] as const)
+      .map((action) => ({ action, equipment: equipmentChanges.filter((c) => c.action === action).map((c) => c.equipment.tag) }))
+      .filter((c) => c.equipment.length > 0)
+      .map((c) => ({
+        name: 'update_home_equipment' as const,
+        args: { ...c, ...(c.action === 'add' && dumbbellMaxKg ? { dumbbell_max_kg: dumbbellMaxKg } : {}) },
+      }));
     const outcome =
       toolCallsForEquip.length === 1
         ? await executeCoachToolCall('update_home_equipment', toolCallsForEquip[0].args, toolCtx)

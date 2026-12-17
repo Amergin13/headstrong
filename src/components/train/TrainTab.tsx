@@ -532,7 +532,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   // Week name and rule from the shared training block (engine/periodization.ts).
   const phaseMeta = blockWeek(mesoWeek);
-  const recentCompletedWorkouts = workouts.filter((w) => w.completed).slice(0, 4);
+  const recentCompletedWorkouts = workouts
+    .filter((w) => w.completed)
+    .sort((a, b) => getWorkoutCompletedAt(b) - getWorkoutCompletedAt(a))
+    .slice(0, 4);
   const currentLoc = activeWorkout.location || profile.activeLocation || 'gym';
 
   // Unified advisory recovery status (combines local muscle recovery with systemic Amber Shield 1.2x multiplier).
@@ -542,8 +545,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const showTrainedTodaySummary =
     recoveryGate.trainedToday && completedSets === 0 && !activeWorkout.recoveryOverride;
   const set1Confirmation = evaluateSet1RirConfirmation(activeWorkout);
+  // "Train anyway" settles local recovery for this workout; low recovery across the body is still worth saying.
   const hasRecoveryAdvisory =
-    !recoveryGate.trainedToday && (!recoveryGate.isReady || readiness.state === 'Amber Shield');
+    !recoveryGate.trainedToday &&
+    ((!recoveryGate.isReady && !activeWorkout.recoveryOverride) || readiness.state === 'Amber Shield');
   const handleModulateSession = () => {
     trackMetric('recovery.modulation_applied', 1, {
       action: 'lighter_load',
@@ -721,9 +726,10 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           formatWeight: (kg) => units.formatPrecise(kg),
         });
       }),
-    // Facts use planned targets and history only, so ticking sets doesn't rewrite the notes.
+    // Facts use planned targets and history only, so ticking sets doesn't rewrite the notes. A new target
+    // (a change of unit, a lighter day) does: the line under the name always says the table's numbers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeWorkout.id, activeWorkout.exercises.map((e) => `${e.id}:${e.exerciseId}:${e.sets.length}`).join('|'), workouts, readiness.state, knowledgeGraph, programLabel, profile.goalPhase, units.unit, measuredBodyweightKg, biometrics]
+    [activeWorkout.id, activeWorkout.exercises.map((e) => `${e.id}:${e.exerciseId}:${e.sets.map((s) => `${s.targetWeightKg}x${s.targetReps}`).join(',')}`).join('|'), workouts, readiness.state, knowledgeGraph, programLabel, profile.goalPhase, units.unit, measuredBodyweightKg, biometrics]
   );
   const [generatedNotes, setGeneratedNotes] = useState<Record<string, string>>({});
   const noteKeys = exerciseNotes.map((n) => n.key).join('|');
@@ -1384,7 +1390,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             for (const w of ordered) {
               const found = w.exercises.find((e) => e.exerciseId === ex.exerciseId && e.athleteNotes?.trim());
               if (found?.athleteNotes?.trim()) {
-                return { date: w.date, text: found.athleteNotes.trim() };
+                return { date: formatShortDate(w.date, 'auto'), text: found.athleteNotes.trim() };
               }
             }
             return undefined;

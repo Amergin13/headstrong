@@ -58,6 +58,7 @@ import { BalanceCard } from '../components/analytics/BalanceCard';
 import { MuscleProgressCard } from '../components/analytics/MuscleProgressCard';
 import { ChartTimeline } from '../services/progressSeries';
 import { EndToEndFlowsBoard } from './EndToEndFlowsBoard';
+import { UseCasesBoard } from './UseCasesBoard';
 import { ProjectBoard } from './ProjectBoard';
 import { buildShowcaseFixtures } from './showcaseFixtures';
 import { parseDesignTokens, parseWkCssSpecs } from './tokenParser';
@@ -314,7 +315,7 @@ export const DesignSystemContent: React.FC<{
   unit: WeightUnit;
   onChangeUnit: (u: WeightUnit) => void;
 }> = ({ unit, onChangeUnit }) => {
-  const [activeDsPage, setActiveDsPage] = useState<'project' | 'catalog' | 'flows'>('project');
+  const [activeDsPage, setActiveDsPage] = useState<'project' | 'usecases' | 'catalog' | 'flows'>('project');
   const [previewWidth, setPreviewWidth] = useState<'448' | '375'>('448');
   const [activeNavTab, setActiveNavTab] = useState<TabId>('train');
   const [timeline, setTimeline] = useState<ChartTimeline>('1M');
@@ -383,6 +384,7 @@ export const DesignSystemContent: React.FC<{
     },
   ]);
   const [showToast, setShowToast] = useState(false);
+  const [restDemoEndsAt, setRestDemoEndsAt] = useState(0);
   const [openModal, setOpenModal] = useState<'rest' | 'plates' | 'swap' | 'exercise-detail' | 'coach' | 'onboarding' | 'onboarding-edit' | null>(null);
   const [runtimeMode, setRuntimeMode] = useState<'ssr' | 'http' | 'file'>('ssr');
   const [liveComputedVars, setLiveComputedVars] = useState<Record<string, string>>({});
@@ -507,6 +509,8 @@ export const DesignSystemContent: React.FC<{
         setActiveDsPage('flows');
       } else if (h === '#catalog' || q === 'catalog' || SECTIONS.some((s) => h === `#${s.id}`)) {
         setActiveDsPage('catalog');
+      } else if (h === '#usecases' || q === 'usecases' || /^#(uc\d|all)/.test(h)) {
+        setActiveDsPage('usecases');
       } else if (h === '#project' || q === 'project') {
         setActiveDsPage('project');
       }
@@ -632,7 +636,7 @@ export const DesignSystemContent: React.FC<{
 
               {/* Primary Design System Page Switcher: Catalog vs End-to-End Flows Board */}
               <div
-                className="wk-segments inline-grid grid-cols-3"
+                className="wk-segments inline-grid grid-cols-2 sm:grid-cols-4"
                 role="tablist"
                 aria-label="Design system pages"
                 style={{ background: 'var(--color-bg-surface)' }}
@@ -640,6 +644,7 @@ export const DesignSystemContent: React.FC<{
                 {(
                   [
                     { id: 'project', label: 'Project' },
+                    { id: 'usecases', label: 'Use cases' },
                     { id: 'catalog', label: 'Component catalog' },
                     { id: 'flows', label: 'End-to-end flows' },
                   ] as const
@@ -773,6 +778,14 @@ export const DesignSystemContent: React.FC<{
         style={{ display: activeDsPage === 'project' ? 'block' : 'none' }}
       >
         <ProjectBoard />
+      </div>
+
+      {/* Use cases page: what good looks like for each one, with the app doing it, from npm run qa:gold */}
+      <div
+        data-ds-page-panel="usecases"
+        style={{ display: activeDsPage === 'usecases' ? 'block' : 'none' }}
+      >
+        <UseCasesBoard />
       </div>
 
       {/* Page 2: End-to-End Product Flows Figma Board (kept mounted in SSR DOM, toggled cleanly) */}
@@ -3031,7 +3044,7 @@ export const DesignSystemContent: React.FC<{
                 <span className="wk-pill">ds-modal-dialog</span>
               </div>
               <p className="wk-body">Countdown between sets, from the program's rest, with what comes next and a close button that skips the rest.</p>
-              <button type="button" onClick={() => setOpenModal('rest')} className="wk-btn-secondary w-full min-h-[44px]">
+              <button type="button" onClick={() => { setRestDemoEndsAt(Date.now() + 90_000); setOpenModal('rest'); }} className="wk-btn-secondary w-full min-h-[44px]">
                 Open Rest Timer
               </button>
             </div>
@@ -3209,7 +3222,7 @@ export const DesignSystemContent: React.FC<{
       {/* Live Modals */}
       {openModal === 'rest' && (
         <RestTimerModal
-          initialSeconds={90}
+          endsAt={restDemoEndsAt}
           context={{
             exerciseName: fixtures.squatExercise.name,
             nextLabel: 'set 3 of 4',

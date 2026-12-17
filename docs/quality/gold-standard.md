@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**52 of 52 met.**
+**87 of 87 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -23,7 +23,7 @@ In under a minute a new athlete is looking at a first workout built from their o
 
 Between sets, with one hand, the athlete sees the next set, logs it in one tap and never loses it.
 
-**6 of 6 met**
+**11 of 11 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -33,12 +33,17 @@ Between sets, with one hand, the athlete sees the next set, logs it in one tap a
 | UC2.4 | Finishing keeps the workout even if the app closes before Done is pressed. | Met |
 | UC2.5 | Stopping part-way saves what was done and counts nothing else. | Met |
 | UC2.6 | An exercise is never in the same workout twice, wherever the athlete trains. | Met |
+| UC2.7 | An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the plan alone. | Met |
+| UC2.8 | “Last workout” opens the most recent one, and a number corrected there is corrected everywhere. | Met |
+| UC2.9 | A note stays with its exercise: it is there after closing the app and the next time the exercise comes round. | Met |
+| UC2.10 | Rest starts by itself after a set, says what is next, keeps time while the app is closed, and is skipped in one tap. | Met |
+| UC2.11 | Any workout of the week can be done first; the one it replaces stays in the week. | Met |
 
 ## UC3: Next session: weights, reps and sets move correctly
 
 What the athlete logs today is what their next targets are built from, and the card says why.
 
-**4 of 4 met**
+**5 of 5 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -46,6 +51,7 @@ What the athlete logs today is what their next targets are built from, and the c
 | UC3.2 | Falling short never raises the weight. | Met |
 | UC3.3 | After a month off, nothing is heavier than last time and the plan is where it was left. | Met |
 | UC3.4 | The card’s target line matches the set table under it. | Met |
+| UC3.5 | When the plan moves to a new phase, the workout changes the way Program said it would. | Met |
 
 ## UC4: Swap and location: gym, home, travel
 
@@ -64,19 +70,21 @@ When the kit or the place changes, the workout still trains the same muscles, an
 
 A bad night changes the advice, never the athlete’s freedom to train.
 
-**3 of 3 met**
+**5 of 5 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
 | UC5.1 | Low recovery offers about 5% lighter in one tap and the planned weights back in one more. | Met |
 | UC5.2 | Nothing blocks training on tired muscles: the first set logs straight away. | Met |
 | UC5.3 | With no watch connected, no sleep, heart rate or readiness number is shown. | Met |
+| UC5.4 | A rest day moves today’s workout on, says what happens next in plain words, and can be taken back. | Met |
+| UC5.5 | Told “I’m training anyway”, the coach steps aside: the workout is there at the planned weights. | Met |
 
 ## UC6: Program: is it working, where am I, what changes
 
 In one look: what this week holds, whether the plan is working, and one change worth making.
 
-**5 of 5 met**
+**12 of 12 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -85,12 +93,19 @@ In one look: what this week holds, whether the plan is working, and one change w
 | UC6.3 | Accepting a suggestion changes the plan once, says so, lists it, and one tap takes it out. | Met |
 | UC6.4 | A missed workout waits for the next training day; nothing is dropped. | Met |
 | UC6.5 | Changing program keeps the training history, and the old program’s place. | Met |
+| UC6.6 | Finishing the last week starts the next round of the plan at today’s weights, with every workout kept. | Met |
+| UC6.7 | Restarting the plan asks first, goes back to week 1 and keeps every logged workout. | Met |
+| UC6.8 | The training days picked hold every workout, on Workout and Program alike. | Met |
+| UC6.9 | A dismissed suggestion does not come back when the app is opened again. | Met |
+| UC6.10 | Every change made to the plan can be undone at once, and the plan is as it was. | Met |
+| UC6.11 | An exercise of the athlete’s own can be added and trained like any other. | Met |
+| UC6.12 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
 
 ## UC7: Progress: strength, body, insights
 
 The athlete sees whether it is working, from their own logs, with each fact said once.
 
-**4 of 4 met**
+**9 of 9 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -98,12 +113,17 @@ The athlete sees whether it is working, from their own logs, with each fact said
 | UC7.2 | Every personal best is a set the athlete really logged. | Met |
 | UC7.3 | A workout finished today counts towards this week at once. | Met |
 | UC7.4 | Deleting a past workout asks first and takes it out of every total. | Met |
+| UC7.5 | A new main goal changes the plan and how progress is judged, under one name everywhere. | Met |
+| UC7.6 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
+| UC7.7 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
+| UC7.8 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
+| UC7.9 | An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them. | Met |
 
 ## UC8: Coach: questions, actions, safety
 
 Ask anything and get a true, short answer from your own data; change nothing unless asked; send pain to a professional.
 
-**4 of 4 met**
+**11 of 11 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -111,12 +131,19 @@ Ask anything and get a true, short answer from your own data; change nothing unl
 | UC8.2 | An action does what was asked, says so, and Undo restores it. | Met |
 | UC8.3 | Pain always gets a doctor or physiotherapist, never a diagnosis or a workaround. | Met |
 | UC8.4 | Nothing is sent to Google until the athlete allows it, and Not now is respected. | Met |
+| UC8.5 | Each change asked for in words is made exactly: add a set, add an exercise, log a set, make it shorter. | Met |
+| UC8.6 | Typing “undo that” does what the Undo button does. | Met |
+| UC8.7 | What it is asked to remember it keeps, lists when asked, and forgets when told. | Met |
+| UC8.8 | A change to the whole plan is shown and agreed before it is made. | Met |
+| UC8.9 | What it can’t do, it says, with where to do it; it never answers a different question. | Met |
+| UC8.10 | Someone who says they are under 18 is never sent to lift as planned; chest pain and dizziness stop the workout. | Met |
+| UC8.11 | Told what kit is at home, it keeps every part of it, with the heaviest dumbbell, and says only what changed. | Met |
 
 ## UC9: Units and saved data
 
 The athlete’s unit everywhere, and their training history never lost.
 
-**4 of 4 met**
+**8 of 8 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -124,12 +151,16 @@ The athlete’s unit everywhere, and their training history never lost.
 | UC9.2 | Switching to lb and back leaves every weight as it was. | Met |
 | UC9.3 | A backup restores everything on a new phone. | Met |
 | UC9.4 | Delete all data asks first, then leaves nothing. | Met |
+| UC9.5 | With no connection the app opens, trains and saves. | Met |
+| UC9.6 | With the app open twice, a set logged in one shows in the other and neither overwrites it. | Met |
+| UC9.7 | A file that isn’t a backup changes nothing, and the app says so. | Met |
+| UC9.8 | A setting keeps its choice after closing the app, and the workout follows it. | Met |
 
 ## UC10: Nutrition, on the phone it is unlocked for
 
 One page for food, with a plan, only targets or neither; nobody else can tell it exists.
 
-**7 of 7 met**
+**8 of 8 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -140,12 +171,13 @@ One page for food, with a plan, only targets or neither; nobody else can tell it
 | UC10.5 | A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label, for everyone. | Met |
 | UC10.6 | The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent. | Met |
 | UC10.7 | Training and rest days are the Workout tab's: the same week shows on both, and Nutrition cannot change a day. | Met |
+| UC10.8 | A wrong food or amount is corrected where it is shown, every total follows, and yesterday is left as it was. | Met |
 
 ## ALL: Every screen
 
 Every control can be found, reached, named and left again.
 
-**5 of 5 met**
+**8 of 8 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -154,3 +186,6 @@ Every control can be found, reached, named and left again.
 | ALL.3 | The coach’s and app’s wording never uses a phrase the house style rules out. | Met |
 | ALL.4 | All text can be read against what is behind it (4.5 to 1, or 3 to 1 for large text). | Met |
 | ALL.5 | Nothing sits over the finish screen. | Met |
+| ALL.6 | On the narrowest phone, or with the largest text, nothing is cut off and the page never scrolls sideways. | Met |
+| ALL.7 | The end of every page can be read above the bar at the bottom, which steps back while scrolling down and returns on the way up. | Met |
+| ALL.8 | With reduced motion on, nothing slides or bounces. | Met |
