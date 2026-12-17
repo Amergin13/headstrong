@@ -28,9 +28,9 @@ const PROGRAM_LABELS: Record<string, string> = {
   ppl: 'PPL Classic',
   upper_lower: 'Upper / Lower',
   full_body: 'Full Body',
-  muscle_building_6wk: '6-Week Muscle Building Plan',
-  starter_6wk: '6-Week Starter Plan',
-  starter_4day: '6-Week Starter Plan',
+  muscle_building_6wk: '6-Week Muscle Building Program',
+  starter_6wk: '6-Week Starter Program',
+  starter_4day: '6-Week Starter Program',
 };
 
 const STRENGTH_PILLARS: StrengthPillar[] = [

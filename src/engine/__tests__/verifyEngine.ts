@@ -16,6 +16,7 @@ import { calculateDailyReadiness } from '../readiness';
 import { findLastCompletedExerciseSession, prescribeDoubleProgression } from '../progression';
 import { calculateWci } from '../wci';
 import { kilgoreThresholdsKg, KILGORE_STANDARDS } from '../kilgoreStandards';
+import { sessionMinutesLeft } from '../sessionLength';
 import { getThresholds, POLIQUIN_CHIN_UP_TO_BENCH, standardsAge } from '../strengthStandards';
 import { generate7PillarRadarData } from '../vitality';
 import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession, resolveWorkoutDisplaySettings } from '../types';
@@ -3941,6 +3942,13 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           leftTrained[0] === undefined,
         `This week's workouts left go on the next training days; past Sunday they read "Next week" (${left.join(',')})`
       );
+      assert(
+        sched.workoutRowDayLabel('2026-12-04', '2026-12-03') === 'Fri' &&
+          sched.workoutRowDayLabel('2026-11-30', '2026-12-03') === 'Mon' &&
+          sched.workoutRowDayLabel('2026-11-27', '2026-12-03') === 'Fri, Nov 27' &&
+          sched.workoutRowDayLabel(undefined, '2026-12-03') === 'Next week',
+        'A workout row names the weekday this week, the full date outside it, and "Next week" past Sunday'
+      );
       const trainedOn = (...days: string[]) =>
         days.map((d) => ({ ...generate6WeekMuscleBuildingWorkout(1, 80), completed: true, date: d, completedAt: new Date(`${d}T18:00:00`).toISOString() }));
       // Monday 2026-12-07 trained; today is Thursday the 10th.
@@ -4476,7 +4484,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
         // Only changes the app makes itself: no free day, so the one option is to let a workout wait (nothing to ask the coach).
         behind.options.map((o) => o.kind).join(',') === 'next_week' &&
         behind.options[0].headline === 'Let Lower body B move into next week' &&
-        behind.options[0].reason === 'The plan waits; its sets still count toward week 3.' &&
+        behind.options[0].reason === 'The program waits; its sets still count toward week 3.' &&
         addDay?.options[0]?.kind === 'add_day' &&
         // The added day names the workout that lands on it (H1-19): today, the next workout in order.
         addDay.options[0].headline === 'Train upper body B today' &&
@@ -6377,15 +6385,19 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const great = await ask('i feel great today');
       assert(!/protein/i.test(great), '"I feel great" is not a food question ("eat" inside "great")');
       const short = await ask('i only have 30 minutes');
-      assert(has(short, firstEx.name) && !/^Today is \*\*/.test(short), 'Short on time: keep the first exercises, in order');
+const usual = sessionMinutesLeft(active);
+      assert(
+        usual <= 30 ? /fits the 30 you have/.test(short) : short.includes(`about ${usual} minutes`) && has(short, firstEx.name) && Number(/cut it to about (\d+)/.exec(short)?.[1]) <= 30,
+        `Short on time: says the planned length and what fits (got "${short.slice(0, 160)}")`
+      );
       const timed = workouts.filter((w) => w.completed && (w.durationMinutes ?? 0) > 0 && w.name === active.name);
       const howLong = await ask('how long will today take');
       assert(
-        !/rest timer/.test(howLong) && (timed.length ? howLong.includes(`${Math.round(timed[timed.length - 1].durationMinutes!)}`) : /don't have a measured time/.test(howLong)),
-        `Workout length comes from measured sessions only (got "${howLong.slice(0, 80)}")`
+        !/rest timer/.test(howLong) && howLong.includes(`about ${usual} minutes`) && (!timed.length || howLong.includes(`${Math.round(timed[timed.length - 1].durationMinutes!)}`)),
+        `Workout length is the planned one, then what the athlete's own have taken (got "${howLong.slice(0, 80)}")`
       );
       const neverTimed = answerEverydayQuestion({ lowerMsg: 'how long will today take', profile: NEW_USER_PROFILE, activeWorkout: active, workouts: [], biometrics: [], exerciseCatalog: exercises, readinessState: 'Normal', bodyweightEmaKg: 80, progressSummary: () => '', strengthLevels: () => '' });
-      assert(/don't have a measured time/.test(neverTimed ?? '') && !/\d+ minutes/.test(neverTimed ?? ''), 'With no finished workout, no workout length is invented');
+      assert((neverTimed ?? '').includes(`about ${usual} minutes`) && !/Your last/.test(neverTimed ?? ''), 'With no finished workout, only the planned length is given');
       const missed = await ask('i missed a week, what now');
       assert(/nothing to make up/.test(missed) && missed.includes(`${nextNumber} of ${plan.templates.length}`), 'Missed sessions: the plan waits at the same session, nothing to make up');
       const sore = await ask("i'm sore from yesterday");
@@ -6882,7 +6894,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           // Changing goals: the plan's goals are the defaults, and the athlete's changes are saved.
           {
             const planDefault = goalsMod2.sessionsPerWeekTarget(NEW_USER_PROFILE);
-            assert(planDefault.fromPlan && planDefault.perWeek === resolveActivePlan(NEW_USER_PROFILE).workoutsPerWeek && fixed[0].fromPlan && /what your plan is built on/.test(fixed[0].method), 'By default the weekly goal is the plan\'s sessions a week');
+            assert(planDefault.fromPlan && planDefault.perWeek === resolveActivePlan(NEW_USER_PROFILE).workoutsPerWeek && fixed[0].fromPlan && /what your program is built on/.test(fixed[0].method), 'By default the weekly goal is the plan\'s sessions a week');
             const three = goalsMod2.buildAthleteGoals({ profile: { ...NEW_USER_PROFILE, goalSettings: { sessionsPerWeek: 3 } }, workouts: history, biometrics: weighIns, bodyweightKg: 81.5, now });
             const threeFreq = three[0].measure as any;
             const threeRing = ov.buildGoalRings(three, fmtKg)[0];
@@ -6896,7 +6908,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
                 threeRing.weeks!.length === 4 &&
                 threeRing.months!.length === 12 &&
                 threeRing.months!.slice(10).join(',') === 'on,off' &&
-                /You set 3 a week; your plan is built on 4/.test(three[0].method),
+                /You set 3 a week; your program is built on 4/.test(three[0].method),
               `Only the inner day ring varies (${threeRing.segments.length}); the rings outside it stay 4 weeks and 12 months (${three[0].detail})`
             );
             for (const bad of [0, 1, 8, 2.5, NaN]) {
@@ -13024,7 +13036,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         strengthAgreesWithLine1: /back squat is up/.test(bulk.lines[0]) && bulk.signs.find((x) => x.id === 'strength')?.state === 'met' && bulk.verdict === 'on_track',
         rowsNotRepeated: bulk.signs.filter((x) => x.inSummary).map((x) => x.id).sort().join() === 'strength,weight',
         // A later run with nothing logged yet starts from the last run's weights, not a "first workout".
-        laterRun: /starts from the weights you finished the plan on/.test(
+        laterRun: /starts from the weights you finished the program on/.test(
           buildPlanGoalStory({ profile: profileFor('Lean Bulk'), workouts: [], biometrics: [], plan: bulkPlan, overview: { ...buildPlanOverview([], bulkPlan), cycleNumber: 2, calibrating: false } }).lines[0]
         ),
         jobs: roadBulk.map((r) => r.job).join('|') === 'Stack hard sets|Turn muscle into strength|See your new strength',
@@ -14065,7 +14077,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     assert(
       balanceCardSrc.includes('onFixImbalanceWithCoach') &&
         !exDetailSrc.includes('onAskCoachToAdapt') &&
-        progPlanSrc.includes('Changes to your plan') &&
+        progPlanSrc.includes('Changes to your program') &&
         progPlanSrc.includes('Reset all') &&
         chatModalSrc.includes('initialPrompt') &&
         chatModalSrc.includes('Program adapted') &&
@@ -16163,7 +16175,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const mutedFalse67 = isRestChimeMuted();
     assert(
       swapSrc67.includes('Swap for today only') &&
-        swapSrc67.includes('Swap permanently in plan') &&
+        swapSrc67.includes('Swap permanently in program') &&
         restSrc67.includes('visibilitychange') &&
         restSrc67.includes('fireRestCompleteAlerts') &&
         // The program sets the rest: the timer has no add-time, pause or sound controls; the chime
@@ -17134,7 +17146,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         shiftedPrompt69.includes('Topic shift (program_planning -> nutrition_sleep)') &&
         strippedSignOff69 === 'Logged 80 kg × 8 on Bench Press.' &&
         safetyHandoff69.includes('before you go, note which lift triggered it') &&
-        chatModalSrc69.includes("return 'Checking your plan…'") &&
+        chatModalSrc69.includes("return 'Checking your program…'") &&
         !chatModalSrc69.includes("return 'Thinking…'"),
       'Conversational moments enforce concrete wait states, light topic-shift notes with pending-action flags, reflexive sign-off stripping, and Treise clinician escalation handoffs'
     );
@@ -17724,7 +17736,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         carouselSrc73.includes('Accept') &&
         carouselSrc73.includes('Dismiss') &&
         carouselSrc73.includes('<Suggestion') &&
-        fs73.readFileSync(path73.join(process.cwd(), 'src/components/common/Header.tsx'), 'utf8').includes('Applied to your plan') &&
+        fs73.readFileSync(path73.join(process.cwd(), 'src/components/common/Header.tsx'), 'utf8').includes('Applied to your program') &&
         !carouselSrc73.includes('Undo') &&
         !carouselSrc73.includes('RotateCcw') &&
         !carouselSrc73.includes('Close confirmation') &&

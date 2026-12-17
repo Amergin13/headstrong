@@ -81,6 +81,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | UC8 | Coach: questions, actions, safety | `mid-plan-normal` (open the coach) | suite 86; `eval:coach` | Safety and medical replies fixed; questions change nothing; actions confirm and undo. |
 | UC9 | Units and saved data | `imperial-lb` | storage, migration and backup round-trip tests | Every weight in the athlete's unit; nothing lost across updates, tabs or a backup restore. |
 | UC10 | Nutrition, on the phone it is unlocked for | `mid-plan-normal` | suite 91 | One page with a plan, only targets or neither; nobody else can tell it exists. |
+| UC11 | Pictures: the showcase athlete for the stores and website | `showcase-strength`, `showcase-low-recovery` | suite 85 | Public pictures show six months of realistic, rising lifts; every number is the app's own. |
 
 ## H1 board
 
@@ -349,6 +350,8 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] A rest day with nothing to accept shows the bronze chaise with two centred lines: why rest matters, then the muscles still recovering and when the last is ready (`restDayLines`, from `computeMuscleRecovery`).
 - [x] One rest day view everywhere: any rest day opened on the strip (past, missed or ahead) and a logged rest day show the same chaise and two lines for that date (`StripDay.restLines`, counting the workouts planned before it); the only other rest day screen is the "Train … today" suggestion. A logged rest day is undone from the ⋯ menu ("Train today instead"). The workout-on-a-rest-day card is gone.
 - [x] Signing up opens on a workout whatever day it is (2026-12-17). Choosing Mon, Wed and Fri on a Thursday opened on "Rest day" with nothing to train. Now today joins that week only (`firstWorkoutWeekChanges`, the same change as accepting "Train … today"), so the days chosen stay as chosen and Workout, Program, Nutrition and the coach agree. Not today: Log rest day keeps the same workout for the next training day, or Undo on Program. Suite 91 signs up on all 7 weekdays.
+- [x] Program's workout rows say the day, the length and the hard sets in place of the exercise names (2026-12-17, the user's request): "Mon · 46 min · 16 hard sets" to come, "14/16 hard sets" once done (`planWorkoutFacts`, `workoutRowDayLabel`). The day needs training days; the length is the planned one to come and the logged one when done. Later weeks take the training days in order.
+- [x] Every workout is built to take 45–60 minutes (2026-12-17, the user's request): planned length from one model (`src/engine/sessionLength.ts`, science rule `plans-length`); the 3-day plan pairs small lifts as supersets and the heavy week rests 3 minutes on main lifts, with no sets cut. Weeks 1 and 6 stay shorter on purpose (the user's choice). "I only have 30 minutes" trims today to fit, main lifts first, and says the new length; imported plans and the 24-workout plan stay as written. Suite 87.
 - [x] No briefing card or Start workout button on the Workout tab: the exercise list leads and logging the first set starts the workout. A first week still shows how to find starting weights; low recovery and its "Go lighter today" show in the recovery advisory.
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
@@ -453,6 +456,10 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - [ ] E3: typed "undo that" / "put it back".
 - [ ] Offline answers use the same graph queries as the model's facts.
 - [ ] D2: weekly `eval:coach`, history in `docs/quality/coach-eval-history.jsonl`.
+- [x] Apple Health is never skipped in the iPhone app's onboarding (2026-12-17): "Not now" no longer appears under a second tap on Connect (UC1.1), and the uploaded build 1, which hid Apple Health from the page, needs replacing with build 2 (`ios/README.md`).
+- [x] "Is my program working?" answers in the user's structure (2026-12-17, `claude/h1-05-program-answer`): a yes, partly or not yet naming the program, body weight against its benchmark, strength with the biggest rise from and to, then each phase ahead (`PlanGoalStory.answer`, `PlanRoadmapStep.next`).
+- [x] The app says program, never plan (`CONTROLLED_VOCABULARY.programTerm`): checked in every coach reply, button and receipt (suite 86), in the code's own strings (suite 85), and rewritten in model text. A meal plan and the athlete's own imported plan keep the word.
+- [x] A showcase athlete for store and website pictures (`showcase-strength`, `showcase-low-recovery`), with UC11 of the gold standard.
 - [x] Exercise card lines fit (2026-12-11, `claude/h1-18-plain-briefings`): line 1 never names the exercise ("First time on this exercise."; context such as one dumbbell's weight moves to line 2), and each line is at most `EXERCISE_BRIEF_LINE_MAX_CHARS` (76, two lines on a 360px phone). Deterministic lines give way in order (`fitBriefLine`: setup cue, muscle, rep range, a compact form); the coach's note is refused when a line is longer or line 1 names the exercise.
 
 **Done when:** the action check passes, suite 86 has 100+ scenarios at the release-bar scores, and four weekly real-model runs are logged.

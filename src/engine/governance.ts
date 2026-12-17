@@ -81,7 +81,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     canonicalFiles: ['src/engine/contentStrategy.ts'],
     additiveRule:
       'Take location, day-type and action labels from CONTROLLED_VOCABULARY (trainingLocationLabel, TRAINING_LOCATION_OPTIONS); never type them in a screen or prompt. Prose says the plain word in CONTROLLED_VOCABULARY.plainTerms ("estimated max", "reps in the tank", "low recovery", "muscle growth"); readiness states reach prose only through recoveryLevelLabel, and the model prompt gets the same words from plainLanguagePromptRule. runReadAloudQaGate rejects the jargon and the vague words in CONTROLLED_VOCABULARY.vagueTerms (state words such as hold and land, next run, roadmap; vagueTermIn), so model text that uses them falls back.',
-    ownedSymbols: ['CONTROLLED_VOCABULARY', 'repsInTankLabel', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn', 'vagueTermIn'],
+    ownedSymbols: ['CONTROLLED_VOCABULARY', 'planForProgramIn', 'repsInTankLabel', 'trainingLocationLabel', 'TRAINING_LOCATION_OPTIONS', 'recoveryLevelLabel', 'plainLanguagePromptRule', 'plainLanguageRewrite', 'anatomyJargonIn', 'vagueTermIn'],
     forbiddenPatterns: ["'Bodyweight / No equipment'"],
   },
   {
@@ -243,7 +243,7 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     kind: 'engine',
     canonicalFiles: ['src/services/workoutBriefing.ts'],
     additiveRule: 'The Workout tab shows no briefing card (removed in H1-19 as bloat: the exercise list leads, logging a set starts the workout, recovery news shows in the recovery advisory); these builders stay for the coach and any future surface. The briefing reads like an exercise card: a `.wk-label` eyebrow (`Week {n} of {total}`, plus typicalWorkoutMinutes when a workout has been timed; never estimated) over a `.wk-h1` header, the phase goal (blockPhaseBrief: BLOCK_PHASE_GOAL_VALUE job, the Program page\'s own words) and two lines drawn by CoachSummaryText, with no image (white, then paler). Line 1 is `Phase N [how the phase gets there].` (blockPhaseBrief; a new lifter\'s first week says it finds starting weights; a plan that does not follow the block shows its own phase summary). Line 2 always starts with "Today" and comes only from buildWorkoutBriefingLine: the one thing that changes today, else what changes since the last time this workout was done (describeChangesSinceLastTime: sets against that workout, weights from each card\'s explainExerciseLoad, one lift named, more counted). buildWorkoutBriefingLine picks one case in a fixed order (calibration, first workout back, lighter weights chosen, muscles recovering, low recovery, changed exercises, first week of a new plan building on earlier lifts, first time, second workout today, otherwise the changes since last time). Low-recovery wording uses the LOW_RECOVERY_* sentences; never let a high score override a week that leaves 3 or more reps in the tank.',
-    ownedSymbols: ['buildWorkoutBriefingLine', 'describeChangesSinceLastTime', 'typicalWorkoutMinutes', 'measuredWorkoutMinutes'],
+    ownedSymbols: ['buildWorkoutBriefingLine', 'describeChangesSinceLastTime', 'typicalWorkoutMinutes', 'measuredWorkoutMinutes', 'planWorkoutFacts'],
     retiredSymbols: ['briefingIllustration', 'CARD_BACKDROP_ILLUSTRATION_STYLE'],
   },
   {
@@ -384,6 +384,15 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     canonicalFiles: ['src/services/seedData.ts', 'src/services/storage.ts'],
     additiveRule: 'Every exercise has one catalog entry with its full name (equipment spelled out: "Barbell Bench Press", never "BB Bench" or "DB Press"); shorthand and other spellings are aliases on that entry. A name from an import, a sheet or a message is matched with findCatalogExerciseByName (gym shorthand spelled out by expandExerciseAbbreviations) before anything new is created, and a variant (deficit, deadstop, seated) is its own exercise. A duplicate is retired by adding it to EXERCISE_ID_MERGES; consolidateExerciseRefs moves saved history across (storage v12, backup import). Suite 85 fails on a shared name, a shorthand name or a retired id still in the catalog.',
     ownedSymbols: ['EXERCISE_ID_MERGES', 'expandExerciseAbbreviations', 'findCatalogExerciseByName', 'buildExerciseRemap', 'consolidateExerciseRefs', 'consolidateSavedExercises', 'migrateConsolidateExerciseNames'],
+    retiredSymbols: [],
+  },
+  {
+    id: 'canon-session-length',
+    domain: 'Workout Length: Planned Minutes and Cutting a Workout to the Time Available',
+    kind: 'engine',
+    canonicalFiles: ['src/engine/sessionLength.ts'],
+    additiveRule: 'Planned minutes come only from plannedWorkoutMinutes (a plan workout) and sessionMinutesLeft (today). Built-in plans take SESSION_LENGTH.minMinutes to maxMinutes in weeks 2 to 5 for every goal; week 1 and the realisation week may be shorter. To fit, pair lifts for different muscles before cutting a set. Every short-on-time change (coach command, accepted offer, time-limited setup) goes through trimSessionToMinutes. A finished workout shows its logged time, never this.',
+    ownedSymbols: ['SESSION_LENGTH', 'plannedWorkoutMinutes', 'sessionMinutesLeft', 'minutesAvailableIn', 'repairPairs', 'trimSessionToMinutes'],
     retiredSymbols: [],
   },
   {

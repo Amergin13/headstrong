@@ -20,7 +20,7 @@ These exist because earlier sessions broke them. A change that violates one is w
    - Estimated max: `calculateE1RM` with exercise id and movement type.
    - Plan position & names: `getNextProgramWorkoutNumber` / `buildPlanOverview` with `resolveActivePlan` (`planWorkoutLabel`).
    - Streak: `computeTrainingStreak` from saved workouts.
-   - Workout time: from first logged set to finish (or watch time).
+   - Workout time: planned, `sessionLength.ts`; done, first logged set to finish (or watch).
    - Bodyweight: shown only after a weigh-in (the `80 kg` fallback only seeds starting loads).
    - Goal names: `GOAL_DISPLAY_NAME`; internal phase names never appear in UI.
 10. **Never lose saved data.** Immediate `usePersistedState` saves, cross-tab sync, `runStorageMigrations`, quota eviction + `SAVE_FAILED_EVENT` in `storage.ts`, and `requestPersistentStorage`. Never change the saved `UserProfile` shape without a migration and a backup round-trip test (`exportAllUserDataJSON` / `importUserDataJSON`).

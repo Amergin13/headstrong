@@ -86,8 +86,8 @@ export function detectGoalChange(
   // Back to the plan's goals.
   if (/\b(reset|restore|clear)\b.*\bgoals?\b|\b(use|go back to|back to)\b.*\b(plan'?s?|default)\b.*\bgoals?\b/.test(msg)) {
     return profile.goalSettings
-      ? { goalSettings: undefined, changed: true, reply: `Done. Your goals are back to your plan's: ${planPerWeek} sessions a week and the strength level closest to being reached.`, summary: "Goals set back to your plan's" }
-      : { changed: false, reply: `Your goals are already your plan's: ${planPerWeek} sessions a week and the strength level closest to being reached.` };
+      ? { goalSettings: undefined, changed: true, reply: `Done. Your goals are back to your program's: ${planPerWeek} sessions a week and the strength level closest to being reached.`, summary: "Goals set back to your program's" }
+      : { changed: false, reply: `Your goals are already your program's: ${planPerWeek} sessions a week and the strength level closest to being reached.` };
   }
 
   // Sessions a week.
@@ -95,15 +95,15 @@ export function detectGoalChange(
   if (perWeek && /\b(goal|aim|target|want|change|set|make|switch|i'?ll|going to|plan to|let'?s|instead)\b/.test(msg)) {
     const n = NUMBER_WORDS[perWeek[1]] ?? Number(perWeek[1]);
     if (!(n >= MIN_SESSIONS_PER_WEEK && n <= MAX_SESSIONS_PER_WEEK)) {
-      return { changed: false, reply: `I can set your weekly goal anywhere from ${MIN_SESSIONS_PER_WEEK} to ${MAX_SESSIONS_PER_WEEK} sessions. Your plan is built on ${planPerWeek}.` };
+      return { changed: false, reply: `I can set your weekly goal anywhere from ${MIN_SESSIONS_PER_WEEK} to ${MAX_SESSIONS_PER_WEEK} sessions. Your program is built on ${planPerWeek}.` };
     }
     return {
       goalSettings: cleaned({ ...settings, sessionsPerWeek: n === planPerWeek ? undefined : n }),
       changed: true,
       reply:
         n === planPerWeek
-          ? `Done. Your weekly goal is ${n} sessions, which is what your plan is built on.`
-          : `Done. Your weekly goal is now ${n} sessions. Your plan is still built on ${planPerWeek}, so its workouts don't change; workouts and active days of 20 minutes or more both count.`,
+          ? `Done. Your weekly goal is ${n} sessions, which is what your program is built on.`
+          : `Done. Your weekly goal is now ${n} sessions. Your program is still built on ${planPerWeek}, so its workouts don't change; workouts and active days of 20 minutes or more both count.`,
       summary: `Weekly goal: ${n} sessions`,
     };
   }
@@ -149,7 +149,7 @@ export function detectGoalChange(
     if (others.length >= MAX_CUSTOM_GOALS) {
       return {
         changed: false,
-        reply: `You have ${MAX_GOALS} goals, which is the most you can keep in view: 3 from your plan and ${MAX_CUSTOM_GOALS} of your own (${others.map((g) => g.exerciseName).join(' and ')}). Tell me which of yours to remove and I'll add this one.`,
+        reply: `You have ${MAX_GOALS} goals, which is the most you can keep in view: 3 from your program and ${MAX_CUSTOM_GOALS} of your own (${others.map((g) => g.exerciseName).join(' and ')}). Tell me which of yours to remove and I'll add this one.`,
       };
     }
     const goal: CustomGoal = {
@@ -192,7 +192,7 @@ export function detectGoalChange(
     const id = `${lift.def.id}-${metric}`;
     const others = (settings.customGoals ?? []).filter((g) => g.id !== id);
     if (others.length >= MAX_CUSTOM_GOALS) {
-      return { changed: false, reply: `You have ${MAX_GOALS} goals, which is the most you can keep in view: 3 from your plan and ${MAX_CUSTOM_GOALS} of your own (${others.map((g) => g.exerciseName).join(' and ')}). Tell me which of yours to remove and I'll add this one.` };
+      return { changed: false, reply: `You have ${MAX_GOALS} goals, which is the most you can keep in view: 3 from your program and ${MAX_CUSTOM_GOALS} of your own (${others.map((g) => g.exerciseName).join(' and ')}). Tell me which of yours to remove and I'll add this one.` };
     }
     const goal: CustomGoal = { id, exerciseId: lift.def.id, exerciseName: liftName, metric, target, createdOn: localDateString(new Date()) };
     return {

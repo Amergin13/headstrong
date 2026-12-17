@@ -713,7 +713,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             else requestHealthConnectPermission();
             setAskedForHealth(true);
           }, hcSyncing)}
-      {!healthReady && askedForHealth && quietButton('Not now', finish)}
+      {/* The space is always kept: Not now appearing must not move it under a second tap on Connect, which skipped the step. */}
+      {!healthReady && askedForHealth ? quietButton('Not now', finish) : <div aria-hidden="true" style={{ height: 48 }} />}
     </>
   );
 

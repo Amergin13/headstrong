@@ -517,7 +517,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
         tool_name: 'reset_program',
         args: {},
         title: 'Reset program to Day 1',
-        summary: 'Start Muscle Building Plan over at Workout 1.',
+        summary: 'Start Muscle Building Program over at Workout 1.',
         warning: 'Completed workouts stay in History and Progress, while the active block starts at Day 1.',
         confirm_label: 'Reset to Day 1',
         cancel_label: 'Keep progress',
@@ -615,7 +615,7 @@ export function buildShowcaseFixtures(unit: WeightUnit = 'kg') {
       session: activeSessionMidSet,
     },
     {
-      routeLabel: '/program · Block Plan',
+      routeLabel: '/program · Block Program',
       place: { tab: 'program' },
       session: activeWorkout,
     },

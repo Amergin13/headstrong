@@ -308,7 +308,7 @@ function inferPendingStatus(message: string): string {
   if (/\b(recovery|whoop|hrv|strain|sleep|joint|shoulder|knee|back|elbow|strength|level|steps|composition|tonnage)\b/.test(lower)) {
     return 'Reviewing your data…';
   }
-  return 'Checking your plan…';
+  return 'Checking your program…';
 }
 
 export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
@@ -997,7 +997,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         {
           id: `err-confirm-${Date.now()}`,
           sender: 'assistant',
-          text: "I couldn't apply that confirmed change just now, so your plan wasn't modified. Tap Confirm again to retry.",
+          text: "I couldn't apply that confirmed change just now, so your program wasn't modified. Tap Confirm again to retry.",
           timestamp: liveClockTime(),
           mutationStatus: 'error',
         },
@@ -1100,7 +1100,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         timestamp: liveClockTime(),
         suggestedActions: snapshot.nutrition ? [{ label: "What's left today?", prompt: "What's left today?" }] : [
           { label: 'Today workout brief', prompt: 'What am I lifting today?' },
-          { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
+          { label: 'Where am I in my program?', prompt: 'Where am I in my program?' },
         ],
       },
     ]);
@@ -1211,7 +1211,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       case 'UPDATE_PROFILE':
         return 'Profile updated';
       default:
-        return 'Plan updated';
+        return 'Program updated';
     }
   };
 
@@ -1868,7 +1868,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
                 </div>
                 <p className="wk-body mt-1" style={{ color: 'var(--wk-muted)' }}>
                   This device has no AI model of its own, so open questions would go to Google's Gemini with the
-                  training facts they need: your plan, workouts and lifts, last night's sleep, average bodyweight and
+                  training facts they need: your program, workouts and lifts, last night's sleep, average bodyweight and
                   steps, and recovery or body measurements when you ask about them. Never your name, email or notes. Without it, I answer from your data with built-in answers.
                   You can change this in Settings.
                 </p>

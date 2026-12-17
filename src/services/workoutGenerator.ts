@@ -48,6 +48,8 @@ const SPLIT_TEMPLATES: Record<
       exerciseId: string;
       defaultWeightKg: number;
       baseSets: number;
+      /** Planned rest, where the usual rest would take the workout past an hour (SESSION_LENGTH). */
+      restSeconds?: number;
       highVolumeResponder?: boolean;
       notes: string;
     }[];
@@ -166,6 +168,7 @@ const SPLIT_TEMPLATES: Record<
       },
       {
         exerciseId: 'ex-cable-lateral-raise',
+        restSeconds: 75,
         defaultWeightKg: 10,
         baseSets: 4,
         highVolumeResponder: true,
@@ -173,6 +176,7 @@ const SPLIT_TEMPLATES: Record<
       },
       {
         exerciseId: 'ex-seated-calf-raise',
+        restSeconds: 75,
         defaultWeightKg: 47.5,
         baseSets: 4,
         highVolumeResponder: true,
@@ -180,6 +184,7 @@ const SPLIT_TEMPLATES: Record<
       },
       {
         exerciseId: 'ex-bicep-curl',
+        restSeconds: 75,
         defaultWeightKg: 12,
         baseSets: 3,
         notes: 'Turn your palms up as you curl and squeeze at the top.',
@@ -1059,6 +1064,7 @@ export function generateSmartWorkoutSession(
       maxReps,
       // Controlled 2-second lowering on every lift (matches the coaching cues); powers the tempo guide.
       tempo: '2010',
+      ...(item.restSeconds ? { restSeconds: item.restSeconds } : {}),
       notes:
         goalPhase === 'Cut / Recomp'
           ? `${item.notes} • While cutting, keep the weights heavy to keep your muscle.`

@@ -70,7 +70,9 @@ import { AUDIT_HOME_KIT, SwapAuditRow, auditAllSwaps, priorityRows } from './swa
 import { getMovementVectorId, getRelatedSwapAlternatives } from '../progression';
 import { buildAthleteKnowledgeGraph, clearKnowledgeGraphCache, getExerciseBiomechanicalMeta, getKnowledgeGraphCacheStats } from '../knowledgeGraph';
 import { detectCoachInterventions } from '../../services/coachInterventions';
-import { vagueTermIn } from '../contentStrategy';
+import { planForProgramIn, vagueTermIn } from '../contentStrategy';
+import * as ts from 'typescript';
+import { bestSessionE1rmKg } from '../e1rm';
 import { deriveContraindicationEdges } from '../../services/coachContextEnvelope';
 import { createEmptyThreadMemory, resolveExerciseReference } from '../../services/coachPersonalization';
 import { localDateString } from '../../utils/date';
@@ -328,7 +330,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const longPrompt = buildCoachSystemPrompt(promptInput('Any tips for today?', manyMemories) as any, { anonymizeForCloud: true });
   assert(
     longPrompt.length <= COACH_SYSTEM_PROMPT_MAX_CHARS &&
-      longPrompt.includes("Today's plan (not done yet)") &&
+      longPrompt.includes("Today's workout (not done yet)") &&
       longPrompt.includes('Weekly hard sets (done of target)') &&
       longPrompt.includes('[injury]'),
     `A prompt with 31 memories fits the budget (${longPrompt.length} chars) and keeps today's plan, weekly sets and the injury`
@@ -514,6 +516,52 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     assert(problems.length === 0, `The Progress goal takeaway says the Program goal card's verdict (${problems.join('; ')})`);
   }
 
+  // 5c-iii-0. The athlete follows a program (CONTROLLED_VOCABULARY.programTerm): no string the app shows calls it a plan.
+  // Read from the code's string literals and screen text, so a reply no scripted question reaches is covered too. Left out:
+  // food (a meal plan is one), onboarding (the athlete's own file, and the user's copy), internal docs, and matchers of what athletes type.
+  {
+    const skip = /nutrition|foodRequests|onboarding|governance|scienceRegistry|coachIntents|localTest|designSystem|^api\//i;
+    const said: string[] = [];
+    for (const f of listSourceFiles().filter((x) => !skip.test(x))) {
+      const source = ts.createSourceFile(f, fs.readFileSync(path.join(process.cwd(), f), 'utf8'), ts.ScriptTarget.Latest, true, f.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const visit = (node: ts.Node) => {
+        if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node) || ts.isJsxText(node)) {
+          const plan = planForProgramIn(node.text);
+          // Lower-case phrases in lists are what athletes type ("restart my plan"), and the vocabulary names the word to avoid.
+          if (plan && !/^[a-z0-9 '-]+$/.test(node.text)) said.push(`${f}: "${node.text.replace(/\s+/g, ' ').trim().slice(0, 70)}"`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+    assert(said.length === 0, `The app says program, never plan, for what the athlete follows (${said.length} left: ${said.slice(0, 12).join(' | ') || 'none'})`);
+  }
+
+  // 5c-iii-00. The showcase athlete (store and website pictures) is believable: six months of plate-loadable weights, every
+  // main lift up at a rate people reach, and the app's own checks call the program on track.
+  {
+    const st = buildScenarioState('showcase-strength');
+    const problems: string[] = [];
+    const weeks = (Date.now() - new Date(`${st.workouts[0].date}T12:00:00`).getTime()) / (7 * 86400000);
+    const maxes = new Map<string, number[]>();
+    for (const w of st.workouts) {
+      for (const ex of w.exercises) {
+        const e1rm = bestSessionE1rmKg(ex, 79);
+        if (e1rm > 0) maxes.set(ex.name, [...(maxes.get(ex.name) ?? []), e1rm]);
+        const step = ex.equipment === 'dumbbell' ? 1 : 2.5;
+        if (ex.sets.some((s) => Math.abs((s.actualWeightKg ?? 0) / step - Math.round((s.actualWeightKg ?? 0) / step)) > 1e-6)) problems.push(`${ex.name} on ${w.date}: not a weight a gym has`);
+      }
+    }
+    for (const [name, m] of maxes) {
+      const up = m[m.length - 1] / m[0] - 1;
+      // New lifters add about 1–2% a week (GOAL_EXPECTATIONS), so 2% a week is the ceiling.
+      if (up < 0.1 || up > weeks * 0.02) problems.push(`${name}: up ${Math.round(up * 100)}% in ${Math.round(weeks)} weeks`);
+    }
+    const story = buildAthleteKnowledgeGraph(st.workouts, st.biometrics, st.exercises, st.profile, {}, []).planGoalStory;
+    if (story.verdict !== 'on_track') problems.push(`verdict ${story.verdict}`);
+    assert(problems.length === 0, `The showcase athlete's six months are realistic and on track (problems: ${problems.slice(0, 5).join(' | ') || 'none'})`);
+  }
+
   // 5c-iii. Derived sentences are graph attributes: the plan's verdict (the Program page's lead) is the
   // graph's planGoalStory, and the coach's answer and its context say the same thing, on each use case.
   {
@@ -533,7 +581,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       }
       const envelope = buildContextEnvelope({ profile: st.profile, activeWorkout: st.activeWorkout, workouts: st.workouts, biometrics: st.biometrics, activities: st.activities, exerciseCatalog: st.exercises, bodyweightEmaKg: 80, readinessState: 'Normal', knowledgeGraph: graph } as Parameters<typeof buildContextEnvelope>[0]);
       const verdict = JSON.stringify(envelope).includes(`${story.verdictLabel}. ${story.lines[1]}`.replace(/"/g, '\\"'));
-      if (!answer.startsWith(`${story.goalName}: ${story.verdictLabel.toLowerCase()}.`)) problems.push(`${id}: coach "${answer.slice(0, 60)}" vs graph "${story.goalName}: ${story.verdictLabel}"`);
+      const opening = { on_track: 'Yes—', partly: 'Partly—', off_track: 'Not yet—', too_early: 'Too early to say' }[story.verdict];
+      if (!story.answer.verdict.startsWith(opening) || !answer.startsWith(`${story.answer.verdict}\n`)) problems.push(`${id}: coach "${answer.slice(0, 60)}" vs graph "${story.goalName}: ${story.verdictLabel}"`);
       if (resolveActivePlan(st.profile).followsBlock && !verdict) problems.push(`${id}: context lacks the graph's verdict`);
     }
     assert(problems.length === 0, `The plan's verdict is one graph value, said the same by the Program page, the coach and its context (problems: ${problems.join(' | ') || 'none'})`);
