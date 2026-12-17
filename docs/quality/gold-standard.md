@@ -2,22 +2,23 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**88 of 88 met.**
+**94 of 94 met.**
 
 ## UC1: Start: onboarding to first workout
 
 In under a minute a new athlete is looking at a first workout built from their own answers, with nothing invented.
 
-**6 of 6 met**
+**7 of 7 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
-| UC1.1 | The first workout takes at most 8 taps, and every chosen answer shapes it. | Met |
-| UC1.2 | A missed question says what is missing and keeps the answers already given. | Met |
-| UC1.3 | Home with no kit gives only exercises that need no kit, each once. | Met |
-| UC1.4 | Before anything is logged, no estimated max, level or trend is shown as if measured. | Met |
-| UC1.5 | An athlete’s own spreadsheet becomes their program, at their own weights, after they confirm. | Met |
-| UC1.6 | An imported workout log sets the first weights, so there is no calibration week. | Met |
+| UC1.1 | In the iPhone app, Apple Health is the third step, and tapping Connect twice never skips it. | Met |
+| UC1.2 | The first workout takes at most 8 taps, and every chosen answer shapes it. | Met |
+| UC1.3 | A missed question says what is missing and keeps the answers already given. | Met |
+| UC1.4 | Home with no kit gives only exercises that need no kit, each once. | Met |
+| UC1.5 | Before anything is logged, no estimated max, level or trend is shown as if measured. | Met |
+| UC1.6 | An athlete’s own spreadsheet becomes their program, at their own weights, after they confirm. | Met |
+| UC1.7 | An imported workout log sets the first weights, so there is no calibration week. | Met |
 
 ## UC2: Train today: targets, logging, finish
 
@@ -33,7 +34,7 @@ Between sets, with one hand, the athlete sees the next set, logs it in one tap a
 | UC2.4 | Finishing keeps the workout even if the app closes before Done is pressed. | Met |
 | UC2.5 | Stopping part-way saves what was done and counts nothing else. | Met |
 | UC2.6 | An exercise is never in the same workout twice, wherever the athlete trains. | Met |
-| UC2.7 | An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the plan alone. | Met |
+| UC2.7 | An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the program alone. | Met |
 | UC2.8 | “Last workout” opens the most recent one, and a number corrected there is corrected everywhere. | Met |
 | UC2.9 | A note stays with its exercise: it is there after closing the app and the next time the exercise comes round. | Met |
 | UC2.10 | Rest starts by itself after a set, says what is next, keeps time while the app is closed, and is skipped in one tap. | Met |
@@ -49,9 +50,9 @@ What the athlete logs today is what their next targets are built from, and the c
 |---|---|---|
 | UC3.1 | Reaching the top of the rep range raises the weight next time; “Prev” shows what was really lifted. | Met |
 | UC3.2 | Falling short never raises the weight. | Met |
-| UC3.3 | After a month off, nothing is heavier than last time and the plan is where it was left. | Met |
+| UC3.3 | After a month off, nothing is heavier than last time and the program is where it was left. | Met |
 | UC3.4 | The card’s target line matches the set table under it. | Met |
-| UC3.5 | When the plan moves to a new phase, the workout changes the way Program said it would. | Met |
+| UC3.5 | When the program moves to a new phase, the workout changes the way Program said it would. | Met |
 
 ## UC4: Swap and location: gym, home, travel
 
@@ -62,7 +63,7 @@ When the kit or the place changes, the workout still trains the same muscles, an
 | ID | What good looks like | Result |
 |---|---|---|
 | UC4.1 | A swap for today changes today only. | Met |
-| UC4.2 | A permanent swap is saved to the plan, listed on Program, and one tap there puts the exercise back. | Met |
+| UC4.2 | A permanent swap is saved to the program, listed on Program, and one tap there puts the exercise back. | Met |
 | UC4.3 | Home uses only the kit the athlete has, and Gym brings the original workout back exactly. | Met |
 | UC4.4 | Changing place part-way keeps the sets already logged. | Met |
 
@@ -82,7 +83,7 @@ A bad night changes the advice, never the athlete’s freedom to train.
 
 ## UC6: Program: is it working, where am I, what changes
 
-In one look: what this week holds, whether the plan is working, and one change worth making.
+In one look: what this week holds, whether the program is working, and one change worth making.
 
 **12 of 12 met**
 
@@ -90,14 +91,14 @@ In one look: what this week holds, whether the plan is working, and one change w
 |---|---|---|
 | UC6.1 | How fast weight is changing is the same number on Program, Progress, the goal page and Body. | Met |
 | UC6.2 | Whether lifts are getting stronger has one answer on Progress and the goal page. | Met |
-| UC6.3 | Accepting a suggestion changes the plan once, says so, lists it, and one tap takes it out. | Met |
+| UC6.3 | Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out. | Met |
 | UC6.4 | A missed workout waits for the next training day; nothing is dropped. | Met |
 | UC6.5 | Changing program keeps the training history, and the old program’s place. | Met |
-| UC6.6 | Finishing the last week starts the next round of the plan at today’s weights, with every workout kept. | Met |
-| UC6.7 | Restarting the plan asks first, goes back to week 1 and keeps every logged workout. | Met |
+| UC6.6 | Finishing the last week starts the next round of the program at today’s weights, with every workout kept. | Met |
+| UC6.7 | Restarting the program asks first, goes back to week 1 and keeps every logged workout. | Met |
 | UC6.8 | The training days picked hold every workout, on Workout and Program alike. | Met |
 | UC6.9 | A dismissed suggestion does not come back when the app is opened again. | Met |
-| UC6.10 | Every change made to the plan can be undone at once, and the plan is as it was. | Met |
+| UC6.10 | Every change made to the program can be undone at once, and the program is as it was. | Met |
 | UC6.11 | An exercise of the athlete’s own can be added and trained like any other. | Met |
 | UC6.12 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
 
@@ -113,7 +114,7 @@ The athlete sees whether it is working, from their own logs, with each fact said
 | UC7.2 | Every personal best is a set the athlete really logged. | Met |
 | UC7.3 | A workout finished today counts towards this week at once. | Met |
 | UC7.4 | Deleting a past workout asks first and takes it out of every total. | Met |
-| UC7.5 | A new main goal changes the plan and how progress is judged, under one name everywhere. | Met |
+| UC7.5 | A new main goal changes the program and how progress is judged, under one name everywhere. | Met |
 | UC7.6 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
 | UC7.7 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
 | UC7.8 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
@@ -173,6 +174,20 @@ One page for food, with a plan, only targets or neither; nobody else can tell it
 | UC10.7 | Training and rest days are the Workout tab's: the same week shows on both, and Nutrition cannot change a day. | Met |
 | UC10.8 | A wrong food or amount is corrected where it is shown, every total follows, and yesterday is left as it was. | Met |
 | UC10.9 | Told a meal was replaced, the coach changes today only, counts the new food once, and can put it back. | Met |
+
+## UC11: Pictures: the showcase athlete for the stores and website
+
+A public picture shows the product at its best: a realistic log whose strength rises for six months, with every number worked out by the app.
+
+**5 of 5 met**
+
+| ID | What good looks like | Result |
+|---|---|---|
+| UC11.1 | The workout leads with the bench press, its estimated max up and its line rising. | Met |
+| UC11.2 | A low day shows one calm offer to lift lighter, with the workout still there. | Met |
+| UC11.3 | Progress says every main lift moved up a level, with new personal bests. | Met |
+| UC11.4 | Asked “Is my program working?”, the coach says yes, then body weight, strength with its numbers, and what each phase ahead does. | Met |
+| UC11.5 | Program shows a week nearly done: each workout with its day, length and hard sets. | Met |
 
 ## ALL: Every screen
 

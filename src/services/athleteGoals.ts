@@ -27,7 +27,7 @@
  * The knowledge graph carries these as `goals`; the Progress page draws them and the finish screen
  * compares them before and after a workout.
  */
-import { plural } from '../utils/typography';
+import { plural, sentenceCaseNamesInProse } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { bestSessionE1rmKg, calculateE1RM } from '../engine/e1rm';
 import { calculateEmaSeries } from '../engine/ema';
@@ -360,7 +360,7 @@ function sessionsPerWeekGoal(input: AthleteGoalsInput): AthleteGoal {
     kind: 'process',
     title: `${perWeek} workouts a week`,
     detail: `${thisWeek} of ${perWeek} sessions this week${streakWeeks > 0 ? `, ${plural(streakWeeks, 'week')} in a row at ${perWeek}` : ''}`,
-    method: `A session is a day with a finished workout or an active day of 20 minutes or more. Weeks run Monday to Sunday; monthly targets pro-rate to each month's days (${currentMonthTarget} sessions this month at ${perWeek}/week). ${fromPlan ? `${perWeek} a week is what your plan is built on.` : `You set ${perWeek} a week; your plan is built on ${planPerWeek}.`}`,
+    method: `A session is a day with a finished workout or an active day of 20 minutes or more. Weeks run Monday to Sunday; monthly targets pro-rate to each month's days (${currentMonthTarget} sessions this month at ${perWeek}/week). ${fromPlan ? `${perWeek} a week is what your program is built on.` : `You set ${perWeek} a week; your program is built on ${planPerWeek}.`}`,
     measure,
     current: thisWeek,
     target: perWeek,
@@ -1256,6 +1256,8 @@ export interface PlanGoalStory {
   /** Build Muscle: the Main goal card's line 2, the body weight pace (goalPaceLine). */
   paceLine?: string;
   signs: PlanGoalSign[];
+  /** The coach's answer to "is my program working?" without the phases: the verdict, then one line each for body weight and strength. */
+  answer: { verdict: string; points: { label: string; text: string }[] };
   /** What is realistic over this plan's length, then whether the athlete is tracking on it. */
   expectation: string;
   expectationChecks: ExpectationCheck[];
@@ -1370,7 +1372,7 @@ export function planDesignLine(plan: TrainingPlan, phase: GoalPhase, exerciseCat
       : phase === 'Maingain'
       ? 'so you keep adding muscle slowly while staying lean'
       : 'because hard sets spread across the week are what grow muscle';
-  return `Why this plan: ${lifts.length} workouts a week${often},${repsPart ? `${repsPart},` : ''} ${why}.`;
+  return `Why this program: ${lifts.length} workouts a week${often},${repsPart ? `${repsPart},` : ''} ${why}.`;
 }
 
 /**
@@ -1393,6 +1395,110 @@ export function goalPaceLine(pace: ReturnType<typeof weightPace>, phase: GoalPha
   return `Body weight ${where}—a small bump in daily food will support growth.`;
 }
 
+/** Whether the hard sets logged rose from the program's first week to its latest finished week. */
+function loggedSetsRising(overview: PlanOverview): boolean {
+  const byWeek = new Map<number, { sets: number; left: number }>();
+  for (const w of overview.workouts) {
+    const week = byWeek.get(w.week) ?? { sets: 0, left: 0 };
+    if (w.session && !w.isActive) week.sets += w.session.exercises.reduce((n, e) => n + e.sets.filter(isDone).length, 0);
+    else if (!w.isActive) week.left++;
+    byWeek.set(w.week, week);
+  }
+  const finished = [...byWeek.entries()].filter(([, v]) => v.left === 0 && v.sets > 0).sort((a, b) => a[0] - b[0]);
+  return finished.length >= 2 && finished[finished.length - 1][1].sets > finished[0][1].sets;
+}
+
+/** The zone each goal's weight pace aims for, after "in the target zone for". */
+const PACE_ZONE: Record<GoalPhase, string> = {
+  'Lean Bulk': 'adding muscle without excess fat',
+  'Cut / Recomp': 'losing fat while you keep your muscle',
+  Maingain: 'building muscle while you stay lean',
+};
+
+/**
+ * The coach's answer to "is my program working?" in the user's structure (2026-12-17): a yes, partly or not yet
+ * that names the program, then body weight against its benchmark and the main lifts' estimated max, each with its numbers.
+ */
+function programAnswer(input: {
+  phase: GoalPhase;
+  verdict: PlanGoalVerdict;
+  signs: PlanGoalSign[];
+  pace: ReturnType<typeof weightPace>;
+  expectation: GoalExpectation;
+  lifts: { name: string; change: number; fromKg: number; toKg: number }[];
+  setsRising: boolean;
+  strengthWeek?: number;
+  beforeStrength: boolean;
+  unit: WeightUnit;
+}): PlanGoalStory['answer'] {
+  const { phase, verdict, signs, pace, expectation, lifts, unit } = input;
+  const fmt = (kg: number) => formatPreciseWeight(kg, unit);
+  const program = `your ${GOAL_DISPLAY_NAME[phase]} program`;
+  const named = (state: PlanGoalSign['state']) =>
+    signs.filter((s) => s.state === state).map((s) => (s.id === 'weight' ? 'body weight' : s.label.toLowerCase())).join(' and ');
+  const heading =
+    verdict === 'on_track'
+      ? `Yes—${program} is on track.`
+      : verdict === 'partly'
+      ? `Partly—${program} is on track for ${named('met')}, but not ${named('not_met')} yet.`
+      : verdict === 'off_track'
+      ? `Not yet—${program} isn't on track.`
+      : `Too early to say how ${program} is working.`;
+
+  const points: { label: string; text: string }[] = [];
+  if (pace) {
+    const range = expectation.weightKg;
+    const over = `over ${plural(expectation.weeks, 'week')}`;
+    const benchmark = !range
+      ? ''
+      : phase === 'Maingain'
+      ? ` (within ${fmt(Math.abs(range.max))} ${over} is a solid benchmark)`
+      : ` (${kgRange(range, unit)} ${over} is a solid benchmark)`;
+    const moved = pace.direction === 'steady' ? 'Level' : `${pace.direction === 'gaining' ? 'Up' : 'Down'} ~${fmt(Math.abs(round1(pace.perWeekKg)))}/week`;
+    const where =
+      pace.pace === 'on'
+        ? `right in the target zone for ${PACE_ZONE[phase]}`
+        : pace.wrongWay
+        ? `the wrong way for ${PACE_ZONE[phase]}`
+        : `${pace.pace} than the target zone for ${PACE_ZONE[phase]}`;
+    points.push({ label: 'Bodyweight', text: `${moved}, ${where}${benchmark}.` });
+  } else {
+    points.push({ label: 'Bodyweight', text: 'No trend yet. Weigh in across a week to see your pace.' });
+  }
+
+  // The biggest increase for its size: 4 kg on a bench press is more than 4 kg on a leg press.
+  const share = (l: (typeof lifts)[number]) => l.change / l.fromKg;
+  const up = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => share(b) - share(a));
+  const down = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => share(a) - share(b));
+  const led = (l: (typeof lifts)[number]) =>
+    `${l.name} with the biggest increase in estimated max, from ${fmt(round1(l.fromKg))} to ${fmt(round1(l.toKg))} since the program started`;
+  const dropped = (l: (typeof lifts)[number]) => `${l.name} is down ${fmt(-l.change)}`;
+  const later = input.beforeStrength && input.strengthWeek ? ` That's normal while sets climb; expect strength to show in week ${input.strengthWeek}.` : '';
+  if (up.length && !down.length) {
+    points.push({
+      label: 'Strength',
+      text: `Core lifts are trending up, led by ${led(up[0])}—showing your strength is building${input.setsRising ? ' alongside rising weekly hard sets' : ''}.`,
+    });
+  } else if (up.length) {
+    points.push({ label: 'Strength', text: `Core lifts are mixed, led by ${led(up[0])}, while ${dropped(down[0])}.${later}` });
+  } else if (down.length) {
+    points.push({ label: 'Strength', text: `${down.length === lifts.length ? 'Core lifts are down, and' : 'Most core lifts are level, but'} ${dropped(down[0])} in estimated max since the program started.${later}` });
+  } else if (lifts.length) {
+    points.push({
+      label: 'Strength',
+      text: phase === 'Cut / Recomp' ? 'Core lifts are as strong as when the program started, which is the aim while you lose fat.' : `Core lifts are the same as when the program started.${later}`,
+    });
+  } else {
+    points.push({ label: 'Strength', text: 'Nothing to compare yet. Do your main lifts a second time to see your trend.' });
+  }
+
+  // Size has its own line only when it was measured and is what keeps the verdict from a yes.
+  const size = signs.find((s) => s.id === 'size' && s.state === 'not_met');
+  if (size) points.push({ label: 'Size', text: `${size.text}.` });
+  const names = lifts.map((l) => l.name);
+  return { verdict: heading, points: points.map((p) => ({ ...p, text: sentenceCaseNamesInProse(p.text, names) })) };
+}
+
 export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPlan; overview: PlanOverview; exerciseCatalog?: ExerciseDefinition[] }): PlanGoalStory {
   const { plan, overview, profile, workouts, biometrics } = input;
   const phase: GoalPhase = profile.goalPhase || 'Lean Bulk';
@@ -1413,6 +1519,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   const parts: string[] = [];
   let liftsMove: 'up' | 'down' | 'mixed' | 'steady' | undefined;
   let pace: ReturnType<typeof weightPace> = null;
+  let changes: ReturnType<typeof planLiftChanges> = [];
   if (startDate) {
     // Weight: the one current pace (weightPace), the figure the goal check and Body use.
     pace = weightPace(biometrics, phase);
@@ -1425,7 +1532,8 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       );
     }
 
-    const lifts = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg }).map((l) => ({ name: liftName(l.name), change: l.change }));
+    changes = planLiftChanges({ plan, overview, workouts, bodyweightKg: input.bodyweightKg });
+    const lifts = changes.map((l) => ({ name: liftName(l.name), change: l.change }));
     const allUp = lifts.filter((l) => l.change >= PLAN_LIFT_STEADY_KG).sort((a, b) => b.change - a.change);
     const allDown = lifts.filter((l) => l.change <= -PLAN_LIFT_STEADY_KG).sort((a, b) => a.change - b.change);
     liftsMove = allUp.length && allDown.length ? 'mixed' : allUp.length ? 'up' : allDown.length ? 'down' : lifts.length ? 'steady' : undefined;
@@ -1433,18 +1541,18 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       ...allUp.slice(0, allDown.length ? 1 : 2).map((l) => `${l.name.toLowerCase()} is up ${fmtKg(l.change)}`),
       ...allDown.slice(0, 1).map((l) => `${l.name.toLowerCase()} is down ${fmtKg(-l.change)}`),
     ];
-    if (said.length) parts.push(`Since the plan began, ${said.join(' and ')}.`);
-    else if (lifts.length) parts.push('Your main lifts are the same weight as when the plan began.');
+    if (said.length) parts.push(`Since the program began, ${said.join(' and ')}.`);
+    else if (lifts.length) parts.push('Your main lifts are the same weight as when the program began.');
   }
   const line1 = parts.length
     ? parts.join(' ')
     : startDate
     ? 'Nothing to compare yet: a week of weigh-ins and a second session of your main lifts fill this in.'
     : overview.cycleNumber > 1
-    ? 'This time through starts from the weights you finished the plan on.'
+    ? 'This time through starts from the weights you finished the program on.'
     : overview.calibrating
     ? 'Your first week finds your starting weights.'
-    : 'Your first workout sets the starting point this plan builds from.';
+    : 'Your first workout sets the starting point this program builds from.';
 
   // The signs, judged the way line 1 reads: strength on the plan's main lifts since this run began
   // when there is anything to compare (so the row never disagrees with the sentence above it).
@@ -1477,8 +1585,8 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
   let line2: string;
   if (nowPhase === 'calibration') {
     line2 = startDate
-      ? 'This week finds your starting weights; from week 2 the plan builds on them.'
-      : 'From week 2, the plan builds on what you log this week.';
+      ? 'This week finds your starting weights; from week 2 the program builds on them.'
+      : 'From week 2, the program builds on what you log this week.';
   } else if (nowPhase === 'accumulation' && strengthWeek !== undefined) {
     line2 =
       phase === 'Cut / Recomp'
@@ -1495,11 +1603,11 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
       deloadWeek ? ` Week ${deloadWeek} is lighter, so it comes through.` : ''
     }`;
   } else if (nowPhase === 'realisation') {
-    line2 = "This lighter week clears fatigue, so it's the fairest read of your strength. After this week the plan starts again at week 1, from the weights you finish on.";
+    line2 = "This lighter week clears fatigue, so it's the fairest read of your strength. After this week the program starts again at week 1, from the weights you finish on.";
   } else if (nextStep) {
     line2 = `Next: ${nextStep.job.toLowerCase()}, from week ${nextStep.weeks[0]}.`;
   } else {
-    line2 = 'This is the last phase of the plan. After it, the plan starts again at week 1, from the weights you finish on.';
+    line2 = 'This is the last phase of the program. After it, the program starts again at week 1, from the weights you finish on.';
   }
 
   // What is realistic over this plan, and whether the athlete is tracking on it: the graph's profile.
@@ -1516,10 +1624,22 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     design: planDesignLine(plan, phase, input.exerciseCatalog),
     paceLine: goalPaceLine(weightPace(biometrics, phase), phase, fmtKg),
     signs,
+    answer: programAnswer({
+      phase,
+      verdict,
+      signs,
+      pace,
+      expectation: profileOfGoal.expectation,
+      lifts: changes,
+      setsRising: loggedSetsRising(overview),
+      strengthWeek,
+      beforeStrength,
+      unit: profile.weightUnit || 'kg',
+    }),
     expectation,
     expectationChecks,
     facts: [
-      `${goalName} on this plan: ${PLAN_GOAL_VERDICT_LABEL[verdict].toLowerCase()}.`,
+      `${goalName} on this program: ${PLAN_GOAL_VERDICT_LABEL[verdict].toLowerCase()}.`,
       line1,
       line2,
       expectation,
@@ -1593,7 +1713,7 @@ export function buildGoalExpectationProfile(input: AthleteGoalsInput & { plan?: 
     weeksIn,
     facts: [
       `What is realistic for ${GOAL_DISPLAY_NAME[phase]}: ${range}`,
-      ...checks.filter((c) => c.clause).map((c) => `Tracking (${c.id}, ${Math.round((weeksIn ?? 0) * 10) / 10} weeks into the plan): ${c.clause}.`),
+      ...checks.filter((c) => c.clause).map((c) => `Tracking (${c.id}, ${Math.round((weeksIn ?? 0) * 10) / 10} weeks into the program): ${c.clause}.`),
     ],
   };
 }

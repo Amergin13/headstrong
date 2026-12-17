@@ -173,7 +173,7 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
   assert(blockPhaseBrief(2, 'Lean Bulk', false, 2).line.startsWith('Phase 2 '), 'A plan can number its own phases');
   assert(blockPhaseBrief(1, 'Lean Bulk', true).line === 'Week 1 finds your starting weights from your own lifts.', blockPhaseBrief(1, 'Lean Bulk', true).line);
   const newPlan = run({ startsNewPlan: true });
-  assert(newPlan.case === 'new_plan' && /^Today starts this plan from your last plan's lifts and [a-z]/.test(newPlan.text), `A new plan building on earlier lifts says so (${newPlan.text})`);
+  assert(newPlan.case === 'new_plan' && /^Today starts this program from your last program's lifts and [a-z]/.test(newPlan.text), `A new plan building on earlier lifts says so (${newPlan.text})`);
 
   // Line 2 from built sessions: sets against the last time this workout was done, weights from each card's decision.
   const seedHistory = generateSeedWorkouts();

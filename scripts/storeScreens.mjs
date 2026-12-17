@@ -1,5 +1,5 @@
 /**
- * App Store screenshots: renders the Local Test Lab's sample athlete at Apple's iPhone 6.9" size (1320×2868), as the
+ * App Store screenshots: renders the Local Test Lab's showcase athlete (six months of rising lifts, `buildShowcaseState`) at Apple's iPhone 6.9" size (1320×2868), as the
  * iOS app shows it (the `treiseHealth` handler is present, so `isIosApp()` is true, and the page starts under the
  * status bar as in WebViewController).
  *
@@ -21,27 +21,38 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 const DEVICE = { width: 440, height: 956, scale: 3, statusBar: 62, homeIndicator: 34 };
 const IMAGE = { width: DEVICE.width * DEVICE.scale, height: DEVICE.height * DEVICE.scale };
 
-/** A question the coach answers from the athlete's own plan and log, with no model. */
-const COACH_QUESTION = 'Is my plan working?';
+/** A question the coach answers from the athlete's own program and log, with no model. */
+const COACH_QUESTION = 'Is my program working?';
+
+/** Scrolls the card whose title is `title` to just below the status bar. */
+const cardToTop = (title) => `(async () => {
+  const want = ${JSON.stringify(title.toLowerCase())};
+  // Cards above can still be settling, so aim twice.
+  for (const wait of [600, 1200]) {
+    const heading = [...document.querySelectorAll('main *')].filter((el) => el.children.length === 0 && el.textContent.trim().toLowerCase() === want && el.getClientRects().length && !el.closest('button, nav')).pop();
+    if (!heading) throw new Error('No card called ' + want);
+    window.scrollTo({ top: window.scrollY + heading.getBoundingClientRect().top - 40, behavior: 'instant' });
+    await new Promise((r) => setTimeout(r, wait));
+  }
+})()`;
 
 /** What each screenshot shows. `after` runs in the page once it has loaded. */
 const SCREENS = [
-  { file: '01-workout.png', scenario: 'mid-plan-normal', tab: 'train' },
-  { file: '02-recovery.png', scenario: 'amber-shield', tab: 'train' },
+  { file: '01-workout.png', scenario: 'showcase-strength', tab: 'train', day: 'Thu' },
+  { file: '02-recovery.png', scenario: 'showcase-low-recovery', tab: 'train', day: 'Tue', hour: 18 },
   {
     file: '03-progress.png',
-    scenario: 'mid-plan-normal',
+    scenario: 'showcase-strength',
     tab: 'analytics',
-    // Down to the weekly goal's takeaway with the whole Strength card below it.
-    after: `(async () => {
-      window.scrollTo({ top: 540, behavior: 'instant' });
-      await new Promise((r) => setTimeout(r, 1200));
-    })()`,
+    day: 'Thu',
+    // The whole Strength card, with Body starting below it.
+    after: cardToTop('Strength'),
   },
   {
     file: '04-coach.png',
-    scenario: 'mid-plan-normal',
+    scenario: 'showcase-strength',
     tab: 'train',
+    day: 'Tue',
     after: `(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.getAttribute('aria-label') || b.textContent || ''));
@@ -66,8 +77,11 @@ const SCREENS = [
       await wait(400);
     })()`,
   },
-  { file: '05-program.png', scenario: 'mid-plan-normal', tab: 'program' },
+  // The week's workouts with their day, length and hard sets: three done, today's up next.
+  { file: '05-program.png', scenario: 'showcase-strength', tab: 'program', day: 'Tue', after: cardToTop('This week') },
 ];
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -161,6 +175,13 @@ async function shoot(browser, screen, file) {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
     await send('Page.enable', {}, sessionId);
     await send('Runtime.enable', {}, sessionId);
+    // The showcase athlete trains Mon, Tue, Thu and Fri: each picture is taken at 9:41 (or `hour`) on the last `day` there was.
+    const at = new Date();
+    at.setDate(at.getDate() - ((at.getDay() - WEEKDAYS.indexOf(screen.day) + 7) % 7));
+    at.setHours(screen.hour ?? 9, 41, 0, 0);
+    if (at.getTime() > Date.now()) at.setDate(at.getDate() - 7);
+    const off = at.getTime() - Date.now();
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const off = ${off}; const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; })()` }, sessionId);
     // As the iOS shell registers it, so the page renders as the iOS app.
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.webkit = { messageHandlers: { treiseHealth: { postMessage() {} } } };' }, sessionId);
     await send('Page.navigate', { url: `${BASE_URL}/?scenario=${screen.scenario}&tab=${screen.tab}` }, sessionId);

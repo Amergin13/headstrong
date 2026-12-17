@@ -149,7 +149,7 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
 
   // 7. The first week of a new plan, building on what was logged before.
   if (input.startsNewPlan) {
-    return line('new_plan', `Today starts this plan from your last plan's lifts and ${changesSinceLastTime(session, workouts, readiness.state)}.`);
+    return line('new_plan', `Today starts this program from your last program's lifts and ${changesSinceLastTime(session, workouts, readiness.state)}.`);
   }
 
   // 8. First time on this workout.

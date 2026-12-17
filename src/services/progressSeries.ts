@@ -1262,7 +1262,7 @@ export function buildStrengthCharts(input: {
     lastUpdated: lastWeek?.date,
     summary: !lastWeek
       ? 'Finish a workout to start tracking how many hard sets you do each week, the main driver of muscle growth.'
-      : `${lastWeek.value} hard sets in the week of ${formatShortDate(lastWeek.date, 'auto')}. Your plan raises this gradually, then eases off so you can recover.`,
+      : `${lastWeek.value} hard sets in the week of ${formatShortDate(lastWeek.date, 'auto')}. Your program raises this gradually, then eases off so you can recover.`,
     format: (v) => `${Math.round(v)}`,
   });
 

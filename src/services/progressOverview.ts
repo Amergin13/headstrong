@@ -517,7 +517,7 @@ export function buildSingleGoalSummary(
       categoryLabel: GOAL_TYPE_LABEL.main,
       signStatuses: planStory.signs.map((s) => ({ label: s.label, state: STATE[s.state] })),
       facts: [
-        `${goal.title}, judged on the current plan: ${planStory.verdictLabel}.`,
+        `${goal.title}, judged on the current program: ${planStory.verdictLabel}.`,
         ...planStory.facts,
         `What is realistic: ${m.expectation}`,
       ],
@@ -768,12 +768,12 @@ export function buildStrengthSummary(input: {
   const liftCheck = input.expectation?.checks.find((c) => c.id === 'strength' && c.clause);
   if (input.expectation) {
     facts.push(input.expectation.liftsShort);
-    if (liftCheck) facts.push(`Main lifts since the plan began: ${liftCheck.clause}.`);
+    if (liftCheck) facts.push(`Main lifts since the program began: ${liftCheck.clause}.`);
   }
   const next = balanceNote
     ? balanceNote
     : liftCheck
-    ? `${liftCheck.clause.charAt(0).toUpperCase()}${liftCheck.clause.slice(1)} for this plan.`
+    ? `${liftCheck.clause.charAt(0).toUpperCase()}${liftCheck.clause.slice(1)} for this program.`
     : closest
     ? `Next level up: ${closest.next} on your ${(LIFT_SHORT_NAME[closest.pillar] ?? closest.name).toLowerCase()}; keep adding reps or weight there.`
     : sparse

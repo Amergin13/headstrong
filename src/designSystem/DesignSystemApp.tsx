@@ -360,7 +360,7 @@ export const DesignSystemContent: React.FC<{
       priority: 'medium',
       surface: 'program',
       badgeLabel: 'Weekly volume',
-      title: 'Add chest sets across 6-week plan',
+      title: 'Add chest sets across 6-week program',
       headline: 'Add a set of incline dumbbell press',
       reason: '6 sets a week for your chest; 10–20 builds muscle.',
       rationale: 'Chest is at 6 of 12–18 hard sets this week. Adding a working set per session raises weekly stimulus cleanly.',
@@ -1698,7 +1698,7 @@ export const DesignSystemContent: React.FC<{
             </span>
             <h2 className="wk-title mt-1">3-screen onboarding: what Treise does, your setup, your recovery</h2>
             <p className="wk-body mt-1 max-w-prose">
-              Rendered from the live <code>OnboardingModal</code>. Screen 1 states what Treise does with one cited finding and asks the goal; importing a plan or log there skips screen 2. Screen 2 asks where you usually train (gym, home or both), home gear when Home is picked, and how long you have lifted. Screen 3 connects Apple Health or Health Connect, inside the native apps only. The returning athlete opens screen 2 alone from Settings.
+              Rendered from the live <code>OnboardingModal</code>. Screen 1 states what Treise does with one cited finding and asks the goal; importing a program or log there skips screen 2. Screen 2 asks where you usually train (gym, home or both), home gear when Home is picked, and how long you have lifted. Screen 3 connects Apple Health or Health Connect, inside the native apps only. The returning athlete opens screen 2 alone from Settings.
             </p>
           </div>
 
@@ -1708,7 +1708,7 @@ export const DesignSystemContent: React.FC<{
                 title="Screen 1 · What Treise does and your goal"
                 source="src/components/onboarding/OnboardingModal.tsx"
                 dsId="ds-onboarding-flow"
-                description="The value with one cited finding, the goal, Build my plan, and Import my plan or log, which skips screen 2."
+                description="The value with one cited finding, the goal, Build my program, and Import my program or log, which skips screen 2."
               />
               <div className="rounded-[var(--radius-card)] overflow-hidden border" style={{ borderColor: 'var(--color-border-subtle)' }}>
                 <OnboardingModal
@@ -2777,7 +2777,7 @@ export const DesignSystemContent: React.FC<{
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="wk-title">buildCoachSystemPrompt() (~180 tok budget)</h4>
-                  <span className="wk-pill">Voice + Today Plan + KG</span>
+                  <span className="wk-pill">Voice + Today Program + KG</span>
                 </div>
                 <pre
                   className="wk-raised wk-caption whitespace-pre-wrap break-words font-sans m-0 min-w-0 max-h-60 overflow-y-auto"

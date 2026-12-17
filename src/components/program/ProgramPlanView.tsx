@@ -442,7 +442,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             id: 'week-pick-days',
             title: 'Pick your training days',
             headline: 'Pick your training days',
-            reason: 'Your workouts go on them in plan order, and the week plans around them.',
+            reason: 'Your workouts go on them in program order, and the week plans around them.',
             onDismiss: () => onSetTrainingDays?.([]),
             secondaryAction: (
               <button
@@ -860,7 +860,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           <div className="wk-card-header">
             <div>
               <h2 id="program-adaptations-title" className="wk-h1">
-                Changes to your plan
+                Changes to your program
               </h2>
               <p className="wk-caption mt-1">
                 {activeOverrides.length} {activeOverrides.length === 1 ? 'change' : 'changes'} you accepted

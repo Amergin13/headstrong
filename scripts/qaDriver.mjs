@@ -65,7 +65,7 @@ const IN_PAGE = String.raw`(() => {
 })()`;
 
 /** A phone with its own saved data. `seed` is localStorage to start from (as after an app update); `day` is how many days from now its clock starts. */
-export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000, day = 0, textScale, reducedMotion, sharing } = {}) {
+export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000, day = 0, textScale, reducedMotion, iphone, sharing } = {}) {
   const { send, listeners } = browser;
   const { browserContextId } = sharing ? { browserContextId: sharing } : await send('Target.createBrowserContext');
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -91,6 +91,10 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
   // Larger text as Android's font size setting gives it to an installed web app.
   if (textScale) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '${textScale * 100}%', 'important'); })` });
   for (const domain of ['Runtime', 'Page', 'Network']) await cdp(`${domain}.enable`);
+  // Treise's iPhone app: its Apple Health connection, which answers as iOS does until the athlete chooses in Apple's own sheet.
+  if (iphone) {
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__healthAsked = 0; window.webkit = { messageHandlers: { treiseHealth: { postMessage(raw) { const m = JSON.parse(raw); if (m.type === 'request-permission') window.__healthAsked += 1; if (m.type === 'status') setTimeout(() => window.__treiseReceiveNativeMessage?.(JSON.stringify({ type: 'status', version: 6, provider: 'apple_health', available: true, granted: false, stepsGranted: false, biometricsGranted: false, heightGranted: false })), 20); } } } };` });
+  }
   if (seed) {
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `if (!localStorage.getItem('__qa_seeded')) { const s = ${JSON.stringify(seed)}; for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('__qa_seeded', '1'); }` });
   }

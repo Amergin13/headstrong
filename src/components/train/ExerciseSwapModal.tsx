@@ -278,7 +278,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
             onClick={() => handleSelectAlternative(alt, prescription, 'permanent')}
             className="wk-btn-secondary min-h-[44px] justify-center text-center active:scale-[0.98] transition-transform"
           >
-            Swap permanently in plan
+            Swap permanently in program
           </button>
         </div>
       </div>
@@ -478,7 +478,7 @@ export const ExerciseSwapModal: React.FC<ExerciseSwapModalProps> = ({
                       }
                       className="wk-btn-secondary min-h-[44px] justify-center text-center active:scale-[0.98] transition-transform"
                     >
-                      Swap permanently in plan
+                      Swap permanently in program
                     </button>
                   </div>
                 </section>

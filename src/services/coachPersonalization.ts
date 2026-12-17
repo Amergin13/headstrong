@@ -17,7 +17,7 @@ import { minutesAvailableIn } from '../engine/sessionLength';
 import { formatTrainingDays } from './sessionSchedule';
 import type { CoachPlace } from './coachContext';
 import { clinicalAdviceIn } from './factChecks';
-import { plainLanguagePromptRule } from '../engine/contentStrategy';
+import { plainLanguagePromptRule, planForProgramIn } from '../engine/contentStrategy';
 
 export type CoachInteractionMode = 'mid_workout' | 'planning_review';
 
@@ -196,7 +196,7 @@ export type CoachConversationTopic =
  */
 export const CONVERSATIONAL_MOMENTS_RULES = {
   waitStates:
-    'Never use passive, generic wait text like "Please wait while I process your request." State the concrete training action underway (e.g. "Checking your plan…", "Updating workout…").',
+    'Never use passive, generic wait text like "Please wait while I process your request." State the concrete training action underway (e.g. "Checking your program…", "Updating workout…").',
   topicChanges:
     'When the athlete shifts to a new topic, acknowledge it lightly without recapping the thread or adding filler ("Got it—looking at that instead."), drop guesses from the prior topic unless asked, and if an action from the prior topic is still unconfirmed, flag its status clearly without blocking them.',
   endingsAndSignOffs:
@@ -988,6 +988,8 @@ export function coachReplyVoiceIssues(text: string, exerciseNames: string[] = []
   if (/\b(?:ask me (?:about|for|anything)|let me know|tell me (?:to|which)|as it really went)\b/i.test(text)) issues.push('sets homework or ends with "ask me"');
   if (/\(athlete request\)|\bPlanned Movements:|\*\*Why this works:\*\*|Component Specification/.test(text)) issues.push('leaks an internal label');
   if (/\bRIR\b|\bE1RM\b|Amber Shield/i.test(text)) issues.push('uses jargon (say "reps in the tank", "estimated max", "low recovery")');
+  const plan = planForProgramIn(text);
+  if (plan) issues.push(`says "${plan}" (the athlete follows a program)`);
   if (/, (?:One|The|It|You|Your|This|That|These|Those|There|Then|But|And|So)\b/.test(text)) issues.push('runs two sentences together with a comma');
   for (const name of exerciseNames) {
     if (!/\s[A-Z]/.test(name)) continue;

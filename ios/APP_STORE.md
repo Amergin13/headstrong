@@ -58,4 +58,5 @@ Treise is not a medical service. If something hurts, it tells you to see a docto
 
 `npm run store:screens` writes five iPhone 6.9" screenshots (1320×2868, opaque PNG; Apple scales them for smaller iPhones) to
 `qa/store-screens/`, numbered in upload order: Workout, a low-recovery day, Progress, the coach and Program. They use the
-Local Test Lab sample athlete, the same data as the in-app demo.
+Local Test Lab's showcase athlete (`buildShowcaseState`): a made-up but realistic six-month log, with every figure worked out by
+the app. UC11 of the gold standard checks what each one shows.

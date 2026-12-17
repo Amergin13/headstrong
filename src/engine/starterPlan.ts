@@ -302,7 +302,7 @@ export function buildStarterPlan(goal: GoalPhase, layout: StarterLayout = 'lift3
   const planGoal: GoalPhase = STARTER_REP_RANGES[goal] ? goal : 'Lean Bulk';
   const plan: TrainingPlan = {
     id: layout === 'lift4' ? 'starter_4day' : 'starter_6wk',
-    name: '6-Week Starter Plan',
+    name: '6-Week Starter Program',
     workoutsPerWeek: STARTER_SESSIONS_PER_WEEK,
     templates: buildStarterTemplates(planGoal, layout),
     phases: starterPhases(planGoal),

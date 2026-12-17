@@ -99,18 +99,22 @@ export function answerPlanPosition(profile: UserProfile, workouts: WorkoutSessio
 }
 
 /**
- * Is the plan getting the athlete to their goal? The Program page's verdict card in words
- * (buildPlanGoalStory), then the road from here (buildPlanRoadmap).
+ * Is the program getting the athlete to their goal? The graph's verdict with body weight and strength
+ * (buildPlanGoalStory's `answer`), then what each phase ahead does (buildPlanRoadmap).
  */
 export function answerPlanGoal(profile: UserProfile, workouts: WorkoutSession[], story: PlanGoalStory, activities: ActivityLog[] = []): string {
   // The verdict is the graph's planGoalStory, the one the Program page leads with.
   const p = planPosition(profile, workouts, activities);
   const ahead = buildPlanRoadmap(p.plan, p.overview, profile.goalPhase)
     .filter((s) => s.status !== 'done')
-    .map((s) => `${s.span}: ${s.job.toLowerCase()} (${s.name.toLowerCase()})${s.status === 'current' ? ', where you are now' : ''}.`);
-  return `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ${story.lines[0]} ${story.lines[1]} ${story.expectation}${
-    ahead.length ? `\n\nThe road from here:\n${ahead.map((a) => `• ${a}`).join('\n')}` : ''
-  }`;
+    .map((s) => `• **${s.span}${s.status === 'current' ? ' (where you are)' : ''}:** ${s.next}`);
+  return [
+    story.answer.verdict,
+    story.answer.points.map((x) => `• **${x.label}:** ${x.text}`).join('\n'),
+    ahead.length ? `What happens next:\n${ahead.join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /**
@@ -262,7 +266,7 @@ export function answerTired(
       .slice(0, 2)
       .map((m) => `${(MUSCLE_FRIENDLY_NAMES[m.muscle] ?? m.muscle).toLowerCase()} (${Math.round(m.recoveryPct)}%)`);
     const when = gate.readyAt ? formatReadyTime(gate.readyAt, now) : 'soon';
-    return `Then rest is the better call today. Your ${listAnd(slowest)} ${slowest.length > 1 ? 'are' : 'is'} still recovering from your last session, with full recovery ${when}.${sleepLine} Taking today off moves ${session} to tomorrow and doesn't set your plan back.`;
+    return `Then rest is the better call today. Your ${listAnd(slowest)} ${slowest.length > 1 ? 'are' : 'is'} still recovering from your last session, with full recovery ${when}.${sleepLine} Taking today off moves ${session} to tomorrow and doesn't set your program back.`;
   }
   const lighter = `lift about ${LOW_RECOVERY_LOAD_PERCENT}% lighter and keep your sets and reps`;
   if (readinessState === 'Amber Shield') {
@@ -270,8 +274,8 @@ export function answerTired(
   }
   const muscles = `Your muscles have recovered for ${session}`;
   return shortSleep
-    ? `${muscles}, so the tiredness is more likely sleep than training.${sleepLine.replace(', which is often why.', '. One short night rarely costs strength, but it makes heavy sets feel harder.')} You can train as planned, or ${lighter} today; either way the plan adjusts from what you log.`
-    : `${muscles}${sleep !== undefined ? ` and you slept ${sleep} hours` : ''}, so this is tiredness the numbers don't show. You can train as planned and see how the first set feels, or ${lighter} today. Either way the plan adjusts from what you log, and resting today moves ${session} to tomorrow.`;
+    ? `${muscles}, so the tiredness is more likely sleep than training.${sleepLine.replace(', which is often why.', '. One short night rarely costs strength, but it makes heavy sets feel harder.')} You can train as planned, or ${lighter} today; either way the program adjusts from what you log.`
+    : `${muscles}${sleep !== undefined ? ` and you slept ${sleep} hours` : ''}, so this is tiredness the numbers don't show. You can train as planned and see how the first set feels, or ${lighter} today. Either way the program adjusts from what you log, and resting today moves ${session} to tomorrow.`;
 }
 
 /** "Why is my squat going down?", "has my bench stalled?", "how is my deadlift doing?" */
@@ -321,8 +325,8 @@ export function answerLiftTrend(
   const planPart =
     sincePlan && isEstimatedMax
       ? Math.abs(sincePlan.change) < 1
-        ? 'about where it was when this plan began'
-        : `${fmt(Math.abs(sincePlan.change))} ${sincePlan.change > 0 ? 'higher' : 'lower'} than when this plan began`
+        ? 'about where it was when this program began'
+        : `${fmt(Math.abs(sincePlan.change))} ${sincePlan.change > 0 ? 'higher' : 'lower'} than when this program began`
       : undefined;
   const down = !atBest && (sincePlan ? sincePlan.change <= -1 : latest.value < pts[pts.length - 2].value);
   const lead = atBest
@@ -339,7 +343,7 @@ export function answerLiftTrend(
   const strengthWeek = p.plan.followsBlock ? p.plan.phases.find((ph) => ph.blockPhase === STRENGTH_SHOWS_IN)?.weeks[0] : undefined;
   if (strengthWeek !== undefined && p.week < strengthWeek && (week.blockPhase === 'accumulation' || week.blockPhase === 'calibration')) {
     reasons.push(
-      `You're in week ${p.week}, where sets climb and each one stops further from failure, so the ${isEstimatedMax ? 'estimated max' : 'weight'} reads lower while fatigue builds. Your plan judges strength from week ${strengthWeek}, when the weights go up.`
+      `You're in week ${p.week}, where sets climb and each one stops further from failure, so the ${isEstimatedMax ? 'estimated max' : 'weight'} reads lower while fatigue builds. Your program judges strength from week ${strengthWeek}, when the weights go up.`
     );
   }
   const pace = weightPace(data.biometrics, data.profile.goalPhase);
@@ -422,7 +426,7 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
     ? [...kg.muscleProfiles].filter((m) => (m.plannedSets ?? 0) > 0).sort((a, b) => toDo(b) - toDo(a)).slice(0, 3)
     : [...kg.muscleProfiles].sort((a, b) => a.weeklySets / a.personalizedMav[0] - b.weeklySets / b.personalizedMav[0]).slice(0, 3);
   if (profiles.length === 0) {
-    return "Your plan doesn't set a weekly target for that muscle, so there's nothing to compare yet. Ask me about chest, back, shoulders, arms or legs.";
+    return "Your program doesn't set a weekly target for that muscle, so there's nothing to compare yet. Ask me about chest, back, shoulders, arms or legs.";
   }
   const lines = profiles.map((m) => {
     const [min, max] = m.personalizedMav;
@@ -430,12 +434,12 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
       // On a plan, the plan's sets for the week are the target; the usual range is context.
       const planStatus =
         m.volumeStatus === 'not_in_plan'
-          ? 'not in your current plan'
+          ? 'not in your current program'
           : m.volumeStatus === 'lighter_week'
           ? 'realisation (deload) week, fewer sets on purpose'
           : m.weeklySets < m.plannedSets
           ? `${Math.round((m.plannedSets - m.weeklySets) * 10) / 10} to go`
-          : 'on plan';
+          : 'on program';
       // Same figures as the Program page: logged of planned for the plan week, then the usual range.
       return `• ${m.displayName}: ${m.weeklySets} of ${m.plannedSets} planned sets in week ${m.planWeek ?? ''} (${planStatus}); the usual range is ${min}–${max} a week.`.replace(' in week  (', ' this week (');
     }
@@ -449,7 +453,7 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
   });
   const intro = named.length ? '' : onPlan ? 'The muscles with the most planned sets still to do this week:\n' : 'The muscles furthest from this week\'s target:\n';
   return `${intro}${lines.join('\n')}\n\nA hard set is a working set taken within about 3 reps of failure; a muscle that only helps counts half.${
-    onPlan ? ' Each week of your plan sets its own number; it rises through the block.' : ''
+    onPlan ? ' Each week of your program sets its own number; it rises through the block.' : ''
   }`;
 }
 
@@ -878,7 +882,7 @@ export function answerAppHelp(topic: 'delete_workout' | 'connections' | 'your_da
     return `${strava}${apple}Treise connects to a **Whoop**. In the Android app it also reads **Health Connect**, which brings in workouts, steps, sleep and heart rate from Garmin, Fitbit, Pixel Watch and Samsung Health. Connect either one from **Settings → Activity apps**.`;
   }
   if (/\b(?:offline|without)\b/.test(msg)) {
-    return 'Yes. Your plan, logging, progress and most of my answers work without a connection, and everything is saved on your device. Open questions and watch syncing need the internet.';
+    return 'Yes. Your program, logging, progress and most of my answers work without a connection, and everything is saved on your device. Open questions and watch syncing need the internet.';
   }
   if (/\b(?:delete|erase|wipe)\b/.test(msg)) {
     return `You can erase everything from ${settings}, then **Delete all data**. It can't be undone, so select **Export backup** there first if you may want it back.`;
@@ -942,7 +946,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   // "I missed two workouts" is about missing them, not doubling up (answered by the missed-workout reply below).
   if (is('two_a_day')) {
     const plan = resolveActivePlan(profile);
-    return `Stick to one workout a day. Muscle is built while you recover, so a second session on the same day takes away from your next one instead of adding to it. Your plan is ${plan.workoutsPerWeek} sessions a week. If you want to do more today, an easy walk, ride or swim of 20 minutes or more counts as an active day.`;
+    return `Stick to one workout a day. Muscle is built while you recover, so a second session on the same day takes away from your next one instead of adding to it. Your program is ${plan.workoutsPerWeek} sessions a week. If you want to do more today, an easy walk, ride or swim of 20 minutes or more counts as an active day.`;
   }
 
   // Short on time.
@@ -959,7 +963,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const kept = trimSessionToMinutes(activeWorkout.exercises, target);
     const main = kept.filter((e) => isPrimaryLift(e) && e.sets.some((s) => isWorking(s) && !s.completed)).slice(0, 3).map((e) => e.name);
     const first = main.length ? main : kept.slice(0, 3).map((e) => e.name);
-    return `${length} I can cut it to about ${sessionMinutesLeft({ exercises: kept })}, starting with ${listAnd(first)}. Your plan carries on from what you log. ${COACH_OFFERS.trim_sets}`;
+    return `${length} I can cut it to about ${sessionMinutesLeft({ exercises: kept })}, starting with ${listAnd(first)}. Your program carries on from what you log. ${COACH_OFFERS.trim_sets}`;
   }
 
   // How long the workout takes: the planned length, then what the athlete's own have taken (measuredWorkoutMinutes).
@@ -986,9 +990,9 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const habit = evaluateHabitAnchor(profile.habitAnchor, workouts, [], now);
     const next = p.nextLabel ? `Your next session is still ${p.nextLabel} (${p.nextNumber} of ${p.total})` : `Your next session is ${activeWorkout.name}`;
     if (/\bskip\b/.test(msg) && !/\b(skipped|missed)\b/.test(msg)) {
-      return `You can leave a workout for another day and it waits for you, but the plan doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
+      return `You can leave a workout for another day and it waits for you, but the program doesn't drop it: each session trains muscles that need their sets that week. ${next}. If something about it is the problem (time, kit, or an exercise you don't like), tell me which and I'll help you change that instead.`;
     }
-    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the plan waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your plan builds on from that.` : ''}${habit.rolledOverFromMissedDay && habit.detail ? ` ${habit.detail}` : ''} Restarting is the skill that matters most.`;
+    return `Missing a workout, or a week, doesn't undo what you've built, and there's nothing to make up: the program waits, and that workout's sets still count toward its week. ${next}, exactly where you left it.${gap >= RETURN_AFTER_GAP_DAYS ? ` It's been ${gap} days since your last workout, so your first one back keeps last time's weights with one set fewer per exercise. Log what you manage and your program builds on from that.` : ''}${habit.rolledOverFromMissedDay && habit.detail ? ` ${habit.detail}` : ''} Restarting is the skill that matters most.`;
   }
 
   // Normal muscle soreness (pain goes to the safety reply before this runs).
@@ -999,7 +1003,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   // Bad night, or feeling good.
   if (is('bad_sleep')) {
     return readyToTrain()
-      ? `One bad night rarely spoils a workout. ${shouldTrain()} If you feel off once you start, keep the planned weight and stop each set with an extra rep or two in the tank; your plan adjusts from what you log.`
+      ? `One bad night rarely spoils a workout. ${shouldTrain()} If you feel off once you start, keep the planned weight and stop each set with an extra rep or two in the tank; your program adjusts from what you log.`
       : `${shouldTrain()} So rest is the right call after a bad night anyway.`;
   }
   if (is('sleep_need')) {
@@ -1073,20 +1077,20 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
     const hasActiveDay = plan.templates.some(isActiveSlot);
     const steps = /\bsteps\b/.test(msg) ? ' Steps on their own don\'t count: it has to be a session you set out to do.' : '';
     return hasActiveDay
-      ? `Yes. Your plan has one active day each week: 20 minutes or more of anything that gets you moving, like a ride, run, walk, swim, class or sport. Log it on the Workout tab, or let your watch add it.${steps} It counts toward your ${plan.workoutsPerWeek} sessions a week and keeps your streak.`
-      : `Yes, cardio fits alongside your plan. Your ${plan.workoutsPerWeek} workouts come first; an easy session of 20 minutes or more on another day is saved as an active day and keeps your streak.${steps} Hard cardio just before a leg workout costs you reps, so do it after lifting or on a different day.`;
+      ? `Yes. Your program has one active day each week: 20 minutes or more of anything that gets you moving, like a ride, run, walk, swim, class or sport. Log it on the Workout tab, or let your watch add it.${steps} It counts toward your ${plan.workoutsPerWeek} sessions a week and keeps your streak.`
+      : `Yes, cardio fits alongside your program. Your ${plan.workoutsPerWeek} workouts come first; an easy session of 20 minutes or more on another day is saved as an active day and keeps your streak.${steps} Hard cardio just before a leg workout costs you reps, so do it after lifting or on a different day.`;
   }
 
   // Growing a particular muscle: this week's sets for it against its target.
   if (ctx.weeklySets && musclesNamed(msg).length > 0 && is('grow_muscle')) {
-    return `A muscle grows from enough hard sets each week, taken close to failure, with reps or weight going up over time. Your plan sets all three; here is where you are this week.\n\n${ctx.weeklySets(msg)}`;
+    return `A muscle grows from enough hard sets each week, taken close to failure, with reps or weight going up over time. Your program sets all three; here is where you are this week.\n\n${ctx.weeklySets(msg)}`;
   }
 
   // An easier week.
   if (is('deload')) {
     const plan = resolveActivePlan(profile);
     if (!plan.id.startsWith('starter')) return null;
-    return `Week 6 of your plan is realisation, a deload: about half the sets at the same weights, leaving 3–4 reps in the tank, so fatigue clears before the next block. Weeks 1–4 are accumulation (sets and effort build) and week 5 is intensification (heavier loads, about 2 fewer reps). On a low-recovery day your weights also hold and you stop each set earlier. If you feel run down for several days, take the rest you need: your next workout waits for you.`;
+    return `Week 6 of your program is realisation, a deload: about half the sets at the same weights, leaving 3–4 reps in the tank, so fatigue clears before the next block. Weeks 1–4 are accumulation (sets and effort build) and week 5 is intensification (heavier loads, about 2 fewer reps). On a low-recovery day your weights also hold and you stop each set earlier. If you feel run down for several days, take the rest you need: your next workout waits for you.`;
   }
 
   // What an exercise trains, and how to do it.
@@ -1125,7 +1129,7 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   if (is('dislike_exercise')) {
     const named = findExerciseNamed(msg, activeWorkout, exerciseCatalog);
     if (named?.session) return answerSwap(msg, activeWorkout, exerciseCatalog);
-    if (named?.def) return `${named.def.name} isn't in today's workout. When it comes up, tap the swap button on it and pick another exercise that trains the same muscles (${friendly(named.def.primaryMuscle)}); your plan carries on with the one you choose.`;
+    if (named?.def) return `${named.def.name} isn't in today's workout. When it comes up, tap the swap button on it and pick another exercise that trains the same muscles (${friendly(named.def.primaryMuscle)}); your program carries on with the one you choose.`;
     if (/\b(exercise|move|movement|lift|this|that|it|these|those)\b/.test(msg) || words <= 4) {
       return `You don't have to do an exercise you dislike. Which one is it? Today's are: ${today.map((e) => e.name).join(', ')}. Tap its swap button to pick another that trains the same muscles.`;
     }
@@ -1269,7 +1273,7 @@ export function answerProgramOverrides(profile: UserProfile): string {
     }
     return `${i + 1}. Train **${ov.targetExerciseName || ov.targetExerciseId}** first${scope}${reason}`;
   });
-  return `Active customizations on **${plan.name}** (${overrides.length}):\n${lines.join('\n')}\n\nSay "remove my <exercise> edit" to undo one, or "clear my program customizations" to restore the default plan.`;
+  return `Active customizations on **${plan.name}** (${overrides.length}):\n${lines.join('\n')}\n\nSay "remove my <exercise> edit" to undo one, or "clear my program customizations" to restore the default program.`;
 }
 
 /** Reads body fat %, fat-free / lean mass, composition trend, and all 11 tape measurement sites. */

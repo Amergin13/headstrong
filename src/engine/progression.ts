@@ -1045,7 +1045,7 @@ export function prescribeDoubleProgression(
       exerciseId: session.exerciseId,
       nextWeightKg: currentWeight > 0 ? snapLoadKg(currentWeight, unit, session.equipment) : 0,
       nextTargetReps: targetSets.map((s) => s.targetReps || minReps),
-      reason: 'Starting target based on your current training plan.',
+      reason: 'Starting target based on your current training program.',
       weightChanged: false,
       repsChanged: false,
       isAmberShieldBuffer: false,

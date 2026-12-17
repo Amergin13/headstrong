@@ -224,10 +224,10 @@ export const isActiveSlot = (t: Pick<ProgramWorkoutTemplate, 'kind'>): boolean =
 
 export const MUSCLE_BUILDING_PROGRAM_META = {
   id: '6-week-muscle-building-plan',
-  name: '6-Week Muscle Building Plan',
+  name: '6-Week Muscle Building Program',
   subtitle: 'Lots of sets, then very hard sets, then giant sets',
   description:
-    'A hard 6-week, 24-workout muscle-building plan in three 2-week phases: paired exercises with lots of sets, then fewer very hard sets with rest-pause and drop sets, then giant sets with no rest. Each leg day has 10 sets of squats that get heavier over the plan (10×10 down to 10×6), plus core work and sprints.',
+    'A hard 6-week, 24-workout muscle-building program in three 2-week phases: paired exercises with lots of sets, then fewer very hard sets with rest-pause and drop sets, then giant sets with no rest. Each leg day has 10 sets of squats that get heavier over the program (10×10 down to 10×6), plus core work and sprints.',
   durationWeeks: 6,
   daysPerWeek: 4,
   scheduleDays: ['Monday', 'Wednesday', 'Friday', 'Saturday'],
@@ -914,7 +914,7 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
 /** The 24-workout muscle plan (shown only to the owner's account; see planAccess.ts). */
 export const MUSCLE_BUILDING_PLAN: TrainingPlan = {
   id: 'muscle_building_6wk',
-  name: '6-Week Muscle Plan',
+  name: '6-Week Muscle Program',
   workoutsPerWeek: 4,
   get templates() {
     return WORKOUT_TEMPLATES_24;
@@ -1399,7 +1399,7 @@ export function planWeekForecast(input: {
   options.push({
     kind: 'next_week',
     headline: `Let ${and(moving)} move into next week`,
-    reason: `The plan waits; ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`,
+    reason: `The program waits; ${moving.length === 1 ? 'its' : 'their'} sets still count toward week ${week.week}.`,
   });
   return {
     onTrack: false,
@@ -1473,6 +1473,8 @@ export interface PlanRoadmapStep {
   job: string;
   /** What the athlete does in it and why, in one line. */
   line: string;
+  /** The coach's one-line version of the phase ("Build weekly hard sets to drive muscle growth."). */
+  next: string;
   weeks: [number, number];
   /** "Weeks 1–4" or "Week 5". */
   span: string;
@@ -1496,6 +1498,7 @@ export function buildPlanRoadmap(plan: TrainingPlan, overview: PlanOverview, goa
       name: plan.followsBlock && phase.blockPhase ? BLOCK_PHASE_LABEL[phase.blockPhase] : phase.name,
       job: value?.job ?? phase.shortName,
       line: value?.line ?? phase.planSummary,
+      next: value?.next ?? phase.planSummary,
       weeks: phase.weeks,
       span: first === last ? `Week ${first}` : `Weeks ${first}–${last}`,
       status,

@@ -462,13 +462,13 @@ export function describeFoodChange(request: FoodRequest, change: FoodChange): st
   if (request.replaces) {
     const off = describeReplaced(request, change.data);
     const when = request.days ? DAYS_SAID[request.days] : request.yesterday ? 'yesterday' : 'today';
-    if (request.action === 'remove') return request.days ? `Done. ${off} ${request.replaces.mealIds.length > 1 ? 'have' : 'has'} nothing planned ${when}.` : `Cleared ${off} for ${when}. Your plan stays the same on other days.`;
+    if (request.action === 'remove') return request.days ? `Done. ${off} ${request.replaces.mealIds.length > 1 ? 'have' : 'has'} nothing planned ${when}.` : `Cleared ${off} for ${when}. Your meal plan stays the same on other days.`;
     const assumed = change.foods.some((f) => f.assumed);
     return [
       `Replaced ${off} ${when} with ${list(change.foods.map(describeSaidFood))}, ${request.days ? 'planned' : 'logged'} in ${name}.`,
       `That's ${describeNumbers(change.foods)}.`,
       assumed && 'I used a usual amount, so tell me if yours is different.',
-      request.days ? `Mark ${name} done on Nutrition once you've had it.` : 'Your plan stays the same on other days.',
+      request.days ? `Mark ${name} done on Nutrition once you've had it.` : 'Your meal plan stays the same on other days.',
     ].filter(Boolean).join(' ');
   }
   if (request.action === 'remove') {

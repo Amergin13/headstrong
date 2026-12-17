@@ -354,7 +354,7 @@ function goalOpening(goal: AthleteGoal, input: CoachOpeningInput, unit: WeightUn
       { label: 'What counts?', text: 'What counts as a session?' },
       { label: 'I missed a week', text: 'I missed a week, what now?' },
     ];
-    if (!goal.fromPlan) hooks.push({ label: "Use my plan's goals", text: "Use my plan's goals" });
+    if (!goal.fromPlan) hooks.push({ label: "Use my program's goals", text: "Use my program's goals" });
     return composeCoachOpening({
       id: 'goal-weekly',
       context: `${goal.title}: ${standing}${m.streakWeeks > 0 ? `, and ${m.streakWeeks} ${m.streakWeeks === 1 ? 'week' : 'weeks'} in a row` : ''}.`,
@@ -480,7 +480,7 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
         const verdict = story && story.verdict !== 'too_early' ? `${story.goalName}: ${story.verdictLabel.toLowerCase()}. ` : '';
         return `${verdict}You're in week ${p.week} of ${p.totalWeeks}${phase} of your ${p.plan.name.toLowerCase()}: ${p.overview.completedCount} of ${p.total} sessions done${
           p.nextLabel ? `, next is ${formatSentenceCase(p.nextLabel)}` : ''
-        }${activeEditCount > 0 ? ` (${activeEditCount} change${activeEditCount === 1 ? '' : 's'} to your plan)` : ''}.`;
+        }${activeEditCount > 0 ? ` (${activeEditCount} change${activeEditCount === 1 ? '' : 's'} to your program)` : ''}.`;
       })(),
       hooks: baseHooks,
     });
@@ -561,10 +561,10 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       followLift,
       { label: 'What are my goals?', text: 'What are my goals?' },
     ];
-    if (customised) hooks.push({ label: "Use my plan's goals", text: "Use my plan's goals" });
+    if (customised) hooks.push({ label: "Use my program's goals", text: "Use my program's goals" });
     return composeCoachOpening({
       id: 'goals-settings',
-      context: `Tell me a goal and I'll set it right here, like "12 chin-ups" or "100 kg bench press". Your plan's goals are the defaults${customised ? ', and you can go back to them any time' : ''}.`,
+      context: `Tell me a goal and I'll set it right here, like "12 chin-ups" or "100 kg bench press". Your program's goals are the defaults${customised ? ', and you can go back to them any time' : ''}.`,
       hooks,
     });
   }

@@ -81,6 +81,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | UC8 | Coach: questions, actions, safety | `mid-plan-normal` (open the coach) | suite 86; `eval:coach` | Safety and medical replies fixed; questions change nothing; actions confirm and undo. |
 | UC9 | Units and saved data | `imperial-lb` | storage, migration and backup round-trip tests | Every weight in the athlete's unit; nothing lost across updates, tabs or a backup restore. |
 | UC10 | Nutrition, on the phone it is unlocked for | `mid-plan-normal` | suite 91 | One page with a plan, only targets or neither; nobody else can tell it exists. |
+| UC11 | Pictures: the showcase athlete for the stores and website | `showcase-strength`, `showcase-low-recovery` | suite 85 | Public pictures show six months of realistic, rising lifts; every number is the app's own. |
 
 ## H1 board
 
@@ -455,6 +456,10 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - [ ] E3: typed "undo that" / "put it back".
 - [ ] Offline answers use the same graph queries as the model's facts.
 - [ ] D2: weekly `eval:coach`, history in `docs/quality/coach-eval-history.jsonl`.
+- [x] Apple Health is never skipped in the iPhone app's onboarding (2026-12-17): "Not now" no longer appears under a second tap on Connect (UC1.1), and the uploaded build 1, which hid Apple Health from the page, needs replacing with build 2 (`ios/README.md`).
+- [x] "Is my program working?" answers in the user's structure (2026-12-17, `claude/h1-05-program-answer`): a yes, partly or not yet naming the program, body weight against its benchmark, strength with the biggest rise from and to, then each phase ahead (`PlanGoalStory.answer`, `PlanRoadmapStep.next`).
+- [x] The app says program, never plan (`CONTROLLED_VOCABULARY.programTerm`): checked in every coach reply, button and receipt (suite 86), in the code's own strings (suite 85), and rewritten in model text. A meal plan and the athlete's own imported plan keep the word.
+- [x] A showcase athlete for store and website pictures (`showcase-strength`, `showcase-low-recovery`), with UC11 of the gold standard.
 - [x] Exercise card lines fit (2026-12-11, `claude/h1-18-plain-briefings`): line 1 never names the exercise ("First time on this exercise."; context such as one dumbbell's weight moves to line 2), and each line is at most `EXERCISE_BRIEF_LINE_MAX_CHARS` (76, two lines on a 360px phone). Deterministic lines give way in order (`fitBriefLine`: setup cue, muscle, rep range, a compact form); the coach's note is refused when a line is longer or line 1 names the exercise.
 
 **Done when:** the action check passes, suite 86 has 100+ scenarios at the release-bar scores, and four weekly real-model runs are logged.

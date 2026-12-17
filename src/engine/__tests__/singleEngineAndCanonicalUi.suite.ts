@@ -1253,7 +1253,7 @@ export async function runSingleEngineAndCanonicalUiSuite(assert: AssertFn): Prom
   const boundDomains = iosPlist.slice(iosPlist.indexOf('WKAppBoundDomains'));
   assert(
     iosWebViewSrc.includes('limitsNavigationsToAppBoundDomains') && boundDomains.includes('treise.vercel.app') && boundDomains.includes('whoop.com'),
-    'The iPhone app opens without a connection, and Whoop sign-in is still one of its allowed sites'
+    'The iPhone app opens without a connection and the page keeps its Apple Health connection (with WKAppBoundDomains in Info.plist, iOS hides message handlers unless the web view is limited to them), and Whoop sign-in is still one of its allowed sites'
   );
 
   const swiftBridgeSrc = read('ios/Treise/HealthKitBridge.swift');
