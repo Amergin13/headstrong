@@ -1,5 +1,6 @@
 import { parseBody } from '../_lib/http.js';
-import { applyCors, isTrustedOriginOrSameSite } from '../_lib/cors.js';
+import { applyCors } from '../_lib/cors.js';
+import { clientAddress, createRateLimiter, fromTheApp } from '../_lib/guard.js';
 import { emitServerMetric } from '../_lib/metrics.js';
 
 /**
@@ -42,60 +43,14 @@ function getCandidateModels(preferCached = false, requested?: string): string[] 
   return [...new Set(list)];
 }
 
-/**
- * Per-address request limits, so the public endpoint cannot be used to run up the Gemini bill. Kept in
- * the function instance's memory: a burst from one address hits the same warm instance. A coach chat
- * plus the Progress and finish summaries stay far below these.
- */
-const RATE_LIMITS = [
+/** So the public endpoint cannot be used to run up the Gemini bill. A coach chat plus the Progress and finish summaries stay far below these. */
+const limiter = createRateLimiter([
   { windowMs: 60_000, max: 30 },
   { windowMs: 24 * 60 * 60_000, max: 400 },
-];
-const recentRequests = new Map<string, number[]>();
-
-function clientAddress(req: any): string {
-  const forwarded = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
-  return forwarded || String(req?.headers?.['x-real-ip'] || '').trim() || 'unknown';
-}
-
-/** True when this address is over a limit; otherwise records the request. */
-function overRateLimit(address: string, now = Date.now()): boolean {
-  const longest = Math.max(...RATE_LIMITS.map((l) => l.windowMs));
-  const times = (recentRequests.get(address) ?? []).filter((t) => now - t < longest);
-  if (RATE_LIMITS.some((l) => times.filter((t) => now - t < l.windowMs).length >= l.max)) {
-    recentRequests.set(address, times);
-    return true;
-  }
-  times.push(now);
-  recentRequests.set(address, times);
-  if (recentRequests.size > 5000) {
-    for (const [key, list] of recentRequests) if (!list.some((t) => now - t < longest)) recentRequests.delete(key);
-  }
-  return false;
-}
+]);
 
 /** Test-only: forget recorded requests. */
-export function resetCoachRateLimitForTests(): void {
-  recentRequests.clear();
-}
-
-/**
- * Only the app may ask: a browser POST always carries Origin, and the app calls from its own host
- * (any domain or preview it is served on) or an allowlisted one. Scripts without a browser Origin are
- * refused. A forged Origin can still get through, which is what the rate limit is for.
- */
-function fromTheApp(req: any): boolean {
-  const origin = String(req?.headers?.origin || '').trim();
-  if (!origin) return false;
-  let originHost = '';
-  try {
-    originHost = new URL(origin).host;
-  } catch {
-    return false;
-  }
-  const hosts = [req?.headers?.['x-forwarded-host'], req?.headers?.host].map((h) => String(h || '').split(',')[0].trim()).filter(Boolean);
-  return hosts.includes(originHost) || isTrustedOriginOrSameSite(req);
-}
+export const resetCoachRateLimitForTests = (): void => limiter.reset();
 
 /** Token counts Gemini reports for a reply (input, the part of it read from cache, output, thinking). */
 interface TokenUsage {
@@ -145,7 +100,7 @@ export default async function handler(req: any, res: any) {
     emitServerMetric('coach.api.request', 1, { outcome: 'refused_origin', mode: 'none' });
     return res.status(403).json({ error: 'The coach answers the Treise app only.' });
   }
-  if (overRateLimit(clientAddress(req))) {
+  if (limiter.over(clientAddress(req))) {
     emitServerMetric('coach.api.request', 1, { outcome: 'rate_limited', mode: 'none' });
     res.setHeader?.('Retry-After', '60');
     return res.status(429).json({ error: 'Too many coach requests. Try again in a minute.' });

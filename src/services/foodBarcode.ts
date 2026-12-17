@@ -1,90 +1,51 @@
-import type { Food, FoodNumbers } from '../engine/foodList';
-import { round1 } from '../utils/units';
+import type { Food } from '../engine/foodList';
+import { isCompleteFood, isShopLabel, productFoodId, readBarcodeNumber } from '../engine/productFood';
 
 /**
- * A food's barcode: read from the camera, checked, and looked up in Open Food Facts (openfoodfacts.org, open data).
- * Pictures never leave the phone; only the barcode's number is sent, and only the first time (the food is then saved).
- * Figures come from the product's label as people entered them: a missing one stays unknown, and one that can't be
- * true is dropped.
+ * A food's barcode: read from the camera, checked, and looked up in the shared food list (api/foods/barcode.ts), which
+ * adds the product the first time anyone scans it. Pictures never leave the phone; only the barcode's number is sent,
+ * and, for a product nobody has, what its label says.
  */
-
-/** The number if it is a real product barcode (EAN-8, UPC-A, EAN-13 or GTIN-14, with a correct last digit). */
-export function readBarcodeNumber(text: string): string | undefined {
-  const code = text.replace(/[\s-]/g, '');
-  if (!/^(\d{8}|\d{12,14})$/.test(code)) return undefined;
-  const digits = [...code].map(Number);
-  const check = digits.pop() as number;
-  // From the right, digits count three times and once in turn.
-  const sum = digits.reverse().reduce((n, d, i) => n + d * (i % 2 ? 1 : 3), 0);
-  if ((10 - (sum % 10)) % 10 !== check || Number(code) === 0) return undefined;
-  // A 12-digit number is the same product as its 13-digit form.
-  return code.length === 12 ? `0${code}` : code;
-}
 
 /* ---- Looking it up ---- */
 
-const PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/';
-const FIELDS = 'product_name,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,product_quantity_unit';
-const TIMEOUT_MS = 10_000;
+const LOOKUP_URL = '/api/foods/barcode';
+const TIMEOUT_MS = 15_000;
 
 export type BarcodeLookup = { status: 'found'; food: Food } | { status: 'not_found' } | { status: 'offline' };
 
-interface Product {
-  product_name?: string;
-  product_name_en?: string;
-  brands?: string;
-  nutriments?: Record<string, unknown>;
-  serving_quantity?: unknown;
-  serving_quantity_unit?: string;
-  product_quantity_unit?: string;
-}
-
-/** A product as a food for 100 g or 100 ml, or undefined when it has no name. */
-export function foodFromProduct(code: string, product: Product): Food | undefined {
-  const name = (product.product_name_en || product.product_name || '').trim();
-  if (!name) return undefined;
-  const brand = (product.brands ?? '').split(',')[0].trim();
-  const figure = (key: string, most: number): number | undefined => {
-    const raw = product.nutriments?.[key];
-    const n = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
-    return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= most ? round1(n) : undefined;
-  };
-  const kj = figure('energy-kj_100g', 3800);
-  const read: FoodNumbers = {
-    kcal: figure('energy-kcal_100g', 905) ?? (kj === undefined ? undefined : Math.round(kj / 4.184)),
-    proteinG: figure('proteins_100g', 100), carbsG: figure('carbohydrates_100g', 100), fatG: figure('fat_100g', 100), fibreG: figure('fiber_100g', 100),
-  };
-  // More than 100 g of macros in 100 g is a typing mistake somewhere, so none of it can be trusted.
-  const isPossible = (read.proteinG ?? 0) + (read.carbsG ?? 0) + (read.fatG ?? 0) <= 105;
-  const numbers = isPossible ? (Object.fromEntries(Object.entries(read).filter(([, v]) => v !== undefined)) as FoodNumbers) : {};
-  const serving = Number(product.serving_quantity);
-  const isLiquid = [product.serving_quantity_unit, product.product_quantity_unit].some((u) => /^(ml|cl|l)$/i.test(u ?? ''));
-  const full = brand && !name.toLowerCase().includes(brand.toLowerCase()) ? `${name}, ${brand}` : name;
-  return {
-    id: `barcode-${code}`, barcode: code, name: full.length > 60 ? `${full.slice(0, 59).trim()}…` : full, kind: 'other', unit: isLiquid ? 'ml' : 'g', per: 100,
-    usual: serving > 0 && serving <= 1000 ? Math.round(serving) : 100, numbers,
-  };
-}
-
-/** Labels a shop prints for itself (weighed cheese, deli): the same number is another food in another shop. */
-const SHOP_LABEL = /^(2\d|02)\d{11}$/;
-
-export async function lookUpBarcode(code: string, fetcher: typeof fetch = fetch): Promise<BarcodeLookup> {
-  if (SHOP_LABEL.test(code)) return { status: 'not_found' };
+async function askFoodList(code: string, label: Food | undefined, fetcher: typeof fetch): Promise<BarcodeLookup> {
+  if (isShopLabel(code)) return { status: 'not_found' };
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   try {
-    const res = await fetcher(`${PRODUCT_URL}${code}.json?fields=${FIELDS}`, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-    if (res.status === 404) return { status: 'not_found' };
+    const { name, kind, unit, per, usual, numbers } = label ?? ({} as Food);
+    const res = await fetcher(LOOKUP_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal,
+      body: JSON.stringify({ code, ...(label ? { food: { name, kind, unit, per, usual, numbers } } : {}) }),
+    });
     if (!res.ok) return { status: 'offline' };
-    const body = (await res.json()) as { status?: number; product?: Product };
-    const food = body.product && foodFromProduct(code, body.product);
-    return food ? { status: 'found', food } : { status: 'not_found' };
+    const body = (await res.json()) as { status?: string; food?: Food; shared?: boolean };
+    if (body.status === 'found' && body.food?.name) return { status: 'found', food: { ...body.food, ...(body.shared ? { shared: true } : {}) } };
+    return { status: body.status === 'not_found' ? 'not_found' : 'offline' };
   } catch {
     return { status: 'offline' };
   } finally {
     clearTimeout(timer);
   }
+}
+
+export const lookUpBarcode = (code: string, fetcher: typeof fetch = fetch): Promise<BarcodeLookup> => askFoodList(code, undefined, fetcher);
+
+/**
+ * Puts a food saved on this phone in the shared list, and returns the list's own entry: this one, or the one someone
+ * added before it. Undefined when there is nothing to share, or the list can't take it now (the next scan tries again).
+ */
+export async function shareScannedFood(food: Food, fetcher: typeof fetch = fetch): Promise<Food | undefined> {
+  if (!food.barcode || food.shared || !isCompleteFood(food)) return undefined;
+  const isFromLabel = food.source === 'label' || food.id !== productFoodId(food.barcode);
+  const result = await askFoodList(food.barcode, isFromLabel ? food : undefined, fetcher);
+  return result.status === 'found' && result.food.shared ? result.food : undefined;
 }
 
 /* ---- Reading it from the camera ---- */

@@ -769,11 +769,11 @@ export const STANDARD = [
         ok((await eaten()) === 2, 'Undo did not bring the meal back');
         ok((await p.evaluate('document.documentElement.scrollWidth - innerWidth')) <= 0, 'The page is wider than the phone');
       } },
-      { good: 'A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label.', async check(open) {
+      { good: 'A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label, for everyone.', async check(open) {
         const p = await openNutrition(open);
-        // The product list, answered here: the checks never call the real one.
-        const answerWith = (product) => p.evaluate(`(() => { window.__sent = []; const real = window.__realFetch ??= window.fetch; window.fetch = (u, o) => String(u).includes('openfoodfacts') ? (window.__sent.push(String(u)), Promise.resolve(new Response(JSON.stringify(${JSON.stringify(product)}), { status: 200 }))) : real(u, o); navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); })()`);
-        await answerWith({ status: 1, product: { product_name: 'Oat bar', serving_quantity: 45, nutriments: { 'energy-kcal_100g': 400, proteins_100g: 8, carbohydrates_100g: 60, fat_100g: 14 } } });
+        // The shared food list, answered here: the checks never call the real one.
+        const answerWith = (answer) => p.evaluate(`(() => { window.__sent = []; const real = window.__realFetch ??= window.fetch; window.fetch = (u, o) => String(u).includes('/api/foods/') ? (window.__sent.push(o.body), Promise.resolve(new Response(JSON.stringify(${JSON.stringify(answer)}), { status: 200 }))) : real(u, o); navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); })()`);
+        await answerWith({ status: 'found', shared: true, food: { id: 'barcode-5000159407236', barcode: '5000159407236', name: 'Oat bar', kind: 'other', unit: 'g', per: 100, usual: 45, source: 'open-food-facts', numbers: { kcal: 400, proteinG: 8, carbsG: 60, fatG: 14 } } });
         const scan = async (number) => {
           await p.press('Log food in Lunch');
           await p.press('Scan a barcode');
@@ -786,17 +786,23 @@ export const STANDARD = [
         await p.press('Add');
         ok(/Calories 180/.test((await p.text()).replace(/\s+/g, ' ')), 'The serving was not logged');
         const sent = await p.evaluate('window.__sent');
-        ok(sent.length === 1 && /\/5000159407236\.json\?fields=[a-z_,]+$/.test(sent[0]), `More than the number was sent: ${sent}`);
+        ok(sent.length === 1 && sent[0] === '{"code":"5000159407236"}', `More than the number was sent: ${sent}`);
         await scan('5000159407236');
         ok((await p.evaluate('window.__sent')).length === 1, 'A saved product was looked up again');
         await p.press('Close');
-        await answerWith({ status: 0 });
+        await answerWith({ status: 'not_found' });
         await scan('4006381333931');
         ok(/No product found/.test(await p.front()), 'A missing product is not explained');
         await p.press('Add from label');
         await p.type('Name', 'Own brand yogurt');
-        await p.press('Save food');
-        ok((await p.savedJson('treise_nutrition_v1')).foods[0].barcode === '4006381333931', 'The label was saved without its barcode');
+        for (const [field, value] of [['Calories in kcal', '60'], ['Protein in g', '10'], ['Carbs in g', '4'], ['Fat in g', '0.2']]) await p.type(field, value);
+        const first = { id: 'barcode-4006381333931', barcode: '4006381333931', name: 'Yogurt, added by someone first', kind: 'protein', unit: 'g', per: 100, usual: 100, source: 'label', numbers: { kcal: 62, proteinG: 10, carbsG: 4, fatG: 0.2 } };
+        await answerWith({ status: 'found', shared: true, food: first });
+        await p.press('Save food', { settle: 1200 });
+        const shared = (await p.evaluate('window.__sent')).map((b) => JSON.parse(b));
+        ok(shared.length === 1 && Object.keys(shared[0].food).sort().join() === 'kind,name,numbers,per,unit,usual', `More than the label was shared: ${JSON.stringify(shared)}`);
+        const kept = (await p.savedJson('treise_nutrition_v1')).foods.filter((f) => f.barcode === '4006381333931');
+        ok(kept.length === 1 && kept[0].name === first.name, `The list's one entry was not kept: ${JSON.stringify(kept)}`);
       } },
       { good: 'The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent.', async check(open) {
         const p = await openNutrition(open, undefined, { age: 35, ageEntered: true });
