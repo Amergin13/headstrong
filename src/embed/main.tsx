@@ -25,7 +25,7 @@ import { formatSentenceCase } from '../utils/typography';
 import { buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
 import { UserProfile, WeekdayShort, WorkoutSession } from '../engine/types';
-import { cleanWeekDayChanges, forecastPlanWeek, missedDaysLabel, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
+import { addDaysThisWeek, forecastPlanWeek, missedDaysLabel, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
 import { formatWorkoutDate, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 
 /**
@@ -236,7 +236,7 @@ const Week: React.FC = () => {
             onAccept: () =>
               setProfile((p) => ({
                 ...p,
-                weekDayChanges: cleanWeekDayChanges({ ...changes, weekStart: monday, added: [...(changes?.added ?? []), ...(option.days as WeekdayShort[])] }),
+                weekDayChanges: addDaysThisWeek(changes, option.days as WeekdayShort[], WEEK_TODAY),
               })),
           },
         ]
