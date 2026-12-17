@@ -1288,6 +1288,9 @@ export const MEDICAL_BOUNDARY = {
   /** Added when one of the above is saved to memory. */
   foodMemoryReferral:
     "I won't give you food or weight targets. Please follow a doctor's or registered dietitian's guidance on those.",
+  /** The whole reply when someone under 18 is asking, or an adult asks for them. */
+  youngReply:
+    "Treise's weights, strength levels and plans are made for adults, so I can't say what's right to lift under 18. Please talk to a doctor first, and train with a qualified coach who can watch the technique in person. If you're under 18 yourself, bring a parent or guardian into it too.",
   /** Added when an injury or condition is saved to memory. */
   memoryReferral:
     "I can't advise on injuries, so please follow a doctor's or physiotherapist's guidance on what to train. I'll keep the exercises you ask me to avoid out of your plan.",

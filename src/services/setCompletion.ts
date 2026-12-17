@@ -18,6 +18,37 @@ export interface RestTimerContext {
   onApplyLeverageUpgrade?: () => void;
 }
 
+/** A rest between sets that is running now. */
+export interface ActiveRest {
+  /** Clock time (ms) the rest ends. */
+  endsAt: number;
+  context?: RestTimerContext;
+}
+
+const ACTIVE_REST_KEY = 'treise_active_rest_v1';
+
+/** Keeps the running rest on the phone, so closing the app mid-rest doesn't lose the countdown. */
+export function saveActiveRest(rest: ActiveRest | null): void {
+  try {
+    if (rest) localStorage.setItem(ACTIVE_REST_KEY, JSON.stringify(rest));
+    else localStorage.removeItem(ACTIVE_REST_KEY);
+  } catch {
+    // Storage full or blocked: the countdown still runs while the app stays open.
+  }
+}
+
+/** The rest still running when the app opens, or null once it has ended. */
+export function loadActiveRest(now: number = Date.now()): ActiveRest | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ACTIVE_REST_KEY) ?? 'null') as ActiveRest | null;
+    if (!saved || typeof saved.endsAt !== 'number' || saved.endsAt <= now) return null;
+    // The "too light?" button's action can't be saved, so the offer isn't brought back without it.
+    const { leverageUpgradeNudge: _nudge, ...context } = saved.context ?? ({} as RestTimerContext);
+    return { endsAt: saved.endsAt, context: saved.context ? context : undefined };
+  } catch {
+    return null;
+  }
+}
 
 export interface RestPlan {
   /** 0 = go straight to the next exercise (superset / giant set). */

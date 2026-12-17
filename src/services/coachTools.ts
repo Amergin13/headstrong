@@ -88,6 +88,7 @@ import type { CoachTurnSubject } from './coachPersonalization';
 import { dayChangePrompt } from './coachPersonalization';
 import { liftName } from './athleteGoals';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { createDefaultEquipmentInventory } from '../engine/equipmentInventory';
 import { formatPreciseWeight, formatWeight, snapLoadKg, unitToKg } from '../utils/units';
 import { parseEnvironmentConstraintText } from './environmentOverlayParser';
 import { exerciseNamedIn, findExerciseNamed } from './coachAnswers';
@@ -346,6 +347,10 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
             enum: [...HOME_EQUIPMENT_TAGS],
           },
           description: 'Equipment tags to add or remove.',
+        },
+        dumbbell_max_kg: {
+          type: 'number',
+          description: 'The heaviest dumbbell the athlete has at home, in kg each, only when they say so ("dumbbells up to 20 kg").',
         },
       },
       required: ['action', 'equipment'],
@@ -2267,6 +2272,8 @@ export async function executeSwitchLocation(
 export interface UpdateHomeEquipmentArgs {
   action: 'add' | 'remove';
   equipment: HomeEquipmentTag[];
+  /** Heaviest home dumbbell, kg each, when the athlete says it. */
+  dumbbell_max_kg?: number;
 }
 
 export async function executeUpdateHomeEquipment(
@@ -2315,8 +2322,25 @@ export async function executeUpdateHomeEquipment(
     });
   }
 
+  const unit = context.profile.weightUnit || 'kg';
+  const maxKg = Number(rawArgs.dumbbell_max_kg);
+  const limitKg = rawArgs.action === 'add' && validTags.includes('dumbbells') && maxKg >= 1 && maxKg <= 100 ? maxKg : undefined;
+  const homeInventory = limitKg
+    ? { ...(context.profile.equipmentInventories?.home ?? createDefaultEquipmentInventory('home', unit)), dumbbellMode: 'range' as const, dumbbellMaxKg: limitKg }
+    : undefined;
+  const newTags = validTags.filter((t) => !prevList.includes(t));
+  const listOf = (tags: HomeEquipmentTag[]) => tags.map((t) => homeEquipmentLabel(t)).join(', ');
+
   let reply: string;
-  if (rawArgs.action === 'remove') {
+  if (rawArgs.action === 'add' && (limitKg || newTags.length < validTags.length)) {
+    // Said exactly: what is new, what was already there, and the heaviest dumbbell now planned for.
+    const had = validTags.filter((t) => !newTags.includes(t));
+    reply = [
+      newTags.length ? `Added ${listOf(newTags)} to your home equipment.` : '',
+      had.length ? `${listOf(had)} ${had.length === 1 && !homeEquipmentLabel(had[0]).endsWith('s') ? 'was' : 'were'} already on your list.` : '',
+      limitKg ? `Home workouts now use dumbbells up to ${formatWeight(limitKg, unit)} each.` : '',
+    ].filter(Boolean).join(' ');
+  } else if (rawArgs.action === 'remove') {
     reply = `Done. Removed ${changedLabels} from your home equipment, so your home workouts and swap options won't use ${validTags.length === 1 ? 'it' : 'them'}.`;
   } else if (validTags.length === 1 && validTags[0] === 'pullup_bar') {
     reply = `Nice addition. I've added the Pull-Up Bar to your home equipment, so your home workouts can now include pull-ups and chin-ups.`;
@@ -2334,7 +2358,10 @@ export async function executeUpdateHomeEquipment(
     context,
     toolName: 'update_home_equipment',
     actionType: 'UPDATE_EQUIPMENT',
-    updatedProfile: { homeEquipment: nextEquip },
+    updatedProfile: {
+      homeEquipment: nextEquip,
+      ...(homeInventory ? { equipmentInventories: { ...(context.profile.equipmentInventories ?? {}), home: homeInventory } } : {}),
+    },
     updatedWorkout,
     stateDiff: {
       object_type: 'Athlete',
@@ -2522,8 +2549,8 @@ export async function executeLogRestDay(
       object_type: 'Workout',
       object_id: context.activeWorkout.id,
       label: 'Rest Day Logged',
-      previous_state: { display: `${context.activeWorkout.name} (${context.activeWorkout.date || 'Today'})` },
-      new_state: { display: `${context.activeWorkout.name} (${tomorrowStr})` },
+      previous_state: { display: `${context.activeWorkout.name} (today)` },
+      new_state: { display: `${context.activeWorkout.name} (tomorrow)` },
     },
     summaryText: `Rest day logged. ${context.activeWorkout.name} will be waiting for you tomorrow. Missing a day doesn't set your plan back${streak > 0 ? `, and your ${streak}-day streak is safe` : ''}.`,
     navigateTarget: 'train',
@@ -3901,7 +3928,8 @@ export async function executeRebalanceProgram(
             (it.pillar && it.pillar.toLowerCase().includes(query))
         )
       : undefined) ??
-    interventions[0];
+    // A muscle the athlete named is never answered with a change to something else.
+    (query && focusKinds.length === 0 ? undefined : interventions[0]);
 
   // If no existing diagnostic triggered yet (e.g. athlete explicitly names a muscle/symmetry preference), build targeted adaptation cleanly
   let candidateChanges = chosen?.proposedChanges;
@@ -3939,11 +3967,16 @@ export async function executeRebalanceProgram(
         chosenRationale = `Replacing bilateral ${match.name} with ${uniDef.name} lets your weaker side set the pace on every set.`;
       }
     } else {
+      const wanted = ({ legs: 'quads', leg: 'quads', arms: 'biceps', arm: 'biceps', abs: 'core', calf: 'calves' } as Record<string, string>)[query] ?? query;
+      const trains = (d?: ExerciseDefinition) => Boolean(d?.primaryMuscle.toLowerCase().includes(wanted));
+      // An exercise already in the plan that trains it comes first; otherwise one is added.
+      const inPlan = planExercises.map((e) => context.exerciseCatalog.find((d) => d.id === e.exerciseId)).find(trains);
       const catMatch =
-        context.exerciseCatalog.find((d) => d.primaryMuscle.toLowerCase().includes(query) || d.pillar.toLowerCase().includes(query)) ??
+        inPlan ??
+        context.exerciseCatalog.find((d) => trains(d) || d.pillar.toLowerCase().includes(query)) ??
         findCatalogExercise(query, context.exerciseCatalog, context.activeWorkout);
       if (catMatch) {
-        const existing = planExercises.find((e) => e.exerciseId === catMatch.id || e.pillar === catMatch.pillar);
+        const existing = planExercises.find((e) => e.exerciseId === catMatch.id) ?? (inPlan ? undefined : planExercises.find((e) => e.pillar === catMatch.pillar && !trains(catMatch)));
         if (existing) {
           candidateChanges = [
             {

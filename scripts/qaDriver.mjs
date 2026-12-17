@@ -65,13 +65,15 @@ const IN_PAGE = String.raw`(() => {
 })()`;
 
 /** A phone with its own saved data. `seed` is localStorage to start from (as after an app update); `day` is how many days from now its clock starts. */
-export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000, day = 0 } = {}) {
+export async function openPhone(browser, url, { width = 375, height = 812, seed, settle = 3000, day = 0, textScale, reducedMotion, sharing } = {}) {
   const { send, listeners } = browser;
-  const { browserContextId } = await send('Target.createBrowserContext');
+  const { browserContextId } = sharing ? { browserContextId: sharing } : await send('Target.createBrowserContext');
   const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const errors = [];
   const requests = [];
+  const steps = [];
+  let picture;
   const onEvent = (m) => {
     if (m.sessionId !== sessionId) return;
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description?.split('\n')[0] ?? m.params.exceptionDetails.text);
@@ -85,6 +87,9 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
   listeners.add(onEvent);
   const cdp = (method, params = {}) => send(method, params, sessionId);
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+  if (reducedMotion) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  // Larger text as Android's font size setting gives it to an installed web app.
+  if (textScale) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '${textScale * 100}%', 'important'); })` });
   for (const domain of ['Runtime', 'Page', 'Network']) await cdp(`${domain}.enable`);
   if (seed) {
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `if (!localStorage.getItem('__qa_seeded')) { const s = ${JSON.stringify(seed)}; for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('__qa_seeded', '1'); }` });
@@ -110,6 +115,19 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
   };
   const phone = {
     errors, requests, evaluate, q, wait, cdp,
+    /** What was done on this phone, in words, for the design system's Use cases page. */
+    steps,
+    /** Keeps this moment as the use case's picture; without one it is the last screen. */
+    async keep() {
+      picture = await phone.image();
+    },
+    picture: async () => picture ?? phone.image(),
+    async image() {
+      await evaluate(`document.querySelectorAll('[data-local-test-lab]').forEach((e) => { e.style.visibility = 'hidden'; })`); // not part of the app
+      const { data } = await cdp('Page.captureScreenshot', { format: 'webp', quality: 55, clip: { x: 0, y: await evaluate('scrollY'), width, height, scale: 0.75 } });
+      await evaluate(`document.querySelectorAll('[data-local-test-lab]').forEach((e) => { e.style.visibility = ''; })`);
+      return Buffer.from(data, 'base64');
+    },
     /** Controls pressed so far. */
     presses: 0,
     async goto(to, ms = settle) {
@@ -121,6 +139,7 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
     /** The same phone, `days` later: the app is closed and opened again on that day. */
     async later(days, to) {
       await setClock(dayOffset + days);
+      steps.push(`Open the app ${days === 1 ? 'the next day' : `${days} days later`}`);
       await phone.goto(to ?? (await evaluate('location.href')));
     },
     /** Presses a control by its name, where it is drawn. */
@@ -131,6 +150,7 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
       if (p.coveredBy) throw new Error(`"${name}" is covered by ${p.coveredBy}`);
       for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
       phone.presses += 1;
+      if (!opts.quiet) steps.push(`Press “${name.replace(/[:,]\s*$/, '')}”${opts.within?.includes('sets"') ? ` on ${/aria-label="(.+) sets"/.exec(opts.within)?.[1].replace(/\\"/g, '"')}` : ''}`);
       await wait(opts.settle ?? 700);
       return p;
     },
@@ -144,17 +164,20 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
     },
     /** Types over what a field holds, key by key. */
     async type(name, text, opts = {}) {
-      await phone.press(name, { ...opts, settle: 150 });
+      await phone.press(name, { ...opts, settle: 150, quiet: true });
+      steps.push(`Type “${String(text).replace(/\n/g, ' / ')}” in “${name}”`);
       await q(`document.activeElement?.select?.()`);
       await cdp('Input.insertText', { text: String(text) });
       await wait(opts.settle ?? 300);
     },
     async key(key) {
       for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : key === 'Tab' ? 9 : 0, ...(key === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) });
+      steps.push(key === 'Escape' ? 'Go back' : `Press ${key}`);
       await wait(400);
     },
     /** Puts a file in a file field, by the field's label. */
     async upload(label, name, text) {
+      steps.push(`Choose the file “${name}”`);
       await evaluate(`(() => { const i = [...document.querySelectorAll('input[type=file]')].find((e) => (e.getAttribute('aria-label') || '') === ${JSON.stringify(label)}) ; if (!i) throw new Error('No file field ${label}'); const d = new DataTransfer(); d.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)})); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
       await wait(1200);
     },
@@ -181,6 +204,13 @@ export async function openPhone(browser, url, { width = 375, height = 812, seed,
       const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(file, Buffer.from(data, 'base64'));
     },
+    /** The app open a second time on the same phone, with the same saved data. */
+    async sibling(to) {
+      const other = await openPhone(browser, to, { width, height, settle, sharing: browserContextId });
+      phone.siblings.push(other);
+      return other;
+    },
+    siblings: [],
     async close() {
       listeners.delete(onEvent);
       await send('Target.disposeBrowserContext', { browserContextId }).catch(() => {});

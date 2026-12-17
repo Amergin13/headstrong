@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { CustomPlanId, ProgramSplitType, SavedTrainingPlan } from '../../engine/types';
@@ -49,6 +49,8 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
   onDeleteCustomPlan,
   onClose,
 }) => {
+  /** The imported program being removed: it can't be brought back, so it is asked first. */
+  const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null);
   const customOptions = customPlans.map((p) => ({
     id: p.id as ProgramSplitType,
     customId: p.id,
@@ -147,12 +149,12 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
                       Switch to {opt.title}
                     </button>
                   )}
-                  {opt.isCustom && opt.customId && !isCurrent && onDeleteCustomPlan && (
+                  {opt.isCustom && opt.customId && !isCurrent && onDeleteCustomPlan && confirmingRemove !== opt.customId && (
                     <button
                       type="button"
                       onClick={() => {
                         triggerHaptic('light');
-                        onDeleteCustomPlan(opt.customId!);
+                        setConfirmingRemove(opt.customId!);
                       }}
                       className="wk-btn-secondary"
                     >
@@ -160,6 +162,30 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
                     </button>
                   )}
                 </div>
+                {opt.isCustom && opt.customId && confirmingRemove === opt.customId && onDeleteCustomPlan && (
+                  <div className="mt-3 flex flex-col gap-3">
+                    <p className="wk-caption" style={{ color: 'var(--color-text-primary)' }}>
+                      Remove {opt.title}? You would need its file to import it again. Workouts you logged stay.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => setConfirmingRemove(null)} className="wk-btn-secondary w-full justify-center">
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('medium');
+                          onDeleteCustomPlan(opt.customId!);
+                          setConfirmingRemove(null);
+                        }}
+                        className="wk-button w-full"
+                        style={{ background: 'var(--color-action-destructive-bg)', color: 'var(--color-action-destructive-fg)' }}
+                      >
+                        Remove program
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

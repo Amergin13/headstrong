@@ -17,6 +17,9 @@ export type CoachIntentId =
   | 'training_days_change'
   | 'training_days_scope'
   | 'rest_day'
+  | 'delete_workout'
+  | 'connections'
+  | 'your_data'
   | 'memories'
   | 'tired'
   | 'lift_trend'
@@ -80,7 +83,7 @@ export interface CoachIntent {
 }
 
 import { mentionsIn, messageAllowsActions } from '../engine/objectModel';
-import { needsSafetyReply } from '../engine/safetySignals';
+import { needsSafetyReply, straightQuotes } from '../engine/safetySignals';
 
 /** "I'm pretty tired today", "slept badly": tiredness in the athlete's words. */
 export const TIRED_RE =
@@ -96,7 +99,36 @@ export const WHY_WEIGHT_RE = /\bwhy\b.*\b(weights?|heavier|lighter|reps?|load)\b
 const MISSED_WORDS = /\b(missed|miss(ing)?|skip(ped|ping)?)\b/;
 const REST_WORD = /\brest\b/;
 
+/** "Undo that", "put it back": the same as the Undo button under the coach's last change. */
+export function isUndoRequest(message: string): boolean {
+  return /^(?:please\s+|can you\s+(?:please\s+)?|oops,?\s+|no,?\s+|actually,?\s+)?(?:undo|revert|reverse|put|change|switch)(?:\s+(?:that|it|this|my|the))?(?:\s+(?:last|latest|previous))?(?:\s+(?:change|one|edit|action))?(\s+back)?(?:,?\s+please)?[\s.!?]*$/i.test(
+    message.trim()
+  ) && /\b(?:undo|revert|reverse|back)\b/i.test(message);
+}
+
 export const COACH_INTENTS: CoachIntent[] = [
+  // Things done on a screen rather than in the chat: the coach says where.
+  {
+    id: 'delete_workout',
+    about: 'taking a finished workout out of the history',
+    test: (m) =>
+      /\b(?:delete|remove|erase|get rid of)\s+(?:(?:my|the|a|an|that|one|old|last|latest|previous|past|logged|finished|completed|saved|duplicate|workout)\s+|yesterday'?s?\s+)*(?:workouts?|sessions?)\b(?!\s+(?:notes?|reminders?|days?|cards?))/.test(m) &&
+      !/\b(?:today'?s?|next|tomorrow'?s?|all)\b/.test(m),
+  },
+  {
+    id: 'connections',
+    about: 'which watches and apps connect to Treise',
+    test: (m) =>
+      /\b(?:garmin|fitbit|apple watch|apple health|pixel watch|samsung health|galaxy watch|wear os|oura|polar|suunto|coros|strava|whoop|health connect|smart ?watch|my watch|other apps)\b/.test(m) &&
+      /\b(?:sync with|sync my|sync to|connect|link|pair|works? with|support|compatible|integrat\w*|import from|use with)\b/.test(m) &&
+      !/\b(?:did|last|today|yesterday|why|steps)\b/.test(m),
+  },
+  {
+    id: 'your_data',
+    about: 'where the data is, backing it up, deleting it, and using the app offline',
+    test: (m) =>
+      /\b(?:export|back ?up|backed up|download)\b.*\b(?:data|workouts|history|log|training)\b|\b(?:data|workouts|history) (?:is |be )?(?:backed up|safe|private|stored|saved)\b|\bwho can see my\b|\bwhere is my data\b|\bis my data\b|\b(?:work|works|use)\b.*\boffline\b|\bwithout (?:an? )?(?:internet|signal|wifi|connection)\b|\b(?:delete|erase|wipe)\s+(?:all\s+)?(?:my\s+)?(?:data|account|everything)\b/.test(m),
+  },
   // The action router (aiAssistantService) checks these before the everyday answers run.
   // A day the athlete can or can't train (H1-19), read only through the object model (mentionsIn): Week
   // days, AVAILABILITY_TERMS, RELATIVE_DAY_TERMS, and how long it lasts (Athlete.weekDayChanges or trainingDays).
@@ -486,6 +518,11 @@ export const COACH_INTENT_OVERLAPS: {
   why: string;
 }[] = [
   {
+    first: 'delete_workout',
+    then: 'last_workout',
+    why: '"delete my last workout" asks to take it out of the history, not to read it back',
+  },
+  {
     first: 'last_tonnage',
     then: 'last_workout',
     why: 'asking for the tonnage wants that one figure, not the whole last workout',
@@ -622,6 +659,16 @@ export const COACH_INTENT_OVERLAPS: {
  * context-only intents are set aside). Add the phrase of every routing bug you fix here.
  */
 export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
+  { msg: 'delete my last workout', intent: 'delete_workout' },
+  { msg: 'how do i delete a workout?', intent: 'delete_workout' },
+  { msg: 'remove the workout i did yesterday', intent: 'delete_workout' },
+  { msg: 'can you sync with my garmin?', intent: 'connections' },
+  { msg: 'does it work with apple watch?', intent: 'connections' },
+  { msg: 'do you connect to strava?', intent: 'connections' },
+  { msg: 'how do i export my data?', intent: 'your_data' },
+  { msg: 'is my data backed up?', intent: 'your_data' },
+  { msg: 'who can see my data?', intent: 'your_data' },
+  { msg: 'can i use this offline?', intent: 'your_data' },
   { msg: "i can't make sunday this week", intent: 'week_days_change' },
   { msg: "i'm busy tomorrow", intent: 'week_days_change' },
   { msg: "i can't train tomorrow", intent: 'week_days_change' },
@@ -734,7 +781,7 @@ export type CoachRouteStage = 'safety' | 'action' | 'question' | 'model';
  * suite 85 (COACH_INTENT_CORPUS, COACH_INTENT_OVERLAPS) rather than by the position of a branch.
  */
 export function coachRouteStage(msg: string): { stage: CoachRouteStage; intent?: CoachIntentId } {
-  const m = msg.toLowerCase();
+  const m = straightQuotes(msg).toLowerCase();
   if (needsSafetyReply(m)) return { stage: 'safety' };
   const intent = firstCoachIntent(m);
   if (isActionRequest(m) || (intent && BY_ID.get(intent)!.acts && messageAllowsActions(m))) return { stage: 'action', intent };

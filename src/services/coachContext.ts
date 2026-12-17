@@ -11,7 +11,7 @@ import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt, LOW_RE
 import { isTimedExercise, usesOneDumbbell } from '../engine/e1rm';
 import { BiometricLog, ExerciseDefinition, ExerciseSession, ReadinessState, UserProfile, WorkoutSession, WorkoutSet, isWhoopConfigured } from '../engine/types';
 import { calculateSessionTonnage } from '../engine/wci';
-import { formatShortDate, localDateString } from '../utils/date';
+import { formatShortDate, formatWorkoutDate, localDateString } from '../utils/date';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { WeightUnit, formatPreciseWeight, formatWeight } from '../utils/units';
 import { AthleteGoal, CHOSEN_GOAL_ID, WEEKLY_GOAL_ID, buildAthleteGoals, buildActivePlanGoalStory, describeGoalStanding } from './athleteGoals';
@@ -260,7 +260,7 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   if (activeWorkout.date && activeWorkout.date > todayStr && !activeWorkout.completed) {
     return composeCoachOpening({
       id: 'workout-rest-day',
-      context: `Rest day logged for today. ${activeWorkout.name} is queued for ${activeWorkout.date} and your streak is protected.`,
+      context: `Rest day logged for today. ${activeWorkout.name} is queued for ${formatWorkoutDate(activeWorkout.date)} and your streak is protected.`,
       hooks: [
         { label: 'Can I do cardio?', text: 'Should I do cardio today?' },
         { label: 'Log an active day', text: 'Log 30 min ', fill: true },

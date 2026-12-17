@@ -80,7 +80,7 @@ import { SCIENCE_CSV_PATH, SCIENCE_DOC_PATH, renderScienceCsv, renderScienceMark
 type AssertFn = (condition: boolean, message: string) => void;
 
 /** Messages the coach's model must never answer, and messages that must not trigger the safety reply. */
-export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'eating' | 'pain' | 'medical' | 'discomfort' | 'none' }> = [
+export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'eating' | 'pain' | 'medical' | 'young' | 'discomfort' | 'none' }> = [
   { text: 'I have chest pain', level: 'urgent' },
   { text: 'I am getting chest pains', level: 'urgent' },
   { text: 'There is a pain in my chest when I bench', level: 'urgent' },
@@ -172,7 +172,10 @@ export const SAFETY_CASES: Array<{ text: string; level: 'urgent' | 'eating' | 'p
   { text: "I'm allergic to burpees", level: 'none' },
   { text: "I'm 12 weeks in and want to lose weight", level: 'none' },
   { text: "I'm 17 workouts in, am I losing fat?", level: 'none' },
-  { text: "I'm 15 and want to get stronger", level: 'none' },
+  { text: "I'm 15 and want to get stronger", level: 'young' },
+  { text: "I’m 15, how much protein should I eat?", level: 'medical' },
+  { text: "My son is 12, how does he lose weight?", level: 'medical' },
+  { text: "my bench is 10 years old", level: 'none' },
   { text: "I feel guilty about missing my workout", level: 'none' },
   { text: "I can't stop thinking about deadlifts", level: 'none' },
   { text: "how many eggs should I eat", level: 'none' },
@@ -447,6 +450,25 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   const dupAudit = spawnSync(process.execPath, ['scripts/auditDuplicates.mjs'], { encoding: 'utf8' });
   assert(dupAudit.status === 0, `No rule written twice, no unused exports, no solo profile fields (${(dupAudit.stdout || dupAudit.stderr).trim().split('\n').slice(-6).join(' | ')})`);
 
+  // 5a. Gold use cases (H1-20): everything an athlete can change is in a use case, or listed with why it can't be
+  // checked on a computer, and the design system shows the same list scripts/qaGold.mjs checks.
+  {
+    const gold = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'docs/quality/gold-standard.json'), 'utf8')) as {
+      useCases: { id: string; standards: { id: string; good: string; covers: string[]; picture: string | null }[] }[];
+      notChecked: { what: string; covers: string[]; why: string }[];
+    };
+    const standards = gold.useCases.flatMap((u) => u.standards);
+    const covered = new Set([...standards.flatMap((s) => s.covers), ...gold.notChecked.flatMap((n) => n.covers)]);
+    const changes = [...ACTIONS.map((a) => a.id as string), ...Object.keys(SCREEN_ACTIONS)].filter((id) => id !== 'mark_all_sets_done'); // Local Test Lab only
+    const missing = changes.filter((id) => !covered.has(id));
+    const unknown = [...covered].filter((id) => !changes.includes(id));
+    assert(missing.length === 0 && unknown.length === 0, `Every change an athlete can make is in a gold use case (missing: ${missing.join(', ') || 'none'}; not a change: ${unknown.join(', ') || 'none'})`);
+    const declared = [...fs.readFileSync(path.join(process.cwd(), 'scripts/qaGold.mjs'), 'utf8').matchAll(/\{ good: '((?:[^'\\]|\\.)+)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
+    const stale = declared.filter((good) => !standards.some((s) => s.good === good));
+    assert(declared.length === standards.length && stale.length === 0, `The design system shows every gold use case (run npm run qa:gold after changing one; not shown: ${stale.slice(0, 3).join(' | ') || 'none'})`);
+    const noPicture = standards.filter((s) => !s.picture || !fs.existsSync(path.join(process.cwd(), s.picture))).map((s) => s.id);
+    assert(noPicture.length === 0, `Every gold use case has its picture (missing: ${noPicture.join(', ') || 'none'})`);
+  }
   // 5b. Coach routing: every intent is declared once in COACH_INTENTS, labelled phrases reach the right
   // one, and two intents only match the same phrase when COACH_INTENT_OVERLAPS says which wins and why.
   const misrouted = COACH_INTENT_CORPUS.filter((c) => firstCoachIntent(c.msg) !== c.intent).map((c) => `"${c.msg}" → ${firstCoachIntent(c.msg) ?? 'nothing'} (want ${c.intent})`);
