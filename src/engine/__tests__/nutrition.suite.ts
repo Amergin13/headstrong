@@ -9,7 +9,8 @@ import {
   type FoodEntry, type NutritionData,
 } from '../nutrition';
 import { answerFoodQuestion, applyFoodRequest, readFoodRequest, type FoodRequestContext } from '../foodRequests';
-import { decodeBarcodeLine, foodFromProduct, lookUpBarcode, readBarcodeNumber } from '../../services/foodBarcode';
+import { foodFromProduct, isCompleteFood, readBarcodeNumber, readLabelFood } from '../productFood';
+import { decodeBarcodeLine, lookUpBarcode, shareScannedFood } from '../../services/foodBarcode';
 import { activityFromSteps, describeEnergyTarget, proteinTargetG, restingKcal, workOutTarget, type EnergyTarget, type TargetBasis } from '../energyTargets';
 import { GOAL_RATE } from '../../services/progressSeries';
 import { runReadAloudQaGate } from '../contentStrategy';
@@ -313,12 +314,31 @@ Meal 3: Lean beef 200 g (P40 F20), White rice 65 g (C50), Almond butter 20 g (F1
   const bar = foodFromProduct('5000159407236', { product_name: 'Oat bar', brands: 'Acme,Other', serving_quantity: '45', nutriments: { 'energy-kj_100g': 1674, proteins_100g: '8', carbohydrates_100g: 60 } })!;
   assert(bar.name === 'Oat bar, Acme' && bar.usual === 45 && bar.numbers.kcal === 400 && bar.numbers.proteinG === 8 && bar.numbers.fatG === undefined, `A label's missing figure stays unknown (${JSON.stringify(bar)})`);
   assert(Object.keys(foodFromProduct('5000159407236', { product_name: 'Typo', nutriments: { proteins_100g: 80, carbohydrates_100g: 70 } })!.numbers).length === 0 && foodFromProduct('5000159407236', {}) === undefined, 'Numbers that cannot be true are dropped');
+  assert(readBarcodeNumber('05000159407236') === '5000159407236', 'Every written form of a barcode is one number, so one product is one entry');
+
+  // ---- The shared food list, from the phone's side ----
+  const label = { name: 'Own brand yogurt', kind: 'protein', unit: 'g', per: 100, usual: 150, numbers: { kcal: 60, proteinG: 10, carbsG: 4, fatG: 0.2 } } as const;
+  const asLabel = (change: object) => readLabelFood('4006381333931', { ...label, ...change });
+  assert(asLabel({})?.id === 'barcode-4006381333931' && asLabel({ note: 'me', id: 'x' })!.numbers.fatG === 0.2 && !('note' in asLabel({ note: 'me' })!), 'A label is rebuilt from its own fields only');
+  for (const [why, change] of [
+    ['a missing figure', { numbers: { kcal: 60, proteinG: 10 } }], ['more macros than food', { numbers: { kcal: 60, proteinG: 80, carbsG: 40, fatG: 1 } }], ['kilojoules typed as calories', { numbers: { ...label.numbers, kcal: 1500 } }],
+    ['a web address', { name: 'Visit www.example.com' }], ['an email', { name: 'me@example.com' }], ['a phone number', { name: 'Call 0123 456 7890' }], ['no name', { name: '12' }], ['an unknown unit', { unit: 'cup' }], ['no amount', { per: 0 }],
+  ] as const) assert(asLabel(change) === undefined, `A label with ${why} isn't shared`);
   const asked: Array<{ url: string; init?: RequestInit }> = [];
-  const shop = (status: number, body: unknown) => (async (url: string, init?: RequestInit) => { asked.push({ url, init }); return { status, ok: status < 400, json: async () => body }; }) as unknown as typeof fetch;
-  assert((await lookUpBarcode('5000159407236', shop(200, { status: 1, product: { product_name: 'Oat bar' } }))).status === 'found' && /\/5000159407236\.json\?fields=/.test(asked[0].url) && asked[0].init?.credentials === 'omit' && !asked[0].init?.body, 'Only the number is sent');
-  assert((await lookUpBarcode('5000159407236', shop(200, { status: 0 }))).status === 'not_found' && (await lookUpBarcode('5000159407236', shop(503, {}))).status === 'offline' && (await lookUpBarcode('5000159407236', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).status === 'offline', 'Not found and no connection are told apart');
+  const list = (status: number, body: unknown) => (async (url: string, init?: RequestInit) => { asked.push({ url, init }); return { status, ok: status < 400, json: async () => body }; }) as unknown as typeof fetch;
+  const listed = { ...asLabel({})!, name: 'Yogurt, first in the list' };
+  const found = await lookUpBarcode('4006381333931', list(200, { status: 'found', food: listed, shared: true }));
+  assert(found.status === 'found' && found.food.shared === true && asked[0].url === '/api/foods/barcode' && asked[0].init?.body === '{"code":"4006381333931"}' && asked[0].init?.credentials === 'omit', 'Only the number is sent');
+  assert((await lookUpBarcode('5000159407236', list(200, { status: 'not_found' }))).status === 'not_found' && (await lookUpBarcode('5000159407236', list(502, {}))).status === 'offline' && (await lookUpBarcode('5000159407236', (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch)).status === 'offline', 'Not found and no connection are told apart');
+  const typed = { ...asLabel({})!, also: ['mine'] };
+  const kept = await shareScannedFood(typed, list(200, { status: 'found', food: listed, shared: true }));
+  assert(kept?.name === 'Yogurt, first in the list' && JSON.stringify(JSON.parse(String(asked[asked.length - 1].init?.body)).food) === JSON.stringify(label), "Typing a product someone already added gives back the list's entry, and only the label is sent");
+  await shareScannedFood({ ...bar, numbers: { kcal: 400, proteinG: 8, carbsG: 60, fatG: 14 } }, list(200, { status: 'found', food: bar, shared: true }));
+  assert(asked[asked.length - 1].init?.body === '{"code":"5000159407236"}', "A product from Open Food Facts is added by its number; the server reads the figures itself");
+  assert((await shareScannedFood(typed, list(200, { status: 'found', food: typed, shared: false }))) === undefined, 'A food the list could not take is tried again on the next scan');
   const before = asked.length;
-  assert((await lookUpBarcode('2000000000008', shop(200, {}))).status === 'not_found' && asked.length === before, "A label a shop printed for itself isn't looked up: the number means another food elsewhere");
+  assert((await lookUpBarcode('2000000000008', list(200, {}))).status === 'not_found' && asked.length === before, "A label a shop printed for itself isn't looked up: the number means another food elsewhere");
+  assert(!isCompleteFood(bar) && (await shareScannedFood(bar, list(200, {}))) === undefined && (await shareScannedFood({ ...typed, shared: true }, list(200, {}))) === undefined && (await shareScannedFood({ ...typed, barcode: undefined }, list(200, {}))) === undefined && asked.length === before, 'A half-empty, already shared or unscanned food sends nothing');
 
   // ---- Only this phone, only this account ----
   assert(!canSeeNutrition(undefined, 'a') && canSeeNutrition({ unlocked: true }, undefined) && canSeeNutrition({ unlocked: true, accountId: 'a' }, 'a'), 'Nutrition shows only on an unlocked phone');

@@ -1,5 +1,6 @@
 import { COMMON_FOODS, type Food, type FoodKind, type FoodNumbers, type FoodUnit } from './foodList';
 import { ACTIVITY_FACTOR, basisChanged, isComplete, workOutTarget, type KnownBasis, type TargetBasis } from './energyTargets';
+import { isRecord } from './productFood';
 import { round1 } from '../utils/units';
 
 /**
@@ -590,7 +591,6 @@ export function applyMealPlan(data: NutritionData, plan: ParsedMealPlan): Nutrit
 /* ---- Saved data ---- */
 
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 const isBasis = (v: unknown): v is TargetBasis =>
   isRecord(v) && ['weightKg', 'heightCm', 'age', 'workoutsPerWeek'].every((k) => typeof v[k] === 'number' && Number.isFinite(v[k])) && ['goal', 'sex', 'level'].every((k) => typeof v[k] === 'string') && (v.activity as string) in ACTIVITY_FACTOR;
