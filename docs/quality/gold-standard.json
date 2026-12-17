@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-17",
- "met": 87,
- "total": 87,
+ "met": 88,
+ "total": 88,
  "useCases": [
   {
    "id": "UC1",
@@ -1934,6 +1934,33 @@
       "Press “Remove”"
      ],
      "picture": "docs/quality/gold/UC10.8.webp"
+    },
+    {
+     "id": "UC10.9",
+     "good": "Told a meal was replaced, the coach changes today only, counts the new food once, and can put it back.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Adjust targets”",
+      "Press “Meal plan”",
+      "Type “Meal 1: Oats 80 g / Meal 2: Chicken breast 180 g / Meal 3: Cod 200 g / Meal 4: Salmon 150 g” in “Paste your plan”",
+      "Press “Check plan”",
+      "Press “Use this plan”",
+      "Press “Open Treise AI coach”",
+      "Type “Replace meals 2 and 3 with a 1,050 calories, 50g protein, 95g carbs and 50g fat sandwich” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Close”",
+      "Press “Open Treise AI coach”",
+      "Press “Undo”",
+      "Press “Close”",
+      "Press “Open Treise AI coach”",
+      "Type “Skip meal 3” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Close”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC10.9.webp"
     }
    ]
   },
