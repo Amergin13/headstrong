@@ -34,6 +34,7 @@ Treise is not a medical service. If something hurts, it tells you to see a docto
   - Health & Fitness → Fitness (workouts sent to the coach when the athlete allows Gemini; anonymous product metrics).
   - Health & Fitness → Health (sleep, steps, recovery and body measurements, sent to the coach only when asked about them, after the athlete allows Gemini).
   - Usage Data → Product Interaction (anonymous product metrics; can be turned off in Settings).
+  - User Content → Other User Content (food trial only: a product's name and figures typed from its label, added to the shared food list).
 - Apple Health data is read on the device and never used for advertising.
 
 ## Review notes
