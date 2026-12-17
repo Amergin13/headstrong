@@ -1,49 +1,53 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from 'lucide-react';
-import type { WeekDayChanges, WeekdayShort } from '../../engine/types';
+import { Info, Plus, ScanBarcode, SlidersHorizontal } from 'lucide-react';
 import {
-  activityOf,
   buildFoodDay,
   currentTarget,
-  dayKindFor,
   describeIncomplete,
   eatSuggestions,
   formatAmount,
+  MACROS,
+  macroShares,
   mealsGap,
   NUTRIENT_LABEL,
-  NUTRIENT_UNIT,
-  removeEntries,
+  summarizeMeal,
+  uneatSuggestions,
   usesDayKinds,
+  type FoodDay,
+  type MacroKey,
+  type MacroView,
   type MealOnDay,
-  type NutrientKey,
-  type NutrientOnDay,
   type NutritionData,
 } from '../../engine/nutrition';
 import type { KnownBasis } from '../../engine/energyTargets';
+import type { StripDay } from '../../services/sessionSchedule';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { useUnits } from '../../utils/unitsContext';
-import { isTrainingDate } from '../../services/sessionSchedule';
-import { formatWorkoutDate, localDateOffset, localDateString, parseLocalDate } from '../../utils/date';
+import { formatWorkoutDate, localDateOffset, localDateString } from '../../utils/date';
 import { triggerHaptic } from '../../utils/haptics';
-import { HeaderActionButton } from '../common/Header';
+import { HeaderActionButton, OverflowMenu } from '../common/Header';
 import { ObjectRow, ObjectRowList } from '../common/ObjectRow';
 import { StatRow } from '../analytics/ProgressOverviewCards';
-import { NutritionSheets, type BodyDetails, type NutritionSheet } from './NutritionSheets';
+import { DoneButton } from '../train/SetRow';
+import { WorkoutPageHeader } from '../train/WorkoutPageHeader';
+import { MACRO_COLOUR, NutritionSheets, Segments, numbersRow, type BodyDetails, type NutritionSheet } from './NutritionSheets';
 
 /**
- * Nutrition: the day's numbers, then its meals. One page whether the athlete has targets, a meal plan, both or
- * neither: each number shows its target only when there is one, and a meal offers its foods only when it has any.
- * Every figure comes from buildFoodDay (src/engine/nutrition.ts).
+ * Nutrition: the Workout tab's week, the day's calories, its macros, then its meals, each the same card as an exercise:
+ * its name, its rows, then its figures beside the set table's Done button. One page whether the athlete has a meal plan
+ * or not: a planned meal is marked done, and any other meal takes foods picked from the list. Whether a day is a training day comes from Workout.
+ * Every figure comes from src/engine/nutrition.ts.
  */
 interface NutritionTabProps {
   data: NutritionData;
   onChange: React.Dispatch<React.SetStateAction<NutritionData>>;
-  trainingDays: WeekdayShort[];
-  weekDayChanges?: WeekDayChanges;
-  /** Local dates with a finished workout. */
-  trainedDates: ReadonlySet<string>;
+  /** The Workout tab's week (workoutWeekFor). */
+  week: StripDay[];
+  isTrainingDay: (date: string) => boolean;
   /** What targets are worked out from, as far as the athlete has given it. */
   known: KnownBasis;
+  /** Average daily steps over the last two weeks, when any are logged. */
+  stepsPerDay?: number;
   /** Height, age or sex typed here belong to the profile. */
   onDetails: (details: BodyDetails) => void;
   /** A meal plan that arrived in the private link, to check before saving. */
@@ -52,161 +56,219 @@ interface NutritionTabProps {
 }
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
+const percentOf = (part: number, all: number) => `${Math.min(100, (part / all) * 100)}%`;
 
-/** "1,240", "of 2,075"; "—" when nothing eaten says. */
-const statFor = (n: NutrientOnDay, eatenCount: number) => ({
-  label: NUTRIENT_LABEL[n.key],
-  value: eatenCount > 0 && n.unknown === eatenCount ? '—' : whole(n.total),
-  ...(n.key === 'kcal' ? {} : { unit: 'g' }),
-  ...(n.target === undefined ? {} : { note: `of ${whole(n.target)}` }),
-});
+const MACRO_VIEWS: Array<[MacroView, string]> = [['eaten', 'Eaten'], ['left', 'Left'], ['share', '%']];
 
-export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trainingDays, weekDayChanges, trainedDates, known, onDetails, planText, onPlanTextUsed }) => {
+/** Protein, carbs and fat for the day: grams eaten, grams left, or each one's share of the calories. */
+const MacrosCard: React.FC<{ day: FoodDay; view: MacroView; onView: (v: MacroView) => void }> = ({ day, view: saved, onView }) => {
+  const { nutrients, eatenCount } = day;
+  const targets = Object.fromEntries(MACROS.map((k) => [k, nutrients[k].target])) as Partial<Record<MacroKey, number>>;
+  // Nothing can be left without a target.
+  const views = MACRO_VIEWS.filter(([v]) => v !== 'left' || MACROS.some((k) => targets[k]));
+  const view = views.some(([v]) => v === saved) ? saved : 'eaten';
+  const shares = macroShares(Object.fromEntries(MACROS.map((k) => [k, nutrients[k].total])));
+  const targetShares = MACROS.every((k) => targets[k]) ? macroShares(targets) : undefined;
+  const figure = (k: MacroKey): { value: string; unit?: string; note?: string } => {
+    const n = nutrients[k];
+    // Nothing eaten says how much of this it has: unknown, never zero.
+    const unknown = eatenCount > 0 && n.unknown === eatenCount;
+    if (view === 'share') return { value: unknown ? '—' : `${shares[k]}%`, note: targetShares && `target ${targetShares[k]}%` };
+    if (view === 'left') return n.left === undefined ? { value: '—' } : { value: whole(Math.abs(n.left)), unit: 'g', note: n.left < 0 ? 'over' : `of ${whole(n.target as number)}` };
+    return { value: unknown ? '—' : whole(n.total), unit: 'g', note: n.target === undefined ? undefined : `of ${whole(n.target)}` };
+  };
+  const barOf = (k: MacroKey) => (view === 'share' ? `${shares[k]}%` : targets[k] ? percentOf(nutrients[k].total, targets[k] as number) : undefined);
+  return (
+    <section className="wk-card" aria-labelledby="nutrition-macros">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="nutrition-macros" className="wk-subhead">Macros</h2>
+        <Segments label="Show macros as" labelHidden options={views} value={view} onSelect={onView} />
+      </div>
+      <StatRow
+        sentenceLabels
+        stats={MACROS.map((k) => ({
+          label: NUTRIENT_LABEL[k],
+          dot: MACRO_COLOUR[k],
+          ...figure(k),
+          flag: barOf(k) && (
+            <div className="wk-bar mt-1" aria-hidden="true">
+              <div style={{ width: barOf(k), background: MACRO_COLOUR[k] }} />
+            </div>
+          ),
+        }))}
+      />
+      {nutrients.fibreG.target !== undefined && (
+        <p className="wk-caption mt-3">{`Fibre ${whole(nutrients.fibreG.total)} of ${whole(nutrients.fibreG.target)} g`}</p>
+      )}
+    </section>
+  );
+};
+
+export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week, isTrainingDay, known, stepsPerDay, onDetails, planText, onPlanTextUsed }) => {
   const units = useUnits();
   const today = localDateString();
   const [date, setDate] = useState(today);
   const [sheets, setSheets] = useState<NutritionSheet[]>([]);
+  /** The meal just marked done, whose tick plays its animation. */
+  const [celebrated, setCelebrated] = useState<string>();
   const [undo, setUndo] = useState<{ label: string; revert: (d: NutritionData) => NutritionData } | null>(null);
 
   useEffect(() => {
     if (planText) setSheets([{ kind: 'adjust', section: 'plan' }]);
   }, [planText]);
 
-  const kind = dayKindFor(data, date, { days: trainingDays, trainedDates, isTrainingDate, changes: weekDayChanges });
+  const kind = isTrainingDay(date) ? 'training' : 'rest';
   const day = useMemo(() => buildFoodDay(data, date, kind), [data, date, kind]);
-  const moveDay = (by: number) => {
-    setUndo(null);
-    setDate(localDateOffset(by, parseLocalDate(date)));
-  };
-  const dateLabel = date === today ? 'Today' : date === localDateOffset(-1) ? 'Yesterday' : formatWorkoutDate(date);
+  const isAhead = date > today;
+  const title = date === today ? 'Today' : date === localDateOffset(-1) ? 'Yesterday' : date === localDateOffset(1) ? 'Tomorrow' : formatWorkoutDate(date);
 
-  // The number the day is led by: calories when they have a target, else protein; without either, all four share a row.
-  const leadKey = (['kcal', 'proteinG'] as NutrientKey[]).find((k) => day.nutrients[k].target !== undefined);
-  const lead = leadKey && day.nutrients[leadKey];
-  const others = (['proteinG', 'kcal', 'carbsG', 'fatG', 'fibreG'] as NutrientKey[]).filter(
-    (k) => k !== leadKey && (k !== 'fibreG' || day.nutrients.fibreG.target !== undefined)
-  );
+  const kcal = day.nutrients.kcal;
   const basis = currentTarget(data)?.basis;
   const gap = date === today ? mealsGap(data, kind) : undefined;
-  const isSetUp = data.targets.length > 0 || data.meals.some((m) => m.suggestions.length > 0);
-  const showNumbers = day.eatenCount > 0 || others.some((k) => day.nutrients[k].target !== undefined);
+  const caption = [
+    usesDayKinds(data) && (kind === 'training' ? 'Training day' : 'Rest day'),
+    kcal.target !== undefined && basis && date === today && `Set for ${GOAL_DISPLAY_NAME[basis.goal]} at ${units.formatPrecise(basis.weightKg)}`,
+  ].filter(Boolean);
 
-  const addSuggested = (m: MealOnDay) => {
-    const result = eatSuggestions(data, date, m.meal, m.toAdd);
-    onChange(result.data);
-    setUndo({ label: `${m.meal.name} added`, revert: (d) => removeEntries(d, result.addedIds) });
+  const toggleMeal = (m: MealOnDay, isDone: boolean) => {
+    setUndo(null);
+    triggerHaptic(isDone ? 'light' : 'success');
+    setCelebrated(isDone ? undefined : `${date}:${m.meal.id}`);
+    if (!isDone) {
+      onChange((d) => eatSuggestions(d, date, m.meal, m.toAdd).data);
+      return;
+    }
+    const before = data.entries;
+    onChange((d) => uneatSuggestions(d, m));
+    setUndo({ label: `${m.meal.name} marked not done`, revert: (d) => ({ ...d, entries: before }) });
   };
 
-  const mealRow = (m: MealOnDay) => {
-    const open = () => {
+  const mealCard = (m: MealOnDay) => {
+    const s = summarizeMeal(m, data);
+    const { name, id } = m.meal;
+    const open = (sheet: NutritionSheet) => {
       setUndo(null);
-      setSheets([{ kind: 'meal', mealId: m.meal.id }]);
+      setSheets([sheet]);
     };
-    // Each meal's figure is the one the day is led by.
-    const figureKey: NutrientKey = leadKey ?? 'kcal';
-    const known = m.eaten.filter((e) => e.numbers[figureKey] !== undefined);
-    const eaten = known.reduce((n, e) => n + (e.numbers[figureKey] as number), 0);
-    const foods = m.eaten.length ? m.eaten.map((e) => e.name) : m.toAdd.map((s) => `${s.name} ${formatAmount(s.amount, s.unit)}`);
+    const logFood = () => {
+      triggerHaptic('light');
+      open({ kind: 'pick', mealId: id });
+    };
     return (
-      <ObjectRow
-        key={m.meal.id}
-        title={m.meal.name}
-        meta={foods}
-        figure={known.length ? { value: whole(eaten), unit: figureKey === 'kcal' ? 'kcal' : 'g protein' } : undefined}
-        onOpen={open}
-        ariaLabel={`${m.meal.name}: ${foods.length ? `${m.eaten.length ? 'eaten' : 'suggested'}, ${foods.join(', ')}` : 'nothing added'}`}
-        action={
-          m.eaten.length ? undefined : (
-            <HeaderActionButton
-              icon={Plus}
-              label={m.toAdd.length ? `Add ${m.meal.name} as suggested` : `Add food to ${m.meal.name}`}
-              onClick={() => (m.toAdd.length ? addSuggested(m) : setSheets([{ kind: 'pick', mealId: m.meal.id }]))}
+      <section key={id} aria-label={name} className="wk-card">
+        <div className="wk-card-header">
+          <h3 className="wk-h1 min-w-0">
+            {isAhead ? name : (
+              <button type="button" className="text-left" aria-label={`Open ${name}`} onClick={() => { triggerHaptic('light'); open({ kind: 'meal', mealId: id }); }}>
+                {name}
+              </button>
+            )}
+          </h3>
+          {!isAhead && (
+            <OverflowMenu
+              triggerAriaLabel={`More options for ${name}`}
+              menuAriaLabel={`${name} options`}
+              items={[
+                { id: 'details', label: 'Meal details', icon: <Info className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'meal', mealId: id }) },
+                { id: 'log', label: 'Log food', icon: <Plus className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'pick', mealId: id }) },
+                { id: 'scan', label: 'Scan a barcode', icon: <ScanBarcode className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'scan', mealId: id }) },
+              ]}
             />
-          )
-        }
-      />
+          )}
+        </div>
+        {s.items.length > 0 && (
+          <>
+            <ObjectRowList ariaLabel={`${name} foods`}>
+              {s.items.map((i) => (
+                <ObjectRow
+                  key={i.id}
+                  nested
+                  title={i.name}
+                  // Part eaten: the eaten ones say so. Once all are, the Done button says it for the meal.
+                  status={m.toAdd.length > 0 && m.eaten.some((e) => e.id === i.id) ? { kind: 'done' } : undefined}
+                  figure={i.unit === 'item' ? { value: formatAmount(i.amount, i.unit) } : { value: String(i.amount), unit: i.unit }}
+                  onOpen={isAhead ? undefined : () => open({ kind: 'food', mealId: id, ...(m.eaten.some((e) => e.id === i.id) ? { entryId: i.id } : { suggestionId: i.id }) })}
+                />
+              ))}
+            </ObjectRowList>
+            <div className="flex items-end gap-4 mt-4">
+              <div className="min-w-0 flex-1">
+                <StatRow sentenceLabels flush fitContent stats={numbersRow(s.numbers)} />
+              </div>
+              {s.isPlanned && !isAhead && (
+                <div className="shrink-0">
+                  <DoneButton
+                    done={s.isDone}
+                    celebrating={celebrated === `${date}:${id}`}
+                    label={s.isDone ? `Mark ${name} not done` : `Complete ${name}`}
+                    title={s.isDone ? `${name} done` : `Mark ${name} done`}
+                    onClick={() => toggleMeal(m, s.isDone)}
+                  />
+                </div>
+              )}
+            </div>
+            {s.missing.length > 0 && <p className="wk-caption mt-3">{`Numbers missing: ${s.missing.join(', ')}`}</p>}
+          </>
+        )}
+        {!s.isPlanned && !isAhead && (
+          <button type="button" className={`wk-btn-secondary w-full${s.items.length ? ' mt-4' : ''}`} aria-label={`Log food in ${name}`} onClick={logFood}>
+            Log food
+          </button>
+        )}
+      </section>
     );
   };
 
   return (
-    <div className="space-y-4 pb-32">
-      <header className="relative pt-2">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="wk-page-title">Nutrition</h1>
-          <HeaderActionButton icon={SlidersHorizontal} label="Adjust targets, meals and plan" onClick={() => setSheets([{ kind: 'adjust' }])} />
-        </div>
-      </header>
+    <div className="pb-32">
+      <WorkoutPageHeader
+        title={title}
+        days={week}
+        selectedDate={date === today ? null : date}
+        onSelectDay={(d) => {
+          setUndo(null);
+          setDate(d.date === date ? today : d.date);
+        }}
+        action={<HeaderActionButton icon={SlidersHorizontal} label="Adjust targets, meals and plan" onClick={() => setSheets([{ kind: 'adjust' }])} />}
+      />
 
-      <section className="wk-card" aria-labelledby="nutrition-day">
-        <div className="wk-card-header">
-          <div className="min-w-0">
-            <h2 id="nutrition-day" className="wk-title">{dateLabel}</h2>
-            {usesDayKinds(data) && (
-              <button
-                type="button"
-                className="wk-caption wk-hit text-left underline underline-offset-2"
-                aria-label={`${kind === 'training' ? 'Training day' : 'Rest day'}. Change to ${kind === 'training' ? 'rest day' : 'training day'}`}
-                onClick={() => {
-                  triggerHaptic('light');
-                  onChange((d) => ({ ...d, dayKinds: { ...d.dayKinds, [date]: kind === 'training' ? 'rest' : 'training' } }));
-                }}
-              >
-                {kind === 'training' ? 'Training day' : 'Rest day'}
-              </button>
+      <div className="flex flex-col gap-3 mt-6">
+        <section className="wk-card" aria-labelledby="nutrition-calories">
+          <h2 id="nutrition-calories" className="wk-subhead">Calories</h2>
+          <div className="flex items-baseline justify-between gap-3 mt-1">
+            <p>
+              <span className="wk-display">{day.eatenCount > 0 && kcal.unknown === day.eatenCount ? '—' : whole(kcal.total)}</span>
+              {kcal.target === undefined ? <span className="wk-body"> eaten</span> : <span className="wk-body">{` / ${whole(kcal.target)}`}</span>}
+            </p>
+            {kcal.left !== undefined && (
+              <p className="whitespace-nowrap">
+                <span className="wk-number">{whole(Math.abs(kcal.left))}</span>
+                <span className="wk-body">{kcal.left < 0 ? ' over' : ' left'}</span>
+              </p>
             )}
           </div>
-          <div className="flex gap-3 shrink-0">
-            <HeaderActionButton icon={ChevronLeft} label="Previous day" onClick={() => moveDay(-1)} />
-            <HeaderActionButton
-              icon={ChevronRight}
-              label="Next day"
-              disabled={date >= today}
-              className={date >= today ? 'opacity-40' : ''}
-              onClick={() => moveDay(1)}
-            />
-          </div>
-        </div>
-
-        {lead && (
-          <div>
-            <p className="flex items-baseline gap-2">
-              <span className="wk-display">{(lead.left as number) > 0 ? `${whole(lead.left as number)} ${NUTRIENT_UNIT[lead.key]}` : `${whole(lead.total)} ${NUTRIENT_UNIT[lead.key]}`}</span>
-              <span className="wk-body">
-                {lead.key === 'kcal' ? ((lead.left as number) > 0 ? 'left' : 'eaten') : `${NUTRIENT_LABEL[lead.key].toLowerCase()} ${(lead.left as number) > 0 ? 'left' : 'eaten'}`}
-              </span>
-            </p>
+          {kcal.target !== undefined && (
             <div className="wk-bar mt-3" aria-hidden="true">
-              <div style={{ width: `${Math.min(100, (lead.total / (lead.target as number)) * 100)}%` }} />
+              <div style={{ width: percentOf(kcal.total, kcal.target) }} />
             </div>
-            <p className="wk-caption mt-2">
-              {`${whole(lead.total)} of ${whole(lead.target as number)} ${NUTRIENT_UNIT[lead.key]} eaten`}
-              {basis && date === today && `, set for ${GOAL_DISPLAY_NAME[basis.goal]} at ${units.formatPrecise(basis.weightKg)}`}
-            </p>
-          </div>
-        )}
+          )}
+          {caption.length > 0 && <p className="wk-caption mt-3">{caption.join(' · ')}</p>}
+          {day.incompleteCount > 0 && <p className="wk-caption mt-2">{describeIncomplete(day.incompleteCount)}</p>}
+          {kcal.target === undefined && (
+            <button type="button" className="wk-btn-secondary w-full mt-4" onClick={() => setSheets([{ kind: 'adjust' }])}>
+              Work out my calories
+            </button>
+          )}
+        </section>
 
-        {showNumbers ? (
-          <StatRow sentenceLabels fitContent={others.length > 3} stats={others.map((k) => statFor(day.nutrients[k], day.eatenCount))} />
-        ) : (
-          !lead && <p className="wk-body mt-4">{date === today ? 'Nothing added today.' : 'Nothing added this day.'}</p>
-        )}
+        <MacrosCard day={day} view={data.macroView ?? 'eaten'} onView={(macroView) => onChange((d) => ({ ...d, macroView }))} />
+      </div>
 
-        {day.incompleteCount > 0 && <p className="wk-caption mt-3">{describeIncomplete(day.incompleteCount)}</p>}
-
-        {!isSetUp && (
-          <button type="button" className="wk-btn-secondary w-full mt-4" onClick={() => setSheets([{ kind: 'adjust' }])}>
-            Set targets or add a meal plan
-          </button>
-        )}
-      </section>
-
-      <section className="wk-card" aria-labelledby="nutrition-meals">
-        <div className="wk-card-header">
-          <h2 id="nutrition-meals" className="wk-title">Meals</h2>
-        </div>
+      <section className="mt-8" aria-labelledby="nutrition-meals">
+        <h2 id="nutrition-meals" className="wk-title">Meals</h2>
         <div role="status">
           {undo && (
-            <div className="wk-raised flex items-center justify-between gap-3">
+            <div className="wk-card flex items-center justify-between gap-3 mt-3">
               <span className="wk-body">{undo.label}</span>
               <button
                 type="button"
@@ -223,26 +285,28 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
           )}
         </div>
         {gap && (
-          <div className="wk-raised flex items-center justify-between gap-3">
+          <div className="wk-card flex items-center justify-between gap-3 mt-3">
             <span className="wk-body">{`These foods come to ${whole(gap.kcal)} calories. Your target is ${whole(gap.target)}.`}</span>
-            {gap.fitted && <button
-              type="button"
-              className="wk-btn-secondary shrink-0"
-              onClick={() => {
-                triggerHaptic('medium');
-                const before = data.meals;
-                onChange((d) => ({ ...d, meals: gap.fitted as typeof before }));
-                setUndo({ label: 'Amounts fitted to your target', revert: (d) => ({ ...d, meals: before }) });
-              }}
-            >
-              Fit amounts
-            </button>}
+            {gap.fitted && (
+              <button
+                type="button"
+                className="wk-btn-secondary shrink-0"
+                onClick={() => {
+                  triggerHaptic('medium');
+                  const before = data.meals;
+                  onChange((d) => ({ ...d, meals: gap.fitted as typeof before }));
+                  setUndo({ label: 'Amounts fitted to your target', revert: (d) => ({ ...d, meals: before }) });
+                }}
+              >
+                Fit amounts
+              </button>
+            )}
           </div>
         )}
         {day.meals.length ? (
-          <ObjectRowList ariaLabel="Meals">{day.meals.map(mealRow)}</ObjectRowList>
+          <div className="flex flex-col gap-3 mt-3">{day.meals.map(mealCard)}</div>
         ) : (
-          <button type="button" className="wk-btn-secondary w-full" onClick={() => setSheets([{ kind: 'adjust', section: 'meals' }])}>
+          <button type="button" className="wk-btn-secondary w-full mt-3" onClick={() => setSheets([{ kind: 'adjust', section: 'meals' }])}>
             Add a meal
           </button>
         )}
@@ -255,7 +319,8 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, trai
         onChange={onChange}
         day={day}
         today={today}
-        known={{ ...known, activity: activityOf(data, known.activity) }}
+        known={known}
+        stepsPerDay={stepsPerDay}
         onDetails={onDetails}
         planText={planText}
         onPlanTextUsed={onPlanTextUsed}

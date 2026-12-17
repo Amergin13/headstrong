@@ -156,7 +156,13 @@ import {
   resolveProgramSelection,
   resolveWorkoutExerciseByName,
   SupabaseSyncHook,
+  PHONE_ONLY_TOOLS,
+  FOOD_NEXT_STEPS,
+  dedupeAgainstUserMessage,
+  type CoachNutrition,
 } from './coachTools';
+import { answerFoodQuestion, readFoodRequest } from '../engine/foodRequests';
+import { buildFoodDay, type NutritionData } from '../engine/nutrition';
 import {
   forgetLastFlashLiteExchange,
   isFlashLiteReady,
@@ -190,10 +196,12 @@ export interface AssistantProcessInput {
   foodToday?: string;
   /** The daily calorie target in words (describeEnergyTarget). Answered on the phone, never sent to a model. */
   foodTarget?: string;
+  /** Food data, only where Nutrition shows. Food messages are read and answered on the phone (foodTurn). */
+  nutrition?: CoachNutrition;
   /** Screen / goal where the athlete opened the coach, used to contextualize advice and prompts. */
   place?: CoachPlace;
   /** Current active app route / tab name for working-state grounding. */
-  routeName?: 'train' | 'program' | 'analytics';
+  routeName?: 'train' | 'program' | 'analytics' | 'nutrition';
   /** Ephemeral thread-local memory (style overrides, temporary constraints, name-use counter). Resets on New Chat. */
   threadMemory?: CoachThreadMemory;
   /** Optional custom persona spec layered on top of non-overridable Treise platform voice defaults. */
@@ -214,6 +222,7 @@ export interface AssistantProcessResult {
   updatedWorkout?: WorkoutSession;
   updatedBiometrics?: BiometricLog[];
   updatedActivities?: ActivityLog[];
+  updatedNutrition?: NutritionData;
   actionTaken?: AssistantActionPayload;
   /** Updated thread-local ephemeral memory (never written to persistent profile storage). */
   updatedThreadMemory?: CoachThreadMemory;
@@ -251,6 +260,10 @@ function actionTypeForOutcome(outcome: CoachToolOutcome): AssistantActionType {
       return 'LOG_BIOMETRIC';
     case 'delete_entry':
       return 'DELETE_BIOMETRIC';
+    case 'log_food':
+      return 'LOG_FOOD';
+    case 'remove_food':
+      return 'REMOVE_FOOD';
     case 'log_workout_set':
       return 'LOG_WORKOUT_SET';
     case 'reorder_workout_exercises':
@@ -424,6 +437,9 @@ export async function processAssistantMessage(
           },
         }
       : result;
+  // Food is logged either way; with a food risk, without figures.
+  const food = await foodTurn(input, foodRisk);
+  if (food) return threadWithRisk(food);
   if (safety) {
     const { isProtective, isForgetResolved } = isProtectiveInjuryActionCommand(input.userMessage);
     if (isProtective) {
@@ -499,6 +515,49 @@ function withholdFoodFigures(result: AssistantProcessResult, risk: FoodRisk): As
       }),
       ...(message.visuals && aboutEating ? { visuals: message.visuals.filter((v) => v.kind !== 'body_chart') } : {}),
     },
+  };
+}
+
+/**
+ * A message about food, where Nutrition shows: something eaten, an everyday food to add, one to take off, or, with
+ * Nutrition open, a question about today. It is read and answered here, before any model and without joining the
+ * history a later question may send, so what someone eats stays on the phone.
+ */
+async function foodTurn(input: AssistantProcessInput, foodRisk?: FoodRisk): Promise<AssistantProcessResult | undefined> {
+  const { nutrition, userMessage, place } = input;
+  // Opened on an exercise: the workout's, not a meal's. Pain or a warning symptom always gets the safety reply.
+  if (!nutrition || place?.exerciseId || classifySafetySignal(userMessage).level !== 'none') return undefined;
+  const onNutrition = place?.tab === 'nutrition';
+  const request = readFoodRequest(userMessage, { data: nutrition.data, hour: new Date().getHours(), onNutrition });
+  // No food in it but an exercise ("add bench press"): the workout's too. A food wins, or "every morning" reads as good mornings.
+  const hasFood = Boolean(request && (request.foods.length || request.asPlanned));
+  if (!hasFood && findExerciseNamed(userMessage.toLowerCase().replace(/\b(?:in the|every|this|each) morning\b/g, ''), input.activeWorkout, input.exerciseCatalog)) return undefined;
+  const day = buildFoodDay(nutrition.data, localDateString(), nutrition.kind);
+  const answer = request || !onNutrition ? undefined : answerFoodQuestion(userMessage, day, nutrition.data, (kg) => formatPreciseWeight(kg, input.profile.weightUnit || 'kg'));
+  if (!request && !answer) return undefined;
+  const outcome = request && (await executeCoachToolCall(request.action === 'remove' ? 'remove_food' : 'log_food', { message: userMessage }, {
+    profile: input.profile, activeWorkout: input.activeWorkout, workouts: input.workouts, exerciseCatalog: input.exerciseCatalog,
+    bodyweightEmaKg: input.bodyweightEmaKg, readinessState: input.readinessState, place, nutrition: { ...nutrition, withholdFigures: Boolean(foodRisk) },
+  }));
+  const changed = outcome?.mutationStatus === 'success' ? outcome : undefined;
+  const actionTaken: AssistantActionPayload | undefined = changed && {
+    type: actionTypeForOutcome(changed), summary: `${changed.stateDiff!.label}: ${formatStateDiffText(changed.stateDiff)}`,
+    toolName: changed.toolName, mutationStatus: changed.mutationStatus, stateDiff: changed.stateDiff,
+  };
+  return {
+    message: {
+      id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      sender: 'assistant',
+      text: foodRisk && !changed ? MEDICAL_BOUNDARY.foodCautionReply : outcome ? outcome.summaryText : (answer as string),
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      answerSource: foodRisk && !changed ? 'safety' : outcome ? 'tool' : 'fixed',
+      ...(changed ? { actionApplied: actionTaken, mutationStatus: changed.mutationStatus, stateDiff: changed.stateDiff, undoSnapshot: changed.undoSnapshot, navigateTarget: changed.navigateTarget, navigateLabel: changed.navigateLabel } : {}),
+      suggestedActions: dedupeAgainstUserMessage(foodRisk ? FOOD_NEXT_STEPS.filter((c) => c.fill) : FOOD_NEXT_STEPS, userMessage),
+    },
+    updatedNutrition: changed?.updatedNutrition,
+    actionTaken,
+    // An offer the coach made before this is no longer on the table.
+    ...(input.threadMemory ? { updatedThreadMemory: { ...input.threadMemory, openOffer: undefined } } : {}),
   };
 }
 
@@ -718,6 +777,8 @@ export function buildCoachSystemPrompt(
       placeFacts.push('Program tab');
     } else if (input.place.tab === 'analytics') {
       placeFacts.push('Progress tab');
+    } else if (input.place.tab === 'nutrition') {
+      placeFacts.push('Nutrition tab');
     } else {
       placeFacts.push('Workout tab');
     }
@@ -1515,7 +1576,7 @@ async function processAssistantMessageCore(
   let pendingConfirmation: CoachPendingConfirmation | undefined;
   let memorySaved: AthleteMemoryFact | undefined;
   let undoSnapshot: CoachUndoSnapshot | undefined;
-  let navigateTarget: 'train' | 'program' | 'analytics' | undefined;
+  let navigateTarget: 'train' | 'program' | 'analytics' | 'nutrition' | undefined;
   let navigateLabel: string | undefined;
   let navigateDetail: { detail?: string; goalId?: string; exerciseId?: string } | undefined;
   let toolNameUsed: CoachToolName | undefined;
@@ -3646,7 +3707,7 @@ async function processAssistantMessageCore(
               if (calls.length === 0) return false;
               // A question never changes data (engine/objectModel.ts): ignore the model's tool calls
               // and answer from its text, or from the facts.
-              if (!messageAllowsActions(userMessage) || calls.some((c) => !actionFor(c.name))) return false;
+              if (!messageAllowsActions(userMessage) || calls.some((c) => !actionFor(c.name) || PHONE_ONLY_TOOLS.includes(c.name))) return false;
               const toolOutcome =
                 calls.length > 1
                   ? await executeCoachToolCalls(calls, toolCtx)
@@ -3665,7 +3726,7 @@ async function processAssistantMessageCore(
 
             // Tools only go with requests: a question never runs one (messageAllowsActions), and the 22
             // declarations are most of the prompt, so sending them with questions only costs.
-            const cloudTools = messageAllowsActions(userMessage) ? COACH_TOOL_DECLARATIONS : undefined;
+            const cloudTools = messageAllowsActions(userMessage) ? COACH_TOOL_DECLARATIONS.filter((t) => !PHONE_ONLY_TOOLS.includes(t.name)) : undefined;
             // Jargon with a plain word is swapped before the checks (plainLanguageRewrite); the rest is rejected.
             const plain = <T extends { text?: string } | null | undefined>(r: T): T => (r?.text ? { ...r, text: plainLanguageRewrite(r.text) } : r);
             let structured = plain(await promptFlashLiteStructured(questionWithFacts, {
@@ -4037,6 +4098,8 @@ async function processAssistantMessageCore(
               const placeHint =
                 input.place?.tab === 'program'
                   ? 'Try asking to swap an exercise across your program, rebalance lagging lifts, schedule a home/bodyweight week, or inspect your weekly schedule.'
+                  : input.place?.tab === 'nutrition'
+                    ? 'Try telling me what you ate ("I had 2 eggs and 40 g oats"), adding a food you have every day, or asking what\'s left today.'
                   : input.place?.tab === 'analytics'
                     ? 'Try asking about your strength levels, body composition trend, weekly muscle sets, goals, or logging a measurement (e.g. "Log waist 82 cm").'
                     : `Try asking about today's ${activeWorkout?.name || 'workout'} targets, logging a set, swapping or reordering exercises, or how adding weight, reps in the tank and tempo work.`;

@@ -64,6 +64,10 @@ export const SEMANTIC_COLOR = {
   iconButtonFg: 'var(--color-icon-button-fg)',
   iconButtonFgHover: 'var(--color-icon-button-fg-hover)',
 
+  macroProtein: 'var(--color-macro-protein)',
+  macroCarbs: 'var(--color-macro-carbs)',
+  macroFat: 'var(--color-macro-fat)',
+
   coachAccent: 'var(--color-coach-accent)',
   coachSurface: 'var(--color-coach-surface)',
 
@@ -126,6 +130,13 @@ export const COLOUR_ROLES = [
     hex: '#F29468',
     use: "The wordmark dot, the coach tab and the sparkle on anything the coach wrote.",
     never: 'Never a border, fill or status: copper sits within ΔE 15 of amber and red.',
+  },
+  {
+    role: 'Protein, carbs and fat',
+    token: '--color-macro-protein / --color-macro-carbs / --color-macro-fat',
+    hex: '#7B6EF2 / #15969E / #EE7BF5',
+    use: 'A dot beside the word and the bar under it, on Nutrition only. They say which macro it is, never how it is going.',
+    never: 'Never on text, or without the word beside it. Never a verdict: past a target is said in words.',
   },
   {
     role: 'Neutral data',

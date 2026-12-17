@@ -27,7 +27,7 @@ import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typograph
 
 /** Where the coach was opened. */
 export interface CoachPlace {
-  tab: 'train' | 'program' | 'analytics';
+  tab: 'train' | 'program' | 'analytics' | 'nutrition';
   /** On Progress: the goal whose detail is open, or the screen that is open. */
   goalId?: string;
   detail?:
@@ -74,6 +74,9 @@ export function describeCoachPlace(
       label: 'Program',
       placeholder: 'Swap across program, schedule a week, or rebalance…',
     };
+  }
+  if (place.tab === 'nutrition') {
+    return { label: 'Nutrition', placeholder: 'Say what you ate, or ask what’s left…' };
   }
   if (place.goalId) {
     return {
@@ -132,6 +135,10 @@ export interface CoachOpeningInput {
   exerciseCatalog: ExerciseDefinition[];
   readinessState: ReadinessState;
   bodyweightEmaKg: number;
+  /** Today's food in words (describeFoodDay), only where Nutrition shows. */
+  foodToday?: string;
+  /** An eating disorder or a condition that affects food is mentioned or saved: no figures and no food ideas. */
+  withholdFoodFigures?: boolean;
   now?: number;
 }
 
@@ -420,6 +427,17 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   const { place, profile, workouts, biometrics } = input;
   const unit: WeightUnit = profile.weightUnit || 'kg';
   if (place.tab === 'train') return workoutOpening(input, unit);
+  if (place.tab === 'nutrition') {
+    return composeCoachOpening({
+      id: 'nutrition',
+      context: (!input.withholdFoodFigures && input.foodToday) || "Tell me what you ate and I'll log it.",
+      hooks: [
+        { label: 'Log food', text: 'I had ', fill: true },
+        { label: 'Add an everyday food', text: 'Every morning I have ', fill: true },
+        ...(input.withholdFoodFigures ? [] : [{ label: 'What should I eat next?', text: 'What should I eat next?' }]),
+      ],
+    });
+  }
 
   if (place.tab === 'program') {
     const p = planPosition(profile, workouts, input.activities ?? []);

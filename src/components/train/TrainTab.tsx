@@ -67,7 +67,7 @@ import {
 } from '../../engine/progression';
 import { calculateSubTierQuest, standardsAge } from '../../engine/strengthStandards';
 import { blockWeek, blockWeekLine } from '../../engine/periodization';
-import { buildPlanOverview, buildPlanWeeks, describePlanWeek, doFirstWorkoutNumbers, generatePlanWorkout, getNextProgramWorkoutNumber } from '../../engine/muscleBuildingProgram';
+import { buildPlanOverview, buildPlanWeeks, describePlanWeek, doFirstWorkoutNumbers, generatePlanWorkout } from '../../engine/muscleBuildingProgram';
 import { calculateE1RM } from '../../engine/e1rm';
 import { knowledgeGraphFor, getExerciseBiomechanicalMeta, AthleteKnowledgeGraph } from '../../engine/knowledgeGraph';
 import { HeaderActionButton } from '../common/Header';
@@ -77,7 +77,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { buildWeekStrip, cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn } from '../../services/sessionSchedule';
+import { cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn, workoutWeekFor } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -682,18 +682,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   const stripDays = useMemo(
     () =>
-      buildWeekStrip({
-        workouts,
-        nextSession: activeWorkout,
-        programType: profile.programType,
-        plan: trainingPlan,
-        exerciseCatalog,
-        trainingDays: trainingDaysOf(profile.habitAnchor),
-        weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
-        planNextWorkoutNumber: trainingPlan
-          ? getNextProgramWorkoutNumber(workouts, trainingPlan, profile.planCycleStarts, profile.planStartWorkouts)
-          : undefined,
-      }),
+      workoutWeekFor({ profile, workouts, activeWorkout, plan: trainingPlan, exerciseCatalog }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [workouts, activeWorkout.id, activeWorkout.date, activeWorkout.programWorkoutNumber, profile.programType, trainingPlan, exerciseCatalog, profile.habitAnchor, profile.weekDayChanges, profile.planCycleStarts, profile.planStartWorkouts]
   );
@@ -1009,7 +998,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
         />
       )}
       <WorkoutPageHeader
-        title={(isNonTrainingToday && !inspectedDay) || inspectedRestDay ? 'Rest day' : rawSessionName}
+        title={(isNonTrainingToday && !inspectedDay) || inspectedRestDay ? 'Rest day' : formatSentenceCase(rawSessionName)}
         days={inFocus ? [] : stripDays}
         selectedDate={inspectedDay?.date ?? null}
         onSelectDay={(day) => {

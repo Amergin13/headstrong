@@ -1,4 +1,5 @@
 import type { ActivityLog } from './activeDays';
+import type { NutritionData } from './nutrition';
 
 /** The app's four tabs (Workout, Program, AI Coach, Progress). */
 export type TabId = 'train' | 'program' | 'nutrition' | 'chat' | 'analytics';
@@ -1062,7 +1063,9 @@ export type AssistantActionType =
   | 'UPDATE_PROGRESS_WIDGETS'
   | 'LOG_BIOMETRIC'
   | 'DELETE_BIOMETRIC'
-  | 'LOG_ACTIVE_DAY';
+  | 'LOG_ACTIVE_DAY'
+  | 'LOG_FOOD'
+  | 'REMOVE_FOOD';
 
 export type CoachToolName =
   | 'reset_program'
@@ -1086,7 +1089,9 @@ export type CoachToolName =
   | 'update_goals'
   | 'update_progress_widgets'
   | 'log_entry'
-  | 'delete_entry';
+  | 'delete_entry'
+  | 'log_food'
+  | 'remove_food';
 
 export type CoachMutationStatus =
   | 'success'
@@ -1096,7 +1101,7 @@ export type CoachMutationStatus =
   | 'noop';
 
 export interface CoachStateDiff {
-  object_type: 'Program' | 'Workout' | 'Exercise' | 'Athlete' | 'Goal' | 'Biometric' | 'ActiveDay' | 'Dashboard';
+  object_type: 'Program' | 'Workout' | 'Exercise' | 'Athlete' | 'Goal' | 'Biometric' | 'ActiveDay' | 'Dashboard' | 'Meal';
   object_id: string;
   label: string;
   previous_state: Record<string, unknown>;
@@ -1135,6 +1140,8 @@ export interface CoachUndoSnapshot {
   previousWorkout?: WorkoutSession;
   previousBiometrics?: BiometricLog[];
   previousActivities?: ActivityLog[];
+  /** A food change: undo carries it backwards (carryChange), so food logged since stays. */
+  nutrition?: { before: NutritionData; after: NutritionData };
   undone?: boolean;
 }
 
@@ -1210,7 +1217,7 @@ export interface AssistantChatMessage {
   suggestedActions?: CoachSuggestedAction[];
   /** Cards and charts from the app that show what the answer is about (at most two). */
   visuals?: CoachVisual[];
-  navigateTarget?: 'train' | 'program' | 'analytics';
+  navigateTarget?: 'train' | 'program' | 'analytics' | 'nutrition';
   navigateDetail?: {
     detail?: string;
     goalId?: string;

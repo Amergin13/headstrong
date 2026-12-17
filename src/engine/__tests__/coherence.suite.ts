@@ -1946,7 +1946,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     `Set-type badges (W, D, +, F*) are letters in neutral ink: the letter already says what the set is (coloured in: ${labelColour.join(', ') || 'none'})`
   );
   assert(
-    COLOUR_ROLES.length === 8 && new Set(COLOUR_ROLES.map((r) => r.hex)).size === COLOUR_ROLES.length && COLOUR_ROLES.every((r) => r.use && r.never),
+    COLOUR_ROLES.length === 9 && new Set(COLOUR_ROLES.map((r) => r.hex)).size === COLOUR_ROLES.length && COLOUR_ROLES.every((r) => r.use && r.never),
     `The colour roles give each hue one job, with what it is for and what it is never for (${COLOUR_ROLES.map((r) => r.role).join(', ')})`
   );
 
