@@ -34,6 +34,7 @@ import {
 } from '../engine/types';
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
+import { STRAVA_ENABLED } from './activitySources';
 import { formatLength, formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
@@ -857,6 +858,37 @@ function effortToday(activeWorkout: WorkoutSession, readinessState: ReadinessSta
  * one of these, so the rest of the coach can answer. Nothing here is estimated: a figure that hasn't
  * been logged is said to be missing.
  */
+/**
+ * Things the athlete does on a screen, not in the chat: deleting a finished workout, connecting a watch or app, and
+ * their data. Names only what the app has today, and where it is.
+ */
+export function answerAppHelp(topic: 'delete_workout' | 'connections' | 'your_data', msg: string, profile: UserProfile): string {
+  const settings = '**Settings → Data backup & privacy**';
+  if (topic === 'delete_workout') {
+    return "I can't delete a finished workout from the chat, but you can: open **Program**, select that workout, then **Delete workout**. Your totals, streak and next weights update without it. To fix a wrong weight or rep instead, select **Edit logged workout** there.";
+  }
+  if (topic === 'connections') {
+    const strava = /\bstrava\b/.test(msg) && !STRAVA_ENABLED ? "Strava can't be connected to Treise at the moment. " : '';
+    const apple = /\bapple\b/.test(msg)
+      ? "Apple Watch doesn't connect to Treise on this phone or in a browser; you can import an Apple Health export file instead. "
+      : '';
+    return `${strava}${apple}Treise connects to a **Whoop**. In the Android app it also reads **Health Connect**, which brings in workouts, steps, sleep and heart rate from Garmin, Fitbit, Pixel Watch and Samsung Health. Connect either one from **Settings → Activity apps**.`;
+  }
+  if (/\b(?:offline|without)\b/.test(msg)) {
+    return 'Yes. Your plan, logging, progress and most of my answers work without a connection, and everything is saved on your device. Open questions and watch syncing need the internet.';
+  }
+  if (/\b(?:delete|erase|wipe)\b/.test(msg)) {
+    return `You can erase everything from ${settings}, then **Delete all data**. It can't be undone, so select **Export backup** there first if you may want it back.`;
+  }
+  if (/\b(?:who|private|safe|where|stored)\b/.test(msg)) {
+    return `Your training data is stored on this device, not in a Treise account. If you allowed cloud answers, an open question goes to Google's Gemini with training facts, never your name, email or age. You can change that in ${settings}.`;
+  }
+  const backup = profile.cloudBackup?.enabled
+    ? 'Your encrypted Google Drive backup is on.'
+    : "Your data is saved on this device only, so there's no other copy unless you make one.";
+  return `${backup} To save a copy yourself, open ${settings} and select **Export backup**. **Restore backup** there brings it back on any device.`;
+}
+
 export function answerEverydayQuestion(ctx: EverydayContext): string | null {
   const { lowerMsg: msg, profile, activeWorkout, workouts, exerciseCatalog, readinessState, biometrics } = ctx;
   const activities = ctx.activities ?? [];

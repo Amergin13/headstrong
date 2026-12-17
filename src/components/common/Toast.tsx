@@ -45,7 +45,7 @@ export const Toast: React.FC<ToastProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="wk-label whitespace-nowrap" style={{ color: ink }}>
+              <span className="wk-label" style={{ color: ink }}>
                 {subtitle}
               </span>
             </div>

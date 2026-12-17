@@ -319,6 +319,13 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         )}
       </div>
 
+      {/* What the athlete wrote last time this exercise came round, shown without opening anything. */}
+      {!showNotesSection && lastAthleteNote && (
+        <p className="wk-caption mt-3">
+          Your note, {lastAthleteNote.date}: &ldquo;{lastAthleteNote.text}&rdquo;
+        </p>
+      )}
+
       {/* Exercise notes drawer: hidden by default until opened from the 3-dot menu or when a note is present */}
       {showNotesSection && (
         <div className="mt-4 pt-3 border-t flex flex-col gap-2" style={{ borderColor: 'var(--color-border-subtle)' }}>

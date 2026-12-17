@@ -187,6 +187,7 @@ export const LocalTestDrawer: React.FC<LocalTestDrawerProps> = ({
     <>
       <div
         className="fixed z-40 flex items-center gap-1.5"
+        data-local-test-lab
         style={{
           left: 12,
           bottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',

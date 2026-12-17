@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   EquipmentType,
   ExerciseDefinition,
@@ -25,6 +25,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
   onClose,
 }) => {
   const isEditing = Boolean(existingExercise);
+  const fieldId = useId();
   const [name, setName] = useState(existingExercise?.name ?? '');
   const [pillar, setPillar] = useState<StrengthPillar>(existingExercise?.pillar ?? 'Horizontal Push');
   const [equipment, setEquipment] = useState<EquipmentType>(existingExercise?.equipment ?? 'barbell');
@@ -114,8 +115,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="wk-meta-title block mb-2">Exercise name</label>
+            <label htmlFor={`${fieldId}-name`} className="wk-meta-title block mb-2">Exercise name</label>
             <input
+              id={`${fieldId}-name`}
               type="text"
               required
               placeholder="e.g. Bulgarian Split Squat"
@@ -126,8 +128,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
           </div>
 
           <div>
-            <label className="wk-meta-title block mb-2">Movement group</label>
+            <label htmlFor={`${fieldId}-movement`} className="wk-meta-title block mb-2">Movement group</label>
             <select
+              id={`${fieldId}-movement`}
               value={pillar}
               onChange={(e) => setPillar(e.target.value as StrengthPillar)}
               className="wk-field"
@@ -141,8 +144,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
           </div>
 
           <div>
-            <label className="wk-meta-title block mb-2">Equipment</label>
+            <label htmlFor={`${fieldId}-equipment`} className="wk-meta-title block mb-2">Equipment</label>
             <select
+              id={`${fieldId}-equipment`}
               value={equipment}
               onChange={(e) => setEquipment(e.target.value as EquipmentType)}
               className="wk-field"
@@ -156,8 +160,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
           </div>
 
           <div>
-            <label className="wk-meta-title block mb-2">Main muscle worked</label>
+            <label htmlFor={`${fieldId}-muscle`} className="wk-meta-title block mb-2">Main muscle worked</label>
             <select
+              id={`${fieldId}-muscle`}
               value={primaryMuscle}
               onChange={(e) => setPrimaryMuscle(e.target.value as MuscleGroup)}
               className="wk-field"
@@ -172,8 +177,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="wk-meta-title block mb-2">Min reps</label>
+              <label htmlFor={`${fieldId}-min`} className="wk-meta-title block mb-2">Min reps</label>
               <input
+              id={`${fieldId}-min`}
                 type="number"
                 min="1"
                 max="30"
@@ -183,8 +189,9 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
               />
             </div>
             <div>
-              <label className="wk-meta-title block mb-2">Max reps</label>
+              <label htmlFor={`${fieldId}-max`} className="wk-meta-title block mb-2">Max reps</label>
               <input
+              id={`${fieldId}-max`}
                 type="number"
                 min="1"
                 max="30"

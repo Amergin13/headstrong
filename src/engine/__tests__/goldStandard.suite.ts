@@ -12,6 +12,12 @@ import { buildAthleteGoals } from '../../services/athleteGoals';
 import { localDateString } from '../../utils/date';
 import { applyEnvironmentOverlayToSession, createOverlayForTrainingLocation } from '../continuityEngine';
 import { generatePlanWorkout } from '../muscleBuildingProgram';
+import { buildExerciseInsight } from '../../services/exerciseInsight';
+import { formatPreciseWeight } from '../../utils/units';
+import { isUndoRequest } from '../../services/coachIntents';
+import { loadActiveRest, saveActiveRest } from '../../services/setCompletion';
+import { restDayLines } from '../recovery';
+import { classifySafetySignal } from '../safetySignals';
 import { getPlanById } from '../trainingPlans';
 import type { BiometricLog, HomeEquipmentTag, PlanId, TrainingLocation, UserProfile, WorkoutSession } from '../types';
 
@@ -96,4 +102,47 @@ export function runGoldStandardSuite(assert: AssertFn) {
   const rising = Array.from({ length: 29 }, (_, i) => ({ ...bio(80, 80)[0], date: localDateString(new Date(Date.now() - (28 - i) * DAY)), bodyweightKg: 80 + (i * 0.3) / 7 }));
   const main = buildAthleteGoals({ profile, workouts: sameLifts, biometrics: rising, bodyweightKg: 81, now: Date.now() });
   assert(/up 0\.3 kg a week/.test(JSON.stringify(main)), 'The goal page shows 0.3 kg a week as 0.3, not rounded to 0.5');
+
+  // Rest days name the muscles in plain grammar ("your hamstrings are", "your chest is").
+  const restLine = (exerciseId: string) => {
+    const w = done(a, 0);
+    const def = SEED_EXERCISES.find((d) => d.id === exerciseId)!;
+    const only = { ...w, exercises: [{ ...w.exercises[0], exerciseId, name: def.name }] };
+    return restDayLines([only], SEED_EXERCISES.map((d) => (d.id === exerciseId ? { ...d, secondaryMuscles: [] } : { ...d, secondaryMuscles: [] })), Date.now() + 3600000)[1];
+  };
+  const oneMuscle = SEED_EXERCISES.map((d) => restLine(d.id)).filter((t) => /^Your [a-z ]+ (?:is|are) still/.test(t) && !/,| and /.test(t.split(' still')[0]));
+  const wrong = oneMuscle.filter((t) => /^Your [a-z ]*s is /.test(t) || /^Your [a-z ]*[^s ] are /.test(t));
+  assert(oneMuscle.length > 5 && wrong.length === 0, `A rest day says "your hamstrings are", "your chest is" (${[...new Set(wrong)].join(' | ') || 'all right'})`);
+
+  // The rest timer keeps its end time, and one that has ended isn't brought back.
+  const kept = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+  saveActiveRest({ endsAt: 100_000, context: { exerciseName: 'Squat', nextLabel: 'set 2 of 3' } });
+  const during = loadActiveRest(40_000);
+  const after = loadActiveRest(100_000);
+  saveActiveRest(null);
+  const skipped = loadActiveRest(40_000);
+  if (before) Object.defineProperty(globalThis, 'localStorage', before);
+  else delete (globalThis as { localStorage?: unknown }).localStorage;
+  assert(during?.endsAt === 100_000 && during.context?.nextLabel === 'set 2 of 3' && after === null && skipped === null, 'Rest carries on after the app is closed, and is gone once it ends or is skipped');
+
+  // "Undo that" is the Undo button; a change that happens to say "back" is not.
+  assert(
+    ['Undo that', 'undo', 'Put it back', 'Can you undo that please?', 'Oops, undo the last change'].every(isUndoRequest) &&
+      !['Switch back to the gym', 'Add a back exercise', 'Change my back day', 'Put back squat first', 'Change that'].some(isUndoRequest),
+    `“Undo that” is read as undo, and nothing else is (${['Switch back to the gym', 'Add a back exercise', 'Change my back day', 'Put back squat first', 'Change that'].filter(isUndoRequest).join(', ') || 'none'})`
+  );
+
+  // Phones type ’: every warning symptom reads the same with it. Under 18 gets its own reply, and isn't a rep count.
+  const level = (t: string) => classifySafetySignal(t).level;
+  assert(level('I can\u2019t breathe') === 'urgent' && level("I can't breathe") === 'urgent', 'A warning symptom typed with a phone’s apostrophe still gets the stop reply');
+  const young = ['I am 14, how much should I lift?', "I'm 15", 'I\u2019m 16 years old', 'my son is 12', 'my 13 year old daughter'];
+  const notYoung = ["I'm 12 reps in", "I'm 18, what should I do?", 'I am 45', 'a 10 year old barbell', "I'm 14 weeks into my plan"];
+  assert(young.every((t) => level(t) === 'young') && notYoung.every((t) => level(t) !== 'young') && level("I'm 15 and my chest hurts") === 'urgent', `Under 18 is read from what is said (missed: ${young.filter((t) => level(t) !== 'young').join(', ') || 'none'}; wrongly: ${notYoung.filter((t) => level(t) === 'young').join(', ') || 'none'})`);
+
+  // A weight is rounded once, in the athlete's unit: 150 lb on the table is 150 lb in the line above it.
+  const inPounds = { ...done(a, 0).exercises[0], sets: done(a, 0).exercises[0].sets.map((x) => ({ ...x, completed: false, targetWeightKg: 150 / 2.2046226218, targetReps: 10 })) };
+  const lbLine = buildExerciseInsight(inPounds, [done(a, 0)], 'Normal', 80, 12, (kg) => formatPreciseWeight(kg, 'lb')).lines[1];
+  assert(/\b150 lb\b/.test(lbLine), `A 150 lb target reads as 150 lb (${lbLine})`);
 }

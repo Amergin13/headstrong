@@ -49,7 +49,7 @@ function StatusPill({ status, note }: { status: UnitStatus; note?: string }) {
   );
 }
 
-function Bar({ done, total }: { done: number; total: number }) {
+export function Bar({ done, total }: { done: number; total: number }) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <div className="wk-bar" role="img" aria-label={`${done} of ${total} done`}>
@@ -58,7 +58,7 @@ function Bar({ done, total }: { done: number; total: number }) {
   );
 }
 
-function Card({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+export function Card({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="wk-card min-w-0">
       <div className="wk-card-header">
