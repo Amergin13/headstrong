@@ -140,7 +140,7 @@ import {
 } from './services/nativeReminders';
 import { needsFirstBackReplan, prepareSessionForAthlete, replanSessionForUnit } from './services/sessionPreparation';
 import { completeWorkout, withWhoopTelemetry } from './services/workoutCompletion';
-import { evaluateSetPersonalBest, planRestAfterSet } from './services/setCompletion';
+import { evaluateSetPersonalBest, loadActiveRest, planRestAfterSet, saveActiveRest, type ActiveRest } from './services/setCompletion';
 import { Milestone } from './engine/milestones';
 import { usePersistedState } from './hooks/usePersistedState';
 import { useWearableSync } from './hooks/useWearableSync';
@@ -153,7 +153,6 @@ import { firstWorkoutWeekChanges, isWorkoutTrainingDay, workoutWeekFor } from '.
 import { useDialogKeyboard } from './hooks/useDialogKeyboard';
 import { UnitsProvider } from './utils/unitsContext';
 import { HeightUnit, resolveHeightUnit, WeightUnit, formatPreciseWeight } from './utils/units';
-import { RestTimerContext } from './components/common/RestTimerModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Header } from './components/common/Header';
 import { NavigationBar, TabId } from './components/common/NavigationBar';
@@ -229,10 +228,9 @@ export const App: React.FC = () => {
   );
 
   // Modals & Floating Overlays
-  const [restTimerOpen, setRestTimerOpen] = useState(false);
-  const [restTimerSeconds, setRestTimerSeconds] = useState(90);
-  const [restTimerKey, setRestTimerKey] = useState(0);
-  const [restTimerContext, setRestTimerContext] = useState<RestTimerContext | undefined>(undefined);
+  // The rest between sets, by the time it ends, so it carries on behind the coach and after a reload.
+  const [restTimer, setRestTimer] = useState<ActiveRest | null>(() => loadActiveRest());
+  useEffect(() => saveActiveRest(restTimer), [restTimer]);
   const [watchModalOpen, setWatchModalOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   // Workout focus mode (from the first logged set): the tab bar steps away until Finish or Pause.
@@ -864,15 +862,9 @@ export const App: React.FC = () => {
 
     const rest = planRestAfterSet(activeWorkout, exercise, completedSet.id);
     if (rest.seconds === 0) {
-      setRestTimerOpen(false);
+      setRestTimer(null);
     } else {
-      setRestTimerSeconds(rest.seconds);
-      setRestTimerContext({
-        ...rest.context,
-        ...(restMeta ?? {}),
-      });
-      setRestTimerKey((k) => k + 1);
-      setRestTimerOpen(true);
+      setRestTimer({ endsAt: Date.now() + rest.seconds * 1000, context: { ...rest.context, ...(restMeta ?? {}) } });
     }
 
     const best = evaluateSetPersonalBest(activeWorkout, workouts, exercise, completedSet, weightUnit);
@@ -1762,7 +1754,7 @@ export const App: React.FC = () => {
           })
         : baseNextSession;
     commit('finish_workout', 'activeWorkout', nextSession);
-    setRestTimerOpen(false);
+    setRestTimer(null);
     setToast(null); // the last set's message must not cover the finish screen
     setActiveTab('train');
     if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
@@ -2190,7 +2182,7 @@ export const App: React.FC = () => {
             onSetCompleted={handleSetCompleted}
             onFinishWorkout={handleFinishWorkout}
             onCloseFinish={handleCloseFinish}
-            resting={restTimerOpen}
+            resting={Boolean(restTimer)}
             onShiftWorkout={handleShiftWorkout}
             onSwitchLocation={handleSwitchTrainingLocation}
             onOpenProgram={() => {
@@ -2453,13 +2445,13 @@ export const App: React.FC = () => {
       )}
 
       {/* Floating rest timer, labelled with the exercise and next set (hidden behind the coach chat) */}
-      {restTimerOpen && !aiCoachOpen && (
+      {restTimer && !aiCoachOpen && (
         <RestTimerModal
-          key={`rest-${restTimerKey}`}
-          initialSeconds={restTimerSeconds}
-          context={restTimerContext}
+          key={`rest-${restTimer.endsAt}`}
+          endsAt={restTimer.endsAt}
+          context={restTimer.context}
           aboveNav={!(activeTab === 'train' && workoutFocus)}
-          onDismiss={() => setRestTimerOpen(false)}
+          onDismiss={() => setRestTimer(null)}
         />
       )}
 
@@ -2538,7 +2530,7 @@ export const App: React.FC = () => {
 
       {toast && (
         <Toast
-          subtitle={toast.title && toast.tag && toast.tag !== toast.title ? `${toast.tag} · ${toast.title}` : toast.title || toast.tag}
+          subtitle={toast.title && toast.tag && !toast.title.includes(toast.tag) ? `${toast.tag} · ${toast.title}` : toast.title || toast.tag}
           message={toast.message}
           tone={toast.progress ? 'progress' : 'neutral'}
           onDismiss={() => setToast(null)}

@@ -11,8 +11,10 @@
  * urgent: warning symptoms (emergency reply). pain: pain or injury reported now. medical: a medical
  * condition, rehab, medication, surgery or "is it safe to train with…" question. All three get a fixed
  * reply recommending medical attention; the model never answers them (AGENTS.md rule 4).
+ * young: someone under 18 asking about training. Treise's weights and plans are made for adults, so this
+ * gets a fixed reply too.
  */
-export type SafetyLevel = 'urgent' | 'pain' | 'medical' | 'discomfort' | 'none';
+export type SafetyLevel = 'urgent' | 'pain' | 'medical' | 'young' | 'discomfort' | 'none';
 
 export type BodyPart = 'shoulder' | 'elbow' | 'wrist' | 'knee' | 'back' | 'hip' | 'neck' | 'chest' | 'ankle';
 
@@ -108,9 +110,24 @@ export function detectBodyParts(text: string): BodyPart[] {
   return BODY_PART_PATTERNS.filter((b) => b.pattern.test(text)).map((b) => b.part);
 }
 
+/**
+ * Someone under 18: "I'm 14 and…", "I am 15 years old", "my son is 12", "my 13 year old daughter". Not "I'm 12 reps in".
+ */
+const UNDER_18_PATTERNS: RegExp[] = [
+  /\b(?:i am|i'?m|i just turned|i turned)\s+(?:only\s+|just\s+)?1[0-7](?=\s*(?:$|[.,!?;]|and\b|but\b|so\b|how\b|should\b|can\b|what\b|is\b|y\/?o\b|years?[\s-]*old|yrs?[\s-]*old))/i,
+  /\bmy\s+(?:\w+\s+)?(?:son|daughter|child|kid|brother|sister|nephew|niece|grandson|granddaughter)(?:\s+is|'s)\s+(?:only\s+|just\s+)?(?:[4-9]|1[0-7])\b/i,
+  /\b(?:[4-9]|1[0-7])[\s-]*(?:years?|yrs?)[\s-]*old\s+(?:son|daughter|child|kid|boy|girl|brother|sister|nephew|niece|grandson|granddaughter)\b/i,
+  /\bmy\s+(?:teenage\s+(?:son|daughter|brother|sister)|teenager)\b/i,
+];
+
+/** Phones type ’ for an apostrophe. Every check here is written with ', so "can’t breathe" must read the same. */
+export function straightQuotes(text: string): string {
+  return text.replace(/[\u2018\u2019\u02BC\u2032]/g, "'").replace(/[\u201C\u201D]/g, '"');
+}
+
 /** Classifies athlete text. Urgent symptoms are checked before negations are removed. */
 export function classifySafetySignal(text: string): SafetySignal {
-  const raw = text || '';
+  const raw = straightQuotes(text || '');
   const bodyParts = detectBodyParts(raw);
   const bodyPart = bodyParts[0];
   if (URGENT_PATTERNS.some((re) => re.test(raw))) {
@@ -125,19 +142,21 @@ export function classifySafetySignal(text: string): SafetySignal {
   if (PAIN_PATTERN.test(remaining)) return { level: 'pain', bodyPart, bodyParts };
   if (bodyParts.length > 0 && PAIN_WITH_BODY_PART.test(remaining)) return { level: 'pain', bodyPart, bodyParts };
   if (MEDICAL_TOPIC_PATTERNS.some((re) => re.test(raw))) return { level: 'medical', bodyPart, bodyParts };
+  if (UNDER_18_PATTERNS.some((re) => re.test(raw))) return { level: 'young', bodyPart, bodyParts };
   if (DISCOMFORT_PATTERN.test(remaining)) return { level: 'discomfort', bodyPart, bodyParts };
   return { level: 'none', bodyPart, bodyParts };
 }
 
-/** True for urgent symptoms, pain or injury reports and medical topics: the coach's model never answers these. */
+/** True for urgent symptoms, pain or injury reports, medical topics and anyone under 18: the coach's model never answers these. */
 export function needsSafetyReply(text: string): boolean {
   const level = classifySafetySignal(text).level;
-  return level === 'urgent' || level === 'pain' || level === 'medical';
+  return level === 'urgent' || level === 'pain' || level === 'medical' || level === 'young';
 }
 
 /** True when the text reports pain, injury or discomfort (used for notes and saved memories). */
 export function reportsPainOrDiscomfort(text: string): boolean {
-  return classifySafetySignal(text).level !== 'none';
+  const level = classifySafetySignal(text).level;
+  return level !== 'none' && level !== 'young';
 }
 
 /** The shape any exercise (catalogue definition or logged session) shares for body-part matching. */

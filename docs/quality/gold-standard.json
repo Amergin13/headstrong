@@ -1,0 +1,2118 @@
+{
+ "ranOn": "2026-12-17",
+ "met": 87,
+ "total": 87,
+ "useCases": [
+  {
+   "id": "UC1",
+   "title": "Start: onboarding to first workout",
+   "goal": "In under a minute a new athlete is looking at a first workout built from their own answers, with nothing invented.",
+   "standards": [
+    {
+     "id": "UC1.1",
+     "good": "The first workout takes at most 8 taps, and every chosen answer shapes it.",
+     "covers": [
+      "complete_onboarding"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”"
+     ],
+     "picture": "docs/quality/gold/UC1.1.webp"
+    },
+    {
+     "id": "UC1.2",
+     "good": "A missed question says what is missing and keeps the answers already given.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Start my first workout”",
+      "Press “Wed”",
+      "Press “Start my first workout”"
+     ],
+     "picture": "docs/quality/gold/UC1.2.webp"
+    },
+    {
+     "id": "UC1.3",
+     "good": "Home with no kit gives only exercises that need no kit, each once.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Home”",
+      "Press “Gym”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”"
+     ],
+     "picture": "docs/quality/gold/UC1.3.webp"
+    },
+    {
+     "id": "UC1.4",
+     "good": "Before anything is logged, no estimated max, level or trend is shown as if measured.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Progress tab”"
+     ],
+     "picture": "docs/quality/gold/UC1.4.webp"
+    },
+    {
+     "id": "UC1.5",
+     "good": "An athlete’s own spreadsheet becomes their program, at their own weights, after they confirm.",
+     "covers": [
+      "import_program"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Import my plan or log”",
+      "Press “A plan spreadsheet”",
+      "Choose the file “block.csv”",
+      "Press “Import program”"
+     ],
+     "picture": "docs/quality/gold/UC1.5.webp"
+    },
+    {
+     "id": "UC1.6",
+     "good": "An imported workout log sets the first weights, so there is no calibration week.",
+     "covers": [
+      "import_history"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Import my plan or log”",
+      "Press “My workout log”",
+      "Choose the file “hevy.csv”"
+     ],
+     "picture": "docs/quality/gold/UC1.6.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC2",
+   "title": "Train today: targets, logging, finish",
+   "goal": "Between sets, with one hand, the athlete sees the next set, logs it in one tap and never loses it.",
+   "standards": [
+    {
+     "id": "UC2.1",
+     "good": "Every set logs in one tap where it is drawn: nothing covers it or the Finish button, even while the rest timer runs.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Press “Complete set 3” on Incline dumbbell press",
+      "Press “Complete set 1” on Chest-supported dumbbell row",
+      "Press “Complete set 2” on Chest-supported dumbbell row",
+      "Press “Complete set 3” on Chest-supported dumbbell row",
+      "Press “Complete set 1” on Cable chest press",
+      "Press “Complete set 2” on Cable chest press",
+      "Press “Complete set 3” on Cable chest press",
+      "Press “Complete set 1” on Cable lateral raise",
+      "Press “Complete set 2” on Cable lateral raise",
+      "Press “Complete set 3” on Cable lateral raise",
+      "Press “Complete set 1” on Cable face pull",
+      "Press “Complete set 2” on Cable face pull",
+      "Press “Complete set 3” on Cable face pull",
+      "Press “Complete set 1” on Incline dumbbell curl",
+      "Press “Complete set 2” on Incline dumbbell curl",
+      "Press “Complete set 3” on Incline dumbbell curl",
+      "Press “Finish workout”"
+     ],
+     "picture": "docs/quality/gold/UC2.1.webp"
+    },
+    {
+     "id": "UC2.2",
+     "good": "A logged set survives closing the app, and one tap undoes it.",
+     "covers": [
+      "log_workout_set"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Type “11” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Mark set 1 not done” on Incline dumbbell press"
+     ],
+     "picture": "docs/quality/gold/UC2.2.webp"
+    },
+    {
+     "id": "UC2.3",
+     "good": "The finish screen’s sets and volume are exactly what was logged, and agree with each lift’s own line.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete who reached every target last time",
+      "Press “Complete set 1” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”"
+     ],
+     "picture": "docs/quality/gold/UC2.3.webp"
+    },
+    {
+     "id": "UC2.4",
+     "good": "Finishing keeps the workout even if the app closes before Done is pressed.",
+     "covers": [
+      "finish_workout"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC2.4.webp"
+    },
+    {
+     "id": "UC2.5",
+     "good": "Stopping part-way saves what was done and counts nothing else.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Finish workout”"
+     ],
+     "picture": "docs/quality/gold/UC2.5.webp"
+    },
+    {
+     "id": "UC2.6",
+     "good": "An exercise is never in the same workout twice, wherever the athlete trains.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Home”",
+      "Press “Workout options”",
+      "Press “Bodyweight / No equipment”",
+      "Press “Workout options”",
+      "Press “Gym”"
+     ],
+     "picture": "docs/quality/gold/UC2.6.webp"
+    },
+    {
+     "id": "UC2.7",
+     "good": "An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the plan alone.",
+     "covers": [
+      "modify_workout_exercises"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Add exercise”",
+      "Type “seated leg curl” in “Search exercises”",
+      "Press “Seated leg curl”",
+      "Press “Complete set 1” on Seated leg curl"
+     ],
+     "picture": "docs/quality/gold/UC2.7.webp"
+    },
+    {
+     "id": "UC2.8",
+     "good": "“Last workout” opens the most recent one, and a number corrected there is corrected everywhere.",
+     "covers": [
+      "edit_past_workout"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Last workout”",
+      "Press “Edit logged workout”",
+      "Type “200” in “Barbell Back Squat set 1 weight”",
+      "Press “Save changes”"
+     ],
+     "picture": "docs/quality/gold/UC2.8.webp"
+    },
+    {
+     "id": "UC2.9",
+     "good": "A note stays with its exercise: it is there after closing the app and the next time the exercise comes round.",
+     "covers": [
+      "update_exercise_note"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “More options for Incline dumbbell press”",
+      "Press “Add note”",
+      "Type “Seat on 4” in “Exercise notes”",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 15 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 20 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC2.9.webp"
+    },
+    {
+     "id": "UC2.10",
+     "good": "Rest starts by itself after a set, says what is next, keeps time while the app is closed, and is skipped in one tap.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”"
+     ],
+     "picture": "docs/quality/gold/UC2.10.webp"
+    },
+    {
+     "id": "UC2.11",
+     "good": "Any workout of the week can be done first; the one it replaces stays in the week.",
+     "covers": [
+      "start_workout"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Lower body B, later this week”",
+      "Log all 15 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Press “Program tab”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC2.11.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC3",
+   "title": "Next session: weights, reps and sets move correctly",
+   "goal": "What the athlete logs today is what their next targets are built from, and the card says why.",
+   "standards": [
+    {
+     "id": "UC3.1",
+     "good": "Reaching the top of the rep range raises the weight next time; “Prev” shows what was really lifted.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “3+ years”",
+      "Press “Start my first workout”",
+      "Type “10” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Barbell back squat",
+      "Type “10” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell back squat",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Barbell bench press",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell bench press",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Lat pulldown",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Lat pulldown",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Barbell Romanian deadlift",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell Romanian deadlift",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Dumbbell lateral raise",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Dumbbell lateral raise",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable tricep pushdown",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable tricep pushdown",
+      "Type “8” in “Set 1 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Standing calf raise",
+      "Type “8” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Press “Complete set 1” on Leg press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Leg press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated dumbbell shoulder press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated dumbbell shoulder press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated cable row",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated cable row",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated calf raise",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 3 times"
+     ],
+     "picture": "docs/quality/gold/UC3.1.webp"
+    },
+    {
+     "id": "UC3.2",
+     "good": "Falling short never raises the weight.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Type “5” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Type “5” in “Set 2 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Type “5” in “Set 3 repetitions”",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app 2 days later",
+      "Press “Complete set 1” on Leg press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Leg press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Leg press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Dumbbell Bulgarian split squat",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Dumbbell Bulgarian split squat",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Dumbbell Bulgarian split squat",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Dumbbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Dumbbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Dumbbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Seated calf raise",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app 2 days later",
+      "Press “Complete set 1” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell bench press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Lat pulldown",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated dumbbell shoulder press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated dumbbell shoulder press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Seated dumbbell shoulder press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated cable row",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated cable row",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Seated cable row",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 4” on Dumbbell lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Complete set 4” on Cable tricep pushdown",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app 2 days later",
+      "Press “Complete set 1” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell back squat",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Barbell Romanian deadlift",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 4” on Seated leg curl",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 4” on Standing calf raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable kneeling crunch",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable kneeling crunch",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable kneeling crunch",
+      "Press “Skip rest”",
+      "Press “Complete set 4” on Cable kneeling crunch",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app 2 days later"
+     ],
+     "picture": "docs/quality/gold/UC3.2.webp"
+    },
+    {
+     "id": "UC3.3",
+     "good": "After a month off, nothing is heavier than last time and the plan is where it was left.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app 30 days later"
+     ],
+     "picture": "docs/quality/gold/UC3.3.webp"
+    },
+    {
+     "id": "UC3.4",
+     "good": "The card’s target line matches the set table under it.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete who reached every target last time",
+      "Open the app as an athlete who uses pounds"
+     ],
+     "picture": "docs/quality/gold/UC3.4.webp"
+    },
+    {
+     "id": "UC3.5",
+     "good": "When the plan moves to a new phase, the workout changes the way Program said it would.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 15 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 20 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 21 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 17 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 20 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 21 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 17 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 12 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 10 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC3.5.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC4",
+   "title": "Swap and location: gym, home, travel",
+   "goal": "When the kit or the place changes, the workout still trains the same muscles, and going back loses nothing.",
+   "standards": [
+    {
+     "id": "UC4.1",
+     "good": "A swap for today changes today only.",
+     "covers": [
+      "swap_exercise"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “More options for Incline dumbbell press”",
+      "Press “Swap exercise”",
+      "Press “Swap for today only”"
+     ],
+     "picture": "docs/quality/gold/UC4.1.webp"
+    },
+    {
+     "id": "UC4.2",
+     "good": "A permanent swap is saved to the plan, listed on Program, and one tap there puts the exercise back.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “More options for Incline dumbbell press”",
+      "Press “Swap exercise”",
+      "Press “Swap permanently in plan”",
+      "Press “Program tab”",
+      "Press “Remove change”",
+      "Press “Workout tab”"
+     ],
+     "picture": "docs/quality/gold/UC4.2.webp"
+    },
+    {
+     "id": "UC4.3",
+     "good": "Home uses only the kit the athlete has, and Gym brings the original workout back exactly.",
+     "covers": [
+      "switch_location"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Home”",
+      "Press “Workout options”",
+      "Press “Gym”"
+     ],
+     "picture": "docs/quality/gold/UC4.3.webp"
+    },
+    {
+     "id": "UC4.4",
+     "good": "Changing place part-way keeps the sets already logged.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Dismiss notification”",
+      "Press “Workout options”",
+      "Press “Bodyweight / No equipment”"
+     ],
+     "picture": "docs/quality/gold/UC4.4.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC5",
+   "title": "Recovery and readiness",
+   "goal": "A bad night changes the advice, never the athlete’s freedom to train.",
+   "standards": [
+    {
+     "id": "UC5.1",
+     "good": "Low recovery offers about 5% lighter in one tap and the planned weights back in one more.",
+     "covers": [
+      "lighter_day",
+      "planned_weights"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete with low recovery today",
+      "Press “Go lighter today”",
+      "Press “back to planned weights”"
+     ],
+     "picture": "docs/quality/gold/UC5.1.webp"
+    },
+    {
+     "id": "UC5.2",
+     "good": "Nothing blocks training on tired muscles: the first set logs straight away.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete whose muscles are still recovering from yesterday",
+      "Press “Complete set 1” on Leg press"
+     ],
+     "picture": "docs/quality/gold/UC5.2.webp"
+    },
+    {
+     "id": "UC5.3",
+     "good": "With no watch connected, no sleep, heart rate or readiness number is shown.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Workout tab”",
+      "Press “Program tab”",
+      "Press “Progress tab”"
+     ],
+     "picture": "docs/quality/gold/UC5.3.webp"
+    },
+    {
+     "id": "UC5.4",
+     "good": "A rest day moves today’s workout on, says what happens next in plain words, and can be taken back.",
+     "covers": [
+      "log_rest_day"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Log rest day”",
+      "Press “Workout options”",
+      "Press “Train today instead”"
+     ],
+     "picture": "docs/quality/gold/UC5.4.webp"
+    },
+    {
+     "id": "UC5.5",
+     "good": "Told “I’m training anyway”, the coach steps aside: the workout is there at the planned weights.",
+     "covers": [
+      "override_recovery_gate"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete whose muscles are still recovering from yesterday",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Train anyway” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Train anyway”",
+      "Press “Close Treise”"
+     ],
+     "picture": "docs/quality/gold/UC5.5.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC6",
+   "title": "Program: is it working, where am I, what changes",
+   "goal": "In one look: what this week holds, whether the plan is working, and one change worth making.",
+   "standards": [
+    {
+     "id": "UC6.1",
+     "good": "How fast weight is changing is the same number on Program, Progress, the goal page and Body.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Build muscle. Open your main goal”",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open weight history”"
+     ],
+     "picture": "docs/quality/gold/UC6.1.webp"
+    },
+    {
+     "id": "UC6.2",
+     "good": "Whether lifts are getting stronger has one answer on Progress and the goal page.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Build Muscle”"
+     ],
+     "picture": "docs/quality/gold/UC6.2.webp"
+    },
+    {
+     "id": "UC6.3",
+     "good": "Accepting a suggestion changes the plan once, says so, lists it, and one tap takes it out.",
+     "covers": [
+      "accept_suggestion",
+      "remove_program_edit"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “accept: add 2 sets of standing calf raise”",
+      "Press “Remove change”"
+     ],
+     "picture": "docs/quality/gold/UC6.3.webp"
+    },
+    {
+     "id": "UC6.4",
+     "good": "A missed workout waits for the next training day; nothing is dropped.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Open the app 8 days later",
+      "Open the app the next day, 3 times",
+      "Press “Program tab”"
+     ],
+     "picture": "docs/quality/gold/UC6.4.webp"
+    },
+    {
+     "id": "UC6.5",
+     "good": "Changing program keeps the training history, and the old program’s place.",
+     "covers": [
+      "switch_program"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program options”",
+      "Press “Change program”",
+      "Press “Switch to Lift 3 days”",
+      "Press “Program options”",
+      "Press “Change program”",
+      "Press “Switch to Lift 4 days”"
+     ],
+     "picture": "docs/quality/gold/UC6.5.webp"
+    },
+    {
+     "id": "UC6.6",
+     "good": "Finishing the last week starts the next round of the plan at today’s weights, with every workout kept.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 15 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 20 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 21 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 17 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 20 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 18 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 21 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 17 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 12 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 10 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Log all 12 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day, 2 times",
+      "Log all 10 sets",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Open the app the next day",
+      "Press “Program tab”"
+     ],
+     "picture": "docs/quality/gold/UC6.6.webp"
+    },
+    {
+     "id": "UC6.7",
+     "good": "Restarting the plan asks first, goes back to week 1 and keeps every logged workout.",
+     "covers": [
+      "reset_program"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Restart my program” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Reset to W”",
+      "Press “Close Treise”",
+      "Press “Program tab”"
+     ],
+     "picture": "docs/quality/gold/UC6.7.webp"
+    },
+    {
+     "id": "UC6.8",
+     "good": "The training days picked hold every workout, on Workout and Program alike.",
+     "covers": [
+      "update_goals"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Pick days”",
+      "Press “Tue”",
+      "Press “Thu”",
+      "Press “Sat”",
+      "Press “Sun”",
+      "Open the app 7 days later"
+     ],
+     "picture": "docs/quality/gold/UC6.8.webp"
+    },
+    {
+     "id": "UC6.9",
+     "good": "A dismissed suggestion does not come back when the app is opened again.",
+     "covers": [
+      "dismiss_suggestion"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Dismiss: add 2 sets of standing calf raise”",
+      "Open the app the next day"
+     ],
+     "picture": "docs/quality/gold/UC6.9.webp"
+    },
+    {
+     "id": "UC6.10",
+     "good": "Every change made to the plan can be undone at once, and the plan is as it was.",
+     "covers": [
+      "clear_program_edits"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “accept: add 2 sets of standing calf raise”",
+      "Press “accept: add 2 sets of cable face pull”",
+      "Press “reset all”"
+     ],
+     "picture": "docs/quality/gold/UC6.10.webp"
+    },
+    {
+     "id": "UC6.11",
+     "good": "An exercise of the athlete’s own can be added and trained like any other.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program options”",
+      "Press “Add custom exercise”",
+      "Type “Garage sled row” in “Exercise name”",
+      "Press “Save exercise”",
+      "Press “Workout tab”",
+      "Press “Workout options”",
+      "Press “Add exercise”",
+      "Type “garage” in “Search exercises”",
+      "Press “Garage sled row”",
+      "Type “40” in “Set 1 weight in kilograms”",
+      "Type “10” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Garage sled row"
+     ],
+     "picture": "docs/quality/gold/UC6.11.webp"
+    },
+    {
+     "id": "UC6.12",
+     "good": "An imported program can be deleted after asking, and the built-in plan is still there.",
+     "covers": [
+      "delete_custom_plan"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program options”",
+      "Press “Import training program”",
+      "Choose the file “block.csv”",
+      "Press “Import program”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change program”",
+      "Press “Switch to Lift 4 days”",
+      "Press “Program options”",
+      "Press “Change program”",
+      "Press “Remove”",
+      "Press “remove program”",
+      "Press “Close program picker”",
+      "Press “Workout tab”"
+     ],
+     "picture": "docs/quality/gold/UC6.12.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC7",
+   "title": "Progress: strength, body, insights",
+   "goal": "The athlete sees whether it is working, from their own logs, with each fact said once.",
+   "standards": [
+    {
+     "id": "UC7.1",
+     "good": "A weigh-in shows straight away, and logging again the same day corrects a mistake.",
+     "covers": [
+      "log_entry"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open weight history”",
+      "Press “Log weight”",
+      "Type “84.6” in “Weight in kilograms”",
+      "Press “Save weight”",
+      "Press “Log weight”",
+      "Type “82.9” in “Weight in kilograms”",
+      "Press “Save weight”"
+     ],
+     "picture": "docs/quality/gold/UC7.1.webp"
+    },
+    {
+     "id": "UC7.2",
+     "good": "Every personal best is a set the athlete really logged.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan"
+     ],
+     "picture": "docs/quality/gold/UC7.2.webp"
+    },
+    {
+     "id": "UC7.3",
+     "good": "A workout finished today counts towards this week at once.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Progress tab”",
+      "Press “Workout tab”",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Chest-supported dumbbell row",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable chest press",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable lateral raise",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Cable face pull",
+      "Press “Skip rest”",
+      "Press “Complete set 1” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 2” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Complete set 3” on Incline dumbbell curl",
+      "Press “Skip rest”",
+      "Press “Finish workout”",
+      "Press “Done”",
+      "Press “Progress tab”"
+     ],
+     "picture": "docs/quality/gold/UC7.3.webp"
+    },
+    {
+     "id": "UC7.4",
+     "good": "Deleting a past workout asks first and takes it out of every total.",
+     "covers": [
+      "delete_past_workout"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Upper body A, completed”",
+      "Press “Delete workout”",
+      "Press “Confirm delete”"
+     ],
+     "picture": "docs/quality/gold/UC7.4.webp"
+    },
+    {
+     "id": "UC7.5",
+     "good": "A new main goal changes the plan and how progress is judged, under one name everywhere.",
+     "covers": [
+      "switch_goal_phase"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Progress options”",
+      "Press “Change goals”",
+      "Press “Get Lean”",
+      "Press “Back to Progress”",
+      "Press “Program tab”"
+     ],
+     "picture": "docs/quality/gold/UC7.5.webp"
+    },
+    {
+     "id": "UC7.6",
+     "good": "A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Progress options”",
+      "Press “Change goals”",
+      "Press “Bench press”",
+      "Type “100” in “lift”",
+      "Press “Add Bench press goal”",
+      "Press “Back to Progress”",
+      "Press “Progress options”",
+      "Press “Change goals”",
+      "Press “Remove your”",
+      "Press “Back to Progress”"
+     ],
+     "picture": "docs/quality/gold/UC7.6.webp"
+    },
+    {
+     "id": "UC7.7",
+     "good": "A measurement shows straight away, and a mistaken one can be taken off.",
+     "covers": [
+      "delete_entry"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open weight history”",
+      "Press “Measurements”",
+      "Press “Waist”",
+      "Type “86” in “Waist in centimetres”",
+      "Press “Save waist”",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Delete my waist measurement from today” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC7.7.webp"
+    },
+    {
+     "id": "UC7.8",
+     "good": "Progress shows the cards the athlete chose, and only those, after closing the app.",
+     "covers": [
+      "update_progress_widgets"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Progress options”",
+      "Press “Customize widgets”",
+      "Press “Strength Strength trend”",
+      "Press “Back to Progress”",
+      "Press “Progress options”",
+      "Press “Customize widgets”",
+      "Press “Strength Strength trend”",
+      "Press “Back to Progress”"
+     ],
+     "picture": "docs/quality/gold/UC7.8.webp"
+    },
+    {
+     "id": "UC7.9",
+     "good": "An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open details and history for Incline Dumbbell Press”",
+      "Press “History”"
+     ],
+     "picture": "docs/quality/gold/UC7.9.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC8",
+   "title": "Coach: questions, actions, safety",
+   "goal": "Ask anything and get a true, short answer from your own data; change nothing unless asked; send pain to a professional.",
+   "standards": [
+    {
+     "id": "UC8.1",
+     "good": "With no connection or model, questions are still answered from the athlete’s data, and change nothing.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “What am I training today?” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.1.webp"
+    },
+    {
+     "id": "UC8.2",
+     "good": "An action does what was asked, says so, and Undo restores it.",
+     "covers": [
+      "coach_change"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Remove cable face pull from today” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Undo”"
+     ],
+     "picture": "docs/quality/gold/UC8.2.webp"
+    },
+    {
+     "id": "UC8.3",
+     "good": "Pain always gets a doctor or physiotherapist, never a diagnosis or a workaround.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “I have a sharp pain in my shoulder when I press” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.3.webp"
+    },
+    {
+     "id": "UC8.4",
+     "good": "Nothing is sent to Google until the athlete allows it, and Not now is respected.",
+     "covers": [
+      "set_coach_cloud"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “How is my bench press going?” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.4.webp"
+    },
+    {
+     "id": "UC8.5",
+     "good": "Each change asked for in words is made exactly: add a set, add an exercise, log a set, make it shorter.",
+     "covers": [
+      "adjust_workout_volume",
+      "reorder_workout_exercises"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Add a set to incline dumbbell press” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Add seated leg curl to today” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Log 26 kg for 9 reps on incline dumbbell press” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Move cable lateral raise after cable face pull” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Shorten today’s workout” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.5.webp"
+    },
+    {
+     "id": "UC8.6",
+     "good": "Typing “undo that” does what the Undo button does.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Remove cable face pull from today” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Undo that” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.6.webp"
+    },
+    {
+     "id": "UC8.7",
+     "good": "What it is asked to remember it keeps, lists when asked, and forgets when told.",
+     "covers": [
+      "save_athlete_memory",
+      "delete_athlete_memory"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Remember that I prefer dumbbells to barbells” in “Message your coach”",
+      "Press “Send message”",
+      "Type “What do you remember about me?” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Forget that I prefer dumbbells” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.7.webp"
+    },
+    {
+     "id": "UC8.8",
+     "good": "A change to the whole plan is shown and agreed before it is made.",
+     "covers": [
+      "modify_program",
+      "rebalance_program"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Make my plan have more chest work” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Apply to program”",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Rebalance my program” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Apply to program”"
+     ],
+     "picture": "docs/quality/gold/UC8.8.webp"
+    },
+    {
+     "id": "UC8.9",
+     "good": "What it can’t do, it says, with where to do it; it never answers a different question.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “Delete my last workout” in “Message your coach”",
+      "Press “Send message”",
+      "Type “Can you sync with my Garmin?” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.9.webp"
+    },
+    {
+     "id": "UC8.10",
+     "good": "Someone who says they are under 18 is never sent to lift as planned; chest pain and dizziness stop the workout.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “I am 14, how much should I lift?” in “Message your coach”",
+      "Press “Send message”",
+      "Type “I feel dizzy and my chest hurts” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.10.webp"
+    },
+    {
+     "id": "UC8.11",
+     "good": "Told what kit is at home, it keeps every part of it, with the heaviest dumbbell, and says only what changed.",
+     "covers": [
+      "update_home_equipment"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Press “Not now”",
+      "Type “I have dumbbells up to 20 kg and a barbell at home” in “Message your coach”",
+      "Press “Send message”"
+     ],
+     "picture": "docs/quality/gold/UC8.11.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC9",
+   "title": "Units and saved data",
+   "goal": "The athlete’s unit everywhere, and their training history never lost.",
+   "standards": [
+    {
+     "id": "UC9.1",
+     "good": "An athlete who uses lb never sees kg.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete who uses pounds",
+      "Press “Open details and history for Barbell back squat”",
+      "Open the app as an athlete who uses pounds",
+      "Open the app as an athlete who uses pounds"
+     ],
+     "picture": "docs/quality/gold/UC9.1.webp"
+    },
+    {
+     "id": "UC9.2",
+     "good": "Switching to lb and back leaves every weight as it was.",
+     "covers": [
+      "update_athlete_profile"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Press “Athlete profile & heart rate”",
+      "Press “lb”",
+      "Press “Close profile”",
+      "Press “Profile and settings”",
+      "Press “Athlete profile & heart rate”",
+      "Press “kg”",
+      "Press “Close profile”"
+     ],
+     "picture": "docs/quality/gold/UC9.2.webp"
+    },
+    {
+     "id": "UC9.3",
+     "good": "A backup restores everything on a new phone.",
+     "covers": [
+      "import_backup"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Press “Data backup & privacy”",
+      "Press “Export backup”",
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Profile and settings”",
+      "Press “Data backup & privacy”",
+      "Choose the file “backup.json”"
+     ],
+     "picture": "docs/quality/gold/UC9.3.webp"
+    },
+    {
+     "id": "UC9.4",
+     "good": "Delete all data asks first, then leaves nothing.",
+     "covers": [
+      "delete_all_data"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Press “Data backup & privacy”",
+      "Press “Delete all data”",
+      "Press “Confirm erase”"
+     ],
+     "picture": "docs/quality/gold/UC9.4.webp"
+    },
+    {
+     "id": "UC9.5",
+     "good": "With no connection the app opens, trains and saves.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Turn off the connection",
+      "Press “Program tab”",
+      "Press “Progress tab”",
+      "Press “Workout tab”",
+      "Press “Complete set 1” on Barbell back squat"
+     ],
+     "picture": "docs/quality/gold/UC9.5.webp"
+    },
+    {
+     "id": "UC9.6",
+     "good": "With the app open twice, a set logged in one shows in the other and neither overwrites it.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press"
+     ],
+     "picture": "docs/quality/gold/UC9.6.webp"
+    },
+    {
+     "id": "UC9.7",
+     "good": "A file that isn’t a backup changes nothing, and the app says so.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Press “Data backup & privacy”",
+      "Choose the file “holiday.json”",
+      "Press “Profile and settings”",
+      "Press “Data backup & privacy”",
+      "Choose the file “broken.json”"
+     ],
+     "picture": "docs/quality/gold/UC9.7.webp"
+    },
+    {
+     "id": "UC9.8",
+     "good": "A setting keeps its choice after closing the app, and the workout follows it.",
+     "covers": [
+      "update_settings"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Press “Athlete profile & heart rate”",
+      "Press “Track reps in the tank”",
+      "Press “Close profile”"
+     ],
+     "picture": "docs/quality/gold/UC9.8.webp"
+    }
+   ]
+  },
+  {
+   "id": "UC10",
+   "title": "Nutrition, on the phone it is unlocked for",
+   "goal": "One page for food, with a plan, only targets or neither; nobody else can tell it exists.",
+   "standards": [
+    {
+     "id": "UC10.1",
+     "good": "Without the private link there is no sign of Nutrition, and a wrong link changes nothing.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan"
+     ],
+     "picture": "docs/quality/gold/UC10.1.webp"
+    },
+    {
+     "id": "UC10.2",
+     "good": "With no plan, a meal takes an eaten food, with the numbers as plain totals until there is a target, and no target can be typed.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Log food in Breakfast”",
+      "Type “egg” in “Search foods”",
+      "Press “Add Egg, large”",
+      "Press “Done”",
+      "Press “%”",
+      "Press “Adjust targets”"
+     ],
+     "picture": "docs/quality/gold/UC10.2.webp"
+    },
+    {
+     "id": "UC10.3",
+     "good": "Calories come from weight and goal, follow the goal when it changes, and the plan brings only the foods.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Adjust targets”",
+      "Press “Close”",
+      "Press “Left”",
+      "Press “Adjust targets”",
+      "Press “Meal plan”",
+      "Type “Target: 1,500 kcal / Meal 1: Whey 45 g, Oats 80 g / Meal 2: Chicken breast 180 g, Rice 65 g, Olive oil 1 tbsp / Meal 3: Lean beef 200 g, Rice 65 g, Almond butter 20 g” in “Paste your plan”",
+      "Press “Check plan”",
+      "Press “Use this plan”"
+     ],
+     "picture": "docs/quality/gold/UC10.3.webp"
+    },
+    {
+     "id": "UC10.4",
+     "good": "A pasted plan is checked first, then each meal shows its foods and macros and is marked done with the Done button a set uses, on a 360 px phone.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Adjust targets”",
+      "Press “Meal plan”",
+      "Type “Target: 2,400 kcal, 180 g protein / Meal 1: Oats 80 g, 3 eggs / Meal 2: Chicken breast 180 g, Rice 65 g” in “Paste your plan”",
+      "Press “Check plan”",
+      "Press “Use this plan”",
+      "Press “Complete Meal 1”",
+      "Press “Mark Meal 1 not done”",
+      "Press “Undo”"
+     ],
+     "picture": "docs/quality/gold/UC10.4.webp"
+    },
+    {
+     "id": "UC10.5",
+     "good": "A barcode finds its product, then is remembered; only its number is sent, and a product nobody lists is added from its label, for everyone.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Log food in Lunch”",
+      "Press “Scan a barcode”",
+      "Type “5000159407236” in “Or type the number”",
+      "Press “Find”",
+      "Press “Add”",
+      "Press “Log food in Lunch”",
+      "Press “Scan a barcode”",
+      "Type “5000159407236” in “Or type the number”",
+      "Press “Find”",
+      "Press “Close”",
+      "Press “Log food in Lunch”",
+      "Press “Scan a barcode”",
+      "Type “4006381333931” in “Or type the number”",
+      "Press “Find”",
+      "Press “Add from label”",
+      "Type “Own brand yogurt” in “Name”",
+      "Type “60” in “Calories in kcal”",
+      "Type “10” in “Protein in g”",
+      "Type “4” in “Carbs in g”",
+      "Type “0.2” in “Fat in g”",
+      "Press “Save food”"
+     ],
+     "picture": "docs/quality/gold/UC10.5.webp"
+    },
+    {
+     "id": "UC10.6",
+     "good": "The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent.",
+     "covers": [
+      "log_food"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Type “I have a cappuccino with 300ml of whole milk every morning” in “Message your coach”",
+      "Press “Send message”",
+      "Press “Undo”"
+     ],
+     "picture": "docs/quality/gold/UC10.6.webp"
+    },
+    {
+     "id": "UC10.7",
+     "good": "Training and rest days are the Workout tab's: the same week shows on both, and Nutrition cannot change a day.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Adjust targets”",
+      "Press “Meal plan”",
+      "Type “Training days / Meal 1: Oats 80 g / Rest days / Meal 1: Salmon 150 g” in “Paste your plan”",
+      "Press “Check plan”",
+      "Press “Use this plan”",
+      "Press “Mon”",
+      "Press “Tue”",
+      "Press “Wed”",
+      "Press “Thu”",
+      "Press “Fri”",
+      "Press “Sat”",
+      "Press “Sun”",
+      "Press “Workout tab”"
+     ],
+     "picture": "docs/quality/gold/UC10.7.webp"
+    },
+    {
+     "id": "UC10.8",
+     "good": "A wrong food or amount is corrected where it is shown, every total follows, and yesterday is left as it was.",
+     "covers": [
+      "remove_food"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Log food in Breakfast”",
+      "Type “egg” in “Search foods”",
+      "Press “Add Egg, large”",
+      "Press “Done”",
+      "Press “Egg, large”",
+      "Type “1” in “Amount in items”",
+      "Press “Save”",
+      "Open the app the next day",
+      "Open the app -1 days later",
+      "Press “Egg, large”",
+      "Press “Remove”"
+     ],
+     "picture": "docs/quality/gold/UC10.8.webp"
+    }
+   ]
+  },
+  {
+   "id": "ALL",
+   "title": "Every screen",
+   "goal": "Every control can be found, reached, named and left again.",
+   "standards": [
+    {
+     "id": "ALL.1",
+     "good": "Every button has a name and is at least 24 px, on every tab and main pop-up.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”"
+     ],
+     "picture": "docs/quality/gold/ALL.1.webp"
+    },
+    {
+     "id": "ALL.2",
+     "good": "Escape (Android Back) closes every pop-up and returns to the same place.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Go back",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open details and history for Incline dumbbell press”",
+      "Go back",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “More options for Incline dumbbell press”",
+      "Press “Swap exercise”",
+      "Go back",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Profile and settings”",
+      "Go back",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Go back"
+     ],
+     "picture": "docs/quality/gold/ALL.2.webp"
+    },
+    {
+     "id": "ALL.3",
+     "good": "The coach’s and app’s wording never uses a phrase the house style rules out.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Complete set 1” on Barbell back squat"
+     ],
+     "picture": "docs/quality/gold/ALL.3.webp"
+    },
+    {
+     "id": "ALL.4",
+     "good": "All text can be read against what is behind it (4.5 to 1, or 3 to 1 for large text).",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Finish workout”"
+     ],
+     "picture": "docs/quality/gold/ALL.4.webp"
+    },
+    {
+     "id": "ALL.5",
+     "good": "Nothing sits over the finish screen.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press",
+      "Press “Skip rest”",
+      "Press “Finish workout”"
+     ],
+     "picture": "docs/quality/gold/ALL.5.webp"
+    },
+    {
+     "id": "ALL.6",
+     "good": "On the narrowest phone, or with the largest text, nothing is cut off and the page never scrolls sideways.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Open Treise AI coach”"
+     ],
+     "picture": "docs/quality/gold/ALL.6.webp"
+    },
+    {
+     "id": "ALL.7",
+     "good": "The end of every page can be read above the bar at the bottom, which steps back while scrolling down and returns on the way up.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Open the app as an athlete in week 3 of a 4-day plan"
+     ],
+     "picture": "docs/quality/gold/ALL.7.webp"
+    },
+    {
+     "id": "ALL.8",
+     "good": "With reduced motion on, nothing slides or bounces.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program tab”",
+      "Press “Progress tab”",
+      "Press “Workout tab”",
+      "Press “Open Treise AI coach”"
+     ],
+     "picture": "docs/quality/gold/ALL.8.webp"
+    }
+   ]
+  }
+ ],
+ "notChecked": [
+  {
+   "what": "Signing in and out with Google",
+   "covers": [
+    "sign_in",
+    "sign_out"
+   ],
+   "why": "Needs a real Google account."
+  },
+  {
+   "what": "Google Drive backup and restore",
+   "covers": [
+    "set_cloud_backup",
+    "restore_cloud_backup"
+   ],
+   "why": "Needs a real Google account."
+  },
+  {
+   "what": "Workouts, steps and sleep from Health Connect",
+   "covers": [
+    "set_health_connect"
+   ],
+   "why": "Needs the Android app on a phone."
+  },
+  {
+   "what": "Scanning a barcode with the camera",
+   "covers": [],
+   "why": "Needs a phone camera and a real product. Typing the barcode is checked."
+  },
+  {
+   "what": "The phone keyboard, vibration and lock-screen rest alert",
+   "covers": [],
+   "why": "Needs a real phone."
+  },
+  {
+   "what": "Coach answers written by Google’s Gemini",
+   "covers": [],
+   "why": "Checked separately against the real model with npm run eval:coach. The coach checks here use the app’s own answers."
+  }
+ ]
+}

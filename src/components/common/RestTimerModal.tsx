@@ -9,7 +9,8 @@ import { formatSentenceCase } from '../../utils/typography';
 export type { RestTimerContext };
 
 interface RestTimerModalProps {
-  initialSeconds?: number;
+  /** When the rest ends (clock time, ms). */
+  endsAt: number;
   context?: RestTimerContext;
   /** The tab bar is on screen, so the timer sits above it; during a workout the tab bar is hidden. */
   aboveNav?: boolean;
@@ -25,12 +26,11 @@ interface RestTimerModalProps {
  * closes its AudioContext immediately so background gym music keeps playing uninterrupted.
  */
 export const RestTimerModal: React.FC<RestTimerModalProps> = ({
-  initialSeconds = 90,
+  endsAt,
   context,
   aboveNav = true,
   onDismiss,
 }) => {
-  const [endsAt] = useState(() => Date.now() + initialSeconds * 1000);
   const [now, setNow] = useState(Date.now());
   const [leverageApplied, setLeverageApplied] = useState(false);
   const hasTriggeredDoneAlerts = useRef(false);

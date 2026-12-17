@@ -671,7 +671,8 @@ export function buildExerciseInsight(
     past.some(({ ex }) => ex.sets.filter(done).some((s) => weightOf(s) > 0)) ||
     exercise.sets.filter(isWorking).some((s) => (s.targetWeightKg ?? 0) > 0);
 
-  const load = (kg: number) => formatLoad(round1(kg));
+  // The formatter rounds once, in the athlete's unit: rounding kilograms first turned 150 lb into 149.9.
+  const load = formatLoad;
   const plannedSet = exercise.sets.find(isWorking);
   const isIsolation = isIsolationOrSmallExercise(exercise);
   const bestSetHistory: BestSetSessionPoint[] = past
