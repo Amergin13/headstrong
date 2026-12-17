@@ -1,9 +1,12 @@
+import { isIosApp } from './healthConnectBridge';
+
 /**
  * Who sees Nutrition while it's being tried out: only a phone that opened its private link. The link carries a
  * random code after the "#", so it never reaches a server; the app compares the code's hash with the one here.
  * The first account signed in on that phone is remembered, and from then on Nutrition shows only for it.
  * Everything about Nutrition (tab, coach answer, backup wording) asks `canSeeNutrition`. This hides the feature;
- * it isn't a lock on data, which stays on the phone either way.
+ * it isn't a lock on data, which stays on the phone either way. The iPhone app never shows it: the App Store allows no
+ * hidden features (2.3.1), so it comes there once it is for everyone.
  */
 const LINK_CODE_SHA256 = 'e7035f6bb873c6088f612b20f2180f896956f8f8bd4792119f45069462cfd987';
 /** This phone only: never exported, backed up or mirrored. */
@@ -33,7 +36,7 @@ export function saveNutritionUnlock(unlock: NutritionUnlock): void {
 }
 
 export function canSeeNutrition(unlock: NutritionUnlock | undefined, signedInId: string | undefined): boolean {
-  return Boolean(unlock && (!unlock.accountId || unlock.accountId === signedInId));
+  return Boolean(unlock && !isIosApp() && (!unlock.accountId || unlock.accountId === signedInId));
 }
 
 export interface NutritionLink {

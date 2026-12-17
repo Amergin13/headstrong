@@ -49,6 +49,9 @@ export function isIosPlatform(userAgentOverride?: string, maxTouchPointsOverride
   return false;
 }
 
+/** Said when Apple Health returns nothing: there may be no data, or it may not be shared. */
+export const APPLE_HEALTH_EMPTY = 'Nothing to read from Apple Health yet. If you didn’t share your data, you can in the Health app, under Sharing.';
+
 /** Returns the native OS health hub name for the current device ('Apple Health' on iOS, 'Health Connect' on Android). */
 export function resolveNativeHealthHubName(isIos = isIosPlatform()): 'Apple Health' | 'Health Connect' {
   return isIos ? 'Apple Health' : 'Health Connect';

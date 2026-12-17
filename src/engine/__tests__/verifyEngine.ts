@@ -17137,7 +17137,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         screen1Footer.includes("primaryButton('Build my plan', () => goTo(2))") &&
         screen2.includes('Where do you usually train?') &&
         screen2.includes('How long have you lifted?') &&
-        screen3.includes('Read only. Stays on your phone.') &&
+        screen3.includes('Read only. Stays on your phone unless you let the coach use Google') &&
         !onboardingSrc70.includes('Optional habit anchor') &&
         !onboardingSrc70.includes('Fine-tune setup') &&
         !onboardingSrc70.includes('Ready to launch') &&

@@ -15,6 +15,7 @@ import {
   simulateWhoopSync,
 } from './whoopService';
 import {
+  APPLE_HEALTH_EMPTY,
   isIosPlatform,
   resolveNativeHealthHubName,
   simulateHealthConnectSync,
@@ -172,6 +173,7 @@ export async function syncWearableBiometrics(
           options.onProfileExtracted(demographics);
         }
         if (!days.length && !hasDemographics) {
+          if (hubName === 'Apple Health') throw new Error(APPLE_HEALTH_EMPTY);
           throw new Error(`${hubName} is connected, but no recent sleep, heart rate, HRV, weight, or height records were found yet.`);
         }
         const latest = days.length > 0 ? days[days.length - 1] : undefined;

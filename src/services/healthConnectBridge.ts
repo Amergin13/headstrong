@@ -205,6 +205,8 @@ function handleAppMessage(data: unknown) {
     return;
   }
   if (msg.type === 'status') {
+    // The iPhone app repeats its version here: the hello can arrive before the page listens.
+    if (Number(msg.version) > 0) appVersion = Math.max(appVersion, Number(msg.version));
     setStatus({
       bridge: true,
       available: Boolean(msg.available),

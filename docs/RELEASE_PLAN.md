@@ -486,6 +486,15 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
 - [ ] Test on a real iPhone, then sign with your Apple Developer team (`ios/README.md`; needs you).
 - [ ] App Store Connect: record, privacy answers, age rating, support URL, screenshots, review notes (needs you).
 - [x] App Store name: Treise.
+- [x] Made ready for review, by using it in the simulator as a reviewer would (2026-12-17):
+  - Opens without a connection. The service worker never ran on iPhone, because `limitsNavigationsToAppBoundDomains` was not set.
+  - The coach stays above the keyboard. iPhone slides the page up, and the sheet went off the top of the screen.
+  - Rest alerts on a locked phone, training reminders and haptics (`NotificationBridge.swift`, bridge version 6).
+  - Whoop sign-in is readable and has a way back to Treise.
+  - Refusing Apple Health is never shown as "Connected", and nothing skips Apple's own permission sheet (5.1.1(iv)).
+  - No offer of what the iPhone app can't do: Bluetooth scale, Strava, Android wording, Nutrition.
+  - Bundle ID `app.treise.ios`, build 2, sharp icon, App Store answers and review notes in `ios/APP_STORE.md`.
+- [ ] Merge the support page (`https://treise.app/support`) on the website: the listing links to it (needs you).
 - [ ] Play Console data-safety form and the installed app name in the manifests (needs you).
 
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActivityLog, MIN_ACTIVE_MINUTES, SOURCE_LABELS, describeActivity } from '../../engine/activeDays';
+import { isIosPlatform } from '../../services/healthConnectService';
 import { triggerHaptic } from '../../utils/haptics';
 
 interface ActiveDayCardProps {
@@ -32,7 +33,7 @@ export const ActiveDayCard: React.FC<ActiveDayCardProps> = ({ thisWeek, recent, 
     <p className="wk-body mt-2 max-w-prose">
       {thisWeek
         ? `${describeActivity(thisWeek)[0].toUpperCase()}${describeActivity(thisWeek).slice(1)} counts as this week's active day.`
-        : `Log a ${MIN_ACTIVE_MINUTES}+ minute run, bike ride, walk, swim or class, or sync automatically from your watch, Strava or Health Connect.`}
+        : `Log a ${MIN_ACTIVE_MINUTES}+ minute run, bike ride, walk, swim or class, or sync automatically from your watch or ${isIosPlatform() ? 'Apple Health' : 'Health Connect'}.`}
     </p>
 
     {recent.length > 0 && (

@@ -3,11 +3,11 @@ import type { BiometricLog, ExerciseDefinition, UserProfile, WorkoutSession } fr
 import { DAY_MS, localDateOffset, localDateString, parseLocalDate, weekStart } from '../utils/date';
 import { activePlanWeekVolume } from './storage';
 import { WEEKLY_SUMMARY_NOTIFY_AT, strengthLevelUp } from './weeklySummary';
-import { canOpenAppScreens, getAppBridgeVersion, isIosApp, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
+import { canOpenAppScreens, getAppBridgeVersion, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
 import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor } from './sessionSchedule';
 
 /**
- * Training reminders through the Treise Android app (H1-19). Four kinds, each only when there is something to act on
+ * Training reminders through the Treise Android app (H1-19) and iPhone app (H1-08). Four kinds, each only when there is something to act on
  * or a real result to show, never about a missed day or a streak:
  *   - the week: a workout no longer fits the week, naming the day it could go on (buildWeekReminder);
  *   - the Weekly summary is ready, Sunday 6:30 PM, after a week with at least one workout (buildWeekSummaryReminder);
@@ -16,7 +16,7 @@ import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, trainingDaysOf,
  *   - a main lift reached a new strength level, 9 AM the next morning, at most once in 14 days (buildStrengthLevelReminder).
  * planReminders keeps at most 1 a day and 2 a week across all four, the week first. The page only schedules them
  * while it is open and at most a week ahead, so after a week without opening the app nothing more is scheduled. The page works out what it says and when; the app only schedules it
- * on the phone and shows it (ReminderBridge.kt). Nothing leaves the phone. In a browser, or an app too old to know
+ * on the phone and shows it (ReminderBridge.kt, NotificationBridge.swift). Nothing leaves the phone. In a browser, or an app too old to know
  * reminders, nothing is scheduled.
  *
  * Messages (JSON strings, on the Health Connect channel):
@@ -24,12 +24,12 @@ import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, trainingDaysOf,
  *   app -> page  {type:'reminder-status', granted}
  *   page -> app  {type:'reminder-set', id, at, title, body, path}  show it at `at` (ms); the same id replaces it
  *   page -> app  {type:'reminder-cancel', id}
- * Turning reminders on opens Android's notification prompt (treise://notifications).
+ * Turning reminders on opens the phone's notification prompt (treise://notifications; {type:'notifications'} on iPhone).
  */
 
 /** The one reminder about this week: the page keeps it up to date, so it always says what the week needs now. */
 export const WEEK_REMINDER_ID = 'week-missed-workout';
-/** The athlete's choice, on this phone only. Reminders are on unless turned off (Android still asks first). */
+/** The athlete's choice, on this phone only. Reminders are on unless turned off (the phone still asks first). */
 export const WEEK_REMINDERS_STORAGE_KEY = 'treise_week_reminders_v1';
 /** The reminder shows at 9 in the morning of the day it suggests. */
 export const WEEK_REMINDER_HOUR = 9;
@@ -42,9 +42,9 @@ export interface WeekReminder {
   body: string;
 }
 
-/** Only Android app versions that announce reminders (bridge version 6) can show them. */
+/** Only app versions that announce reminders (bridge version 6, Android and iPhone) can show them. */
 export function areNativeRemindersAvailable(): boolean {
-  return !isIosApp() && getAppBridgeVersion() >= 6;
+  return getAppBridgeVersion() >= 6;
 }
 
 export function weekRemindersEnabled(): boolean {
@@ -80,7 +80,7 @@ function nextStatus(timeoutMs: number): Promise<boolean> {
   });
 }
 
-/** Whether Android lets the app show notifications. */
+/** Whether the phone lets the app show notifications. */
 export function getReminderPermission(): Promise<boolean> {
   if (!areNativeRemindersAvailable()) return Promise.resolve(false);
   const answer = nextStatus(3000);
@@ -88,7 +88,7 @@ export function getReminderPermission(): Promise<boolean> {
   return answer;
 }
 
-/** Shows Android's notification prompt (from a tap) and resolves once the athlete answers. */
+/** Shows the phone's notification prompt (from a tap) and resolves once the athlete answers. */
 export function requestReminderPermission(): Promise<boolean> {
   if (!areNativeRemindersAvailable() || !canOpenAppScreens()) return Promise.resolve(false);
   const answer = nextStatus(120000);

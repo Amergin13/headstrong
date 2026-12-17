@@ -4,7 +4,7 @@ import type {
   WebBluetoothGattServer,
   WebBluetoothService,
 } from './renphoBluetooth';
-import { canOpenAppScreens, getAppBridgeVersion, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
+import { canOpenAppScreens, getAppBridgeVersion, isIosApp, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
 
 /**
  * The Renpho scale through the Treise Android app.
@@ -43,9 +43,9 @@ export interface NativeScaleFound {
   name: string;
 }
 
-/** Only app versions that announce it can reach the scale; older installs keep using Web Bluetooth. */
+/** Only Android app versions that announce it can reach the scale; older installs keep using Web Bluetooth. The iPhone app can't. */
 export function isNativeScaleAvailable(): boolean {
-  return getAppBridgeVersion() >= 2;
+  return !isIosApp() && getAppBridgeVersion() >= 2;
 }
 
 function nextMessage<T>(type: string, timeoutMs: number, fallback: T): Promise<T> {
