@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**87 of 87 met.**
+**88 of 88 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -160,7 +160,7 @@ The athlete’s unit everywhere, and their training history never lost.
 
 One page for food, with a plan, only targets or neither; nobody else can tell it exists.
 
-**8 of 8 met**
+**9 of 9 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
@@ -172,6 +172,7 @@ One page for food, with a plan, only targets or neither; nobody else can tell it
 | UC10.6 | The coach opened on Nutrition talks about food, adds an everyday food from a sentence, and undoes it; nothing about it is sent. | Met |
 | UC10.7 | Training and rest days are the Workout tab's: the same week shows on both, and Nutrition cannot change a day. | Met |
 | UC10.8 | A wrong food or amount is corrected where it is shown, every total follows, and yesterday is left as it was. | Met |
+| UC10.9 | Told a meal was replaced, the coach changes today only, counts the new food once, and can put it back. | Met |
 
 ## ALL: Every screen
 

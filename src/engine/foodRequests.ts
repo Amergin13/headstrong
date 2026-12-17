@@ -1,5 +1,5 @@
 import {
-  addEntry, allFoods, currentTarget, describeFoodDay, eatSuggestions, foodInSentence, formatAmount, newNutritionId, NUTRIENT_KEYS, numbersForAmount, numbersForMeasure, readNutrientWords, recentFoods, removeEntries, scaleNumbers, suggestionNumbers, summarizeMeal, tidy, totalNumbers, updateMeal,
+  addEntry, allFoods, currentTarget, describeFoodDay, eatSuggestions, foodInSentence, formatAmount, kcalFromMacros, leaveOut, newNutritionId, NUTRIENT_KEYS, numbersForAmount, numbersForMeasure, readNutrientWords, recentFoods, removeEntries, scaleNumbers, suggestionNumbers, summarizeMeal, tidy, totalNumbers, updateMeal,
   type Food, type FoodDay, type FoodNumbers, type FoodUnit, type Meal, type MealOnDay, type MealSuggestion, type NutritionData,
 } from './nutrition';
 import { describeHowWorkedOut, workOutTarget } from './energyTargets';
@@ -33,6 +33,8 @@ export interface FoodRequest {
   asPlanned?: boolean;
   /** Eaten yesterday, not today. */
   yesterday?: boolean;
+  /** What comes off first: whole meals ("replace meals 2 and 3 with…", "skip lunch"), or one food in them. */
+  replaces?: { mealIds: string[]; food?: string };
 }
 
 /* ---- Reading foods ---- */
@@ -118,14 +120,17 @@ function readMilkyCoffee(text: string, foods: readonly Food[]): SaidFood | strin
 }
 
 const withoutNutrients = (text: string) =>
-  text.replace(/\b\d[\d.,]*\s*(?:k?cals?|calories|g(?:rams?)?\s*(?:of\s+)?(?:protein|carbs?|fat|fibre|fiber))\b|\b(?:protein|carbs?|fat|fibre|fiber)\s*:?\s*\d[\d.]*\s*g?\b/gi, ' ').replace(/\b(?:with|has|and|is|that's|of)\b(?=\s*(?:,|$))/gi, ' ').replace(/[,\s]+/g, ' ').trim();
+  text.replace(/\b\d[\d.,]*\s*(?:k?cals?|calories?|g(?:rams?)?\s*(?:of\s+)?(?:protein|carbs?|fat|fibre|fiber))\b|\b(?:protein|carbs?|fat|fibre|fiber)\s*:?\s*\d[\d.]*\s*g?\b/gi, ' , ').replace(/,\s*(?:with|and|of)\b/gi, ', ').replace(/\b(?:with|has|and|is|that's|of)\b(?=\s*(?:,|$))/gi, ' ').replace(/[,\s]+/g, ' ').trim();
 
 /** Every food in a phrase, and what nothing is known about. */
 export function readSaidFoods(text: string, data: NutritionData): { foods: SaidFood[]; unknown: string[] } {
   const known = allFoods(data);
   const out: { foods: SaidFood[]; unknown: string[] } = { foods: [], unknown: [] };
   // Numbers read off a label describe one food: "a protein bar, 210 kcal, 20 g protein".
-  const stated = readNutrientWords(text);
+  const said = readNutrientWords(text);
+  // Protein, carbs and fat without the calories: those follow from them.
+  const isWhole = said.proteinG !== undefined && said.carbsG !== undefined && said.fatG !== undefined;
+  const stated = said.kcal === undefined && isWhole ? { ...said, kcal: kcalFromMacros(said) } : said;
   if (stated.kcal !== undefined) {
     const m = readMeasure(withoutNutrients(text));
     const name = m.rest.replace(/^(of|some|my)\s+/i, '').replace(/\s+with$/i, '').trim();
@@ -162,6 +167,7 @@ export function readSaidFoods(text: string, data: NutritionData): { foods: SaidF
 
 /* ---- Reading the sentence ---- */
 
+const MEAL_WORDS = 'breakfast|lunch|dinner|supper|snacks?';
 const REPEATS = /\b(?:(?:every|each)\s+(?:single\s+)?(?:(training|workout|gym|lifting|rest)\s+)?(?:day|morning|afternoon|evening|night|breakfast|lunch|dinner)|on\s+(training|workout|gym|lifting|rest)\s+days|daily|(?:in\s+the\s+)?(?:mornings|evenings|afternoons)|most\s+(?:days|mornings))\b/i;
 const MEAL_TIME: Array<[RegExp, number, string]> = [
   [/\b(breakfast|mornings?)\b/i, 0, 'breakfast'],
@@ -170,12 +176,38 @@ const MEAL_TIME: Array<[RegExp, number, string]> = [
   [/\b(dinner|tea ?time|supper|evenings?|nights?|tonight)\b/i, 1, 'dinner'],
 ];
 
+const MEAL_NUMBERS = /\bmeals?\s*((?:\d|one|two|three|four|five|six)\b(?:\s*(?:,|&|and|to|-|\+)\s*(?:and\s+)?(?:meals?\s*)?(?:\d|one|two|three|four|five|six)\b)*)/i;
+
+/** Every meal a phrase names: "meals 2 and 3", "meal 1 to 3", "lunch and dinner". A number is its name, else its place in the day. */
+export function mealsSaid(text: string, meals: Meal[]): Meal[] {
+  const said = ` ${tidy(text)} `;
+  const found = new Set(meals.filter((m) => tidy(m.name) && said.includes(` ${tidy(m.name)} `)));
+  const numbered = MEAL_NUMBERS.exec(text)?.[1];
+  if (numbered) {
+    const numbers = (numbered.toLowerCase().match(/\d|one|two|three|four|five|six/g) ?? []).map((n) => NUMBER_WORDS[n] ?? Number(n));
+    const isRange = /\bto\b|-/.test(numbered) && numbers.length === 2;
+    const wanted = isRange ? Array.from({ length: Math.max(0, numbers[1] - numbers[0] + 1) }, (_, i) => numbers[0] + i) : numbers;
+    for (const n of wanted) {
+      const meal = meals.find((m) => tidy(m.name) === `meal ${n}`) ?? (meals.some((m) => /^meal \d$/.test(tidy(m.name))) ? undefined : meals[n - 1]);
+      if (meal) found.add(meal);
+    }
+  }
+  for (const [word] of text.matchAll(new RegExp(`\\b(?:${MEAL_WORDS})\\b`, 'gi'))) {
+    const time = MEAL_TIME.find(([re]) => re.test(word));
+    const meal = time && (meals.find((m) => tidy(m.name).includes(time[2])) ?? meals[Math.round(time[1] * (meals.length - 1))]);
+    if (meal) found.add(meal);
+  }
+  return meals.filter((m) => found.has(m));
+}
+
 /** The meal a sentence means: one it names, the one for that time of day, else the one for the hour it is now. */
 export function mealFor(text: string, meals: Meal[], hour: number): Meal | undefined {
   if (!meals.length) return undefined;
   const said = ` ${tidy(text)} `;
   const named = [...meals].sort((a, b) => b.name.length - a.name.length).find((m) => tidy(m.name) && said.includes(` ${tidy(m.name)} `));
   if (named) return named;
+  const [numbered] = mealsSaid(text, meals);
+  if (numbered) return numbered;
   const time = MEAL_TIME.find(([re]) => re.test(text)) ?? MEAL_TIME[hour < 11 ? 0 : hour < 15 ? 1 : hour < 17 ? 2 : 3];
   // Meals called "Meal 1" to "Meal 5" go by their order in the day.
   return meals.find((m) => tidy(m.name).includes(time[2])) ?? meals[Math.round(time[1] * (meals.length - 1))];
@@ -185,20 +217,25 @@ const HABIT = '(?:(?:also|usually|always|normally|often|typically|just|only|alre
 const ATE = new RegExp(`^(?:(?:so|and|ok(?:ay)?|hey|well|also|today|yesterday|this morning|tonight|every (?:single )?(?:morning|day|night|evening|lunch|lunchtime)|(?:for|at|with) (?:my )?(?:breakfast|lunch|dinner|a snack|snack))[,\\s]+)*(?:i(?:'ve| have|'m|'ll)?\\s+|(?=(?:just |already )?(?:had|ate|eaten|drank)\\b))${HABIT}(have|had|having|eat|eaten|ate|eating|drink|drank|drunk|drinking|take|took|finished)\\s+(.+)$`, 'i');
 const ADD = /^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|i(?:'d| would)? (?:like|want) to\s+)?(add|log|track|record|put|include|enter)\s+(.+)$/i;
 const REMOVE = /^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:remove|delete|take\s+(?:out|off|away)|stop(?:\s+(?:adding|suggesting|logging|having))?|drop|undo)\s+(.+)$/i;
+const REPLACE = /^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|i(?:'d| would)? (?:like|want) to\s+)?(?:replace|swap|switch|change|substitute|exchange)\s+(.+?)\s+(?:with|for|to(?!\s+(?:meal\s+)?\d\s+(?:with|for|to|by)\b)|by)\s+(.+)$/i;
+const INSTEAD = /^(.+?)\s+(?:instead of|in place of|rather than)\s+(.+)$/i;
+const SKIP = /^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|i(?:'m| am|'ve| have)?\s+(?:going to\s+)?)?(?:skip(?:ped|ping)?|clear|miss(?:ed|ing)?)\s+(.+)$/i;
+/** "From now on", "in my plan": the plan changes, not just today. */
+const FOR_GOOD = /\b(?:from now on|going forward|for good|permanently|always|in (?:my|the) (?:meal )?plan)\b/i;
 const NO_LONGER = /^i(?:'m| am| have|'ve)?\s+(?:no longer|don't|do not|stopped|not)\s+(?:have|having|eat|eating|drink|drinking)\s+(.+?)(?:\s+any\s?more)?$/i;
 const NOT_A_LOG = /\b(don't|do not|never|can't|cannot|allerg\w*|intoleran\w*|hate|avoid|want to|should|would like|thinking|might|instead of|remember|if i|had to|have to|in the (?:fridge|freezer|cupboard|house)|at home)\b/i;
 /** A day this can't log to: only today and yesterday are said in a sentence; other days are picked on Nutrition. */
 const OTHER_DAY = /\b(tomorrow|(?:mon|tues?|wed(?:nes)?|thurs?|fri|satur|sun)day|last week|days ago)\b/i;
 /** What follows "and" when it isn't a food: "2 eggs and went to bed". */
 const NOT_A_FOOD = /\b(ago|hours?|minutes?|sets?|reps?|workouts?|sleep|night|day|time|i|then|now|went|feel|felt|was|am|got|nothing|it|that)\b/;
-const MEAL_WORDS = 'breakfast|lunch|dinner|supper|snacks?';
-
 /** The foods of a sentence, without when and where they were eaten. */
 const foodsOnly = (text: string, meals: Meal[]) => {
   const names = meals.map((m) => m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean);
   const meal = [...names, MEAL_WORDS].join('|');
   return text
     .replace(REPEATS, ' ')
+    .replace(FOR_GOOD, ' ')
+    .replace(/\b(?:for|to|at|in|into|as)\s+(?:my\s+|the\s+)?meals?\s+\d\b/gi, ' ')
     .replace(new RegExp(`\\b(?:for|to|at|in|into|with|as|after|before)\\s+(?:my\\s+|the\\s+|a\\s+|today's\\s+)?(?:daily\\s+|usual\\s+)?(?:${meal})(?:\\s+(?:time|entry|meal))?(?!\\s+\\w*(?:bar|cereal))\\b`, 'gi'), ' ')
     .replace(/\b(?:as|to)\s+(?:a\s+|my\s+)?(?:daily|regular|usual)\s+(?:meal\s+|food\s+)?(?:entry|entries|meals?|foods?|log|diary)\b/gi, ' ')
     .replace(/\b(?:to|in|on)\s+(?:my\s+)?(?:nutrition|food (?:log|diary)|today|plan|the plan|meal plan)\b/gi, ' ')
@@ -213,10 +250,67 @@ export interface FoodRequestContext {
   onNutrition?: boolean;
 }
 
+/** The days a change is for, from now on; without them it is for today (or yesterday). */
+function daysSaid(said: string): Pick<FoodRequest, 'days' | 'yesterday'> {
+  const repeat = REPEATS.exec(said);
+  const kind = (repeat?.[1] ?? repeat?.[2])?.toLowerCase();
+  if (repeat || FOR_GOOD.test(said) || /^(?:please )?stop\b/i.test(said)) return { days: kind === 'rest' ? 'rest' : kind ? 'training' : 'every' };
+  return /\b(yesterday|last night)\b/i.test(said) ? { yesterday: true } : {};
+}
+
+/** "Replace meals 2 and 3 with a sandwich", "I had soup instead of lunch", "skip dinner". 'none' when it isn't one. */
+function readReplacement(said: string, data: NutritionData): FoodRequest | undefined | 'none' {
+  const instead = INSTEAD.exec(said);
+  const swap = instead ? undefined : REPLACE.exec(said);
+  const skip = (instead ? undefined : SKIP.exec(said) ?? REMOVE.exec(said))?.[1];
+  const target = instead?.[2] ?? swap?.[1] ?? skip;
+  if (!target) return 'none';
+  // Only the meal itself: "replace the oats in meal 2" is about the oats.
+  const bare = tidy(foodsOnly(target, data.meals).replace(MEAL_NUMBERS, ' ').replace(new RegExp(`\\b(?:${[...data.meals.map((m) => tidy(m.name)), MEAL_WORDS, 'meals?'].filter(Boolean).join('|')})\\b`, 'gi'), ' '))
+    .replace(/\b(?:and|my|the|all|of|for|s|today|whole|entire|planned)\b/g, ' ').trim();
+  let meals = mealsSaid(target, data.meals);
+  let food: string | undefined;
+  if (bare || !meals.length) {
+    // One food in the plan or on the day. A skip of one food is a removal, read below.
+    if (skip !== undefined || !bare) return 'none';
+    const words = singularFood(bare).split(' ');
+    const isIt = (name: string) => words.every((w) => ` ${singularFood(tidy(name))} `.includes(` ${w} `));
+    const from = meals.length ? meals : data.meals;
+    const holder = from.find((m) => m.suggestions.some((s) => isIt(s.name))) ?? from.find((m) => data.entries.some((e) => e.mealId === m.id && isIt(e.name)));
+    if (!holder) return 'none';
+    food = holder.suggestions.find((s) => isIt(s.name))?.name ?? data.entries.filter((e) => e.mealId === holder.id && isIt(e.name)).pop()!.name;
+    meals = [holder];
+  }
+  if (OTHER_DAY.test(said)) return undefined;
+  const base = { mealId: meals[0].id, replaces: { mealIds: meals.map((m) => m.id), ...(food ? { food } : {}) }, ...daysSaid(said) };
+  if (skip !== undefined) return { action: 'remove', foods: [], unknown: [], ...base };
+  const eaten = instead ? (ATE.exec(instead[1])?.[2] ?? ADD.exec(instead[1])?.[2] ?? instead[1]) : (swap as RegExpExecArray)[2];
+  const { foods, unknown } = readSaidFoods(foodsOnly(eaten, data.meals), data);
+  return foods.length || unknown.length ? { action: 'log', foods, unknown, ...base } : undefined;
+}
+
+const FOOD_COMMAND = /^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|i(?:'d| would)? (?:like|want) to\s+)?(?:replace|swap|switch|change|substitute|move|copy|skip|remove|delete|clear|add|log|track|put|make|set|update|edit)\b/i;
+
+/** A change asked for about a meal or food that couldn't be read: said so here, never taken for the workout's. */
+export function describeUnreadFood(message: string, data: NutritionData, onNutrition: boolean): string | undefined {
+  const said = message.replace(/[’‘]/g, "'").trim();
+  if (/\b(?:workouts?|exercises?|train\w*|sessions?|sets?|reps?|burn\w*|walk\w*|run\w*)\b/i.test(said)) return undefined;
+  const isFood = /\bmeals?\b/i.test(said) || (onNutrition && (mealsSaid(said, data.meals).length > 0 || FOOD_FIGURE.test(said)));
+  if (!isFood || !FOOD_COMMAND.test(said) || !messageAllowsActions(said)) return undefined;
+  if (OTHER_DAY.test(said)) return 'I can change today\'s food, yesterday\'s, or what a meal has every day. For another day, pick it in the week on Nutrition. Nothing has changed.';
+  return 'I couldn\'t read that, so nothing has changed. Try “replace meal 2 with 2 eggs and toast”, “skip meal 3”, or “add a sandwich, 500 calories, 30 g protein, 50 g carbs, 20 g fat to lunch”.';
+}
+
+const FOOD_FIGURE = /\b\d[\d.,]*\s*(?:k?cals?|calories?)\b|\bg(?:rams?)?\s*(?:of\s+)?(?:protein|carbs?|fat)\b/i;
+
 /** What to change about the athlete's food, or undefined when the message isn't about that. A question never is. */
 export function readFoodRequest(message: string, { data, hour, onNutrition }: FoodRequestContext): FoodRequest | undefined {
-  const said = message.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
-  if (!messageAllowsActions(said) || said.length > 300) return undefined;
+  const asked = message.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  if (!messageAllowsActions(asked) || asked.length > 300) return undefined;
+  const said = asked.replace(/[.!?]+$/, '');
+
+  const swap = readReplacement(said, data);
+  if (swap !== 'none') return swap;
 
   const gone = NO_LONGER.exec(said)?.[1] ?? REMOVE.exec(said)?.[1];
   if (gone) {
@@ -278,9 +372,31 @@ export interface FoodChange {
   replaced: string[];
 }
 
+/** Takes off what a replacement is for: on its day, or from the plan when it is for good. */
+function clearFood(data: NutritionData, { replaces, days }: FoodRequest, date: string): NutritionData {
+  const { mealIds, food } = replaces!;
+  const isIt = (x: { name: string }) => !food || tidy(x.name) === tidy(food);
+  const meals = data.meals.filter((m) => mealIds.includes(m.id));
+  if (!days)
+    return leaveOut(data, date, {
+      entries: data.entries.filter((e) => e.date === date && mealIds.includes(e.mealId) && isIt(e)),
+      suggestions: meals.flatMap((m) => m.suggestions.filter(isIt)),
+    });
+  // Offered every day but changed only for one kind of day: the other kind keeps it.
+  const other = days === 'training' ? ('rest' as const) : ('training' as const);
+  return meals.reduce((d, meal) => updateMeal(d, meal.id, (m) => ({
+    ...m, suggestions: m.suggestions.flatMap((s) => (!isIt(s) || (days !== 'every' && s.days === other) ? [s] : days !== 'every' && s.days === 'every' ? [{ ...s, days: other }] : [])),
+  })), data);
+}
+
 /** Adds what was eaten today, or what a meal offers from now on. */
 export function applyFoodRequest(data: NutritionData, request: FoodRequest, date: string, planned: MealSuggestion[] = []): FoodChange {
   const meal = data.meals.find((m) => m.id === request.mealId);
+  if (request.replaces) {
+    const cleared = clearFood(data, request, date);
+    if (request.action === 'remove' || !meal) return { data: cleared, meal, foods: [], replaced: [] };
+    return applyFoodRequest(cleared, { ...request, replaces: undefined }, date);
+  }
   if (request.action === 'remove') {
     const [food] = request.foods;
     const today = data.entries.filter((e) => e.date === date && sameFood(e, food));
@@ -336,9 +452,25 @@ const DAYS_SAID: Record<MealSuggestion['days'], string> = { every: 'every day', 
 const askForNumbers = (unknown: string[]) =>
   `I don't have numbers for ${list(unknown)}. Scan its barcode on Nutrition, or tell me what the label says, like “${unknown[0]}, 210 calories, 20 g protein”.`;
 
+/** "Meal 2 and Meal 3", or the one food that was replaced. */
+export const describeReplaced = (request: FoodRequest, data: NutritionData): string =>
+  request.replaces?.food ? foodInSentence({ name: request.replaces.food }) : list(data.meals.filter((m) => request.replaces?.mealIds.includes(m.id)).map((m) => m.name));
+
 /** The coach's reply to a food request, before today's totals. */
 export function describeFoodChange(request: FoodRequest, change: FoodChange): string {
   const name = change.meal?.name ?? 'your day';
+  if (request.replaces) {
+    const off = describeReplaced(request, change.data);
+    const when = request.days ? DAYS_SAID[request.days] : request.yesterday ? 'yesterday' : 'today';
+    if (request.action === 'remove') return request.days ? `Done. ${off} ${request.replaces.mealIds.length > 1 ? 'have' : 'has'} nothing planned ${when}.` : `Cleared ${off} for ${when}. Your plan stays the same on other days.`;
+    const assumed = change.foods.some((f) => f.assumed);
+    return [
+      `Replaced ${off} ${when} with ${list(change.foods.map(describeSaidFood))}, ${request.days ? 'planned' : 'logged'} in ${name}.`,
+      `That's ${describeNumbers(change.foods)}.`,
+      assumed && 'I used a usual amount, so tell me if yours is different.',
+      request.days ? `Mark ${name} done on Nutrition once you've had it.` : 'Your plan stays the same on other days.',
+    ].filter(Boolean).join(' ');
+  }
   if (request.action === 'remove') {
     const food = foodInSentence(request.foods[0]);
     return request.days ? `Done. ${name} no longer includes ${food}. What you've already logged stays.` : `Removed ${food} from ${name}.`;

@@ -161,7 +161,7 @@ import {
   dedupeAgainstUserMessage,
   type CoachNutrition,
 } from './coachTools';
-import { answerFoodQuestion, readFoodRequest } from '../engine/foodRequests';
+import { answerFoodQuestion, describeUnreadFood, readFoodRequest } from '../engine/foodRequests';
 import { buildFoodDay, type NutritionData } from '../engine/nutrition';
 import {
   forgetLastFlashLiteExchange,
@@ -481,10 +481,10 @@ async function foodTurn(input: AssistantProcessInput): Promise<AssistantProcessR
   const onNutrition = place?.tab === 'nutrition';
   const request = readFoodRequest(userMessage, { data: nutrition.data, hour: new Date().getHours(), onNutrition });
   // No food in it but an exercise ("add bench press"): the workout's too. A food wins, or "every morning" reads as good mornings.
-  const hasFood = Boolean(request && (request.foods.length || request.asPlanned));
+  const hasFood = Boolean(request && (request.foods.length || request.asPlanned || request.replaces));
   if (!hasFood && findExerciseNamed(userMessage.toLowerCase().replace(/\b(?:in the|every|this|each) morning\b/g, ''), input.activeWorkout, input.exerciseCatalog)) return undefined;
   const day = buildFoodDay(nutrition.data, localDateString(), nutrition.kind);
-  const answer = request || !onNutrition ? undefined : answerFoodQuestion(userMessage, day, nutrition.data, (kg) => formatPreciseWeight(kg, input.profile.weightUnit || 'kg'));
+  const answer = request ? undefined : (onNutrition ? answerFoodQuestion(userMessage, day, nutrition.data, (kg) => formatPreciseWeight(kg, input.profile.weightUnit || 'kg')) : undefined) ?? describeUnreadFood(userMessage, nutrition.data, onNutrition);
   if (!request && !answer) return undefined;
   const outcome = request && (await executeCoachToolCall(request.action === 'remove' ? 'remove_food' : 'log_food', { message: userMessage }, {
     profile: input.profile, activeWorkout: input.activeWorkout, workouts: input.workouts, exerciseCatalog: input.exerciseCatalog,
