@@ -1355,6 +1355,34 @@ export const STANDARD = [
         await p.press('Remove', { settle: 900 });
         ok((await total()) === 0, 'The removed food still counts');
       } },
+      { good: 'Told a meal was replaced, the coach changes today only, counts the new food once, and can put it back.', async check(open) {
+        const p = await openNutrition(open);
+        await p.press('Adjust targets');
+        await p.press('Meal plan');
+        await p.type('Paste your plan', 'Meal 1: Oats 80 g\nMeal 2: Chicken breast 180 g\nMeal 3: Cod 200 g\nMeal 4: Salmon 150 g');
+        await p.press('Check plan');
+        await p.press('Use this plan', { settle: 1200 });
+        const card = async (name) => (await p.text()).split(new RegExp(`^${name}$`, 'm'))[1]?.split(/^Meal \d$/m)[0] ?? '';
+        await p.press('Open Treise AI coach', { settle: 1200 });
+        const reply = await ask(p, 'Replace meals 2 and 3 with a 1,050 calories, 50g protein, 95g carbs and 50g fat sandwich');
+        ok(/1,050 calories, 50 g protein, 95 g carbs and 50 g fat/.test(reply) && !/session|exercises/i.test(reply), `Replied: ${reply.slice(0, 220)}`);
+        ok(!p.requests.some((r) => /sandwich/i.test(`${r.url}${r.body ?? ''}`)), 'Food was sent somewhere');
+        await p.press('Close', { settle: 900 });
+        ok(/Sandwich/.test(await card('Meal 2')) && !/Chicken/.test(await card('Meal 2')) && !/Cod/.test(await card('Meal 3')) && /Salmon/.test(await card('Meal 4')), `Meal 2: ${(await card('Meal 2')).slice(0, 100)} Meal 3: ${(await card('Meal 3')).slice(0, 100)}`);
+        ok(/1,050/.test((await p.text()).split('Meals')[0]), 'The day does not count the sandwich');
+        await p.keep();
+        await p.press('Open Treise AI coach', { settle: 1200 });
+        await p.press('Undo', { settle: 900 });
+        await p.press('Close', { settle: 900 });
+        ok(/Chicken/.test(await card('Meal 2')) && /Cod/.test(await card('Meal 3')) && !/Sandwich/.test(await p.text()), 'Undo did not bring the planned meals back');
+        // Replaced again and left: tomorrow the plan is whole.
+        await p.press('Open Treise AI coach', { settle: 1200 });
+        await ask(p, 'Skip meal 3');
+        await p.press('Close', { settle: 900 });
+        ok(!/Cod/.test(await p.text()), 'A skipped meal still shows its food');
+        await p.later(1, `${BASE}/?tab=nutrition`);
+        ok(/Cod/.test(await card('Meal 3')), 'The next day the plan is missing a meal');
+      } },
     ],
   },
   {

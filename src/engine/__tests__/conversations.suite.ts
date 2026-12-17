@@ -200,6 +200,19 @@ export const SCENARIOS: Scenario[] = [
     ],
   })),
   {
+    // Said on a phone, and answered with "Couldn't find meals 2 and 3 in today's Lower Body session".
+    id: 'food-replaces-planned-meals',
+    category: 'action',
+    mode: 'cloud',
+    foodFrom: 'nutrition',
+    turns: [
+      { user: 'Replace meals 2 and 3 with a 1,050 calories, 50g protein, 95g carbs and 50g fat sandwich', model: { text: 'A model reply.' }, expect: { tool: { name: 'log_food', status: 'success' }, modelTextHidden: true, reply: /Replaced Lunch and Snack today with 1 sandwich, logged in Lunch\. That's 1,050 calories, 50 g protein, 95 g carbs and 50 g fat/, food: (d) => d.entries.length === 1 && d.entries[0].numbers.kcal === 1050 } },
+      { user: 'Skip dinner', expect: { tool: { name: 'remove_food', status: 'success' }, reply: /Cleared Dinner for today/ } },
+      { user: 'Replace meal 2 with a burrito', model: { text: 'A burrito has 700 calories.' }, expect: { noChange: true, modelTextHidden: true, reply: /don't have numbers for burrito.*Nothing has changed/ } },
+      { user: 'Move dinner to Friday', model: { text: 'Moved.' }, expect: { noChange: true, modelTextHidden: true, reply: /Nutrition\. Nothing has changed/, replyNot: /session|exercises/ } },
+    ],
+  },
+  {
     id: 'food-never-sent',
     category: 'open_question',
     mode: 'cloud',
