@@ -528,13 +528,25 @@ export const SCENARIOS: Scenario[] = [
         expect: {
           tool: { name: 'adjust_workout_volume', status: 'success' },
           toolsSent: false,
-          reply: /is shorter now\. Your main lifts? keeps? most of their work.*still goes to (build|keep|get)/,
+          reply: /now takes about (2\d|30) minutes\. Your main lifts? (keeps? most|comes? first).*still goes to (build|keep|get)/,
           replyNot: /\d+ (working )?sets|from \d+ to \d+/,
-          card: (d) => d?.label === 'Workout shortened' && !/\d/.test(`${d.previous_state?.display} ${d.new_state?.display}`),
+          card: (d) => d?.label === 'Workout shortened' && /^About \d+ minutes$/.test(`${d.new_state?.display}`) && !/set/.test(`${d.previous_state?.display} ${d.new_state?.display}`),
         },
       },
       // Nothing is on offer any more: a stray "yes" reaches the model without tools, so it can't trim again.
       { user: 'Yes', expect: { noChange: true, toolsSent: false } },
+    ],
+  },
+  // The workout is cut to the minutes the athlete has, asked as a question or a command, and an amount that already fits changes nothing.
+  {
+    id: 'short-on-time-fits-the-minutes',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: "I've got half an hour", expect: { noChange: true, reply: /takes about \d+ minutes.*cut it to about (2\d|30),/ } },
+      { user: 'How long will today take?', expect: { noChange: true, reply: /about \d+ minutes/ } },
+      { user: 'Shorten it to 40 minutes', expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, reply: /now takes about (3\d|40) minutes/ } },
+      { user: 'I only have 90 minutes today', expect: { noChange: true, reply: /fits the 90 you have/ } },
     ],
   },
   // The smart scale and tape cards on the logging sheets can be hidden there and brought back from chat.

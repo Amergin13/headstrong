@@ -17,7 +17,7 @@ import { buildStrengthSummary, trophyCase } from '../services/progressOverview';
 import { localDateOffset } from '../utils/date';
 import { UnitsProvider } from '../utils/unitsContext';
 import { ObjectRowList, WorkoutRow } from '../components/common/ObjectRow';
-import { planWeekPlannedDays, planWeekWithout, planWorkoutMainLifts, WEEK_CHANGE_ILLUSTRATION } from '../components/program/ProgramPlanView';
+import { planWeekPlannedDays, planWeekWithout, WEEK_CHANGE_ILLUSTRATION } from '../components/program/ProgramPlanView';
 import { ProgramAdaptationCarousel, type CarouselLead } from '../components/program/ProgramAdaptationCarousel';
 import { WeeklyVolumeCard } from '../components/program/WeeklyVolumeCard';
 import { activePlanWeekVolume } from '../services/storage';
@@ -25,8 +25,10 @@ import { formatSentenceCase } from '../utils/typography';
 import { buildPlanOverview, buildPlanWeeks, generatePlanWorkout } from '../engine/muscleBuildingProgram';
 import { getPlanById } from '../engine/trainingPlans';
 import { UserProfile, WeekdayShort, WorkoutSession } from '../engine/types';
-import { addDaysThisWeek, forecastPlanWeek, missedDaysLabel, plannedDayLabel, weekChangesFor } from '../services/sessionSchedule';
-import { formatWorkoutDate, localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
+import { plannedWorkoutMinutes } from '../engine/sessionLength';
+import { planWorkoutFacts } from '../services/workoutBriefing';
+import { addDaysThisWeek, forecastPlanWeek, missedDaysLabel, weekChangesFor, workoutRowDayLabel } from '../services/sessionSchedule';
+import { localDateString, parseLocalDate, weekStart, workoutDay } from '../utils/date';
 
 /**
  * Marketing embeds: embed.html?card=<name> shows one real app card for the website to frame, so
@@ -191,6 +193,7 @@ const weekWorkouts: WorkoutSession[] = (() => {
       ...w,
       date,
       completed: true,
+      durationMinutes: plannedWorkoutMinutes(WEEK_PLAN.templates.find((t) => t.workoutNumber === n)!.exercises),
       completedAt: new Date(`${date}T18:30:00`).toISOString(),
       exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((st) => ({ ...st, completed: true, actualReps: st.targetReps })) })),
     };
@@ -257,7 +260,7 @@ const Week: React.FC = () => {
             .filter((w) => !w.isActive)
             .map((w) => {
               const done = w.status === 'done';
-              const day = done && w.session ? formatWorkoutDate(workoutDay(w.session)) : planned.has(w.workoutNumber) ? plannedDayLabel(planned.get(w.workoutNumber), WEEK_TODAY) : undefined;
+              const day = done && w.session ? workoutRowDayLabel(workoutDay(w.session), WEEK_TODAY) : planned.has(w.workoutNumber) ? workoutRowDayLabel(planned.get(w.workoutNumber), WEEK_TODAY) : undefined;
               return (
                 <WorkoutRow
                   key={w.workoutNumber}
@@ -265,7 +268,7 @@ const Week: React.FC = () => {
                   status={done ? 'done' : w.status === 'next' ? 'next' : 'upcoming'}
                   note={w.status === 'next' ? missedNote : undefined}
                   day={day}
-                  detail={planWorkoutMainLifts(w, WEEK_PLAN)}
+                  {...planWorkoutFacts(w, WEEK_PLAN)}
                 />
               );
             })}

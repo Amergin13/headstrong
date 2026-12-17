@@ -58,6 +58,7 @@ import { isWorkingSet as isWorking, setWeightKg } from '../engine/sets';
 import { exerciseUsesKit, pickSafeReplacement, rankSwapRecommendations, SessionKit } from './swapRecommendations';
 import { isPrimaryLift, PRIMARY_FIRST_REASON } from '../engine/exerciseOrder';
 import { measuredWorkoutMinutes } from './workoutBriefing';
+import { minutesAvailableIn, SESSION_LENGTH, sessionMinutesLeft, trimSessionToMinutes } from '../engine/sessionLength';
 import { trainingLocationLabel } from '../engine/contentStrategy';
 import { COACH_OFFERS } from './coachPersonalization';
 import { COMPOSITION_READINGS, isTapeReading, mentionsIn, readingCharts, TAPE_READINGS } from '../engine/objectModel';
@@ -946,21 +947,34 @@ export function answerEverydayQuestion(ctx: EverydayContext): string | null {
 
   // Short on time.
   if (is('short_on_time')) {
-    const first = today.slice(0, 3).map((e) => e.name);
-    if (!first.length) return "There's nothing planned in today's workout to shorten.";
-    return `Short on time: do today's exercises in order and stop when your time is up. The ones to keep are the first in the list: ${listAnd(first)}. Keep the planned rest on those so the weight and reps hold. Every set you log counts, and your plan carries on from what you logged. ${COACH_OFFERS.trim_sets}`;
+    if (!today.length) return "There's nothing planned in today's workout to shorten.";
+    const planned = sessionMinutesLeft(activeWorkout);
+    if (!planned) return "There's nothing left to do in today's workout.";
+    const started = activeWorkout.exercises.some((e) => e.sets.some((s) => s.completed));
+    const length = started ? `You have about ${planned} minutes of today's workout left.` : `Today's workout takes about ${planned} minutes, with warm-up and rest.`;
+    const available = minutesAvailableIn(msg);
+    if (available && planned <= available) return `${length} That fits the ${available} you have, so do it as planned.`;
+    const target = available ?? SESSION_LENGTH.shortMinutes;
+    if (planned <= target) return `${length} That is already short, so do it as planned. If you have less time than that, tell me how many minutes.`;
+    const kept = trimSessionToMinutes(activeWorkout.exercises, target);
+    const main = kept.filter((e) => isPrimaryLift(e) && e.sets.some((s) => isWorking(s) && !s.completed)).slice(0, 3).map((e) => e.name);
+    const first = main.length ? main : kept.slice(0, 3).map((e) => e.name);
+    return `${length} I can cut it to about ${sessionMinutesLeft({ exercises: kept })}, starting with ${listAnd(first)}. Your plan carries on from what you log. ${COACH_OFFERS.trim_sets}`;
   }
 
-  // How long the workout takes: only from measured times.
+  // How long the workout takes: the planned length, then what the athlete's own have taken (measuredWorkoutMinutes).
   if (is('workout_length')) {
     const working = today.reduce((n, e) => n + e.sets.filter(isWorking).length, 0);
-    // Same measurement as the workout briefing's Time figure (measuredWorkoutMinutes).
+    if (!sessionMinutesLeft(activeWorkout)) return "There's nothing left to do in today's workout.";
+    const started = activeWorkout.exercises.some((e) => e.sets.some((s) => s.completed));
+    const minutes = sessionMinutesLeft(activeWorkout);
+    const planned = started
+      ? `You have about ${minutes} minutes of today's workout left.`
+      : `Today takes about ${minutes} minutes, with warm-up and rest: ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}.`;
     const time = measuredWorkoutMinutes(activeWorkout, done);
-    if (!time) {
-      return `I don't have a measured time for you yet. Today is ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}; once you finish a workout, I'll know how long yours take (first logged set to finish).`;
-    }
+    if (!time) return planned;
     const span = time.lo === time.hi ? `${time.lo} minutes` : `${time.lo}–${time.hi} minutes`;
-    return `${time.sameWorkout ? `Your last ${time.count === 1 ? '' : `${time.count} `}${activeWorkout.name} ${time.count === 1 ? 'workout' : 'workouts'}` : `Your last ${plural(time.count, 'workout')}`} took ${span}, measured from your first logged set to finish. Today is ${plural(today.length, 'exercise')} and ${plural(working, 'working set')}.`;
+    return `${planned} ${time.sameWorkout ? `Your last ${time.count === 1 ? '' : `${time.count} `}${activeWorkout.name} ${time.count === 1 ? 'workout' : 'workouts'}` : `Your last ${plural(time.count, 'workout')}`} took ${span}, from first logged set to finish.`;
   }
 
   // Missed sessions and restarting (explicit reset-to-day-1 requests are handled as a plan action in aiAssistantService).

@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**50 rules.** 13 established, 24 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
+**51 rules.** 13 established, 25 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -782,7 +782,7 @@ The 6-week muscle plan is kept as written. Its phases are tagged as accumulation
 
 ### plans-rest
 
-Rest between sets depends on the exercise's role: longest for the main lift of the day, shorter for isolation and small-muscle work.
+Rest between sets depends on the exercise's role: longest for the main lift of the day (longer again in the heavy week), shorter for isolation and small-muscle work. Full-body days group lifts for different muscles as supersets: one set of each, then rest.
 
 | Value | Now |
 |---|---|
@@ -790,11 +790,31 @@ Rest between sets depends on the exercise's role: longest for the main lift of t
 | compound | 120 s |
 | isolation | 75 s |
 | small | 60 s |
+| main, heavy week | 180 s |
 
 - **Evidence:** Established research or standard formula
 - **Sources:** Schoenfeld et al. (2016), 3 min vs 1 min rest in trained men; Singer et al. (2024), Bayesian meta-analysis of rest intervals and hypertrophy
 - **Poliquin:** Poliquin covered this; later research changed it. Poliquin paired hypertrophy work with short rests (often 60–90 s, e.g. German Volume Training). Later research favours about 2 minutes or more on compound lifts, which Treise uses; short rests remain fine for isolation work.
-- **Code:** [`STARTER_REST_SECONDS`](../src/engine/starterPlan.ts)
+- **Code:** [`STARTER_REST_SECONDS`](../src/engine/starterPlan.ts), [`STARTER_HEAVY_WEEK_MAIN_REST_SECONDS`](../src/engine/starterPlan.ts), [`FULL_BODY_GROUPS`](../src/engine/starterPlan.ts)
+- **Review:** unreviewed
+
+### plans-length
+
+Every full week's workout in the built-in plans takes 45 to 60 minutes: warm-up, each set's reps at their tempo, planned rest, and setting up each exercise. The first week and the realisation week have fewer sets, so they are shorter. With less time, smaller lifts lose sets first, then main lifts (down to two sets), then smaller lifts are left out.
+
+| Value | Now |
+|---|---|
+| full week | 45–60 min |
+| warm-up | 8 min |
+| one rep without a tempo | 3 s |
+| next exercise set-up | 60 s |
+| rest when none is planned | 150 s main, 90 s smaller |
+| short on time, no minutes given | 30 min |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Iversen et al. (2021), time-efficient strength training, Sports Medicine
+- **Poliquin:** Same idea as Poliquin. Poliquin kept workouts to about an hour and used paired exercises to save time.
+- **Code:** [`SESSION_LENGTH`](../src/engine/sessionLength.ts), [`trimSessionToMinutes`](../src/engine/sessionLength.ts)
 - **Review:** unreviewed
 
 ### execution-tempo

@@ -232,6 +232,13 @@ export function plannedDayLabel(date: string | undefined, todayStr: string): str
   return formatWorkoutDate(date);
 }
 
+/** A workout's day in its row: "Mon" in this calendar week, "Next week" when it falls after Sunday, else "Fri, Dec 18". */
+export function workoutRowDayLabel(date: string | undefined, todayStr: string): string {
+  if (!date) return 'Next week';
+  const label = formatWorkoutDate(date);
+  return weekStart(date) === weekStart(todayStr) ? label.split(',')[0] : label;
+}
+
 /** The first day the next workout can go on: today, unless a workout was already finished today. */
 export function nextTrainingDateFrom(todayStr: string, trainedToday: boolean): string {
   return trainedToday ? localDateOffset(1, parseLocalDate(todayStr)) : todayStr;

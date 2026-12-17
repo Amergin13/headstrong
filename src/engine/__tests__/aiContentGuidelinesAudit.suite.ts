@@ -837,7 +837,8 @@ export async function runAiContentGuidelinesAuditSuite(assert: AssertFn): Promis
       label: 'Short on time in workout',
       userMessage: "I'm short on time today",
       place: { tab: 'train' },
-      expectReplyRegex: /shorten today’s session so your main lifts keep most of their work/i,
+      // This workout is about 15 minutes, so there is nothing to cut (the cut itself: conversations suite).
+      expectReplyRegex: /takes about 15 minutes.*already short, so do it as planned/i,
       expectHookRegex: /drop 1 set|25-min express/i,
     },
     {

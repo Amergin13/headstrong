@@ -80,7 +80,6 @@ import {
   resolveWorkoutDisplaySettings,
   WeekdayShort,
 } from '../engine/types';
-import { isCompoundMovement } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
 import { localDateOffset, localDateString, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
@@ -107,6 +106,7 @@ import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepar
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
+import { minutesAvailableIn, repairPairs, SESSION_LENGTH, sessionMinutesLeft, trimSessionToMinutes } from '../engine/sessionLength';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { trainingLocationLabel, MEDICAL_BOUNDARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../engine/contentStrategy';
 
@@ -233,6 +233,10 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         load_delta_pct: {
           type: 'number',
           description: 'Optional percentage load reduction (e.g. -10 or -15) for deload_load.',
+        },
+        target_minutes: {
+          type: 'integer',
+          description: 'For short_on_time: how many minutes the athlete has. The app trims the workout to fit.',
         },
         details: {
           type: 'string',
@@ -1574,6 +1578,7 @@ export interface AdjustWorkoutVolumeArgs {
   target_sets?: number;
   set_delta?: number;
   load_delta_pct?: number;
+  target_minutes?: number;
   details?: string;
 }
 
@@ -1684,7 +1689,24 @@ export async function executeAdjustWorkoutVolume(
 
   const unit = context.profile.weightUnit || 'kg';
   let changed = false;
-  const updatedExercises = activeWorkout.exercises.map((ex, exIdx) => {
+  const isShortOnTime = rawArgs.modifier_type === 'short_on_time';
+  const minutesBefore = sessionMinutesLeft(activeWorkout);
+  const minutesAvailable = Math.max(
+    10,
+    Math.min(120, Math.round(rawArgs.target_minutes || minutesAvailableIn(rawArgs.details ?? '') || SESSION_LENGTH.shortMinutes))
+  );
+  if (isShortOnTime && minutesBefore > 0 && minutesBefore <= minutesAvailable) {
+    return {
+      toolName: 'adjust_workout_volume',
+      actionType: 'ADJUST_WORKOUT_VOLUME',
+      mutationStatus: 'error',
+      summaryText: `**${activeWorkout.name}** already fits: about ${minutesBefore} minutes ${activeWorkout.exercises.some((e) => e.sets.some((s) => s.completed)) ? 'left' : 'with warm-up and rest'}. Nothing needed to change.`,
+      errorMessage: 'Already fits the time available.',
+    };
+  }
+  const trimmed = isShortOnTime ? trimSessionToMinutes(activeWorkout.exercises, minutesAvailable) : activeWorkout.exercises;
+  if (trimmed !== activeWorkout.exercises) changed = true;
+  const updatedExercises = isShortOnTime ? trimmed : activeWorkout.exercises.map((ex, exIdx) => {
     if (specificEx && ex.id !== specificEx.id) return ex;
     const warmups = ex.sets.filter((s) => !isWorkingSet(s));
     const working = ex.sets.filter((s) => isWorkingSet(s));
@@ -1692,17 +1714,8 @@ export async function executeAdjustWorkoutVolume(
     const pendingWorking = working.filter((s) => !s.completed);
     if (pendingWorking.length === 0 && rawArgs.modifier_type !== 'increase_sets') return ex;
 
-    if (rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time') {
-      // Short on time: the main (compound) lifts give up one set and keep at least two, because they
-      // train the most muscle per set; the smaller lifts drop to one.
-      const targetRemaining =
-        rawArgs.modifier_type === 'short_on_time'
-          ? isCompoundMovement(ex)
-            ? Math.max(2, working.length - 1)
-            : 1
-          : explicitTargetSets !== undefined
-            ? explicitTargetSets
-            : Math.max(1, working.length - deltaStep);
+    if (rawArgs.modifier_type === 'reduce_sets') {
+      const targetRemaining = explicitTargetSets !== undefined ? explicitTargetSets : Math.max(1, working.length - deltaStep);
       const keepTotal = Math.max(completedWorking.length, Math.min(working.length, targetRemaining));
       if (keepTotal < working.length) {
         changed = true;
@@ -1769,11 +1782,11 @@ export async function executeAdjustWorkoutVolume(
   const updatedWorkout: WorkoutSession = { ...activeWorkout, exercises: updatedExercises };
 
   // The receipt card says what changed; the reply says why, in terms of the goal. Neither leads with set counts.
-  const isTrim = rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time';
+  const isTrim = rawArgs.modifier_type === 'reduce_sets' || isShortOnTime;
   const goalPurpose = setIntentPhrase(setIntent(context.profile.goalPhase));
   const exName = (ex: ExerciseSession) => formatSentenceCase(ex.name);
   const workingOf = (ex: ExerciseSession) => ex.sets.filter((s) => isWorkingSet(s)).length;
-  const mainLifts = updatedExercises.filter((ex) => workingOf(ex) > 0 && isCompoundMovement(ex));
+  const mainLifts = updatedExercises.filter((ex) => workingOf(ex) > 0 && isPrimaryLift(ex));
   const mainLiftNames = mainLifts.slice(0, 3).map(exName);
   const keptList =
     mainLiftNames.length <= 1 ? mainLiftNames.join('') : `${mainLiftNames.slice(0, -1).join(', ')} and ${mainLiftNames[mainLiftNames.length - 1]}`;
@@ -1793,13 +1806,27 @@ export async function executeAdjustWorkoutVolume(
     nextDisplay = `${specificAfter} sets`;
     summaryText = `**${specificEx.name}** now has ${specificAfter} ${specificAfter === 1 ? 'set' : 'sets'}; the rest of **${activeWorkout.name}** is unchanged.`;
   } else if (isTrim) {
-    previousDisplay = 'Full session';
-    nextDisplay = 'Shorter session';
-    const mainFirst = rawArgs.modifier_type === 'short_on_time' && Boolean(keptList);
-    detail = mainFirst ? `Most work stays on ${keptList}` : undefined;
+    const minutesAfter = sessionMinutesLeft(updatedWorkout);
+    previousDisplay = isShortOnTime ? `About ${minutesBefore} minutes` : 'Full session';
+    nextDisplay = isShortOnTime ? `About ${minutesAfter} minutes` : 'Shorter session';
+    const mainFirst = isShortOnTime && Boolean(keptList);
+    const left = updatedExercises.map((e) => e.id);
+    const out = activeWorkout.exercises.filter((e) => !left.includes(e.id)).map((e) => exName(e).toLowerCase());
+    const outLine = out.length ? ` Left out today: ${out.length === 1 ? out[0] : `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}`}.` : '';
+    // "Most of their work" only when it is true of these numbers.
+    const mainSets = (list: ExerciseSession[]) => list.filter((e) => isPrimaryLift(e)).reduce((n, e) => n + workingOf(e), 0);
+    const keepsMost = mainSets(updatedExercises) > mainSets(activeWorkout.exercises) / 2;
+    const one = mainLifts.length === 1;
+    const mainLine = keepsMost
+      ? `Your main ${one ? 'lift keeps most of its' : 'lifts keep most of their'} work, because ${one ? 'it trains' : 'they train'} the most muscle in each set, and the smaller lifts are cut back`
+      : `Your main ${one ? 'lift comes' : 'lifts come'} first, because ${one ? 'it trains' : 'they train'} the most muscle in each set`;
+    detail = mainFirst ? (keepsMost ? `Most work stays on ${keptList}` : `${keptList} first`) : undefined;
+    const tooLong = minutesAfter > minutesAvailable ? ' That is as short as it goes, so stop when your time is up.' : '';
     summaryText = mainFirst
-      ? `**${activeWorkout.name}** is shorter now. ${mainLifts.length === 1 ? 'Your main lift keeps' : 'Your main lifts keep'} most of their work, because they train the most muscle in each set, and the smaller lifts are cut back, so the time you have still goes ${goalPurpose}.`
-      : `**${activeWorkout.name}** is shorter now, with each lift cut back evenly, so the time you have still goes ${goalPurpose}.`;
+      ? `**${activeWorkout.name}** now takes about ${minutesAfter} minutes. ${mainLine}, so the time you have still goes ${goalPurpose}.${outLine}${tooLong}`
+      : isShortOnTime
+        ? `**${activeWorkout.name}** now takes about ${minutesAfter} minutes, so the time you have still goes ${goalPurpose}.${outLine}${tooLong}`
+        : `**${activeWorkout.name}** is shorter now, with each lift cut back evenly, so the time you have still goes ${goalPurpose}.`;
   } else {
     previousDisplay = 'Planned sets';
     nextDisplay = 'More sets';
@@ -2211,7 +2238,7 @@ export async function executeSwitchLocation(
       ? ` with dumbbells capped at ${formatWeight(nextOverlay.maxDumbbellKg, unit)}`
       : '';
     const minsPart = nextOverlay.maxSessionMinutes
-      ? ` sized for ~${nextOverlay.maxSessionMinutes} min`
+      ? `, now about ${sessionMinutesLeft(updatedWorkout)} minutes`
       : '';
     const expiryPart =
       nextOverlay.scope === 'CUSTOM_UNTIL_DATE' && nextOverlay.expiresAtEpochMs
@@ -3169,7 +3196,7 @@ function syncActiveWorkoutWithOverrides(
           (ov.targetExerciseName && e.name.toLowerCase() === ov.targetExerciseName.toLowerCase())
       );
       if (targetEx && !targetEx.sets.some((s) => s.completed) && current.exercises.length > 1) {
-        current = { ...current, exercises: current.exercises.filter((e) => e.id !== targetEx.id) };
+        current = { ...current, exercises: repairPairs(current.exercises.filter((e) => e.id !== targetEx.id)) };
         touched = true;
       }
     } else if (ov.kind === 'adjust_sets') {
@@ -5553,7 +5580,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
-        { label: '25-min express workout', prompt: "Shorten today's workout" },
+        { label: '25-min express workout', prompt: "Shorten today's workout to 25 minutes" },
         ...(logNext ? [logNext] : []),
         { label: "What's today?", prompt: 'What am I lifting today?' },
       ],

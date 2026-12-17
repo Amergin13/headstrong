@@ -13,6 +13,7 @@
  */
 import type { ReadinessState, WeekdayShort, WorkoutSession } from '../engine/types';
 import { mentionsIn } from '../engine/objectModel';
+import { minutesAvailableIn } from '../engine/sessionLength';
 import { formatTrainingDays } from './sessionSchedule';
 import type { CoachPlace } from './coachContext';
 import { clinicalAdviceIn } from './factChecks';
@@ -573,6 +574,14 @@ export function detectStyleOverrideChanges(userMessage: string): {
   return { add, remove, resetAll: false };
 }
 
+const TIME_LIMIT = /^(?:Only \d+ minutes available|Short on time) /;
+
+/** How long the athlete last said they have today, from this conversation. */
+export function minutesAvailableToday(memory?: Pick<CoachThreadMemory, 'ephemeralConstraints'>): number | undefined {
+  const limit = memory?.ephemeralConstraints.filter((c) => TIME_LIMIT.test(c)).pop();
+  return limit ? minutesAvailableIn(limit) : undefined;
+}
+
 /**
  * Extracts temporary, thread-only constraints shared by the athlete (Section 1 & Section 4)
  * so Treise remembers them across turns in the current chat without writing them to permanent memory.
@@ -582,12 +591,16 @@ export function extractEphemeralConstraints(userMessage: string): string[] {
   const trimmed = userMessage.trim();
   if (!trimmed) return found;
 
+  // "I've got half an hour", "I have about 40 minutes".
+  const spokenTime = /\b(?:have|got)\s+(?:(?:only|just|about|around|maybe)\s+)*(?:\d{1,3}\s*-?\s*(?:min(?:ute)?s?|m)\b|half an? hour\b|an hour\b)/i.exec(trimmed);
   // Time cap today (e.g. "only have 30 minutes today", "got 25 mins right now", "short on time today")
   const timeMatch = /\b(?:only\s+have|have\s+only|got\s+(?:about\s+)?|limited\s+to)\s+(\d{1,3})\s*(?:min(?:ute)?s?|m)\b/i.exec(
     trimmed
   );
   if (timeMatch) {
     found.push(`Only ${timeMatch[1]} minutes available this session`);
+  } else if (spokenTime && minutesAvailableIn(spokenTime[0])) {
+    found.push(`Only ${minutesAvailableIn(spokenTime[0])} minutes available this session`);
   } else if (/\b(short\s+on\s+time|in\s+a\s+rush|quick\s+session)\s*(?:today|right\s+now)?\b/i.test(trimmed)) {
     found.push('Short on time for this session');
   }
@@ -698,7 +711,9 @@ export function updateThreadMemoryFromTurn(
   }
 
   const newConstraints = extractEphemeralConstraints(userMessage);
-  const nextConstraints = [...base.ephemeralConstraints];
+  // The latest time given is the one that counts ("I have 30 minutes", then "make that 20").
+  const isTimeLimit = (c: string) => TIME_LIMIT.test(c);
+  const nextConstraints = base.ephemeralConstraints.filter((c) => !isTimeLimit(c) || !newConstraints.some(isTimeLimit));
   for (const c of newConstraints) {
     if (!nextConstraints.some((existing) => existing.toLowerCase() === c.toLowerCase())) {
       nextConstraints.push(c);

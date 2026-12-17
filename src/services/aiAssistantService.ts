@@ -1,7 +1,8 @@
 import { currentRecoveryLog } from '../engine/readiness';
 import { formatTrainingDays, TRAINING_WEEKDAYS, trainingDaysOf, upcomingDaysThisWeek, weekdayOf } from './sessionSchedule';
 import { WEIGHT_WITH_UNIT } from '../utils/units';
-import { soundsLikeSurveillance } from './coachPersonalization';
+import { minutesAvailableToday, soundsLikeSurveillance } from './coachPersonalization';
+import { minutesAvailableIn } from '../engine/sessionLength';
 import { CoachIntentId, coachIntentMatches, isActionRequest, WHY_WEIGHT_RE } from './coachIntents';
 import { DAY_MS, localDateOffset, localDateString, weekStart, workoutDay } from '../utils/date';
 import { buildMovementStandards, buildStandardsAnswer } from './movementStandards';
@@ -2272,7 +2273,7 @@ async function processAssistantMessageCore(
     applyToolOutcome(
       await executeCoachToolCall(
         'adjust_workout_volume',
-        { workout_id: activeWorkout.id, modifier_type: 'short_on_time', details: 'Shortened with the main lifts first, as offered' },
+        { workout_id: activeWorkout.id, modifier_type: 'short_on_time', target_minutes: minutesAvailableToday(input.threadMemory), details: 'Shortened with the main lifts first, as offered' },
         toolCtx
       )
     );
@@ -2586,6 +2587,7 @@ async function processAssistantMessageCore(
         workout_id: activeWorkout.id,
         modifier_type: modifierType,
         ...(targetSetsM ? { target_sets: parseInt(targetSetsM[1], 10) } : {}),
+        ...(modifierType === 'short_on_time' ? { target_minutes: minutesAvailableIn(cleanLowerForCmd) ?? minutesAvailableToday(input.threadMemory) } : {}),
         details: userMessage.trim().slice(0, 120),
       },
       toolCtx

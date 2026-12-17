@@ -9,6 +9,7 @@ import { WeekInReviewScreen } from './WeekInReviewScreen';
 import { useUnits } from '../../utils/unitsContext';
 import { resolveActivePlan } from '../../engine/trainingPlans';
 import { activePlanWeekVolume, calculateWeeklyMuscleVolume, plannedWeeklyMuscleSets } from '../../services/storage';
+import { planWorkoutFacts } from '../../services/workoutBriefing';
 import {
   PlanWeekForecast,
   PlanWeekOverview,
@@ -30,7 +31,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
 import { PastWorkoutModal } from './PastWorkoutModal';
 import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
-import { formatWorkoutDate, localDateString, weekStart, workoutDay } from '../../utils/date';
+import { localDateString, weekStart, workoutDay } from '../../utils/date';
 import {
   TRAINING_WEEKDAYS,
   addDaysThisWeek,
@@ -39,11 +40,11 @@ import {
   forecastPlanWeek,
   formatTrainingDays,
   missedDaysLabel,
-  plannedDayLabel,
   trainingDaysAnswered,
   trainingDaysOf,
   upcomingDaysThisWeek,
   weekChangesFor,
+  workoutRowDayLabel,
 } from '../../services/sessionSchedule';
 import { WeeklyVolumeCard, WeeklyVolumeDetail } from './WeeklyVolumeCard';
 import { ProgramAdaptationCarousel, type CarouselLead } from './ProgramAdaptationCarousel';
@@ -54,14 +55,6 @@ import { standardsAge } from '../../engine/strengthStandards';
 
 /** The study on a suggestion to fit this week's workouts in (H1-19): the bronze brain, as on the Workout tab. */
 export const WEEK_CHANGE_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
-
-/** Workout layer: a workout's main lifts as its row says them (the template's, or what was done). */
-export function planWorkoutMainLifts(w: PlanWorkoutOverview, trainingPlan: TrainingPlan): string {
-  const names = (w.session?.exercises ?? trainingPlan.templates.find((t) => t.workoutNumber === w.workoutNumber)?.exercises ?? []).map((ex) => ex.name);
-  if (names.length === 0) return '';
-  const first = formatSentenceCase(names[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim());
-  return names.length > 1 ? `${first} + ${names.length - 1} more` : first;
-}
 
 /**
  * Training days decide when (H1-19): each lifting workout left this week goes on the next training day, in plan
@@ -338,7 +331,6 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
     () => activePlanWeekVolume(profile, workouts, exerciseCatalog, activities),
     [profile, workouts, exerciseCatalog, activities]
   );
-  const mainLifts = (w: PlanWorkoutOverview): string => planWorkoutMainLifts(w, trainingPlan);
   const [openPhases, setOpenPhases] = useState<number[]>([]);
   // Do legs first (H1-19): any lifting workout left this week can go before the next one, which stays next.
   // Not while another workout is under way on the Workout tab, so nothing logged is replaced.
@@ -374,7 +366,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
-  /** One workout (or active day) in a week, as the Workout row (ObjectRow.tsx): status · day · what it holds. */
+  /** One workout (or active day) in a week, as the Workout row (ObjectRow.tsx): status · day · length · hard sets. */
   const renderWorkoutRow = (w: PlanWorkoutOverview) => {
     const done = w.status === 'done';
     const isNext = w.status === 'next';
@@ -384,18 +376,22 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
       ? w.activity
         ? describeActivity(w.activity)
         : '20+ minutes of anything active'
-      : mainLifts(w) || `${w.exerciseCount} exercises · ${w.setCount} sets`;
+      : undefined;
     const canDoFirst = doFirst.includes(w.workoutNumber);
     const tappable = (done && !w.isActive) || isNext || isDue || canDoFirst;
     const doneDay = w.session ? workoutDay(w.session) : w.activity?.date;
     const plannedDay = !done && plannedDays.has(w.workoutNumber) ? plannedDays.get(w.workoutNumber) : null;
+    // A later week's workouts take the training days in order, when there is a day for each.
+    const weekLifts = w.week > currentWeek.week && !w.isActive ? plan.workouts.filter((x) => x.week === w.week && !x.isActive) : [];
+    const laterDay = weekLifts.length > 0 && weekLifts.length <= trainingDays.length ? trainingDays[weekLifts.indexOf(w)] : undefined;
     return (
       <WorkoutRow
         key={w.workoutNumber}
         name={name}
         status={done ? 'done' : isNext ? 'next' : 'upcoming'}
         note={isNext ? missedNote : undefined}
-        day={done && doneDay ? formatWorkoutDate(doneDay) : plannedDay !== null ? plannedDayLabel(plannedDay, todayStr) : undefined}
+        day={done && doneDay ? workoutRowDayLabel(doneDay, todayStr) : plannedDay !== null ? workoutRowDayLabel(plannedDay, todayStr) : laterDay}
+        {...(w.isActive ? {} : planWorkoutFacts(w, trainingPlan))}
         detail={detail}
         onOpen={tappable ? () => openWorkout(w) : undefined}
         ariaLabel={

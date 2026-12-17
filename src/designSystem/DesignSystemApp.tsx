@@ -1296,9 +1296,9 @@ export const DesignSystemContent: React.FC<{
               <div className="wk-card min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>
                 <div className="wk-label">Workout</div>
                 <ObjectRowList>
-                  <WorkoutRow name="Upper body B" status="done" day="Thu, Dec 10" detail="Barbell bench press + 4 more" onOpen={() => undefined} />
-                  <WorkoutRow name="Lower body B" status="next" detail="Barbell back squat + 3 more" onOpen={() => undefined} />
-                  <WorkoutRow name="Full body" status="upcoming" detail="Deadlift + 4 more" />
+                  <WorkoutRow name="Upper body B" status="done" day="Mon" minutes={45} hardSets={{ planned: 16, done: 16 }} onOpen={() => undefined} />
+                  <WorkoutRow name="Lower body B" status="next" day="Wed" minutes={45} hardSets={{ planned: 16 }} onOpen={() => undefined} />
+                  <WorkoutRow name="Full body" status="upcoming" day="Fri" minutes={45} hardSets={{ planned: 18 }} />
                 </ObjectRowList>
               </div>
               <div className="wk-card min-w-0" style={{ border: '1px solid var(--color-border-subtle)' }}>

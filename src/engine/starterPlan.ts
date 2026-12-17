@@ -85,6 +85,9 @@ export const STARTER_REP_RANGES: Record<GoalPhase, Record<Role, string>> = {
 /** Rest between sets by exercise role (seconds); see the science register, rule plans-rest. */
 export const STARTER_REST_SECONDS: Record<Role, number> = { main: 150, compound: 120, isolation: 75, small: 60 };
 
+/** The main lifts rest longer in the heavy week, when the weights go up for fewer reps. */
+export const STARTER_HEAVY_WEEK_MAIN_REST_SECONDS = 180;
+
 /** Sessions a week: 4, because exercising at least 4 times a week for 6 weeks is linked to forming the habit (Kaushal & Rhodes, 2015). */
 export const STARTER_SESSIONS_PER_WEEK = 4;
 export const STARTER_WEEKS = 6;
@@ -136,10 +139,36 @@ export function starterPhaseForWeek(week: number): number {
   return phase === 'accumulation' ? 1 : phase === 'intensification' ? 2 : 3;
 }
 
-function toTemplate(ex: StarterExercise, index: number, week: number, goal: GoalPhase): ProgramExerciseTemplate {
+/**
+ * Full-body days group lifts for opposite muscles, or muscles far apart (one set of each, then rest), so every set still fits
+ * in an hour (SESSION_LENGTH): each muscle rests while the other works, and no sets are cut.
+ */
+const FULL_BODY_GROUPS: string[][] = [
+  ['ex-db-lateral-raise', 'ex-tricep-pushdown', 'ex-standing-calf-raise'],
+  ['ex-db-shoulder-press', 'ex-cable-row'],
+  ['ex-leg-curl', 'ex-bicep-curl'],
+  ['ex-face-pull', 'ex-seated-calf-raise'],
+];
+
+/** Order codes: A, B, C1, C2, D… with each group sharing a letter. */
+function orderCodes(exercises: StarterExercise[], groups: string[][]): string[] {
+  const groupOf = (ex?: StarterExercise) => groups.find((g) => ex && g.includes(ex.exerciseId));
+  let letter = -1;
+  let place = 0;
+  return exercises.map((ex, i) => {
+    const group = groupOf(ex);
+    const joins = Boolean(group && group === groupOf(exercises[i - 1]));
+    place = joins ? place + 1 : 1;
+    if (!joins) letter += 1;
+    const grouped = joins || Boolean(group && group === groupOf(exercises[i + 1]));
+    return `${String.fromCharCode(65 + letter)}${grouped ? place : ''}`;
+  });
+}
+
+function toTemplate(ex: StarterExercise, order: string, week: number, goal: GoalPhase): ProgramExerciseTemplate {
   const isSmall = ex.role === 'isolation' || ex.role === 'small';
   return {
-    order: String.fromCharCode(65 + index),
+    order,
     name: ex.name,
     exerciseId: ex.exerciseId,
     pillar: ex.pillar,
@@ -147,7 +176,7 @@ function toTemplate(ex: StarterExercise, index: number, week: number, goal: Goal
     sets: blockSetCount(STARTER_BASE_SETS, week, { smallMuscle: isSmall, goalPhase: goal }),
     reps: blockRepRangeText(STARTER_REP_RANGES[goal][ex.role], week),
     tempo: '2010',
-    restSeconds: STARTER_REST_SECONDS[ex.role],
+    restSeconds: ex.role === 'main' && blockWeek(week).phase === 'intensification' ? STARTER_HEAVY_WEEK_MAIN_REST_SECONDS : STARTER_REST_SECONDS[ex.role],
     defaultWeightKg: ex.defaultWeightKg,
   };
 }
@@ -200,9 +229,11 @@ function liftTemplate(
   title: string,
   splitDay: ProgramWorkoutTemplate['splitDay'],
   exercises: StarterExercise[],
-  goal: GoalPhase
+  goal: GoalPhase,
+  groups: string[][] = []
 ): ProgramWorkoutTemplate {
   const phase = starterPhaseForWeek(week);
+  const codes = orderCodes(exercises, groups);
   return {
     workoutNumber,
     week,
@@ -211,7 +242,7 @@ function liftTemplate(
     title,
     splitDay,
     kind: 'lift',
-    exercises: exercises.map((ex, idx) => toTemplate(ex, idx, week, goal)),
+    exercises: exercises.map((ex, idx) => toTemplate(ex, codes[idx], week, goal)),
   };
 }
 
@@ -253,7 +284,7 @@ export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = '
         liftIndex++;
         templates.push(
           // splitDay isn't used for full-body sessions; recovery follows each exercise's muscles.
-          liftTemplate(workoutNumber, week, slot, isA ? 'Full Body A' : 'Full Body B', isA ? 'Push' : 'Pull', isA ? WORKOUT_A : WORKOUT_B, goal)
+          liftTemplate(workoutNumber, week, slot, isA ? 'Full Body A' : 'Full Body B', isA ? 'Push' : 'Pull', isA ? WORKOUT_A : WORKOUT_B, goal, FULL_BODY_GROUPS)
         );
       }
     }

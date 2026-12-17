@@ -11,6 +11,7 @@ import {
 import { localDateString, daysBetweenLocalDates, weekStart } from '../utils/date';
 import { formatSentenceCase } from '../utils/typography';
 import { ActivityLog, activeDayDates } from './activeDays';
+import { repairPairs } from './sessionLength';
 import { orderPrimaryLiftsFirst } from './exerciseOrder';
 import { prescribeFatigueAwareSetRirs } from './progressionRules';
 import { isLoggedWorkingSet } from './sets';
@@ -896,7 +897,7 @@ export function generatePlanWorkout(plan: TrainingPlan, workoutNumber: number): 
     // Plain name, the same one the Program page and Workout page show.
     name: planWorkoutLabel(tmpl.title),
     splitDay: tmpl.splitDay,
-    exercises,
+    exercises: repairPairs(exercises),
     completed: false,
     readinessState: 'Normal',
     readinessZScore: 0.2,

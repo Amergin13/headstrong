@@ -487,13 +487,25 @@ export const EXERCISE_SCIENCE_KNOWLEDGE_BASE: ScientificPrinciple[] = [
     id: 'sp-rest-intervals',
     topic: 'Recovery',
     title: 'How long to rest between sets',
-    formula: 'About 2–3 min for heavy compound lifts; 60–90 sec for smaller muscles',
+    formula: 'About 2–3 min for heavy compound lifts; 60–90 sec for smaller muscles; supersets rest after the pair',
     scientificRationale:
       'Resynthesis of cellular phosphocreatine (PCr) follows a biphasic recovery curve: ~70% in 30 seconds, ~90% in 90 seconds, and >98% by 3 minutes. Truncating rest on compound squats or bench presses impairs subsequent set volume load and motor unit recruitment.',
     academicCitation: 'Henselmans & Schoenfeld (2014); Schoenfeld et al. (2016)',
     practicalApplication:
-      'The rest timer counts each exercise\'s planned rest: about 2.5 minutes for the main lifts, 2 minutes for other compound lifts, and 60–75 seconds for smaller muscles. Ask the coach "how long should I rest" for today\'s exact times.',
+      'The rest timer counts each exercise\'s planned rest: about 2.5 minutes for the main lifts (3 in the heavy week), 2 minutes for other compound lifts, and 60–75 seconds for smaller muscles. Full-body days pair lifts for different muscles as supersets, so one muscle rests while the other works and the workout fits in an hour. Ask the coach "how long should I rest" for today\'s exact times.',
     keywords: ['rest interval physiology & neuromuscular recovery', 'rest', 'rest time', 'rest interval', 'between sets', 'how long to rest', 'pcr', 'phosphocreatine', 'timer', 'rest duration'],
+  },
+  {
+    id: 'sp-workout-length',
+    topic: 'Training block',
+    title: 'How long a workout takes',
+    formula: 'Warm-up + each set’s reps at their tempo + planned rest + time to set up each exercise',
+    scientificRationale:
+      'Weekly hard sets drive growth, and rest long enough to keep the weight up protects them, so a workout is made shorter by pairing lifts for different muscles before any set is cut. Reviews of time-efficient training find supersets save time with similar results.',
+    academicCitation: 'Iversen et al. (2021)',
+    practicalApplication:
+      'Every full week on the built-in plans is written to take 45–60 minutes. The easy first week and the lighter last week have fewer sets, so they are shorter. Tell the coach how long you have, e.g. "I only have 30 minutes", and it cuts smaller lifts first and keeps the main lifts.',
+    keywords: ['workout length', 'session length', 'how long is a workout', 'workout duration', 'short on time', '45 minutes', 'supersets', 'time efficient'],
   },
   {
     id: 'sp-stretch-hypertrophy',
@@ -1162,7 +1174,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
       rules: [
         'Every object shown in a list draws its row from ObjectRow, so the same object looks the same on every screen. Slots, in order: name, one metadata line, one figure, chevron.',
         'Exercise (ExerciseRow): metadata is the context first (the day last done, "Dec 10", or the plan\'s "3 sets of 8–12 reps"), then "Estimated max 112 kg"; the figure is what the card measures (heaviest set, today\'s target, level). It opens the exercise details.',
-        'Workout (WorkoutRow): metadata is status, day ("Thu, Dec 10"), then what it holds; chevron when it opens. Raised only when it is up next.',
+        'Workout (WorkoutRow): metadata is day ("Mon" this week, else "Thu, Dec 10"), length ("46 min": planned to come, logged once done), then hard sets ("16 hard sets" to come, "14/16 hard sets" done); chevron when it opens. Raised only when it is up next.',
         'Session (SessionRow): a saved workout named by its date ("Thu, Dec 10"); metadata is the workout, the estimated max when the list is about one exercise, then the time.',
         'Set (LoggedSetRow): nested under its exercise or session, "Set 2" in body ink; metadata is the reps in the tank in words ("2 reps in the tank", "Nothing in the tank"), never RIR or "@2R"; the figure is load × reps ("70 kg × 8", "45 s hold"). It never opens. The saved-workout sheet and the exercise history show the same Set row.',
         'A row drops any metadata its card already says (a session sheet\'s rows don\'t repeat its date).',

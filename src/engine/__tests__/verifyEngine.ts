@@ -16,6 +16,7 @@ import { calculateDailyReadiness } from '../readiness';
 import { findLastCompletedExerciseSession, prescribeDoubleProgression } from '../progression';
 import { calculateWci } from '../wci';
 import { kilgoreThresholdsKg, KILGORE_STANDARDS } from '../kilgoreStandards';
+import { sessionMinutesLeft } from '../sessionLength';
 import { getThresholds, POLIQUIN_CHIN_UP_TO_BENCH, standardsAge } from '../strengthStandards';
 import { generate7PillarRadarData } from '../vitality';
 import { BiometricLog, ExerciseSession, HomeEquipmentTag, WorkoutSession, resolveWorkoutDisplaySettings } from '../types';
@@ -3941,6 +3942,13 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           leftTrained[0] === undefined,
         `This week's workouts left go on the next training days; past Sunday they read "Next week" (${left.join(',')})`
       );
+      assert(
+        sched.workoutRowDayLabel('2026-12-04', '2026-12-03') === 'Fri' &&
+          sched.workoutRowDayLabel('2026-11-30', '2026-12-03') === 'Mon' &&
+          sched.workoutRowDayLabel('2026-11-27', '2026-12-03') === 'Fri, Nov 27' &&
+          sched.workoutRowDayLabel(undefined, '2026-12-03') === 'Next week',
+        'A workout row names the weekday this week, the full date outside it, and "Next week" past Sunday'
+      );
       const trainedOn = (...days: string[]) =>
         days.map((d) => ({ ...generate6WeekMuscleBuildingWorkout(1, 80), completed: true, date: d, completedAt: new Date(`${d}T18:00:00`).toISOString() }));
       // Monday 2026-12-07 trained; today is Thursday the 10th.
@@ -6377,15 +6385,19 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const great = await ask('i feel great today');
       assert(!/protein/i.test(great), '"I feel great" is not a food question ("eat" inside "great")');
       const short = await ask('i only have 30 minutes');
-      assert(has(short, firstEx.name) && !/^Today is \*\*/.test(short), 'Short on time: keep the first exercises, in order');
+const usual = sessionMinutesLeft(active);
+      assert(
+        usual <= 30 ? /fits the 30 you have/.test(short) : short.includes(`about ${usual} minutes`) && has(short, firstEx.name) && Number(/cut it to about (\d+)/.exec(short)?.[1]) <= 30,
+        `Short on time: says the planned length and what fits (got "${short.slice(0, 160)}")`
+      );
       const timed = workouts.filter((w) => w.completed && (w.durationMinutes ?? 0) > 0 && w.name === active.name);
       const howLong = await ask('how long will today take');
       assert(
-        !/rest timer/.test(howLong) && (timed.length ? howLong.includes(`${Math.round(timed[timed.length - 1].durationMinutes!)}`) : /don't have a measured time/.test(howLong)),
-        `Workout length comes from measured sessions only (got "${howLong.slice(0, 80)}")`
+        !/rest timer/.test(howLong) && howLong.includes(`about ${usual} minutes`) && (!timed.length || howLong.includes(`${Math.round(timed[timed.length - 1].durationMinutes!)}`)),
+        `Workout length is the planned one, then what the athlete's own have taken (got "${howLong.slice(0, 80)}")`
       );
       const neverTimed = answerEverydayQuestion({ lowerMsg: 'how long will today take', profile: NEW_USER_PROFILE, activeWorkout: active, workouts: [], biometrics: [], exerciseCatalog: exercises, readinessState: 'Normal', bodyweightEmaKg: 80, progressSummary: () => '', strengthLevels: () => '' });
-      assert(/don't have a measured time/.test(neverTimed ?? '') && !/\d+ minutes/.test(neverTimed ?? ''), 'With no finished workout, no workout length is invented');
+      assert((neverTimed ?? '').includes(`about ${usual} minutes`) && !/Your last/.test(neverTimed ?? ''), 'With no finished workout, only the planned length is given');
       const missed = await ask('i missed a week, what now');
       assert(/nothing to make up/.test(missed) && missed.includes(`${nextNumber} of ${plan.templates.length}`), 'Missed sessions: the plan waits at the same session, nothing to make up');
       const sore = await ask("i'm sore from yesterday");
