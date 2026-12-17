@@ -33,6 +33,7 @@ import { ObjectRowList, WorkoutRow } from '../common/ObjectRow';
 import { formatWorkoutDate, localDateString, weekStart, workoutDay } from '../../utils/date';
 import {
   TRAINING_WEEKDAYS,
+  addDaysThisWeek,
   cleanWeekDayChanges,
   datesForWorkoutsLeft,
   forecastPlanWeek,
@@ -474,7 +475,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
               proposal.kind === 'add_day' && proposal.days
                 ? () => {
                     triggerHaptic('success');
-                    setWeekChanges({ ...weekChanges, added: [...(weekChanges?.added ?? []), ...(proposal.days as WeekdayShort[])] });
+                    onSetWeekDayChanges?.(addDaysThisWeek(weekChanges, proposal.days as WeekdayShort[], todayStr));
                   }
                 : undefined,
             onDismiss: () => setWeekChanges({ ...weekChanges, dismissed: true }),
