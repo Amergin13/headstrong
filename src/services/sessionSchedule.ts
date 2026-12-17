@@ -119,6 +119,34 @@ export function weekChangesFor(changes: WeekDayChanges | undefined, todayStr: st
   return changes && changes.weekStart === weekStart(todayStr) ? changes : undefined;
 }
 
+/** This week's changes with `days` added: the week's suggestions on Accept, and signing up. */
+export function addDaysThisWeek(changes: WeekDayChanges | undefined, days: WeekdayShort[], todayStr: string): WeekDayChanges | undefined {
+  const current = weekChangesFor(changes, todayStr);
+  return cleanWeekDayChanges({
+    ...current,
+    weekStart: weekStart(todayStr),
+    added: [...(current?.added ?? []), ...days],
+    removed: (current?.removed ?? []).filter((d) => !days.includes(d)),
+  });
+}
+
+/**
+ * "Start my first workout" opens on a workout whatever day the athlete signs up: when today isn't one of the days they
+ * chose, it joins this week only, so their own days stay as chosen and every tab reads today as a training day. Nothing
+ * to add on a training day, with no set days ("It varies"), or when an imported log already has a workout today.
+ */
+export function firstWorkoutWeekChanges(
+  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'>,
+  workouts: WorkoutSession[],
+  todayStr: string = localDateString()
+): WeekDayChanges | undefined {
+  const days = trainingDaysOf(profile.habitAnchor);
+  const changes = weekChangesFor(profile.weekDayChanges, todayStr);
+  if (days.length === 0 || isTrainingDate(todayStr, days, changes)) return profile.weekDayChanges;
+  if (workouts.some((w) => w.completed && workoutDay(w) === todayStr)) return profile.weekDayChanges;
+  return addDaysThisWeek(changes, [weekdayOf(todayStr)], todayStr);
+}
+
 /** Is `date` a training day: one of the usual days, with that week's additions and days the athlete can't make. */
 export function isTrainingDate(date: string, days: WeekdayShort[], changes?: WeekDayChanges): boolean {
   const wd = WEEKDAY_LABELS[parseLocalDate(date).getDay()] as WeekdayShort;
@@ -420,6 +448,7 @@ export function workoutWeekFor(input: {
   activeWorkout: WorkoutSession;
   plan?: TrainingPlan;
   exerciseCatalog: ExerciseDefinition[];
+  now?: number;
 }): StripDay[] {
   const { profile, workouts, activeWorkout, plan, exerciseCatalog } = input;
   return buildWeekStrip({
@@ -429,7 +458,8 @@ export function workoutWeekFor(input: {
     plan,
     exerciseCatalog,
     trainingDays: trainingDaysOf(profile.habitAnchor),
-    weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString()),
+    weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString(new Date(input.now ?? Date.now()))),
+    now: input.now,
     planNextWorkoutNumber: plan ? getNextProgramWorkoutNumber(workouts, plan, profile.planCycleStarts, profile.planStartWorkouts) : undefined,
   });
 }

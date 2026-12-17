@@ -55,7 +55,7 @@ Renders every scenario on Workout, Program and Progress as a 412px phone (full p
 
 ### 3. Every change to what the app does: the gold standard (`npm run qa:gold`)
 
-`scripts/qaGold.mjs` states what each use case must do for the athlete and checks it by using the app: it presses controls where they are drawn, moves the clock forward days, closes and reopens the app, then reads the screen and the saved data. It takes about 4 minutes, or run the use cases you touched (`npm run qa:gold -- UC2`). The standard and the latest score are in `docs/quality/gold-standard.md`. Add a standard for every fault an athlete could meet, and never loosen one to make it pass. It is not in CI, so run it before opening a PR.
+`scripts/qaGold.mjs` states what each use case must do for the athlete and checks it by using the app: it presses controls where they are drawn, moves the clock forward days, closes and reopens the app, then reads the screen and the saved data. It takes about 4 minutes, or run the use cases you touched (`npm run qa:gold -- UC2`). `QA_GOLD_DAY=Sat` starts every phone's clock on that weekday; use it when a change touches training days. The standard and the latest score are in `docs/quality/gold-standard.md`. Add a standard for every fault an athlete could meet, and never loosen one to make it pass. It is not in CI, so run it before opening a PR.
 
 ### 4. Every unit of work: on a phone
 
@@ -348,6 +348,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] Until the athlete accepts that suggestion, today stays a rest day and its workout is hidden; dismissing it keeps the rest day. The Workout rest day is only the title, the week strip and that suggestion: no steps card and no active day card (the "Daily steps card" option is gone from Workout options).
 - [x] A rest day with nothing to accept shows the bronze chaise with two centred lines: why rest matters, then the muscles still recovering and when the last is ready (`restDayLines`, from `computeMuscleRecovery`).
 - [x] One rest day view everywhere: any rest day opened on the strip (past, missed or ahead) and a logged rest day show the same chaise and two lines for that date (`StripDay.restLines`, counting the workouts planned before it); the only other rest day screen is the "Train … today" suggestion. A logged rest day is undone from the ⋯ menu ("Train today instead"). The workout-on-a-rest-day card is gone.
+- [x] Signing up opens on a workout whatever day it is (2026-12-17). Choosing Mon, Wed and Fri on a Thursday opened on "Rest day" with nothing to train. Now today joins that week only (`firstWorkoutWeekChanges`, the same change as accepting "Train … today"), so the days chosen stay as chosen and Workout, Program, Nutrition and the coach agree. Not today: Log rest day keeps the same workout for the next training day, or Undo on Program. Suite 91 signs up on all 7 weekdays.
 - [x] No briefing card or Start workout button on the Workout tab: the exercise list leads and logging the first set starts the workout. A first week still shows how to find starting weights; low recovery and its "Go lighter today" show in the recovery advisory.
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
@@ -521,6 +522,7 @@ Screens that render are not proof that the app works. Using the app end to end o
 - [x] A workout left waiting through 14 days or more restarts as the first one back, and loses one set only once.
 - [x] One weight pace, to 0.1, on the goal page as elsewhere. The finish message agrees with each lift. The rest timer and personal-best messages use plain words and the athlete's unit.
 - [x] Suite 90 keeps each of these fixed at its source.
+- [x] The checks don't depend on the weekday they run on (2026-12-17). Five failed on a Thursday: all five met the sign-up rest day (H1-19), and UC3.1 also moved on a fixed 2 and 3 days, which can be a rest day, so it now opens the app on the next training day. UC6.4 had passed only by comparing two empty pages; it now needs a real first workout and does the same. UC1.1 signs up on all 7 weekdays. `QA_GOLD_DAY=Sat npm run qa:gold` runs every check with the phone's clock on that day.
 - [ ] Walk the same standards on a real Android phone and an iPhone (needs you): back gestures, the keyboard and the lock-screen rest alert can't be checked here.
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.

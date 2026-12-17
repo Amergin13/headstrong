@@ -149,7 +149,7 @@ import { useNutrition } from './hooks/useNutrition';
 import { buildFoodDay, carryChange, currentTarget, describeFoodDay, followGoal, type NutritionData } from './engine/nutrition';
 import { activityFromSteps, describeEnergyTarget, workOutTarget, type KnownBasis } from './engine/energyTargets';
 import { averageRecentSteps } from './engine/wearableReadings';
-import { isWorkoutTrainingDay, workoutWeekFor } from './services/sessionSchedule';
+import { firstWorkoutWeekChanges, isWorkoutTrainingDay, workoutWeekFor } from './services/sessionSchedule';
 import { useDialogKeyboard } from './hooks/useDialogKeyboard';
 import { UnitsProvider } from './utils/unitsContext';
 import { HeightUnit, resolveHeightUnit, WeightUnit, formatPreciseWeight } from './utils/units';
@@ -1404,6 +1404,9 @@ export const App: React.FC = () => {
         ),
       };
     }
+
+    // "Start my first workout" opens on a workout whatever day it is; editing setup later never moves the week.
+    if (!profile.onboardingCompleted) nextProfile = { ...nextProfile, weekDayChanges: firstWorkoutWeekChanges(nextProfile, nextWorkouts) };
 
     commit('complete_onboarding', 'profile', nextProfile);
     if (nextWorkouts !== workouts) commit('complete_onboarding', 'workouts', nextWorkouts);

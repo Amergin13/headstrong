@@ -77,7 +77,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn, workoutWeekFor } from '../../services/sessionSchedule';
+import { addDaysThisWeek, cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn, workoutWeekFor } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -1037,14 +1037,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             onAccept={() => {
               triggerHaptic('success');
               const days = (offerToday.days ?? [todayWeekday]) as WeekdayShort[];
-              onUpdateProfile?.({
-                weekDayChanges: cleanWeekDayChanges({
-                  ...weekChanges,
-                  weekStart: todayDateStr,
-                  added: [...(weekChanges?.added ?? []), ...days],
-                  removed: (weekChanges?.removed ?? []).filter((d) => !days.includes(d)),
-                }),
-              });
+              onUpdateProfile?.({ weekDayChanges: addDaysThisWeek(weekChanges, days, todayDateStr) });
             }}
             onDismiss={() => onUpdateProfile?.({ weekDayChanges: cleanWeekDayChanges({ ...weekChanges, weekStart: todayDateStr, dismissed: true }) })}
           />
@@ -1060,14 +1053,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             onAccept={() => {
               triggerHaptic('success');
               const days = offerRestDay.days as WeekdayShort[];
-              onUpdateProfile?.({
-                weekDayChanges: cleanWeekDayChanges({
-                  ...weekChanges,
-                  weekStart: todayDateStr,
-                  added: [...(weekChanges?.added ?? []), ...days],
-                  removed: (weekChanges?.removed ?? []).filter((d) => !days.includes(d)),
-                }),
-              });
+              onUpdateProfile?.({ weekDayChanges: addDaysThisWeek(weekChanges, days, todayDateStr) });
             }}
             onDismiss={() => onUpdateProfile?.({ weekDayChanges: cleanWeekDayChanges({ ...weekChanges, weekStart: todayDateStr, dismissed: true }) })}
           />
