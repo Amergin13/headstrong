@@ -47,7 +47,8 @@ import {
 } from '../../engine/energyTargets';
 import { MEDICAL_BOUNDARY } from '../../engine/contentStrategy';
 import type { Gender } from '../../engine/types';
-import { createFrameReader, lookUpBarcode, readBarcodeNumber } from '../../services/foodBarcode';
+import { productFoodId, readBarcodeNumber } from '../../engine/productFood';
+import { createFrameReader, lookUpBarcode, shareScannedFood } from '../../services/foodBarcode';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
@@ -339,6 +340,13 @@ const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, b
 
 type ScanState = 'starting' | 'scanning' | 'blocked' | 'no-camera' | 'looking' | 'not_found' | 'offline';
 
+/** Adds a food saved here to the shared list, and keeps the list's entry: its first one is the one everybody has. */
+function shareInBackground(food: Food, onChange: MealSheetProps['onChange']) {
+  void shareScannedFood(food).then((listed) => {
+    if (listed) onChange((d) => ({ ...d, foods: d.foods.map((f) => (f.id !== food.id ? f : f.id === listed.id ? listed : { ...f, shared: true })) }));
+  });
+}
+
 /** The camera on a product's barcode, or the number typed. A product scanned before needs no connection. */
 const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, open, setSheets }) => {
   const video = useRef<HTMLVideoElement>(null);
@@ -360,7 +368,10 @@ const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, 
     const show = (foodId: string) =>
       setSheets((s) => [...s.filter((x) => x.kind !== 'scan' && x.kind !== 'pick'), { kind: 'food', mealId: mealOnDay.meal.id, foodId }]);
     const saved = allFoods(foods.current).find((f) => f.barcode === found);
-    if (saved) return show(saved.id);
+    if (saved) {
+      shareInBackground(saved, onChange);
+      return show(saved.id);
+    }
     setState('looking');
     const result = await lookUpBarcode(found);
     if (closed.current) return;
@@ -434,7 +445,7 @@ const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, 
         {state === 'looking' && 'Finding the product…'}
         {state === 'blocked' && "Treise isn't allowed to use the camera. Allow it for this site in your browser's settings, or type the number under the barcode."}
         {state === 'no-camera' && "The camera didn't start. Close any other app that's using it and try again, or type the number under the barcode."}
-        {state === 'not_found' && `No product found for ${code}. Add it once from its label, and the barcode finds it next time.`}
+        {state === 'not_found' && `No product found for ${code}. Add it once from its label, and the barcode finds it next time, for everyone.`}
         {state === 'offline' && "Couldn't reach the product list. Check your connection, then try again, or add the food from its label."}
       </p>
       {(state === 'not_found' || state === 'offline') && (
@@ -462,7 +473,7 @@ const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, 
         </form>
       )}
       {typed.replace(/\D/g, '').length >= 12 && !typedCode && canType && <p className="wk-caption" role="status">That isn't a product barcode. Check each digit.</p>}
-      <p className="wk-caption">Products come from Open Food Facts, a free public list. Only the barcode's number is sent; the picture stays on your phone.</p>
+      <p className="wk-caption">Finds products in Treise's shared food list, then in Open Food Facts, a free public one. Only the barcode's number is sent; the picture stays on your phone.</p>
     </Sheet>
   );
 };
@@ -480,8 +491,12 @@ const NewFoodSheet: React.FC<MealSheetProps & { name: string; barcode?: string }
   const save = () => {
     if (!ready) return;
     triggerHaptic('medium');
-    const food: Food = { id: `own-${newNutritionId()}`, name: name.trim(), kind, unit, per: size as number, usual: size as number, numbers: numbersOf(draft), ...(barcode ? { barcode } : {}) };
-    onChange((d) => ({ ...d, foods: [food, ...d.foods] }));
+    const food: Food = {
+      id: barcode ? productFoodId(barcode) : `own-${newNutritionId()}`, name: name.trim(), kind, unit, per: size as number, usual: size as number, numbers: numbersOf(draft),
+      ...(barcode ? { barcode, source: 'label' as const } : {}),
+    };
+    onChange((d) => ({ ...d, foods: [food, ...d.foods.filter((f) => f.id !== food.id)] }));
+    if (barcode) shareInBackground(food, onChange);
     // On to how much of it was eaten, in place of this form and the search behind it.
     setSheets((s) => [...s.filter((x) => x.kind !== 'new-food' && x.kind !== 'pick' && x.kind !== 'scan'), { kind: 'food', mealId: mealOnDay.meal.id, foodId: food.id }]);
   };
@@ -504,6 +519,7 @@ const NewFoodSheet: React.FC<MealSheetProps & { name: string; barcode?: string }
       <NumberGrid draft={draft} onChange={setDraft} />
       <Segments label="Mostly" options={(Object.keys(KIND_LABEL) as FoodKind[]).map((k) => [k, KIND_LABEL[k]])} value={kind} onSelect={setKind} />
       <p className="wk-caption">Leave a number empty if the label doesn't give it.</p>
+      {barcode && <p className="wk-caption">With its calories, protein, carbs and fat, this is added to the shared food list for everyone who scans it. Nothing about you is sent with it.</p>}
     </Sheet>
   );
 };
@@ -590,7 +606,9 @@ const FoodSheet: React.FC<MealSheetProps & { entry?: FoodEntry; suggestion?: Mea
         <NumberField label="Amount" unit={base.unit === 'item' ? 'items' : base.unit} value={amountText} onChange={setAmountText} />
       </div>
       <StatRow sentenceLabels flush fitContent stats={numbersRow(numbers)} />
-      {base.foodId?.startsWith('barcode-') && <p className="wk-caption">From Open Food Facts. Check the numbers against the label.</p>}
+      {base.foodId?.startsWith('barcode-') && (
+        <p className="wk-caption">{data.foods.find((f) => f.id === base.foodId)?.source === 'label' ? 'Typed from its label.' : 'From Open Food Facts.'} Check the numbers against the label.</p>
+      )}
       {(!offeredBy || changed) && (
         <ul className="wk-object-rows">
           <ToggleRow

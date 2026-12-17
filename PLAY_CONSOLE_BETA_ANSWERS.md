@@ -12,6 +12,7 @@ Worked out from the code (version 1.2.2, version code 16: active days, Health Co
 | Active days logged by hand | Nowhere. Saved on the phone. | No |
 | Health Connect exercise sessions (type, title, start and end time) | Read on the phone by the Treise Android app and passed to the web app on the same phone. Never sent to a server. | No |
 | Renpho scale readings (weight, body composition) & guest profile (height, age, sex, last weight) | Sent directly between the scale and the phone over Bluetooth; saved on the phone. Never sent to a server. | No |
+| Food trial (off unless turned on for a phone with a private link): a scanned barcode's number, and a product's name and figures if typed from its label | Phone → Treise's Vercel function (`api/foods/barcode`) → Open Food Facts (number only, from the server) | Yes: the product, once, in the shared food list (Upstash). Nothing about the person |
 | Optional coach model download | Phone downloads files from huggingface.co. Sends none of the athlete's data. | No |
 
 ## Data safety form
@@ -26,6 +27,12 @@ Declare as **collected** (not shared):
   - Processed ephemerally: **Yes**
   - Required or optional: **Optional** (only when a wearable is connected)
   - Purpose: **App functionality**
+
+- **App activity → Other user-generated content** (a product's name and figures typed from its label, food trial only)
+  - Processed ephemerally: **No**
+  - Required or optional: **Optional**
+  - Purpose: **App functionality**
+  - Not linked to a person, so Delete All Data doesn't remove it; the privacy page says so and gives an address to ask for removal.
 
 Do **not** declare:
 
@@ -48,7 +55,7 @@ Do **not** declare:
 
 - **App access:** All functionality is available without special access (no login is required to use Treise; onboarding runs on-device, and Google sign-in / wearable connections are optional).
 - **Ads:** No ads.
-- **Content rating (IARC):** Complete questionnaire as a Utility / Fitness & Exercise app with no user-generated content, no violence, no gambling, and no location sharing.
+- **Content rating (IARC):** Complete questionnaire as a Utility / Fitness & Exercise app with no user-generated content, no violence, no gambling, and no location sharing. **Before Nutrition opens to others:** answer yes to user-generated content (people see product names that others typed), and have a way to report an entry.
 - **Target audience:** 18+ (strength training loads; avoids the Families policy).
 - **Account creation:** None in Treise's backend. Google sign-in only personalises the profile on the device, so no account deletion URL is needed. If Play asks anyway, give `https://treise.vercel.app/privacy.html`.
 - **Government, financial, news, COVID-19:** No.
