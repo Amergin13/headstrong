@@ -1,4 +1,6 @@
 import { triggerHaptic } from '../utils/haptics';
+import { formatSentenceCase } from '../utils/typography';
+import { getAppBridgeVersion, isIosApp, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
 
 /**
  * Reliable gym-floor rest alerts for locked or silent phones that NEVER permanently
@@ -11,13 +13,53 @@ import { triggerHaptic } from '../utils/haptics';
  *   ramped cleanly to zero and immediately suspended/closed so OS audio ducking releases.
  * - Combines multi-pulse vibration (`navigator.vibrate`) with Service Worker / Web
  *   Notifications (`tag: 'treise-rest-done'`) so alerts surface on lock screens.
+ * - In the iPhone app the page stops when the phone locks, so the app itself holds the alert: it is scheduled
+ *   when the rest starts (`scheduleNativeRestAlert`) and cancelled when the rest is skipped or seen.
  */
 
 export const REST_CHIME_MUTE_STORAGE_KEY = 'treise_rest_chime_muted_v1';
 
 export type RestNotificationStatus = 'unsupported' | 'default' | 'granted' | 'denied';
 
+/** The iPhone app's alert for the rest under way; one at a time. */
+export const REST_ALERT_ID = 'rest-done';
+
+const hasNativeRestAlerts = () => isIosApp() && getAppBridgeVersion() >= 6;
+let nativeStatus: RestNotificationStatus = 'default';
+
+/** Reads whether the iPhone lets the app alert, and again when that changes. Returns a function that stops listening. */
+export function watchRestNotificationStatus(onChange: (status: RestNotificationStatus) => void): () => void {
+  if (!hasNativeRestAlerts()) return () => undefined;
+  const off = onAppMessage((msg) => {
+    if (msg?.type !== 'reminder-status') return;
+    nativeStatus = msg.granted ? 'granted' : msg.denied ? 'denied' : 'default';
+    onChange(nativeStatus);
+  });
+  sendAppMessage({ type: 'reminder-status' });
+  return off;
+}
+
+const restDoneMessage = ({ exerciseName, nextLabel }: { exerciseName?: string; nextLabel?: string }) => {
+  const exercise = exerciseName ? formatSentenceCase(exerciseName) : '';
+  return {
+    title: 'Rest complete — ready to lift',
+    body: nextLabel
+      ? `Next up: ${nextLabel}${exercise ? ` (${exercise})` : ''}`
+      : exercise
+      ? `Next set of ${exercise} is ready.`
+      : 'Your rest timer is done.',
+  };
+};
+
+/** iPhone app: alerts when the rest ends, even locked. iOS shows nothing unless allowed, or while Treise is open. */
+export function scheduleNativeRestAlert(endsAt: number, next: { exerciseName?: string; nextLabel?: string }): () => void {
+  if (!hasNativeRestAlerts() || endsAt <= Date.now()) return () => undefined;
+  sendAppMessage({ type: 'reminder-set', id: REST_ALERT_ID, at: endsAt, ...restDoneMessage(next) });
+  return () => sendAppMessage({ type: 'reminder-cancel', id: REST_ALERT_ID });
+}
+
 export function getRestNotificationStatus(): RestNotificationStatus {
+  if (hasNativeRestAlerts()) return nativeStatus;
   if (typeof window === 'undefined' || typeof Notification === 'undefined') {
     return 'unsupported';
   }
@@ -25,6 +67,11 @@ export function getRestNotificationStatus(): RestNotificationStatus {
 }
 
 export async function requestRestNotificationPermission(): Promise<RestNotificationStatus> {
+  if (hasNativeRestAlerts()) {
+    // The answer arrives through watchRestNotificationStatus, also when it is changed in iPhone Settings.
+    openAppScreen('notifications');
+    return nativeStatus;
+  }
   if (typeof window === 'undefined' || typeof Notification === 'undefined') {
     return 'unsupported';
   }
@@ -125,13 +172,9 @@ export async function showLockScreenRestNotification(params: {
   exerciseName?: string;
   nextLabel?: string;
 }): Promise<boolean> {
-  if (getRestNotificationStatus() !== 'granted') return false;
-  const title = 'Rest complete — ready to lift';
-  const body = params.nextLabel
-    ? `Next up: ${params.nextLabel}${params.exerciseName ? ` (${params.exerciseName})` : ''}`
-    : params.exerciseName
-    ? `Next set of ${params.exerciseName} is ready.`
-    : 'Your rest timer is done.';
+  // The iPhone app holds its own alert (scheduleNativeRestAlert).
+  if (hasNativeRestAlerts() || getRestNotificationStatus() !== 'granted') return false;
+  const { title, body } = restDoneMessage(params);
 
   const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
     body,

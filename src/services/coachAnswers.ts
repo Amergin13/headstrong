@@ -35,6 +35,7 @@ import {
 import { calculateSessionTonnage, calculateWci } from '../engine/wci';
 import { formatShortDate, localDateString, parseLocalDate, DAY_MS, daysBetweenLocalDates, workoutDay } from '../utils/date';
 import { STRAVA_ENABLED } from './activitySources';
+import { isIosApp } from './healthConnectBridge';
 import { formatLength, formatPreciseWeight, formatWeight, unitToKg, WeightUnit } from '../utils/units';
 import {
   activeGoals,
@@ -869,6 +870,7 @@ export function answerAppHelp(topic: 'delete_workout' | 'connections' | 'your_da
   }
   if (topic === 'connections') {
     const strava = /\bstrava\b/.test(msg) && !STRAVA_ENABLED ? "Strava can't be connected to Treise at the moment. " : '';
+    if (isIosApp()) return `${strava}Treise connects to **Apple Health**, which brings in workouts, steps, sleep, heart rate and weight from Apple Watch and other apps that save there, and to a **Whoop**. Connect either one from **Settings → Activity apps**.`;
     const apple = /\bapple\b/.test(msg)
       ? "Apple Watch doesn't connect to Treise on this phone or in a browser; you can import an Apple Health export file instead. "
       : '';

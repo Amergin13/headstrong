@@ -21,12 +21,17 @@ final class WebViewController: UIViewController {
 
     private var webView: WKWebView!
     private var healthBridge: HealthKitBridge?
-    private let offlineLabel = UILabel()
+    private let offlineView = UIStackView()
+    private let backButton = UIButton(configuration: .filled())
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.allowsInlineMediaPlayback = true
+        // iOS runs the page's service worker (which reopens Treise without a connection) only in a web view
+        // limited to the domains in Info.plist's WKAppBoundDomains. A local test page is not one of them.
+        let boundDomains = Bundle.main.object(forInfoDictionaryKey: "WKAppBoundDomains") as? [String] ?? []
+        config.limitsNavigationsToAppBoundDomains = boundDomains.contains(Self.appURL.host ?? "")
         let controller = WKUserContentController()
         config.userContentController = controller
         // Lets the page tell the iOS app apart from Safari (alongside the treiseHealth handler).
@@ -63,21 +68,79 @@ final class WebViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        offlineLabel.text = "Treise needs a connection the first time it opens. Connect to the internet, then reopen the app."
-        offlineLabel.numberOfLines = 0
-        offlineLabel.textAlignment = .center
-        offlineLabel.textColor = .secondaryLabel
-        offlineLabel.font = .preferredFont(forTextStyle: .body)
-        offlineLabel.adjustsFontForContentSizeCategory = true
-        offlineLabel.isHidden = true
-        offlineLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(offlineLabel)
+        buildOfflineView()
+        buildBackButton()
+        NotificationBridge.shared.openPath = { [weak self] path in
+            guard let self, let url = URL(string: path, relativeTo: Self.appURL) else { return }
+            self.webView.load(URLRequest(url: url))
+        }
+        // Back online or back in the app after a failed first load: try again by itself.
+        NotificationCenter.default.addObserver(self, selector: #selector(retryIfOffline), name: UIApplication.didBecomeActiveNotification, object: nil)
+        loadApp()
+    }
+
+    private func buildOfflineView() {
+        let label = UILabel()
+        label.text = "Treise needs a connection the first time it opens."
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.textColor = .secondaryLabel
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        var style = UIButton.Configuration.gray()
+        style.title = "Try again"
+        style.cornerStyle = .large
+        style.buttonSize = .large
+        style.baseForegroundColor = .label
+        let button = UIButton(configuration: style, primaryAction: UIAction { [weak self] _ in self?.loadApp() })
+        offlineView.axis = .vertical
+        offlineView.alignment = .center
+        offlineView.spacing = 16
+        offlineView.addArrangedSubview(label)
+        offlineView.addArrangedSubview(button)
+        offlineView.isHidden = true
+        offlineView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(offlineView)
         NSLayoutConstraint.activate([
-            offlineLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            offlineLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            offlineLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            offlineView.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            offlineView.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            offlineView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
+    }
+
+    /// The way back from Whoop's sign-in page, which has none of its own.
+    private func buildBackButton() {
+        var style = UIButton.Configuration.filled()
+        style.title = "Back to Treise"
+        style.cornerStyle = .large
+        style.buttonSize = .large
+        style.baseBackgroundColor = UIColor(named: "LaunchBackground")
+        style.baseForegroundColor = .white
+        backButton.configuration = style
+        backButton.addAction(UIAction { [weak self] _ in self?.loadApp() }, for: .touchUpInside)
+        backButton.isHidden = true
+        backButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(backButton)
+        NSLayoutConstraint.activate([
+            backButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            backButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
+        ])
+    }
+
+    /// Another site's page expects white behind it; Treise draws its own dark background.
+    private func showAsOwnPage(_ own: Bool) {
+        webView.isOpaque = !own
+        webView.backgroundColor = own ? UIColor(named: "LaunchBackground") : .white
+        webView.scrollView.backgroundColor = webView.backgroundColor
+        backButton.isHidden = own
+    }
+
+    private func loadApp() {
         webView.load(URLRequest(url: Self.appURL))
+    }
+
+    @objc private func retryIfOffline() {
+        if !offlineView.isHidden { loadApp() }
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -145,13 +208,21 @@ extension WebViewController: WKNavigationDelegate {
         download.delegate = self
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        showAsOwnPage(webView.url?.host == Self.appURL.host)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        offlineLabel.isHidden = true
+        offlineView.isHidden = true
         healthBridge?.notifyPageReady()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        offlineLabel.isHidden = false
+        // A load replaced by another (or turned into a download) is not a failure.
+        let code = (error as NSError).code
+        if code == NSURLErrorCancelled || code == 102 { return }
+        // Only over an empty page: a link that fails later leaves the app as it is.
+        offlineView.isHidden = webView.url?.host != nil && webView.backForwardList.currentItem != nil
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

@@ -363,7 +363,7 @@ export const WatchSyncModal: React.FC<WatchSyncModalProps> = ({
   const body = (
     <>
       <p className="wk-body">
-        Auto-regulate daily training loads with biometric telemetry
+        Match each day&rsquo;s workout to how you&rsquo;ve recovered
       </p>
 
       {/* Provider Selector Tabs */}

@@ -9,6 +9,7 @@ import {
   rebaseIndexSeries,
   timelineCutoffDate,
 } from '../../services/progressSeries';
+import { isIosPlatform } from '../../services/healthConnectService';
 import { formatShortDate } from '../../utils/date';
 import { formatSentenceCase } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
@@ -276,7 +277,7 @@ const TargetDetail: React.FC<{ goal: AthleteGoal }> = ({ goal }) => {
               ? `You've reached today's target of ${m.target.toLocaleString()} steps.`
               : m.best > 0
               ? `${m.best.toLocaleString()} steps recorded today: ${remaining.toLocaleString()} to go.`
-              : 'No steps recorded today yet. Connect Health Connect or sync your watch to track your daily steps.'}
+              : `No steps recorded today yet. Connect ${isIosPlatform() ? 'Apple Health' : 'Health Connect'} or sync your watch to track your daily steps.`}
           </p>
           <p className="wk-caption mt-3">
             Set on {formatShortDate(m.createdOn, 'auto')}
