@@ -32,6 +32,7 @@ import {
   startHealthConnectBridge,
 } from '../../services/healthConnectBridge';
 import {
+  hasHealthReadings,
   formatOnboardingHealthSummary,
   importFromHealthConnectBridge,
   isIosPlatform,
@@ -233,6 +234,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [hcError, setHcError] = useState<string | null>(null);
   const [healthImport, setHealthImport] = useState<OnboardingHealthImportResult | null>(null);
   const autoPullAttemptedRef = useRef(false);
+  // iPhone: the App Store wants nothing to skip the system sheet before it shows (5.1.1(iv)); it has its own Don't Allow.
+  const [askedForHealth, setAskedForHealth] = useState(() => !isIosApp());
 
   const weightUnit: WeightUnit = returning ? profile.weightUnit || 'kg' : defaultUnit();
   const heightUnit = returning ? resolveHeightUnit(profile) : weightUnit === 'lb' ? 'ft_in' : 'cm';
@@ -355,7 +358,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         heightUnit,
         ...(healthImport?.latestBodyweightKg ? { bodyweightKg: healthImport.latestBodyweightKg } : {}),
       },
-      ...(healthImport ? { healthConnectConnected: true } : {}),
+      ...(healthFound ? { healthConnectConnected: true } : {}),
       ...(healthImport && healthImport.biometrics.length > 0 ? { importedBiometrics: healthImport.biometrics } : {}),
       ...(healthImport && healthImport.activities.length > 0 ? { importedActivities: healthImport.activities } : {}),
       ...(importedSpreadsheet ? { importedSpreadsheet } : {}),
@@ -416,6 +419,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   };
 
   const healthSummary = healthImport ? formatOnboardingHealthSummary(healthImport, weightUnit, heightUnit) : null;
+  // Android says when access is given; iOS doesn't, so there only data counts as connected.
+  const healthFound = Boolean(healthImport && (!isIosHealth || hasHealthReadings(healthImport)));
   const HeadingTag = inline ? 'h4' : 'h1';
 
   const heading = (text: string, className = 'wk-page-title') => (
@@ -676,13 +681,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         Treise reads your sleep, resting heart rate and HRV. On a low-recovery day it offers a lighter session, and you choose. Your weight, height and age come in too, so you never type them.
       </p>
       {evidence("Short sleep lowers strength on big lifts (Knowles et al., 2018). Overnight HRV tracks how you've recovered from training (Plews et al., 2013).")}
-      <p className="wk-caption mt-3">Read only. Stays on your phone.</p>
+      <p className="wk-caption mt-3">Read only. Stays on your phone unless you let the coach use Google&rsquo;s Gemini.</p>
       {healthImport && healthSummary && (
         <div role="status" className="wk-raised flex items-start gap-2 mt-4">
-          <Check className="w-4 h-4 shrink-0 mt-1" style={{ color: 'var(--wk-accent)' }} strokeWidth={2.4} aria-hidden="true" />
+          {healthFound && <Check className="w-4 h-4 shrink-0 mt-1" style={{ color: 'var(--wk-accent)' }} strokeWidth={2.4} aria-hidden="true" />}
           <div className="min-w-0">
-            <span className="wk-label block">Connected</span>
-            <p className="wk-caption mt-1" style={{ color: 'var(--color-text-primary)' }}>
+            {healthFound && <span className="wk-label block">Connected</span>}
+            <p className={healthFound ? 'wk-caption mt-1' : 'wk-caption'} style={{ color: 'var(--color-text-primary)' }}>
               {healthSummary}
             </p>
           </div>
@@ -706,8 +711,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             setHcError(null);
             if (hcHasAnyPermission) void pullFromHealthNow();
             else requestHealthConnectPermission();
+            setAskedForHealth(true);
           }, hcSyncing)}
-      {!healthReady && quietButton('Not now', finish)}
+      {!healthReady && askedForHealth && quietButton('Not now', finish)}
     </>
   );
 

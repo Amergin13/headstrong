@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Treise reads your workouts, steps, sleep, heart rate, HRV, weight, height, body fat, date of birth and sex from Apple Health to count active days, set today's training to your recovery, track your body and compare your lifts with strength standards for your age and sex. It never writes to Apple Health.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Treise only reads from Apple Health. It never adds or changes anything there.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -63,6 +65,7 @@
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>treise.vercel.app</string>
+		<string>whoop.com</string>
 	</array>
 </dict>
 </plist>

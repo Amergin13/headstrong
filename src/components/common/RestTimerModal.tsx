@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import type { RestTimerContext } from '../../services/setCompletion';
-import { fireRestCompleteAlerts, isRestChimeMuted } from '../../services/restAlerts';
+import { fireRestCompleteAlerts, isRestChimeMuted, scheduleNativeRestAlert } from '../../services/restAlerts';
 import { HeaderActionButton } from './Header';
 import { formatSentenceCase } from '../../utils/typography';
 
@@ -60,6 +60,12 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
       }
     };
   }, [isDone, endsAt]);
+
+  // iPhone app: the page stops when the phone locks, so the app holds the alert; closing the timer cancels it.
+  useEffect(
+    () => scheduleNativeRestAlert(endsAt, { exerciseName: context?.exerciseName, nextLabel: context?.nextLabel }),
+    [endsAt, context?.exerciseName, context?.nextLabel]
+  );
 
   useEffect(() => {
     if (isDone && !hasTriggeredDoneAlerts.current) {

@@ -421,7 +421,9 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   const [viewportMetrics, setViewportMetrics] = useState<{
     height: number | null;
     keyboardOpen: boolean;
-  }>({ height: null, keyboardOpen: false });
+    /** iPhone slides the page up for the keyboard; the sheet follows, or it leaves the screen. */
+    top: number;
+  }>({ height: null, keyboardOpen: false, top: 0 });
 
   const threadRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -555,7 +557,12 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     const syncViewport = () => {
       const currentHeight = Math.round(vv.height);
       const keyboardOpen = baselineHeight - currentHeight > 120;
-      setViewportMetrics({ height: currentHeight, keyboardOpen });
+      const top = Math.max(0, Math.round(vv.offsetTop));
+      setViewportMetrics((prev) =>
+        prev.height === currentHeight && prev.keyboardOpen === keyboardOpen && prev.top === top
+          ? prev
+          : { height: currentHeight, keyboardOpen, top }
+      );
       if (keyboardOpen && !wasKeyboardOpen && autoScrollLockedRef.current) {
         scrollThreadToBottom();
       }
@@ -1961,6 +1968,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         closing ? 'pointer-events-none' : ''
       }`}
       style={{
+        top: viewportMetrics.top,
         height: vvHeightPx ? `${vvHeightPx}px` : '100dvh',
       }}
     >
@@ -1970,10 +1978,11 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         tabIndex={-1}
         aria-hidden="true"
         onClick={requestClose}
-        className={`wk-backdrop-in absolute inset-0 w-full h-full cursor-default transition-[background-color,opacity] duration-300 ease-out ${
+        className={`wk-backdrop-in absolute inset-x-0 top-0 w-full cursor-default transition-[background-color,opacity] duration-300 ease-out ${
           closing ? 'opacity-0' : 'opacity-100'
         }`}
-        style={{ background: expanded ? 'var(--color-bg-scrim)' : 'rgb(var(--color-bg-canvas-rgb) / 0.5)' }}
+        // Taller than the space above the keyboard, so no undimmed page shows beside it.
+        style={{ height: '100lvh', background: expanded ? 'var(--color-bg-scrim)' : 'rgb(var(--color-bg-canvas-rgb) / 0.5)' }}
       />
       {sheetInner}
     </div>

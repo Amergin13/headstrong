@@ -23,6 +23,7 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
     init(webView: WKWebView) {
         self.webView = webView
         super.init()
+        NotificationBridge.shared.post = { [weak self] in self?.post($0) }
     }
 
     private var readObjectTypes: Set<HKObjectType> {
@@ -53,10 +54,13 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
         return set
     }
 
+    /// 6: notifications and haptics (NotificationBridge). Sent with every status too, since the page can miss the hello.
+    private static let bridgeVersion = 6
+
     func notifyPageReady() {
         post([
             "type": "hello",
-            "version": 5,
+            "version": Self.bridgeVersion,
             "provider": "apple_health"
         ])
     }
@@ -66,6 +70,11 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
               let data = raw.data(using: .utf8),
               let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let type = json["type"] as? String else {
+            return
+        }
+
+        if NotificationBridge.messageTypes.contains(type) {
+            NotificationBridge.shared.handle(type: type, message: json)
             return
         }
 
@@ -105,6 +114,7 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
         guard available else {
             post([
                 "type": "status",
+                "version": Self.bridgeVersion,
                 "provider": "apple_health",
                 "available": false,
                 "granted": false,
@@ -122,6 +132,7 @@ final class HealthKitBridge: NSObject, WKScriptMessageHandler {
             let authorized = self.requestedAuthorization || reqStatus == .unnecessary
             self.post([
                 "type": "status",
+                "version": Self.bridgeVersion,
                 "provider": "apple_health",
                 "available": true,
                 "granted": authorized,
