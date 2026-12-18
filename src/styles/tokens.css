@@ -115,7 +115,7 @@
   --color-status-positive: var(--palette-mint-400);
   --color-status-positive-soft: rgba(26, 227, 160, 0.14);
 
-  /* The one blue: a device reading or a neutral notice, never progress */
+  /* The one blue: a device reading, a neutral notice or the rest timer's ring, never progress */
   --color-status-info: var(--palette-blue-400);
   --color-status-info-soft: rgba(92, 184, 255, 0.16);
   --color-status-info-rgb: 92 184 255;

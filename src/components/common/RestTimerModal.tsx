@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { Minimize2, X } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import type { RestTimerContext } from '../../services/setCompletion';
 import { fireRestCompleteAlerts, isRestChimeMuted, scheduleNativeRestAlert } from '../../services/restAlerts';
@@ -12,32 +12,15 @@ interface RestTimerModalProps {
   /** When the rest ends (clock time, ms). */
   endsAt: number;
   context?: RestTimerContext;
-  /** The tab bar is on screen, so the timer sits above it; during a workout the tab bar is hidden. */
-  aboveNav?: boolean;
-  onDismiss: () => void;
+  /** The timer is in the nav bar at full size, so its "too light?" offer shows above the nav. */
+  expanded?: boolean;
 }
 
-/**
- * Rest timer between sets: the countdown, what comes next, and a close button. The rest length
- * is the program's (`planRestAfterSet`), so there is nothing to add, take away or pause; closing
- * it skips the rest. The chime and lock-screen alerts are set once in Settings. It is labelled
- * with the exercise and the next set so the athlete always knows what the countdown is for. It uses wall-clock time (`endsAt`) + visibility
- * resync + Service Worker lock-screen notifications + haptics + a brief Web Audio chime that
- * closes its AudioContext immediately so background gym music keeps playing uninterrupted.
- */
-export const RestTimerModal: React.FC<RestTimerModalProps> = ({
-  endsAt,
-  context,
-  aboveNav = true,
-  onDismiss,
-}) => {
+/** Seconds left in the rest, ticking on the wall clock and resyncing as soon as the phone is unlocked. */
+export function useRestSecondsLeft(endsAt: number): number {
   const [now, setNow] = useState(Date.now());
-  const [leverageApplied, setLeverageApplied] = useState(false);
-  const hasTriggeredDoneAlerts = useRef(false);
-
   const secondsRemaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
   const isDone = secondsRemaining === 0;
-
   useEffect(() => {
     if (isDone) return;
     const interval = setInterval(() => setNow(Date.now()), 250);
@@ -60,6 +43,110 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
       }
     };
   }, [isDone, endsAt]);
+  return secondsRemaining;
+}
+
+export const formatRestTime = (secs: number) => {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+};
+
+/**
+ * The countdown circle: minutes and seconds inside, and a blue ring that fills as the rest runs down
+ * (`--color-status-info`, the neutral notice blue). Full when the rest is over.
+ */
+export const RestTimerRing: React.FC<{ endsAt: number; startedAt?: number; size: number }> = ({ endsAt, startedAt, size }) => {
+  const secondsRemaining = useRestSecondsLeft(endsAt);
+  // A rest saved before the start time was kept counts from when it was reopened.
+  const [fallbackStart] = useState(() => Date.now());
+  const total = Math.max(1, endsAt - (startedAt ?? Math.min(fallbackStart, endsAt - 1000)));
+  const elapsed = Math.min(1, Math.max(0, 1 - (secondsRemaining * 1000) / total));
+  const stroke = 3;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative shrink-0 inline-flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="absolute inset-0 -rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-border-strong)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--color-status-info)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - elapsed)}
+          style={{ transition: 'stroke-dashoffset 250ms linear' }}
+        />
+      </svg>
+      <span className="wk-meta-title relative" style={{ color: 'var(--color-text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+        {formatRestTime(secondsRemaining)}
+      </span>
+    </span>
+  );
+};
+
+/**
+ * The rest timer at full size, in place of the tabs (the Treise button stays): the countdown circle, what
+ * comes next, and a button that shrinks it into the tabs. Once the rest is over the button closes it.
+ */
+export const RestTimerNavPanel: React.FC<{
+  endsAt: number;
+  startedAt?: number;
+  context?: RestTimerContext;
+  height: number;
+  onMinimise: () => void;
+  onDismiss: () => void;
+}> = ({ endsAt, startedAt, context, height, onMinimise, onDismiss }) => {
+  const isDone = useRestSecondsLeft(endsAt) === 0;
+  // The next set of the same exercise: "Next: set 2 of 3" over the exercise; a new exercise: "Next exercise" over its name.
+  const sameExercise = Boolean(context && /^(set \d|next warm-up)/.test(context.nextLabel));
+  const step = sameExercise && context ? context.nextLabel : 'next exercise';
+  const name = context ? formatSentenceCase(sameExercise ? context.exerciseName : context.nextLabel) : 'Your next set';
+  const caption = isDone ? 'Rest over' : sameExercise ? `Next: ${step}` : context ? 'Next exercise' : 'Resting';
+  return (
+    <section
+      aria-label="Rest timer"
+      className="flex-1 min-w-0 flex items-center gap-3 pl-2 pr-1 rounded-full backdrop-blur-2xl"
+      style={{
+        height: `${height}px`,
+        transition: 'height 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+        background: 'linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)',
+        border: '1px solid var(--color-border-strong)',
+        boxShadow: 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
+      }}
+    >
+      <RestTimerRing endsAt={endsAt} startedAt={startedAt} size={height - 14} />
+      <div className="flex-1 min-w-0" aria-live="polite">
+        <div className="wk-caption truncate">{caption}</div>
+        <div className="wk-meta-title truncate" style={{ color: 'var(--color-text-primary)' }}>
+          {name}
+        </div>
+      </div>
+      {isDone ? (
+        <HeaderActionButton icon={X} label="Close rest timer" onClick={onDismiss} />
+      ) : (
+        <HeaderActionButton icon={Minimize2} label="Minimise rest timer" onClick={onMinimise} />
+      )}
+    </section>
+  );
+};
+
+/**
+ * Rest between sets. The rest length is the program's (`planRestAfterSet`), so there is nothing to add, take
+ * away or pause; logging the next set starts the next rest. The countdown itself is in the nav bar
+ * (`RestTimerNavPanel`, or `RestTimerRing` in the tabs once minimised); this part stays mounted for the whole
+ * rest so its alerts fire once: wall-clock time (`endsAt`) + Service Worker lock-screen notifications + haptics
+ * + a brief Web Audio chime that closes its AudioContext immediately so background gym music keeps playing. The
+ * chime and lock-screen alerts are set once in Settings. It also holds the "too light?" offer above the nav.
+ */
+export const RestTimerModal: React.FC<RestTimerModalProps> = ({ endsAt, context, expanded = true }) => {
+  const [leverageApplied, setLeverageApplied] = useState(false);
+  const hasTriggeredDoneAlerts = useRef(false);
+  const isDone = useRestSecondsLeft(endsAt) === 0;
 
   // iPhone app: the page stops when the phone locks, so the app holds the alert; closing the timer cancels it.
   useEffect(
@@ -78,59 +165,19 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
     }
   }, [isDone, context?.exerciseName, context?.nextLabel]);
 
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
-  };
-
-  /** The next set names its exercise ("Bench press, set 2 of 3"); a next exercise names itself. */
-  const nextText = context
-    ? /^(set \d|next warm-up)/.test(context.nextLabel)
-      ? `${formatSentenceCase(context.exerciseName)}, ${context.nextLabel}`
-      : formatSentenceCase(context.nextLabel)
-    : '';
+  const showNudge = Boolean(context?.leverageUpgradeNudge);
+  const showStatus = Boolean(context?.recalibrationStatus) && !showNudge;
+  if (!expanded || (!showNudge && !showStatus)) return null;
 
   return (
     <aside
-      aria-label="Rest timer"
+      aria-label="Rest note"
       className="fixed left-3 right-3 z-40 max-w-md mx-auto"
-      style={{ bottom: `calc(${aboveNav ? 96 : 16}px + env(safe-area-inset-bottom, 0px))` }}
+      style={{ bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))' }}
     >
-      <div
-        className="wk-card transition-all duration-300 shadow-2xl"
-        style={{
-          border: '1px solid var(--color-border-subtle)',
-          ...(isDone ? { outline: '2px solid var(--color-state-selected)' } : {}),
-        }}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="wk-number" aria-live="off">
-              {formatTime(secondsRemaining)}
-            </div>
-            {nextText && (
-              <div className="wk-caption mt-1 truncate" aria-live="polite">
-                Next: {nextText}
-              </div>
-            )}
-          </div>
-          <HeaderActionButton
-            icon={X}
-            label={isDone ? 'Close rest timer' : 'Skip rest'}
-            onClick={() => {
-              triggerHaptic('light');
-              onDismiss();
-            }}
-          />
-        </div>
-
+      <div className="wk-card shadow-2xl" style={{ border: '1px solid var(--color-border-subtle)' }}>
         {context?.leverageUpgradeNudge && (
-          <div
-            className="mt-3 pt-3 flex flex-col gap-2 border-t"
-            style={{ borderColor: 'var(--color-border-subtle)' }}
-            aria-live="polite"
-          >
+          <div className="flex flex-col gap-2" aria-live="polite">
             {leverageApplied ? (
               <span className="wk-caption" style={{ color: 'var(--wk-accent)' }}>
                 Updated remaining sets to {context.leverageUpgradeNudge.suggestedName}.
@@ -156,21 +203,12 @@ export const RestTimerModal: React.FC<RestTimerModalProps> = ({
           </div>
         )}
 
-        {context?.recalibrationStatus && !context.leverageUpgradeNudge && (
-          <div
-            className="mt-3 pt-2 border-t wk-caption"
-            style={{
-              borderColor: 'var(--color-border-subtle)',
-              color: 'var(--color-text-secondary)',
-            }}
-            aria-live="polite"
-          >
-            {context.recalibrationStatus}
+        {showStatus && (
+          <div className="wk-caption" style={{ color: 'var(--color-text-secondary)' }} aria-live="polite">
+            {context?.recalibrationStatus}
           </div>
         )}
-
       </div>
     </aside>
   );
 };
-
