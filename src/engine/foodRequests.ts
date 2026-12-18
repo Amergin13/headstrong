@@ -119,6 +119,14 @@ function readMilkyCoffee(text: string, foods: readonly Food[]): SaidFood | strin
   };
 }
 
+/** Where a food's name ends and the description of it begins: "a sandwich that my wife made", "the pizza is about", "a wrap from the cafe". */
+const DESCRIBED = /\s*\b(?:that|which|who|it'?s|it|its|is|was|were|are|from|made|bought|about|around|roughly|approximately|approx|maybe|probably|i|i'd|i'm|we|my\s+(?:wife|husband|partner|mum|mom|dad|friend)|at)\b.*$|\s+[-–—]\s.*$/i;
+/** A food's name only, never the sentence it was said in: what is logged is a food, not a description of one. */
+export function foodNameSaid(text: string): string {
+  const name = text.replace(/\s+/g, ' ').trim().replace(/^(?:(?:of|some|my|the|a|an|this|that|these|those)\s+)+/i, '').replace(DESCRIBED, '').replace(/\s+(?:with|and|of|or)$/i, '').trim();
+  return /[a-z]{2}/i.test(name) ? name : '';
+}
+
 const withoutNutrients = (text: string) =>
   text.replace(/\b\d[\d.,]*\s*(?:k?cals?|calories?|g(?:rams?)?\s*(?:of\s+)?(?:protein|carbs?|fat|fibre|fiber))\b|\b(?:protein|carbs?|fat|fibre|fiber)\s*:?\s*\d[\d.]*\s*g?\b/gi, ' , ').replace(/,\s*(?:with|and|of)\b/gi, ', ').replace(/\b(?:with|has|and|is|that's|of)\b(?=\s*(?:,|$))/gi, ' ').replace(/[,\s]+/g, ' ').trim();
 
@@ -133,8 +141,8 @@ export function readSaidFoods(text: string, data: NutritionData): { foods: SaidF
   const stated = said.kcal === undefined && isWhole ? { ...said, kcal: kcalFromMacros(said) } : said;
   if (stated.kcal !== undefined) {
     const m = readMeasure(withoutNutrients(text));
-    const name = m.rest.replace(/^(of|some|my)\s+/i, '').replace(/\s+with$/i, '').trim();
-    if (!/[a-z]{2}/i.test(name)) return out;
+    const name = foodNameSaid(m.rest);
+    if (!name) return out;
     out.foods.push({ name: name.charAt(0).toUpperCase() + name.slice(1), amount: m.amount ?? 1, unit: m.amount ? m.unit : 'item', numbers: stated, kind: 'other' });
     return out;
   }
@@ -142,8 +150,8 @@ export function readSaidFoods(text: string, data: NutritionData): { foods: SaidF
     const m = readMeasure(part);
     const food = findSaidFood(m.rest, known);
     if (!food) {
-      const name = m.rest.replace(PREPARED, ' ').replace(/\s+/g, ' ').trim();
-      if (/[a-z]{2}/i.test(name)) out.unknown.push(name.toLowerCase());
+      const name = foodNameSaid(m.rest.replace(PREPARED, ' '));
+      if (name) out.unknown.push(name.toLowerCase());
       return;
     }
     const numbers = m.amount === undefined ? undefined : numbersForMeasure(food, m.amount, m.unit);

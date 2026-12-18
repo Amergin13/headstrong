@@ -12,6 +12,7 @@ import { promptOnDeviceModel } from './onDeviceModel';
 import { vagueTermIn } from '../engine/contentStrategy';
 import { clinicalAdviceIn } from './factChecks';
 import type { FoodNumbers } from '../engine/nutrition';
+import { foodNameSaid } from '../engine/foodRequests';
 
 export interface FoodPhotoItem {
   name: string;
@@ -56,7 +57,8 @@ export function readFoodPhotoReply(reply: string): FoodPhotoItem[] | undefined {
   const items: FoodPhotoItem[] = [];
   for (const r of raw.slice(0, MAX_ITEMS)) {
     const row = (r ?? {}) as Record<string, unknown>;
-    const name = typeof row.name === 'string' ? row.name.replace(/\s+/g, ' ').trim() : '';
+    // Only the food's name, never a description of it: the same reading as a food typed in the coach.
+    const name = typeof row.name === 'string' ? foodNameSaid(row.name) : '';
     const grams = replyNumber(row.grams);
     const kcal = replyNumber(row.kcal);
     const proteinG = replyNumber(row.protein_g);
