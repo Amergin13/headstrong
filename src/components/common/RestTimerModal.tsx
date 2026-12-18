@@ -100,32 +100,61 @@ export const RestTimerNavPanel: React.FC<{
   height: number;
   onMinimise: () => void;
   onDismiss: () => void;
-}> = ({ endsAt, startedAt, context, height, onMinimise, onDismiss }) => {
+  /** Scrolls the workout to the exercise named in the timer. */
+  onShowNext?: (exerciseId: string) => void;
+}> = ({ endsAt, startedAt, context, height, onMinimise, onDismiss, onShowNext }) => {
   const isDone = useRestSecondsLeft(endsAt) === 0;
   // The next set of the same exercise: "Next: set 2 of 3" over the exercise; a new exercise: "Next exercise" over its name.
   const sameExercise = Boolean(context && /^(set \d|next warm-up)/.test(context.nextLabel));
   const step = sameExercise && context ? context.nextLabel : 'next exercise';
   const name = context ? formatSentenceCase(sameExercise ? context.exerciseName : context.nextLabel) : 'Your next set';
   const caption = isDone ? 'Rest over' : sameExercise ? `Next: ${step}` : context ? 'Next exercise' : 'Resting';
+  const ringSize = height - 14;
+  // The same space round the ring (left, top, bottom) and round the button's face (right, top, bottom);
+  // the button is 44 wide with a -4 margin, so its 36 face sits exactly the padding from the edge.
+  const inner = height - 2;
+  const nextExerciseId = context?.nextExerciseId;
+  const lines = (
+    <>
+      <span className="block wk-caption truncate">{caption}</span>
+      <span className="block wk-meta-title truncate" style={{ color: 'var(--color-text-primary)' }}>
+        {name}
+      </span>
+    </>
+  );
   return (
     <section
       aria-label="Rest timer"
-      className="flex-1 min-w-0 flex items-center gap-3 pl-2 pr-1 rounded-full backdrop-blur-2xl"
+      className="flex-1 min-w-0 flex items-center gap-3 rounded-full backdrop-blur-2xl"
       style={{
         height: `${height}px`,
+        paddingLeft: `${(inner - ringSize) / 2}px`,
+        paddingRight: `${(inner - 36) / 2}px`,
         transition: 'height 300ms cubic-bezier(0.22, 1, 0.36, 1)',
         background: 'linear-gradient(180deg, rgb(var(--color-bg-surface-rgb) / 0.92) 0%, rgb(var(--color-bg-canvas-rgb) / 0.96) 100%)',
         border: '1px solid var(--color-border-strong)',
         boxShadow: 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
       }}
     >
-      <RestTimerRing endsAt={endsAt} startedAt={startedAt} size={height - 14} />
-      <div className="flex-1 min-w-0" aria-live="polite">
-        <div className="wk-caption truncate">{caption}</div>
-        <div className="wk-meta-title truncate" style={{ color: 'var(--color-text-primary)' }}>
-          {name}
+      <RestTimerRing endsAt={endsAt} startedAt={startedAt} size={ringSize} />
+      {nextExerciseId && onShowNext ? (
+        <button
+          type="button"
+          className="wk-tap flex-1 min-w-0 self-stretch flex flex-col justify-center text-left"
+          aria-live="polite"
+          aria-label={`${caption}: ${name}. Show it in the workout`}
+          onClick={() => {
+            triggerHaptic('light');
+            onShowNext(nextExerciseId);
+          }}
+        >
+          {lines}
+        </button>
+      ) : (
+        <div className="flex-1 min-w-0" aria-live="polite">
+          {lines}
         </div>
-      </div>
+      )}
       {isDone ? (
         <HeaderActionButton icon={X} label="Close rest timer" onClick={onDismiss} />
       ) : (

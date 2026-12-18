@@ -2187,6 +2187,7 @@ export const App: React.FC = () => {
             onFinishWorkout={handleFinishWorkout}
             onCloseFinish={handleCloseFinish}
             resting={Boolean(restTimer)}
+            restNextSetId={restTimer?.context?.nextSetId}
             onShiftWorkout={handleShiftWorkout}
             onSwitchLocation={handleSwitchTrainingLocation}
             onOpenProgram={() => {
@@ -2579,6 +2580,14 @@ export const App: React.FC = () => {
                 onMinimise: () => setRestMinimised(true),
                 onExpand: () => setRestMinimised(false),
                 onDismiss: () => setRestTimer(null),
+                onShowNext: (exerciseId: string) => {
+                  const card = document.getElementById(`exercise-${exerciseId}`);
+                  if (!card) return;
+                  // Below the workout bar that docks at the top once the page is scrolled.
+                  const dock = document.querySelector<HTMLElement>('.wk-sticky-dock')?.offsetHeight ?? 0;
+                  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                  window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - dock - 12, behavior: still ? 'auto' : 'smooth' });
+                },
               }
             : undefined
         }

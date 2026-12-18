@@ -26,6 +26,8 @@ interface NavigationBarProps {
     onMinimise: () => void;
     onExpand: () => void;
     onDismiss: () => void;
+    /** Scrolls the workout to the exercise the timer names. */
+    onShowNext?: (exerciseId: string) => void;
   };
 }
 
@@ -183,6 +185,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             height={contracted ? 56 : 64}
             onMinimise={rest.onMinimise}
             onDismiss={rest.onDismiss}
+            onShowNext={rest.onShowNext}
           />
         ) : (
         /* Connected segmented menu for primary app destinations */
