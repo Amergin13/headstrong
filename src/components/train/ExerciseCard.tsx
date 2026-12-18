@@ -27,6 +27,8 @@ import { isUnilateralExercise } from '../../services/movementStandards';
 import { isExerciseComplete, isWorkingSet } from '../../engine/sets';
 
 interface ExerciseCardProps {
+  /** The workout's next set to do (`nextSetToDo`); its number is circled in the rest timer's blue. */
+  nextSetId?: string;
   exerciseIndex?: number;
   totalExercises?: number;
   exercise: ExerciseSession;
@@ -63,6 +65,7 @@ interface ExerciseCardProps {
 }
 
 export const ExerciseCard: React.FC<ExerciseCardProps> = ({
+  nextSetId,
   exercise,
   exerciseDef,
   exerciseCatalog = [],
@@ -172,7 +175,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   ];
 
   return (
-    <section aria-label={exercise.name} className="wk-card">
+    <section id={`exercise-${exercise.id}`} aria-label={exercise.name} className="wk-card">
       {/* Title & 3-dot exercise options menu (details, swap, notes) */}
       <div className="wk-card-header">
         <div className="min-w-0">
@@ -288,6 +291,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                 <SetRow
                   key={s.id}
                   set={s}
+                  isNext={s.id === nextSetId}
                   displayBadge={displayBadge}
                   displayLabel={displayLabel}
                   previous={previous}

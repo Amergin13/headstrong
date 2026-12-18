@@ -10,6 +10,10 @@ import { formatWeight, WeightUnit } from '../utils/units';
 export interface RestTimerContext {
   exerciseName: string;
   nextLabel: string;
+  /** The workout exercise that holds the next set, so tapping its name in the rest timer scrolls to it. */
+  nextExerciseId?: string;
+  /** The next set to do; the set table circles its number in the rest timer's blue. */
+  nextSetId?: string;
   restReason?: string;
   /** Calm 1-line status shown inside the rest bar after Set-1 recalibration updates Sets 2..N. */
   recalibrationStatus?: string;
@@ -57,6 +61,20 @@ export function loadActiveRest(now: number = Date.now()): ActiveRest | null {
   }
 }
 
+/**
+ * The set to do next: the one the running rest names while it is still to do, otherwise the first set still
+ * to do after the last one logged (in workout order), otherwise the first set still to do.
+ */
+export function nextSetToDo(workout: WorkoutSession, restNextSetId?: string): string | undefined {
+  const sets = workout.exercises.flatMap((e) => e.sets);
+  if (restNextSetId && sets.some((s) => s.id === restNextSetId && !s.completed)) return restNextSetId;
+  let lastDone = -1;
+  sets.forEach((s, i) => {
+    if (s.completed) lastDone = i;
+  });
+  return (sets.slice(lastDone + 1).find((s) => !s.completed) ?? sets.find((s) => !s.completed))?.id;
+}
+
 export interface RestPlan {
   /** 0 = go straight to the next exercise (superset / giant set). */
   seconds: number;
@@ -81,6 +99,11 @@ export function planRestAfterSet(
   const nextSet = exercise.sets.find((s) => !s.completed && s.id !== completedSetId);
   const exIdx = workout.exercises.findIndex((e) => e.id === exercise.id);
   const nextExercise = workout.exercises.slice(exIdx + 1).find((e) => e.sets.some((s) => !s.completed));
+  const nextUp = nextSet
+    ? { exerciseId: exercise.id, setId: nextSet.id }
+    : nextExercise
+    ? { exerciseId: nextExercise.id, setId: nextExercise.sets.find((s) => !s.completed)?.id }
+    : undefined;
 
   const nextLabel = nextSet
     ? isWorking(nextSet)
@@ -95,6 +118,7 @@ export function planRestAfterSet(
     context: {
       exerciseName: exercise.name,
       nextLabel,
+      ...(nextUp ? { nextExerciseId: nextUp.exerciseId, nextSetId: nextUp.setId } : {}),
       restReason: hasPlannedRest ? 'planned rest' : isCompound ? 'heavy lift, 2–3 min' : 'smaller muscle, 60–90 s',
     },
   };

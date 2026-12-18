@@ -35,6 +35,8 @@ interface SetRowProps {
   setupLabelOverride?: string | null;
   /** True for uncalibrated variable machines/cables where Set 1 skips load guessing. */
   isEffortOnly?: boolean;
+  /** The workout's next set to do: its number is circled in the rest timer's blue. */
+  isNext?: boolean;
   onUpdate: (updated: Partial<WorkoutSet>) => void;
   onComplete: () => void;
 }
@@ -82,6 +84,7 @@ export const DoneButton: React.FC<{ done: boolean; celebrating?: boolean; label:
 
 export const SetRow: React.FC<SetRowProps> = ({
   set,
+  isNext = false,
   previous,
   isBodyweight = false,
   isDumbbell = false,
@@ -191,17 +194,26 @@ export const SetRow: React.FC<SetRowProps> = ({
     <div
       className="grid items-center relative"
       style={{ gridTemplateColumns: showRir ? SET_TABLE_COLUMNS : SET_TABLE_COLUMNS_NO_RIR, columnGap: SET_TABLE_GAP }}
-      aria-label={label}
+      aria-label={isNext ? `${label}, next` : label}
     >
       {celebration > 0 && set.completed && (
         <span key={`flash-${celebration}`} className="wk-row-flash" aria-hidden="true" />
       )}
       <span
         className="wk-meta-title text-center tabular-numbers"
-        style={{ color: 'var(--wk-muted)' }}
+        style={{ color: isNext ? 'var(--color-text-primary)' : 'var(--wk-muted)' }}
         title={label}
       >
-        {badge}
+        {isNext ? (
+          <span
+            className="inline-flex items-center justify-center rounded-full"
+            style={{ width: 30, height: 30, boxShadow: 'inset 0 0 0 2px var(--color-status-info)' }}
+          >
+            {badge}
+          </span>
+        ) : (
+          badge
+        )}
       </span>
 
       <button
