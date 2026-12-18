@@ -56,8 +56,10 @@ import {
   AlertTriangle,
   Sparkles,
   RefreshCw,
+  Camera,
 } from 'lucide-react';
-import { HeaderActionButton } from '../common/Header';
+import { HeaderActionButton, PhotoInputButton } from '../common/Header';
+import { shrinkFoodPhoto } from '../../services/foodPhoto';
 import { MuscleProgressCard } from '../analytics/MuscleProgressCard';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { StrengthLevelsCard } from '../analytics/StrengthLevelsCard';
@@ -90,6 +92,8 @@ interface AICoachChatModalProps {
   foodTarget?: string;
   /** Food data the coach may log to, only where Nutrition shows. */
   nutrition?: CoachNutrition;
+  /** A food photo from the camera button (Nutrition only): Nutrition opens it as a best guess to check. */
+  onFoodPhoto?: (photo: string) => void;
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
   onClose: () => void;
@@ -324,6 +328,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   foodToday,
   foodTarget,
   nutrition,
+  onFoodPhoto,
   knowledgeGraph,
   place,
   onClose,
@@ -1910,6 +1915,11 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
             }}
           >
+            {nutrition && onFoodPhoto && (
+              <span className="-ml-2 self-center">
+                <PhotoInputButton icon={Camera} label="Photo of food" onFile={(file) => void shrinkFoodPhoto(file).then(({ dataUrl }) => onFoodPhoto(dataUrl), () => undefined)} />
+              </span>
+            )}
             <textarea
               ref={inputRef}
               rows={1}

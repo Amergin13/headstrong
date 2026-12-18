@@ -575,6 +575,8 @@ A trial for the owner's own use, not a decision on H3. Nobody else sees it: the 
 - [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
 - [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model (suite 86, `food-never-sent`); the shared food list holds products, not people.
 - [x] Suite 91 and UC10 of the gold standard.
+- [x] A photo of food gives a best guess the athlete checks (2026-12-18, `claude/h3-01-food-photo`): the camera button in the food search, a meal's menu and the coach chat. The photo is made small on the phone and sent once, only with the cloud coach allowed, to Gemini through the stateless proxy (`foodPhoto.ts`, `readPromptImage`). Every food in the reply is checked (name, 1 g to 2 kg, macros that add up to the calories); the athlete fixes or takes off each food, and nothing is logged until Add. Typed food is still never sent to a model.
+- [ ] Try food photos with a real phone's camera (needs you).
 - [ ] Scan real products with a real phone's camera (needs you).
 - [ ] Two weeks of use on a real phone (needs you).
 - [ ] Before anyone else sees it: a dietitian's review, the privacy page and store listings, and the H3 decision.
