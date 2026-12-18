@@ -365,9 +365,10 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
   );
   const strengthInsight = useGoalSummaryText(strengthSummary, !calibrating && hasWidget('strength-standards'));
 
-  const openLogWeight = () => {
+  /** `stay`: log from where the athlete is (Strength standards) and come back to it, not to Body. */
+  const openLogWeight = (stay = false) => {
     setOpenGoalId(null);
-    setDetail('weight');
+    if (!stay) setDetail('weight');
     setLogModalMode('weight');
     setShowLogModal(true);
   };
@@ -446,7 +447,8 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
 
   const handleSaveAndShowComposition = (entry: MeasurementEntry) => {
     onSaveMeasurements(entry);
-    setDetail(logModalMode === 'weight' ? 'weight' : 'measurements');
+    // Logged from Strength standards: stay there, where the standards now appear.
+    if (detail !== 'standards') setDetail(logModalMode === 'weight' ? 'weight' : 'measurements');
   };
 
   const logWeightPrompt = (
@@ -461,7 +463,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
         type="button"
         onClick={() => {
           triggerHaptic('light');
-          openLogWeight();
+          openLogWeight(true);
         }}
         className="wk-button mt-4 active:scale-[0.98] transition-transform"
         style={{ background: 'var(--color-action-primary-bg)', color: 'var(--color-action-primary-fg)' }}
@@ -764,42 +766,52 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
               )
             ) : (
               <>
-                {personalBests.length > 0 ? (
-                <section className="wk-card" aria-label="Personal bests">
-                  <p className="wk-body max-w-prose">Your heaviest logged set, best 1-rep max and estimated max on each exercise, A to Z.</p>
-                  {personalBests.length > 6 && (
-                    <div className="relative mt-3">
-                      <Search
-                        className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        style={{ color: 'var(--color-text-muted)' }}
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="strength-bests-search"
-                        type="search"
-                        value={bestsSearchQuery}
-                        onChange={(e) => setBestsSearchQuery(e.target.value)}
-                        placeholder="Search exercises…"
-                        aria-label="Search personal bests by exercise"
-                        className="wk-field w-full pl-10"
-                      />
-                    </div>
-                  )}
-                  <ul className="wk-object-rows mt-3" aria-label="Personal bests">
-                    {[...personalBests]
-                      .filter((b) => {
-                        const q = bestsSearchQuery.trim().toLowerCase();
-                        return !q || b.exerciseName.toLowerCase().includes(q);
-                      })
-                      .sort((a, b) => a.exerciseName.localeCompare(b.exerciseName, undefined, { sensitivity: 'base' }))
-                      .map((b) => renderBestRow(b))}
+                {/* Every exercise in the library, A to Z: one already logged shows its bests; any opens its details. */}
+                <section className="wk-card" aria-label="Exercises">
+                  <p className="wk-body max-w-prose">
+                    {personalBests.length > 0
+                      ? 'Every exercise, A to Z. Ones you have logged show your heaviest set, best 1-rep max and estimated max.'
+                      : 'Every exercise, A to Z. Open one to see how it is done; your bests appear here once you log it.'}
+                  </p>
+                  <div className="relative mt-3">
+                    <Search
+                      className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: 'var(--color-text-muted)' }}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="strength-bests-search"
+                      type="search"
+                      value={bestsSearchQuery}
+                      onChange={(e) => setBestsSearchQuery(e.target.value)}
+                      placeholder="Search exercises…"
+                      aria-label="Search exercises"
+                      className="wk-field w-full pl-10"
+                    />
+                  </div>
+                  <ul className="wk-object-rows mt-3" aria-label="Exercises">
+                    {(() => {
+                      const q = bestsSearchQuery.trim().toLowerCase();
+                      const bestById = new Map(personalBests.map((b) => [b.exerciseId, b]));
+                      // A logged exercise that is not in the library (an imported one) is listed too.
+                      const all = [
+                        ...exerciseCatalog.map((d) => ({ id: d.id, name: d.name })),
+                        ...personalBests.filter((b) => !catalogById.has(b.exerciseId)).map((b) => ({ id: b.exerciseId, name: b.exerciseName })),
+                      ];
+                      return all
+                        .filter((d) => !q || d.name.toLowerCase().includes(q))
+                        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+                        .map((d) => {
+                          const best = bestById.get(d.id);
+                          return best ? (
+                            renderBestRow(best)
+                          ) : (
+                            <ExerciseRow key={d.id} name={d.name} onOpen={() => setInspectedExerciseId(d.id)} />
+                          );
+                        });
+                    })()}
                   </ul>
                 </section>
-              ) : (
-                <div className="wk-card">
-                  <p className="wk-body">Finish a workout and your best set on each lift appears here.</p>
-                </div>
-              )}
                 <p className="wk-caption max-w-prose">
                 Last {RECENT_DAYS} days: {recent.workouts.toLocaleString()} workouts, {recent.reps.toLocaleString()} reps, {whole(recent.volumeKg)} {units.unit} lifted. All time:{' '}
                 {lifetime.workouts.toLocaleString()} workouts.
@@ -1335,7 +1347,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
           weightIndex={weightIndex}
           supporting={compositionCharts.filter((c) => (c.id === 'lean-mass' || c.id === 'waist') && c.points.length > 0)}
           onOpenGoal={setOpenGoalId}
-          onLogWeight={openLogWeight}
+          onLogWeight={() => openLogWeight()}
           onLogMeasurements={() => openLogMeasurements('waist')}
           onAskCoach={
             onOpenCoach

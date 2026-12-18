@@ -355,6 +355,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] No briefing card or Start workout button on the Workout tab: the exercise list leads and logging the first set starts the workout. A first week still shows how to find starting weights; low recovery and its "Go lighter today" show in the recovery advisory.
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
+- [x] Main goal card for every goal (2026-12-18, UC6): line 1 the goal's principle (Get Lean: "Fat loss comes from a daily calorie deficit combined with heavy, hard sets, spread across 4 workouts so you retain muscle."; Stay Lean and Build Muscle in the same shape), line 2 the weight pace with one food step. "Why this program" and "Partly on track" are gone from the card. The Program menu has Change goal (Progress's goal settings) instead of Add custom exercise, which moved to Workout's Add exercise when the search finds nothing.
 
 ### H1-04 All copy follows the guidelines
 
@@ -473,6 +474,8 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - [x] Briefing lines (2026-12-09, `claude/h1-06-briefing-lines`): header `Week {n}: {phase}`; line 1 is the week from `blockWeekLine` (matches `BLOCK_WEEKS` for the goal, so staying lean never reads "1 rep in the tank"); line 2 is today from `buildWorkoutBriefingLine` (`src/services/workoutBriefing.ts`), first match of calibration, first workout back, lighter weights chosen, muscles recovering, low recovery score, changed exercises, first time, recovered (wearable score or rest time alone). When line 2 is about recovery the briefing carries the lighter-weight option and the recovery card waits until Start. Suite 87. No "First up" row: the exercise list right below already shows the first lift.
 - [x] Calm rest timer (2026-12-10, `claude/h1-06-calm-rest-timer`): the timer shows the countdown, what comes next ("Next: Bench press, set 2 of 3") and a close button that skips the rest. The rest length is the program's, so +30 s and pause are gone; the chime switch and the lock-screen alert permission moved to Settings (Training), with the exercise header, rest reason, "Lock-screen on" and Go pill removed. The set-1 recalibration line and the step-up chip still appear when they apply.
 - [x] Rest timer in the nav bar (2026-12-18, `claude/h1-06-rest-timer-nav`): the tab bar stays during a workout. While a rest runs, the timer takes the tabs' place (the Treise button stays): a circle with the minutes and seconds inside and a blue ring that fills as the rest runs down, what comes next ("Next: set 2 of 3" over the exercise) and a button that shrinks it to a ring in the tabs; tapping the ring opens it again. Once the rest is over the button closes it. Logging the next set starts the next rest, so there is no skip button.
+- [x] The minimised rest timer is the Workout tab's icon (2026-12-18, `claude/h1-06-rest-ring-workout-tab`): no extra item in the tab bar. On the Workout screen tapping the ring opens the timer again; from any other screen it goes back to the workout. The full-size timer shows only on the Workout screen.
+- [x] Releases reach the iPhone and Android apps without closing them (2026-12-18): an open app kept the page it started with, so a release showed only once the app was closed. Returning to the app now compares the live page's script with the running one and reloads when it changed (not while a field is being typed in).
 - [ ] Fix the gaps; add the budget to the UC2 walk-through.
 
 **Done when:** the budget is met on a phone in UC2 and UC3.
@@ -547,6 +550,7 @@ Screens that render are not proof that the app works. Using the app end to end o
 - [ ] Walk the same standards on a real Android phone and an iPhone (needs you): back gestures, the keyboard and the lock-screen rest alert can't be checked here.
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
+- [x] Strength before anything is logged (2026-12-17, UC7.2): Log weight on Strength standards opened Body and left the athlete there; it now saves and stays on Strength, where the standards appear. Exercises lists the whole library, not only exercises already finished. A workout card shows no empty "No history yet" chart, since its first line already says today's sets set the starting point.
 
 ### H3-01 Nutrition on one phone
 

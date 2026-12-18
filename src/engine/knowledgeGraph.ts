@@ -1207,7 +1207,7 @@ export const TREISE_DESIGN_SYSTEM: DesignSystemComponent[] = [
     logic: {
       rules: [
         '.wk-pill (background: var(--wk-pill) / var(--color-bg-surface-control), 1px solid var(--color-border-subtle), border-radius: var(--radius-inset) / 8px, min-height: 24px, color: var(--color-text-secondary), 12px/500 normal-case +0.01em) is reserved strictly for non-interactive informational badges (e.g. Watch, Fitbit, Balanced, Up next, A1) and must never be used on <button> elements.',
-        'Colour roles are codified in COLOUR_ROLES: Progress = --color-status-positive (done, goal met, favourable change; never selection or decoration), Selected = --color-state-selected (white), Device reading = --color-status-info, The wrong way or take care = --color-status-warning, Stop or error = --color-status-danger (never training data), Neutral = --color-status-neutral.',
+        'Colour roles are codified in COLOUR_ROLES: Progress = --color-status-positive (done, goal met, favourable change; never selection or decoration), Selected = --color-state-selected (white), Information = --color-status-info (where the athlete is now, device readings), The wrong way or take care = --color-status-warning, Stop or error = --color-status-danger (never training data), Neutral = --color-status-neutral.',
         'Goal types and third-party services never receive custom brand or goal-specific colors; danger text on dark slate uses --color-status-danger (>= 4.65:1 AA).',
       ],
       variants: {

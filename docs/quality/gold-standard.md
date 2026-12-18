@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**94 of 94 met.**
+**96 of 96 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -37,7 +37,7 @@ Between sets, with one hand, the athlete sees the next set, logs it in one tap a
 | UC2.7 | An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the program alone. | Met |
 | UC2.8 | “Last workout” opens the most recent one, and a number corrected there is corrected everywhere. | Met |
 | UC2.9 | A note stays with its exercise: it is there after closing the app and the next time the exercise comes round. | Met |
-| UC2.10 | Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again. | Met |
+| UC2.10 | Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks to a ring in place of the Workout icon that opens it again, or leads back to the workout from another screen. | Met |
 | UC2.11 | Any workout of the week can be done first; the one it replaces stays in the week. | Met |
 
 ## UC3: Next session: weights, reps and sets move correctly
@@ -85,40 +85,42 @@ A bad night changes the advice, never the athlete’s freedom to train.
 
 In one look: what this week holds, whether the program is working, and one change worth making.
 
-**12 of 12 met**
+**13 of 13 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
-| UC6.1 | How fast weight is changing is the same number on Program, Progress, the goal page and Body. | Met |
-| UC6.2 | Whether lifts are getting stronger has one answer on Progress and the goal page. | Met |
-| UC6.3 | Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out. | Met |
-| UC6.4 | A missed workout waits for the next training day; nothing is dropped. | Met |
-| UC6.5 | Changing program keeps the training history, and the old program’s place. | Met |
-| UC6.6 | Finishing the last week starts the next round of the program at today’s weights, with every workout kept. | Met |
-| UC6.7 | Restarting the program asks first, goes back to week 1 and keeps every logged workout. | Met |
-| UC6.8 | The training days picked hold every workout, on Workout and Program alike. | Met |
-| UC6.9 | A dismissed suggestion does not come back when the app is opened again. | Met |
-| UC6.10 | Every change made to the program can be undone at once, and the program is as it was. | Met |
-| UC6.11 | An exercise of the athlete’s own can be added and trained like any other. | Met |
-| UC6.12 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
+| UC6.1 | The Main goal card says the principle of each goal, then its weight pace with one food step; Change goal is in the Program menu. | Met |
+| UC6.2 | How fast weight is changing is the same number on Program, Progress, the goal page and Body. | Met |
+| UC6.3 | Whether lifts are getting stronger has one answer on Progress and the goal page. | Met |
+| UC6.4 | Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out. | Met |
+| UC6.5 | A missed workout waits for the next training day; nothing is dropped. | Met |
+| UC6.6 | Changing program keeps the training history, and the old program’s place. | Met |
+| UC6.7 | Finishing the last week starts the next round of the program at today’s weights, with every workout kept. | Met |
+| UC6.8 | Restarting the program asks first, goes back to week 1 and keeps every logged workout. | Met |
+| UC6.9 | The training days picked hold every workout, on Workout and Program alike. | Met |
+| UC6.10 | A dismissed suggestion does not come back when the app is opened again. | Met |
+| UC6.11 | Every change made to the program can be undone at once, and the program is as it was. | Met |
+| UC6.12 | An exercise of the athlete’s own can be added from Add exercise when the search finds nothing, and trained like any other. | Met |
+| UC6.13 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
 
 ## UC7: Progress: strength, body, insights
 
 The athlete sees whether it is working, from their own logs, with each fact said once.
 
-**9 of 9 met**
+**10 of 10 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
 | UC7.1 | A weigh-in shows straight away, and logging again the same day corrects a mistake. | Met |
-| UC7.2 | Every personal best is a set the athlete really logged. | Met |
-| UC7.3 | A workout finished today counts towards this week at once. | Met |
-| UC7.4 | Deleting a past workout asks first and takes it out of every total. | Met |
-| UC7.5 | A new main goal changes the program and how progress is judged, under one name everywhere. | Met |
-| UC7.6 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
-| UC7.7 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
-| UC7.8 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
-| UC7.9 | An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them. | Met |
+| UC7.2 | Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart. | Met |
+| UC7.3 | Every personal best is a set the athlete really logged. | Met |
+| UC7.4 | A workout finished today counts towards this week at once. | Met |
+| UC7.5 | Deleting a past workout asks first and takes it out of every total. | Met |
+| UC7.6 | A new main goal changes the program and how progress is judged, under one name everywhere. | Met |
+| UC7.7 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
+| UC7.8 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
+| UC7.9 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
+| UC7.10 | An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them. | Met |
 
 ## UC8: Coach: questions, actions, safety
 
