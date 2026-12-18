@@ -16210,7 +16210,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
         !restSrc67.includes('Pause rest timer') &&
         !restSrc67.includes('setRestChimeMuted') &&
         !restSrc67.includes('requestRestNotificationPermission') &&
-        restSrc67.includes('Skip rest') &&
+        restSrc67.includes('Minimise rest timer') &&
+        restSrc67.includes('Close rest timer') &&
         settingsSrc67.includes('Rest chime') &&
         settingsSrc67.includes('requestRestNotificationPermission') &&
         mutedTrue67 === true &&

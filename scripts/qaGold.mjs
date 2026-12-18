@@ -53,7 +53,7 @@ async function onboard(p, { goal = 'Build Muscle', home = false, on = ['Mon', 'W
 }
 
 const skipRest = async (p) => {
-  if (await p.has('Skip rest')) await p.press('Skip rest');
+  if (await p.has('Minimise rest timer')) await p.press('Minimise rest timer');
 };
 
 /** Types reps or weight into a set, as on a phone keypad. */
@@ -409,7 +409,7 @@ export const STANDARD = [
         ok((await p.tables()).includes(name), `${name} did not come round again`);
         ok(await shows(), `The note is gone the next time ${name} comes round`);
       } },
-      { good: 'Rest starts by itself after a set, says what is next, keeps time while the app is closed, and is skipped in one tap.', async check(open) {
+      { good: 'Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         const [name] = await p.tables();
         await p.press('Complete set 1', inTable(name));
@@ -421,8 +421,12 @@ export const STANDARD = [
         await p.goto(`${BASE}/`, 5000);
         const second = await left();
         ok(second !== null && second <= first - 4, `Rest was at ${first}s, and ${second}s after the app was closed for 5s`);
-        await p.press('Skip rest');
-        ok((await left()) === null, 'Rest is still running after Skip');
+        ok(!(await p.has('Program tab')) && (await p.has('Open Treise AI coach')), 'The rest timer does not take the tabs\' place beside Treise');
+        await p.press('Minimise rest timer');
+        ok((await left()) === null && (await p.has('Program tab')), 'Minimising the rest timer does not bring the tabs back');
+        ok((await p.controls()).some((c) => /show rest timer, \d+:\d\d left/.test(c)), 'The minimised rest timer is not a ring in the tabs');
+        await p.press('Show rest timer');
+        ok((await left()) !== null, 'Tapping the ring does not open the rest timer again');
       } },
       { good: 'Any workout of the week can be done first; the one it replaces stays in the week.', covers: ['start_workout'], async check(open) {
         const p = await open(at('mid-plan-normal', 'program'));
