@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**95 of 95 met.**
+**96 of 96 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -37,7 +37,7 @@ Between sets, with one hand, the athlete sees the next set, logs it in one tap a
 | UC2.7 | An exercise added today starts at a weight from the athlete’s own lifts, logs like any other, and leaves the program alone. | Met |
 | UC2.8 | “Last workout” opens the most recent one, and a number corrected there is corrected everywhere. | Met |
 | UC2.9 | A note stays with its exercise: it is there after closing the app and the next time the exercise comes round. | Met |
-| UC2.10 | Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again. | Met |
+| UC2.10 | Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks to a ring in place of the Workout icon that opens it again, or leads back to the workout from another screen. | Met |
 | UC2.11 | Any workout of the week can be done first; the one it replaces stays in the week. | Met |
 
 ## UC3: Next session: weights, reps and sets move correctly
