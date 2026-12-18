@@ -433,6 +433,19 @@ export const STANDARD = [
         await p.press('Workout tab');
         ok((await left()) !== null, 'Tapping the ring on the Workout screen does not open the rest timer again');
       } },
+      { good: 'The next set\'s number is circled in the rest timer\'s blue, and tapping what is next in the rest timer scrolls the workout to it.', async check(open) {
+        const p = await open(at('mid-plan-normal'));
+        const [name] = await p.tables();
+        const circled = () => p.evaluate(`[...document.querySelectorAll('[aria-label$=", next"]')].map((e) => e.closest('section')?.getAttribute('aria-label') + ': ' + e.getAttribute('aria-label')).join(' | ')`);
+        ok((await circled()).toLowerCase() === `${name}: set 1, next`.toLowerCase(), `Before the first set the circle is on ${await circled()}`);
+        await p.press('Complete set 1', inTable(name));
+        ok((await circled()).toLowerCase() === `${name}: set 2, next`.toLowerCase(), `After set 1 the circle is on ${await circled()}`);
+        await p.evaluate(`window.scrollTo(0, document.body.scrollHeight)`);
+        await p.evaluate(`document.querySelector('[aria-label="Rest timer"] button[aria-label$="Show it in the workout"]')?.click()`);
+        await new Promise((r) => setTimeout(r, 1200));
+        const top = await p.evaluate(`(() => { const s = [...document.querySelectorAll('section[id^="exercise-"]')].find((e) => e.getAttribute('aria-label').toLowerCase() === ${JSON.stringify(name.toLowerCase())}); const d = document.querySelector('.wk-sticky-dock'); return s ? Math.round(s.getBoundingClientRect().top - (d ? d.getBoundingClientRect().bottom : 0)) : null; })()`);
+        ok(top !== null && top >= 0 && top < 40, `Tapping what is next left ${name} ${top}px below the workout bar at the top`);
+      } },
       { good: 'Any workout of the week can be done first; the one it replaces stays in the week.', covers: ['start_workout'], async check(open) {
         const p = await open(at('mid-plan-normal', 'program'));
         await p.press('Lower body B, later this week', { settle: 1500 });
