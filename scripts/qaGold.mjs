@@ -409,7 +409,7 @@ export const STANDARD = [
         ok((await p.tables()).includes(name), `${name} did not come round again`);
         ok(await shows(), `The note is gone the next time ${name} comes round`);
       } },
-      { good: 'Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again.', async check(open) {
+      { good: 'Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks to a ring in place of the Workout icon that opens it again, or leads back to the workout from another screen.', async check(open) {
         const p = await open(at('mid-plan-normal'));
         const [name] = await p.tables();
         await p.press('Complete set 1', inTable(name));
@@ -424,9 +424,14 @@ export const STANDARD = [
         ok(!(await p.has('Program tab')) && (await p.has('Open Treise AI coach')), 'The rest timer does not take the tabs\' place beside Treise');
         await p.press('Minimise rest timer');
         ok((await left()) === null && (await p.has('Program tab')), 'Minimising the rest timer does not bring the tabs back');
-        ok((await p.controls()).some((c) => /show rest timer, \d+:\d\d left/.test(c)), 'The minimised rest timer is not a ring in the tabs');
-        await p.press('Show rest timer');
-        ok((await left()) !== null, 'Tapping the ring does not open the rest timer again');
+        const ringOnWorkout = async () => (await p.controls()).some((c) => /workout tab, rest \d+:\d\d left/.test(c));
+        ok(await ringOnWorkout(), 'The minimised rest timer is not a ring in place of the Workout icon');
+        await p.press('Program tab');
+        ok((await left()) === null && (await ringOnWorkout()), 'On another screen the rest timer is not the ring on the Workout tab');
+        await p.press('Workout tab');
+        ok((await p.tables()).includes(name), 'Tapping the ring from another screen does not go back to the workout');
+        await p.press('Workout tab');
+        ok((await left()) !== null, 'Tapping the ring on the Workout screen does not open the rest timer again');
       } },
       { good: 'Any workout of the week can be done first; the one it replaces stays in the week.', covers: ['start_workout'], async check(open) {
         const p = await open(at('mid-plan-normal', 'program'));
