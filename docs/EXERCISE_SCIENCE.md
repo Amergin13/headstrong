@@ -4,7 +4,7 @@
 
 Every rule the app uses to estimate strength, set weights, count volume, judge recovery, compare lifts and choose swaps. Values are read from the code that uses them, so this page always matches the app.
 
-**50 rules.** 13 established, 24 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
+**51 rules.** 13 established, 25 coaching framework, 13 Treise estimates. **0 reviewed** by a qualified person so far.
 
 How The Poliquin Principles holds up against current research, and where Treise follows it, is in [science/poliquin-principles-assessment.md](science/poliquin-principles-assessment.md).
 
@@ -21,12 +21,12 @@ Open [quality/science-review.csv](quality/science-review.csv), fill in `reviewer
 ## How today's numbers are decided
 
 1. **Safety first.** Pain, injury or a medical condition gets the fixed reply recommending a doctor or physiotherapist. The app never picks exercises or weights around an injury.
-2. **Find last time.** The exercise's own last session, however long ago. A lighter week is never the starting point, and nor is a low-recovery day lifted lighter when a normal session came in the 28 days before it. Never done it: the most recent exercise with the same movement, converted. Never trained: a starting weight from body weight, experience and the plan's template.
+2. **Find last time.** The exercise's own last session, however long ago. A lighter week is never the starting point, and nor is a low-recovery day lifted lighter when a normal session came in the 28 days before it. Never done it: the most recent exercise with the same movement, converted. Never trained: a starting weight from body weight, experience and the program's template.
 3. **Apply the week of the block.** The week sets how many sets, how many reps in the tank and whether reps shift (table below). A new lifter's first week calibrates: the weight they settled on sets the next one.
 4. **Double progression.** Every set at the top of the range with reps in the tank: add one step (barbell 2.5 kg, dumbbell 1 kg per hand, machine 2.5 kg, or 5 lb) and go back to the bottom of the range. Inside the range: same weight, one more rep on up to two sets. Below the range: drop at least a step. Reached the top only by grinding to failure: hold. No jump is ever more than 10% plus one step.
 5. **Low recovery limits the weight, never sets or reps.** Nothing goes up: weight and reps hold at last time's (a weight still comes down if a set fell below the range). One optional tap lifts about 5% lighter, to the nearest weight you can load, keeping every set and rep. Low recovery several days running brings the lighter week forward; that is where sets drop.
 6. **Swaps and location changes.** The new exercise's own last session wins when there is one. Otherwise the starting weight is converted from the exercise it replaces by estimated max and equipment (never heavier than that estimate), and with no kit it becomes a bodyweight version with reps set to match the effort. Low recovery never makes a swap heavier.
-7. **An exercise added by hand** starts from its own default weight scaled by what the athlete lifts on other exercises, on a plan or not. Whatever weight the screen had is ignored.
+7. **An exercise added by hand** starts from its own default weight scaled by what the athlete lifts on other exercises, on a program or not. Whatever weight the screen had is ignored.
 8. **Round to real weights** in the athlete's unit (plates, dumbbells, 5 lb steps), never above the target.
 9. **Warm-ups last,** worked out from the final working weight (examples below).
 10. **During the workout, the athlete's own sets lead.** After set 1, the remaining sets are re-aimed from what was actually lifted. After any later set, the sets still to do take the weight and reps just logged, and their reps in the tank never get easier. "Add set" repeats the last working set. "Add warm-up set" is worked out from the working weight and rounded to a weight you can load.
@@ -782,7 +782,7 @@ The 6-week muscle plan is kept as written. Its phases are tagged as accumulation
 
 ### plans-rest
 
-Rest between sets depends on the exercise's role: longest for the main lift of the day, shorter for isolation and small-muscle work.
+Rest between sets depends on the exercise's role: longest for the main lift of the day (longer again in the heavy week), shorter for isolation and small-muscle work. Full-body days group lifts for different muscles as supersets: one set of each, then rest.
 
 | Value | Now |
 |---|---|
@@ -790,11 +790,31 @@ Rest between sets depends on the exercise's role: longest for the main lift of t
 | compound | 120 s |
 | isolation | 75 s |
 | small | 60 s |
+| main, heavy week | 180 s |
 
 - **Evidence:** Established research or standard formula
 - **Sources:** Schoenfeld et al. (2016), 3 min vs 1 min rest in trained men; Singer et al. (2024), Bayesian meta-analysis of rest intervals and hypertrophy
 - **Poliquin:** Poliquin covered this; later research changed it. Poliquin paired hypertrophy work with short rests (often 60–90 s, e.g. German Volume Training). Later research favours about 2 minutes or more on compound lifts, which Treise uses; short rests remain fine for isolation work.
-- **Code:** [`STARTER_REST_SECONDS`](../src/engine/starterPlan.ts)
+- **Code:** [`STARTER_REST_SECONDS`](../src/engine/starterPlan.ts), [`STARTER_HEAVY_WEEK_MAIN_REST_SECONDS`](../src/engine/starterPlan.ts), [`FULL_BODY_GROUPS`](../src/engine/starterPlan.ts)
+- **Review:** unreviewed
+
+### plans-length
+
+Every full week's workout in the built-in plans takes 45 to 60 minutes: warm-up, each set's reps at their tempo, planned rest, and setting up each exercise. The first week and the realisation week have fewer sets, so they are shorter. With less time, smaller lifts lose sets first, then main lifts (down to two sets), then smaller lifts are left out.
+
+| Value | Now |
+|---|---|
+| full week | 45–60 min |
+| warm-up | 8 min |
+| one rep without a tempo | 3 s |
+| next exercise set-up | 60 s |
+| rest when none is planned | 150 s main, 90 s smaller |
+| short on time, no minutes given | 30 min |
+
+- **Evidence:** Coaching framework (sensible; exact numbers not measured per athlete)
+- **Sources:** Iversen et al. (2021), time-efficient strength training, Sports Medicine
+- **Poliquin:** Same idea as Poliquin. Poliquin kept workouts to about an hour and used paired exercises to save time.
+- **Code:** [`SESSION_LENGTH`](../src/engine/sessionLength.ts), [`trimSessionToMinutes`](../src/engine/sessionLength.ts)
 - **Review:** unreviewed
 
 ### execution-tempo

@@ -252,7 +252,7 @@ export function calculateDailyReadiness(
       hrvChangePercent: 0,
       rhrDeltaBpm: 0,
       sleepHours: todayLog.sleepHours || 0,
-      reason: 'No recovery data today. Your plan runs at normal effort.',
+      reason: 'No recovery data today. Your program runs at normal effort.',
       streakProtected: false,
       provider: effectiveProvider ?? undefined,
       hasRecoveryData: false,

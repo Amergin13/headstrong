@@ -1110,14 +1110,14 @@ export function serializeContextEnvelopeForPrompt(
   // Program → Phase → Week context, worded as on the Program page.
   if (ws.program.plan_shape) {
     lines.push(
-      `Plan: ${ws.program.goal ? `${ws.program.goal}: ` : ''}${ws.program.plan_shape}. Week ${ws.program.current_week} is ${ws.program.phase_name}${
+      `Program: ${ws.program.goal ? `${ws.program.goal}: ` : ''}${ws.program.plan_shape}. Week ${ws.program.current_week} is ${ws.program.phase_name}${
         ws.program.phase_purpose ? ` (${ws.program.phase_purpose})` : ''
       }${ws.program.week_rule ? `: ${ws.program.week_rule}` : ''}.${
-        !isFloorScoped && ws.program.week_muscle_sets?.length ? ` Sets per muscle this plan week, logged/planned: ${ws.program.week_muscle_sets.join(', ')}.` : ''
+        !isFloorScoped && ws.program.week_muscle_sets?.length ? ` Sets per muscle this program week, logged/planned: ${ws.program.week_muscle_sets.join(', ')}.` : ''
       }`
     );
     if (!isFloorScoped && ws.program.roadmap?.length) {
-      lines.push(`Phases: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this plan: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
+      lines.push(`Phases: ${ws.program.roadmap.join('; ')}.${ws.program.goal_verdict ? ` Goal on this program: ${ws.program.goal_verdict}` : ''}${ws.program.goal_expectation ? ` ${ws.program.goal_expectation}` : ''}`);
     }
     // The week strip's recovery check (recoveryClashOn): planned days whose muscles won't have recovered.
     if (!isFloorScoped && ws.program.recovery_clashes?.length) {

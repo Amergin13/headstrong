@@ -23,6 +23,7 @@ import { snapWeightToInventory } from '../engine/equipmentInventory';
 import { getExerciseBiomechanicalMeta } from '../engine/knowledgeGraph';
 import { carryLoggedSetForward, personalizeSessionLoads } from '../engine/loadPersonalization';
 import { getMovementFamilyLabel, getMovementVectorId, prescribeExerciseSwap, SwapPrescription } from '../engine/progression';
+import { repairPairs } from '../engine/sessionLength';
 import { calculateWarmupPrescription, generateWarmupSets, isFirstCompoundForPillar } from '../engine/warmup';
 import { getTemplateDefaultWeight } from './workoutGenerator';
 import { snapLoadKg, WeightUnit } from '../utils/units';
@@ -732,7 +733,7 @@ export function recordSetUpdate(params: {
 function withExerciseOrder(workout: WorkoutSession, exercises: ExerciseSession[]): WorkoutSession {
   return {
     ...workout,
-    exercises: exercises.map((item, idx) => (item.orderCode && /^\d+$/.test(item.orderCode) ? { ...item, orderCode: String(idx + 1) } : item)),
+    exercises: repairPairs(exercises).map((item, idx) => (item.orderCode && /^\d+$/.test(item.orderCode) ? { ...item, orderCode: String(idx + 1) } : item)),
   };
 }
 

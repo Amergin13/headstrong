@@ -84,7 +84,7 @@ function verifyAllScenariosInChrome() {
     ['fresh-onboarding', ['Know exactly what to lift', 'role="dialog"', 'Local Test Lab']],
     ['starter-day1-calibrated', ['Week 1: Start at weights that fit you', 'Barbell Back Squat', 'Open Local Test Lab']],
     ['mid-plan-normal', ['Upper', 'this week', 'Open Local Test Lab']],
-    ['returning-cycle-2', ['Cycle 2', '6-week starter plan', 'Open Local Test Lab']],
+    ['returning-cycle-2', ['Cycle 2', '6-week starter program', 'Open Local Test Lab']],
     // Recovery news shows in the recovery advisory, the only place it appears before the first set (no briefing card, H1-19).
     ['recovery-gate-blocked', ['Muscles still recovering', 'Go lighter today']],
     ['amber-shield', ['aria-label="Recovery advisory"', 'Low recovery', 'Go lighter today', 'Open Local Test Lab'], ['Start workout']],

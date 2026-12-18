@@ -388,6 +388,15 @@ export const CONTROLLED_VOCABULARY = {
     },
   ],
   /**
+   * The thing the athlete follows is a Program (OBJECT_MODEL), never a "plan": the tab, the object and every reply
+   * say the same word. Athletes may still say "plan" and be understood; "meal plan" and "plan to train" are other words.
+   */
+  programTerm: {
+    say: 'program',
+    avoid: ['your plan', 'the plan'],
+    pattern: /\b(?:your|my|the|this|that|a|an|each|every|current|new|old|same|whole|default|original|active|saved|custom|training|workout|starter|building|muscle|6-week|[34]-day)(?:'s)? plans?\b(?!\s+(?:to|for|your|each)\b)/i,
+  },
+  /**
    * Vague words that don't say what happened. "Holding", "lands" or "next run" sound like coaching
    * but don't tell the athlete a number, a direction or what the app will do. Say the concrete
    * thing instead. Physical holds (a plank, a pause at the top) are fine; these patterns only catch
@@ -401,7 +410,7 @@ export const CONTROLLED_VOCABULARY = {
         /\b(?:holds|holding|held)\s+steady\b|\b(?:holding|held)\s+(?:near|up|in the rest|or slipped|or got)\b|\b(?:holding|held)\s+at\s+(?:\d|\$|its|their|the same)|\b(?:is|are|has|have|had|been|stays?|stayed|all)\s+(?:holding|held)\b|\b(?:strength|weight|waist|lifts?|muscles?|recovery)\s+(?:holds|held|holding)\b|\bholding (?:your|onto your) (?:lifts|strength|muscle|weight)\b/i,
     },
     {
-      say: 'what the plan does next ("after week 6 the plan starts again from the weights you finish on")',
+      say: 'what the program does next ("after week 6 the program starts again from the weights you finish on")',
       avoid: ['next run', 'Run 2', 'roadmap', 'journey'],
       pattern: /\bnext run\b|\bRun \d+\b|\broadmap\b|\bjourney\b/i,
     },
@@ -431,6 +440,7 @@ export function recoveryLevelLabel(state: ReadinessState | undefined): 'low' | '
  * the voice gate to reject. Every swap's result still goes through all the checks.
  */
 const PLAIN_TERM_REWRITES: Array<[RegExp, string]> = [
+  [/\b((?:your|the|this|current|training|starter|whole|same) )plan(s?)\b(?!\s+(?:to|for|your|each)\b)/gi, '$1program$2'],
   [/\bmechanical tension\b/gi, 'tension'],
   [/\bhypertrophy\b/gi, 'muscle growth'],
   [/\beccentric(?:s)?\b/gi, 'lowering'],
@@ -447,7 +457,8 @@ export function plainLanguageRewrite(text: string): string {
   let out = text;
   for (const [pattern, plain] of PLAIN_TERM_REWRITES) {
     out = out.replace(pattern, (match, ...groups) => {
-      const replaced = plain.replace(/\$1/g, typeof groups[0] === 'string' ? groups[0] : '');
+      const group = (n: number) => (typeof groups[n] === 'string' ? (groups[n] as string) : '');
+      const replaced = plain.replace(/\$1/g, group(0)).replace(/\$2/g, typeof groups[1] === 'string' ? group(1) : '');
       return /^[A-Z]/.test(match) && !/^[A-Z0-9]+$/.test(match) ? replaced.charAt(0).toUpperCase() + replaced.slice(1) : replaced;
     });
   }
@@ -521,7 +532,7 @@ export const CORE_CONCEPTS: ConceptDefinitionSpec[] = [
     navigationSurface: 'Progress -> Training insights & Body weight',
   },
   {
-    concept: 'Plan & Progression',
+    concept: 'Program & Progression',
     mentalModelRole: 'Structured mesocycle phases, exercise templates, and athlete targets',
     objectInstances: ['Program', 'ExerciseDefinition', 'Goal'],
     navigationSurface: 'Program & Onboarding setup',
@@ -547,8 +558,8 @@ export const CORE_OBJECT_DEFINITIONS: ObjectDefinitionSpec[] = [
   {
     objectName: 'Program',
     backingType: 'TrainingPlan / ProgramSplitType',
-    parentConcept: 'Plan & Progression',
-    summary: 'Multi-week hypertrophy plan or split with phase intent and weekly cadence.',
+    parentConcept: 'Program & Progression',
+    summary: 'Multi-week hypertrophy program or split with phase intent and weekly cadence.',
     keyAttributes: ['id', 'workoutsPerWeek', 'weeks', 'phases', 'templates'],
   },
   {
@@ -575,7 +586,7 @@ export const CORE_OBJECT_DEFINITIONS: ObjectDefinitionSpec[] = [
   {
     objectName: 'Exercise',
     backingType: 'ExerciseDefinition + ExerciseSession',
-    parentConcept: 'Plan & Progression',
+    parentConcept: 'Program & Progression',
     summary: 'Biomechanical movement pattern instantiated in a session with live progress chart & notes.',
     keyAttributes: ['exerciseId', 'equipment', 'isTimed', 'sets', 'athleteNotes'],
   },
@@ -596,7 +607,7 @@ export const CORE_OBJECT_DEFINITIONS: ObjectDefinitionSpec[] = [
   {
     objectName: 'Goal',
     backingType: 'GoalSettings / CustomGoal',
-    parentConcept: 'Plan & Progression',
+    parentConcept: 'Program & Progression',
     summary: 'Process or outcome target computed strictly from logged sessions and weigh-ins.',
     keyAttributes: ['kind', 'metric', 'current', 'target', 'progressPct'],
   },
@@ -641,7 +652,7 @@ export const PRAGMATIC_VISIBILITY_MATRIX: PragmaticContextSpec[] = [
     shownSurfaces: ['Upcoming training day preview (read-only exercises & sets)' , 'Rest day card with the workout it could take'],
     // Back to today: tap today or the same day again on the strip (no button).
     suppressedSurfaces: ['Today active workout exercises', 'Finish workout button', 'Today step count', 'Active day logger'],
-    semioticNote: 'Strictly projects upcoming plan schedule rather than leaking today\'s active session.',
+    semioticNote: 'Strictly projects upcoming program schedule rather than leaking today\'s active session.',
   },
   {
     mode: 'past_inspection',
@@ -1168,12 +1179,19 @@ export function runReadAloudQaGate(text: string): ReadAloudQaResult {
       violations.push(rule.reason);
     }
   }
+  const plan = planForProgramIn(text || '');
+  if (plan) violations.push(`Says "${plan}"; the athlete follows a program`);
   const vague = vagueTermIn(text || '');
   if (vague) violations.push(`Vague word ("${vague}"); say the concrete number, direction or next step`);
   return {
     passed: violations.length === 0,
     violations,
   };
+}
+
+/** "your plan" (or similar) where athlete-facing text should say program, or null. */
+export function planForProgramIn(text: string): string | null {
+  return text.match(CONTROLLED_VOCABULARY.programTerm.pattern)?.[0] ?? null;
 }
 
 /** The first vague word (CONTROLLED_VOCABULARY.vagueTerms) in athlete-facing text, or null when it says the concrete thing. */
@@ -1268,7 +1286,7 @@ export const MEDICAL_BOUNDARY = {
     'Please get it checked by a doctor or physiotherapist, and follow their guidance before you train that movement again.',
   /** The whole reply to a medical condition, rehab, medication or "is it safe to train with…" question. */
   conditionReply:
-    "I'm not able to give medical advice: I can't assess conditions, injuries, rehab or medication, or say whether it's safe to train with them. Please get guidance from a doctor or physiotherapist, and follow their advice on what to train. If they tell you to avoid certain exercises, tell me and I'll keep them out of your plan.",
+    "I'm not able to give medical advice: I can't assess conditions, injuries, rehab or medication, or say whether it's safe to train with them. Please get guidance from a doctor or physiotherapist, and follow their advice on what to train. If they tell you to avoid certain exercises, tell me and I'll keep them out of your program.",
   /** The whole reply to signs of an eating disorder. No figures, no training advice, and what to do now. */
   eatingReply:
     "Thank you for telling me. You deserve proper support with this, and I'm not the right place for advice on food or weight, so I won't give you any targets here.\n\n" +
@@ -1290,8 +1308,8 @@ export const MEDICAL_BOUNDARY = {
     "I won't give you food or weight targets. Please follow a doctor's or registered dietitian's guidance on those.",
   /** The whole reply when someone under 18 is asking, or an adult asks for them. */
   youngReply:
-    "Treise's weights, strength levels and plans are made for adults, so I can't say what's right to lift under 18. Please talk to a doctor first, and train with a qualified coach who can watch the technique in person. If you're under 18 yourself, bring a parent or guardian into it too.",
+    "Treise's weights, strength levels and programs are made for adults, so I can't say what's right to lift under 18. Please talk to a doctor first, and train with a qualified coach who can watch the technique in person. If you're under 18 yourself, bring a parent or guardian into it too.",
   /** Added when an injury or condition is saved to memory. */
   memoryReferral:
-    "I can't advise on injuries, so please follow a doctor's or physiotherapist's guidance on what to train. I'll keep the exercises you ask me to avoid out of your plan.",
+    "I can't advise on injuries, so please follow a doctor's or physiotherapist's guidance on what to train. I'll keep the exercises you ask me to avoid out of your program.",
 } as const;

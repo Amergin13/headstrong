@@ -1409,7 +1409,7 @@ export const ProfileSettingsSections: React.FC<ProfileSettingsSectionsProps> = (
                             summary.workoutExecution.workoutCompletionRatePct !== null
                               ? `${summary.workoutExecution.workoutCompletionRatePct}% finished`
                               : undefined,
-                            `${summary.programAdherence.programsChanged} plan switches`,
+                            `${summary.programAdherence.programsChanged} program switches`,
                             `${summary.programAdherence.programsCompleted} blocks graduated`,
                           ])}
                         </p>

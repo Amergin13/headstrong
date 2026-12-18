@@ -24,7 +24,7 @@ const WeeklySetsBars: React.FC<{ progress: MuscleProgress }> = ({ progress }) =>
   const barGap = setsByWeek.length > 24 ? 2 : setsByWeek.length > 10 ? 4 : 8;
   const windowLabel = setsByWeek.length === 1 ? 'this week' : `the last ${setsByWeek.length} weeks`;
   const label = planWeeks
-    ? `Hard sets per plan week, logged of planned: ${setsByWeek.map((w) => `${w.label} ${w.sets} of ${w.planned}`).join(', ')}`
+    ? `Hard sets per program week, logged of planned: ${setsByWeek.map((w) => `${w.label} ${w.sets} of ${w.planned}`).join(', ')}`
     : target
     ? `Hard sets per week for ${windowLabel}, against a target of ${target[0]} to ${target[1]}: ${setsByWeek.map((w) => w.sets).join(', ')}`
     : `Hard sets per week for ${windowLabel}: ${setsByWeek.map((w) => w.sets).join(', ')}`;
@@ -155,7 +155,7 @@ const WeeklySetsBars: React.FC<{ progress: MuscleProgress }> = ({ progress }) =>
             : `This week · ${progress.weeklySets} sets`}
         </span>
       </div>
-      {planWeeks && <p className="wk-caption mt-1">The line on each week is what the plan sets for it.</p>}
+      {planWeeks && <p className="wk-caption mt-1">The line on each week is what the program sets for it.</p>}
       {!planWeeks && showStackedTools && (
         <div className="flex items-center flex-wrap gap-3 mt-2" aria-hidden="true">
           {usedTools.map((seg) => (

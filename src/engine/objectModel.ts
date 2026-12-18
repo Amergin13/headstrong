@@ -148,7 +148,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   },
   Program: {
     type: 'Program',
-    description: 'A 6-week plan of workouts for the athlete’s goal, with their edits to it.',
+    description: 'A 6-week program of workouts for the athlete’s goal, with their edits to it.',
     storedIn: 'trainingPlans.ts templates + UserProfile.programOverrides / customPlans',
     attributes: {
       name: { source: 'setting' },
@@ -259,7 +259,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   Muscle: {
     type: 'Muscle',
     description:
-      'A muscle group: the sets that train it each week (on a plan, each plan week’s planned sets), its size where measured, and strength from the exercises whose primary muscle it is (the Body lens on Progress).',
+      'A muscle group: the sets that train it each week (on a program, each program week’s planned sets), its size where measured, and strength from the exercises whose primary muscle it is (the Body lens on Progress).',
     storedIn: 'derived',
     attributes: {
       weeklySets: { source: 'calculated', calculatedBy: 'activePlanWeekVolume' },
@@ -459,7 +459,7 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
   },
   ActiveDay: {
     type: 'ActiveDay',
-    description: 'A non-lifting session such as a run or ride that counts as the plan’s active day.',
+    description: 'A non-lifting session such as a run or ride that counts as the program’s active day.',
     storedIn: 'treise_activities_v1',
     attributes: {
       minutes: { source: 'logged' },
@@ -489,7 +489,7 @@ export interface ExposureTopic {
 export const UI_EXPOSURE_TOPICS: ExposureTopic[] = [
   {
     id: 'goal-expectations',
-    topic: 'What the chosen goal can realistically deliver over the plan, and whether the athlete is tracking on it',
+    topic: 'What the chosen goal can realistically deliver over the program, and whether the athlete is tracking on it',
     exposure: 'inContext',
     shownOn: ['Program', 'Goal', 'BiometricReading', 'StrengthStandard'],
     onScreen:
@@ -531,7 +531,7 @@ export const UI_EXPOSURE_TOPICS: ExposureTopic[] = [
     topic: 'Room for more weekly sets on a muscle',
     exposure: 'inContext',
     shownOn: ['Week'],
-    onScreen: 'Off a plan only, on the week’s sets per muscle. On a plan the plan week sets the sets, so it never suggests adding sets.',
+    onScreen: 'Off a program only, on the week’s sets per muscle. On a program the program week sets the sets, so it never suggests adding sets.',
     coachReads: 'buildCoachSystemPrompt (weekly volume against getGoalAdaptedVolumeRange)',
   },
   {
@@ -627,10 +627,10 @@ export const SCREEN_ACTIONS = {
   delete_past_workout: 'Delete a past workout',
   accept_suggestion: 'Accept a suggested change',
   dismiss_suggestion: 'Dismiss a suggested change',
-  remove_program_edit: 'Undo one change to the plan',
-  clear_program_edits: 'Undo every change to the plan',
+  remove_program_edit: 'Undo one change to the program',
+  clear_program_edits: 'Undo every change to the program',
   import_program: 'Import a program spreadsheet',
-  delete_custom_plan: 'Delete a custom plan',
+  delete_custom_plan: 'Delete a custom program',
   import_history: 'Import history from another app',
   import_backup: 'Import a backup file',
   set_cloud_backup: 'Turn Drive backup on or off, or back up now',
@@ -650,7 +650,7 @@ export const SYSTEM_EVENTS = {
   cloud_backup_status: 'Record a finished Drive backup',
   streak_refresh: 'Recount the streak from saved workouts',
   seed_owner_program: "Load the owner's saved program once",
-  sync_plan_workout: "Keep the unstarted workout equal to the plan's next one",
+  sync_plan_workout: "Keep the unstarted workout equal to the program's next one",
   recovery_replan: 'Re-plan an unstarted workout when recovery changes',
   first_back_replan: 'Re-plan a waiting workout as the first one back after a long break',
   overlay_expired: 'End a temporary location when it expires',

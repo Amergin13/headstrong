@@ -65,7 +65,8 @@ import {
   WORKOUT_KCAL_PER_KG,
 } from './energyTargets';
 import { DEFAULT_ANCHOR_TRANSFER_RATIO, OWN_HISTORY_WINDOW_MS, UNILATERAL_ANCHOR_TRANSFER_RATIO } from './continuityEngine';
-import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
+import { SESSION_LENGTH } from './sessionLength';
+import { STARTER_BASE_SETS, STARTER_REP_RANGES, STARTER_HEAVY_WEEK_MAIN_REST_SECONDS, STARTER_REST_SECONDS, STARTER_SESSIONS_PER_WEEK, STARTER_WEEKS } from './starterPlan';
 import {
   BLOCK_PHASE_LABEL,
   BLOCK_WEEKS,
@@ -805,12 +806,30 @@ export const SCIENCE_RULES: ScienceRule[] = [
   {
     id: 'plans-rest',
     area: 'Plans',
-    rule: 'Rest between sets depends on the exercise\'s role: longest for the main lift of the day, shorter for isolation and small-muscle work.',
-    values: Object.fromEntries(Object.entries(STARTER_REST_SECONDS).map(([role, sec]) => [role, `${sec} s`])),
-    code: ['src/engine/starterPlan.ts#STARTER_REST_SECONDS'],
+    rule: 'Rest between sets depends on the exercise\'s role: longest for the main lift of the day (longer again in the heavy week), shorter for isolation and small-muscle work. Full-body days group lifts for different muscles as supersets: one set of each, then rest.',
+    values: { ...Object.fromEntries(Object.entries(STARTER_REST_SECONDS).map(([role, sec]) => [role, `${sec} s`])), 'main, heavy week': `${STARTER_HEAVY_WEEK_MAIN_REST_SECONDS} s` },
+    code: ['src/engine/starterPlan.ts#STARTER_REST_SECONDS', 'src/engine/starterPlan.ts#STARTER_HEAVY_WEEK_MAIN_REST_SECONDS', 'src/engine/starterPlan.ts#FULL_BODY_GROUPS'],
     evidence: 'established',
     sources: ['Schoenfeld et al. (2016), 3 min vs 1 min rest in trained men', 'Singer et al. (2024), Bayesian meta-analysis of rest intervals and hypertrophy'],
     poliquin: { relation: 'updated_since', note: 'Poliquin paired hypertrophy work with short rests (often 60–90 s, e.g. German Volume Training). Later research favours about 2 minutes or more on compound lifts, which Treise uses; short rests remain fine for isolation work.' },
+    review: unreviewed,
+  },
+  {
+    id: 'plans-length',
+    area: 'Plans',
+    rule: 'Every full week\'s workout in the built-in plans takes 45 to 60 minutes: warm-up, each set\'s reps at their tempo, planned rest, and setting up each exercise. The first week and the realisation week have fewer sets, so they are shorter. With less time, smaller lifts lose sets first, then main lifts (down to two sets), then smaller lifts are left out.',
+    values: {
+      'full week': `${SESSION_LENGTH.minMinutes}–${SESSION_LENGTH.maxMinutes} min`,
+      'warm-up': `${SESSION_LENGTH.warmupMinutes} min`,
+      'one rep without a tempo': `${SESSION_LENGTH.secondsPerRep} s`,
+      'next exercise set-up': `${SESSION_LENGTH.changeoverSeconds} s`,
+      'rest when none is planned': `${SESSION_LENGTH.defaultRestSeconds.primary} s main, ${SESSION_LENGTH.defaultRestSeconds.secondary} s smaller`,
+      'short on time, no minutes given': `${SESSION_LENGTH.shortMinutes} min`,
+    },
+    code: ['src/engine/sessionLength.ts#SESSION_LENGTH', 'src/engine/sessionLength.ts#trimSessionToMinutes'],
+    evidence: 'framework',
+    sources: ['Iversen et al. (2021), time-efficient strength training, Sports Medicine'],
+    poliquin: { relation: 'aligned', note: 'Poliquin kept workouts to about an hour and used paired exercises to save time.' },
     review: unreviewed,
   },
   {

@@ -335,7 +335,7 @@ export const Suggestion: React.FC<SuggestionProps> = ({
     {applied ? (
       <p role="status" className="wk-subhead flex items-center gap-2" style={{ color: 'var(--color-status-positive)' }}>
         <Check className="w-4 h-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-        Applied to your plan
+        Applied to your program
       </p>
     ) : onAccept ? (
       <button

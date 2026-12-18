@@ -190,7 +190,7 @@ export const ProgramAdaptationCarousel: React.FC<ProgramAdaptationCarouselProps>
 
   return (
     <section
-      aria-label="Suggested changes to your plan"
+      aria-label="Suggested changes to your program"
       aria-roledescription="carousel"
       className={`flex flex-col gap-3 ${className}`.trim()}
       onKeyDown={handleKeyDown}

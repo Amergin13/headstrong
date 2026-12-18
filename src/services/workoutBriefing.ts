@@ -30,6 +30,9 @@ import { CALIBRATION_RULE } from '../engine/periodization';
 import { recoveryLevelLabel, trainingLocationLabel } from '../engine/contentStrategy';
 import { isDoneWorkingSet, isWorkingSet } from '../engine/sets';
 import { explainExerciseLoad } from '../engine/loadPersonalization';
+import type { PlanWorkoutOverview, TrainingPlan } from '../engine/muscleBuildingProgram';
+import { plannedWorkoutMinutes } from '../engine/sessionLength';
+import { countHardSets } from './storage';
 
 export type WorkoutBriefingCase =
   | 'calibration'
@@ -146,7 +149,7 @@ export function buildWorkoutBriefingLine(input: WorkoutBriefingInput): WorkoutBr
 
   // 7. The first week of a new plan, building on what was logged before.
   if (input.startsNewPlan) {
-    return line('new_plan', `Today starts this plan from your last plan's lifts and ${changesSinceLastTime(session, workouts, readiness.state)}.`);
+    return line('new_plan', `Today starts this program from your last program's lifts and ${changesSinceLastTime(session, workouts, readiness.state)}.`);
   }
 
   // 8. First time on this workout.
@@ -281,4 +284,22 @@ export function measuredWorkoutMinutes(
 export function typicalWorkoutMinutes(session: Pick<WorkoutSession, 'name'>, workouts: WorkoutSession[]): number | null {
   const time = measuredWorkoutMinutes(session, workouts);
   return time ? Math.round((time.lo + time.hi) / 2) : null;
+}
+
+/**
+ * Workout layer: how long a workout takes and its hard sets, as its row says them. A finished workout shows what was
+ * logged; one to come shows the plan's sets and its planned length (plannedWorkoutMinutes).
+ */
+export function planWorkoutFacts(
+  w: PlanWorkoutOverview,
+  trainingPlan: TrainingPlan
+): { minutes?: number; hardSets: { planned: number; done?: number } } {
+  if (w.session) {
+    return {
+      minutes: w.session.durationMinutes,
+      hardSets: { planned: w.setCount, done: w.session.exercises.reduce((n, ex) => n + countHardSets(ex), 0) },
+    };
+  }
+  const template = trainingPlan.templates.find((t) => t.workoutNumber === w.workoutNumber);
+  return { minutes: template ? plannedWorkoutMinutes(template.exercises) : undefined, hardSets: { planned: w.setCount } };
 }

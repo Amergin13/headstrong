@@ -46,6 +46,7 @@ import { localDateString, DAY_MS } from '../utils/date';
 import { formatWeight, LB_PER_KG, snapLoadKg, WeightUnit } from '../utils/units';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from './sets';
 import { trainingLocationLabel } from './contentStrategy';
+import { trimSessionToMinutes } from './sessionLength';
 
 /** Default transfer ratio from a family's barbell anchor to another free-weight lift (Treise estimate, needs review). */
 export const DEFAULT_ANCHOR_TRANSFER_RATIO = 0.78;
@@ -2521,10 +2522,7 @@ export function applyEnvironmentOverlayToSession(params: {
 
     const slotId = ex.slotId ?? ex.orderCode ?? `S${idx + 1}`;
     const workingSets = ex.sets.filter((s) => isWorkingSet(s));
-    const targetSetsCount =
-      active?.activeProfileType === 'TIME_CONSTRAINED' && active.maxSessionMinutes && active.maxSessionMinutes <= 30
-        ? Math.max(2, workingSets.length - 1)
-        : Math.max(1, workingSets.length);
+    const targetSetsCount = Math.max(1, workingSets.length);
 
     // Always derive the canonical slot rep range from the preserved anchor bounds (never from a
     // bodyweight push-up or coarse-jump capped rep ceiling such as 20 reps from a prior overlay).
@@ -2879,7 +2877,8 @@ export function applyEnvironmentOverlayToSession(params: {
     environmentOverlayId: active?.overlayId,
     environmentProfileType: active?.activeProfileType ?? 'HOME_GYM',
     environmentOverlayLabel: active?.label ?? 'Gym',
-    exercises: nextExercises,
+    // Sets only: every exercise stays, so the full workout comes back when the setup ends.
+    exercises: active?.maxSessionMinutes ? trimSessionToMinutes(nextExercises, active.maxSessionMinutes, { keepEveryExercise: true }) : nextExercises,
   };
 }
 

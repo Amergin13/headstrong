@@ -4,13 +4,16 @@ import { generatePlanWorkout, TrainingPlan } from '../engine/muscleBuildingProgr
 import {
   BiometricLog,
   ExerciseDefinition,
+  ExerciseSession,
   GoalPhase,
   HomeEquipmentTag,
   ProgramSplitType,
   ReadinessState,
   TrainingLocation,
   UserProfile,
+  WeekdayShort,
   WorkoutSession,
+  WorkoutSet,
 } from '../engine/types';
 import { makeCustomGoal } from '../services/athleteGoals';
 import { prepareSessionForAthlete } from '../services/sessionPreparation';
@@ -31,7 +34,8 @@ import {
   saveWorkouts,
 } from '../services/storage';
 import { adaptWorkoutSessionToLocation } from '../services/workoutGenerator';
-import { localDateString } from '../utils/date';
+import { bestSessionE1rmKg } from '../engine/e1rm';
+import { daysBetweenLocalDates, localDateString, parseLocalDate, weekStart } from '../utils/date';
 import type { TabId } from '../engine/types';
 
 export type LocalScenarioId =
@@ -47,11 +51,13 @@ export type LocalScenarioId =
   | 'travel-bodyweight'
   | 'imperial-lb'
   | 'strength-imbalances-female'
-  | 'active-days-wearables';
+  | 'active-days-wearables'
+  | 'showcase-strength'
+  | 'showcase-low-recovery';
 
 export interface LocalScenarioMeta {
   id: LocalScenarioId;
-  category: 'Onboarding & Plan' | 'Recovery & Readiness' | 'Location & Units' | 'Standards & Cardio';
+  category: 'Onboarding & Plan' | 'Recovery & Readiness' | 'Location & Units' | 'Standards & Cardio' | 'Marketing Pictures';
   title: string;
   summary: string;
   defaultTab: TabId;
@@ -160,6 +166,20 @@ export const SCENARIO_LIST: LocalScenarioMeta[] = [
     title: 'Active Days + Watch/Strava',
     summary: '3-4 day lift gaps kept alive by cardio activities + Pixel Watch Vitality score.',
     defaultTab: 'analytics',
+  },
+  {
+    id: 'showcase-strength',
+    category: 'Marketing Pictures',
+    title: 'Showcase: Six Months Stronger',
+    summary: 'Week 4 or 5 of the fifth 6-week program in a row; bench press estimated max up from about 66 to 93 kg.',
+    defaultTab: 'train',
+  },
+  {
+    id: 'showcase-low-recovery',
+    category: 'Marketing Pictures',
+    title: 'Showcase: Low Recovery Day',
+    summary: 'The same athlete after a short night, with the 5% lighter workout on offer.',
+    defaultTab: 'train',
   },
 ];
 
@@ -364,6 +384,135 @@ function buildNextPreparedWorkout(params: {
   });
 }
 
+/**
+ * The showcase athlete for store and website pictures: a realistic log, not a best case. Alex trained the 4-day
+ * program on Monday, Tuesday, Thursday and Friday for 28 weeks from a Thursday, missing nothing. Every set is the
+ * program's own, give or take a rep; its weight is the plate-loadable one nearest to where the lift was that day on `SHOWCASE.gain`:
+ * quick at first, slower later, inside the app's own realistic rates (GOAL_EXPECTATIONS). The next workout, the
+ * trends and every figure on screen then come from the app's engines, never typed in.
+ */
+const SHOWCASE = {
+  cyclesBefore: 4,
+  week: 5,
+  trainingDays: ['Mon', 'Tue', 'Thu', 'Fri'] as WeekdayShort[],
+  /** Days after the first Thursday: Thursday, Friday, Monday, Tuesday. */
+  dayOffsets: [0, 1, 4, 5],
+  /** Estimated max on day one for the lifts people compare; the rest start from the program's weights scaled to the bench. */
+  startMaxKg: { 'ex-bench-press': 66, 'ex-barbell-squat': 98, 'ex-rdl': 122, 'ex-leg-press': 140, 'ex-lat-pulldown': 60, 'ex-db-shoulder-press': 52 } as Record<string, number>,
+  /** How much of that is added by the end of the log. */
+  gain: { 'ex-bench-press': 0.4, other: 0.33 } as Record<string, number>,
+  /** Above 1, gains slow with time. */
+  slowing: 1.5,
+  startWeightKg: 71,
+  endWeightKg: 79.4,
+};
+
+function buildShowcaseState(meta: LocalScenarioMeta, base: UserProfile, readiness: ReadinessState): AppliedScenarioState {
+  const today = localDateString();
+  const thursday = parseLocalDate(weekStart(today));
+  thursday.setDate(thursday.getDate() + 3);
+  const weeksBefore = SHOWCASE.cyclesBefore * 6 + (SHOWCASE.week - 1);
+  const totalDays = weeksBefore * 7 + 6;
+  const on = (week: number, dayIdx: number) => {
+    const d = new Date(thursday);
+    d.setDate(d.getDate() - (weeksBefore - week) * 7 + SHOWCASE.dayOffsets[dayIdx]);
+    return d;
+  };
+  const profile: UserProfile = {
+    ...base,
+    programType: 'starter_4day' as ProgramSplitType,
+    experienceLevel: 'intermediate',
+    mesocycleWeek: SHOWCASE.week,
+    habitAnchor: { preferredDays: SHOWCASE.trainingDays } as UserProfile['habitAnchor'],
+  };
+  const plan = getPlanById('starter_4day', profile.goalPhase);
+  const perWeek = SHOWCASE.dayOffsets.length;
+  const startE1rm = new Map<string, number>();
+  let scale = 0;
+  const lastKg = new Map<string, number>();
+  const workouts: WorkoutSession[] = [];
+  for (let i = 0; ; i++) {
+    const day = on(Math.floor(i / perWeek), i % perWeek);
+    if (localDateString(day) >= today) break;
+    const daysIn = daysBetweenLocalDates(localDateString(on(0, 0)), localDateString(day));
+    const progress = Math.min(1, daysIn / totalDays);
+    const grownBy = (id: string) => 1 + (SHOWCASE.gain[id] ?? SHOWCASE.gain.other) * (1 - (1 - progress) ** SHOWCASE.slowing);
+    const bodyweightKg = SHOWCASE.startWeightKg + (SHOWCASE.endWeightKg - SHOWCASE.startWeightKg) * progress;
+    const prepared = prepareSessionForAthlete(generatePlanWorkout(plan, (i % plan.templates.length) + 1), {
+      history: workouts,
+      bodyweightKg,
+      readinessState: 'Normal',
+      gender: profile.gender,
+      experienceLevel: profile.experienceLevel,
+      unit: 'kg',
+      isProgramPlan: true,
+    });
+    day.setHours(18, 10 + ((i * 7) % 25), 0, 0);
+    const minutes = 49 + ((i * 5) % 9);
+    const completedAt = new Date(day.getTime() + minutes * 60000).toISOString();
+    const asLogged = (ex: ExerciseSession, kg: (s: WorkoutSet) => number, extraReps = 0): ExerciseSession => ({
+      ...ex,
+      sets: ex.sets.map((s) => ({ ...s, completed: true, completedAt, targetWeightKg: kg(s), actualWeightKg: kg(s), actualReps: s.targetReps + extraReps, actualRir: s.targetRir ?? 2 })),
+    });
+    if (!scale) {
+      const bench = prepared.exercises.find((e) => e.exerciseId === 'ex-bench-press')!;
+      scale = SHOWCASE.startMaxKg['ex-bench-press'] / bestSessionE1rmKg(asLogged(bench, (s) => s.targetWeightKg), bodyweightKg);
+    }
+    workouts.push({
+      ...prepared,
+      id: `showcase-${i + 1}`,
+      date: localDateString(day),
+      completed: true,
+      startedAt: day.toISOString(),
+      completedAt,
+      durationMinutes: minutes,
+      location: 'gym',
+      readinessState: 'Normal',
+      exercises: prepared.exercises.map((ex) => {
+        const asPrescribed = bestSessionE1rmKg(asLogged(ex, (s) => s.targetWeightKg), bodyweightKg);
+        // The lighter week keeps the weight and halves the sets; its easy sets are no test of strength.
+        if (!asPrescribed) return asLogged(ex, (s) => lastKg.get(ex.exerciseId) ?? s.targetWeightKg);
+        const grown = grownBy(ex.exerciseId);
+        if (!startE1rm.has(ex.exerciseId)) startE1rm.set(ex.exerciseId, SHOWCASE.startMaxKg[ex.exerciseId] ?? (asPrescribed * scale) / grown);
+        const goal = startE1rm.get(ex.exerciseId)! * grown;
+        const step = ex.equipment === 'dumbbell' ? 1 : 2.5;
+        let best = { kg: step, extra: 0, miss: Infinity };
+        for (let kg = step; kg <= goal; kg += step) {
+          for (const extra of [0, 1, -1]) {
+            const miss = Math.abs(bestSessionE1rmKg(asLogged(ex, () => kg, extra), bodyweightKg) - goal);
+            if (miss < best.miss - 0.01) best = { kg, extra, miss };
+          }
+        }
+        lastKg.set(ex.exerciseId, best.kg);
+        return asLogged(ex, () => best.kg, best.extra);
+      }),
+    });
+  }
+  const biometrics = steadyBiometrics(daysBetweenLocalDates(localDateString(on(0, 0)), today), {
+    startWeight: SHOWCASE.startWeightKg,
+    endWeight: SHOWCASE.endWeightKg,
+    todayPreset: readiness,
+  }).map((b, i, all) => {
+    // Tape every four weeks, counted back from last week: the chest and arms grow, the waist barely moves.
+    if ((all.length - 1 - i) % 28 !== 7) return b;
+    const done = i / (all.length - 1);
+    const cm = (from: number, to: number) => Math.round((from + (to - from) * done) * 2) / 2;
+    return { ...b, waistCm: cm(81, 82), chestCm: cm(98, 103.5), bicepsCm: cm(34, 36.5) };
+  });
+  const bodyweightKg = biometrics[biometrics.length - 1].bodyweightKg;
+  return {
+    meta,
+    profile: { ...profile, lastWorkoutDate: workouts[workouts.length - 1].date },
+    biometrics,
+    workouts,
+    activeWorkout: buildNextPreparedWorkout({ plan, workoutNumber: (workouts.length % plan.templates.length) + 1, history: workouts, profile, bodyweightKg, readiness }),
+    exercises: SEED_EXERCISES,
+    activities: [],
+    onboardingOpen: false,
+    activeTab: 'train',
+  };
+}
+
 function persistScenarioState(state: AppliedScenarioState): AppliedScenarioState {
   clearAuthUser();
   saveProfile(state.profile);
@@ -405,6 +554,9 @@ export function buildScenarioState(scenarioId: LocalScenarioId): AppliedScenario
     homeEquipment: ['bench', 'dumbbells', 'pullup_bar'] as HomeEquipmentTag[],
     onboardingCompleted: true,
   };
+
+  if (scenarioId === 'showcase-strength') return buildShowcaseState(meta, baseGymProfile, 'Normal');
+  if (scenarioId === 'showcase-low-recovery') return buildShowcaseState(meta, baseGymProfile, 'Amber Shield');
 
   if (scenarioId === 'fresh-onboarding') {
     const wiped = permanentlyEraseAllUserData();

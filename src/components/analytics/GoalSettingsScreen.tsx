@@ -108,8 +108,8 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         : tooClose
           ? `${formatTrainingDays(tooClose, true)} are in a row, so some muscles won't have recovered by the next workout. A day off between them helps.`
           : dayDraft.length < planLifts
-            ? `Your plan has ${planLifts} workouts a week, so on ${dayDraft.length} days each plan week takes a little longer. Nothing is skipped.`
-            : `${formatTrainingDays(dayDraft)}: your workouts go on these days in plan order.`;
+            ? `Your program has ${planLifts} workouts a week, so on ${dayDraft.length} days each program week takes a little longer. Nothing is skipped.`
+            : `${formatTrainingDays(dayDraft)}: your workouts go on these days in program order.`;
   const customised = Boolean(profile.goalSettings);
   const ownGoals = goals.filter((g) => g.id.startsWith(CUSTOM_GOAL_PREFIX));
   const goalCount = PLAN_GOAL_COUNT + ownGoals.length;
@@ -145,7 +145,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </h2>
         </div>
         <p className="wk-body mt-2 max-w-prose">
-          This shapes your plan&apos;s sets and reps, and how your progress is judged.
+          This shapes your program&apos;s sets and reps, and how your progress is judged.
         </p>
         <ObjectRowList className="mt-3" ariaLabel="Your main goal">
           {(Object.keys(GOAL_DISPLAY_NAME) as GoalPhase[]).map((p) => (
@@ -169,8 +169,8 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </div>
         <p className="wk-body mt-2 max-w-prose">
           {savedDays.length > 0
-            ? `Your workouts go on these days in plan order, and your weekly goal is ${savedDays.length} workouts. Workouts and active days of 20 minutes or more both count.`
-            : 'Pick the days you can train and your workouts go on them in plan order. Or let it vary: each workout goes on the first day your muscles have recovered.'}
+            ? `Your workouts go on these days in program order, and your weekly goal is ${savedDays.length} workouts. Workouts and active days of 20 minutes or more both count.`
+            : 'Pick the days you can train and your workouts go on them in program order. Or let it vary: each workout goes on the first day your muscles have recovered.'}
         </p>
         <div role="group" aria-labelledby="goal-days" className="grid grid-cols-7 gap-2 mt-4">
           {TRAINING_WEEKDAYS.map((d) => {
@@ -212,7 +212,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </h2>
         </div>
         <p className="wk-body mt-2 max-w-prose">
-          Your plan is built on {planPerWeek} a week. Workouts and active days of 20 minutes or more both count.
+          Your program is built on {planPerWeek} a week. Workouts and active days of 20 minutes or more both count.
         </p>
         <div
           role="radiogroup"
@@ -226,7 +226,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
               type="button"
               role="radio"
               aria-checked={perWeek === n}
-              aria-label={`${n} workouts a week${n === planPerWeek ? ', your plan' : ''}`}
+              aria-label={`${n} workouts a week${n === planPerWeek ? ', your program' : ''}`}
               onClick={() => {
                 triggerHaptic('light');
                 save({ ...settings, sessionsPerWeek: n });
@@ -239,7 +239,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
           ))}
         </div>
         <p className="wk-caption mt-3">
-          {perWeek === planPerWeek ? `${planPerWeek} is your plan's number.` : `You've set ${perWeek}. Your plan's number is ${planPerWeek}. Earlier weeks are counted against ${perWeek} too.`}
+          {perWeek === planPerWeek ? `${planPerWeek} is your program's number.` : `You've set ${perWeek}. Your program's number is ${planPerWeek}. Earlier weeks are counted against ${perWeek} too.`}
         </p>
       </section>
       )}
@@ -258,7 +258,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
             role="radio"
             checked={settings.strengthFocus === undefined}
             title="Closest to the next level"
-            tag="Your plan"
+            tag="Your program"
             description="Follows whichever lift is nearest its next level."
             onToggle={() => save({ ...settings, strengthFocus: undefined })}
           />
@@ -288,7 +288,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
           </span>
         </div>
         <p className="wk-body mt-2 max-w-prose">
-          You have 3 goals from your plan and can add up to {MAX_CUSTOM_GOALS} of your own. Pick one below or set one directly with Treise.
+          You have 3 goals from your program and can add up to {MAX_CUSTOM_GOALS} of your own. Pick one below or set one directly with Treise.
         </p>
         {onAskCoach && (
           <button
@@ -436,7 +436,7 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
           }}
           className="wk-btn-secondary w-full"
         >
-          Use my plan&apos;s goals
+          Use my program&apos;s goals
         </button>
       )}
     </>

@@ -33,7 +33,7 @@ const PLAN_OPTIONS: { id: ProgramSplitType; title: string; frequency: string; de
   },
   {
     id: 'muscle_building_6wk',
-    title: '6-week muscle plan',
+    title: '6-week muscle program',
     frequency: '4 workouts a week • 24 workouts',
     detail: 'Supersets, then rest-pause and drop sets, then giant sets, with a weekly leg day.',
     ownerOnly: true,

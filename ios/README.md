@@ -31,12 +31,14 @@ through `HealthKitBridge.swift`. The web app is the same one Android and the bro
 1. Open `ios/Treise.xcodeproj` in Xcode. It builds as is for the simulator and, unsigned, for a device.
 2. Set your team in Xcode (Signing & Capabilities), and confirm the bundle ID
    (`app.treise.ios`, registered with the HealthKit capability). Raise `CURRENT_PROJECT_VERSION` for every upload.
+   Archive from an up-to-date `main`: build 1 was archived from older files that listed `WKAppBoundDomains` without
+   `limitsNavigationsToAppBoundDomains`, so iOS hid Apple Health from the page and onboarding had no health step.
 3. Build and run on a simulator and an iPhone: Workout, Program, Progress, the coach (the permission
    card appears once), Settings → Apple Health connect and sync, Export backup (share sheet), and a
    WHOOP connect that returns to the app.
 4. App Store Connect: app record, privacy answers (Fitness, Health, Product interaction; not linked,
    no tracking; see `PrivacyInfo.xcprivacy`), age rating, support URL, privacy policy URL
-   (`https://treise.vercel.app/privacy`), iPhone 6.9" and 6.5" screenshots (`npm run store:screens`).
+   (`https://treise.vercel.app/privacy`), iPhone 6.9" screenshots (`npm run store:screens`).
    The text, privacy answers and review notes to paste are in `APP_STORE.md`.
 5. Review notes: say the app reads Apple Health natively (workouts, steps, sleep, HRV, resting heart
    rate, weight, body fat) to set each day's training, works without an account, and asks before using

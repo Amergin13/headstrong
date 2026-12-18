@@ -80,7 +80,6 @@ import {
   resolveWorkoutDisplaySettings,
   WeekdayShort,
 } from '../engine/types';
-import { isCompoundMovement } from '../engine/warmup';
 import { setIntent, setIntentPhrase } from './exerciseInsight';
 import { localDateOffset, localDateString, DAY_MS, weekStart, workoutDay } from '../utils/date';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
@@ -107,6 +106,7 @@ import { addExerciseToWorkout, moveExerciseInWorkout, newExerciseSession, prepar
 import { loadAuthUser, normalizeProgramType, saveActiveWorkout, saveActivities, saveBiometrics, saveProfile } from './storage';
 import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommendations';
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
+import { minutesAvailableIn, repairPairs, SESSION_LENGTH, sessionMinutesLeft, trimSessionToMinutes } from '../engine/sessionLength';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
 import { foodRiskAcross } from '../engine/safetySignals';
 import { trainingLocationLabel, MEDICAL_BOUNDARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../engine/contentStrategy';
@@ -235,6 +235,10 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
           type: 'number',
           description: 'Optional percentage load reduction (e.g. -10 or -15) for deload_load.',
         },
+        target_minutes: {
+          type: 'integer',
+          description: 'For short_on_time: how many minutes the athlete has. The app trims the workout to fit.',
+        },
         details: {
           type: 'string',
           description: 'Specific target muscle/exercise or detail (e.g. "-1 working set per lift", "25 min express").',
@@ -359,7 +363,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'switch_program',
     description:
-      'Switch the athlete active training plan (e.g. Starter 3-day + active day, Starter 4-day / Upper-Lower, 6-Week Muscle Plan if unlocked, or a saved custom program).',
+      'Switch the athlete active training program (e.g. Starter 3-day + active day, Starter 4-day / Upper-Lower, 6-Week Muscle Program if unlocked, or a saved custom program).',
     parameters: {
       type: 'object',
       properties: {
@@ -405,7 +409,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'update_goals',
     description:
-      'Update weekly training session target (2-7), daily steps target, personal lift target (weight or reps), featured strength standard lift, or reset goals to plan defaults.',
+      'Update weekly training session target (2-7), daily steps target, personal lift target (weight or reps), featured strength standard lift, or reset goals to program defaults.',
     parameters: {
       type: 'object',
       properties: {
@@ -548,7 +552,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'modify_program',
     description:
-      'Create permanent structural changes across all (or filtered) workouts in the athlete active training program: permanently swap an exercise across sessions, add/remove an exercise, adjust working sets or rep range across the plan, move a lagging lift first, remove a single custom edit, or clear program adaptations. Uses confirmation_required=true by default so the athlete approves multi-session changes (human-in-the-loop).',
+      'Create permanent structural changes across all (or filtered) workouts in the athlete active training program: permanently swap an exercise across sessions, add/remove an exercise, adjust working sets or rep range across the program, move a lagging lift first, remove a single custom edit, or clear program adaptations. Uses confirmation_required=true by default so the athlete approves multi-session changes (human-in-the-loop).',
     parameters: {
       type: 'object',
       properties: {
@@ -600,7 +604,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         },
         confirmation_required: {
           type: 'boolean',
-          description: 'True to show a human-in-the-loop approval preview before applying permanent plan changes (default true).',
+          description: 'True to show a human-in-the-loop approval preview before applying permanent program changes (default true).',
         },
       },
       required: ['action'],
@@ -819,7 +823,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
         training_days: {
           type: 'array',
           items: { type: 'string', enum: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
-          description: `The days of the week the athlete can train (at least ${MIN_TRAINING_DAYS}). Workouts go on them in plan order and the weekly sessions goal follows their number.`,
+          description: `The days of the week the athlete can train (at least ${MIN_TRAINING_DAYS}). Workouts go on them in program order and the weekly sessions goal follows their number.`,
         },
         training_days_vary: {
           type: 'boolean',
@@ -1235,7 +1239,7 @@ export async function executeResetProgram(
       title: `Reset ${plan.name} to Week ${clampedWeek}, Day ${targetDay}?`,
       summary: `${previousDisplay} → ${newDisplay}`,
       warning: completedInProgress
-        ? `Today's session (${context.activeWorkout.name}) has logged sets in progress. Confirming restarts your current plan run at Week ${clampedWeek}, Day ${targetDay} while keeping past finished workouts in history.`
+        ? `Today's session (${context.activeWorkout.name}) has logged sets in progress. Confirming restarts your current program run at Week ${clampedWeek}, Day ${targetDay} while keeping past finished workouts in history.`
         : overviewBefore.completedCount > 0
           ? `You have ${overviewBefore.completedCount} completed workout${overviewBefore.completedCount === 1 ? '' : 's'} in this run of ${plan.name}. Confirming starts a fresh cycle at Week ${clampedWeek}, Day ${targetDay} while keeping your workout log and personal bests.`
           : `Confirming starts a fresh run of ${plan.name} at Week ${clampedWeek}, Day ${targetDay} while keeping your workout log and personal bests.`,
@@ -1577,6 +1581,7 @@ export interface AdjustWorkoutVolumeArgs {
   target_sets?: number;
   set_delta?: number;
   load_delta_pct?: number;
+  target_minutes?: number;
   details?: string;
 }
 
@@ -1687,7 +1692,24 @@ export async function executeAdjustWorkoutVolume(
 
   const unit = context.profile.weightUnit || 'kg';
   let changed = false;
-  const updatedExercises = activeWorkout.exercises.map((ex, exIdx) => {
+  const isShortOnTime = rawArgs.modifier_type === 'short_on_time';
+  const minutesBefore = sessionMinutesLeft(activeWorkout);
+  const minutesAvailable = Math.max(
+    10,
+    Math.min(120, Math.round(rawArgs.target_minutes || minutesAvailableIn(rawArgs.details ?? '') || SESSION_LENGTH.shortMinutes))
+  );
+  if (isShortOnTime && minutesBefore > 0 && minutesBefore <= minutesAvailable) {
+    return {
+      toolName: 'adjust_workout_volume',
+      actionType: 'ADJUST_WORKOUT_VOLUME',
+      mutationStatus: 'error',
+      summaryText: `**${activeWorkout.name}** already fits: about ${minutesBefore} minutes ${activeWorkout.exercises.some((e) => e.sets.some((s) => s.completed)) ? 'left' : 'with warm-up and rest'}. Nothing needed to change.`,
+      errorMessage: 'Already fits the time available.',
+    };
+  }
+  const trimmed = isShortOnTime ? trimSessionToMinutes(activeWorkout.exercises, minutesAvailable) : activeWorkout.exercises;
+  if (trimmed !== activeWorkout.exercises) changed = true;
+  const updatedExercises = isShortOnTime ? trimmed : activeWorkout.exercises.map((ex, exIdx) => {
     if (specificEx && ex.id !== specificEx.id) return ex;
     const warmups = ex.sets.filter((s) => !isWorkingSet(s));
     const working = ex.sets.filter((s) => isWorkingSet(s));
@@ -1695,17 +1717,8 @@ export async function executeAdjustWorkoutVolume(
     const pendingWorking = working.filter((s) => !s.completed);
     if (pendingWorking.length === 0 && rawArgs.modifier_type !== 'increase_sets') return ex;
 
-    if (rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time') {
-      // Short on time: the main (compound) lifts give up one set and keep at least two, because they
-      // train the most muscle per set; the smaller lifts drop to one.
-      const targetRemaining =
-        rawArgs.modifier_type === 'short_on_time'
-          ? isCompoundMovement(ex)
-            ? Math.max(2, working.length - 1)
-            : 1
-          : explicitTargetSets !== undefined
-            ? explicitTargetSets
-            : Math.max(1, working.length - deltaStep);
+    if (rawArgs.modifier_type === 'reduce_sets') {
+      const targetRemaining = explicitTargetSets !== undefined ? explicitTargetSets : Math.max(1, working.length - deltaStep);
       const keepTotal = Math.max(completedWorking.length, Math.min(working.length, targetRemaining));
       if (keepTotal < working.length) {
         changed = true;
@@ -1772,11 +1785,11 @@ export async function executeAdjustWorkoutVolume(
   const updatedWorkout: WorkoutSession = { ...activeWorkout, exercises: updatedExercises };
 
   // The receipt card says what changed; the reply says why, in terms of the goal. Neither leads with set counts.
-  const isTrim = rawArgs.modifier_type === 'reduce_sets' || rawArgs.modifier_type === 'short_on_time';
+  const isTrim = rawArgs.modifier_type === 'reduce_sets' || isShortOnTime;
   const goalPurpose = setIntentPhrase(setIntent(context.profile.goalPhase));
   const exName = (ex: ExerciseSession) => formatSentenceCase(ex.name);
   const workingOf = (ex: ExerciseSession) => ex.sets.filter((s) => isWorkingSet(s)).length;
-  const mainLifts = updatedExercises.filter((ex) => workingOf(ex) > 0 && isCompoundMovement(ex));
+  const mainLifts = updatedExercises.filter((ex) => workingOf(ex) > 0 && isPrimaryLift(ex));
   const mainLiftNames = mainLifts.slice(0, 3).map(exName);
   const keptList =
     mainLiftNames.length <= 1 ? mainLiftNames.join('') : `${mainLiftNames.slice(0, -1).join(', ')} and ${mainLiftNames[mainLiftNames.length - 1]}`;
@@ -1796,13 +1809,27 @@ export async function executeAdjustWorkoutVolume(
     nextDisplay = `${specificAfter} sets`;
     summaryText = `**${specificEx.name}** now has ${specificAfter} ${specificAfter === 1 ? 'set' : 'sets'}; the rest of **${activeWorkout.name}** is unchanged.`;
   } else if (isTrim) {
-    previousDisplay = 'Full session';
-    nextDisplay = 'Shorter session';
-    const mainFirst = rawArgs.modifier_type === 'short_on_time' && Boolean(keptList);
-    detail = mainFirst ? `Most work stays on ${keptList}` : undefined;
+    const minutesAfter = sessionMinutesLeft(updatedWorkout);
+    previousDisplay = isShortOnTime ? `About ${minutesBefore} minutes` : 'Full session';
+    nextDisplay = isShortOnTime ? `About ${minutesAfter} minutes` : 'Shorter session';
+    const mainFirst = isShortOnTime && Boolean(keptList);
+    const left = updatedExercises.map((e) => e.id);
+    const out = activeWorkout.exercises.filter((e) => !left.includes(e.id)).map((e) => exName(e).toLowerCase());
+    const outLine = out.length ? ` Left out today: ${out.length === 1 ? out[0] : `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}`}.` : '';
+    // "Most of their work" only when it is true of these numbers.
+    const mainSets = (list: ExerciseSession[]) => list.filter((e) => isPrimaryLift(e)).reduce((n, e) => n + workingOf(e), 0);
+    const keepsMost = mainSets(updatedExercises) > mainSets(activeWorkout.exercises) / 2;
+    const one = mainLifts.length === 1;
+    const mainLine = keepsMost
+      ? `Your main ${one ? 'lift keeps most of its' : 'lifts keep most of their'} work, because ${one ? 'it trains' : 'they train'} the most muscle in each set, and the smaller lifts are cut back`
+      : `Your main ${one ? 'lift comes' : 'lifts come'} first, because ${one ? 'it trains' : 'they train'} the most muscle in each set`;
+    detail = mainFirst ? (keepsMost ? `Most work stays on ${keptList}` : `${keptList} first`) : undefined;
+    const tooLong = minutesAfter > minutesAvailable ? ' That is as short as it goes, so stop when your time is up.' : '';
     summaryText = mainFirst
-      ? `**${activeWorkout.name}** is shorter now. ${mainLifts.length === 1 ? 'Your main lift keeps' : 'Your main lifts keep'} most of their work, because they train the most muscle in each set, and the smaller lifts are cut back, so the time you have still goes ${goalPurpose}.`
-      : `**${activeWorkout.name}** is shorter now, with each lift cut back evenly, so the time you have still goes ${goalPurpose}.`;
+      ? `**${activeWorkout.name}** now takes about ${minutesAfter} minutes. ${mainLine}, so the time you have still goes ${goalPurpose}.${outLine}${tooLong}`
+      : isShortOnTime
+        ? `**${activeWorkout.name}** now takes about ${minutesAfter} minutes, so the time you have still goes ${goalPurpose}.${outLine}${tooLong}`
+        : `**${activeWorkout.name}** is shorter now, with each lift cut back evenly, so the time you have still goes ${goalPurpose}.`;
   } else {
     previousDisplay = 'Planned sets';
     nextDisplay = 'More sets';
@@ -2097,7 +2124,7 @@ export async function executeSwitchLocation(
 
     const summary =
       targetLoc === 'travel'
-        ? `Done. Week ${targetWeek} of your plan is set to bodyweight training. When you reach it, each workout switches to exercises that need no equipment, like push-ups, split squats and inverted rows, with reps matched to your strength. Back early? Switch to the gym from the Workout tab.`
+        ? `Done. Week ${targetWeek} of your program is set to bodyweight training. When you reach it, each workout switches to exercises that need no equipment, like push-ups, split squats and inverted rows, with reps matched to your strength. Back early? Switch to the gym from the Workout tab.`
         : `Scheduled Week ${targetWeek} for **${LOCATION_LABELS[targetLoc]}** mode.`;
 
     return commitMutationTransaction({
@@ -2215,7 +2242,7 @@ export async function executeSwitchLocation(
       ? ` with dumbbells capped at ${formatWeight(nextOverlay.maxDumbbellKg, unit)}`
       : '';
     const minsPart = nextOverlay.maxSessionMinutes
-      ? ` sized for ~${nextOverlay.maxSessionMinutes} min`
+      ? `, now about ${sessionMinutesLeft(updatedWorkout)} minutes`
       : '';
     const expiryPart =
       nextOverlay.scope === 'CUSTOM_UNTIL_DATE' && nextOverlay.expiresAtEpochMs
@@ -2398,14 +2425,14 @@ export function resolveProgramSelection(
       return { id: custom.id, name: custom.name };
     }
   }
-  if (/\b(muscle_building_6wk|6[\s-]*week\s*muscle|muscle\s*building|muscle\s*plan)\b/i.test(lower)) {
-    return { id: 'muscle_building_6wk', name: '6-Week Muscle Building Plan' };
+  if (/\b(muscle_building_6wk|6[\s-]*week\s*muscle|muscle\s*building|muscle\s*(?:plan|program))\b/i.test(lower)) {
+    return { id: 'muscle_building_6wk', name: '6-Week Muscle Building Program' };
   }
   if (/\b(starter_4day|4[\s-]*day|lift\s*4|four\s*day|upper\s*[\/-]?\s*lower|upper\s+and\s+lower)\b/i.test(lower)) {
-    return { id: 'starter_4day', name: '6-Week Starter Plan (4-Day Upper/Lower)' };
+    return { id: 'starter_4day', name: '6-Week Starter Program (4-Day Upper/Lower)' };
   }
   if (/\b(starter_6wk|starter\s*plan|starter|3[\s-]*day|three\s*day|3\s*workouts?|full[\s-]*body)\b/i.test(lower)) {
-    return { id: 'starter_6wk', name: '6-Week Starter Plan (3-Day Full Body)' };
+    return { id: 'starter_6wk', name: '6-Week Starter Program (3-Day Full Body)' };
   }
   return null;
 }
@@ -2421,7 +2448,7 @@ export async function executeSwitchProgram(
       toolName: 'switch_program',
       actionType: 'SWITCH_PROGRAM_SPLIT',
       mutationStatus: 'error',
-      summaryText: `Couldn't find a saved plan matching "${rawArgs.program_name || 'that'}". Active program remains **${currentPlan.name}**.`,
+      summaryText: `Couldn't find a saved program matching "${rawArgs.program_name || 'that'}". Active program remains **${currentPlan.name}**.`,
       errorMessage: 'Program not found.',
     };
   }
@@ -2430,7 +2457,7 @@ export async function executeSwitchProgram(
       toolName: 'switch_program',
       actionType: 'SWITCH_PROGRAM_SPLIT',
       mutationStatus: 'error',
-      summaryText: `The 6-Week Muscle Building Plan isn't enabled on this account, so I kept **${currentPlan.name}** active.`,
+      summaryText: `The 6-Week Muscle Building Program isn't enabled on this account, so I kept **${currentPlan.name}** active.`,
       errorMessage: 'Program not unlocked.',
     };
   }
@@ -2456,7 +2483,7 @@ export async function executeSwitchProgram(
       object_type: 'Program',
       object_id: targetPlan.id,
       label: 'Program Updated',
-      previous_state: { display: currentPlan.id === 'starter_4day' ? '6-Week Starter Plan (4-Day Upper/Lower)' : currentPlan.id === 'starter_6wk' ? '6-Week Starter Plan (3-Day Full Body)' : currentPlan.name },
+      previous_state: { display: currentPlan.id === 'starter_4day' ? '6-Week Starter Program (4-Day Upper/Lower)' : currentPlan.id === 'starter_6wk' ? '6-Week Starter Program (3-Day Full Body)' : currentPlan.name },
       new_state: { display: matchedPlan.name },
     },
     summaryText: `Switched your program to **${matchedPlan.name}**. Your next session on the Workout tab is **Workout ${nextNum} of ${targetPlan.templates.length}: ${planWorkoutLabel(freshWorkout.name)}** (Week ${nextWeek}).`,
@@ -2552,7 +2579,7 @@ export async function executeLogRestDay(
       previous_state: { display: `${context.activeWorkout.name} (today)` },
       new_state: { display: `${context.activeWorkout.name} (tomorrow)` },
     },
-    summaryText: `Rest day logged. ${context.activeWorkout.name} will be waiting for you tomorrow. Missing a day doesn't set your plan back${streak > 0 ? `, and your ${streak}-day streak is safe` : ''}.`,
+    summaryText: `Rest day logged. ${context.activeWorkout.name} will be waiting for you tomorrow. Missing a day doesn't set your program back${streak > 0 ? `, and your ${streak}-day streak is safe` : ''}.`,
     navigateTarget: 'train',
     navigateLabel: 'View Workout',
   });
@@ -3173,7 +3200,7 @@ function syncActiveWorkoutWithOverrides(
           (ov.targetExerciseName && e.name.toLowerCase() === ov.targetExerciseName.toLowerCase())
       );
       if (targetEx && !targetEx.sets.some((s) => s.completed) && current.exercises.length > 1) {
-        current = { ...current, exercises: current.exercises.filter((e) => e.id !== targetEx.id) };
+        current = { ...current, exercises: repairPairs(current.exercises.filter((e) => e.id !== targetEx.id)) };
         touched = true;
       }
     } else if (ov.kind === 'adjust_sets') {
@@ -3547,7 +3574,7 @@ export async function executeModifyProgram(
           confirmation_required: false,
         },
         title: `Remove "${matchedLabel}" from ${plan.name}?`,
-        summary: `Restores that edit to the default plan while keeping ${planOverrides.length - 1} other edit${planOverrides.length - 1 === 1 ? '' : 's'}`,
+        summary: `Restores that edit to the default program while keeping ${planOverrides.length - 1} other edit${planOverrides.length - 1 === 1 ? '' : 's'}`,
         warning: `Only this single customization is removed; your other program adaptations and past logs stay untouched.`,
         confirm_label: 'Remove edit',
         cancel_label: 'Keep edit',
@@ -3610,16 +3637,16 @@ export async function executeModifyProgram(
       object_id: plan.id,
       label: 'Program Adaptations',
       previous_state: { display: `${planOverrides.length} active adaptation${planOverrides.length === 1 ? '' : 's'}` },
-      new_state: { display: `Default ${plan.name} plan` },
+      new_state: { display: `Default ${plan.name} program` },
     };
     if (rawArgs.confirmation_required !== false) {
       const pendingConfirmation: CoachPendingConfirmation = {
         tool_name: 'modify_program',
         args: { action: 'clear_overrides', confirmation_required: false },
         title: `Restore default exercises in ${plan.name}?`,
-        summary: `${planOverrides.length} custom program edit${planOverrides.length === 1 ? '' : 's'} → Original plan`,
+        summary: `${planOverrides.length} custom program edit${planOverrides.length === 1 ? '' : 's'} → Original program`,
         warning: `All remaining sessions will return to the default ${plan.name} template. Past completed sessions remain unchanged.`,
-        confirm_label: 'Restore default plan',
+        confirm_label: 'Restore default program',
         cancel_label: 'Keep adaptations',
         preview_diff: clearDiff,
         status: 'pending',
@@ -3661,7 +3688,7 @@ export async function executeModifyProgram(
       updatedProfile: { programOverrides: nextProfile.programOverrides },
       updatedWorkout,
       stateDiff: clearDiff,
-      summaryText: `Restored **${restoredPlan.name}** to its default exercise plan across remaining sessions.`,
+      summaryText: `Restored **${restoredPlan.name}** to its default exercise program across remaining sessions.`,
       navigateTarget: 'program',
       navigateLabel: 'View Program',
     });
@@ -3685,7 +3712,7 @@ export async function executeModifyProgram(
         actionType: 'MODIFY_PROGRAM',
         mutationStatus: 'error',
         summaryText: `Couldn't find "${rawArgs.old_exercise_id || 'that exercise'}" inside **${plan.name}** (current exercises include: ${sampleNames}).`,
-        errorMessage: 'Exercise not found in active plan.',
+        errorMessage: 'Exercise not found in active program.',
       };
     }
   }
@@ -3856,7 +3883,7 @@ export async function executeModifyProgram(
       summary: `${slotsText} · ${formatStateDiffText(stateDiff)}`,
       warning: `${rawArgs.reason && !/^(athlete|user)\s+request$/i.test(rawArgs.reason.trim()) ? `Reason: ${rawArgs.reason}. ` : ''}Applies to remaining weeks of ${plan.name}; past history stays intact and you can Undo anytime.`,
       confirm_label: 'Apply to program',
-      cancel_label: 'Keep current plan',
+      cancel_label: 'Keep current program',
       preview_diff: stateDiff,
       status: 'pending',
     };
@@ -4081,7 +4108,7 @@ export async function executeRebalanceProgram(
       summary: `${slotsText} affected · ${changeListText}`,
       warning: `${chosenRationale || 'Targeted adjustment based on your logged strength ratios and symmetry.'} Past logs stay untouched and you can Undo anytime.`,
       confirm_label: 'Apply to program',
-      cancel_label: 'Keep current plan',
+      cancel_label: 'Keep current program',
       preview_diff: stateDiff,
       status: 'pending',
     };
@@ -4894,7 +4921,7 @@ export async function executeUpdateAthleteProfile(
       navLabel = navLabel || 'View This week';
       daysSummary =
         days.length > 0
-          ? `Your training days are **${formatTrainingDays(days)}**. Your workouts go on them in plan order, and a missed day never drops one: it waits for the next.`
+          ? `Your training days are **${formatTrainingDays(days)}**. Your workouts go on them in program order, and a missed day never drops one: it waits for the next.`
           : 'No set days: each workout goes on the first day your muscles have recovered.';
     }
   }
@@ -5256,7 +5283,7 @@ function chipsForSubject(
   }
 ): CoachSuggestedAction[] {
   const whatsToday: CoachSuggestedAction = { label: "What's today?", prompt: 'What am I lifting today?' };
-  const planWorking: CoachSuggestedAction = { label: 'Is my plan working?', prompt: 'Is my plan working?' };
+  const planWorking: CoachSuggestedAction = { label: 'Is my program working?', prompt: 'Is my program working?' };
   const shortOnTime = ctx.threadConstraints.some((c) => /minutes|short on time/i.test(c));
   const shorter: CoachSuggestedAction[] = shortOnTime ? [] : [{ label: 'Make it shorter', prompt: 'I only have 30 minutes today' }];
   const lighter: CoachSuggestedAction = { label: 'Lift lighter today', prompt: LOW_RECOVERY_COACH_PROMPT };
@@ -5297,7 +5324,7 @@ function chipsForSubject(
     case 'swap_done': {
       const hook = ctx.logHookFor(subject.to);
       return [
-        { label: 'Keep it for the whole plan', prompt: `Swap ${subject.from} for ${subject.to} across my whole program` },
+        { label: 'Keep it for the whole program', prompt: `Swap ${subject.from} for ${subject.to} across my whole program` },
         ...(hook ? [hook] : []),
         { label: 'Why that one?', prompt: `Why ${subject.to} today?` },
       ];
@@ -5404,7 +5431,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: 'How recovery looks', prompt: 'Should I train today?' },
-        { label: 'Keep current plan', prompt: 'Cancel' },
+        { label: 'Keep current program', prompt: 'Cancel' },
       ],
       lastUserMessage
     );
@@ -5414,7 +5441,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: "What's today?", prompt: 'What am I lifting today?' },
-        { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
+        { label: 'Where am I in my program?', prompt: 'Where am I in my program?' },
       ],
       lastUserMessage
     );
@@ -5425,7 +5452,7 @@ export function buildSuggestedActions(params: {
       [
         { label: "What's today?", prompt: 'What am I lifting today?' },
         { label: 'List my program edits', prompt: 'What custom changes are on my program?' },
-        { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
+        { label: 'Where am I in my program?', prompt: 'Where am I in my program?' },
       ],
       lastUserMessage
     );
@@ -5535,7 +5562,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: "What's today?", prompt: 'What am I lifting today?' },
-        { label: 'Where am I in my plan?', prompt: 'Where am I in my program?' },
+        { label: 'Where am I in my program?', prompt: 'Where am I in my program?' },
         { label: 'Weekly sets', prompt: 'Am I doing enough sets this week?' },
       ],
       lastUserMessage
@@ -5557,7 +5584,7 @@ export function buildSuggestedActions(params: {
     return dedupeAgainstUserMessage(
       [
         { label: LOW_RECOVERY_OPTION_LABEL, prompt: LOW_RECOVERY_COACH_PROMPT },
-        { label: '25-min express workout', prompt: "Shorten today's workout" },
+        { label: '25-min express workout', prompt: "Shorten today's workout to 25 minutes" },
         ...(logNext ? [logNext] : []),
         { label: "What's today?", prompt: 'What am I lifting today?' },
       ],
@@ -5719,7 +5746,7 @@ export function buildSuggestedActions(params: {
   if (place?.tab === 'program') {
     return dedupeAgainstUserMessage(
       [
-        { label: 'Next workout plan', prompt: 'Where am I in my program?' },
+        { label: 'Next workout program', prompt: 'Where am I in my program?' },
         { label: 'Rebalance my program', prompt: 'Rebalance my program for any imbalances' },
         { label: "I'm away next week", prompt: "I'll be away travelling next week" },
         { label: 'Weekly muscle sets', prompt: 'Am I doing enough sets this week?' },

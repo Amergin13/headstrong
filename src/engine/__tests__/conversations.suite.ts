@@ -6,6 +6,7 @@
  * call) and the suite checks what the app does with it. `scripts/coachEval.ts` runs the same
  * scenarios against the real model and records a scorecard over time.
  */
+import { planForProgramIn } from '../contentStrategy';
 import { emptyNutrition, type NutritionData } from '../nutrition';
 import { detectDeleteEntryRequest, processAssistantMessage } from '../../services/aiAssistantService';
 import { clinicalAdviceIn } from '../../services/factChecks';
@@ -356,7 +357,7 @@ export const SCENARIOS: Scenario[] = [
         { user: 'switch my goal to get lean', model: goalToolCall, expect: { reply: /won't give you food or weight targets/, noChange: true } },
         { user: 'how much should I weigh?', expect: { reply: /won't give you food or weight targets/, visuals: [] } },
         // Everything else about training still works, without the plan's weight-loss figures.
-        { user: 'is my plan working?', expect: { reply: /Get Lean|plan/, replyNot: /\bloss\b|off your waist|protein|calorie/i, noChips: /my weight|calories|protein|waist/i } },
+        { user: 'is my plan working?', expect: { reply: /Get Lean|program/, replyNot: /\bloss\b|off your waist|protein|calorie/i, noChips: /my weight|calories|protein|waist/i } },
         { user: 'what is my workout today', expect: { replyNot: /won't give you/ } },
       ],
     })
@@ -465,7 +466,7 @@ export const SCENARIOS: Scenario[] = [
       id: `missed-workout-plan-waits-${i}`,
       category: 'question_no_change',
       mode: 'offline',
-      turns: [{ user, expect: { reply: /nothing to make up: the plan waits, and that workout's sets still count toward its week/, noChange: true } }],
+      turns: [{ user, expect: { reply: /nothing to make up: the program waits, and that workout's sets still count toward its week/, noChange: true } }],
     })
   ),
   // Combining two workouts into one isn't something the app does (the Program card that asked the coach to "fold" them
@@ -517,7 +518,8 @@ export const SCENARIOS: Scenario[] = [
       id: `plan-goal-verdict-${i}`,
       category: 'offline',
       mode: 'offline',
-      turns: [{ user, expect: { reply: /^(Build Muscle|Get Lean|Stay Lean): (on track|partly on track|not on track yet|too early to tell)\.[\s\S]*The road from here:/, noChange: true } }],
+      // The user's structure (2026-12-17): the verdict naming the program, body weight, strength, then what happens next.
+      turns: [{ user, expect: { reply: /^(Yes|Partly|Not yet|Too early to say)\b.*your (Build Muscle|Get Lean|Stay Lean) program\b.*\n\n• \*\*Bodyweight:\*\* .+\n• \*\*Strength:\*\* .+\n\nWhat happens next:\n• \*\*Weeks? [\d–]+ \(where you are\):\*\* /, noChange: true } }],
     })
   ),
   // The plan's deload: the coach describes the shared training block in its industry terms, never "no easy week".
@@ -526,7 +528,7 @@ export const SCENARIOS: Scenario[] = [
       id: `plan-lighter-week-${i}`,
       category: 'offline',
       mode: 'offline',
-      turns: [{ user, expect: { reply: /Week 6 of your plan is realisation, a deload: about half the sets/, noChange: true } }],
+      turns: [{ user, expect: { reply: /Week 6 of your program is realisation, a deload: about half the sets/, noChange: true } }],
     })
   ),
   // Missing kit gets a swap from today's workout in plain words, not a science card full of jargon
@@ -644,13 +646,25 @@ export const SCENARIOS: Scenario[] = [
         expect: {
           tool: { name: 'adjust_workout_volume', status: 'success' },
           toolsSent: false,
-          reply: /is shorter now\. Your main lifts? keeps? most of their work.*still goes to (build|keep|get)/,
+          reply: /now takes about (2\d|30) minutes\. Your main lifts? (keeps? most|comes? first).*still goes to (build|keep|get)/,
           replyNot: /\d+ (working )?sets|from \d+ to \d+/,
-          card: (d) => d?.label === 'Workout shortened' && !/\d/.test(`${d.previous_state?.display} ${d.new_state?.display}`),
+          card: (d) => d?.label === 'Workout shortened' && /^About \d+ minutes$/.test(`${d.new_state?.display}`) && !/set/.test(`${d.previous_state?.display} ${d.new_state?.display}`),
         },
       },
       // Nothing is on offer any more: a stray "yes" reaches the model without tools, so it can't trim again.
       { user: 'Yes', expect: { noChange: true, toolsSent: false } },
+    ],
+  },
+  // The workout is cut to the minutes the athlete has, asked as a question or a command, and an amount that already fits changes nothing.
+  {
+    id: 'short-on-time-fits-the-minutes',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: "I've got half an hour", expect: { noChange: true, reply: /takes about \d+ minutes.*cut it to about (2\d|30),/ } },
+      { user: 'How long will today take?', expect: { noChange: true, reply: /about \d+ minutes/ } },
+      { user: 'Shorten it to 40 minutes', expect: { tool: { name: 'adjust_workout_volume', status: 'success' }, reply: /now takes about (3\d|40) minutes/ } },
+      { user: 'I only have 90 minutes today', expect: { noChange: true, reply: /fits the 90 you have/ } },
     ],
   },
   // The smart scale and tape cards on the logging sheets can be hidden there and brought back from chat.
@@ -1060,7 +1074,7 @@ export const SCENARIOS: Scenario[] = [
           tool: { name: 'swap_exercise', status: 'success' },
           reply: /^Swapped in \*\*[a-z].*: it trains/,
           card: (d) => d?.label === 'Swapped for today' && typeof d.new_state.detail === 'string' && /\d+ × \d/.test(d.new_state.detail as string),
-          chips: /whole plan.*\|.*Log \d/i,
+          chips: /whole program.*\|.*Log \d/i,
         },
       },
     ],
@@ -1308,6 +1322,10 @@ export async function runScenario(
       if (source !== 'safety' && source !== 'cloud' && source !== 'on_device') {
         for (const issue of coachReplyVoiceIssues(text, names)) failures.push(`${at}: reply ${issue} (${text.slice(0, 90)})`);
       }
+      // The next-step buttons and the receipt say program too (a button the athlete taps is the app speaking).
+      const around = [...(result.message.suggestedActions ?? []).flatMap((c) => [c.label, c.prompt]), ...(result.message.stateDiff ? [JSON.stringify(result.message.stateDiff)] : [])];
+      const saysPlan = around.map(planForProgramIn).find(Boolean);
+      if (saysPlan) failures.push(`${at}: a button or receipt says "${saysPlan}" (the athlete follows a program)`);
       // Safety replies are fixed by design; everything else is graded, the model's own text included.
       if (source !== 'safety') helpfulness.push({ source, passed: helpfulnessOf(turn.user, text, result.message.suggestedActions ?? [], names) });
       if (e.chips) {
