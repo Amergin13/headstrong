@@ -11,6 +11,8 @@ import { HeaderActionButton } from '../common/Header';
 
 interface CustomExerciseModalProps {
   existingExercise?: ExerciseDefinition;
+  /** A new exercise's name to start from (what the athlete searched for). */
+  initialName?: string;
   onAddExercise: (newEx: ExerciseDefinition) => void;
   onUpdateExercise?: (updatedEx: ExerciseDefinition) => void;
   onDeleteExercise?: (exerciseId: string) => void;
@@ -19,6 +21,7 @@ interface CustomExerciseModalProps {
 
 export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
   existingExercise,
+  initialName,
   onAddExercise,
   onUpdateExercise,
   onDeleteExercise,
@@ -26,7 +29,7 @@ export const CustomExerciseModal: React.FC<CustomExerciseModalProps> = ({
 }) => {
   const isEditing = Boolean(existingExercise);
   const fieldId = useId();
-  const [name, setName] = useState(existingExercise?.name ?? '');
+  const [name, setName] = useState(existingExercise?.name ?? initialName ?? '');
   const [pillar, setPillar] = useState<StrengthPillar>(existingExercise?.pillar ?? 'Horizontal Push');
   const [equipment, setEquipment] = useState<EquipmentType>(existingExercise?.equipment ?? 'barbell');
   const [primaryMuscle, setPrimaryMuscle] = useState<MuscleGroup>(existingExercise?.primaryMuscle ?? 'Chest');

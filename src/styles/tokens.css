@@ -22,7 +22,7 @@
   /* Positive / Progress Mint */
   --palette-mint-400: #1AE3A0;
 
-  /* Device reading Blue: measured, no verdict (chroma >= 0.10 so it never reads as slate) */
+  /* Information Blue: where you are now and device readings, no verdict (chroma >= 0.10 so it never reads as slate) */
   --palette-blue-400: #5CB8FF;
 
   /* Caution / Warmup Amber */

@@ -44,8 +44,7 @@ import { WeightUnit, formatPreciseWeight, formatWeight, kgToUnit, round1 } from 
 import { buildMovementStandards } from './movementStandards';
 import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
-import { calculateBestPillarDetails, plannedWeeklyMuscleSets } from './storage';
-import { SEED_EXERCISES } from './seedData';
+import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
 import { trainingDaysOf } from './sessionSchedule';
 import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
@@ -1253,8 +1252,8 @@ export interface PlanGoalStory {
   lines: [string, string];
   /** Why the plan's design suits the goal (planDesignLine). */
   design: string;
-  /** Build Muscle: the Main goal card's line 2, the body weight pace (goalPaceLine). */
-  paceLine?: string;
+  /** The Main goal card's line 2: the body weight pace with one food step (goalPaceLine). */
+  paceLine: string;
   signs: PlanGoalSign[];
   /** The coach's answer to "is my program working?" without the phases: the verdict, then one line each for body weight and strength. */
   answer: { verdict: string; points: { label: string; text: string }[] };
@@ -1329,69 +1328,53 @@ export function buildActivePlanGoalStory(input: AthleteGoalsInput & { expectatio
  * Line 1 states what changed since this run of the plan began (7-day average weight, main lifts'
  * estimated max); line 2 ties that to the phase the athlete is in and what comes next.
  */
-const TIMES_A_WEEK = ['', 'once', 'twice', '3 times', '4 times', '5 times', '6 times'];
-
 /**
- * Why this plan suits the goal, from the plan itself (H1-19 Program hierarchy): its lifting workouts in an ordinary
- * week, how often that week trains each muscle (the most common count over the muscles it trains, from
- * `plannedWeeklyMuscleSets`), and the reps its main lifts use. Nothing here is a claim the plan doesn't make.
+ * Line 1 of the Main goal card (user's guideline, 2026-12-12; Get Lean 2026-12-18): the principle that makes the goal
+ * work, tied to the program's lifting workouts in an ordinary week. Nothing here is a claim the program doesn't make.
  */
-export function planDesignLine(plan: TrainingPlan, phase: GoalPhase, exerciseCatalog: ExerciseDefinition[] = SEED_EXERCISES): string {
+export function planDesignLine(plan: TrainingPlan, phase: GoalPhase): string {
   const weeks = [...new Set(plan.templates.map((t) => t.week))].sort((a, b) => a - b);
   const ordinary = weeks.includes(2) ? 2 : weeks[0];
-  const lifts = plan.templates.filter((t) => t.week === ordinary && !isActiveSlot(t));
-  const timesByMuscle = new Map<string, number>();
-  for (const t of lifts) {
-    for (const [muscle, sets] of Object.entries(plannedWeeklyMuscleSets([t], exerciseCatalog))) {
-      if (sets >= 2) timesByMuscle.set(muscle, (timesByMuscle.get(muscle) ?? 0) + 1);
-    }
+  const workouts = plan.templates.filter((t) => t.week === ordinary && !isActiveSlot(t)).length;
+  if (phase === 'Cut / Recomp') {
+    return `Fat loss comes from a daily calorie deficit combined with heavy, hard sets, spread across ${workouts} workouts so you retain muscle.`;
   }
-  const mostCommon = (values: string[]): string | undefined => {
-    const counts = new Map<string, number>();
-    values.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || Number(b[0].split('-')[0]) - Number(a[0].split('-')[0]))[0]?.[0];
-  };
-  const counts = [...timesByMuscle.values()];
-  const times = Number(mostCommon(counts.map(String)) ?? 0);
-  const share = counts.filter((c) => c === times).length;
-  const mainIds = new Set(planMainLiftIds(plan));
-  const reps = mostCommon(lifts.flatMap((t) => t.exercises.filter((e) => mainIds.has(e.exerciseId) && /^\d+\s*-\s*\d+$/.test(e.reps)).map((e) => e.reps.replace(/\s/g, ''))));
-  // Only a count most muscles share: "each muscle" when every one does, "most muscles" when over half do.
-  const often =
-    times > 0 && times < TIMES_A_WEEK.length && share * 2 > counts.length
-      ? ` train ${share === counts.length ? 'each muscle' : 'most muscles'} ${TIMES_A_WEEK[times]}`
-      : '';
-  // Build Muscle (user's goal card guideline, 2026-12-12): the principle, tied to the plan's workouts a week.
-  if (phase === 'Lean Bulk') {
-    return `Muscle growth comes from weekly hard sets per muscle group, spread across ${lifts.length} workouts so you recover well.`;
+  if (phase === 'Maingain') {
+    return `Staying lean comes from eating around maintenance with heavy, hard sets, spread across ${workouts} workouts so you keep adding muscle slowly.`;
   }
-  const repsPart = reps ? ` with the main lifts at ${reps.replace('-', '–')} reps` : '';
-  const why =
-    phase === 'Cut / Recomp'
-      ? 'because heavy, hard sets keep your muscle and strength while you lose fat'
-      : phase === 'Maingain'
-      ? 'so you keep adding muscle slowly while staying lean'
-      : 'because hard sets spread across the week are what grow muscle';
-  return `Why this program: ${lifts.length} workouts a week${often},${repsPart ? `${repsPart},` : ''} ${why}.`;
+  return `Muscle growth comes from weekly hard sets per muscle group, spread across ${workouts} workouts so you recover well.`;
 }
 
 /**
- * Line 2 of the Main goal card for Build Muscle (user's guideline, 2026-12-12): the body weight pace (weightPace, the
- * figure Body and the goal check use) with its number, and when off pace one small food step. Undefined for other
- * goals, which keep the verdict and what changed.
+ * Line 2 of the Main goal card (user's guideline, 2026-12-12; Get Lean 2026-12-18): the body weight pace (weightPace,
+ * the figure Body and the goal check use) with its number, and when off pace one small food step for the goal.
  */
-export function goalPaceLine(pace: ReturnType<typeof weightPace>, phase: GoalPhase, fmtKg: (kg: number) => string): string | undefined {
-  if (phase !== 'Lean Bulk') return undefined;
+export function goalPaceLine(pace: ReturnType<typeof weightPace>, phase: GoalPhase, fmtKg: (kg: number) => string): string {
   if (!pace) return 'Log your body weight weekly to see if your nutrition is matching your training.';
   const perWeek = round1(Math.abs(pace.perWeekKg));
-  if (pace.pace === 'on') return `Body weight is on track (+${fmtKg(perWeek)} a week, the right pace for building muscle).`;
-  if (pace.pace === 'faster') return `Body weight is up ${fmtKg(perWeek)} a week—easing food intake slightly will keep gains lean.`;
   const where =
     Math.abs(pace.perWeekKg) < 0.1
       ? 'is flat over the last 2 weeks'
       : pace.perWeekKg > 0
       ? `is up ${fmtKg(perWeek)} a week`
       : `is down ${fmtKg(perWeek)} a week`;
+  if (phase === 'Cut / Recomp') {
+    if (pace.pace === 'on') return `Body weight is on track (−${fmtKg(perWeek)} a week, the right pace for losing fat while keeping muscle).`;
+    if (pace.pace === 'faster') return `Body weight ${where}—eating slightly more will help you keep your muscle.`;
+    return `Body weight ${where}—a small drop in daily food will keep fat loss on track.`;
+  }
+  if (phase === 'Maingain') {
+    if (pace.pace === 'on') {
+      return Math.abs(pace.perWeekKg) < 0.1
+        ? 'Body weight is on track (flat over the last 2 weeks, the right pace for staying lean).'
+        : `Body weight is on track (${pace.perWeekKg > 0 ? '+' : '−'}${fmtKg(perWeek)} a week, the right pace for staying lean).`;
+    }
+    return pace.perWeekKg > 0
+      ? `Body weight ${where}—easing food intake slightly will keep you lean.`
+      : `Body weight ${where}—a small bump in daily food will keep you adding muscle.`;
+  }
+  if (pace.pace === 'on') return `Body weight is on track (+${fmtKg(perWeek)} a week, the right pace for building muscle).`;
+  if (pace.pace === 'faster') return `Body weight ${where}—easing food intake slightly will keep gains lean.`;
   return `Body weight ${where}—a small bump in daily food will support growth.`;
 }
 
@@ -1621,7 +1604,7 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     verdict,
     verdictLabel: PLAN_GOAL_VERDICT_LABEL[verdict],
     lines: [line1, line2],
-    design: planDesignLine(plan, phase, input.exerciseCatalog),
+    design: planDesignLine(plan, phase),
     paceLine: goalPaceLine(weightPace(biometrics, phase), phase, fmtKg),
     signs,
     answer: programAnswer({
