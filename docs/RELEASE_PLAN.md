@@ -355,6 +355,7 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 - [x] No briefing card or Start workout button on the Workout tab: the exercise list leads and logging the first set starts the workout. A first week still shows how to find starting weights; low recovery and its "Go lighter today" show in the recovery advisory.
 
 **Done when:** suite 85/86 checks pass, `fresh-onboarding` shows the day question, and `mid-plan-normal` shows dated rows on both tabs.
+- [x] Main goal card for every goal (2026-12-18, UC6): line 1 the goal's principle (Get Lean: "Fat loss comes from a daily calorie deficit combined with heavy, hard sets, spread across 4 workouts so you retain muscle."; Stay Lean and Build Muscle in the same shape), line 2 the weight pace with one food step. "Why this program" and "Partly on track" are gone from the card. The Program menu has Change goal (Progress's goal settings) instead of Add custom exercise, which moved to Workout's Add exercise when the search finds nothing.
 
 ### H1-04 All copy follows the guidelines
 
