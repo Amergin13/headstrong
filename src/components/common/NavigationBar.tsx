@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Dumbbell, CalendarDays, TrendingUp, Utensils } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
+import { RestTimerNavPanel, RestTimerRing, formatRestTime, useRestSecondsLeft } from './RestTimerModal';
+import type { RestTimerContext } from '../../services/setCompletion';
 
 import type { TabId } from '../../engine/types';
 export type { TabId };
@@ -12,7 +14,36 @@ interface NavigationBarProps {
   onOpenAICoach?: () => void;
   /** Nutrition shows only on a phone it's unlocked for (nutritionAccess.ts). */
   showNutrition?: boolean;
+  /** A rest running now: at full size it takes the tabs' place (the Treise button stays); minimised it is a ring in the tabs. */
+  rest?: {
+    endsAt: number;
+    startedAt?: number;
+    context?: RestTimerContext;
+    minimised: boolean;
+    onMinimise: () => void;
+    onExpand: () => void;
+    onDismiss: () => void;
+  };
 }
+
+/** The minimised rest timer, a ring in the tabs: tapping it opens the timer at full size again. */
+const RestRingTab: React.FC<{ rest: NonNullable<NavigationBarProps['rest']>; size: number }> = ({ rest, size }) => {
+  const left = useRestSecondsLeft(rest.endsAt);
+  return (
+    <button
+      type="button"
+      aria-label={`Show rest timer, ${formatRestTime(left)} left`}
+      onClick={() => {
+        triggerHaptic('light');
+        rest.onExpand();
+      }}
+      className="shrink-0 flex items-center justify-center h-full min-h-[44px] pl-1 pr-1 rounded-full group active:scale-95"
+      style={{ transition: 'transform 200ms ease' }}
+    >
+      <RestTimerRing endsAt={rest.endsAt} startedAt={rest.startedAt} size={size} />
+    </button>
+  );
+};
 
 const EASE_SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const TOP_EXPAND_PX = 20;
@@ -45,6 +76,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
   isChatOpen = false,
   onOpenAICoach,
   showNutrition = false,
+  rest,
 }) => {
   const [isContracted, setIsContracted] = useState(false);
   const lastScrollYRef = useRef(0);
@@ -119,7 +151,9 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
     };
   }, [isChatOpen]);
 
-  const contracted = isContracted && !isChatOpen;
+  // The minimised rest timer's ring needs the room the labels take, so the bar stays compact (icons only) while it is there.
+  const ringInTabs = Boolean(rest?.minimised);
+  const contracted = (isContracted || ringInTabs) && !isChatOpen;
 
   const tabs = [
     { id: 'train', label: 'Workout', icon: Dumbbell },
@@ -156,9 +190,19 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             transition: `width 320ms ${EASE_SPRING}`,
           }}
         >
-        {/* Connected segmented menu for primary app destinations */}
+        {rest && !rest.minimised && !isChatOpen ? (
+          <RestTimerNavPanel
+            endsAt={rest.endsAt}
+            startedAt={rest.startedAt}
+            context={rest.context}
+            height={contracted ? 56 : 64}
+            onMinimise={rest.onMinimise}
+            onDismiss={rest.onDismiss}
+          />
+        ) : (
+        /* Connected segmented menu for primary app destinations */
         <div
-          className={`flex-1 min-w-0 grid ${showNutrition ? 'grid-cols-4' : 'grid-cols-3'} px-1 rounded-full overflow-hidden backdrop-blur-2xl`}
+          className="flex-1 min-w-0 flex px-1 rounded-full overflow-hidden backdrop-blur-2xl"
           style={{
             height: contracted ? '56px' : '64px',
             transition: `height 300ms ${EASE_SPRING}`,
@@ -167,6 +211,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             boxShadow: 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
           }}
         >
+          {rest && !isChatOpen && <RestRingTab rest={rest} size={44} />}
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = !isChatOpen && activeTab === tab.id;
@@ -181,7 +226,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
                   triggerHaptic('light');
                   onTabChange(tab.id);
                 }}
-                className="relative flex flex-col items-center justify-center h-full min-h-[44px] rounded-full transition-colors group"
+                className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-full min-h-[44px] rounded-full transition-colors group"
                 style={
                   isActive
                     ? {
@@ -217,6 +262,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             );
           })}
         </div>
+        )}
 
         {/* Treise opens the coach over the current screen. Its own pill, styled like the tabs: same surface, ink, label
             type and active glow. The accessible name keeps "Open Treise AI coach" (it contains the visible "Treise"). */}

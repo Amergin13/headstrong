@@ -24,7 +24,7 @@ import { NavigationBar, TabId } from '../components/common/NavigationBar';
 import { Toast } from '../components/common/Toast';
 import { BiometricCircularGauge } from '../components/common/BiometricCircularGauge';
 import { TrendChart } from '../components/common/TrendChart';
-import { RestTimerModal } from '../components/common/RestTimerModal';
+import { RestTimerNavPanel } from '../components/common/RestTimerModal';
 import { WorkoutPageHeader } from '../components/train/WorkoutPageHeader';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from '../components/train/ProgramProgressCard';
 import { ActiveDayCard } from '../components/train/ActiveDayCard';
@@ -3221,15 +3221,20 @@ export const DesignSystemContent: React.FC<{
 
       {/* Live Modals */}
       {openModal === 'rest' && (
-        <RestTimerModal
-          endsAt={restDemoEndsAt}
-          context={{
-            exerciseName: fixtures.squatExercise.name,
-            nextLabel: 'set 3 of 4',
-            restReason: 'planned rest',
-          }}
-          onDismiss={() => setOpenModal(null)}
-        />
+        <div className="fixed bottom-6 left-4 right-4 z-40 max-w-md mx-auto flex">
+          <RestTimerNavPanel
+            endsAt={restDemoEndsAt}
+            startedAt={restDemoEndsAt - 90_000}
+            context={{
+              exerciseName: fixtures.squatExercise.name,
+              nextLabel: 'set 3 of 4',
+              restReason: 'planned rest',
+            }}
+            height={64}
+            onMinimise={() => setOpenModal(null)}
+            onDismiss={() => setOpenModal(null)}
+          />
+        </div>
       )}
       {openModal === 'plates' && (
         <PlateCalculatorModal
