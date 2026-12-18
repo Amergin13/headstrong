@@ -35,7 +35,7 @@ if (import.meta.env.VITE_LOCAL_TEST_COPY !== 'true') {
   });
 }
 
-// The iPhone app's web view keeps one page for as long as the app runs and doesn't take service worker updates, so
+// An open app (iPhone or Android) keeps the page it started with, and the iPhone app takes no service worker updates, so
 // a release would wait until the app is closed. On return to the app, compare the live page's script with this
 // one and reload if it changed. Everything is saved as it is typed (the running rest too), so nothing is lost; a
 // field being typed in is left alone.
