@@ -548,6 +548,7 @@ Screens that render are not proof that the app works. Using the app end to end o
 - [ ] Walk the same standards on a real Android phone and an iPhone (needs you): back gestures, the keyboard and the lock-screen rest alert can't be checked here.
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
+- [x] Strength before anything is logged (2026-12-17, UC7.2): Log weight on Strength standards opened Body and left the athlete there; it now saves and stays on Strength, where the standards appear. Exercises lists the whole library, not only exercises already finished. A workout card shows no empty "No history yet" chart, since its first line already says today's sets set the starting point.
 
 ### H3-01 Nutrition on one phone
 

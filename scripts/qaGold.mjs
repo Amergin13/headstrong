@@ -863,6 +863,21 @@ export const STANDARD = [
         const fixed = await p.savedJson('treise_biometrics_v3');
         ok(today(fixed) === 82.9 && fixed.length === before.length, `After correcting: ${today(fixed)}, ${fixed.length - before.length} extra days`);
       } },
+      { good: 'Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart.', covers: ['log_entry'], async check(open) {
+        const p = await open(at('fresh-onboarding'));
+        await onboard(p);
+        ok(!/no history yet/i.test(await p.text()), 'A workout card shows an empty "No history yet" chart before the first session');
+        await p.press('Progress tab');
+        await p.press('Strength. Open your strength standards, balance and personal bests');
+        await p.press('Log weight');
+        await p.type('Weight in kilograms', '80');
+        await p.press('Save weight', { settle: 1200 });
+        const t = await p.text();
+        ok(!/no weigh-in is logged yet/i.test(t) && /balance/i.test(t), 'After Log weight, Strength standards did not appear');
+        await p.choose('Exercises');
+        const rows = await p.until(async () => (await p.controls()).filter((c) => /: open details for /i.test(c)).length > 100 || null, 4000, 'the full exercise list');
+        ok(rows, 'The Exercises list does not show the whole library before anything is logged');
+      } },
       { good: 'Every personal best is a set the athlete really logged.', async check(open) {
         const p = await open(at('mid-plan-normal', 'analytics'));
         const names = (await p.controls()).map((c) => /: (.+?) personal best: ([\d.]+) kg, (\d+) reps/i.exec(c)).filter(Boolean);

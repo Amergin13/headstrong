@@ -107,19 +107,20 @@ In one look: what this week holds, whether the program is working, and one chang
 
 The athlete sees whether it is working, from their own logs, with each fact said once.
 
-**9 of 9 met**
+**10 of 10 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
 | UC7.1 | A weigh-in shows straight away, and logging again the same day corrects a mistake. | Met |
-| UC7.2 | Every personal best is a set the athlete really logged. | Met |
-| UC7.3 | A workout finished today counts towards this week at once. | Met |
-| UC7.4 | Deleting a past workout asks first and takes it out of every total. | Met |
-| UC7.5 | A new main goal changes the program and how progress is judged, under one name everywhere. | Met |
-| UC7.6 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
-| UC7.7 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
-| UC7.8 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
-| UC7.9 | An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them. | Met |
+| UC7.2 | Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart. | Met |
+| UC7.3 | Every personal best is a set the athlete really logged. | Met |
+| UC7.4 | A workout finished today counts towards this week at once. | Met |
+| UC7.5 | Deleting a past workout asks first and takes it out of every total. | Met |
+| UC7.6 | A new main goal changes the program and how progress is judged, under one name everywhere. | Met |
+| UC7.7 | A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed. | Met |
+| UC7.8 | A measurement shows straight away, and a mistaken one can be taken off. | Met |
+| UC7.9 | Progress shows the cards the athlete chose, and only those, after closing the app. | Met |
+| UC7.10 | An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them. | Met |
 
 ## UC8: Coach: questions, actions, safety
 
