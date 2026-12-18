@@ -2456,7 +2456,7 @@ export const App: React.FC = () => {
           key={`rest-${restTimer.endsAt}`}
           endsAt={restTimer.endsAt}
           context={restTimer.context}
-          expanded={!restMinimised && !aiCoachOpen}
+          expanded={!restMinimised && !aiCoachOpen && activeTab === 'train'}
         />
       )}
 

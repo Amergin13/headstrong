@@ -14,7 +14,10 @@ interface NavigationBarProps {
   onOpenAICoach?: () => void;
   /** Nutrition shows only on a phone it's unlocked for (nutritionAccess.ts). */
   showNutrition?: boolean;
-  /** A rest running now: at full size it takes the tabs' place (the Treise button stays); minimised it is a ring in the tabs. */
+  /**
+   * A rest running now. On the Workout screen it takes the tabs' place at full size (the Treise button stays);
+   * minimised, or on any other screen, it is a ring in place of the Workout tab's icon.
+   */
   rest?: {
     endsAt: number;
     startedAt?: number;
@@ -25,25 +28,6 @@ interface NavigationBarProps {
     onDismiss: () => void;
   };
 }
-
-/** The minimised rest timer, a ring in the tabs: tapping it opens the timer at full size again. */
-const RestRingTab: React.FC<{ rest: NonNullable<NavigationBarProps['rest']>; size: number }> = ({ rest, size }) => {
-  const left = useRestSecondsLeft(rest.endsAt);
-  return (
-    <button
-      type="button"
-      aria-label={`Show rest timer, ${formatRestTime(left)} left`}
-      onClick={() => {
-        triggerHaptic('light');
-        rest.onExpand();
-      }}
-      className="shrink-0 flex items-center justify-center h-full min-h-[44px] pl-1 pr-1 rounded-full group active:scale-95"
-      style={{ transition: 'transform 200ms ease' }}
-    >
-      <RestTimerRing endsAt={rest.endsAt} startedAt={rest.startedAt} size={size} />
-    </button>
-  );
-};
 
 const EASE_SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const TOP_EXPAND_PX = 20;
@@ -151,9 +135,10 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
     };
   }, [isChatOpen]);
 
-  // The minimised rest timer's ring needs the room the labels take, so the bar stays compact (icons only) while it is there.
-  const ringInTabs = Boolean(rest?.minimised);
-  const contracted = (isContracted || ringInTabs) && !isChatOpen;
+  const contracted = isContracted && !isChatOpen;
+  const restPanel = Boolean(rest && !rest.minimised && !isChatOpen && activeTab === 'train');
+  const restRing = Boolean(rest && !restPanel);
+  const restLeft = useRestSecondsLeft(rest?.endsAt ?? 0);
 
   const tabs = [
     { id: 'train', label: 'Workout', icon: Dumbbell },
@@ -190,7 +175,7 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             transition: `width 320ms ${EASE_SPRING}`,
           }}
         >
-        {rest && !rest.minimised && !isChatOpen ? (
+        {rest && restPanel ? (
           <RestTimerNavPanel
             endsAt={rest.endsAt}
             startedAt={rest.startedAt}
@@ -211,20 +196,22 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
             boxShadow: 'inset 0 1px 0 var(--color-glass-rim), var(--shadow-floating-bar)',
           }}
         >
-          {rest && !isChatOpen && <RestRingTab rest={rest} size={44} />}
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = !isChatOpen && activeTab === tab.id;
+            // The rest timer's ring stands in for the Workout icon: on the Workout screen it opens the timer, elsewhere it goes back to the workout.
+            const ring = tab.id === 'train' && restRing && rest;
 
             return (
               <button
                 key={tab.id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
-                aria-label={`${tab.label} tab`}
+                aria-label={ring ? `${tab.label} tab, rest ${formatRestTime(restLeft)} left` : `${tab.label} tab`}
                 onClick={() => {
                   triggerHaptic('light');
-                  onTabChange(tab.id);
+                  if (ring && isActive) ring.onExpand();
+                  else onTabChange(tab.id);
                 }}
                 className="relative flex-1 min-w-0 flex flex-col items-center justify-center h-full min-h-[44px] rounded-full transition-colors group"
                 style={
@@ -236,14 +223,24 @@ export const NavigationBar: React.FC<NavigationBarProps> = ({
                     : undefined
                 }
               >
-                <Icon
-                  className={`w-5 h-5 transition-all duration-200 group-active:scale-90 ${
-                    isActive ? 'stroke-[2.1]' : 'stroke-[1.85]'
-                  }`}
-                  style={{
-                    color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-                  }}
-                />
+                {ring ? (
+                  // The ring overflows the icon's 20px slot, so the label lines up with the other tabs'.
+                  <span
+                    className="h-5 flex items-center justify-center transition-transform duration-200 group-active:scale-90"
+                    style={{ transform: contracted ? undefined : 'translateY(-3px)' }}
+                  >
+                    <RestTimerRing endsAt={ring.endsAt} startedAt={ring.startedAt} size={contracted ? 40 : 34} />
+                  </span>
+                ) : (
+                  <Icon
+                    className={`w-5 h-5 transition-all duration-200 group-active:scale-90 ${
+                      isActive ? 'stroke-[2.1]' : 'stroke-[1.85]'
+                    }`}
+                    style={{
+                      color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                    }}
+                  />
+                )}
                 <span
                   aria-hidden={contracted}
                   className={`${isActive ? 'wk-meta-title' : 'wk-caption'} overflow-hidden whitespace-nowrap`}

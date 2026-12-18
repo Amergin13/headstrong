@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-18",
- "met": 95,
- "total": 95,
+ "met": 96,
+ "total": 96,
  "useCases": [
   {
    "id": "UC1",
@@ -417,14 +417,15 @@
     },
     {
      "id": "UC2.10",
-     "good": "Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again.",
+     "good": "Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks to a ring in place of the Workout icon that opens it again, or leads back to the workout from another screen.",
      "covers": [],
      "met": true,
      "steps": [
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Complete set 1” on Incline dumbbell press",
       "Press “Minimise rest timer”",
-      "Press “Show rest timer”"
+      "Press “Program tab”",
+      "Press “Workout tab”, 2 times"
      ],
      "picture": "docs/quality/gold/UC2.10.webp"
     },
