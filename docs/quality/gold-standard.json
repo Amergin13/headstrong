@@ -1,7 +1,7 @@
 {
- "ranOn": "2026-12-17",
- "met": 94,
- "total": 94,
+ "ranOn": "2026-12-18",
+ "met": 95,
+ "total": 95,
  "useCases": [
   {
    "id": "UC1",
@@ -401,7 +401,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day",
       "Log all 20 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -506,7 +506,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day",
+      "Open the app the next day, 3 times",
       "Press “Complete set 1” on Leg press",
       "Press “Skip rest”",
       "Press “Complete set 2” on Leg press",
@@ -535,7 +535,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times"
+      "Open the app the next day, 2 times"
      ],
      "picture": "docs/quality/gold/UC3.1.webp"
     },
@@ -745,7 +745,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day",
       "Log all 20 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -760,7 +760,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 17 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -770,7 +770,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 18 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -780,7 +780,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 17 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -790,7 +790,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 10 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -963,6 +963,32 @@
    "standards": [
     {
      "id": "UC6.1",
+     "good": "The Main goal card says the principle of each goal, then its weight pace with one food step; Change goal is in the Program menu.",
+     "covers": [
+      "switch_goal_phase"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Get Lean”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Stay Lean”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Build Muscle”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”"
+     ],
+     "picture": "docs/quality/gold/UC6.1.webp"
+    },
+    {
+     "id": "UC6.2",
      "good": "How fast weight is changing is the same number on Program, Progress, the goal page and Body.",
      "covers": [],
      "met": true,
@@ -972,10 +998,10 @@
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Open weight history”"
      ],
-     "picture": "docs/quality/gold/UC6.1.webp"
+     "picture": "docs/quality/gold/UC6.2.webp"
     },
     {
-     "id": "UC6.2",
+     "id": "UC6.3",
      "good": "Whether lifts are getting stronger has one answer on Progress and the goal page.",
      "covers": [],
      "met": true,
@@ -983,10 +1009,10 @@
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Build Muscle”"
      ],
-     "picture": "docs/quality/gold/UC6.2.webp"
+     "picture": "docs/quality/gold/UC6.3.webp"
     },
     {
-     "id": "UC6.3",
+     "id": "UC6.4",
      "good": "Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out.",
      "covers": [
       "accept_suggestion",
@@ -998,10 +1024,10 @@
       "Press “accept: add 2 sets of standing calf raise”",
       "Press “Remove change”"
      ],
-     "picture": "docs/quality/gold/UC6.3.webp"
+     "picture": "docs/quality/gold/UC6.4.webp"
     },
     {
-     "id": "UC6.4",
+     "id": "UC6.5",
      "good": "A missed workout waits for the next training day; nothing is dropped.",
      "covers": [],
      "met": true,
@@ -1014,13 +1040,13 @@
       "Press “1–3 years”",
       "Press “Start my first workout”",
       "Open the app 8 days later",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.4.webp"
+     "picture": "docs/quality/gold/UC6.5.webp"
     },
     {
-     "id": "UC6.5",
+     "id": "UC6.6",
      "good": "Changing program keeps the training history, and the old program’s place.",
      "covers": [
       "switch_program"
@@ -1035,10 +1061,10 @@
       "Press “Change program”",
       "Press “Switch to Lift 4 days”"
      ],
-     "picture": "docs/quality/gold/UC6.5.webp"
+     "picture": "docs/quality/gold/UC6.6.webp"
     },
     {
-     "id": "UC6.6",
+     "id": "UC6.7",
      "good": "Finishing the last week starts the next round of the program at today’s weights, with every workout kept.",
      "covers": [],
      "met": true,
@@ -1053,7 +1079,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day",
       "Log all 20 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1068,7 +1094,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 17 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1078,7 +1104,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 18 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1088,7 +1114,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 17 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1098,7 +1124,7 @@
       "Press “Skip rest”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 3 times",
+      "Open the app the next day, 2 times",
       "Log all 10 sets",
       "Press “Skip rest”",
       "Press “Finish workout”",
@@ -1116,10 +1142,10 @@
       "Open the app the next day",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.6.webp"
+     "picture": "docs/quality/gold/UC6.7.webp"
     },
     {
-     "id": "UC6.7",
+     "id": "UC6.8",
      "good": "Restarting the program asks first, goes back to week 1 and keeps every logged workout.",
      "covers": [
       "reset_program"
@@ -1135,10 +1161,10 @@
       "Press “Close Treise”",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.7.webp"
+     "picture": "docs/quality/gold/UC6.8.webp"
     },
     {
-     "id": "UC6.8",
+     "id": "UC6.9",
      "good": "The training days picked hold every workout, on Workout and Program alike.",
      "covers": [
       "update_goals"
@@ -1153,10 +1179,10 @@
       "Press “Sun”",
       "Open the app 7 days later"
      ],
-     "picture": "docs/quality/gold/UC6.8.webp"
+     "picture": "docs/quality/gold/UC6.9.webp"
     },
     {
-     "id": "UC6.9",
+     "id": "UC6.10",
      "good": "A dismissed suggestion does not come back when the app is opened again.",
      "covers": [
       "dismiss_suggestion"
@@ -1167,10 +1193,10 @@
       "Press “Dismiss: add 2 sets of standing calf raise”",
       "Open the app the next day"
      ],
-     "picture": "docs/quality/gold/UC6.9.webp"
+     "picture": "docs/quality/gold/UC6.10.webp"
     },
     {
-     "id": "UC6.10",
+     "id": "UC6.11",
      "good": "Every change made to the program can be undone at once, and the program is as it was.",
      "covers": [
       "clear_program_edits"
@@ -1182,32 +1208,28 @@
       "Press “accept: add 2 sets of cable face pull”",
       "Press “reset all”"
      ],
-     "picture": "docs/quality/gold/UC6.10.webp"
-    },
-    {
-     "id": "UC6.11",
-     "good": "An exercise of the athlete’s own can be added and trained like any other.",
-     "covers": [],
-     "met": true,
-     "steps": [
-      "Open the app as an athlete in week 3 of a 4-day plan",
-      "Press “Program options”",
-      "Press “Add custom exercise”",
-      "Type “Garage sled row” in “Exercise name”",
-      "Press “Save exercise”",
-      "Press “Workout tab”",
-      "Press “Workout options”",
-      "Press “Add exercise”",
-      "Type “garage” in “Search exercises”",
-      "Press “Garage sled row”",
-      "Type “40” in “Set 1 weight in kilograms”",
-      "Type “10” in “Set 1 repetitions”",
-      "Press “Complete set 1” on Garage sled row"
-     ],
      "picture": "docs/quality/gold/UC6.11.webp"
     },
     {
      "id": "UC6.12",
+     "good": "An exercise of the athlete’s own can be added from Add exercise when the search finds nothing, and trained like any other.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Add exercise”",
+      "Type “Garage sled row” in “Search exercises”",
+      "Press “Add your own exercise”",
+      "Press “Save exercise”",
+      "Type “40” in “Set 1 weight in kilograms”",
+      "Type “10” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Garage sled row"
+     ],
+     "picture": "docs/quality/gold/UC6.12.webp"
+    },
+    {
+     "id": "UC6.13",
      "good": "An imported program can be deleted after asking, and the built-in plan is still there.",
      "covers": [
       "delete_custom_plan"
@@ -1230,7 +1252,7 @@
       "Press “Close program picker”",
       "Press “Workout tab”"
      ],
-     "picture": "docs/quality/gold/UC6.12.webp"
+     "picture": "docs/quality/gold/UC6.13.webp"
     }
    ]
   },
@@ -1899,13 +1921,13 @@
       "Type “Training days / Meal 1: Oats 80 g / Rest days / Meal 1: Salmon 150 g” in “Paste your plan”",
       "Press “Check plan”",
       "Press “Use this plan”",
-      "Press “Mon”",
       "Press “Tue”",
       "Press “Wed”",
       "Press “Thu”",
       "Press “Fri”",
       "Press “Sat”",
       "Press “Sun”",
+      "Press “Mon”",
       "Press “Workout tab”"
      ],
      "picture": "docs/quality/gold/UC10.7.webp"

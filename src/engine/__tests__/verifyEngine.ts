@@ -3891,9 +3891,35 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           design === 'Muscle growth comes from weekly hard sets per muscle group, spread across 4 workouts so you recover well.' &&
             lines.join(' | ') ===
               'Body weight is on track (+0.3 kg a week, the right pace for building muscle). | Body weight is flat over the last 2 weeks—a small bump in daily food will support growth. | Body weight is up 0.6 kg a week—easing food intake slightly will keep gains lean. | Log your body weight weekly to see if your nutrition is matching your training.' &&
-            goalPaceLine(pace(-0.6, 'slower'), 'Cut / Recomp', fmt) === undefined &&
             [design, ...lines].every((l) => runReadAloudQaGate(l!).passed),
           `Build Muscle's goal card: the principle, then the weight pace (${design} | ${lines.join(' | ')})`
+        );
+        // Get Lean (user's copy, 2026-12-18) and Stay Lean in the same shape.
+        const lean = [
+          planDesignLine(getPlanById('starter_4day', 'Cut / Recomp'), 'Cut / Recomp'),
+          goalPaceLine(pace(-0.2, 'slower'), 'Cut / Recomp', fmt),
+          goalPaceLine(pace(-0.6, 'on'), 'Cut / Recomp', fmt),
+          goalPaceLine(pace(-1.1, 'faster'), 'Cut / Recomp', fmt),
+          goalPaceLine(pace(0.3, 'slower'), 'Cut / Recomp', fmt),
+        ];
+        assert(
+          lean.join(' | ') ===
+            'Fat loss comes from a daily calorie deficit combined with heavy, hard sets, spread across 4 workouts so you retain muscle. | Body weight is down 0.2 kg a week—a small drop in daily food will keep fat loss on track. | Body weight is on track (−0.6 kg a week, the right pace for losing fat while keeping muscle). | Body weight is down 1.1 kg a week—eating slightly more will help you keep your muscle. | Body weight is up 0.3 kg a week—a small drop in daily food will keep fat loss on track.' &&
+            lean.every((l) => runReadAloudQaGate(l).passed),
+          `Get Lean's goal card: the principle, then the weight pace (${lean.join(' | ')})`
+        );
+        const stay = [
+          planDesignLine(getPlanById('starter_4day', 'Maingain'), 'Maingain'),
+          goalPaceLine(pace(-0.2, 'on'), 'Maingain', fmt),
+          goalPaceLine(pace(0.04, 'on'), 'Maingain', fmt),
+          goalPaceLine(pace(0.4, 'faster'), 'Maingain', fmt),
+          goalPaceLine(pace(-0.4, 'faster'), 'Maingain', fmt),
+        ];
+        assert(
+          stay.join(' | ') ===
+            'Staying lean comes from eating around maintenance with heavy, hard sets, spread across 4 workouts so you keep adding muscle slowly. | Body weight is on track (−0.2 kg a week, the right pace for staying lean). | Body weight is on track (flat over the last 2 weeks, the right pace for staying lean). | Body weight is up 0.4 kg a week—easing food intake slightly will keep you lean. | Body weight is down 0.4 kg a week—a small bump in daily food will keep you adding muscle.' &&
+            stay.every((l) => runReadAloudQaGate(l).passed),
+          `Stay Lean's goal card: the principle, then the weight pace (${stay.join(' | ')})`
         );
       }
       // The rest day empty state (H1-19): why rest matters, then the muscles still recovering and when.

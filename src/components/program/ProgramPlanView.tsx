@@ -599,7 +599,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
           {onOpenMainGoal && <CardDrillInButton onClick={onOpenMainGoal} label={`${story.goalName}. Open your main goal`} />}
         </div>
         {/* Two lines: why the plan's design suits the goal, then the verdict. The rest lives in the goal's drill-in. */}
-        <CoachSummaryText text={`${story.design}\n${story.paceLine ?? `${story.verdictLabel}. ${story.lines[0]}`}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
+        <CoachSummaryText text={`${story.design}\n${story.paceLine}`} splitBy="lines" swapKey={`${story.verdict}:${currentWeek.week}`} />
         {/* Only the signs the two lines above don't already state (e.g. size, or one still to measure). */}
         {story.signs.some((sign) => !sign.inSummary) && (
         <ul className="flex flex-col pt-1 border-t" style={{ borderColor: 'var(--color-border-subtle)' }} aria-label="What the goal is judged on">

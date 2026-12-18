@@ -2167,6 +2167,7 @@ export const App: React.FC = () => {
         {activeTab === 'train' && (
           <TrainTab
             onFocusChange={setWorkoutFocus}
+            onAddCustomExercise={(newEx) => setExercises((prev) => [...prev, newEx])}
             onLaunchWorkoutNumber={handleLaunchWorkoutNumber}
             knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
@@ -2308,7 +2309,11 @@ export const App: React.FC = () => {
             onImportHistory={handleImportCompetitorHistory}
             onNotify={(t) => setToast(t)}
             onDeleteCustomPlan={handleDeleteCustomPlan}
-            onAddCustomExercise={(newEx) => setExercises((prev) => [...prev, newEx])}
+            onChangeGoal={() => {
+              setActiveTab('analytics');
+              setProgressDetailRequest({ detail: 'goals', nonce: Date.now() });
+              window.scrollTo({ top: 0 });
+            }}
             onUpdatePastWorkout={handleUpdatePastWorkout}
             onDeletePastWorkout={handleDeletePastWorkout}
             activities={activities}

@@ -103,6 +103,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { CustomExerciseModal } from '../program/CustomExerciseModal';
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet, isExerciseComplete, isWorkingSet } from '../../engine/sets';
 import { homeEquipmentLabel, TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
@@ -124,6 +125,8 @@ interface TrainTabProps {
   bodyweightEmaKg: number;
   profile: UserProfile;
   exerciseCatalog: ExerciseDefinition[];
+  /** Saves an exercise of the athlete's own (from Add exercise when nothing matches the search). */
+  onAddCustomExercise?: (newEx: ExerciseDefinition) => void;
   /** Saves today's workout; `by` names the declared change (ACTIONS or SCREEN_ACTIONS). */
   onUpdateWorkout: (updated: WorkoutSession, by: StateChangeBy) => void;
   onSetCompleted: (
@@ -213,6 +216,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onDismissIntervention,
   onUpdatePastWorkout,
   onDeletePastWorkout,
+  onAddCustomExercise,
 }) => {
   const units = useUnits();
   const [detailExerciseId, setDetailExerciseId] = useState<string | null>(null);
@@ -222,6 +226,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   const [previewPastWorkout, setPreviewPastWorkout] = useState<WorkoutSession | null>(null);
   const [showWorkoutDisplayModal, setShowWorkoutDisplayModal] = useState(false);
   const [showAddExerciseModal, setShowAddExerciseModal] = useState(false);
+  const [ownExerciseName, setOwnExerciseName] = useState<string | null>(null);
   const [addExerciseQuery, setAddExerciseQuery] = useState('');
   const pendingRecalRef = useRef<{
     exerciseSessionId: string;
@@ -1776,9 +1781,28 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
                 if (candidates.length === 0) {
                   return (
-                    <p className="wk-body text-center py-6" style={{ color: 'var(--color-text-secondary)' }}>
-                      No matching exercises available to add.
-                    </p>
+                    <>
+                      <p className="wk-body text-center py-6" style={{ color: 'var(--color-text-secondary)' }}>
+                        No matching exercises available to add.
+                      </p>
+                      {onAddCustomExercise && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            setOwnExerciseName(addExerciseQuery.trim());
+                          }}
+                          className="wk-button w-full"
+                          style={{
+                            background: 'var(--color-action-secondary-bg)',
+                            color: 'var(--color-action-secondary-fg)',
+                            border: '1px solid var(--color-border-strong)',
+                          }}
+                        >
+                          Add your own exercise
+                        </button>
+                      )}
+                    </>
                   );
                 }
 
@@ -1811,6 +1835,19 @@ export const TrainTab: React.FC<TrainTabProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* An exercise of the athlete's own: saved to the library and added to today's workout. */}
+      {ownExerciseName !== null && onAddCustomExercise && (
+        <CustomExerciseModal
+          initialName={ownExerciseName}
+          onAddExercise={(def) => {
+            onAddCustomExercise(def);
+            handleAddExerciseToSession(def);
+            setOwnExerciseName(null);
+          }}
+          onClose={() => setOwnExerciseName(null)}
+        />
       )}
 
       {/* Past Workout Preview / Edit / Delete Modal */}
