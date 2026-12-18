@@ -118,11 +118,11 @@ export const COLOUR_ROLES = [
     never: 'Never training data: a falling lift is amber, not red.',
   },
   {
-    role: 'Device reading',
+    role: 'Information',
     token: '--color-status-info',
     hex: '#5CB8FF',
-    use: 'Wearable and scale lines, steps, sleep, heart rate, a device connecting.',
-    never: 'Never progress or a verdict.',
+    use: 'Where the athlete is now (the Up next pill), wearable and scale lines, steps, sleep, heart rate, a device connecting.',
+    never: 'Never progress, a verdict or anything that can be pressed.',
   },
   {
     role: "The coach's signature",

@@ -362,7 +362,7 @@ a:focus-visible {
 .wk-row-done svg {
   color: var(--color-status-positive);
 }
-/* Done as a pill on the right of a row, the same shape as Up next but quiet (only Up next is filled in ink). */
+/* Done as a pill on the right of a row, the same shape as Up next but quiet (only Up next has colour: info blue). */
 .wk-row-done.is-pill {
   height: var(--space-5);
   padding: 0 var(--space-2);
@@ -429,8 +429,9 @@ a:focus-visible {
   height: var(--space-5);
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--color-state-selected);
-  color: var(--color-state-selected-fg);
+  /* Information, not a control: white is kept for what can be pressed. */
+  background: var(--color-status-info-soft);
+  color: var(--color-status-info);
   font-weight: 600;
 }
 .wk-input {
