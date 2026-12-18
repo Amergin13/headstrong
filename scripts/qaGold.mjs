@@ -647,6 +647,22 @@ export const STANDARD = [
     id: 'UC6', title: 'Program: is it working, where am I, what changes',
     goal: 'In one look: what this week holds, whether the program is working, and one change worth making.',
     standards: [
+      { good: 'The Main goal card says the principle of each goal, then its weight pace with one food step; Change goal is in the Program menu.', covers: ['switch_goal_phase'], async check(open) {
+        const p = await open(at('mid-plan-normal', 'program'));
+        await p.press('Program options');
+        ok(!(await p.has('Add custom exercise')), 'The Program menu still offers a custom exercise');
+        await p.press('Change goal', { settle: 1000 });
+        const lines = { 'Get Lean': /Fat loss comes from a daily calorie deficit combined with heavy, hard sets, spread across \d workouts so you retain muscle\.\s*Body weight (is on track|is (up|down) [\d.]+ kg a week—|is flat)/, 'Stay Lean': /Staying lean comes from eating around maintenance with heavy, hard sets, spread across \d workouts so you keep adding muscle slowly\.\s*Body weight /, 'Build Muscle': /Muscle growth comes from weekly hard sets per muscle group, spread across \d workouts so you recover well\.\s*Body weight / };
+        for (const [goal, line] of Object.entries(lines)) {
+          await p.press(goal, { settle: 1500 });
+          await p.press('Program tab', { settle: 1200 });
+          const t = await p.text();
+          ok(line.test(t), `${goal}: the goal card does not read principle then pace (${/MAIN GOAL[\s\S]{0,260}/i.exec(t)?.[0].replace(/\s+/g, ' ')})`);
+          ok(!/Why this program|Partly on track/.test(t), `${goal}: the goal card still has the old lines`);
+          await p.press('Program options');
+          await p.press('Change goal', { settle: 1000 });
+        }
+      } },
       { good: 'How fast weight is changing is the same number on Program, Progress, the goal page and Body.', async check(open) {
         const rate = (t) => [...t.matchAll(/([\d.]+)\s*kg (?:a|per) week/gi)].map((m) => Math.round(num(m[1]) * 10) / 10).filter((n) => n > 0);
         const seen = {};
@@ -783,17 +799,13 @@ export const STANDARD = [
         await p.press(all, { settle: 1200 });
         ok((await overrides()).length === 0, `${(await overrides()).length} changes are still in the plan`);
       } },
-      { good: 'An exercise of the athlete’s own can be added and trained like any other.', async check(open) {
-        const p = await open(at('mid-plan-normal', 'program'));
-        await p.press('Program options');
-        await p.press('Add custom exercise', { settle: 1000 });
-        await p.type('Exercise name', 'Garage sled row');
-        await p.press('Save exercise', { settle: 1200 });
-        await p.press('Workout tab');
+      { good: 'An exercise of the athlete’s own can be added from Add exercise when the search finds nothing, and trained like any other.', async check(open) {
+        const p = await open(at('mid-plan-normal'));
         await p.press('Workout options');
         await p.press('Add exercise', { settle: 1000 });
-        await p.type('Search exercises', 'garage');
-        await p.press('Garage sled row', { settle: 1200 });
+        await p.type('Search exercises', 'Garage sled row');
+        await p.press('Add your own exercise', { settle: 1000 });
+        await p.press('Save exercise', { settle: 1500 });
         ok((await p.tables()).some((n) => /garage sled row/i.test(n)), 'It is not in the workout');
         await setValue(p, 'Garage sled row', 'Set 1', 'weight', 40);
         await setValue(p, 'Garage sled row', 'Set 1', 'reps', 10);
@@ -850,6 +862,21 @@ export const STANDARD = [
         await p.press('Save weight', { settle: 1200 });
         const fixed = await p.savedJson('treise_biometrics_v3');
         ok(today(fixed) === 82.9 && fixed.length === before.length, `After correcting: ${today(fixed)}, ${fixed.length - before.length} extra days`);
+      } },
+      { good: 'Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart.', covers: ['log_entry'], async check(open) {
+        const p = await open(at('fresh-onboarding'));
+        await onboard(p);
+        ok(!/no history yet/i.test(await p.text()), 'A workout card shows an empty "No history yet" chart before the first session');
+        await p.press('Progress tab');
+        await p.press('Strength. Open your strength standards, balance and personal bests');
+        await p.press('Log weight');
+        await p.type('Weight in kilograms', '80');
+        await p.press('Save weight', { settle: 1200 });
+        const t = await p.text();
+        ok(!/no weigh-in is logged yet/i.test(t) && /balance/i.test(t), 'After Log weight, Strength standards did not appear');
+        await p.choose('Exercises');
+        const rows = await p.until(async () => (await p.controls()).filter((c) => /: open details for /i.test(c)).length > 100 || null, 4000, 'the full exercise list');
+        ok(rows, 'The Exercises list does not show the whole library before anything is logged');
       } },
       { good: 'Every personal best is a set the athlete really logged.', async check(open) {
         const p = await open(at('mid-plan-normal', 'analytics'));

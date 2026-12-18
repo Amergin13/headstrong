@@ -196,6 +196,7 @@ export const CompletedExerciseCard: React.FC<{
           Session note: {summary.athleteNotes}
         </p>
       )}
+        {history.length > 0 && (
         <div className="mt-3">
           <TrendChart
             points={history.map((h) => ({ date: localDateString(new Date(h.at)), value: h.value ?? h.e1rmKg }))}
@@ -221,6 +222,7 @@ export const CompletedExerciseCard: React.FC<{
             }
           />
         </div>
+        )}
     </section>
   );
 };

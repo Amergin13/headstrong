@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileSpreadsheet, History, Layers, Plus } from 'lucide-react';
+import { FileSpreadsheet, History, Layers, Target } from 'lucide-react';
 import { triggerHaptic } from '../../utils/haptics';
 import { OverflowMenu, OverflowMenuItem } from '../common/Header';
 
@@ -7,19 +7,19 @@ interface ProgramHeaderMenuProps {
   onOpenImportSpreadsheet: () => void;
   onOpenImportHistory?: () => void;
   onOpenChangeProgram: () => void;
-  onOpenCreateExercise?: () => void;
+  onOpenChangeGoal?: () => void;
 }
 
 /**
  * 3-dots overflow menu for the Program page header (matches Workout & Progress headers):
  * exposes separate explicit actions to import a training program, import training history,
- * switch programs, or add a custom exercise.
+ * switch programs, or change the goal (Progress's goal settings).
  */
 export const ProgramHeaderMenu: React.FC<ProgramHeaderMenuProps> = ({
   onOpenImportSpreadsheet,
   onOpenImportHistory,
   onOpenChangeProgram,
-  onOpenCreateExercise,
+  onOpenChangeGoal,
 }) => {
   const items: OverflowMenuItem[] = [
     {
@@ -55,14 +55,14 @@ export const ProgramHeaderMenu: React.FC<ProgramHeaderMenuProps> = ({
     },
   });
 
-  if (onOpenCreateExercise) {
+  if (onOpenChangeGoal) {
     items.push({
-      id: 'create-exercise',
-      label: 'Add custom exercise',
-      icon: <Plus className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+      id: 'goal',
+      label: 'Change goal',
+      icon: <Target className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
       onSelect: () => {
         triggerHaptic('light');
-        onOpenCreateExercise();
+        onOpenChangeGoal();
       },
     });
   }
