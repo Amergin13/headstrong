@@ -2,7 +2,7 @@
 
 What each use case must do for the athlete, checked by using the real app at phone size. Written by `npm run qa:gold` from `scripts/qaGold.mjs`; change it there.
 
-**94 of 94 met.**
+**95 of 95 met.**
 
 ## UC1: Start: onboarding to first workout
 
@@ -85,22 +85,23 @@ A bad night changes the advice, never the athlete’s freedom to train.
 
 In one look: what this week holds, whether the program is working, and one change worth making.
 
-**12 of 12 met**
+**13 of 13 met**
 
 | ID | What good looks like | Result |
 |---|---|---|
-| UC6.1 | How fast weight is changing is the same number on Program, Progress, the goal page and Body. | Met |
-| UC6.2 | Whether lifts are getting stronger has one answer on Progress and the goal page. | Met |
-| UC6.3 | Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out. | Met |
-| UC6.4 | A missed workout waits for the next training day; nothing is dropped. | Met |
-| UC6.5 | Changing program keeps the training history, and the old program’s place. | Met |
-| UC6.6 | Finishing the last week starts the next round of the program at today’s weights, with every workout kept. | Met |
-| UC6.7 | Restarting the program asks first, goes back to week 1 and keeps every logged workout. | Met |
-| UC6.8 | The training days picked hold every workout, on Workout and Program alike. | Met |
-| UC6.9 | A dismissed suggestion does not come back when the app is opened again. | Met |
-| UC6.10 | Every change made to the program can be undone at once, and the program is as it was. | Met |
-| UC6.11 | An exercise of the athlete’s own can be added and trained like any other. | Met |
-| UC6.12 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
+| UC6.1 | The Main goal card says the principle of each goal, then its weight pace with one food step; Change goal is in the Program menu. | Met |
+| UC6.2 | How fast weight is changing is the same number on Program, Progress, the goal page and Body. | Met |
+| UC6.3 | Whether lifts are getting stronger has one answer on Progress and the goal page. | Met |
+| UC6.4 | Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out. | Met |
+| UC6.5 | A missed workout waits for the next training day; nothing is dropped. | Met |
+| UC6.6 | Changing program keeps the training history, and the old program’s place. | Met |
+| UC6.7 | Finishing the last week starts the next round of the program at today’s weights, with every workout kept. | Met |
+| UC6.8 | Restarting the program asks first, goes back to week 1 and keeps every logged workout. | Met |
+| UC6.9 | The training days picked hold every workout, on Workout and Program alike. | Met |
+| UC6.10 | A dismissed suggestion does not come back when the app is opened again. | Met |
+| UC6.11 | Every change made to the program can be undone at once, and the program is as it was. | Met |
+| UC6.12 | An exercise of the athlete’s own can be added from Add exercise when the search finds nothing, and trained like any other. | Met |
+| UC6.13 | An imported program can be deleted after asking, and the built-in plan is still there. | Met |
 
 ## UC7: Progress: strength, body, insights
 
