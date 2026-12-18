@@ -205,7 +205,7 @@ export interface WorkoutRowProps {
   ariaLabel?: string;
 }
 
-/** The Workout row: name · [day · length · hard sets], its status as a pill on the right (Up next filled, Done quiet with a
+/** The Workout row: name · [day · length · hard sets], its status as a pill on the right (Up next in info blue, Done quiet with a
  * tick). Every row looks the same otherwise; Done stands in for the chevron, Up next keeps it beside the pill. */
 export const WorkoutRow: React.FC<WorkoutRowProps> = ({ name, status, note, day, minutes, hardSets, detail, onOpen, ariaLabel }) => (
   <ObjectRow

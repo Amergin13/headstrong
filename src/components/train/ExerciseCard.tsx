@@ -212,7 +212,8 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
               writeFirstLine={writeProgressLine && isExerciseComplete(exercise.sets)}
             />
           )}
-          {showChart && (
+          {/* No chart before the first session: line 1 already says today's sets set the starting point. */}
+          {showChart && trendSpec.points.length > 0 && (
             <TrendChart
               points={trendSpec.points}
               format={trendSpec.format}

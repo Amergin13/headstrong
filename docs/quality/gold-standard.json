@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-18",
- "met": 94,
- "total": 94,
+ "met": 96,
+ "total": 96,
  "useCases": [
   {
    "id": "UC1",
@@ -417,14 +417,15 @@
     },
     {
      "id": "UC2.10",
-     "good": "Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks into the tabs as a ring that opens it again.",
+     "good": "Rest starts by itself after a set in place of the tabs (Treise stays), says what is next, keeps time while the app is closed, and shrinks to a ring in place of the Workout icon that opens it again, or leads back to the workout from another screen.",
      "covers": [],
      "met": true,
      "steps": [
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Complete set 1” on Incline dumbbell press",
       "Press “Minimise rest timer”",
-      "Press “Show rest timer”"
+      "Press “Program tab”",
+      "Press “Workout tab”, 2 times"
      ],
      "picture": "docs/quality/gold/UC2.10.webp"
     },
@@ -964,6 +965,32 @@
    "standards": [
     {
      "id": "UC6.1",
+     "good": "The Main goal card says the principle of each goal, then its weight pace with one food step; Change goal is in the Program menu.",
+     "covers": [
+      "switch_goal_phase"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Get Lean”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Stay Lean”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”",
+      "Press “Build Muscle”",
+      "Press “Program tab”",
+      "Press “Program options”",
+      "Press “Change goal”"
+     ],
+     "picture": "docs/quality/gold/UC6.1.webp"
+    },
+    {
+     "id": "UC6.2",
      "good": "How fast weight is changing is the same number on Program, Progress, the goal page and Body.",
      "covers": [],
      "met": true,
@@ -973,10 +1000,10 @@
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Open weight history”"
      ],
-     "picture": "docs/quality/gold/UC6.1.webp"
+     "picture": "docs/quality/gold/UC6.2.webp"
     },
     {
-     "id": "UC6.2",
+     "id": "UC6.3",
      "good": "Whether lifts are getting stronger has one answer on Progress and the goal page.",
      "covers": [],
      "met": true,
@@ -984,10 +1011,10 @@
       "Open the app as an athlete in week 3 of a 4-day plan",
       "Press “Build Muscle”"
      ],
-     "picture": "docs/quality/gold/UC6.2.webp"
+     "picture": "docs/quality/gold/UC6.3.webp"
     },
     {
-     "id": "UC6.3",
+     "id": "UC6.4",
      "good": "Accepting a suggestion changes the program once, says so, lists it, and one tap takes it out.",
      "covers": [
       "accept_suggestion",
@@ -999,10 +1026,10 @@
       "Press “accept: add 2 sets of standing calf raise”",
       "Press “Remove change”"
      ],
-     "picture": "docs/quality/gold/UC6.3.webp"
+     "picture": "docs/quality/gold/UC6.4.webp"
     },
     {
-     "id": "UC6.4",
+     "id": "UC6.5",
      "good": "A missed workout waits for the next training day; nothing is dropped.",
      "covers": [],
      "met": true,
@@ -1018,10 +1045,10 @@
       "Open the app the next day, 2 times",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.4.webp"
+     "picture": "docs/quality/gold/UC6.5.webp"
     },
     {
-     "id": "UC6.5",
+     "id": "UC6.6",
      "good": "Changing program keeps the training history, and the old program’s place.",
      "covers": [
       "switch_program"
@@ -1036,10 +1063,10 @@
       "Press “Change program”",
       "Press “Switch to Lift 4 days”"
      ],
-     "picture": "docs/quality/gold/UC6.5.webp"
+     "picture": "docs/quality/gold/UC6.6.webp"
     },
     {
-     "id": "UC6.6",
+     "id": "UC6.7",
      "good": "Finishing the last week starts the next round of the program at today’s weights, with every workout kept.",
      "covers": [],
      "met": true,
@@ -1117,10 +1144,10 @@
       "Open the app the next day",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.6.webp"
+     "picture": "docs/quality/gold/UC6.7.webp"
     },
     {
-     "id": "UC6.7",
+     "id": "UC6.8",
      "good": "Restarting the program asks first, goes back to week 1 and keeps every logged workout.",
      "covers": [
       "reset_program"
@@ -1136,10 +1163,10 @@
       "Press “Close Treise”",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC6.7.webp"
+     "picture": "docs/quality/gold/UC6.8.webp"
     },
     {
-     "id": "UC6.8",
+     "id": "UC6.9",
      "good": "The training days picked hold every workout, on Workout and Program alike.",
      "covers": [
       "update_goals"
@@ -1154,10 +1181,10 @@
       "Press “Sun”",
       "Open the app 7 days later"
      ],
-     "picture": "docs/quality/gold/UC6.8.webp"
+     "picture": "docs/quality/gold/UC6.9.webp"
     },
     {
-     "id": "UC6.9",
+     "id": "UC6.10",
      "good": "A dismissed suggestion does not come back when the app is opened again.",
      "covers": [
       "dismiss_suggestion"
@@ -1168,10 +1195,10 @@
       "Press “Dismiss: add 2 sets of standing calf raise”",
       "Open the app the next day"
      ],
-     "picture": "docs/quality/gold/UC6.9.webp"
+     "picture": "docs/quality/gold/UC6.10.webp"
     },
     {
-     "id": "UC6.10",
+     "id": "UC6.11",
      "good": "Every change made to the program can be undone at once, and the program is as it was.",
      "covers": [
       "clear_program_edits"
@@ -1183,32 +1210,28 @@
       "Press “accept: add 2 sets of cable face pull”",
       "Press “reset all”"
      ],
-     "picture": "docs/quality/gold/UC6.10.webp"
-    },
-    {
-     "id": "UC6.11",
-     "good": "An exercise of the athlete’s own can be added and trained like any other.",
-     "covers": [],
-     "met": true,
-     "steps": [
-      "Open the app as an athlete in week 3 of a 4-day plan",
-      "Press “Program options”",
-      "Press “Add custom exercise”",
-      "Type “Garage sled row” in “Exercise name”",
-      "Press “Save exercise”",
-      "Press “Workout tab”",
-      "Press “Workout options”",
-      "Press “Add exercise”",
-      "Type “garage” in “Search exercises”",
-      "Press “Garage sled row”",
-      "Type “40” in “Set 1 weight in kilograms”",
-      "Type “10” in “Set 1 repetitions”",
-      "Press “Complete set 1” on Garage sled row"
-     ],
      "picture": "docs/quality/gold/UC6.11.webp"
     },
     {
      "id": "UC6.12",
+     "good": "An exercise of the athlete’s own can be added from Add exercise when the search finds nothing, and trained like any other.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Workout options”",
+      "Press “Add exercise”",
+      "Type “Garage sled row” in “Search exercises”",
+      "Press “Add your own exercise”",
+      "Press “Save exercise”",
+      "Type “40” in “Set 1 weight in kilograms”",
+      "Type “10” in “Set 1 repetitions”",
+      "Press “Complete set 1” on Garage sled row"
+     ],
+     "picture": "docs/quality/gold/UC6.12.webp"
+    },
+    {
+     "id": "UC6.13",
      "good": "An imported program can be deleted after asking, and the built-in plan is still there.",
      "covers": [
       "delete_custom_plan"
@@ -1231,7 +1254,7 @@
       "Press “Close program picker”",
       "Press “Workout tab”"
      ],
-     "picture": "docs/quality/gold/UC6.12.webp"
+     "picture": "docs/quality/gold/UC6.13.webp"
     }
    ]
   },
@@ -1261,16 +1284,40 @@
     },
     {
      "id": "UC7.2",
+     "good": "Strength works before anything is logged: Log weight saves and stays on Strength, Exercises lists every exercise, and a workout card shows no empty chart.",
+     "covers": [
+      "log_entry"
+     ],
+     "met": true,
+     "steps": [
+      "Open the app as a new athlete who has never opened it",
+      "Press “Build my plan”",
+      "Press “Mon”",
+      "Press “Wed”",
+      "Press “Fri”",
+      "Press “1–3 years”",
+      "Press “Start my first workout”",
+      "Press “Progress tab”",
+      "Press “Strength. Open your strength standards, balance and personal bests”",
+      "Press “Log weight”",
+      "Type “80” in “Weight in kilograms”",
+      "Press “Save weight”",
+      "Press “Exercises”"
+     ],
+     "picture": "docs/quality/gold/UC7.2.webp"
+    },
+    {
+     "id": "UC7.3",
      "good": "Every personal best is a set the athlete really logged.",
      "covers": [],
      "met": true,
      "steps": [
       "Open the app as an athlete in week 3 of a 4-day plan"
      ],
-     "picture": "docs/quality/gold/UC7.2.webp"
+     "picture": "docs/quality/gold/UC7.3.webp"
     },
     {
-     "id": "UC7.3",
+     "id": "UC7.4",
      "good": "A workout finished today counts towards this week at once.",
      "covers": [],
      "met": true,
@@ -1318,10 +1365,10 @@
       "Press “Done”",
       "Press “Progress tab”"
      ],
-     "picture": "docs/quality/gold/UC7.3.webp"
+     "picture": "docs/quality/gold/UC7.4.webp"
     },
     {
-     "id": "UC7.4",
+     "id": "UC7.5",
      "good": "Deleting a past workout asks first and takes it out of every total.",
      "covers": [
       "delete_past_workout"
@@ -1333,10 +1380,10 @@
       "Press “Delete workout”",
       "Press “Confirm delete”"
      ],
-     "picture": "docs/quality/gold/UC7.4.webp"
+     "picture": "docs/quality/gold/UC7.5.webp"
     },
     {
-     "id": "UC7.5",
+     "id": "UC7.6",
      "good": "A new main goal changes the program and how progress is judged, under one name everywhere.",
      "covers": [
       "switch_goal_phase"
@@ -1350,10 +1397,10 @@
       "Press “Back to Progress”",
       "Press “Program tab”"
      ],
-     "picture": "docs/quality/gold/UC7.5.webp"
+     "picture": "docs/quality/gold/UC7.6.webp"
     },
     {
-     "id": "UC7.6",
+     "id": "UC7.7",
      "good": "A goal of the athlete’s own starts from what they have logged, shows on Progress, and can be removed.",
      "covers": [],
      "met": true,
@@ -1370,10 +1417,10 @@
       "Press “Remove your”",
       "Press “Back to Progress”"
      ],
-     "picture": "docs/quality/gold/UC7.6.webp"
+     "picture": "docs/quality/gold/UC7.7.webp"
     },
     {
-     "id": "UC7.7",
+     "id": "UC7.8",
      "good": "A measurement shows straight away, and a mistaken one can be taken off.",
      "covers": [
       "delete_entry"
@@ -1391,10 +1438,10 @@
       "Type “Delete my waist measurement from today” in “Message your coach”",
       "Press “Send message”"
      ],
-     "picture": "docs/quality/gold/UC7.7.webp"
+     "picture": "docs/quality/gold/UC7.8.webp"
     },
     {
-     "id": "UC7.8",
+     "id": "UC7.9",
      "good": "Progress shows the cards the athlete chose, and only those, after closing the app.",
      "covers": [
       "update_progress_widgets"
@@ -1411,10 +1458,10 @@
       "Press “Strength Strength trend”",
       "Press “Back to Progress”"
      ],
-     "picture": "docs/quality/gold/UC7.8.webp"
+     "picture": "docs/quality/gold/UC7.9.webp"
     },
     {
-     "id": "UC7.9",
+     "id": "UC7.10",
      "good": "An exercise’s history is the sets the athlete logged, newest first, and its estimated max is worked out from them.",
      "covers": [],
      "met": true,
@@ -1423,7 +1470,7 @@
       "Press “Open details and history for Incline Dumbbell Press”",
       "Press “History”"
      ],
-     "picture": "docs/quality/gold/UC7.9.webp"
+     "picture": "docs/quality/gold/UC7.10.webp"
     }
    ]
   },

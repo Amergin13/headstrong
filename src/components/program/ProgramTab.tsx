@@ -18,7 +18,6 @@ import { canUseMusclePlan } from '../../engine/trainingPlans';
 import { ParsedProgramImport } from '../../services/spreadsheetProgramImport';
 import { CompetitorCsvImportResult } from '../../services/competitorCsvImport';
 import { ActivityLog } from '../../engine/activeDays';
-import { CustomExerciseModal } from './CustomExerciseModal';
 import { CoachIntervention } from '../../services/coachInterventions';
 import '../../services/deviceModels';
 
@@ -47,7 +46,8 @@ interface ProgramTabProps {
   onImportHistory?: (parsed: CompetitorCsvImportResult) => void;
   onNotify?: (toast: { tag: string; message: string; title?: string }) => void;
   onDeleteCustomPlan?: (planId: CustomPlanId) => void;
-  onAddCustomExercise: (newEx: ExerciseDefinition) => void;
+  /** The goal settings on Progress (Change goal in the header menu). */
+  onChangeGoal?: () => void;
   onUpdatePastWorkout?: (updated: WorkoutSession) => void;
   onDeletePastWorkout?: (workoutId: string) => void;
   activeProgramWorkoutNumber?: number;
@@ -97,7 +97,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onImportHistory,
   onNotify,
   onDeleteCustomPlan,
-  onAddCustomExercise,
+  onChangeGoal,
   onUpdatePastWorkout,
   onDeletePastWorkout,
   activeProgramWorkoutNumber,
@@ -116,7 +116,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
   onPickTrainingDays,
   onOpenMainGoal,
 }) => {
-  const [showCreateExercise, setShowCreateExercise] = useState(false);
   const [showProgramPicker, setShowProgramPicker] = useState(false);
   const [importModalMode, setImportModalMode] = useState<ImportModalMode | null>(null);
   const changeProgram = (newProg: ProgramSplitType) => {
@@ -132,7 +131,7 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
       onOpenImportSpreadsheet={() => setImportModalMode('spreadsheet')}
       onOpenImportHistory={onImportHistory ? () => setImportModalMode('history') : undefined}
       onOpenChangeProgram={() => setShowProgramPicker(true)}
-      onOpenCreateExercise={() => setShowCreateExercise(true)}
+      onOpenChangeGoal={onChangeGoal}
     />
   );
 
@@ -172,11 +171,6 @@ export const ProgramTab: React.FC<ProgramTabProps> = ({
           onSetTrainingDays={(days) => onUpdateProfile({ habitAnchor: { ...profile.habitAnchor, preferredDays: days } })}
           onSetWeekDayChanges={(changes) => onUpdateProfile({ weekDayChanges: changes })}
         />
-      {/* Add a custom exercise (from the header menu). */}
-      {showCreateExercise && (
-        <CustomExerciseModal onAddExercise={onAddCustomExercise} onClose={() => setShowCreateExercise(false)} />
-      )}
-
       {/* Switch Program Modal */}
       {showProgramPicker && (
         <ProgramPickerModal

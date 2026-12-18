@@ -1310,8 +1310,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
     'Strength opens on a Standards | Exercises segment; each movement has its own card, opening to the lifts that count toward its level, with no method detail'
   );
   assert(
-    analyticsSrc85.includes("a.exerciseName.localeCompare(b.exerciseName"),
-    'The Exercises list on Strength is sorted A to Z'
+    analyticsSrc85.includes('...exerciseCatalog.map((d) => ({ id: d.id, name: d.name }))') && analyticsSrc85.includes('a.name.localeCompare(b.name'),
+    'The Exercises list on Strength holds every exercise in the library (logged or not), sorted A to Z'
   );
   // Body screen: Composition | Measurements | Muscle groups, each its own detail (so the coach knows
   // which is open); the muscle cards live only under Muscle groups and list no exercises.

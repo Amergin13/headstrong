@@ -91,7 +91,7 @@ export const RestTimerRing: React.FC<{ endsAt: number; startedAt?: number; size:
 
 /**
  * The rest timer at full size, in place of the tabs (the Treise button stays): the countdown circle, what
- * comes next, and a button that shrinks it into the tabs. Once the rest is over the button closes it.
+ * comes next, and a button that shrinks it into the Workout tab. Once the rest is over the button closes it.
  */
 export const RestTimerNavPanel: React.FC<{
   endsAt: number;
@@ -138,7 +138,7 @@ export const RestTimerNavPanel: React.FC<{
 /**
  * Rest between sets. The rest length is the program's (`planRestAfterSet`), so there is nothing to add, take
  * away or pause; logging the next set starts the next rest. The countdown itself is in the nav bar
- * (`RestTimerNavPanel`, or `RestTimerRing` in the tabs once minimised); this part stays mounted for the whole
+ * (`RestTimerNavPanel`, or `RestTimerRing` as the Workout tab's icon once minimised); this part stays mounted for the whole
  * rest so its alerts fire once: wall-clock time (`endsAt`) + Service Worker lock-screen notifications + haptics
  * + a brief Web Audio chime that closes its AudioContext immediately so background gym music keeps playing. The
  * chime and lock-screen alerts are set once in Settings. It also holds the "too light?" offer above the nav.
