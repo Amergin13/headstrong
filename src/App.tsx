@@ -231,10 +231,11 @@ export const App: React.FC = () => {
   // The rest between sets, by the time it ends, so it carries on behind the coach and after a reload.
   const [restTimer, setRestTimer] = useState<ActiveRest | null>(() => loadActiveRest());
   useEffect(() => saveActiveRest(restTimer), [restTimer]);
+  // Minimised into the tabs for this rest only; the next rest opens at full size again.
+  const [restMinimised, setRestMinimised] = useState(false);
+  useEffect(() => setRestMinimised(false), [restTimer?.endsAt]);
   const [watchModalOpen, setWatchModalOpen] = useState(false);
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
-  // Workout focus mode (from the first logged set): the tab bar steps away until Finish or Pause.
-  const [workoutFocus, setWorkoutFocus] = useState(false);
   const [coachMessages, setCoachMessages] = useState<AssistantChatMessage[]>([]);
   const [coachRevertedIds, setCoachRevertedIds] = useState<Record<string, boolean>>({});
   const [coachLaunchRequest, setCoachLaunchRequest] = useState<{
@@ -864,7 +865,8 @@ export const App: React.FC = () => {
     if (rest.seconds === 0) {
       setRestTimer(null);
     } else {
-      setRestTimer({ endsAt: Date.now() + rest.seconds * 1000, context: { ...rest.context, ...(restMeta ?? {}) } });
+      const startedAt = Date.now();
+      setRestTimer({ startedAt, endsAt: startedAt + rest.seconds * 1000, context: { ...rest.context, ...(restMeta ?? {}) } });
     }
 
     const best = evaluateSetPersonalBest(activeWorkout, workouts, exercise, completedSet, weightUnit);
@@ -2166,7 +2168,6 @@ export const App: React.FC = () => {
         <ErrorBoundary key={activeTab} area={activeTab === 'train' ? 'Workout' : activeTab === 'analytics' ? 'Progress' : activeTab === 'program' ? 'Program' : activeTab === 'nutrition' ? 'Nutrition' : 'Treise'}>
         {activeTab === 'train' && (
           <TrainTab
-            onFocusChange={setWorkoutFocus}
             onLaunchWorkoutNumber={handleLaunchWorkoutNumber}
             knowledgeGraph={knowledgeGraph}
             trainingPlan={activePlan}
@@ -2444,14 +2445,13 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
-      {/* Floating rest timer, labelled with the exercise and next set (hidden behind the coach chat) */}
-      {restTimer && !aiCoachOpen && (
+      {/* The rest's alerts and its "too light?" offer; the countdown itself is in the nav bar */}
+      {restTimer && (
         <RestTimerModal
           key={`rest-${restTimer.endsAt}`}
           endsAt={restTimer.endsAt}
           context={restTimer.context}
-          aboveNav={!(activeTab === 'train' && workoutFocus)}
-          onDismiss={() => setRestTimer(null)}
+          expanded={!restMinimised && !aiCoachOpen}
         />
       )}
 
@@ -2537,8 +2537,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Bottom 4-tab navigation with dedicated chat */}
-      {!(activeTab === 'train' && workoutFocus) && (
+      {/* Bottom 4-tab navigation with dedicated chat; a running rest takes the tabs' place */}
       <NavigationBar
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -2563,8 +2562,20 @@ export const App: React.FC = () => {
           setCoachLaunchRequest(null);
           setAiCoachOpen((prev) => !prev);
         }}
+        rest={
+          restTimer
+            ? {
+                endsAt: restTimer.endsAt,
+                startedAt: restTimer.startedAt,
+                context: restTimer.context,
+                minimised: restMinimised,
+                onMinimise: () => setRestMinimised(true),
+                onExpand: () => setRestMinimised(false),
+                onDismiss: () => setRestTimer(null),
+              }
+            : undefined
+        }
       />
-      )}
 
       {import.meta.env.VITE_LOCAL_TEST_COPY === 'true' && LocalTestDrawer && (
         <Suspense fallback={null}>

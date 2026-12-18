@@ -23,6 +23,8 @@ export interface RestTimerContext {
 export interface ActiveRest {
   /** Clock time (ms) the rest ends. */
   endsAt: number;
+  /** Clock time (ms) the rest began, so the timer's ring shows how much of it has run. */
+  startedAt?: number;
   context?: RestTimerContext;
 }
 
@@ -45,7 +47,11 @@ export function loadActiveRest(now: number = Date.now()): ActiveRest | null {
     if (!saved || typeof saved.endsAt !== 'number' || saved.endsAt <= now) return null;
     // The "too light?" button's action can't be saved, so the offer isn't brought back without it.
     const { leverageUpgradeNudge: _nudge, ...context } = saved.context ?? ({} as RestTimerContext);
-    return { endsAt: saved.endsAt, context: saved.context ? context : undefined };
+    return {
+      endsAt: saved.endsAt,
+      ...(typeof saved.startedAt === 'number' ? { startedAt: saved.startedAt } : {}),
+      context: saved.context ? context : undefined,
+    };
   } catch {
     return null;
   }
