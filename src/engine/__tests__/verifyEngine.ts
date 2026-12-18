@@ -46,7 +46,7 @@ import { getTemplateDefaultWeight } from '../../services/workoutGenerator';
 import { snapLoadKg, formatWeight } from '../../utils/units';
 import { localDateString, weekStart, workoutDay } from '../../utils/date';
 import { calculateBestPillarE1rms } from '../../services/storage';
-import { evaluateSetPersonalBest, planRestAfterSet } from '../../services/setCompletion';
+import { evaluateSetPersonalBest, nextSetToDo, planRestAfterSet } from '../../services/setCompletion';
 import { completeWorkout } from '../../services/workoutCompletion';
 import { prepareSessionForAthlete, startingWeightForNewExercise } from '../../services/sessionPreparation';
 import {
@@ -3446,6 +3446,17 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       b2Rest.seconds === 60 && b2Rest.context.nextLabel === 'set 2 of 4' && b2Rest.context.exerciseName === b2.name,
       `Rest timer is labelled with the exercise and next set (${b2Rest.context.nextLabel})`
     );
+    assert(
+      b2Rest.context.nextExerciseId === b2.id && b2Rest.context.nextSetId === b2.sets[1].id,
+      'The rest timer names the next set, so its name scrolls there and the set table circles it'
+    );
+    // The circled set: the rest's next set while it is still to do; else the first to do after the last logged.
+    const firstSet = plan.exercises[0].sets[0].id;
+    assert(nextSetToDo(plan) === firstSet, 'A new workout circles its first set');
+    const b2Done = { ...plan, exercises: plan.exercises.map((e) => (e.id === b2.id ? { ...e, sets: e.sets.map((st, i) => (i === 0 ? { ...st, completed: true } : st)) } : e)) };
+    assert(nextSetToDo(b2Done) === b2.sets[1].id, 'After a logged set the next one after it is circled, not an earlier skipped set');
+    assert(nextSetToDo(b2Done, b2Rest.context.nextSetId) === b2.sets[1].id, 'The rest timer and the set table name the same next set');
+    assert(nextSetToDo(b2Done, b2.sets[0].id) === b2.sets[1].id, 'A rest naming a set already logged falls back to the next set to do');
 
     // Per-set personal bests: celebrated once, and re-ticking the same set is not celebrated again.
     const prev = mkHistoryWith('ex-guillotine-press', 40, 12);

@@ -1,7 +1,7 @@
 {
  "ranOn": "2026-12-18",
- "met": 96,
- "total": 96,
+ "met": 97,
+ "total": 97,
  "useCases": [
   {
    "id": "UC1",
@@ -431,6 +431,17 @@
     },
     {
      "id": "UC2.11",
+     "good": "The next set's number is circled in the rest timer's blue, and tapping what is next in the rest timer scrolls the workout to it.",
+     "covers": [],
+     "met": true,
+     "steps": [
+      "Open the app as an athlete in week 3 of a 4-day plan",
+      "Press “Complete set 1” on Incline dumbbell press"
+     ],
+     "picture": "docs/quality/gold/UC2.11.webp"
+    },
+    {
+     "id": "UC2.12",
      "good": "Any workout of the week can be done first; the one it replaces stays in the week.",
      "covers": [
       "start_workout"
@@ -446,7 +457,7 @@
       "Press “Program tab”",
       "Open the app the next day"
      ],
-     "picture": "docs/quality/gold/UC2.11.webp"
+     "picture": "docs/quality/gold/UC2.12.webp"
     }
    ]
   },
@@ -762,7 +773,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 17 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -772,7 +783,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 18 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -782,7 +793,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 17 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -792,7 +803,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 10 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -1096,7 +1107,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 17 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -1106,7 +1117,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 18 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -1116,7 +1127,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 17 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
@@ -1126,7 +1137,7 @@
       "Press “Minimise rest timer”",
       "Press “Finish workout”",
       "Press “Done”",
-      "Open the app the next day, 2 times",
+      "Open the app the next day, 3 times",
       "Log all 10 sets",
       "Press “Minimise rest timer”",
       "Press “Finish workout”",

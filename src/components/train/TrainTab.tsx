@@ -107,6 +107,7 @@ import { CustomExerciseModal } from '../program/CustomExerciseModal';
 import { triggerHaptic } from '../../utils/haptics';
 import { isDoneWorkingSet, isExerciseComplete, isWorkingSet } from '../../engine/sets';
 import { homeEquipmentLabel, TRAINING_LOCATION_OPTIONS } from '../../engine/contentStrategy';
+import { nextSetToDo } from '../../services/setCompletion';
 
 /** The study on the "Train … today" suggestion (H1-19): the bronze brain, for a change worked out for the athlete's week. */
 const OFFER_TODAY_ILLUSTRATION = '/illustrations/suggestions/brain.jpg';
@@ -146,6 +147,8 @@ interface TrainTabProps {
   onCloseFinish?: (whoopTelemetry?: WhoopWorkoutStrainSummary) => void;
   /** The rest timer is open: leaves room under the page so nothing sits behind it. */
   resting?: boolean;
+  /** The next set the running rest names; the set table circles it (`nextSetToDo`). */
+  restNextSetId?: string;
   onShiftWorkout: () => void;
   onSwitchLocation?: (location: TrainingLocation) => void;
   /** Opens the Program tab (plan overview, weeks, splits). */
@@ -204,6 +207,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   onFinishWorkout,
   onCloseFinish,
   resting = false,
+  restNextSetId,
   onShiftWorkout,
   onSwitchLocation,
   onOpenProgram,
@@ -460,6 +464,9 @@ export const TrainTab: React.FC<TrainTabProps> = ({
 
   const bwForTonnage = biometrics.some((b) => (b.bodyweightKg || 0) > 0) ? bodyweightEmaKg : 0;
   const liveTonnageKg = Math.round(calculateSessionTonnage(activeWorkout, bwForTonnage).tonnageKg);
+
+  // The set to do next, circled in the rest timer's blue so the two read together.
+  const nextSetId = nextSetToDo(activeWorkout, restNextSetId);
 
   // Prescriptions look only at past sessions; sets ticked today must not change the target or PREV.
   const exercisePrescriptions = activeWorkout.exercises.map((ex) => {
@@ -1404,6 +1411,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
           return (
             <ExerciseCard
               key={ex.id}
+              nextSetId={nextSetId}
               exerciseIndex={index + 1}
               totalExercises={activeWorkout.exercises.length}
               exercise={ex}
