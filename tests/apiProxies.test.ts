@@ -643,6 +643,28 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
       emitted.some((m) => m.name === 'coach.api.duration_ms' && m.value >= 1),
     'POST /api/coach/generate emits coach.api.request and coach.api.duration_ms Custom Metrics'
   );
+  // A food photo: one small JPEG goes to Gemini with the prompt; anything else is refused before Gemini.
+  const jpeg = 'A'.repeat(4000);
+  res = mockRes();
+  await coachGenerate(
+    { method: 'POST', headers: { ...APP_HEADERS, origin: 'https://treise.vercel.app' }, body: { userPrompt: 'What food is in this photo?', image: { mimeType: 'image/jpeg', data: jpeg } } },
+    res
+  );
+  const sentParts = JSON.parse(calls[calls.length - 1]?.init?.body ?? '{}')?.contents?.at(-1)?.parts ?? [];
+  assert(
+    res.statusCode === 200 && sentParts.some((p: any) => p.inlineData?.mimeType === 'image/jpeg' && p.inlineData?.data === jpeg),
+    'POST /api/coach/generate passes a food photo to Gemini with the prompt'
+  );
+  for (const [image, why] of [
+    [{ mimeType: 'image/png', data: jpeg }, 'not a JPEG'],
+    [{ mimeType: 'image/jpeg', data: 'A'.repeat(1_000_001) }, 'over 1 MB'],
+    [{ mimeType: 'image/jpeg', data: `${jpeg}<script>` }, 'not base64'],
+  ] as const) {
+    const before = calls.length;
+    res = mockRes();
+    await coachGenerate({ method: 'POST', headers: { ...APP_HEADERS, origin: 'https://treise.vercel.app' }, body: { userPrompt: 'What food?', image } }, res);
+    assert(res.statusCode === 400 && calls.length === before, `POST /api/coach/generate refuses a photo that is ${why}, without asking Gemini`);
+  }
   delete process.env.GEMINI_API_KEY;
   setMetricSinkForTests(null);
 

@@ -5361,6 +5361,7 @@ export const FOOD_NEXT_STEPS: CoachSuggestedAction[] = [
   { label: "What's left today?", prompt: "What's left today?" },
   { label: 'What should I eat next?', prompt: 'What should I eat next?' },
   { label: 'Log food', prompt: 'I had ', fill: true },
+  { label: 'Photo of food', prompt: 'Photo of food', photo: true },
   { label: 'Add an everyday food', prompt: 'Every morning I have ', fill: true },
 ];
 

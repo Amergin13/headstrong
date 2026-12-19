@@ -40,6 +40,29 @@ export const HeaderActionButton = React.forwardRef<HTMLButtonElement, HeaderActi
 );
 HeaderActionButton.displayName = 'HeaderActionButton';
 
+/** A HeaderActionButton that takes a photo, or picks one, and hands over the file (a food photo). */
+export const PhotoInputButton: React.FC<{ icon: LucideIcon; label: string; onFile: (file: File) => void }> = ({ icon, label, onFile }) => {
+  const input = React.useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <HeaderActionButton icon={icon} label={label} onClick={() => input.current?.click()} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </>
+  );
+};
+
 /**
  * A Forged Bronze study faded into the right of a surface (H1-18): edge to edge through the surface's padding
  * (`bleed`), fading out to the left and the bottom, behind the text. The parent sets `relative isolate`, and

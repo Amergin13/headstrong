@@ -142,6 +142,14 @@ export interface OnDevicePromptOptions {
   stateless?: boolean;
   /** Tight cap on generated tokens for short summaries/notes. */
   maxTokens?: number;
+  /** A photo to look at (a food photo). Only the cloud model reads photos, so Gemini Nano is skipped. */
+  image?: PromptImage;
+}
+
+/** A photo sent with a prompt: base64 without the data: prefix. */
+export interface PromptImage {
+  mimeType: 'image/jpeg';
+  data: string;
 }
 
 async function createSession(systemPrompt: string, onDownloadProgress?: (f: number) => void): Promise<any | null> {
@@ -186,7 +194,7 @@ interface FallbackModel {
     systemPrompt: string,
     userPrompt: string,
     onPartial?: (t: string) => void,
-    options?: { stateless?: boolean; maxTokens?: number }
+    options?: { stateless?: boolean; maxTokens?: number; image?: PromptImage }
   ) => Promise<string | null>;
   /** Drops the last question and answer from the chat (the answer was rejected). */
   forgetLast?: () => void;
@@ -291,7 +299,7 @@ export async function promptOnDeviceModel(
   if (isOnDeviceModelPaused()) return null;
   // Only answer with a model that is already on the device. Downloading happens separately
   // (prepareOnDeviceModel, or the athlete's opt-in for the GPU model) and never blocks a reply.
-  const status = await getOnDeviceModelStatus();
+  const status = options.image ? 'unavailable' : await getOnDeviceModelStatus();
   if (status !== 'available') {
     if (!fallbackModel) return null;
     let fallbackReady = false;
@@ -314,7 +322,7 @@ export async function promptOnDeviceModel(
               options.onPartial?.(text);
             }
           },
-          { stateless: options.stateless, maxTokens: options.maxTokens }
+          { stateless: options.stateless, maxTokens: options.maxTokens, ...(options.image ? { image: options.image } : {}) }
         ),
         options.timeoutMs ?? 15_000
       );

@@ -72,6 +72,17 @@ const MAX_SYSTEM_CHARS = 12000;
 const MAX_CONTEXT_CHARS = 12000;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_TURNS = 10;
+/** A food photo, made small on the phone (768 px JPEG, about 100 KB); anything bigger is refused. */
+const MAX_IMAGE_BASE64_CHARS = 1_000_000;
+
+/** The photo sent with a prompt, if it is a JPEG of a sensible size; it is passed to Gemini once and never kept. */
+export function readPromptImage(raw: unknown): { mimeType: 'image/jpeg'; data: string } | null | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const img = raw as { mimeType?: unknown; data?: unknown };
+  if (img.mimeType !== 'image/jpeg' || typeof img.data !== 'string') return null;
+  if (img.data.length < 100 || img.data.length > MAX_IMAGE_BASE64_CHARS || !/^[A-Za-z0-9+/]+=*$/.test(img.data)) return null;
+  return { mimeType: 'image/jpeg', data: img.data };
+}
 
 interface IncomingTurn {
   role?: string;
@@ -117,7 +128,10 @@ export default async function handler(req: any, res: any) {
   const userPrompt = typeof body.userPrompt === 'string' ? body.userPrompt.trim().slice(0, MAX_MESSAGE_CHARS) : '';
   const rawTurns = Array.isArray(body.messages) ? (body.messages as IncomingTurn[]) : [];
 
-  const contents =
+  const image = readPromptImage(body.image);
+  if (image === null) return res.status(400).json({ error: 'The photo must be a JPEG under 1 MB.' });
+
+  const contents: Array<{ role: string; parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> }> =
     rawTurns.length > 0
       ? rawTurns
           .filter((t) => t && (t.role === 'user' || t.role === 'assistant' || t.role === 'model') && typeof t.content === 'string' && t.content.trim().length > 0)
@@ -135,6 +149,7 @@ export default async function handler(req: any, res: any) {
   }
   // Facts for this question go before it in the last turn, not in the system instruction, so the
   // instruction and tools stay the same from call to call and Gemini can bill them at the cached rate.
+  if (image) contents[contents.length - 1].parts.push({ inlineData: image });
   const context = typeof body.context === 'string' ? body.context.trim().slice(0, MAX_CONTEXT_CHARS) : '';
   if (context) contents[contents.length - 1].parts.unshift({ text: context });
 
