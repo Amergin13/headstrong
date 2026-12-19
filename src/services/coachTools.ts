@@ -108,6 +108,7 @@ import { exerciseUsesKit, pickSafeReplacement, SessionKit } from './swapRecommen
 import { adaptWorkoutSessionToLocation } from './workoutGenerator';
 import { minutesAvailableIn, repairPairs, SESSION_LENGTH, sessionMinutesLeft, trimSessionToMinutes } from '../engine/sessionLength';
 import { isDoneWorkingSet, isWorkingSet, setWeightKg } from '../engine/sets';
+import { foodRiskAcross } from '../engine/safetySignals';
 import { trainingLocationLabel, MEDICAL_BOUNDARY, HOME_EQUIPMENT_TAGS, homeEquipmentLabel } from '../engine/contentStrategy';
 
 // ============================================================================
@@ -892,6 +893,8 @@ export interface CoachNutrition {
   data: NutritionData;
   /** Whether today is a training day, from the Workout week. */
   kind: DayKind;
+  /** Set once an eating disorder or a condition that affects food is mentioned or saved: food is logged, no figures are given. */
+  withholdFigures?: boolean;
 }
 
 export interface CoachToolOutcome {
@@ -1896,8 +1899,9 @@ export async function executeSaveAthleteMemory(
       previous_state: { display: `${existing.length} saved note${existing.length === 1 ? '' : 's'}`, count: existing.length },
       new_state: { display: `${fact.category}: ${fact.value}`, count: nextMemories.length },
     },
-    summaryText:
-      fact.category === 'injury' || fact.category === 'contraindication'
+    summaryText: foodRiskAcross([fact.value])
+      ? `Saved to your athlete profile: **${fact.value}**. ${MEDICAL_BOUNDARY.foodMemoryReferral}`
+      : fact.category === 'injury' || fact.category === 'contraindication'
         ? `Saved to your athlete profile: **${fact.value}**. ${MEDICAL_BOUNDARY.memoryReferral}`
         : `Saved to your athlete profile: **${fact.value}**. I will apply this context in future coaching and exercise suggestions.`,
   });
@@ -3331,7 +3335,7 @@ export async function executeFoodRequest(toolName: 'log_food' | 'remove_food', a
   }
   const change = applyFoodRequest(before, request, date, planned?.toAdd ?? []);
   const day = buildFoodDay(change.data, today, nutrition.kind);
-  const left = request.days || request.yesterday || request.action === 'remove' ? '' : describeLeft(day);
+  const left = nutrition.withholdFigures || request.days || request.yesterday || request.action === 'remove' ? '' : describeLeft(day);
   const foods = change.foods.map(describeSaidFood).join(', ');
   const said = foods ? `${foods.charAt(0).toUpperCase()}${foods.slice(1)}` : 'Nothing planned';
   const name = request.replaces && !request.replaces.food ? describeReplaced(request, before) : change.meal?.name ?? 'Today';
@@ -3339,7 +3343,7 @@ export async function executeFoodRequest(toolName: 'log_food' | 'remove_food', a
     toolName,
     actionType,
     mutationStatus: 'success',
-    summaryText: [describeFoodChange(request, change), left].filter(Boolean).join(' '),
+    summaryText: [describeFoodChange(request, change, { figures: !nutrition.withholdFigures }), left].filter(Boolean).join(' '),
     updatedNutrition: change.data,
     stateDiff: {
       object_type: 'Meal',

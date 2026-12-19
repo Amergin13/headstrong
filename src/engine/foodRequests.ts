@@ -465,7 +465,8 @@ export const describeReplaced = (request: FoodRequest, data: NutritionData): str
   request.replaces?.food ? foodInSentence({ name: request.replaces.food }) : list(data.meals.filter((m) => request.replaces?.mealIds.includes(m.id)).map((m) => m.name));
 
 /** The coach's reply to a food request, before today's totals. */
-export function describeFoodChange(request: FoodRequest, change: FoodChange): string {
+/** `figures: false` after an eating disorder or a condition that affects food is mentioned (foodRiskAcross). */
+export function describeFoodChange(request: FoodRequest, change: FoodChange, { figures = true } = {}): string {
   const name = change.meal?.name ?? 'your day';
   if (request.replaces) {
     const off = describeReplaced(request, change.data);
@@ -474,7 +475,7 @@ export function describeFoodChange(request: FoodRequest, change: FoodChange): st
     const assumed = change.foods.some((f) => f.assumed);
     return [
       `Replaced ${off} ${when} with ${list(change.foods.map(describeSaidFood))}, ${request.days ? 'planned' : 'logged'} in ${name}.`,
-      `That's ${describeNumbers(change.foods)}.`,
+      figures && `That's ${describeNumbers(change.foods)}.`,
       assumed && 'I used a usual amount, so tell me if yours is different.',
       request.days ? `Mark ${name} done on Nutrition once you've had it.` : 'Your meal plan stays the same on other days.',
     ].filter(Boolean).join(' ');
@@ -484,16 +485,16 @@ export function describeFoodChange(request: FoodRequest, change: FoodChange): st
     return request.days ? `Done. ${name} no longer includes ${food}. What you've already logged stays.` : `Removed ${food} from ${name}.`;
   }
   const foods = list(change.foods.map(describeSaidFood));
-  if (request.asPlanned) return `${name} logged: ${foods}. That's ${describeNumbers(change.foods)}.`;
+  if (request.asPlanned) return [`${name} logged: ${foods}.`, figures && `That's ${describeNumbers(change.foods)}.`].filter(Boolean).join(' ');
   const assumed = change.foods.filter((f) => f.assumed);
   return [
     request.days
       ? `${change.replaced.length ? 'Updated in' : 'Added to'} ${name} ${DAYS_SAID[request.days]}: ${foods}.`
       : `Logged in ${name}${request.yesterday ? ' yesterday' : ''}: ${foods}.`,
-    `That's ${describeNumbers(change.foods)}.`,
+    figures && `That's ${describeNumbers(change.foods)}.`,
     assumed.length > 0 && (assumed.length === change.foods.length ? "I used a usual amount, so tell me if yours is different." : `I used a usual amount for ${list(assumed.map(foodInSentence))}, so tell me if yours is different.`),
     request.days && `Mark ${name} done on Nutrition once you've had it.`,
-    request.unknown.length > 0 && askForNumbers(request.unknown),
+    request.unknown.length > 0 && (figures ? askForNumbers(request.unknown) : `I didn't add ${list(request.unknown)}: it isn't in the food list.`),
   ].filter(Boolean).join(' ');
 }
 

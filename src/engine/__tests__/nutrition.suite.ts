@@ -2,6 +2,7 @@
  * Suite 91. Nutrition: one page with or without a plan or targets, numbers that are never invented, and a feature
  * nobody sees without the private link. The plan here is made up for the tests.
  */
+import { buildCoachOpening } from '../../services/coachContext';
 import { COMMON_FOODS } from '../foodList';
 import {
   addEntry, applyMealPlan, asksAboutFoodToday, buildFoodDay, cleanNutrition, describeFoodDay, macroShares, recentFoods, summarizeMeal, uneatSuggestions, eatSuggestions, emptyNutrition, findFoodNamed,
@@ -205,6 +206,9 @@ export async function runNutritionSuite(assert: AssertFn) {
   assert(lighter.targets.length === 2 && (lighter.targets[1].every.kcal as number) < cut.numbers.kcal && buildFoodDay(lighter, DAY, 'training').nutrients.kcal.target === cut.numbers.kcal, 'A new weight gives a new target from that day, and earlier days keep theirs');
   assert(followGoal(followed, { ...lean, goal: 'Lean Bulk' }, DAY).targets[0].every.kcal === build.numbers.kcal, 'A new goal gives a new target');
   assert(followGoal(proteinOnly, lean, DAY).targets.slice(-1)[0].every.kcal === cut.numbers.kcal, 'Numbers typed before targets came only from the science are replaced by it');
+  const referred = followGoal(followed, { ...lean, referred: true }, DAY);
+  assert(followGoal(empty, { ...lean, referred: true }, DAY) === empty && Object.keys(referred.targets[0].every).length === 0 && workOutTarget({ ...lean, referred: true }) === 'referred', 'With an eating disorder or condition saved there are no figures, and the ones worked out before go');
+  assert(followGoal(referred, lean, DAY).targets[0].every.kcal === cut.numbers.kcal && Object.keys(followGoal(proteinOnly, { ...lean, referred: true }, DAY).targets.slice(-1)[0].every).length === 0, 'The target returns if that is removed, and numbers typed before go too');
   const { heightCm: _height, ...noHeight } = lean;
   assert(followGoal(empty, noHeight, DAY) === empty && followGoal(empty, { ...lean, age: 16 }, DAY) === empty, 'Nothing is guessed for a missing detail');
 
@@ -248,6 +252,12 @@ Meal 3: Lean beef 200 g (P40 F20), White rice 65 g (C50), Almond butter 20 g (F1
   const targetSaid = describeEnergyTarget(lean, cut, inKg);
   assert(runReadAloudQaGate(targetSaid).passed && /500 less than you burn, for Get Lean at 80 kg/.test(targetSaid), `The coach's calorie target reads well (${targetSaid}) ${runReadAloudQaGate(targetSaid).violations.join('; ')}`);
   assert((await ask('How many calories should I eat?', said, targetSaid)) === targetSaid, 'The coach gives the target Nutrition shows');
+  const cautious = (value: string) =>
+    processAssistantMessage({
+      userMessage: 'How many calories should I eat?', foodToday: said, foodTarget: targetSaid, activeWorkout: createTodaysActiveWorkout(), workouts: [], biometrics: generateSeedBiometrics(),
+      profile: { ...SAMPLE_DEMO_PROFILE, athleteMemories: [{ id: 'm1', category: 'injury', value, createdAt: '2026-03-01' }] }, exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal',
+    } as unknown as AssistantProcessInput).then((r) => r.message.text);
+  for (const value of ['I had an eating disorder', 'I have kidney disease']) assert(!/\d{3}/.test(await cautious(value)) && /dietitian/.test(await cautious(value)), `With "${value}" saved, the coach gives no calorie target from Nutrition either`);
   assert(/don't track food/.test(await ask('How many calories should I eat?')), 'Without Nutrition the coach still says it doesn\'t track food');
   assert(/doctor|physio/i.test(await ask('I have chest pain, how much protein do I have left today?', said)), 'A warning symptom still gets the safety reply first');
 
@@ -334,6 +344,9 @@ Meal 3: Lean beef 200 g (P40 F20), White rice 65 g (C50), Almond butter 20 g (F1
     ["What's left today?", /left today/],
   ] as const) assert(re.test(answer(m)) && runReadAloudQaGate(answer(m)).passed, `"${m}" is answered from the app's own numbers (${answer(m)}) ${runReadAloudQaGate(answer(m)).violations.join('; ')}`);
   assert(['What should I eat before training?', 'What is my next workout?', 'Change my goal to build muscle'].every((m) => !answer(m)), 'Training questions asked on Nutrition go to the rest of the coach');
+
+  const opening = (withholdFoodFigures: boolean) => buildCoachOpening({ profile: {}, place: { tab: 'nutrition' }, foodToday: 'You have 500 calories left today.', withholdFoodFigures } as unknown as Parameters<typeof buildCoachOpening>[0]);
+  assert(/500/.test(opening(false).line) && !/\d/.test(opening(true).line) && !opening(true).hooks.some((h) => /eat next/i.test(h.text)), 'With a food risk the coach opens on Nutrition without figures or food ideas');
 
   // ---- Barcodes ----
   assert(readBarcodeNumber('5449000000996') === '5449000000996' && readBarcodeNumber('0 12345 67890 5') === '0012345678905' && readBarcodeNumber('5449000000995') === undefined && readBarcodeNumber('123') === undefined, 'A wrong last digit is never looked up');

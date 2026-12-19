@@ -455,6 +455,7 @@ AI cost (2026-12-03, estimate about $0.085 per active athlete a month, chat abou
 - Explicit caching (tools plus fixed rules, about 6,000 tokens) costs about $4 a month in storage and pays off above roughly 90 tool calls a day; revisit at that volume.
 
 - [ ] E1: shared actions for log set, add exercise, reorder; a suite 85 check that every action has one implementing function used by both.
+- [x] Food and eating safety (2026-12-16, `claude/h1-05-food-safety`): "I have an eating disorder, how much protein should I eat?" was answered with a fat-loss protein target. Signs of an eating disorder, going without food and eating very little now get a fixed reply with no figures (`eatingReply`, `lowIntakeReply`), and kidney disease, diabetes, pregnancy, breastfeeding, allergies, weight-loss medicine and losing weight under 18 get the medical one. It holds for the rest of the conversation and from saved memories (`foodRisk`), and other answers lose their weight-change figures (`withoutFoodOrWeightFigures`). A saved condition can be forgotten ("forget my diabetes"). Still to do: the Program and Progress cards show weight targets whatever is saved.
 - [x] D1: suite 86 to 100+ scenarios (medical, swaps, open questions): 100, with the helpfulness floor.
 - [ ] E2: slim the router in `aiAssistantService.ts` behind suite 86.
 - [ ] E3: typed "undo that" / "put it back".
@@ -602,7 +603,7 @@ A trial for the owner's own use, not a decision on H3. Nobody else sees it: the 
 - [x] Calories, protein, carbs and fat come from the athlete's weight and goal (`src/engine/energyTargets.ts`, science rule `energy-target`), at the goal's own weekly pace, and are worked out again when the weight average moves 1 kg or the goal, workouts or steps change. Nobody types a target or picks an activity level: the day comes from logged steps.
 - [x] No target under 18, to lose weight that is already low, or under 1,200 calories a day: those go to a doctor or registered dietitian.
 - [x] A plan pasted as text supplies the foods. It is checked before it is saved, and its amounts are fitted to the target.
-- [ ] Once the food safety change (H1-05) is in: no target for someone with a saved eating disorder or condition (`foodRiskAcross`). Until then the page asks them to follow their doctor's or dietitian's numbers.
+- [x] No worked-out target for someone with a saved eating disorder or a condition that affects food (`foodRiskAcross`); the page and the coach refer them to a doctor or registered dietitian. The coach still logs their food, without figures (suite 86, `food-logged-without-figures`).
 - [ ] Check the estimate against real results: after two or more weeks of complete food logs, work out the burn from calories eaten and weight change.
 - [x] Saved on the phone, in the device's second copy, in backups and in "Delete all data". Nothing about food is sent to a model (suite 86, `food-never-sent`); the shared food list holds products, not people.
 - [x] Suite 91 and UC10 of the gold standard.

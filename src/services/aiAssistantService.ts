@@ -20,6 +20,7 @@ import {
   resolveContextSliceScope,
   stripFillerOpeners,
   stripReflexiveSignOffs,
+  createEmptyThreadMemory,
   updateThreadMemoryFromTurn,
   resolveExerciseReference,
   resolveFollowUpQuestion,
@@ -29,7 +30,7 @@ import {
   CoachTurnSubject,
 } from './coachPersonalization';
 import { standardsAge } from '../engine/strengthStandards';
-import { classifySafetySignal, exerciseStressesBodyPart, straightQuotes } from '../engine/safetySignals';
+import { asksAboutFoodOrWeight, classifySafetySignal, exerciseStressesBodyPart, foodRiskAcross, straightQuotes, withoutFoodOrWeightFigures, type FoodRisk } from '../engine/safetySignals';
 import { actionFor, isBodyReading, isTapeReading, mentionsIn, messageAllowsActions, readingTerms, TAPE_READINGS, termsPattern } from '../engine/objectModel';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
 import { proteinTargetG } from '../engine/energyTargets';
@@ -349,6 +350,10 @@ function isProtectiveInjuryActionCommand(message: string): {
       lower
     );
   if (isForgetResolved) return { isProtective: true, isForgetResolved: true };
+  // "Forget my diabetes", "forget that I'm recovering from anorexia": a saved condition can always be removed.
+  if (/^(?:can\s+you\s+|could\s+you\s+|please\s+)?forget\b[^,;.]*\.?$/i.test(lower)) {
+    return { isProtective: true, isForgetResolved: true };
+  }
   const actionClause = lower.replace(
     /^[^,;.!?]{3,70}(?:,|;|\s+—\s+|\s+-\s+|\s+so\s+)\s*/i,
     ''
@@ -414,7 +419,31 @@ export async function processAssistantMessage(
   // Safety first: urgent symptoms and pain/injury messages NEVER go to the model.
   // Explicit deterministic protective actions (swapping a painful movement, saving/forgetting an injury constraint)
   // execute deterministically without the LLM and carry the fixed safety guidance when active pain is present.
-  const safety = buildSafetyResponse(input.userMessage, input.activeWorkout);
+  // Once an eating disorder, a condition or anything else in FoodRisk has been said or saved, later food and
+  // weight questions get no figures either ("so how many calories should I eat?").
+  const signal = classifySafetySignal(input.userMessage);
+  const foodRisk =
+    signal.foodRisk ?? input.threadMemory?.foodRisk ?? foodRiskAcross((input.profile.athleteMemories ?? []).map((m) => m.value));
+  const safety =
+    buildSafetyResponse(input.userMessage, input.activeWorkout) ??
+    (foodRisk && asksAboutFoodOrWeight(input.userMessage, foodRisk) ? MEDICAL_BOUNDARY.foodCautionReply : null);
+  // About food, not a movement, so "Swap bench" or "Take a rest day" are no answer to it.
+  const aboutFood =
+    signal.level === 'eating' ||
+    (signal.level !== 'urgent' && signal.level !== 'pain' && asksAboutFoodOrWeight(input.userMessage, foodRisk));
+  const threadWithRisk = (result: AssistantProcessResult): AssistantProcessResult =>
+    signal.foodRisk || input.threadMemory?.foodRisk
+      ? {
+          ...result,
+          updatedThreadMemory: {
+            ...(result.updatedThreadMemory ?? input.threadMemory ?? createEmptyThreadMemory()),
+            foodRisk: input.threadMemory?.foodRisk === 'eating' ? 'eating' : signal.foodRisk ?? input.threadMemory?.foodRisk,
+          },
+        }
+      : result;
+  // Food is logged either way; with a food risk, without figures.
+  const food = await foodTurn(input, foodRisk);
+  if (food) return threadWithRisk(food);
   if (safety) {
     const { isProtective, isForgetResolved } = isProtectiveInjuryActionCommand(input.userMessage);
     if (isProtective) {
@@ -430,7 +459,10 @@ export async function processAssistantMessage(
             text: `${safety}\n\n${protectiveResult.message.text}`,
           };
         }
-        return protectiveResult;
+        if (signal.level === 'eating') {
+          protectiveResult.message.suggestedActions = protectiveResult.message.suggestedActions?.filter((c) => /\bremember\b/i.test(c.prompt));
+        }
+        return threadWithRisk(protectiveResult);
       }
     }
     const envelope = buildContextEnvelope({
@@ -446,15 +478,15 @@ export async function processAssistantMessage(
       place: input.place,
       routeName: input.routeName,
     });
-    return {
+    return threadWithRisk({
       message: {
         id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         sender: 'assistant',
         text: safety,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         answerSource: 'safety',
-        // Stop and get help, or train with a qualified coach: no workout step belongs under either reply.
-        suggestedActions: ['urgent', 'young'].includes(classifySafetySignal(input.userMessage).level)
+        // Stop and get help, train with a qualified coach, or a food question: no workout step belongs under any of them.
+        suggestedActions: aboutFood || signal.level === 'urgent' || signal.level === 'young'
           ? []
           : buildSuggestedActions({
               envelope,
@@ -463,11 +495,32 @@ export async function processAssistantMessage(
               isSafetyResponse: true,
             }),
       },
-    };
+    });
   }
-  const food = await foodTurn(input);
-  if (food) return food;
-  return withCoachVisuals(await processAssistantMessageCore(input), input);
+  if (!foodRisk) return withCoachVisuals(await processAssistantMessageCore(input), input);
+  // Other answers can carry a figure too ("is my plan working?" gives the weight to lose), so it is taken out,
+  // and nothing is shown while it is being written.
+  const answered = withCoachVisuals(await processAssistantMessageCore({ ...input, onPartial: undefined }), input);
+  return threadWithRisk(withholdFoodFigures(answered, foodRisk));
+}
+
+/** A reply with its food and weight-change figures, next steps and (for eating signs) body charts taken out. */
+function withholdFoodFigures(result: AssistantProcessResult, risk: FoodRisk): AssistantProcessResult {
+  const { message } = result;
+  const aboutEating = risk === 'eating' || risk === 'low_intake';
+  const bodyChip = /\b(?:(?:today's|my|body)\s*weight|weight\s+trend|waist|composition|measurements?)\b/i;
+  return {
+    ...result,
+    message: {
+      ...message,
+      text: withoutFoodOrWeightFigures(message.text) || MEDICAL_BOUNDARY.foodCautionReply,
+      suggestedActions: message.suggestedActions?.filter((c) => {
+        const chip = `${c.label} ${c.prompt}`;
+        return !asksAboutFoodOrWeight(chip, risk) && !(aboutEating && bodyChip.test(chip));
+      }),
+      ...(message.visuals && aboutEating ? { visuals: message.visuals.filter((v) => v.kind !== 'body_chart') } : {}),
+    },
+  };
 }
 
 /**
@@ -475,7 +528,7 @@ export async function processAssistantMessage(
  * Nutrition open, a question about today. It is read and answered here, before any model and without joining the
  * history a later question may send, so what someone eats stays on the phone.
  */
-async function foodTurn(input: AssistantProcessInput): Promise<AssistantProcessResult | undefined> {
+async function foodTurn(input: AssistantProcessInput, foodRisk?: FoodRisk): Promise<AssistantProcessResult | undefined> {
   const { nutrition, userMessage, place } = input;
   // Opened on an exercise: the workout's, not a meal's. Pain or a warning symptom always gets the safety reply.
   if (!nutrition || place?.exerciseId || classifySafetySignal(userMessage).level !== 'none') return undefined;
@@ -487,10 +540,12 @@ async function foodTurn(input: AssistantProcessInput): Promise<AssistantProcessR
   const day = buildFoodDay(nutrition.data, localDateString(), nutrition.kind);
   const answer = request ? undefined : (onNutrition ? answerFoodQuestion(userMessage, day, nutrition.data, (kg) => formatPreciseWeight(kg, input.profile.weightUnit || 'kg')) : undefined) ?? describeUnreadFood(userMessage, nutrition.data, onNutrition);
   if (!request && !answer) return undefined;
-  const outcome = request && (await executeCoachToolCall(request.action === 'remove' ? 'remove_food' : 'log_food', { message: userMessage }, {
+  // Food is still logged with a food risk, but the coach never helps someone skip a meal.
+  const isSkip = Boolean(foodRisk && request?.action === 'remove' && request.replaces);
+  const outcome = request && !isSkip ? await executeCoachToolCall(request.action === 'remove' ? 'remove_food' : 'log_food', { message: userMessage }, {
     profile: input.profile, activeWorkout: input.activeWorkout, workouts: input.workouts, exerciseCatalog: input.exerciseCatalog,
-    bodyweightEmaKg: input.bodyweightEmaKg, readinessState: input.readinessState, place, nutrition,
-  }));
+    bodyweightEmaKg: input.bodyweightEmaKg, readinessState: input.readinessState, place, nutrition: { ...nutrition, withholdFigures: Boolean(foodRisk) },
+  }) : undefined;
   const changed = outcome?.mutationStatus === 'success' ? outcome : undefined;
   const actionTaken: AssistantActionPayload | undefined = changed && {
     type: actionTypeForOutcome(changed), summary: `${changed.stateDiff!.label}: ${formatStateDiffText(changed.stateDiff)}`,
@@ -500,11 +555,11 @@ async function foodTurn(input: AssistantProcessInput): Promise<AssistantProcessR
     message: {
       id: `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       sender: 'assistant',
-      text: outcome ? outcome.summaryText : (answer as string),
+      text: foodRisk && !changed ? MEDICAL_BOUNDARY.foodCautionReply : outcome ? outcome.summaryText : (answer as string),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      answerSource: outcome ? 'tool' : 'fixed',
+      answerSource: foodRisk && !changed ? 'safety' : outcome ? 'tool' : 'fixed',
       ...(changed ? { actionApplied: actionTaken, mutationStatus: changed.mutationStatus, stateDiff: changed.stateDiff, undoSnapshot: changed.undoSnapshot, navigateTarget: changed.navigateTarget, navigateLabel: changed.navigateLabel } : {}),
-      suggestedActions: dedupeAgainstUserMessage(FOOD_NEXT_STEPS, userMessage),
+      suggestedActions: dedupeAgainstUserMessage(foodRisk ? FOOD_NEXT_STEPS.filter((c) => c.fill) : FOOD_NEXT_STEPS, userMessage),
     },
     updatedNutrition: changed?.updatedNutrition,
     actionTaken,
@@ -623,7 +678,8 @@ export function buildSafetyResponse(message: string, activeWorkout?: WorkoutSess
       'emergency number. Please get checked by a doctor before your next workout.'
     );
   }
-  if (signal.level === 'medical') return MEDICAL_BOUNDARY.conditionReply;
+  if (signal.level === 'eating') return signal.foodRisk === 'eating' ? MEDICAL_BOUNDARY.eatingReply : MEDICAL_BOUNDARY.lowIntakeReply;
+  if (signal.level === 'medical') return asksAboutFoodOrWeight(message) ? MEDICAL_BOUNDARY.foodConditionReply : MEDICAL_BOUNDARY.conditionReply;
   if (signal.level === 'young') return MEDICAL_BOUNDARY.youngReply;
   // "Sore" or "stiff" alone (normal muscle soreness) is handled by the regular coach.
   if (signal.level !== 'pain') return null;
@@ -2611,6 +2667,8 @@ async function processAssistantMessageCore(
     const memorySignal = classifySafetySignal(cleanedFact);
     const category: AthleteMemoryCategory = memorySignal.level === 'pain' || memorySignal.level === 'urgent' || memorySignal.level === 'medical'
       ? 'injury'
+      : memorySignal.level === 'eating'
+        ? 'general'
       : memorySignal.bodyParts.length > 0 || /\b(avoid|skip|sensitive|impingement|issue)\b/i.test(cleanedFact)
         ? 'contraindication'
         : /\b(dumbbell|barbell|cable|machine|rack|home|gym|equipment)\b/i.test(cleanedFact)

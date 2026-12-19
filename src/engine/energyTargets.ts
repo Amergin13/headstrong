@@ -2,6 +2,7 @@ import type { BiometricLog, ExperienceLevel, Gender, GoalPhase } from './types';
 import type { FoodNumbers } from './foodList';
 import { GOAL_RATE } from '../services/progressSeries';
 import { GOAL_DISPLAY_NAME } from '../utils/goalNames';
+import { LOW_INTAKE_KCAL } from './safetySignals';
 import { averageRecentSteps } from './wearableReadings';
 
 /**
@@ -33,7 +34,7 @@ export const PROTEIN_BMI_CAP = 30;
 export const FAT_SHARE_OF_KCAL = 0.25;
 export const FAT_MIN_G_PER_KG = 0.6;
 /** Below this many calories a day a target is a matter for a doctor or registered dietitian, so it isn't saved. */
-export const LOWEST_DAILY_KCAL = 1200;
+export const LOWEST_DAILY_KCAL = LOW_INTAKE_KCAL;
 const UNDERWEIGHT_BMI = 18.5;
 /** A weight change smaller than this is mostly water, so the target stays as it is. */
 export const WEIGHT_CHANGE_FOR_NEW_TARGET_KG = 1;
@@ -48,6 +49,8 @@ export interface TargetBasis {
   workoutsPerWeek: number;
   level: ExperienceLevel;
   activity: DailyActivity;
+  /** An eating disorder or a condition that affects food is saved (foodRiskAcross): no figures, only a referral. */
+  referred?: boolean;
 }
 /** The same, as far as the athlete has given it. */
 export type KnownBasis = Pick<TargetBasis, 'goal' | 'workoutsPerWeek' | 'level' | 'activity'> & Partial<TargetBasis>;
@@ -65,7 +68,7 @@ export interface EnergyTarget {
   perWeekKg: number;
   numbers: FoodNumbers & { kcal: number; proteinG: number; carbsG: number; fatG: number };
 }
-export type NoTarget = 'under_18' | 'underweight' | 'too_low';
+export type NoTarget = 'referred' | 'under_18' | 'underweight' | 'too_low';
 
 const toTen = (n: number) => Math.round(n / 10) * 10;
 
@@ -90,6 +93,7 @@ function goalChangeKcal(b: TargetBasis): number {
 }
 
 export function workOutTarget(b: TargetBasis): EnergyTarget | NoTarget {
+  if (b.referred) return 'referred';
   if (b.age < 18) return 'under_18';
   const losing = (GOAL_RATE[b.goal] ?? GOAL_RATE.Maingain).max <= 0;
   if (losing && b.weightKg / (b.heightCm / 100) ** 2 < UNDERWEIGHT_BMI) return 'underweight';
@@ -108,6 +112,7 @@ export function workOutTarget(b: TargetBasis): EnergyTarget | NoTarget {
 /** Whether anything moved enough to work the target out again. */
 export function basisChanged(before: TargetBasis, now: TargetBasis): boolean {
   if (Math.abs(before.weightKg - now.weightKg) >= WEIGHT_CHANGE_FOR_NEW_TARGET_KG) return true;
+  if (Boolean(before.referred) !== Boolean(now.referred)) return true;
   return (['goal', 'heightCm', 'age', 'sex', 'workoutsPerWeek', 'level', 'activity'] as const).some((k) => before[k] !== now[k]);
 }
 

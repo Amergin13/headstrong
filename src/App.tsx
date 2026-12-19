@@ -165,6 +165,7 @@ import type {
 } from './components/onboarding/OnboardingModal';
 import { mergeDetectedActivities } from './engine/activeDays';
 import { loadDismissedActivityIds } from './services/storage';
+import { foodRiskAcross } from './engine/safetySignals';
 import { localDateString } from './utils/date';
 
 const ONBOARDING_LOCATION_STEP: OnboardingStep = 2;
@@ -415,6 +416,7 @@ export const App: React.FC = () => {
     ...(profile.measuredHeightCm ? { heightCm: profile.measuredHeightCm } : {}),
     ...(profile.ageEntered ? { age: profile.age } : {}),
     ...(profile.sexEntered ? { sex: profile.gender } : {}),
+    ...(foodRiskAcross((profile.athleteMemories ?? []).map((m) => m.value)) ? { referred: true } : {}),
   };
   const foodBasisKey = JSON.stringify(foodBasis);
   // The target follows the athlete's weight, goal, workouts and steps.

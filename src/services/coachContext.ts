@@ -139,6 +139,8 @@ export interface CoachOpeningInput {
   bodyweightEmaKg: number;
   /** Today's food in words (describeFoodDay), only where Nutrition shows. */
   foodToday?: string;
+  /** An eating disorder or a condition that affects food is mentioned or saved: no figures and no food ideas. */
+  withholdFoodFigures?: boolean;
   now?: number;
 }
 
@@ -430,11 +432,11 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
   if (place.tab === 'nutrition') {
     return composeCoachOpening({
       id: 'nutrition',
-      context: input.foodToday ?? "Tell me what you ate and I'll log it.",
+      context: (!input.withholdFoodFigures && input.foodToday) || "Tell me what you ate and I'll log it.",
       hooks: [
         { label: 'Log food', text: 'I had ', fill: true },
-        { label: 'Photo of food', text: 'Photo of food', photo: true },
-        { label: 'What should I eat next?', text: 'What should I eat next?' },
+        // A photo's guess is calories and macros, so it is offered only where food figures are given.
+        ...(input.withholdFoodFigures ? [] : [{ label: 'Photo of food', text: 'Photo of food', photo: true }, { label: 'What should I eat next?', text: 'What should I eat next?' }]),
         { label: 'Add an everyday food', text: 'Every morning I have ', fill: true },
       ],
     });

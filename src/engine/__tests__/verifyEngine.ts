@@ -3480,6 +3480,8 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       assert(described?.map((f) => f.name).join('|') === 'Sandwich|Chicken stir-fry', `A food photo guess keeps the food's name, not a description of it (got ${described?.map((f) => f.name).join('|')})`);
       const nutrition = buildCoachOpening({ place: { tab: 'nutrition' }, profile: NEW_USER_PROFILE, workouts: [], biometrics: [], exerciseCatalog: SEED_EXERCISES, readinessState: 'Normal', bodyweightEmaKg: 80 } as any);
       assert(nutrition.hooks.slice(0, 3).some((h) => h.photo && h.label === 'Photo of food') && FOOD_NEXT_STEPS.slice(0, 4).some((a) => a.photo), 'The coach on Nutrition suggests a photo of food, at its opening and after a food reply');
+      const withheld = buildCoachOpening({ place: { tab: 'nutrition' }, profile: NEW_USER_PROFILE, workouts: [], biometrics: [], exerciseCatalog: SEED_EXERCISES, readinessState: 'Normal', bodyweightEmaKg: 80, withholdFoodFigures: true } as any);
+      assert(!withheld.hooks.some((h) => h.photo), 'Where food figures are withheld, the coach offers no photo of food (its guess is calories and macros)');
       assert(readFoodPhotoReply('{"items":[]}')?.length === 0 && readFoodPhotoReply('No food here.') === undefined, 'No food in a photo, or a reply that is not JSON, guesses nothing');
     }
 

@@ -45,6 +45,7 @@ import {
   type KnownBasis,
   type NoTarget,
 } from '../../engine/energyTargets';
+import { MEDICAL_BOUNDARY } from '../../engine/contentStrategy';
 import type { Gender } from '../../engine/types';
 import { productFoodId, readBarcodeNumber } from '../../engine/productFood';
 import { createFrameReader, lookUpBarcode, shareScannedFood } from '../../services/foodBarcode';
@@ -751,6 +752,7 @@ const AdjustSheet: React.FC<SheetsProps & { section?: AdjustSection; onClose: ()
 };
 
 const NO_TARGET: Record<NoTarget, string> = {
+  referred: MEDICAL_BOUNDARY.foodCautionReply,
   under_18: "Treise doesn't set calorie targets under 18. Please ask a doctor or registered dietitian.",
   underweight: "Your weight is already low for your height, so Treise won't set a target to lose more. Please talk to a doctor or registered dietitian.",
   too_low: `This comes out under ${LOWEST_DAILY_KCAL.toLocaleString('en-US')} calories a day, so Treise won't set it. Please talk to a doctor or registered dietitian.`,
@@ -774,6 +776,7 @@ const TargetsSection: React.FC<SheetsProps & { onClose: () => void }> = ({ known
   };
   const basis: KnownBasis = { ...known, heightCm: known.heightCm ?? typed.heightCm, age: known.age ?? typed.ageYears, sex: known.sex ?? typed.sex };
   const worked = isComplete(basis) ? workOutTarget(basis) : undefined;
+  if (known.referred) return <p className="wk-body">{NO_TARGET.referred}</p>;
   if (asked.includes('weightKg')) {
     return <p className="wk-body">Log your weight on Progress first. Your calories are worked out from your weight and goal.</p>;
   }

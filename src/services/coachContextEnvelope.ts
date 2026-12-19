@@ -493,7 +493,7 @@ export function deriveContraindicationEdges(
     // Pain the athlete reported in an exercise note in the last 3 weeks: a caution on that exercise.
     const since = localDateString(new Date(Date.now() - 21 * DAY_MS));
     for (const n of kg.exerciseNotesHistory ?? []) {
-      if (n.date < since || !needsSafetyReply(n.note)) continue;
+      if (n.date < since || !needsSafetyReply(n.note) || !reportsPainOrDiscomfort(n.note)) continue;
       const key = `REPORTED_PAIN:${n.exerciseId}`;
       if (seen.has(key)) continue;
       seen.add(key);

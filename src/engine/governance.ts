@@ -35,11 +35,11 @@ export interface CanonicalArchitectureEntry {
 export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
   {
     id: 'canon-safety-signals',
-    domain: 'Pain, Injury & Warning-Symptom Wording and Body Parts',
+    domain: 'Pain, Injury, Eating & Warning-Symptom Wording and Body Parts',
     kind: 'engine',
     canonicalFiles: ['src/engine/safetySignals.ts'],
-    additiveRule: 'Decide what counts as urgent, pain or discomfort, and which body part text names, only in safetySignals.ts; the safety gate, note classifier, memory categories and contraindications call it.',
-    ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart', 'MEDICAL_TOPIC_PATTERNS'],
+    additiveRule: 'Decide what counts as urgent, pain, discomfort or a food risk (an eating disorder, going without food, a condition that changes what to eat), and which body part text names, only in safetySignals.ts; a food risk holds for the rest of the conversation and from saved memories; food can still be logged then, with no figures. The safety gate, note classifier, memory categories and contraindications call it.',
+    ownedSymbols: ['classifySafetySignal', 'needsSafetyReply', 'reportsPainOrDiscomfort', 'detectBodyParts', 'exerciseStressesBodyPart', 'MEDICAL_TOPIC_PATTERNS', 'LOW_INTAKE_KCAL', 'asksAboutFoodOrWeight', 'foodRiskAcross', 'withoutFoodOrWeightFigures'],
     retiredSymbols: ['URGENT_SYMPTOMS', 'PAIN_WORDS', 'CONTRAINDICATION_RULES', 'BODY_PART_EXERCISE_HINTS'],
   },
   {

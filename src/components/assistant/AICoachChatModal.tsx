@@ -1,6 +1,7 @@
 import { CoachPlace, buildCoachOpening, describeCoachPlace } from '../../services/coachContext';
 import { formatSentenceCase } from '../../utils/typography';
 import type { ActivityLog } from '../../engine/activeDays';
+import { foodRiskAcross } from '../../engine/safetySignals';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   AssistantChatMessage,
@@ -349,6 +350,11 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   initialInputValue = '',
   initialPrompt,
 }) => {
+  // A reason not to give food figures, saved or said in this chat: it changes the opening and the undo suggestion too.
+  const withholdFoodFigures = useMemo(
+    () => Boolean(foodRiskAcross([...(profile.athleteMemories ?? []).map((m) => m.value), ...(persistedMessages ?? []).filter((m) => m.sender === 'user').map((m) => m.text)])),
+    [profile.athleteMemories, persistedMessages]
+  );
   // The line and suggestions for the screen the coach was opened on, memoized so typing never recomputes KG/history.
   const opening = useMemo(
     () =>
@@ -364,8 +370,9 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         bodyweightEmaKg,
         knowledgeGraph,
         foodToday,
+        withholdFoodFigures,
       }),
-    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg, knowledgeGraph, foodToday]
+    [place, profile, activeWorkout, workouts, activities, biometrics, exerciseCatalog, readinessState, bodyweightEmaKg, knowledgeGraph, foodToday, withholdFoodFigures]
   );
 
   const placeMeta = useMemo(
@@ -844,6 +851,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           routeName: place.tab,
           threadMemory: {
             ...threadMemoryRef.current,
+            // Read from the messages too: closing the coach clears the thread memory but keeps the chat.
+            foodRisk: threadMemoryRef.current.foodRisk ?? foodRiskAcross(messages.filter((m) => m.sender === 'user').map((m) => m.text)),
             pendingActionSummary: activePendingMessage?.pendingConfirmation?.summary || undefined,
           },
           onPartial: (textSoFar) => {
@@ -1104,7 +1113,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
         sender: 'assistant',
         text: snapshot.nutrition ? `Undone: ${snapshot.label}.` : `Reverted "${snapshot.label}". Your previous workout and profile state are restored.`,
         timestamp: liveClockTime(),
-        suggestedActions: snapshot.nutrition ? [{ label: "What's left today?", prompt: "What's left today?" }] : [
+        suggestedActions: snapshot.nutrition ? (withholdFoodFigures ? [] : [{ label: "What's left today?", prompt: "What's left today?" }]) : [
           { label: 'Today workout brief', prompt: 'What am I lifting today?' },
           { label: 'Where am I in my program?', prompt: 'Where am I in my program?' },
         ],
@@ -1113,7 +1122,8 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     scrollThreadToBottom();
   };
 
-  const canTakePhoto = Boolean(nutrition && onFoodPhoto);
+  // A photo's guess is calories and macros, so the chat offers no camera where food figures are withheld.
+  const canTakePhoto = Boolean(nutrition && onFoodPhoto && !withholdFoodFigures);
   // Only show suggested actions from the LATEST assistant message so stale chips from earlier turns never linger.
   const latestSuggestedActions = useMemo(() => {
     const last = messages[messages.length - 1];
@@ -1928,7 +1938,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
             }}
           >
-            {nutrition && onFoodPhoto && (
+            {canTakePhoto && (
               <span className="-ml-2 self-center">
                 <PhotoInputButton icon={Camera} label="Photo of food" onFile={takeFoodPhoto} />
               </span>
