@@ -56,8 +56,10 @@ import {
   AlertTriangle,
   Sparkles,
   RefreshCw,
+  Camera,
 } from 'lucide-react';
-import { HeaderActionButton } from '../common/Header';
+import { HeaderActionButton, PhotoInputButton } from '../common/Header';
+import { shrinkFoodPhoto } from '../../services/foodPhoto';
 import { MuscleProgressCard } from '../analytics/MuscleProgressCard';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
 import { StrengthLevelsCard } from '../analytics/StrengthLevelsCard';
@@ -90,6 +92,8 @@ interface AICoachChatModalProps {
   foodTarget?: string;
   /** Food data the coach may log to, only where Nutrition shows. */
   nutrition?: CoachNutrition;
+  /** A food photo from the camera button (Nutrition only): Nutrition opens it as a best guess to check. */
+  onFoodPhoto?: (photo: string) => void;
   /** Where the coach was opened, so its first line and suggestions fit what is on screen. */
   place: CoachPlace;
   onClose: () => void;
@@ -324,6 +328,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
   foodToday,
   foodTarget,
   nutrition,
+  onFoodPhoto,
   knowledgeGraph,
   place,
   onClose,
@@ -1075,6 +1080,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
           label: h.label,
           prompt: h.text,
           ...(h.fill ? { fill: true } : {}),
+          ...(h.photo ? { photo: true } : {}),
         })),
       },
     ]);
@@ -1107,14 +1113,15 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     scrollThreadToBottom();
   };
 
+  const canTakePhoto = Boolean(nutrition && onFoodPhoto);
   // Only show suggested actions from the LATEST assistant message so stale chips from earlier turns never linger.
   const latestSuggestedActions = useMemo(() => {
     const last = messages[messages.length - 1];
     if (last && last.sender === 'assistant' && last.suggestedActions?.length) {
-      return last.suggestedActions.slice(0, 4);
+      return last.suggestedActions.filter((a) => canTakePhoto || !a.photo).slice(0, 4);
     }
     return null;
-  }, [messages]);
+  }, [messages, canTakePhoto]);
 
   // Skip already-reverted actions so undoing action #2 reveals Undo on action #1 cleanly.
   const latestUndoableMessageId = useMemo(() => {
@@ -1138,7 +1145,14 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
       input.setSelectionRange(text.length, text.length);
     }, 0);
   };
+  // The camera a "Photo of food" suggestion opens; it shows only where a photo can be used.
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const takeFoodPhoto = (file: File) => void shrinkFoodPhoto(file).then(({ dataUrl }) => onFoodPhoto?.(dataUrl), () => undefined);
   const useHook = (hook: (typeof quickPrompts)[number]) => {
+    if (hook.photo) {
+      photoInputRef.current?.click();
+      return;
+    }
     if (!hook.fill) {
       handleSendMessage(hook.text);
       return;
@@ -1146,6 +1160,10 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
     fillComposerWith(hook.text);
   };
   const useSuggestedChip = (chip: CoachSuggestedAction) => {
+    if (chip.photo) {
+      photoInputRef.current?.click();
+      return;
+    }
     if (chip.fill) {
       fillComposerWith(chip.prompt);
       return;
@@ -1368,7 +1386,7 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               // Treise's greeting keeps its shape for the whole conversation; the 3 highest-likelihood
               // next actions under it fold away once something is asked.
               if (msg.id === 'msg-welcome') {
-                const topOpeningHooks = quickPrompts.slice(0, 3);
+                const topOpeningHooks = quickPrompts.filter((h) => canTakePhoto || !h.photo).slice(0, 3);
                 if (!conversationStarted) shownOpeningHooksRef.current = true;
                 return (
                   <div key={msg.id} className="flex flex-col py-1 shrink-0">
@@ -1910,6 +1928,26 @@ export const AICoachChatModal: React.FC<AICoachChatModalProps> = ({
               boxShadow: 'inset 0 1px 0 var(--color-rim-highlight)',
             }}
           >
+            {nutrition && onFoodPhoto && (
+              <span className="-ml-2 self-center">
+                <PhotoInputButton icon={Camera} label="Photo of food" onFile={takeFoodPhoto} />
+              </span>
+            )}
+            {canTakePhoto && (
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) takeFoodPhoto(file);
+                }}
+              />
+            )}
             <textarea
               ref={inputRef}
               rows={1}

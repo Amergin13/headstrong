@@ -112,6 +112,8 @@ export interface CoachHook {
   text: string;
   /** Puts the text in the message box for the athlete to finish, instead of sending it. */
   fill?: boolean;
+  /** Opens the camera for a photo of food, instead of sending text. */
+  photo?: boolean;
 }
 
 export interface CoachOpening {
@@ -431,8 +433,9 @@ export function buildCoachOpening(input: CoachOpeningInput): CoachOpening {
       context: input.foodToday ?? "Tell me what you ate and I'll log it.",
       hooks: [
         { label: 'Log food', text: 'I had ', fill: true },
-        { label: 'Add an everyday food', text: 'Every morning I have ', fill: true },
+        { label: 'Photo of food', text: 'Photo of food', photo: true },
         { label: 'What should I eat next?', text: 'What should I eat next?' },
+        { label: 'Add an everyday food', text: 'Every morning I have ', fill: true },
       ],
     });
   }

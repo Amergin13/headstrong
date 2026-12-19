@@ -9,7 +9,7 @@
  */
 import { CoachSuggestedAction, CoachToolName } from '../engine/types';
 import type { GeminiFunctionDeclaration } from './coachTools';
-import { MAX_REMEMBERED_EXCHANGES, withoutLastExchange } from './onDeviceModel';
+import { MAX_REMEMBERED_EXCHANGES, withoutLastExchange, type PromptImage } from './onDeviceModel';
 
 export interface FlashLiteFunctionCall {
   name: CoachToolName;
@@ -110,6 +110,8 @@ export interface FlashLitePromptOptions {
   /** One-off request (exercise note, identity message, goals/workout summary) outside chat memory. */
   stateless?: boolean;
   maxTokens?: number;
+  /** A photo to look at; sent once, stateless, and never kept. */
+  image?: PromptImage;
 }
 
 /** Asks Gemini 2.5 Flash-Lite via the stateless serverless proxy. Returns null if unavailable or on error. */
@@ -122,9 +124,9 @@ export async function promptFlashLite(
   if (!(await isFlashLiteReady())) return null;
 
   try {
-    if (options.stateless) {
+    if (options.stateless || options.image) {
       const maxOutputTokens = options.maxTokens ?? 140;
-      const dedupeKey = `${maxOutputTokens}\n${systemPrompt}\n${userPrompt}`;
+      const dedupeKey = `${maxOutputTokens}\n${systemPrompt}\n${userPrompt}\n${options.image?.data.slice(-64) ?? ''}`;
       const existing = inFlightStateless.get(dedupeKey);
       if (existing) {
         const reused = await existing;
@@ -144,6 +146,7 @@ export async function promptFlashLite(
                 userPrompt,
                 maxOutputTokens,
                 temperature: 0.25,
+                ...(options.image ? { image: options.image } : {}),
               }),
             },
             REQUEST_TIMEOUT_MS

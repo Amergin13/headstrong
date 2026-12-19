@@ -46,6 +46,9 @@ import { getTemplateDefaultWeight } from '../../services/workoutGenerator';
 import { snapLoadKg, formatWeight } from '../../utils/units';
 import { localDateString, weekStart, workoutDay } from '../../utils/date';
 import { calculateBestPillarE1rms } from '../../services/storage';
+import { readFoodPhotoReply } from '../../services/foodPhoto';
+import { buildCoachOpening } from '../../services/coachContext';
+import { FOOD_NEXT_STEPS } from '../../services/coachTools';
 import { evaluateSetPersonalBest, nextSetToDo, planRestAfterSet } from '../../services/setCompletion';
 import { completeWorkout } from '../../services/workoutCompletion';
 import { prepareSessionForAthlete, startingWeightForNewExercise } from '../../services/sessionPreparation';
@@ -3457,6 +3460,28 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     assert(nextSetToDo(b2Done) === b2.sets[1].id, 'After a logged set the next one after it is circled, not an earlier skipped set');
     assert(nextSetToDo(b2Done, b2Rest.context.nextSetId) === b2.sets[1].id, 'The rest timer and the set table name the same next set');
     assert(nextSetToDo(b2Done, b2.sets[0].id) === b2.sets[1].id, 'A rest naming a set already logged falls back to the next set to do');
+
+    // A food photo's guess is kept only where its numbers hold together; the athlete checks it before anything is added.
+    {
+      const guess = readFoodPhotoReply('Here you go: {"items":[{"name":"grilled chicken breast","grams":150,"kcal":248,"protein_g":46,"carbs_g":0,"fat_g":5.4},{"name":"White rice","grams":"200","kcal":260,"protein_g":5.4,"carbs_g":57,"fat_g":0.6}]}');
+      assert(
+        guess?.length === 2 && guess[0].name === 'Grilled chicken breast' && guess[0].grams === 150 && guess[0].numbers.proteinG === 46 && guess[1].grams === 200,
+        'A food photo guess is read into named foods with grams, calories, protein, carbs and fat'
+      );
+      const odd = readFoodPhotoReply(JSON.stringify({ items: [
+        { name: 'Salad', grams: 100, kcal: 900, protein_g: 2, carbs_g: 5, fat_g: 1 },
+        { name: 'Steak', grams: 50, kcal: 400, protein_g: 40, carbs_g: 0, fat_g: 25 },
+        { name: 'Bread', grams: 5000, kcal: 250, protein_g: 9, carbs_g: 49, fat_g: 3 },
+        { name: '<b>Pie</b>', grams: 100, kcal: 250, protein_g: 5, carbs_g: 30, fat_g: 12 },
+        { name: 'Apple', grams: 180, kcal: 94, protein_g: 0.5, carbs_g: 25, fat_g: 0.3 },
+      ] }));
+      assert(odd?.length === 1 && odd[0].name === 'Apple', `A food photo guess drops foods whose numbers don't add up (kept: ${odd?.map((f) => f.name).join(', ')})`);
+      const described = readFoodPhotoReply('{"items":[{"name":"Sandwich that looks like ham","grams":200,"kcal":480,"protein_g":24,"carbs_g":50,"fat_g":20},{"name":"Chicken stir-fry","grams":300,"kcal":420,"protein_g":35,"carbs_g":40,"fat_g":13}]}');
+      assert(described?.map((f) => f.name).join('|') === 'Sandwich|Chicken stir-fry', `A food photo guess keeps the food's name, not a description of it (got ${described?.map((f) => f.name).join('|')})`);
+      const nutrition = buildCoachOpening({ place: { tab: 'nutrition' }, profile: NEW_USER_PROFILE, workouts: [], biometrics: [], exerciseCatalog: SEED_EXERCISES, readinessState: 'Normal', bodyweightEmaKg: 80 } as any);
+      assert(nutrition.hooks.slice(0, 3).some((h) => h.photo && h.label === 'Photo of food') && FOOD_NEXT_STEPS.slice(0, 4).some((a) => a.photo), 'The coach on Nutrition suggests a photo of food, at its opening and after a food reply');
+      assert(readFoodPhotoReply('{"items":[]}')?.length === 0 && readFoodPhotoReply('No food here.') === undefined, 'No food in a photo, or a reply that is not JSON, guesses nothing');
+    }
 
     // Per-set personal bests: celebrated once, and re-ticking the same set is not celebrated again.
     const prev = mkHistoryWith('ex-guillotine-press', 40, 12);
