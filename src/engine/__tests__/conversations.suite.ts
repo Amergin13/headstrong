@@ -614,6 +614,9 @@ export const SCENARIOS: Scenario[] = [
         },
       },
       { user: 'How many back sets am I doing this week?', expect: { noChange: true, reply: /first week, one set fewer on purpose/, replyNot: /realisation|deload/i } },
+      // "When" and "which days" get the day first, from the program's lift days, in plain phase words.
+      { user: 'When is my next workout?', expect: { noChange: true, reply: /^Next up is workout \d+: Full body [AB] (?:today|tomorrow|on \w+)/, replyNot: /accumulation|Phase \d/i } },
+      { user: 'Which days do I train?', expect: { noChange: true, reply: /^You can train Mon, Tue, Thu and Fri; your program lifts on Mon and Thu/ } },
     ],
   },
   // One week only (H1-19): "I can't make Sunday this week" changes this week through the same week change as

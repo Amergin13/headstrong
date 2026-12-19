@@ -451,7 +451,7 @@ export const COACH_INTENTS: CoachIntent[] = [
     id: 'plan_position',
     about: 'where the athlete is in the plan and what comes next',
     test: (m) =>
-      /\b(what|which) week\b|\bweek am i\b|\b(sessions?|workouts?) (are )?left\b|\bhow far (am i|through)\b|\bwhere am i in\b|\bwhat'?s next\b|\bwhat is next\b|\bnext workout\b|\bafter this (workout|session)\b|\bwhich phase\b|\bwhat phase\b/.test(m),
+      /\b(what|which) week\b|\bweek am i\b|\b(sessions?|workouts?) (are )?left\b|\bhow far (am i|through)\b|\bwhere am i in\b|\bwhat'?s next\b|\bwhat is next\b|\bnext workout\b|\bafter this (workout|session)\b|\bwhich phase\b|\bwhat phase\b|\bwhen(?:'s| is| do i (?:have|do))? (?:my )?next (?:workout|session|training)\b|\bwhen do i train next\b|\b(?:which|what) days? (?:do|should|will|am) i (?:train|lift|work ?out)\b/.test(m),
   },
   {
     id: 'should_train',
@@ -736,6 +736,8 @@ export const COACH_INTENT_CORPUS: { msg: string; intent: CoachIntentId }[] = [
   { msg: "what's my streak", intent: 'streak' },
   { msg: 'what week am i on', intent: 'plan_position' },
   { msg: "what's next after this workout", intent: 'plan_position' },
+  { msg: 'when is my next workout', intent: 'plan_position' },
+  { msg: 'which days do i train', intent: 'plan_position' },
   { msg: 'am i recovered enough to train', intent: 'should_train' },
   { msg: 'why did my weights go up', intent: 'why_weight' },
   { msg: 'how long should i rest between sets', intent: 'rest_times' },

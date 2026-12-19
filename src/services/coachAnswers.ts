@@ -11,7 +11,7 @@
 import { StrengthPillar } from '../engine/types';
 import { asksAboutFoodToday } from '../engine/nutrition';
 import { coachIntentMatches, CoachIntentId } from './coachIntents';
-import { evaluateHabitAnchor, forecastPlanWeek } from './sessionSchedule';
+import { evaluateHabitAnchor, forecastPlanWeek, formatTrainingDays, liftDaysOf, nextTrainingDateFrom, plannedDayLabel, trainingDaysOf, upcomingTrainingDates, weekChangesFor } from './sessionSchedule';
 import { formatSentenceCase, listAnd, plural } from '../utils/typography';
 import { ActivityLog, activeDayDates } from '../engine/activeDays';
 import { resolveActiveOverlay } from '../engine/continuityEngine';
@@ -86,14 +86,42 @@ export function planPosition(profile: UserProfile, workouts: WorkoutSession[], a
   };
 }
 
-export function answerPlanPosition(profile: UserProfile, workouts: WorkoutSession[], activities: ActivityLog[] = []): string {
+export function answerPlanPosition(
+  profile: UserProfile,
+  workouts: WorkoutSession[],
+  activities: ActivityLog[] = [],
+  /** The athlete's words: "when is my next workout" and "which days do I train" lead with that answer, briefly. */
+  question = ''
+): string {
   const p = planPosition(profile, workouts, activities);
   const done = p.overview.completedCount;
+  // The week's name as Program shows it ("Stack hard sets"), never the periodisation term.
+  const job = describePlanWeek(p.plan, p.week, p.overview.calibrating && p.week === 1, profile.goalPhase).job;
   const parts = [
-    `You're in week ${p.week} of ${p.totalWeeks} of your ${p.plan.name}, in Phase ${p.phase.phaseNumber} (${p.phase.shortName.toLowerCase()}).`,
-    `${done} of ${p.total} sessions are done, so ${plural(p.remaining, 'session')} ${p.remaining === 1 ? 'is' : 'are'} left.`,
+    `You're in week ${p.week} of ${p.totalWeeks} of your ${p.plan.name}${job ? `: ${job.charAt(0).toLowerCase()}${job.slice(1)}` : ''}.`,
+    `${done} of ${p.total} workouts are done, so ${plural(p.remaining, 'workout')} ${p.remaining === 1 ? 'is' : 'are'} left.`,
   ];
-  if (p.nextLabel) parts.push(`Next up is session ${p.nextNumber}: ${p.nextLabel}.`);
+  // When: the program's lift days (liftDaysOf), as the Workout strip places it.
+  const todayStr = localDateString();
+  const days = liftDaysOf(profile);
+  const trainedToday = workouts.some((w) => w.completed && workoutDay(w) === todayStr);
+  const date = days.length > 0 ? upcomingTrainingDates(days, nextTrainingDateFrom(todayStr, trainedToday), 1, weekChangesFor(profile.weekDayChanges, todayStr))[0] : undefined;
+  const label = date ? plannedDayLabel(date, todayStr) : '';
+  const when = date ? ` ${label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : `on ${label}`}` : '';
+  const nextLine = p.nextLabel ? `Next up is workout ${p.nextNumber}: ${formatSentenceCase(p.nextLabel)}${when}.` : '';
+  const saved = trainingDaysOf(profile.habitAnchor);
+  const daysLine =
+    days.length === 0
+      ? ''
+      : days.length < saved.length
+      ? `You can train ${formatTrainingDays(saved)}; your program lifts on ${formatTrainingDays(days)}, the days furthest apart.`
+      : `You train on ${formatTrainingDays(days)}.`;
+  const q = question.toLowerCase();
+  // Lead with what was asked (lean replies): the days, or the next workout and its day.
+  if (/\b(?:which|what) days?\b/.test(q) && daysLine) return [daysLine, nextLine].filter(Boolean).join(' ');
+  if (/\bwhen\b/.test(q) && nextLine) return [nextLine, daysLine].filter(Boolean).join(' ');
+  if (nextLine) parts.push(nextLine);
+  if (daysLine) parts.push(daysLine);
   parts.push(p.phase.planSummary);
   return parts.join(' ');
 }

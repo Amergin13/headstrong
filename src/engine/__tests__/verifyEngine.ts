@@ -6448,7 +6448,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
     const position = await ask('what week am i in');
     assert(
-      position.includes(`week ${week} of 6`) && position.includes(`${overview.completedCount} of ${plan.templates.length} sessions`) && planPosition(profile, workouts).week === week,
+      position.includes(`week ${week} of 6`) && position.includes(`${overview.completedCount} of ${plan.templates.length} workouts`) && !/accumulation|intensification|realisation|Phase \d/i.test(position) && planPosition(profile, workouts).week === week,
       `Coach: plan position is the Program page's (${position.slice(0, 90)})`
     );
     assert(/week \d of 6/i.test(await ask("give me today's briefing")) && (await ask("give me today's briefing")).toLowerCase().includes(`week ${week} of 6`), "Coach: the briefing's week follows the plan, not a stored counter");
