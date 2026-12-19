@@ -369,7 +369,7 @@ export const COACH_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
       properties: {
         program_name: {
           type: 'string',
-          description: 'Program name or id (e.g. starter_6wk, starter_4day, 4-day, upper lower, Phase 1 BT).',
+          description: 'Program name or id (e.g. starter_2day, starter_6wk, starter_4day, 2-day, 4-day, upper lower, Phase 1 BT).',
         },
       },
       required: ['program_name'],
@@ -2431,6 +2431,9 @@ export function resolveProgramSelection(
   if (/\b(starter_4day|4[\s-]*day|lift\s*4|four\s*day|upper\s*[\/-]?\s*lower|upper\s+and\s+lower)\b/i.test(lower)) {
     return { id: 'starter_4day', name: '6-Week Starter Program (4-Day Upper/Lower)' };
   }
+  if (/\b(starter_2day|2[\s-]*days?|two[\s-]*days?|lift\s*2|2\s*workouts?|twice\s+a\s+week)\b/i.test(lower)) {
+    return { id: 'starter_2day', name: '6-Week Starter Program (2-Day Full Body)' };
+  }
   if (/\b(starter_6wk|starter\s*plan|starter|3[\s-]*day|three\s*day|3\s*workouts?|full[\s-]*body)\b/i.test(lower)) {
     return { id: 'starter_6wk', name: '6-Week Starter Program (3-Day Full Body)' };
   }
@@ -2483,7 +2486,7 @@ export async function executeSwitchProgram(
       object_type: 'Program',
       object_id: targetPlan.id,
       label: 'Program Updated',
-      previous_state: { display: currentPlan.id === 'starter_4day' ? '6-Week Starter Program (4-Day Upper/Lower)' : currentPlan.id === 'starter_6wk' ? '6-Week Starter Program (3-Day Full Body)' : currentPlan.name },
+      previous_state: { display: currentPlan.id === 'starter_2day' ? '6-Week Starter Program (2-Day Full Body)' : currentPlan.id === 'starter_4day' ? '6-Week Starter Program (4-Day Upper/Lower)' : currentPlan.id === 'starter_6wk' ? '6-Week Starter Program (3-Day Full Body)' : currentPlan.name },
       new_state: { display: matchedPlan.name },
     },
     summaryText: `Switched your program to **${matchedPlan.name}**. Your next session on the Workout tab is **Workout ${nextNum} of ${targetPlan.templates.length}: ${planWorkoutLabel(freshWorkout.name)}** (Week ${nextWeek}).`,

@@ -107,6 +107,9 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
 | H1-19 | Training days anchor the week | Must | Review | UC1, UC6 |
 | H1-20 | Every use case meets a gold standard | Must | Review | all |
+| H1-21 | The program fits the athlete's week | Must | Next | UC1, UC2, UC6 |
+| H1-22 | The program grows with the lifter | Must | Next | UC1, UC4, UC6 |
+| H1-23 | Imported programs keep their method | Should | Next | UC1, UC6 |
 | H3-01 | Nutrition on one phone | Trial | Review | UC10 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
@@ -508,6 +511,7 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
   - Bundle ID `app.treise.ios`, build 2, sharp icon, App Store answers and review notes in `ios/APP_STORE.md`.
 - [ ] Merge the support page (`https://treise.app/support`) on the website: the listing links to it (needs you).
 - [ ] Play Console data-safety form and the installed app name in the manifests (needs you).
+- [ ] Take the owner's own spreadsheet (training log, bodyweight, body measurements) and the owner-only program out of the repository and the bundle: both ship to every visitor today (`docs/PROGRAM_REVIEW.md`, finding 1). The owner imports their own files on their phone; tests use an invented sheet. Whether to rewrite git history is your call.
 
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
 
@@ -553,6 +557,33 @@ Screens that render are not proof that the app works. Using the app end to end o
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
 - [x] Strength before anything is logged (2026-12-17, UC7.2): Log weight on Strength standards opened Body and left the athlete there; it now saves and stays on Strength, where the standards appear. Exercises lists the whole library, not only exercises already finished. A workout card shows no empty "No history yet" chart, since its first line already says today's sets set the starting point.
+
+### H1-21 The program fits the athlete's week
+
+**Outcome:** the anchor days decide the program: 2 days get two full-body workouts, 3 days three full-body workouts, 4 days four upper/lower workouts. Missed and moved workouts are the queue's job (H1-14, H1-19), not more programs. From `docs/PROGRAM_REVIEW.md`; `npm run audit:programs` measures it.
+
+- [x] A 2-day program: two full-body workouts, every major muscle in both, inside the new-lifter range, 45–60 minutes in full weeks; picked from 2 training days, in the Program menu and switchable by the coach.
+- [ ] 5 or more days: lift on 4 of them, the others are active days, so the block stays 6 calendar weeks.
+
+**Done when:** the program audit shows no muscle below the new-lifter range on any number of days, and every block takes 6 calendar weeks.
+
+### H1-22 The program grows with the lifter
+
+**Outcome:** lifters who aren't new get a weekly dose inside the app's own range. From `docs/PROGRAM_REVIEW.md` (findings 4 and 5).
+
+- [ ] Experience changes the program: a 4th set on the main exercises for intermediate and experienced lifters, inside 60 minutes.
+- [ ] After a finished block, the next one starts from the weights reached, with one more set on muscles that fell short; Program says what changed.
+
+**Done when:** the program audit shows an intermediate lifter inside range on 3 and 4 days.
+
+### H1-23 Imported programs keep their method
+
+**Outcome:** an imported program runs as written. From `docs/PROGRAM_REVIEW.md` (findings 7 and 8).
+
+- [ ] Read RPE, RIR and %1RM columns as the targets (RPE 8 = 2 reps in the tank; a percentage becomes a weight from the estimated max), and drop the rule that gives an imported "phase 2" 1 rep in the tank.
+- [ ] Ask for training days after an import, as for Treise's programs.
+
+**Done when:** a sheet with RPE or percentages imports with those targets, and an imported athlete's workouts land on their days.
 
 ### H3-01 Nutrition on one phone
 

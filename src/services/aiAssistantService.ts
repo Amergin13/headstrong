@@ -945,8 +945,7 @@ export function buildCoachSystemPrompt(
       : 'none listed';
   const availablePlanNames = [
     ...(profile.customPlans ?? []).map((p) => `${p.name} (${p.id})`),
-    '6-Week Starter (starter_6wk)',
-    '4-Day Starter (starter_4day)',
+    'Starter, 2/3/4 days (starter_2day/6wk/4day)',
     ...(canUseMusclePlan(profile.email) ? ['6-Week Muscle Building (muscle_building_6wk)'] : []),
   ].join('; ');
   const activePlanResolved = resolveActivePlan(profile);

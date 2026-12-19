@@ -38,6 +38,8 @@ export const TRAINING_WEEKDAYS: WeekdayShort[] = ['Mon', 'Tue', 'Wed', 'Thu', 'F
 export const MIN_TRAINING_DAYS = 2;
 /** From this many training days a week, a new athlete starts on the 4-workout plan. */
 export const FOUR_DAY_PLAN_FROM_DAYS = 4;
+/** Two training days: two full-body workouts a week (starterPlan.ts 'lift2'). */
+export const TWO_DAY_PLAN_DAYS = 2;
 
 /** The athlete's training days in week order (Mon first); empty when never asked or "It varies". */
 export function trainingDaysOf(anchor: HabitAnchor | undefined): WeekdayShort[] {
@@ -52,7 +54,7 @@ export function trainingDaysAnswered(anchor: HabitAnchor | undefined): boolean {
 
 /** The plan a new athlete starts on for this many training days. */
 export function planTypeForTrainingDays(dayCount: number): ProgramSplitType {
-  return dayCount >= FOUR_DAY_PLAN_FROM_DAYS ? 'starter_4day' : 'starter_6wk';
+  return dayCount >= FOUR_DAY_PLAN_FROM_DAYS ? 'starter_4day' : dayCount === TWO_DAY_PLAN_DAYS ? 'starter_2day' : 'starter_6wk';
 }
 
 /** "Mon, Wed and Fri", in week order; `asGiven` keeps the order passed (a run such as Sat, Sun and Mon). */
