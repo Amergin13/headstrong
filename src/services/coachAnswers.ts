@@ -436,7 +436,9 @@ export function answerWeeklySets(lowerMsg: string, kg: AthleteKnowledgeGraph): s
         m.volumeStatus === 'not_in_plan'
           ? 'not in your current program'
           : m.volumeStatus === 'lighter_week'
-          ? 'realisation (deload) week, fewer sets on purpose'
+          ? m.planWeek === 1
+            ? 'first week, one set fewer on purpose'
+            : 'lighter week, fewer sets on purpose'
           : m.weeklySets < m.plannedSets
           ? `${Math.round((m.plannedSets - m.weeklySets) * 10) / 10} to go`
           : 'on program';

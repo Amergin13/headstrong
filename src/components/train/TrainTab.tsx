@@ -77,7 +77,7 @@ import { CompletedExerciseCard, FinishedWorkoutSummaryCard, WhoopStrainCard } fr
 import { WorkoutPageHeader } from './WorkoutPageHeader';
 import { OverflowMenuItem } from '../common/Header';
 import { CurrentSessionCard, ProgramProgressCard, StickySessionHeader } from './ProgramProgressCard';
-import { addDaysThisWeek, cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn, workoutWeekFor } from '../../services/sessionSchedule';
+import { addDaysThisWeek, cleanWeekDayChanges, forecastPlanWeek, isTrainingDate, liftDaysOf, weekChangesFor, weekdayOf, recoveryClashLines, recoveryClashOn, workoutWeekFor } from '../../services/sessionSchedule';
 import { buildExerciseInsight, getPreviousWorkingSets, workoutsForExerciseCard } from '../../services/exerciseInsight';
 import { buildInspectExerciseSession } from '../../services/exerciseDetails';
 import {
@@ -897,7 +897,7 @@ export const TrainTab: React.FC<TrainTabProps> = ({
   // Not a training day, and the week's workouts left don't fit the days left (H1-19): offer today, this week only.
   // Calm when the week fits: the strip already shows the next training day. Until the athlete accepts, today stays a rest
   // day: the workout shows once today is a training day.
-  const trainingDayList = trainingDaysOf(profile.habitAnchor);
+  const trainingDayList = liftDaysOf(profile);
   const weekChanges = weekChangesFor(profile.weekDayChanges, todayDateStr);
   // The week needs today (whether or not the suggestion was dismissed); the suggestion shows until it is dismissed.
   const weekShort = useMemo(() => {

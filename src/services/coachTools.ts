@@ -12,6 +12,7 @@ import {
   forecastPlanWeek,
   formatTrainingDays,
   trainingDaysAnswered,
+  trainingDaysForProgram,
   trainingDaysOf,
   trainingDaysThisWeek,
   upcomingDaysThisWeek,
@@ -2461,6 +2462,9 @@ export async function executeSwitchProgram(
     };
   }
 
+  // The days define the program: fewer workouts a week than training days lifts on the days furthest apart (liftDaysOf);
+  // the days the athlete gave stay saved, so a program with more workouts uses them all again.
+  const fittedDays = trainingDaysForProgram(context.profile.habitAnchor, matchedPlan.id as ProgramSplitType);
   const nextProfile: UserProfile = { ...context.profile, programType: matchedPlan.id };
   const targetPlan = resolveActivePlan(nextProfile);
   const nextNum = getNextProgramWorkoutNumber(
@@ -2485,7 +2489,9 @@ export async function executeSwitchProgram(
       previous_state: { display: currentPlan.id === 'starter_2day' ? '6-Week Starter Program (2-Day Full Body)' : currentPlan.id === 'starter_4day' ? '6-Week Starter Program (4-Day Upper/Lower)' : currentPlan.id === 'starter_6wk' ? '6-Week Starter Program (3-Day Full Body)' : currentPlan.name },
       new_state: { display: matchedPlan.name },
     },
-    summaryText: `Switched your program to **${matchedPlan.name}**. Your next session on the Workout tab is **Workout ${nextNum} of ${targetPlan.templates.length}: ${planWorkoutLabel(freshWorkout.name)}** (Week ${nextWeek}).`,
+    summaryText: `Switched your program to **${matchedPlan.name}**. Your next session on the Workout tab is **Workout ${nextNum} of ${targetPlan.templates.length}: ${planWorkoutLabel(freshWorkout.name)}** (Week ${nextWeek}).${
+      fittedDays ? ` You lift on ${formatTrainingDays(fittedDays)}, the days furthest apart, so each muscle has time to recover.` : ''
+    }`,
     navigateTarget: 'program',
     navigateLabel: 'View Program',
   });
@@ -4918,9 +4924,12 @@ export async function executeUpdateAthleteProfile(
       nextParts.push(`Training days: ${describe(days, true)}`);
       navTarget = navTarget || 'program';
       navLabel = navLabel || 'View This week';
+      const liftDays = context.profile.programType && trainingDaysForProgram({ preferredDays: days }, context.profile.programType);
       daysSummary =
         days.length > 0
-          ? `Your training days are **${formatTrainingDays(days)}**. Your workouts go on them in program order, and a missed day never drops one: it waits for the next.`
+          ? `Your training days are **${formatTrainingDays(days)}**. ${
+              liftDays ? `Your program lifts on ${formatTrainingDays(liftDays)}, the days furthest apart, in program order` : 'Your workouts go on them in program order'
+            }, and a missed day never drops one: it waits for the next.`
           : 'No set days: each workout goes on the first day your muscles have recovered.';
     }
   }

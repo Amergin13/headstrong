@@ -41,7 +41,7 @@ import {
   formatTrainingDays,
   missedDaysLabel,
   trainingDaysAnswered,
-  trainingDaysOf,
+  liftDaysOf,
   upcomingDaysThisWeek,
   weekChangesFor,
   workoutRowDayLabel,
@@ -355,14 +355,26 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
   // Training days decide when (H1-19): each lifting workout left this week goes on the next training day, in
   // plan order; one that falls after Sunday reads "Next week" (it waits, nothing is lost).
   const todayStr = localDateString();
-  const trainingDays = trainingDaysOf(profile.habitAnchor);
+  const trainingDays = liftDaysOf(profile);
   const weekChanges = weekChangesFor(profile.weekDayChanges, todayStr);
   const plannedDays = useMemo(
     () => planWeekPlannedDays({ week: currentWeek, workouts, trainingDays, todayStr, weekChanges, firstWorkoutNumber: activeProgramWorkoutNumber }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [currentWeek, workouts, todayStr, trainingDays.join(','), weekChanges, activeProgramWorkoutNumber]
   );
-  const missedNote = missedDaysLabel({ workouts, trainingDays, todayStr, weekDayChanges: weekChanges });
+  // Missed counts from this program's first workout, and never more days than the week has workouts left.
+  const programStart = useMemo(() => {
+    const dates = plan.workouts.flatMap((w) => (w.session ? [workoutDay(w.session)] : [])).sort();
+    return dates[0] ?? null;
+  }, [plan]);
+  const missedNote = missedDaysLabel({
+    workouts,
+    trainingDays,
+    todayStr,
+    weekDayChanges: weekChanges,
+    programStart,
+    workoutsLeft: currentWeek.workouts.filter((w) => !w.isActive && w.status !== 'done').length,
+  });
   // Asked once of athletes who joined before training days were part of onboarding; the X means "It varies".
   const askTrainingDays = Boolean(profile.onboardingCompleted) && !trainingDaysAnswered(profile.habitAnchor) && Boolean(onPickTrainingDays && onSetTrainingDays);
 
@@ -402,7 +414,7 @@ export const ProgramPlanView: React.FC<ProgramPlanViewProps> = ({
             : canDoFirst
             ? activeProgramWorkoutNumber === w.workoutNumber
               ? `${name}, doing this first. Open workout`
-              : `${name}, later this week. Do it first`
+              : `${name}, ${plannedDay !== null && workoutRowDayLabel(plannedDay, todayStr) === 'Next week' ? 'next week' : 'later this week'}. Do it first`
             : `${name}, up next. Open workout`
         }
       />

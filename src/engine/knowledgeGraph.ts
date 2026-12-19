@@ -2836,15 +2836,17 @@ export function buildAthleteKnowledgeGraph(
       weeklySets < personalMin ? 'below' : weeklySets > personalMax ? 'above' : 'on_target';
     if (planWeek && planned !== undefined) {
       if (planned === 0 && weeklySets === 0) volumeStatus = 'not_in_plan';
-      else if (planWeek.blockPhase === 'realisation') volumeStatus = 'lighter_week';
+      else if (planWeek.lighterWeek) volumeStatus = 'lighter_week';
       else volumeStatus = weeklySets < planned ? 'plan_to_do' : weeklySets <= planned + 1 ? 'on_plan' : 'over_plan';
     }
     if (planWeek && planned === 0 && weeklySets === 0) {
       recommendation = planWeek.volumeNotes?.muscles.includes(mKey)
         ? planWeek.volumeNotes.note
         : `Not trained in your current program.`;
-    } else if (planWeek?.blockPhase === 'realisation') {
-      recommendation = `Realisation (deload) week: fewer sets on purpose (${planned ?? 0} planned). Back to normal next week.`;
+    } else if (planWeek?.lighterWeek === 'deload') {
+      recommendation = `Lighter week: fewer sets on purpose (${planned ?? 0} planned). Back to normal next week.`;
+    } else if (planWeek?.lighterWeek === 'start') {
+      recommendation = `First week: one set fewer per exercise on purpose (${planned ?? 0} planned). Sets go up in week 2.`;
     } else if (planWeek && planned !== undefined) {
       // On a plan, the plan's own sets for the week are the target; the usual range is context.
       recommendation =

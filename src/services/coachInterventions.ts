@@ -37,7 +37,8 @@ const lift = (name: string) => {
 };
 /** The most extra sets a weekly hard-set suggestion adds to one exercise in each workout (H1-19). */
 export const VOLUME_GAP_MAX_SET_DELTA = 2;
-const oneMoreSet = (name: string) => `One more set of ${lift(name)} in each workout`;
+// A set change applies wherever the exercise is in the program: in both workouts, or in the one that has it.
+const oneMoreSet = (name: string) => `One more set of ${lift(name)} each time you do it`;
 
 /**
  * A suggestion's two lines (ds-suggestion). Line 1 is the change as an instruction, in a few words ("Start with
@@ -80,7 +81,7 @@ export const changeReason = (changes: ProposedProgramChange[], goal: string): st
   if (first.kind === 'prioritize_first') return `Train it first${extras}${extras ? ',' : ''} to ${goal}.`;
   const how =
     first.kind === 'adjust_sets'
-      ? 'An extra set each workout'
+      ? 'An extra set each time you do it'
       : first.kind === 'swap_exercise'
         ? 'Working one side at a time'
         : `${first.sets ?? 3} sets each`;
@@ -560,7 +561,10 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
     const laterInWorkout = liftingTemplates
       .flatMap((t) => t.exercises.slice(1))
       .find((e) => e.pillar === gap.weaker && isPrimaryLift(e));
-    const anyInPillar = laterInWorkout ?? liftingTemplates.flatMap((t) => t.exercises).find((e) => e.pillar === gap.weaker);
+    // A strength gap closes on the movement's main lift (a Romanian deadlift for the hinge), not an isolation
+    // exercise that shares its pillar (a leg curl): more sets go to the main lift wherever the program has one.
+    const inPillar = liftingTemplates.flatMap((t) => t.exercises).filter((e) => e.pillar === gap.weaker);
+    const anyInPillar = laterInWorkout ?? inPillar.find((e) => isPrimaryLift(e)) ?? inPillar[0];
     if (!anyInPillar) continue;
     const gapAlreadyAdapted = planOverrides.some(
       (ov) =>
@@ -598,7 +602,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
       // Plain words for the card (the level names and sources stay on the Progress Balance card).
       rationale: `Your ${MOVEMENT_NAME[gap.weaker].toLowerCase()} is a full level behind your ${MOVEMENT_NAME[gap.stronger].toLowerCase()}${
         /estimated from/i.test(gap.message) ? ', going by a lighter lift, so the real gap may be smaller' : ''
-      }. ${laterInWorkout ? "Training it first, while you're fresh, gives it your best sets." : 'One more set each workout helps it catch up.'}`,
+      }. ${laterInWorkout ? "Training it first, while you're fresh, gives it your best sets." : `One more set of ${lift(anyInPillar.name)} each time you do it helps it catch up.`}`,
       ctaLabel: `Prioritize ${MOVEMENT_NAME[gap.weaker].split(' ')[0]} in program`,
       coachPrompt: `Adjust my program to bring up my ${MOVEMENT_NAME[gap.weaker].toLowerCase()} strength gap`,
       exerciseId: anyInPillar.exerciseId,
@@ -715,7 +719,7 @@ export function detectCoachInterventions(input: DetectCoachInterventionsInput): 
         after >= scale.floor
           ? `Moves ${muscle} from ${sets} to ${after} weekly hard sets, into ${their} ${zoneWord}.`
           : `Brings ${muscle} from ${sets} to ${after} weekly hard sets, toward the ${scale.floor} ${they} need${they === 'it' ? 's' : ''}.`;
-      const perWorkout = setDelta === 1 ? oneMoreSet(planMatch.name) : `${setDelta} more sets of ${lift(planMatch.name)} in each workout`;
+      const perWorkout = setDelta === 1 ? oneMoreSet(planMatch.name) : `${setDelta} more sets of ${lift(planMatch.name)} each time you do it`;
       const before = interventions.length;
       registerIfEffective({
         headline: added === 1 ? `Add a set of ${lift(planMatch.name)}` : `Add ${added} sets of ${lift(planMatch.name)}`,

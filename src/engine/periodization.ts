@@ -77,14 +77,14 @@ export const BLOCK_PHASE_GOAL_VALUE: Record<BlockPhase, Record<GoalPhase, { job:
     },
   },
   intensification: {
-    'Lean Bulk': { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.', next: 'Lower volume and push heavier weights as fatigue clears.' },
+    'Lean Bulk': { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.', next: 'Heavier weights for about 2 fewer reps, at the same sets.' },
     'Cut / Recomp': { job: 'Keep your strength', line: 'Heavier weights for about 2 fewer reps, so your lifts stay strong while you eat less.', next: 'Push heavier weights for fewer reps to keep your strength.' },
-    Maingain: { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.', next: 'Lower volume and push heavier weights as fatigue clears.' },
+    Maingain: { job: 'Turn muscle into strength', line: 'Heavier weights for about 2 fewer reps at the same set count, turning new muscle into strength.', next: 'Heavier weights for about 2 fewer reps, at the same sets.' },
   },
   realisation: {
-    'Lean Bulk': { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.', next: 'Peak and lock in your new strength numbers.' },
+    'Lean Bulk': { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.', next: 'About half the sets at easy effort, so your new strength shows.' },
     'Cut / Recomp': { job: 'Recover and see your strength', line: 'About half the sets at easy effort. Tiredness clears, so you can see how much strength you kept.', next: 'Recover and see how much strength you kept.' },
-    Maingain: { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.', next: 'Peak and lock in your new strength numbers.' },
+    Maingain: { job: 'See your new strength', line: 'Half the sets at easy effort so fatigue clears and your new strength shows in your lifts.', next: 'About half the sets at easy effort, so your new strength shows.' },
   },
 };
 
@@ -219,6 +219,15 @@ export function blockWeek(week: number): BlockWeekRule {
 
 export function blockPhaseForWeek(week: number): BlockPhase {
   return blockWeek(week).phase;
+}
+
+/**
+ * A block week with fewer sets on purpose: the comfortable start ('start', one set fewer) or the deload ('deload',
+ * about half). Weekly hard sets reads these weeks as planned, never as muscles falling short.
+ */
+export function lighterBlockWeek(week: number): 'start' | 'deload' | undefined {
+  const sets = blockWeek(week).sets;
+  return sets === 'half' ? 'deload' : sets === 'base_minus_1' ? 'start' : undefined;
 }
 
 /** Working sets this week for an exercise with `baseSets` sets. */

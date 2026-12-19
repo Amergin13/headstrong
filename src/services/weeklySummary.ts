@@ -1,3 +1,4 @@
+import { lighterBlockWeek } from '../engine/periodization';
 import { bestSessionE1rmKg, estimatedMaxChange } from '../engine/e1rm';
 import { buildPlanOverview, describePlanWeek, planWorkoutLabel } from '../engine/muscleBuildingProgram';
 import { standardsAge } from '../engine/strengthStandards';
@@ -10,7 +11,7 @@ import { WEEKLY_GOAL_ID } from './athleteGoals';
 import { knowledgeGraphFor, type AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
 import { buildProgramWeeklyMuscleVolumes, weekMuscleZone, weeklyMuscleSummary } from './exerciseDetails';
 import { buildMovementStandards, MOVEMENT_ORDER } from './movementStandards';
-import { plannedDayLabel, trainingDaysOf, upcomingTrainingDates, weekChangesFor } from './sessionSchedule';
+import { liftDaysOf, plannedDayLabel, upcomingTrainingDates, weekChangesFor } from './sessionSchedule';
 import { plannedWeeklyMuscleSets, sessionPlanWeekSets } from './storage';
 import { isLoggedWorkingSet } from '../engine/sets';
 import { personalBestsIn } from './workoutFinish';
@@ -177,12 +178,13 @@ export function buildWeeklySummary(input: {
         planName: plan.name,
         week: planWeek.week,
         blockPhase: phase?.blockPhase,
+        lighterWeek: plan.followsBlock ? lighterBlockWeek(planWeek.week) : phase?.blockPhase === 'realisation' ? 'deload' : undefined,
         plannedSets: plannedWeeklyMuscleSets(plan.templates.filter((t) => t.week === planWeek.week), exerciseCatalog),
         loggedSets: planWeek.loggedSets,
         anchored: true,
       },
     }).filter((m) => (m.planned ?? 0) > 0);
-    const lighter = phase?.blockPhase === 'realisation';
+    const lighter = plan.followsBlock ? lighterBlockWeek(planWeek.week) : phase?.blockPhase === 'realisation' ? 'deload' : undefined;
     const lines = weeklyMuscleSummary(muscles, { lighterWeek: lighter, workoutsLeft: 0 });
     musclesLine = lines[0];
     if (!lighter && muscles.some((m) => weekMuscleZone(m) === 'too_few')) belowTargetLine = lines[1];
@@ -212,7 +214,7 @@ export function buildWeeklySummary(input: {
     const todayStr = localDateString(now);
     const nextMonday = localDateOffset(7, parseLocalDate(ws));
     const from = todayStr > nextMonday ? todayStr : nextMonday;
-    const date = upcomingTrainingDates(trainingDaysOf(profile.habitAnchor), from, 1, weekChangesFor(profile.weekDayChanges, from))[0];
+    const date = upcomingTrainingDates(liftDaysOf(profile), from, 1, weekChangesFor(profile.weekDayChanges, from))[0];
     const name = formatSentenceCase(planWorkoutLabel(template.title));
     const when = date ? ` (${plannedDayLabel(date, todayStr)})` : '';
     // A plan week that wasn't finished carries on: its next workout comes before the next week's.

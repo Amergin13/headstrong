@@ -85,7 +85,7 @@ function useWeekMuscles({ workouts, exerciseCatalog, goalPhase = 'Lean Bulk', ex
 export const WeeklyVolumeCard: React.FC<WeeklyVolumeSummaryProps> = (props) => {
   const { planWeek, without, workoutsLeft, onOpen, className = '' } = props;
   const muscles = useWeekMuscles(props);
-  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without, workoutsLeft });
+  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.lighterWeek, without, workoutsLeft });
   return (
     <section
       aria-labelledby="program-weekly-volume-title"
@@ -112,7 +112,7 @@ export const WeeklyVolumeCard: React.FC<WeeklyVolumeSummaryProps> = (props) => {
 export const WeeklyVolumeDetail: React.FC<WeeklyVolumeCardProps> = (props) => {
   const { planWeek, without, workoutsLeft, className = '' } = props;
   const muscles = useWeekMuscles(props);
-  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.blockPhase === 'realisation', without, workoutsLeft });
+  const lines = weeklyMuscleSummary(muscles, { lighterWeek: planWeek?.lighterWeek, without, workoutsLeft });
   const words = muscleZoneWords(muscles.find((m) => m.scale)?.scale?.aim ?? 'grow');
   const onPlan = Boolean(planWeek);
   return (
