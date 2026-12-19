@@ -216,7 +216,9 @@ export function buildWeeklySummary(input: {
     const from = todayStr > nextMonday ? todayStr : nextMonday;
     const date = upcomingTrainingDates(liftDaysOf(profile), from, 1, weekChangesFor(profile.weekDayChanges, from))[0];
     const name = formatSentenceCase(planWorkoutLabel(template.title));
-    const when = date ? ` (${plannedDayLabel(date, todayStr)})` : '';
+    // Mid-sentence: "(tomorrow)", "(today)", but "(Mon, Dec 28)".
+    const dayLabel = date ? plannedDayLabel(date, todayStr) : '';
+    const when = date ? ` (${dayLabel === 'Today' || dayLabel === 'Tomorrow' ? dayLabel.toLowerCase() : dayLabel})` : '';
     // A plan week that wasn't finished carries on: its next workout comes before the next week's.
     next =
       planWeek && template.week === planWeek.week

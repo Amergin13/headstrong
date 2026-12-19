@@ -518,7 +518,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const screenOneFooter = (
     <>
-      {primaryButton('Build my plan', () => goTo(2))}
+      {primaryButton('Build my program', () => goTo(2))}
       <button
         type="button"
         aria-expanded={showImportChoices}
@@ -529,11 +529,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         className={`wk-btn-secondary w-full mt-2 ${focusRingClass}`}
       >
         <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>Import my plan or log</span>
+        <span>Import my program or log</span>
       </button>
       {showImportChoices && (
         <div className="flex flex-col gap-2 mt-2">
-          {importRow('spreadsheet', FileSpreadsheet, 'A plan spreadsheet', 'CSV or TSV, with any sets you logged')}
+          {importRow('spreadsheet', FileSpreadsheet, 'A program spreadsheet', 'CSV or TSV, with any sets you logged')}
           {importRow('history', History, 'My workout log', 'Hevy, Strong, FitNotes, TrainHeroic or a lift-maxes sheet')}
           <p className="wk-caption">Your first week starts from your own numbers.</p>
         </div>

@@ -42,7 +42,7 @@ const days = (n) => n; // p.later(days(2)) reads as what it does
 
 async function onboard(p, { goal = 'Build Muscle', home = false, on = ['Mon', 'Wed', 'Fri'], lifted = '1–3 years' } = {}) {
   await p.choose(goal);
-  await p.press('Build my plan');
+  await p.press('Build my program');
   if (home) {
     await p.choose('Home');
     await p.press('Gym');
@@ -182,7 +182,7 @@ export const STANDARD = [
       { good: 'In the iPhone app, Apple Health is the third step, and tapping Connect twice never skips it.', async check(open) {
         const p = await open(at('fresh-onboarding'), { iphone: true });
         await p.until(() => p.evaluate(`!!document.querySelector('[aria-label="Step 1 of 3"]')`), 8000, 'three onboarding steps');
-        await p.press('Build my plan');
+        await p.press('Build my program');
         await p.press('It varies');
         await p.press('Continue', { settle: 900 });
         ok(!(await p.has('Not now')), 'Not now shows before Apple’s own question');
@@ -223,7 +223,7 @@ export const STANDARD = [
       } },
       { good: 'A missed question says what is missing and keeps the answers already given.', async check(open) {
         const p = await open(at('fresh-onboarding'));
-        await p.press('Build my plan');
+        await p.press('Build my program');
         await p.choose('Mon');
         await p.press('Start my first workout');
         ok(/at least 2 days/i.test(await p.front()), 'Nothing says more days are needed');
@@ -252,8 +252,8 @@ export const STANDARD = [
       } },
       { good: 'An athlete’s own spreadsheet becomes their program, at their own weights, after they confirm.', covers: ['import_program'], async check(open) {
         const p = await open(at('fresh-onboarding'));
-        await p.press('Import my plan or log');
-        await p.press('A plan spreadsheet');
+        await p.press('Import my program or log');
+        await p.press('A program spreadsheet');
         await p.upload('Choose training program file', 'block.csv', 'Day,Exercise,Sets,Reps,Weight\n1,Squat,3,5,100 kg\n1,Bench Press,3,8,\n2,Deadlift,3,5,120 kg\n2,Barbell Row,3,8,\n');
         ok(!(await p.savedJson('treise_profile_v3'))?.customPlans?.length, 'Saved before the athlete confirmed');
         await p.press('Import program', { settle: 2500 });
@@ -267,7 +267,7 @@ export const STANDARD = [
           const when = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}, 18:00`;
           return [0, 1, 2].flatMap((s) => [`"Full",${JSON.stringify(when)},${JSON.stringify(when)},"Squat (Barbell)",${s},normal,${100 + i * 2.5},8`, `"Full",${JSON.stringify(when)},${JSON.stringify(when)},"Bench Press (Barbell)",${s},normal,${60 + i},8`]);
         });
-        await p.press('Import my plan or log');
+        await p.press('Import my program or log');
         await p.press('My workout log');
         await p.upload('Choose training history export file', 'hevy.csv', `title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps\n${rows.join('\n')}\n`);
         await p.wait(2000);
@@ -1202,7 +1202,7 @@ export const STANDARD = [
         await p.goto(`${BASE}/`);
         const w = await p.savedJson('treise_workouts_v3');
         ok(!w || !w.length, `${w?.length} workouts are still saved`);
-        ok(await p.has('Build my plan'), 'Onboarding does not start again');
+        ok(await p.has('Build my program'), 'Onboarding does not start again');
       } },
       { good: 'With no connection the app opens, trains and saves.', async check(open) {
         const site = await builtApp();

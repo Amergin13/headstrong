@@ -1052,7 +1052,7 @@ assert(
     onboardingModalSrc.includes("heading('Train to how you recovered')") &&
     onboardingModalSrc.includes('Where do you usually train?') &&
     onboardingModalSrc.includes('What do you have at home?') &&
-    onboardingModalSrc.includes('Import my plan or log') &&
+    onboardingModalSrc.includes('Import my program or log') &&
     onboardingModalSrc.includes('Start my first workout') &&
     onboardingModalSrc.includes('aria-valuemax={totalSteps}') &&
     !onboardingModalSrc.includes('Your baseline stats') &&
@@ -3836,6 +3836,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           return { id, s: last ? buildWeeklySummary({ profile: st.profile, workouts: st.workouts, exerciseCatalog: st.exercises, biometrics: st.biometrics, bodyweightKg: 80, formatWeight: (kg) => `${kg} kg`, week: wsOf(last), now: sundayEvening }) : undefined };
         });
         console.log(summaries.map(({ id, s }) => `${id}: ${s ? weeklySummaryFacts(s).join(' | ') : 'none'}`).join('\n'));
+        // With every day a training day, Sunday evening's next workout is tomorrow, said in lower case mid-sentence.
+        {
+          const st = buildScenarioState('mid-plan-normal' as never);
+          const last = st.workouts.filter((w) => w.completed).map((w) => w.date).sort().pop()!;
+          const everyDay = { ...st.profile, habitAnchor: { preferredDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] } } as UserProfile;
+          const withDays = buildWeeklySummary({ profile: everyDay, workouts: st.workouts, exerciseCatalog: st.exercises, biometrics: st.biometrics, bodyweightKg: 80, formatWeight: (kg) => `${kg} kg`, week: wsOf(last), now: sundayEvening });
+          assert(/is next \(tomorrow\)\.$/.test(withDays?.next ?? ''), `The week in review says when the next workout is, in lower case (${withDays?.next})`);
+        }
         const mid = summaries[0].s;
         const done = summaries[1].s;
         assert(
@@ -3853,7 +3861,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             /^Week \d+ of \d+: [a-z]/.test(mid.phaseLine ?? '') &&
             done.records.length > 0 &&
             /^(?:Next: week \d+, [a-z]|Week \d+ carries on: )/.test(mid.next ?? '') &&
-            summaries.every(({ s }) => !s || weeklySummaryFacts(s).every((l) => !/ccumulation|alibration|stimulus|RIR|\bPRs?\b|Tap\b/.test(l))),
+            summaries.every(({ s }) => !s || weeklySummaryFacts(s).every((l) => !/ccumulation|alibration|stimulus|RIR|\bPRs?\b|Tap\b/.test(l))) &&
+            // Mid-sentence day words are lower case: "is next (tomorrow)".
+            summaries.every(({ s }) => !/\((?:Today|Tomorrow)\)/.test(s?.next ?? '')),
           'Week in review: shows Sunday 6 PM to Monday noon; workouts and hard sets, muscles on target, records, the weeks of the block, phase and next week'
         );
       }
@@ -17344,8 +17354,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       screen1.includes('Your goal') &&
-        screen1Footer.includes('Import my plan or log') &&
-        screen1Footer.includes("primaryButton('Build my plan', () => goTo(2))") &&
+        screen1Footer.includes('Import my program or log') &&
+        screen1Footer.includes("primaryButton('Build my program', () => goTo(2))") &&
         screen2.includes('Where do you usually train?') &&
         screen2.includes('How long have you lifted?') &&
         screen3.includes('Read only. Stays on your phone unless you let the coach use Google') &&
@@ -18186,7 +18196,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const progTabSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ProgramTab.tsx'), 'utf8');
     const importModalSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ImportProgramModal.tsx'), 'utf8');
     assert(
-      obSrc74.includes('Import my plan or log') &&
+      obSrc74.includes('Import my program or log') &&
         obSrc74.includes("importRow('spreadsheet'") &&
         obSrc74.includes("importRow('history'") &&
         obSrc74.includes('<ImportProgramModal') &&
