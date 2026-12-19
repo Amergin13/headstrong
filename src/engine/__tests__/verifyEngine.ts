@@ -4038,6 +4038,19 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           sched.trainingDaysAnswered({ preferredDays: [] }),
         'Three or more training days in a row are named across Sunday; weekdays are read from a message; 4 or more days start the 4-workout plan; an empty list means "It varies"'
       );
+      // Two anchor days decide the program: two full-body workouts a week, each muscle in both, in range and in an hour.
+      {
+        const { buildStarterPlan: starter } = await import('../starterPlan');
+        const two = starter('Lean Bulk', 'lift2');
+        const [a, b] = two.templates.filter((t) => t.week === 3);
+        const { plannedWeeklyMuscleSets: setsOf } = await import('../../services/storage');
+        const bothTrain = ['Chest', 'Back', 'Quads', 'Hamstrings', 'SideDelts', 'RearDelts', 'Calves'].every((m) => [a, b].every((t) => (setsOf([t], SEED_EXERCISES)[m] ?? 0) >= 2));
+        assert(
+          sched.planTypeForTrainingDays(2) === 'starter_2day' && two.id === 'starter_2day' && two.workoutsPerWeek === 2 && two.templates.length === 12 &&
+            two.templates.every((t) => t.kind !== 'active' && /^Full Body [AB]$/.test(t.title)) && bothTrain,
+          'Two training days start two full-body workouts a week (12 in the 6-week program), with every major muscle in both'
+        );
+      }
       const goals = await import('../../services/athleteGoals');
       const withDays = goals.sessionsPerWeekTarget({ ...NEW_USER_PROFILE, habitAnchor: { preferredDays: ['Mon', 'Wed', 'Fri'] }, goalSettings: { sessionsPerWeek: 5 } } as UserProfile);
       assert(withDays.perWeek === 3, `The weekly sessions goal is the number of training days (${withDays.perWeek})`);
@@ -4485,7 +4498,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const chestCut = hv.getGoalAdaptedVolumeRange('Chest', 'Cut / Recomp');
       const plans: Array<[string, 'Lean Bulk' | 'Cut / Recomp' | 'Maingain', { templates: any[] }]> = [];
       for (const g of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
-        plans.push([`starter 3+1 ${g}`, g, buildStarterPlan(g, 'lift3_active1')], [`starter 4 ${g}`, g, buildStarterPlan(g, 'lift4')]);
+        plans.push([`starter 2 ${g}`, g, buildStarterPlan(g, 'lift2')], [`starter 3+1 ${g}`, g, buildStarterPlan(g, 'lift3_active1')], [`starter 4 ${g}`, g, buildStarterPlan(g, 'lift4')]);
       }
       plans.push(['muscle plan', 'Lean Bulk', MUSCLE_BUILDING_PLAN]);
       const overCap: string[] = [];
@@ -6111,7 +6124,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
     const prep = { bodyweightKg: 80, readinessState: 'Normal' as const, gender: 'male' as const, experienceLevel: 'new' as const, unit: 'kg' as const, isProgramPlan: true };
 
     for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
-      for (const layout of ['lift3_active1', 'lift4'] as const) {
+      for (const layout of ['lift2', 'lift3_active1', 'lift4'] as const) {
         const plan = buildStarterPlan(goal, layout);
         const home = prepareSessionForAthlete(
           adaptWorkoutSessionToLocation(mbp.generatePlanWorkout(plan, 1), 'home', ['dumbbells', 'bench'], SEED_EXERCISES, [], 'Normal', 80),

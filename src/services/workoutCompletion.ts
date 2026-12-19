@@ -19,6 +19,7 @@ const SESSIONS_PER_WEEK: Record<string, number> = {
   upper_lower: 4,
   full_body: 3,
   muscle_building_6wk: 4,
+  starter_2day: 2,
   starter_6wk: 4,
   starter_4day: 4,
 };
@@ -29,6 +30,7 @@ const PROGRAM_LABELS: Record<string, string> = {
   upper_lower: 'Upper / Lower',
   full_body: 'Full Body',
   muscle_building_6wk: '6-Week Muscle Building Program',
+  starter_2day: '6-Week Starter Program',
   starter_6wk: '6-Week Starter Program',
   starter_4day: '6-Week Starter Program',
 };

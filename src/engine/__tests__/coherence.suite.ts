@@ -1566,7 +1566,7 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
   // 14. Training block (periodization.ts): every plan and session generator follows one week table,
   //     lighter weeks cut sets not load, and the starter plans' weekly volume suits a new lifter.
   const goals: GoalPhase[] = ['Lean Bulk', 'Cut / Recomp', 'Maingain'];
-  const starterPlans = goals.flatMap((goal) => (['lift3_active1', 'lift4'] as const).map((layout) => ({ goal, layout, plan: buildStarterPlan(goal, layout) })));
+  const starterPlans = goals.flatMap((goal) => (['lift3_active1', 'lift4', 'lift2'] as const).map((layout) => ({ goal, layout, plan: buildStarterPlan(goal, layout) })));
   const offBlock: string[] = [];
   for (const { goal, layout, plan } of starterPlans) {
     if (plan.phases.some((ph) => !ph.blockPhase)) offBlock.push(`${goal}/${layout}: untagged phase`);
@@ -1574,7 +1574,8 @@ export async function runCoherenceSuite(assert: AssertFn): Promise<void> {
       const phase = plan.phases.find((ph) => t.week >= ph.weeks[0] && t.week <= ph.weeks[1]);
       if (phase?.blockPhase !== BLOCK_WEEKS[t.week - 1].phase) offBlock.push(`${goal}/${layout} week ${t.week}: phase ${phase?.blockPhase}`);
       for (const e of t.exercises) {
-        const allowed = [blockSetCount(3, t.week, { goalPhase: goal }), blockSetCount(3, t.week, { goalPhase: goal, smallMuscle: true })];
+        // A base of 3 sets, or 4 where a layout gives a muscle's only lift a 4th (the 2-day back lifts); the block decides the rest.
+        const allowed = [3, 4].flatMap((base) => [blockSetCount(base, t.week, { goalPhase: goal }), blockSetCount(base, t.week, { goalPhase: goal, smallMuscle: true })]);
         if (!allowed.includes(e.sets)) offBlock.push(`${goal}/${layout} week ${t.week} ${e.name}: ${e.sets} sets`);
       }
     }

@@ -670,11 +670,11 @@ export interface SavedTrainingPlan {
 export type CustomPlanId = `custom:${string}`;
 
 /**
- * The structured plans. Built-in: 'starter_6wk' (lift 3 days + 1 active day, the default),
- * 'starter_4day' (lift 4 days), 'muscle_building_6wk' (owner's 24-workout muscle plan),
+ * The structured plans. Built-in: 'starter_2day' (lift 2 days, full body), 'starter_6wk' (lift 3 days + 1 active day,
+ * the default), 'starter_4day' (lift 4 days), 'muscle_building_6wk' (owner's 24-workout muscle plan),
  * plus any saved/imported spreadsheet plan (`custom:${slug}`).
  */
-export type PlanId = 'muscle_building_6wk' | 'starter_6wk' | 'starter_4day' | CustomPlanId;
+export type PlanId = 'muscle_building_6wk' | 'starter_2day' | 'starter_6wk' | 'starter_4day' | CustomPlanId;
 
 export type ProgramSplitType = 'ppl_upper' | 'ppl' | 'upper_lower' | 'full_body' | PlanId;
 
