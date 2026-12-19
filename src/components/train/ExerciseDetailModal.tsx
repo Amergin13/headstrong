@@ -3,7 +3,7 @@ import { StatRow } from '../analytics/ProgressOverviewCards';
 import { ObjectRowList, SessionRow, LoggedSetRow } from '../common/ObjectRow';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Clock, Dumbbell, ExternalLink, Gauge, Metronome, PlayCircle, X } from 'lucide-react';
+import { Clock, Dumbbell, ExternalLink, Gauge, Metronome, Play, PlayCircle, X } from 'lucide-react';
 import {
   BiometricLog,
   ExerciseDefinition,
@@ -21,6 +21,7 @@ import {
 } from '../../services/exerciseDetails';
 import { formatSentenceCase, sentenceCaseNamesInProse } from '../../utils/typography';
 import { triggerHaptic } from '../../utils/haptics';
+import { prefersReducedMotion } from '../../utils/motion';
 import { useUnits } from '../../utils/unitsContext';
 import { formatWorkoutDate } from '../../utils/date';
 import { ProgressChartCard } from '../analytics/ProgressChartCard';
@@ -176,6 +177,36 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   }, [exerciseDef, exercise.pillar, athleteSex, athleteAge, bodyweightKg, workouts, biometrics]);
   const setsTheStandard = standard?.bestFromExerciseId === exercise.exerciseId;
 
+  // The form video plays by itself, silently, unless the athlete asks for less motion or less data; a tap pauses it.
+  // When it can't load (offline, say) the YouTube link takes its place.
+  const demoRef = useRef<HTMLVideoElement>(null);
+  const [demoPlaying, setDemoPlaying] = useState(true);
+  const [demoFailed, setDemoFailed] = useState(false);
+  const demo = demoFailed ? undefined : detail.formDemo;
+  const demoSrc = demo?.videoSrc;
+  useEffect(() => {
+    setDemoFailed(false);
+  }, [exercise.exerciseId]);
+  useEffect(() => {
+    const video = demoRef.current;
+    if (!video || activeTab !== 'overview') return;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    if (prefersReducedMotion() || saveData) {
+      setDemoPlaying(false);
+      return;
+    }
+    setDemoPlaying(true);
+    // The browser can refuse (iPhone Low Power Mode): then it waits for a tap.
+    video.play().catch(() => setDemoPlaying(!video.paused));
+  }, [demoSrc, activeTab]);
+  const toggleDemo = () => {
+    const video = demoRef.current;
+    if (!video) return;
+    triggerHaptic('light');
+    if (video.paused) void video.play().catch(() => setDemoPlaying(false));
+    else video.pause();
+  };
+
   const hairline = { borderColor: 'var(--color-border-subtle)' };
   const historyChart = useMemo(
     () =>
@@ -279,7 +310,44 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               style={{ borderColor: 'var(--color-border-subtle)' }}
             >
 
-              {/* The same card as the Progress tab and the coach chat, from the same numbers; here it opens on everything logged. */}
+              {/* The lift itself first, for an exercise with its own form video. */}
+              {demo && (
+                <button
+                  type="button"
+                  onClick={toggleDemo}
+                  aria-label={`${demoPlaying ? 'Pause' : 'Play'} the ${formatSentenceCase(exercise.name).toLowerCase()} video`}
+                  className="relative block w-full aspect-video overflow-hidden shrink-0"
+                  style={{ borderRadius: 'var(--radius-control)', background: 'var(--color-bg-scrim)' }}
+                >
+                  <video
+                    ref={demoRef}
+                    src={demo.videoSrc}
+                    poster={demo.posterSrc}
+                    muted
+                    loop
+                    playsInline
+                    disablePictureInPicture
+                    preload="metadata"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    className="w-full h-full object-cover"
+                    onPlay={() => setDemoPlaying(true)}
+                    onPause={() => setDemoPlaying(false)}
+                    onError={() => setDemoFailed(true)}
+                  />
+                  {!demoPlaying && (
+                    <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+                      <span
+                        className="w-12 h-12 rounded-full inline-flex items-center justify-center"
+                        style={{ background: 'var(--color-bg-scrim)', color: 'var(--color-text-primary)' }}
+                      >
+                        <Play className="w-5 h-5 fill-current" />
+                      </span>
+                    </span>
+                  )}
+                </button>
+              )}
+
               {/* Today: only from a workout card. The sets and reps are the eyebrow; weight, reps in the tank, rest and
                   tempo are figures on one line to read mid-set; then one sentence on why the weight. The estimated max's
                   trend is History's job, so it isn't repeated here. */}
@@ -383,19 +451,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     </li>
                   ))}
                 </ol>
-                {/* A demo on YouTube, opened in YouTube itself: nothing loads or is sent until the athlete taps.
-                    A search for now; one chosen video per exercise replaces it once the videos are picked. */}
-                <a
-                  href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise.name} form`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform"
-                  onClick={() => triggerHaptic('light')}
-                >
-                  <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Find a demo on YouTube</span>
-                  <ExternalLink className="w-4 h-4 shrink-0" style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
-                </a>
+                {/* Without a form video of its own: a demo on YouTube, opened in YouTube itself, so nothing loads or is
+                    sent until the athlete taps. */}
+                {!demo && (
+                  <a
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise.name} form`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="wk-btn-secondary justify-center normal-case min-h-[44px] active:scale-95 transition-transform"
+                    onClick={() => triggerHaptic('light')}
+                  >
+                    <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Find a demo on YouTube</span>
+                    <ExternalLink className="w-4 h-4 shrink-0" style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
+                  </a>
+                )}
               </section>
               {/* Common mistakes: what people get wrong on this movement, each with its fix. */}
               {detail.formMistakes.length > 0 && (

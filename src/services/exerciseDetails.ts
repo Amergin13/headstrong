@@ -103,6 +103,17 @@ export interface FormMistake {
   fix: string;
 }
 
+/** A short silent video of one full rep, served by the app itself, with the still shown before it plays. */
+export interface FormDemo {
+  videoSrc: string;
+  posterSrc: string;
+}
+
+/** Form videos by exercise. Only the exact exercise: a variation (close grip, incline) never borrows another lift's. */
+const FORM_DEMO_BY_ID: Record<string, FormDemo> = {
+  'ex-bench-press': { videoSrc: '/demos/bench-press.mp4', posterSrc: '/demos/bench-press.jpg' },
+};
+
 const FORM_STEPS_BY_ID: Record<string, string[]> = {
   'ex-barbell-squat': [
     'Stand with feet shoulder-width apart, toes turned out a little, and brace your stomach before you go down.',
@@ -391,6 +402,8 @@ export interface ExerciseDetailModel {
   overviewText?: string;
   biomechanicalCue?: string;
   formSteps: string[];
+  /** The exercise's own form video, when it has one; otherwise the screen links to YouTube. */
+  formDemo?: FormDemo;
   /** Common mistakes for the movement, each with its fix (Form tab). */
   formMistakes: FormMistake[];
   formStepsSource: 'program' | 'library' | 'pattern';
@@ -904,6 +917,7 @@ export function buildExerciseDetailModel(params: {
     overviewText,
     biomechanicalCue: exerciseDef?.biomechanicalCue,
     formSteps,
+    formDemo: FORM_DEMO_BY_ID[exercise.exerciseId],
     formMistakes: FORM_MISTAKES_BY_FAMILY[getMovementVectorId(exerciseDef ?? exercise)] ?? [],
     formStepsSource,
     todayPlan: workingSets.length > 0 ? buildTodayPlan() : null,

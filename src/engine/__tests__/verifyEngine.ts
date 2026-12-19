@@ -16277,6 +16277,31 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
       'Exercise details link out to a YouTube demo (no embedded player or iframe)'
     );
 
+    // A form video is the app's own file, small enough for mobile data, and only for the exact exercise.
+    {
+      const { buildExerciseDetailModel } = await import('../../services/exerciseDetails');
+      const sessionFor = (exerciseId: string, name: string) =>
+        buildExerciseDetailModel({
+          exercise: { exerciseId, name, pillar: 'Horizontal Push', primaryMuscle: 'Chest', equipment: 'barbell', sets: [] } as any,
+          workouts: [],
+          biometrics: [],
+          bodyweightKg: 0,
+          readinessState: 'Normal',
+          formatWeight: (kg) => `${kg} kg`,
+          formatPreciseWeight: (kg) => `${kg} kg`,
+        }).formDemo;
+      const bench = sessionFor('ex-bench-press', 'Barbell Bench Press');
+      const bytes = (src?: string) => (src && fs.existsSync(`public${src}`) ? fs.statSync(`public${src}`).size : 0);
+      assert(
+        bytes(bench?.videoSrc) > 0 &&
+          bytes(bench?.videoSrc) < 1_500_000 &&
+          bytes(bench?.posterSrc) > 0 &&
+          sessionFor('ex-incline-barbell-bench', 'Incline Barbell Bench Press') === undefined &&
+          sessionFor('ex-close-grip-bench', 'Close-Grip Bench Press') === undefined,
+        'Barbell bench press has its own form video (under 1.5 MB, with a still); its variations do not borrow it'
+      );
+    }
+
     // --- 3. Optional Habit Anchors, Active-Day Cooldown Merge, and Pro-Rated Monthly Targets ---
     const wedNow67 = new Date(2026, 10, 18, 10, 0, 0).getTime(); // Wed Nov 18, 2026
     const habitMissedTue67 = evaluateHabitAnchor(
