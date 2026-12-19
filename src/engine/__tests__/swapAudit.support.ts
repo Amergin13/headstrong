@@ -50,6 +50,7 @@ export interface SwapAuditRow {
 export function planUsage(): Map<string, number> {
   const uses = new Map<string, number>();
   const plans = [
+    buildStarterPlan('Lean Bulk', 'lift2'),
     buildStarterPlan('Lean Bulk', 'lift3_active1'),
     buildStarterPlan('Lean Bulk', 'lift4'),
     getPlanById('muscle_building_6wk'),

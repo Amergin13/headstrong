@@ -20,6 +20,12 @@ interface ProgramPickerModalProps {
 /** Built-in Treise plans. Everyone: the two starter layouts. The owner's account: the muscle plan too. */
 const PLAN_OPTIONS: { id: ProgramSplitType; title: string; frequency: string; detail: string; ownerOnly?: boolean }[] = [
   {
+    id: 'starter_2day',
+    title: 'Lift 2 days',
+    frequency: '2 full-body workouts a week',
+    detail: 'Every muscle in both workouts, so each is trained twice a week.',
+  },
+  {
     id: 'starter_6wk',
     title: 'Lift 3 days + 1 active day',
     frequency: '3 full-body workouts and 1 ride, run, walk or class a week',
