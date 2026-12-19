@@ -1369,7 +1369,10 @@ export function planWeekForecast(input: {
   if (spare.length > 0) {
     // As many free days as the week needs. When there are fewer, only the next one: it fits one more workout this week
     // without stacking workouts on back-to-back days, and the rest wait for next week.
-    const addedDays = spare.length >= short ? spare.slice(0, short) : spare.slice(0, 1);
+    // Never two added days in a row (Saturday and Sunday would stack two workouts back to back): the next free day,
+    // then only days with a day off before them.
+    const spaced = spare.reduce<string[]>((acc, d) => (acc.length === 0 || openDays.indexOf(d) - openDays.indexOf(acc[acc.length - 1]) >= 2 ? [...acc, d] : acc), []);
+    const addedDays = spaced.length >= short ? spaced.slice(0, short) : spaced.slice(0, 1);
     const added = addedDays.map((d) => WEEKDAY_LONG[d]);
     const usual = WEEKDAY_SHORT.slice(1).concat('Sun').filter((d) => usualDays.includes(d)).map((d) => WEEKDAY_LONG[d]);
     // The workout that lands on an added day: the workouts left go on the week's days in order, the added ones included.

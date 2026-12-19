@@ -596,6 +596,29 @@ export const SCENARIOS: Scenario[] = [
       { user: 'Which days should I train?', expect: { noChange: true } },
     ],
   },
+  // The days define the program: on 2 days with 4 training days it lifts on the 2 furthest apart and says so, keeping
+  // all 4 saved. Week 1 then reads as a comfortable start, never a deload.
+  {
+    id: 'two-day-switch-spreads-days',
+    category: 'action',
+    mode: 'offline',
+    turns: [
+      { user: 'I can only train on Monday, Tuesday, Thursday and Friday', expect: { tool: { name: 'update_athlete_profile', status: 'success' } } },
+      {
+        user: 'Switch me to the 2-day program',
+        expect: {
+          tool: { name: 'switch_program', status: 'success' },
+          reply: /You lift on Mon and Thu, the days furthest apart/,
+          // The days the athlete gave stay saved: back on 4 days, all four are used again.
+          profile: (p) => p.programType === 'starter_2day' && p.habitAnchor?.preferredDays?.join() === 'Mon,Tue,Thu,Fri',
+        },
+      },
+      { user: 'How many back sets am I doing this week?', expect: { noChange: true, reply: /first week, one set fewer on purpose/, replyNot: /realisation|deload/i } },
+      // "When" and "which days" get the day first, from the program's lift days, in plain phase words.
+      { user: 'When is my next workout?', expect: { noChange: true, reply: /^Next up is workout \d+: Full body [AB] (?:today|tomorrow|on \w+)/, replyNot: /accumulation|Phase \d/i } },
+      { user: 'Which days do I train?', expect: { noChange: true, reply: /^You can train Mon, Tue, Thu and Fri; your program lifts on Mon and Thu/ } },
+    ],
+  },
   // One week only (H1-19): "I can't make Sunday this week" changes this week through the same week change as
   // Program > This week; the usual days stay, undo clears it, and a question changes nothing.
   {

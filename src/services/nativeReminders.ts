@@ -4,7 +4,7 @@ import { DAY_MS, localDateOffset, localDateString, parseLocalDate, weekStart } f
 import { activePlanWeekVolume } from './storage';
 import { WEEKLY_SUMMARY_NOTIFY_AT, strengthLevelUp } from './weeklySummary';
 import { canOpenAppScreens, getAppBridgeVersion, onAppMessage, openAppScreen, sendAppMessage } from './healthConnectBridge';
-import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, trainingDaysOf, weekChangesFor } from './sessionSchedule';
+import { datesForWorkoutsLeft, forecastPlanWeek, isTrainingDate, liftDaysOf, weekChangesFor } from './sessionSchedule';
 
 /**
  * Training reminders through the Treise Android app (H1-19) and iPhone app (H1-08). Four kinds, each only when there is something to act on
@@ -113,13 +113,13 @@ export function cancelWeekReminder(): void {
 export function buildWeekReminder(input: {
   workouts: WorkoutSession[];
   plan: TrainingPlan;
-  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges' | 'planCycleStarts' | 'planStartWorkouts'>;
+  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges' | 'planCycleStarts' | 'planStartWorkouts'> & { programType?: UserProfile['programType'] };
   exerciseCatalog: ExerciseDefinition[];
   now?: Date;
 }): WeekReminder | undefined {
   const now = input.now ?? new Date();
   const todayStr = localDateString(now);
-  const days = trainingDaysOf(input.profile.habitAnchor);
+  const days = liftDaysOf(input.profile);
   if (days.length === 0) return undefined;
   const trainedToday = input.workouts.some((w) => w.completed && w.date === todayStr);
   // The next training day still to come this week (today unless already trained).
@@ -227,7 +227,7 @@ export function buildTopUpReminder(input: {
   const saturday = localDateOffset(5, parseLocalDate(weekStart(todayStr)));
   const at = atTime(saturday, TOP_UP_AT.hour, TOP_UP_AT.minute);
   if (at <= now.getTime()) return undefined;
-  const days = trainingDaysOf(input.profile.habitAnchor);
+  const days = liftDaysOf(input.profile);
   if (days.length === 0) return undefined;
   const planWeek = activePlanWeekVolume(input.profile, input.workouts, input.exerciseCatalog);
   if (!planWeek) return undefined;

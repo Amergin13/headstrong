@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { CustomPlanId, ProgramSplitType, SavedTrainingPlan } from '../../engine/types';
+import { CustomPlanId, PlanId, ProgramSplitType, SavedTrainingPlan } from '../../engine/types';
 import { triggerHaptic } from '../../utils/haptics';
 import { formatSentenceCase } from '../../utils/typography';
+import { getPlanById } from '../../engine/trainingPlans';
 import { HeaderActionButton } from '../common/Header';
 
 interface ProgramPickerModalProps {
@@ -29,7 +30,7 @@ const PLAN_OPTIONS: { id: ProgramSplitType; title: string; frequency: string; de
     id: 'starter_6wk',
     title: 'Lift 3 days + 1 active day',
     frequency: '3 full-body workouts and 1 ride, run, walk or class a week',
-    detail: 'Sets, reps and effort are set for your goal and build over three 2-week phases.',
+    detail: 'Every major muscle in each workout, plus a day of anything active.',
   },
   {
     id: 'starter_4day',
@@ -74,7 +75,8 @@ export const ProgramPickerModal: React.FC<ProgramPickerModalProps> = ({
     (opt) => includeMusclePlan || !opt.ownerOnly || programType === opt.id
   ).map((opt) => ({
     ...opt,
-    sessionCount: 24,
+    // The program's own length (12 workouts on 2 days, 24 on 3 or 4), never a fixed number.
+    sessionCount: getPlanById(opt.id as PlanId).templates.length,
     isCustom: false,
     customId: undefined as CustomPlanId | undefined,
   }));

@@ -35,7 +35,7 @@ import { HARD_SET_MAX_RIR } from '../engine/e1rm';
 import { localDateString, DAY_MS, localDateOffset } from '../utils/date';
 import { ProgramWorkoutTemplate, buildPlanOverview, generatePlanWorkout, getSessionPlanId, isActiveSlot, withPlanWorkoutName } from '../engine/muscleBuildingProgram';
 import { getPlanById, isPlanProgram, resolveActivePlan } from '../engine/trainingPlans';
-import { blockPhaseForWeek } from '../engine/periodization';
+import { blockPhaseForWeek, lighterBlockWeek } from '../engine/periodization';
 import type { BlockPhase } from '../engine/types';
 import { prepareSessionForAthlete } from './sessionPreparation';
 import { buildStarterPlan } from '../engine/starterPlan';
@@ -1465,12 +1465,14 @@ export interface PlanWeekVolume {
   week: number;
   /** The week's role in the block, when the plan says (realisation has fewer sets on purpose). */
   blockPhase?: BlockPhase;
+  /** A block week with fewer sets on purpose (lighterBlockWeek): the comfortable start or the deload. */
+  lighterWeek?: 'start' | 'deload';
   plannedSets: Record<string, number>;
   /** Hard sets logged since this plan week began (any finished session, and the workout in progress). */
   loggedSets: Record<string, MuscleVolumeBreakdownEntry>;
   /**
    * True when the week's start is known (an earlier plan week, the run's start, or a workout of this
-   * week). When false, `loggedSets` is simply the last 7 days.
+   * week). When false, no workout of this run is done yet, so `loggedSets` holds only a workout in progress.
    */
   anchored: boolean;
   /** Muscles the plan deliberately trains little, with the reason. */
@@ -1495,6 +1497,7 @@ export function activePlanWeekVolume(
     planName: plan.name,
     week,
     blockPhase: phase?.blockPhase ?? (plan.blockRirForWeek ? blockPhaseForWeek(week) : undefined),
+    lighterWeek: plan.followsBlock ? lighterBlockWeek(week) : (phase?.blockPhase ?? (plan.blockRirForWeek ? blockPhaseForWeek(week) : undefined)) === 'realisation' ? 'deload' : undefined,
     plannedSets: plannedWeeklyMuscleSets(plan.templates.filter((t) => t.week === week), exerciseCatalog),
     ...(() => {
       const window = planWeekSessions(overview, week, workouts, profile.planCycleStarts?.[plan.id], activeWorkout);
@@ -1611,7 +1614,9 @@ function planWeekSessions(
       ? new Date(cycleStart).getTime()
       : thisWeek.length > 0
       ? Math.min(...thisWeek) - 1
-      : now - 7 * DAY_MS;
+      : // No workout of this run yet: its first week hasn't begun, so another program's recent workouts aren't its sets
+        // (only a workout in progress counts).
+        now;
   const finished = workouts.filter((w) => w.completed && at(w) > start);
   const live = activeWorkout && !activeWorkout.completed && !finished.some((w) => w.id === activeWorkout.id) ? [activeWorkout] : [];
   return { sessions: [...finished, ...live], anchored: earlierWeeks.length > 0 || Boolean(cycleStart) || thisWeek.length > 0 };

@@ -184,6 +184,8 @@ export const OBJECT_MODEL: Record<ObjectType, ObjectDefinition> = {
       rule: { source: 'calculated', calculatedBy: 'describePlanWeek' },
       plannedSets: { source: 'calculated', calculatedBy: 'plannedWeeklyMuscleSets' },
       loggedSets: { source: 'calculated', calculatedBy: 'activePlanWeekVolume' },
+      // Week 1 (one set fewer) and the deload (about half) have fewer sets on purpose: read as planned, never as short.
+      lighterWeek: { source: 'calculated', calculatedBy: 'lighterBlockWeek' },
     },
     relationships: [
       { relation: 'CONTAINS', to: 'Workout', cardinality: '1:many' },

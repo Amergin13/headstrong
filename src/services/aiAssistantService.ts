@@ -3066,7 +3066,7 @@ async function processAssistantMessageCore(
     !isExplicitActionIntent &&
     asks('plan_position')
   ) {
-    answerText = answerPlanPosition(profile, workouts, input.activities ?? []);
+    answerText = answerPlanPosition(profile, workouts, input.activities ?? [], lowerMsg);
     turnSubject = { kind: 'plan_position' };
   } else if (
     !isExplicitActionIntent &&

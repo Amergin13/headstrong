@@ -57,6 +57,54 @@ export function planTypeForTrainingDays(dayCount: number): ProgramSplitType {
   return dayCount >= FOUR_DAY_PLAN_FROM_DAYS ? 'starter_4day' : dayCount === TWO_DAY_PLAN_DAYS ? 'starter_2day' : 'starter_6wk';
 }
 
+/** Lifting workouts a week in each built-in starter program: the number of training days that picks it. */
+export const STARTER_LIFT_DAYS: Partial<Record<ProgramSplitType, number>> = { starter_2day: 2, starter_6wk: 3, starter_4day: 4 };
+
+/**
+ * The days a program with `count` lifting workouts a week trains on: every training day when there are no more than
+ * that, else the `count` spread furthest apart round the week (Mon, Tue, Thu and Fri give two full-body workouts Mon
+ * and Thu, never Mon and Tue back to back). Ties go to the earliest days.
+ */
+export function spreadTrainingDays(days: WeekdayShort[], count: number): WeekdayShort[] {
+  const ordered = trainingDaysOf({ preferredDays: days });
+  if (count <= 0 || ordered.length <= count) return ordered;
+  const index = (d: WeekdayShort) => TRAINING_WEEKDAYS.indexOf(d);
+  const smallestGap = (pick: WeekdayShort[]) =>
+    Math.min(...pick.map((d, i) => (i + 1 < pick.length ? index(pick[i + 1]) - index(d) : index(pick[0]) + 7 - index(d))));
+  let best: WeekdayShort[] = ordered.slice(0, count);
+  const choose = (from: number, pick: WeekdayShort[]) => {
+    if (pick.length === count) {
+      if (smallestGap(pick) > smallestGap(best)) best = pick;
+      return;
+    }
+    for (let i = from; i <= ordered.length - (count - pick.length); i++) choose(i + 1, [...pick, ordered[i]]);
+  };
+  choose(0, []);
+  return best;
+}
+
+/**
+ * The athlete's training days after picking a program: the days define the program, so a built-in starter program
+ * with fewer workouts a week than the athlete has days keeps the days spread furthest apart (spreadTrainingDays).
+ * Undefined when the days stay as they are.
+ */
+export function trainingDaysForProgram(anchor: HabitAnchor | undefined, programType: ProgramSplitType): WeekdayShort[] | undefined {
+  const count = STARTER_LIFT_DAYS[programType];
+  const days = trainingDaysOf(anchor);
+  if (count === undefined || days.length <= count) return undefined;
+  return spreadTrainingDays(days, count);
+}
+
+/**
+ * The days the program lifts on: the athlete's training days, or, when a starter program lifts on fewer, the ones
+ * spread furthest apart (Mon, Tue, Thu and Fri on 2 days: Mon and Thu). The days the athlete gave stay saved as they
+ * are, so switching to a program with more workouts uses all of them again. Everything that places workouts on days
+ * (the week strip, the forecast, missed days, reminders, the weekly goal) reads this.
+ */
+export function liftDaysOf(profile: Pick<UserProfile, 'habitAnchor'> & { programType?: UserProfile['programType'] }): WeekdayShort[] {
+  return (profile.programType && trainingDaysForProgram(profile.habitAnchor, profile.programType)) || trainingDaysOf(profile.habitAnchor);
+}
+
 /** "Mon, Wed and Fri", in week order; `asGiven` keeps the order passed (a run such as Sat, Sun and Mon). */
 export function formatTrainingDays(days: WeekdayShort[], asGiven = false): string {
   const ordered = asGiven ? days : TRAINING_WEEKDAYS.filter((d) => days.includes(d));
@@ -138,11 +186,11 @@ export function addDaysThisWeek(changes: WeekDayChanges | undefined, days: Weekd
  * to add on a training day, with no set days ("It varies"), or when an imported log already has a workout today.
  */
 export function firstWorkoutWeekChanges(
-  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'>,
+  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'> & { programType?: UserProfile['programType'] },
   workouts: WorkoutSession[],
   todayStr: string = localDateString()
 ): WeekDayChanges | undefined {
-  const days = trainingDaysOf(profile.habitAnchor);
+  const days = liftDaysOf(profile);
   const changes = weekChangesFor(profile.weekDayChanges, todayStr);
   if (days.length === 0 || isTrainingDate(todayStr, days, changes)) return profile.weekDayChanges;
   if (workouts.some((w) => w.completed && workoutDay(w) === todayStr)) return profile.weekDayChanges;
@@ -202,26 +250,31 @@ export function datesForWorkoutsLeft(input: {
 /**
  * The quiet "Missed Wednesday" on Program's next workout: training days that passed this week without a workout,
  * unless a workout on another day made them up. Days before the first workout ever, and days the athlete said they
- * can't make, were not missed.
+ * can't make, were not missed. On a program, days before its first workout weren't missed either (`programStart`:
+ * that workout's date, or null before it), and no more days are missed than the week has workouts left
+ * (`workoutsLeft`): 2 workouts on 3 training days leave a day spare.
  */
 export function missedDaysLabel(input: {
   workouts: WorkoutSession[];
   trainingDays: WeekdayShort[];
   todayStr: string;
   weekDayChanges?: WeekDayChanges;
+  programStart?: string | null;
+  workoutsLeft?: number;
 }): string | undefined {
   const monday = weekStart(input.todayStr);
   const trained = input.workouts.filter((w) => w.completed).map((w) => localDateString(new Date(getWorkoutCompletedAt(w)))).sort();
-  if (trained.length === 0) return undefined;
+  if (trained.length === 0 || input.programStart === null) return undefined;
+  const from = input.programStart && input.programStart > trained[0] ? input.programStart : trained[0];
   const passed = Array.from({ length: 7 }, (_, i) => localDateOffset(i, parseLocalDate(monday))).filter(
-    (d) => d < input.todayStr && d > trained[0] && isTrainingDate(d, input.trainingDays, input.weekDayChanges)
+    (d) => d < input.todayStr && d > from && isTrainingDate(d, input.trainingDays, input.weekDayChanges)
   );
   // Today's workout on a training day is today's own; on any other day it makes up an earlier one.
   const todayIsTrainingDay = isTrainingDate(input.todayStr, input.trainingDays, input.weekDayChanges);
   const done = trained.filter((d) => d >= monday && d <= input.todayStr && !(d === input.todayStr && todayIsTrainingDay));
   const open = passed.filter((d) => !done.includes(d));
-  const madeUp = done.filter((d) => !passed.includes(d) && d > trained[0]).length;
-  const missed = open.slice(madeUp).map((d) => parseLocalDate(d).toLocaleDateString('en-US', { weekday: 'long' }));
+  const madeUp = done.filter((d) => !passed.includes(d) && d > from).length;
+  const missed = open.slice(madeUp, input.workoutsLeft === undefined ? undefined : madeUp + input.workoutsLeft).map((d) => parseLocalDate(d).toLocaleDateString('en-US', { weekday: 'long' }));
   if (missed.length === 0) return undefined;
   return `Missed ${missed.length === 1 ? missed[0] : `${missed.slice(0, -1).join(', ')} and ${missed[missed.length - 1]}`}`;
 }
@@ -466,7 +519,7 @@ export function workoutWeekFor(input: {
     programType: profile.programType,
     plan,
     exerciseCatalog,
-    trainingDays: trainingDaysOf(profile.habitAnchor),
+    trainingDays: liftDaysOf(profile),
     weekDayChanges: weekChangesFor(profile.weekDayChanges, localDateString(new Date(input.now ?? Date.now()))),
     now: input.now,
     planNextWorkoutNumber: plan ? getNextProgramWorkoutNumber(workouts, plan, profile.planCycleStarts, profile.planStartWorkouts) : undefined,
@@ -740,14 +793,14 @@ export function evaluateHabitAnchor(
 export function forecastPlanWeek(input: {
   week: PlanWeekOverview;
   plan: TrainingPlan;
-  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'>;
+  profile: Pick<UserProfile, 'habitAnchor' | 'weekDayChanges'> & { programType?: UserProfile['programType'] };
   exerciseCatalog: ExerciseDefinition[];
   todayStr?: string;
   /** The workout loaded on the Workout tab (a workout chosen to do first goes first). */
   firstWorkoutNumber?: number;
 }): PlanWeekForecast | undefined {
   const todayStr = input.todayStr ?? localDateString();
-  const days = trainingDaysOf(input.profile.habitAnchor);
+  const days = liftDaysOf(input.profile);
   const changes = weekChangesFor(input.profile.weekDayChanges, todayStr);
   const byId = new Map(input.exerciseCatalog.map((d) => [d.id, d]));
   return planWeekForecast({

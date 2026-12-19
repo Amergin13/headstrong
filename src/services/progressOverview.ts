@@ -378,11 +378,11 @@ export function buildSingleGoalSummary(
       `Run: ${m.streakWeeks} weeks in a row at target; ${HABIT_WEEKS} weeks in a row builds the habit.`,
     ];
     if (m.weeksTracked > 0) facts.push(`History: ${m.weeksHit} of the ${m.weeksTracked} weeks trained hit the ${m.perWeek}-workout target.`);
+    facts.push('Each logged workout or 20-minute active day counts toward your week.');
     let fallback: string;
     const sparse = m.thisWeek === 0 && m.weeksTracked <= 1 && m.streakWeeks === 0;
     if (sparse) {
       fallback = `Log your first workout toward ${m.perWeek} a week. A 20-minute active day counts too.`;
-      facts.push('Each logged workout or 20-minute active day counts toward your week.');
     } else if (m.thisWeek >= m.perWeek) {
       fallback = `All ${m.perWeek} workouts done this week${m.streakWeeks >= 2 ? `, extending your run to ${m.streakWeeks} weeks in a row` : ''}. Any extra workout is a bonus; leave time to recover.`;
     } else {
@@ -396,7 +396,8 @@ export function buildSingleGoalSummary(
           : m.weeksHit > 0
           ? `You reached it in ${m.weeksHit} of the ${m.weeksTracked} weeks you trained; ${HABIT_WEEKS} in a row builds the habit.`
           : `Reaching it ${HABIT_WEEKS} weeks in a row builds the training habit.`;
-      fallback = `You need ${left} more ${left === 1 ? 'workout' : 'workouts'} by Sunday to reach ${m.perWeek} this week. ${run}`;
+      // A 20-minute active day counts toward the week, so a week whose lifting has moved on can still be reached.
+      fallback = `You need ${left} more ${left === 1 ? 'workout or 20-minute active day' : 'workouts or 20-minute active days'} by Sunday to reach ${m.perWeek} this week. ${run}`;
     }
     return {
       goalId: goal.id,

@@ -1052,7 +1052,7 @@ assert(
     onboardingModalSrc.includes("heading('Train to how you recovered')") &&
     onboardingModalSrc.includes('Where do you usually train?') &&
     onboardingModalSrc.includes('What do you have at home?') &&
-    onboardingModalSrc.includes('Import my plan or log') &&
+    onboardingModalSrc.includes('Import my program or log') &&
     onboardingModalSrc.includes('Start my first workout') &&
     onboardingModalSrc.includes('aria-valuemax={totalSteps}') &&
     !onboardingModalSrc.includes('Your baseline stats') &&
@@ -3836,6 +3836,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           return { id, s: last ? buildWeeklySummary({ profile: st.profile, workouts: st.workouts, exerciseCatalog: st.exercises, biometrics: st.biometrics, bodyweightKg: 80, formatWeight: (kg) => `${kg} kg`, week: wsOf(last), now: sundayEvening }) : undefined };
         });
         console.log(summaries.map(({ id, s }) => `${id}: ${s ? weeklySummaryFacts(s).join(' | ') : 'none'}`).join('\n'));
+        // With every day a training day, Sunday evening's next workout is tomorrow, said in lower case mid-sentence.
+        {
+          const st = buildScenarioState('mid-plan-normal' as never);
+          const last = st.workouts.filter((w) => w.completed).map((w) => w.date).sort().pop()!;
+          const everyDay = { ...st.profile, habitAnchor: { preferredDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] } } as UserProfile;
+          const withDays = buildWeeklySummary({ profile: everyDay, workouts: st.workouts, exerciseCatalog: st.exercises, biometrics: st.biometrics, bodyweightKg: 80, formatWeight: (kg) => `${kg} kg`, week: wsOf(last), now: sundayEvening });
+          assert(/is next \(tomorrow\)\.$/.test(withDays?.next ?? ''), `The week in review says when the next workout is, in lower case (${withDays?.next})`);
+        }
         const mid = summaries[0].s;
         const done = summaries[1].s;
         assert(
@@ -3853,7 +3861,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
             /^Week \d+ of \d+: [a-z]/.test(mid.phaseLine ?? '') &&
             done.records.length > 0 &&
             /^(?:Next: week \d+, [a-z]|Week \d+ carries on: )/.test(mid.next ?? '') &&
-            summaries.every(({ s }) => !s || weeklySummaryFacts(s).every((l) => !/ccumulation|alibration|stimulus|RIR|\bPRs?\b|Tap\b/.test(l))),
+            summaries.every(({ s }) => !s || weeklySummaryFacts(s).every((l) => !/ccumulation|alibration|stimulus|RIR|\bPRs?\b|Tap\b/.test(l))) &&
+            // Mid-sentence day words are lower case: "is next (tomorrow)".
+            summaries.every(({ s }) => !/\((?:Today|Tomorrow)\)/.test(s?.next ?? '')),
           'Week in review: shows Sunday 6 PM to Monday noon; workouts and hard sets, muscles on target, records, the weeks of the block, phase and next week'
         );
       }
@@ -4024,6 +4034,109 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           missedOn(trainedOn('2026-12-07'), ['Wed']) === undefined &&
           missedOn([]) === undefined,
         'A passed training day is named as missed unless made up, called off, or before the first workout'
+      );
+      // The days define the program: two full-body workouts on Mon, Tue, Thu and Fri go Mon and Thu, never back to back,
+      // and the week strip then plans no clash between them.
+      {
+        const spread = sched.spreadTrainingDays(['Mon', 'Tue', 'Thu', 'Fri'], 2);
+        const anchor = { preferredDays: ['Mon', 'Tue', 'Thu', 'Fri'] as ('Mon' | 'Tue' | 'Thu' | 'Fri')[] };
+        assert(
+          spread.join() === 'Mon,Thu' &&
+            sched.spreadTrainingDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 3).join() === 'Mon,Wed,Fri' &&
+            sched.spreadTrainingDays(['Tue', 'Thu'], 2).join() === 'Tue,Thu' &&
+            sched.trainingDaysForProgram(anchor, 'starter_2day')?.join() === 'Mon,Thu' &&
+            sched.trainingDaysForProgram(anchor, 'starter_4day') === undefined &&
+            sched.trainingDaysForProgram({ preferredDays: [] }, 'starter_2day') === undefined &&
+            sched.trainingDaysForProgram(anchor, 'muscle_building_6wk') === undefined,
+          `Fewer workouts than training days keep the days spread furthest apart (${spread.join()})`
+        );
+        const { buildStarterPlan: starter2 } = await import('../starterPlan');
+        const mbp = await import('../muscleBuildingProgram');
+        const twoDay = starter2('Lean Bulk', 'lift2');
+        const sat = new Date(2026, 11, 19, 10).getTime();
+        const strip = sched.buildWeekStrip({
+          workouts: [], nextSession: mbp.generatePlanWorkout(twoDay, 1), programType: 'starter_2day', plan: twoDay, exerciseCatalog: SEED_EXERCISES,
+          trainingDays: spread, now: sat, daysAfter: 6, planNextWorkoutNumber: 1,
+        });
+        const plannedOn = strip.filter((d) => d.status === 'planned');
+        assert(
+          plannedOn.map((d) => d.label).join() === 'Mon,Thu' && plannedOn.every((d) => !d.recoveryClash),
+          `Two full-body workouts on the spread days have no recovery clash (${plannedOn.map((d) => `${d.label}${d.recoveryClash ? ' clash' : ''}`).join()})`
+        );
+        // The same through the profile, as the Workout tab reads it: 4 days saved on the 2-day program lift on Mon and Thu,
+        // the weekly goal is 2, and the 4 days stay saved for a program with more workouts.
+        {
+          const { sessionsPerWeekTarget } = await import('../../services/athleteGoals');
+          const fourDays = { ...NEW_USER_PROFILE, programType: 'starter_2day', goalPhase: 'Lean Bulk', habitAnchor: { preferredDays: ['Mon', 'Tue', 'Thu', 'Fri'] } } as UserProfile;
+          const week = sched.workoutWeekFor({ profile: fourDays, workouts: [], activeWorkout: mbp.generatePlanWorkout(starter2('Lean Bulk', 'lift2'), 1), plan: starter2('Lean Bulk', 'lift2'), exerciseCatalog: SEED_EXERCISES, now: new Date(2026, 11, 19, 10).getTime() } as Parameters<typeof sched.workoutWeekFor>[0]);
+          const planned = week.filter((d) => d.status === 'planned').map((d) => d.label);
+          assert(
+            sched.liftDaysOf(fourDays).join() === 'Mon,Thu' &&
+              sched.liftDaysOf({ ...fourDays, programType: 'starter_4day' }).join() === 'Mon,Tue,Thu,Fri' &&
+              // The strip runs to next Tuesday: Full body A on Monday, and Tuesday a rest day (never back to back).
+              planned.join() === 'Mon' &&
+              week.find((d) => d.label === 'Tue')?.status === 'rest' &&
+              sessionsPerWeekTarget(fourDays).perWeek === 2,
+            `The program's lift days decide the strip and the weekly goal (${planned.join()}, goal ${sessionsPerWeekTarget(fourDays).perWeek})`
+          );
+        }
+      }
+      // Week 1 has one set fewer on purpose: the graph reads it as a lighter week, and the coach says so plainly.
+      {
+        const { answerWeeklySets } = await import('../../services/coachAnswers');
+        const kg1 = buildAthleteKnowledgeGraph([], [], SEED_EXERCISES, { ...NEW_USER_PROFILE, programType: 'starter_2day', goalPhase: 'Lean Bulk' } as UserProfile, {});
+        const back = kg1.muscleProfiles.find((m) => m.muscleKey === 'Back');
+        const said = answerWeeklySets('how many back sets this week', kg1);
+        assert(
+          back?.volumeStatus === 'lighter_week' && /first week, one set fewer on purpose/.test(said) && !/realisation|deload/i.test(said),
+          `In week 1 the coach reads fewer sets as planned, in plain words (${back?.volumeStatus}: ${said})`
+        );
+      }
+      // Just switched program: week 1 hasn't begun, so the last program's workouts aren't this week's sets (the Program
+      // card, the coach and the graph all read activePlanWeekVolume).
+      {
+        const { activePlanWeekVolume } = await import('../../services/storage');
+        const yesterday = new Date(Date.now() - 864e5);
+        const oldSet = { id: 'o1', targetWeightKg: 60, targetReps: 8, actualWeightKg: 60, actualReps: 8, completed: true, rir: 2, setType: 'working' };
+        const oldWorkout = {
+          id: 'old-4day', date: localDateString(yesterday), completedAt: yesterday.toISOString(), completed: true, planId: 'starter_4day', programWorkoutNumber: 1,
+          exercises: [{ id: 'e1', exerciseId: 'ex-lat-pulldown', name: 'Lat pulldown', pillar: 'pull', sets: [oldSet, { ...oldSet, id: 'o2' }, { ...oldSet, id: 'o3' }] }],
+        } as unknown as WorkoutSession;
+        const switched = activePlanWeekVolume({ ...NEW_USER_PROFILE, programType: 'starter_2day', goalPhase: 'Lean Bulk' } as UserProfile, [oldWorkout], SEED_EXERCISES);
+        const logged = Object.values(switched?.loggedSets ?? {}).reduce((a, e) => a + e.total, 0);
+        assert(
+          switched?.week === 1 && switched.anchored === false && logged === 0,
+          `A program not yet started counts no sets from the last program (${switched?.week}, ${logged} logged)`
+        );
+      }
+      // A strength gap closes on the movement's main lift: on 2 days the hinge gap adds a Romanian deadlift set, never a
+      // leg curl set, and says where the set goes ("each time you do it", not "each workout": it's in one of the two).
+      {
+        const { detectCoachInterventions } = await import('../../services/coachInterventions');
+        const ago = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+        const set = (kg: number) => ({ id: `s${Math.random()}`, targetWeightKg: kg, targetReps: 5, actualWeightKg: kg, actualReps: 5, completed: true, rir: 2, setType: 'working' });
+        const ex = (exerciseId: string, name: string, pillar: string, kg: number) => ({ id: `${exerciseId}-${Math.random()}`, exerciseId, name, pillar, sets: [set(kg), set(kg), set(kg)] });
+        const gapWorkouts = [3, 6, 9, 12].map((n) => ({
+          id: `gap-${n}`, name: 'Session', date: ago(n).slice(0, 10), completedAt: ago(n), completed: true, durationMinutes: 50,
+          exercises: [ex('ex-squat', 'Barbell Back Squat', 'Squat', 160), ex('ex-bench', 'Barbell Bench Press', 'Horizontal Push', 110), ex('ex-rdl', 'Barbell Romanian Deadlift', 'Hinge', 60), ex('ex-lat-pulldown', 'Lat Pulldown', 'Vertical Pull', 70)],
+        })) as unknown as WorkoutSession[];
+        const gapProfile = { ...NEW_USER_PROFILE, programType: 'starter_2day', goalPhase: 'Lean Bulk', bodyweightKg: 80, gender: 'male', onboardingCompleted: true } as UserProfile;
+        const hinge = detectCoachInterventions({ profile: gapProfile, workouts: gapWorkouts, biometrics: [], exerciseCatalog: SEED_EXERCISES, bodyweightEmaKg: 80, readinessState: 'Normal' }).find((i) => i.id === 'gap-Hinge');
+        assert(
+          hinge?.headline === 'Add a set of Romanian deadlift' && hinge.proposedChanges[0]?.targetExerciseId === 'ex-rdl' && /each time you do it/.test(hinge.reason ?? '') && !/each workout/.test(`${hinge.reason} ${hinge.rationale}`),
+          `A hinge strength gap adds a set to the Romanian deadlift, not the leg curl (${hinge?.headline} | ${hinge?.reason})`
+        );
+      }
+      // Saturday the 12th, training Tue, Thu and Fri, last trained the week before. A program with no workout yet has
+      // missed nothing (it was just picked); a 2-workout week misses at most 2 of the 3 days.
+      const satMissed = (programStart: string | null | undefined, workoutsLeft?: number) =>
+        sched.missedDaysLabel({ workouts: trainedOn('2026-12-04'), trainingDays: ['Tue', 'Thu', 'Fri'], todayStr: '2026-12-12', programStart, workoutsLeft });
+      assert(
+        satMissed(undefined) === 'Missed Tuesday, Thursday and Friday' &&
+          satMissed(null, 2) === undefined &&
+          satMissed('2026-12-04', 2) === 'Missed Tuesday and Thursday' &&
+          satMissed('2026-12-09', 2) === 'Missed Thursday and Friday',
+        `Missed days count from the program's first workout and never exceed the week's workouts (${satMissed('2026-12-04', 2)})`
       );
       const run = sched.backToBackTrainingDays(['Mon', 'Fri', 'Sat', 'Sun']);
       assert(
@@ -4452,7 +4565,14 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const allBest = weeklyMuscleSummary([m('Chest', 'Chest', 0, 12)]);
       const offPlan = weeklyMuscleSummary([m('Chest', 'Chest', 12, undefined), m('Calves', 'Calves', 4, undefined)]);
       const keep = weeklyMuscleSummary([m('Chest', 'Chest', 0, 5, 'Cut / Recomp'), m('Calves', 'Calves', 0, 4, 'Cut / Recomp')]);
-      const lighter = weeklyMuscleSummary([m('Chest', 'Chest', 0, 4)], { lighterWeek: true });
+      const lighter = weeklyMuscleSummary([m('Chest', 'Chest', 0, 4)], { lighterWeek: 'deload' });
+      // Week 1 has one set fewer on purpose: read as planned, and a workout that slips costs nothing against the floor.
+      const firstWeek = weeklyMuscleSummary([m('Chest', 'Chest', 0, 4)], { lighterWeek: 'start', without: { names: ['Full body B'], sets: { Chest: 2 } } });
+      // Four or more muscles a slipping workout would leave short: the count and the two biggest gaps.
+      const manyWithout = weeklyMuscleSummary(
+        [m('Chest', 'Chest', 0, 9), m('Back', 'Back', 0, 10), m('Quads', 'Quads', 0, 9), m('Hamstrings', 'Hamstrings', 0, 9), m('Biceps', 'Biceps', 0, 9)],
+        { without: { names: ['Full body A', 'Full body B'], sets: { Chest: 6, Back: 8, Quads: 6, Hamstrings: 6, Biceps: 6 } } }
+      );
       // Short on days (H1-19): line 2 says what the workouts that don't fit would cost, by muscle.
       const without = weeklyMuscleSummary(week3, { without: { names: ['Lower body B'], sets: { Hamstrings: 9, Chest: 1 } } });
       const withoutNone = weeklyMuscleSummary(week3, { without: { names: ['Upper body B'], sets: { Chest: 0.5 } } });
@@ -4461,7 +4581,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
       const weekDone = weeklyMuscleSummary([m('Chest', 'Chest', 0, 9), m('Hamstrings', 'Hamstrings', 0, 12)], { workoutsLeft: 0 });
       const manyLight = weeklyMuscleSummary([m('Chest', 'Chest', 0, 9), m('Back', 'Back', 0, 2), m('Calves', 'Calves', 0, 2), m('Biceps', 'Biceps', 0, 2), m('Triceps', 'Triceps', 0, 2)], { workoutsLeft: 1 });
       const rowLines = week3.map(muscleZoneLine);
-      const all = [mixed, allEnough, allBest, offPlan, keep, lighter, without, withoutNone, midWeek, weekDone, manyLight].flat();
+      const all = [mixed, allEnough, allBest, offPlan, keep, lighter, firstWeek, manyWithout, without, withoutNone, midWeek, weekDone, manyLight].flat();
       const scaleRows = buildProgramWeeklyMuscleVolumes({ workouts: [], exerciseCatalog: [], goalPhase: 'Lean Bulk' });
       assert(
         mixed.join(' / ') === 'On track for 2 of 4 muscles this week. / Calves and back are below target.' &&
@@ -4476,6 +4596,9 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           withoutNone[1] === 'Even without Upper body B this week, no muscle drops below its growth target.' &&
           !all.some((l) => /and \d+ more|Every muscle except|\bTap\b/.test(l)) &&
           lighter[0].startsWith('A lighter week') &&
+          firstWeek.join(' / ') === 'A comfortable first week: one set fewer on each exercise. / Sets go up in week 2, once you know your weights.' &&
+          /^Without Full body A and Full body B this week, 5 muscles won't get enough hard sets to grow, led by \w+ and \w+\.$/.test(manyWithout[1]) &&
+          !all.some((l) => /other muscles/.test(l)) &&
           rowLines.join(' | ') === 'Enough to grow | Too few to grow · needs 10 | Too few to grow · needs 8 | Most growth' &&
           scaleRows.every((r) => r.scale && r.scale.floor <= r.scale.rangeMin && r.scale.rangeMax <= r.scale.ceiling) &&
           [...all, ...rowLines].every((l) => runReadAloudQaGate(l).passed),
@@ -4581,6 +4704,16 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
           add.reason === 'It fits one more workout into this week; Lower body B moves into next week, and its sets still count. Next week goes back to Monday, Tuesday, Thursday and Friday.' &&
           sundayShort.options.every((o) => !('coachPrompt' in o)),
         `A rest day that fits one of two workouts left is offered as today, with the other moving to next week (${JSON.stringify(sundayShort?.options)})`
+      );
+    }
+    // Never two added days back to back: Saturday with Monday and Thursday as the days and both workouts left, the
+    // forecast adds Saturday only (not Saturday and Sunday, two full-body workouts in a row).
+    {
+      const weekend = planWeekForecast({ week: wk(['next', 'upcoming']), plan: fplan, isMainLift: (id) => mainIds.has(id), today: new Date('2026-12-05T10:00:00'), preferredDays: ['Mon', 'Thu'], usualDays: ['Mon', 'Thu'] });
+      const add = weekend?.options.find((o) => o.kind === 'add_day');
+      assert(
+        add?.days?.join() === 'Sat' && /Lower body A moves into next week/.test(add.reason),
+        `Added days are never back to back (${JSON.stringify(weekend?.options)})`
       );
     }
     // H1-19 PR 2: with training days, line 2 says which workout goes on which day; a day added is for this week only
@@ -6315,7 +6448,7 @@ console.log('\n[19. On-Device AI Coach (no hardware claims)]');
 
     const position = await ask('what week am i in');
     assert(
-      position.includes(`week ${week} of 6`) && position.includes(`${overview.completedCount} of ${plan.templates.length} sessions`) && planPosition(profile, workouts).week === week,
+      position.includes(`week ${week} of 6`) && position.includes(`${overview.completedCount} of ${plan.templates.length} workouts`) && !/accumulation|intensification|realisation|Phase \d/i.test(position) && planPosition(profile, workouts).week === week,
       `Coach: plan position is the Program page's (${position.slice(0, 90)})`
     );
     assert(/week \d of 6/i.test(await ask("give me today's briefing")) && (await ask("give me today's briefing")).toLowerCase().includes(`week ${week} of 6`), "Coach: the briefing's week follows the plan, not a stored counter");
@@ -7460,6 +7593,25 @@ const usual = sessionMinutesLeft(active);
           return { ...active, exercises: active.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((st) => (left > 0 && !st.isWarmup ? (left--, { ...st, completed: true, actualReps: st.targetReps, actualWeightKg: st.targetWeightKg }) : st)) })) };
         };
         const inSession = tick(4);
+        // Muscles recover, not workouts: a resting opening names the muscles, never "<workout> is still recovering".
+        {
+          const restNow = Date.now();
+          const yesterday = new Date(restNow - 20 * 3600_000);
+          const doneYesterday: WorkoutSession = {
+            ...tick(999),
+            id: 'rest-opening-yesterday',
+            completed: true,
+            date: localDateString(yesterday),
+            completedAt: yesterday.toISOString(),
+          };
+          const resting = ctx.buildCoachOpening({ ...base, workouts: [...workouts, doneYesterday], activeWorkout: { ...active, recoveryOverride: false }, place: { tab: 'train' }, now: restNow });
+          {
+            assert(
+              resting.id === 'workout-resting' && !/is still recovering/.test(resting.line) && /works muscles still recovering from your last workout/.test(resting.line) && /You can still train today/.test(resting.line),
+              `A resting opening names the recovering muscles and leaves training open (${resting.line})`
+            );
+          }
+        }
         const current = inSession.exercises.find((ex) => ex.sets.some((st) => !st.isWarmup && !st.completed))!;
         const openActive = ctx.buildCoachOpening({ ...base, activeWorkout: inSession, place: { tab: 'train' } });
         assert(
@@ -17221,8 +17373,8 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
 
     assert(
       screen1.includes('Your goal') &&
-        screen1Footer.includes('Import my plan or log') &&
-        screen1Footer.includes("primaryButton('Build my plan', () => goTo(2))") &&
+        screen1Footer.includes('Import my program or log') &&
+        screen1Footer.includes("primaryButton('Build my program', () => goTo(2))") &&
         screen2.includes('Where do you usually train?') &&
         screen2.includes('How long have you lifted?') &&
         screen3.includes('Read only. Stays on your phone unless you let the coach use Google') &&
@@ -18063,7 +18215,7 @@ Exercise,,Date,Workout,Sets,Reps,Tempo,Rest,Notes,Set 1,Set 2,Set 3,Set 4
     const progTabSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ProgramTab.tsx'), 'utf8');
     const importModalSrc74 = fs74.readFileSync(path74.join(process.cwd(), 'src/components/program/ImportProgramModal.tsx'), 'utf8');
     assert(
-      obSrc74.includes('Import my plan or log') &&
+      obSrc74.includes('Import my program or log') &&
         obSrc74.includes("importRow('spreadsheet'") &&
         obSrc74.includes("importRow('history'") &&
         obSrc74.includes('<ImportProgramModal') &&

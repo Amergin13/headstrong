@@ -1210,7 +1210,8 @@ export function muscleZoneLine(m: ExerciseWeeklyMuscleVolume): string {
 export function weeklyMuscleSummary(
   muscles: ExerciseWeeklyMuscleVolume[],
   opts: {
-    lighterWeek?: boolean;
+    /** A week with fewer sets on purpose (lighterBlockWeek): the comfortable start or the deload. */
+    lighterWeek?: 'start' | 'deload';
     /** The plan week's lifting workouts still to do (0 once the week is done). */
     workoutsLeft?: number;
     /** The workouts that don't fit this week: their names and the sets they give each muscle (plannedWeeklyMuscleSets). */
@@ -1246,7 +1247,9 @@ export function weeklyMuscleSummary(
   const workoutWord = (n: number) => `${n} remaining ${n === 1 ? 'workout' : 'workouts'}`;
 
   let lines: string[];
-  if (onPlan && opts.lighterWeek) {
+  if (onPlan && opts.lighterWeek === 'start') {
+    lines = ['A comfortable first week: one set fewer on each exercise.', 'Sets go up in week 2, once you know your weights.'];
+  } else if (onPlan && opts.lighterWeek) {
     lines = ['A lighter week: fewer hard sets on purpose.', 'Your body recovers before the next block.'];
   } else if (total === 0) {
     lines = ['No hard sets this week yet.', 'Each set you log counts towards its muscles.'];
@@ -1273,16 +1276,24 @@ export function weeklyMuscleSummary(
   }
 
   const without = opts.without;
-  if (!onPlan || !without || without.names.length === 0) return lines;
+  // A week with fewer sets on purpose isn't judged against the floor, so nothing it skips is a shortfall.
+  if (!onPlan || opts.lighterWeek || !without || without.names.length === 0) return lines;
   const workouts = series(without.names);
+  const setsWithout = (m: ExerciseWeeklyMuscleVolume) => Math.max(0, weekMuscleSets(m) - (without.sets[m.muscleKey] ?? 0));
+  // Biggest shortfall first; up to 3 named, with more the count and the two biggest (never "and N other muscles").
   const dropping = zones
     .filter((z) => z.zone !== 'too_few' && z.m.scale)
-    .filter((z) => muscleVolumeZone(Math.max(0, weekMuscleSets(z.m) - (without.sets[z.m.muscleKey] ?? 0)), z.m.scale!) === 'too_few')
-    .map((z) => lower(z.m));
+    .filter((z) => muscleVolumeZone(setsWithout(z.m), z.m.scale!) === 'too_few')
+    .map((z) => z.m)
+    .sort((a, b) => b.scale!.floor - setsWithout(b) - (a.scale!.floor - setsWithout(a)))
+    .map(lower);
+  const enough = keep ? 'keep muscle' : 'grow';
   const costLine =
     dropping.length === 0
       ? `Even without ${workouts} this week, no muscle drops below its ${target}.`
-      : `Without ${workouts} this week, your ${series(dropping.length > 3 ? [...dropping.slice(0, 2), `${dropping.length - 2} other muscles`] : dropping)} won't get enough hard sets to ${keep ? 'keep muscle' : 'grow'}.`;
+      : dropping.length <= 3
+        ? `Without ${workouts} this week, your ${series(dropping)} won't get enough hard sets to ${enough}.`
+        : `Without ${workouts} this week, ${dropping.length} muscles won't get enough hard sets to ${enough}, led by ${dropping[0]} and ${dropping[1]}.`;
   return [lines[0], costLine];
 }
 

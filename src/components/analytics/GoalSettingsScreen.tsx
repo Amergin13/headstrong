@@ -9,7 +9,9 @@ import {
   TRAINING_WEEKDAYS,
   backToBackTrainingDays,
   formatTrainingDays,
+  liftDaysOf,
   trainingDaysAnswered,
+  trainingDaysForProgram,
   trainingDaysOf,
 } from '../../services/sessionSchedule';
 import {
@@ -96,7 +98,10 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
     else setDayDraft(next);
   };
   const planLifts = resolveActivePlan(profile).templates.filter((t) => t.week === 1 && !isActiveSlot(t)).length;
-  const tooClose = backToBackTrainingDays(dayDraft);
+  // The days the program lifts on from the days picked (2 workouts on 4 days: the 2 furthest apart), the one rule the
+  // Workout strip and Program use.
+  const draftLiftDays = profile.programType ? trainingDaysForProgram({ preferredDays: dayDraft }, profile.programType) : undefined;
+  const tooClose = backToBackTrainingDays(draftLiftDays ?? dayDraft);
   const varies = dayDraft.length === 0 && trainingDaysAnswered(profile.habitAnchor);
   const daysCaption =
     dayDraft.length > 0 && dayDraft.length < MIN_TRAINING_DAYS
@@ -109,7 +114,9 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
           ? `${formatTrainingDays(tooClose, true)} are in a row, so some muscles won't have recovered by the next workout. A day off between them helps.`
           : dayDraft.length < planLifts
             ? `Your program has ${planLifts} workouts a week, so on ${dayDraft.length} days each program week takes a little longer. Nothing is skipped.`
-            : `${formatTrainingDays(dayDraft)}: your workouts go on these days in program order.`;
+            : draftLiftDays
+              ? `${formatTrainingDays(dayDraft)}: your program lifts on ${formatTrainingDays(draftLiftDays)}, the days furthest apart.`
+              : `${formatTrainingDays(dayDraft)}: your workouts go on these days in program order.`;
   const customised = Boolean(profile.goalSettings);
   const ownGoals = goals.filter((g) => g.id.startsWith(CUSTOM_GOAL_PREFIX));
   const goalCount = PLAN_GOAL_COUNT + ownGoals.length;
@@ -169,7 +176,9 @@ export const GoalSettingsScreen: React.FC<GoalSettingsScreenProps> = ({ profile,
         </div>
         <p className="wk-body mt-2 max-w-prose">
           {savedDays.length > 0
-            ? `Your workouts go on these days in program order, and your weekly goal is ${savedDays.length} workouts. Workouts and active days of 20 minutes or more both count.`
+            ? `${
+                liftDaysOf(profile).length < savedDays.length ? 'Your program picks its days from these' : 'Your workouts go on these days in program order'
+              }, and your weekly goal is ${perWeek} workouts. Workouts and active days of 20 minutes or more both count.`
             : 'Pick the days you can train and your workouts go on them in program order. Or let it vary: each workout goes on the first day your muscles have recovered.'}
         </p>
         <div role="group" aria-labelledby="goal-days" className="grid grid-cols-7 gap-2 mt-4">

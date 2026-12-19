@@ -46,7 +46,7 @@ import { GOAL_RATE, weightPace } from './progressSeries';
 import { WEIGHT_STEADY_KG } from './compositionOverview';
 import { calculateBestPillarDetails } from './storage';
 import { strengthTrend } from './strengthTrend';
-import { trainingDaysOf } from './sessionSchedule';
+import { liftDaysOf } from './sessionSchedule';
 import { isLoggedWorkingSet as isDone, setWeightKg as weightOf } from '../engine/sets';
 
 export type GoalKind = 'outcome' | 'process';
@@ -238,7 +238,7 @@ export const MAX_SESSIONS_PER_WEEK = 7;
  */
 export function sessionsPerWeekTarget(profile: UserProfile): { perWeek: number; planPerWeek: number; fromPlan: boolean } {
   const planPerWeek = resolveActivePlan(profile).workoutsPerWeek;
-  const days = trainingDaysOf(profile.habitAnchor).length;
+  const days = liftDaysOf(profile).length;
   if (days >= MIN_SESSIONS_PER_WEEK) return { perWeek: days, planPerWeek, fromPlan: days === planPerWeek };
   const own = profile.goalSettings?.sessionsPerWeek;
   const valid = typeof own === 'number' && Number.isInteger(own) && own >= MIN_SESSIONS_PER_WEEK && own <= MAX_SESSIONS_PER_WEEK;
@@ -1472,7 +1472,7 @@ function programAnswer(input: {
       text: phase === 'Cut / Recomp' ? 'Core lifts are as strong as when the program started, which is the aim while you lose fat.' : `Core lifts are the same as when the program started.${later}`,
     });
   } else {
-    points.push({ label: 'Strength', text: 'Nothing to compare yet. Do your main lifts a second time to see your trend.' });
+    points.push({ label: 'Strength', text: 'Nothing to compare in this program yet. Do its main lifts a second time to see your trend.' });
   }
 
   // Size has its own line only when it was measured and is what keeps the verdict from a yes.
@@ -1606,12 +1606,13 @@ export function buildPlanGoalStory(input: AthleteGoalsInput & { plan: TrainingPl
     lines: [line1, line2],
     design: planDesignLine(plan, phase),
     paceLine: goalPaceLine(weightPace(biometrics, phase), phase, fmtKg),
+    // Body weight is the athlete's, not the program's: the same pace as the Main goal card and Body, from day 1 of a program.
     signs,
     answer: programAnswer({
       phase,
       verdict,
       signs,
-      pace,
+      pace: pace ?? weightPace(biometrics, phase),
       expectation: profileOfGoal.expectation,
       lifts: changes,
       setsRising: loggedSetsRising(overview),
