@@ -559,35 +559,30 @@ Screens that render are not proof that the app works. Using the app end to end o
 
 ### H1-21 The program fits the athlete's week
 
-**Outcome:** 2, 3, 4 and 5 training days each get a program that fills a 6-week block in 6 calendar weeks, with every major muscle inside the new-lifter weekly range every week. From `docs/PROGRAM_REVIEW.md` (findings 2, 3 and 6); `npm run audit:programs` measures it.
+**Outcome:** the anchor days decide the program: 2 days get two full-body workouts, 3 days three full-body workouts, 4 days four upper/lower workouts. Missed and moved workouts are the queue's job (H1-14, H1-19), not more programs. From `docs/PROGRAM_REVIEW.md`; `npm run audit:programs` measures it.
 
-- [ ] A 2-day layout: two full-body workouts, every major muscle in both, 3–4 sets on the main lifts, 50–60 minutes. Onboarding and Program say plainly that 2 days builds more slowly; active days count toward the weekly habit.
-- [ ] 5 or more days: at most 4 lifting workouts a week; the other chosen days are active days, and the block stays 6 calendar weeks.
-- [ ] Full-body weeks give each muscle about the same sets every week (rear shoulders 4.5 and 11 sets in alternate weeks today).
-- [ ] Suite 85 checks every layout on its days against the weekly ranges and the 45–60 minute rule.
+- [x] A 2-day program: two full-body workouts, every major muscle in both, inside the new-lifter range, 45–60 minutes in full weeks; picked from 2 training days, in the Program menu and switchable by the coach.
+- [ ] 5 or more days: lift on 4 of them, the others are active days, so the block stays 6 calendar weeks.
 
 **Done when:** the program audit shows no muscle below the new-lifter range on any number of days, and every block takes 6 calendar weeks.
 
 ### H1-22 The program grows with the lifter
 
-**Outcome:** intermediate and experienced lifters get a weekly dose inside the app's own range, and a finished block leads to a next one that says what changed. From `docs/PROGRAM_REVIEW.md` (findings 4 and 5).
+**Outcome:** lifters who aren't new get a weekly dose inside the app's own range. From `docs/PROGRAM_REVIEW.md` (findings 4 and 5).
 
-- [ ] Experience changes the program: more sets on the main exercises, and extra side-shoulder, rear-shoulder and calf work, inside 60 minutes (or an intermediate layout: your decision).
-- [ ] After a finished block the athlete is offered the next one: sets added where they fell short, changed exercises, or the intermediate layout once their estimated maxes reach the intermediate standards. Program and the coach say what changed and why.
-- [ ] The muscle screen never says a lifter following the program is below their usual range.
+- [ ] Experience changes the program: a 4th set on the main exercises for intermediate and experienced lifters, inside 60 minutes.
+- [ ] After a finished block, the next one starts from the weights reached, with one more set on muscles that fell short; Program says what changed.
 
-**Done when:** the program audit shows an intermediate lifter inside range on 3 and 4 days, and a second block differs from the first in the way the athlete was told.
+**Done when:** the program audit shows an intermediate lifter inside range on 3 and 4 days.
 
 ### H1-23 Imported programs keep their method
 
-**Outcome:** an imported program keeps its own effort targets, is fitted to the athlete's days, and the athlete sees how it compares with the weekly ranges. From `docs/PROGRAM_REVIEW.md` (findings 7–10).
+**Outcome:** an imported program runs as written. From `docs/PROGRAM_REVIEW.md` (findings 7 and 8).
 
-- [ ] Read RPE, RIR and %1RM columns, keep them as targets, and name the columns used in the import summary. An imported "phase 2" no longer becomes 1 rep in the tank.
-- [ ] After importing, ask for the athlete's days (or read them from the sheet) and say how the sheet's weeks fit them.
-- [ ] A fit report after importing, from the same functions as the built-in checks: muscles with no direct work, below or far above range, workouts over 75 minutes. It changes nothing.
-- [ ] A one-week sheet asks once: follow it exactly, or add Treise's block (easier week 1, heavier week 5, deload week 6).
+- [ ] Read RPE, RIR and %1RM columns as the targets (RPE 8 = 2 reps in the tank; a percentage becomes a weight from the estimated max), and drop the rule that gives an imported "phase 2" 1 rep in the tank.
+- [ ] Ask for training days after an import, as for Treise's programs.
 
-**Done when:** a sheet written with RPE or percentages imports with those targets, and every import ends with the fit report.
+**Done when:** a sheet with RPE or percentages imports with those targets, and an imported athlete's workouts land on their days.
 
 ### H3-01 Nutrition on one phone
 

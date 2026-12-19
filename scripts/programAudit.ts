@@ -13,7 +13,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { buildStarterPlan, StarterLayout } from '../src/engine/starterPlan';
+import { buildStarterPlan, starterLayoutFor, StarterLayout } from '../src/engine/starterPlan';
 import { isActiveSlot } from '../src/engine/muscleBuildingProgram';
 import { plannedWeeklyMuscleSets } from '../src/services/storage';
 import { SEED_EXERCISES } from '../src/services/seedData';
@@ -23,12 +23,12 @@ import { planTypeForTrainingDays } from '../src/services/sessionSchedule';
 import type { ExperienceLevel, GoalPhase } from '../src/engine/types';
 
 const GOALS: GoalPhase[] = ['Lean Bulk', 'Cut / Recomp', 'Maingain'];
-const LAYOUTS: StarterLayout[] = ['lift3_active1', 'lift4'];
+const LAYOUTS: StarterLayout[] = ['lift2', 'lift3_active1', 'lift4'];
 const DAYS = [2, 3, 4, 5];
 const LEVELS: ExperienceLevel[] = ['new', 'intermediate'];
 const MUSCLES = Object.keys(HYPERTROPHY_VOLUME_LANDMARKS).filter((m) => m !== 'FrontDelts');
-const LAYOUT_NAME: Record<StarterLayout, string> = { lift3_active1: '3 full-body workouts + 1 active day', lift4: '4 upper/lower workouts' };
-const layoutFor = (days: number): StarterLayout => (planTypeForTrainingDays(days) === 'starter_4day' ? 'lift4' : 'lift3_active1');
+const LAYOUT_NAME: Record<StarterLayout, string> = { lift2: '2 full-body workouts', lift3_active1: '3 full-body workouts + 1 active day', lift4: '4 upper/lower workouts' };
+const layoutFor = (days: number): StarterLayout => starterLayoutFor(planTypeForTrainingDays(days));
 
 type Sets = Record<string, number>;
 const round = (n: number) => Math.round(n * 10) / 10;

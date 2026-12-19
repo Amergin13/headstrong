@@ -46,6 +46,8 @@ interface StarterExercise {
    * one to borrow; it is scaled to each athlete like every plan weight.
    */
   defaultWeightKg?: number;
+  /** Working sets in a full week, when not STARTER_BASE_SETS. */
+  baseSets?: number;
 }
 
 /** Workout A: squat, horizontal press, vertical pull, hinge, side shoulders, triceps, calves. */
@@ -90,6 +92,8 @@ export const STARTER_HEAVY_WEEK_MAIN_REST_SECONDS = 180;
 
 /** Sessions a week: 4, because exercising at least 4 times a week for 6 weeks is linked to forming the habit (Kaushal & Rhodes, 2015). */
 export const STARTER_SESSIONS_PER_WEEK = 4;
+/** Workouts a week in the 2-day layout: the athlete's two training days. */
+export const STARTER_TWO_DAY_SESSIONS_PER_WEEK = 2;
 export const STARTER_WEEKS = 6;
 export const STARTER_WORKOUT_COUNT = STARTER_SESSIONS_PER_WEEK * STARTER_WEEKS;
 
@@ -173,7 +177,7 @@ function toTemplate(ex: StarterExercise, order: string, week: number, goal: Goal
     exerciseId: ex.exerciseId,
     pillar: ex.pillar,
     equipment: ex.equipment,
-    sets: blockSetCount(STARTER_BASE_SETS, week, { smallMuscle: isSmall, goalPhase: goal }),
+    sets: blockSetCount(ex.baseSets ?? STARTER_BASE_SETS, week, { smallMuscle: isSmall, goalPhase: goal }),
     reps: blockRepRangeText(STARTER_REP_RANGES[goal][ex.role], week),
     tempo: '2010',
     restSeconds: ex.role === 'main' && blockWeek(week).phase === 'intensification' ? STARTER_HEAVY_WEEK_MAIN_REST_SECONDS : STARTER_REST_SECONDS[ex.role],
@@ -181,8 +185,49 @@ function toTemplate(ex: StarterExercise, order: string, week: number, goal: Goal
   };
 }
 
-/** The two ways to run the starter plan. Both are 24 sessions, 4 a week. */
-export type StarterLayout = 'lift3_active1' | 'lift4';
+/** The ways to run the starter plan, one per number of training days: 2 (12 workouts), 3 + an active day, or 4 (24 sessions). */
+export type StarterLayout = 'lift2' | 'lift3_active1' | 'lift4';
+
+/** Workouts in each week of a layout. */
+export const starterSessionsPerWeek = (layout: StarterLayout): number => (layout === 'lift2' ? STARTER_TWO_DAY_SESSIONS_PER_WEEK : STARTER_SESSIONS_PER_WEEK);
+
+/**
+ * Two training days: two full-body workouts, every major muscle in both, so each is trained twice a week, which grows
+ * muscle more than once (Schoenfeld, Ogborn & Krieger, 2016), and full body is the usual advice for 2–3 days a week
+ * (ACSM progression models, 2009). Upper/lower over 2 days would train each muscle once a week. Each workout pairs
+ * lifts for muscles far apart so it still fits an hour (SESSION_LENGTH).
+ */
+// With two days, the back gets a 4th set on its one pulling lift each workout, so it reaches its weekly range.
+// A squats and B hinges, so neither workout carries all three main lifts.
+const TWO_DAY_A: StarterExercise[] = [
+  WORKOUT_A[0], // Back squat
+  WORKOUT_A[1], // Bench press
+  { ...WORKOUT_A[2], baseSets: 4 }, // Lat pulldown
+  WORKOUT_A[4], // Dumbbell lateral raise
+  WORKOUT_B[4], // Seated leg curl
+  WORKOUT_B[6], // Face pull
+  WORKOUT_A[5], // Triceps pushdown
+  WORKOUT_A[6], // Standing calf raise
+];
+const TWO_DAY_B: StarterExercise[] = [
+  WORKOUT_A[3], // Romanian deadlift
+  WORKOUT_B[0], // Leg press
+  WORKOUT_B[3], // Incline dumbbell press
+  { ...WORKOUT_B[2], baseSets: 4 }, // Seated cable row
+  { name: 'Cable Lateral Raise', exerciseId: 'ex-cable-lateral-raise', pillar: 'Vertical Push', equipment: 'cable', role: 'small' },
+  WORKOUT_B[6], // Face pull
+  WORKOUT_B[5], // Incline dumbbell curl
+  WORKOUT_B[7], // Seated calf raise
+];
+const TWO_DAY_A_GROUPS: string[][] = [
+  ['ex-lat-pulldown', 'ex-db-lateral-raise'],
+  ['ex-leg-curl', 'ex-face-pull'],
+  ['ex-tricep-pushdown', 'ex-standing-calf-raise'],
+];
+const TWO_DAY_B_GROUPS: string[][] = [
+  ['ex-cable-row', 'ex-cable-lateral-raise'],
+  ['ex-face-pull', 'ex-bicep-curl', 'ex-seated-calf-raise'],
+];
 
 /**
  * Upper/lower days for the 4-day layout. Weekly hard sets per muscle match the 3-day full-body
@@ -221,6 +266,7 @@ const LOWER_B: StarterExercise[] = [
 ];
 
 const DAYS: ProgramWorkoutTemplate['dayOfWeek'][] = ['Monday', 'Wednesday', 'Friday', 'Saturday'];
+const TWO_DAYS: ProgramWorkoutTemplate['dayOfWeek'][] = ['Monday', 'Friday'];
 
 function liftTemplate(
   workoutNumber: number,
@@ -230,14 +276,15 @@ function liftTemplate(
   splitDay: ProgramWorkoutTemplate['splitDay'],
   exercises: StarterExercise[],
   goal: GoalPhase,
-  groups: string[][] = []
+  groups: string[][] = [],
+  days: ProgramWorkoutTemplate['dayOfWeek'][] = DAYS
 ): ProgramWorkoutTemplate {
   const phase = starterPhaseForWeek(week);
   const codes = orderCodes(exercises, groups);
   return {
     workoutNumber,
     week,
-    dayOfWeek: DAYS[dayIdx],
+    dayOfWeek: days[dayIdx],
     phase,
     title,
     splitDay,
@@ -251,15 +298,20 @@ function liftTemplate(
  * - 'lift3_active1': each week is 3 full-body workouts (A B A, then B A B, so nothing is trained two
  *   days running) and 1 active day.
  * - 'lift4': each week is Upper A, Lower A, Upper B, Lower B.
+ * - 'lift2': each week is Full Body A and Full Body B (TWO_DAY_A, TWO_DAY_B).
  */
 export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = 'lift3_active1'): ProgramWorkoutTemplate[] {
   if (!STARTER_REP_RANGES[goal]) goal = 'Lean Bulk';
   const templates: ProgramWorkoutTemplate[] = [];
   let liftIndex = 0;
+  const perWeek = starterSessionsPerWeek(layout);
   for (let week = 1; week <= STARTER_WEEKS; week++) {
-    for (let slot = 0; slot < STARTER_SESSIONS_PER_WEEK; slot++) {
-      const workoutNumber = (week - 1) * STARTER_SESSIONS_PER_WEEK + slot + 1;
-      if (layout === 'lift4') {
+    for (let slot = 0; slot < perWeek; slot++) {
+      const workoutNumber = (week - 1) * perWeek + slot + 1;
+      if (layout === 'lift2') {
+        const isA = slot === 0;
+        templates.push(liftTemplate(workoutNumber, week, slot, isA ? 'Full Body A' : 'Full Body B', isA ? 'Push' : 'Pull', isA ? TWO_DAY_A : TWO_DAY_B, goal, isA ? TWO_DAY_A_GROUPS : TWO_DAY_B_GROUPS, TWO_DAYS));
+      } else if (layout === 'lift4') {
         const days: [string, ProgramWorkoutTemplate['splitDay'], StarterExercise[]][] = [
           ['Upper Body A', 'Upper', UPPER_A],
           ['Lower Body A', 'Legs', LOWER_A],
@@ -294,6 +346,10 @@ export function buildStarterTemplates(goal: GoalPhase, layout: StarterLayout = '
 
 const planCache = new Map<string, TrainingPlan>();
 
+/** The plan id of each layout, and back. */
+export const STARTER_PLAN_ID: Record<StarterLayout, 'starter_2day' | 'starter_6wk' | 'starter_4day'> = { lift2: 'starter_2day', lift3_active1: 'starter_6wk', lift4: 'starter_4day' };
+export const starterLayoutFor = (id?: string): StarterLayout => (id === 'starter_2day' ? 'lift2' : id === 'starter_4day' ? 'lift4' : 'lift3_active1');
+
 /** The starter plan for the athlete's goal and layout (one shared object per combination). */
 export function buildStarterPlan(goal: GoalPhase, layout: StarterLayout = 'lift3_active1'): TrainingPlan {
   const cacheKey = `${goal}|${layout}`;
@@ -301,9 +357,9 @@ export function buildStarterPlan(goal: GoalPhase, layout: StarterLayout = 'lift3
   if (cached) return cached;
   const planGoal: GoalPhase = STARTER_REP_RANGES[goal] ? goal : 'Lean Bulk';
   const plan: TrainingPlan = {
-    id: layout === 'lift4' ? 'starter_4day' : 'starter_6wk',
+    id: STARTER_PLAN_ID[layout],
     name: '6-Week Starter Program',
-    workoutsPerWeek: STARTER_SESSIONS_PER_WEEK,
+    workoutsPerWeek: starterSessionsPerWeek(layout),
     templates: buildStarterTemplates(planGoal, layout),
     phases: starterPhases(planGoal),
     targetRirForPhase: (phase) => blockRir(phase === 1 ? 4 : phase === 2 ? 5 : 6, planGoal).finalRir,

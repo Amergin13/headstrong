@@ -578,6 +578,7 @@ export function normalizeProgramTypeTag(programType?: string | null): string {
   if (!programType) return 'starter_6wk';
   if (programType.startsWith('custom_plan')) return 'custom_plan';
   const known = new Set([
+    'starter_2day',
     'starter_6wk',
     'starter_4day',
     'muscle_building_6wk',

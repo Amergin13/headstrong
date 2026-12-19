@@ -6,7 +6,7 @@ Written 2026-12-19, before going to market. It covers Treise's own programs, imp
 
 - **The 3-day and 4-day programs are sound for new lifters.** Every muscle lands inside the new-lifter weekly range, workouts take 45–60 minutes in full weeks, and the block (four building weeks, a heavy week, a deload) follows the evidence written in `starterPlan.ts`.
 - **Progression is sound.** In a 13-week simulation the weight Treise sets kept pace with a lifter's true strength on every day count and for new and intermediate lifters (details below). Double progression, the heavy week's weight jump and the deload all behave as written.
-- **2-day athletes are short-changed.** They get the 4-session program spread over 2 days: about 5–6 hard sets per muscle a week, below the new-lifter range for back, side and rear shoulders, and the "6-week" block takes them 9 calendar weeks.
+- **The anchor days decide the program.** 2 days get two full-body workouts, 3 days three full-body workouts, 4 days four upper/lower workouts. Missed and moved workouts are handled by the queue (H1-14, H1-19), not by more programs. The 2-day program was added with this review: before it, 2-day athletes got the 3-day program spread thin (back 6 sets against a range of 8, and the block took 9 calendar weeks).
 - **Lifters who aren't new get a beginner's dose.** Everyone gets the same starter program. For an intermediate lifter it sits below the app's own weekly range on 9–10 muscles, and the app says so on the muscle screen ("On program… The usual range at your experience is 14–22").
 - **After 6 weeks the same block starts again.** Weights carry over, but the exercises, sets and structure stay the same. Nothing moves a lifter on.
 - **Imported programs keep their exercises but lose their method.** Effort and percentage columns (RPE, RIR, %1RM) aren't read, every set becomes "about 2 reps in the tank", one-week sheets repeat flat for 6 weeks with no deload, and nothing checks the sheet against the athlete's days or the weekly ranges.
@@ -14,20 +14,20 @@ Written 2026-12-19, before going to market. It covers Treise's own programs, imp
 
 ## How each number of days is served today
 
-Onboarding asks "Which days can you train?" (2 or more, or "It varies"). `planTypeForTrainingDays` picks the program: 4 or more days get 4 upper/lower workouts, anything less gets 3 full-body workouts plus an active day. The queue lays lifting workouts onto the chosen days in order and skips the active day (`sessionSchedule.ts`), and a plan week ends when its workouts are done, not when the calendar week ends.
+Onboarding asks "Which days can you train?" (2 or more, or "It varies"). `planTypeForTrainingDays` picks the program: 2 days get 2 full-body workouts, 3 days (or "It varies") get 3 full-body workouts plus an active day, 4 or more get 4 upper/lower workouts. The queue lays lifting workouts onto the chosen days in order and skips the active day (`sessionSchedule.ts`), and a plan week ends when its workouts are done, not when the calendar week ends.
 
 | Days | Program | Calendar weeks for the 6-week block | Typical week, new lifter | Typical week, intermediate lifter |
 |---|---|---|---|---|
-| 2 | 3 full-body + active day | 9 | Below range: side shoulders 4.5/6, rear shoulders 5.5/6, back 6/8 | Below on 11 muscles (chest 6/12, back 6/14, quads 6/12…) |
+| 2 | 2 full-body | 6 | All in range | Below on 11 muscles (chest 6/12, back 8/14, quads 6/12…) |
 | 3 | 3 full-body + active day | 6 | All in range | Below on 10 muscles (back 9/14, chest 9/12, side shoulders 7/16…) |
 | 4 | 4 upper/lower | 6 | All in range | Below on 10 muscles (calves 6/16, rear shoulders 6/14, biceps 7.5/12…) |
 | 5 | 4 upper/lower | 5 | All in range; hamstrings up to 18 sets in one week | Below on 5 muscles |
 
 ### What athletes on each number of days need
 
-**2 days.** Usually short on time: parents, shift workers, people coming back. They need every muscle trained in both workouts, a little more work per workout (3–4 sets on the big lifts, about 60 minutes), and honest copy: 2 days builds muscle more slowly, and it is still worth doing. The habit research behind the program (4 sessions a week) can still apply if 2 active days join the 2 workouts. Today they get the 3-day program spread thin: muscles trained only in workout B (rear shoulders, leg curl, biceps) come round about once every 10 days, and the program's "Week 3 of 6" lasts about a week and a half.
+**2 days.** Usually short on time: parents, shift workers, people coming back. Two full-body workouts rather than upper/lower, because upper/lower on 2 days trains each muscle once a week and full body trains it twice. Workout A squats, B hinges (Romanian deadlift then leg press), so neither carries all three heavy lifts; both have a press, a back exercise with a 4th set, side and rear shoulders, an arm and calves. 8 back sets a week, every other muscle 6–8, 50–59 minutes in full weeks (`starterPlan.ts`, `TWO_DAY_A` / `TWO_DAY_B`).
 
-**3 days.** The program's home ground, and the best fit today. One thing to fix: the A B A / B A B pattern makes a muscle trained in only one workout swing between weeks. Rear shoulders get 4.5 sets in an A B A week and 11 in a B A B week, and biceps 7.5 and 12.5. The "This week" card compares each week with its own plan, so it isn't wrong, but the weekly dose a muscle actually gets is uneven.
+**3 days.** The program's home ground. It alternates A B A / B A B, the usual full-body pattern, so a muscle trained in only one workout gets more one week and less the next (rear shoulders 4.5 and 11 sets); over two weeks it evens out, and the "This week" card compares each week with its own plan. No change.
 
 **4 days.** Upper/lower suits this well: each muscle twice a week, shorter workouts (lower days 46–51 minutes). Calves (6 sets) and rear shoulders (6) are at the bottom of the new-lifter range, and core has 3.
 
@@ -55,28 +55,24 @@ Most severe first.
 
 1. **Personal data and a private program ship to everyone.** The owner's 2017 spreadsheet (training log, bodyweight and body measurements) is a string in `spreadsheetProgramImport.ts`, bundled into the main JavaScript file. The owner-only program in `muscleBuildingProgram.ts` is bundled too, and only its menu entry is gated. If either came from a paid coach, distributing it may also break its licence. **Do:** remove both from the repository and the bundle. Let the owner import their own files on their own phone, as anyone else would, and keep the import tests on an invented sheet. Removing them from git history is a separate decision (H1-08).
 
-2. **2 days a week has no program of its own.** **Do:** add a 2-day layout (two full-body workouts, every major muscle in both, 3–4 sets on the main lifts, 50–60 minutes), so a 6-week block takes 6 weeks. Say plainly in onboarding and on Program that 2 days builds more slowly. Count active days toward the weekly habit. (H1-21)
+2. **2 days a week had no program of its own.** **Done in this change:** two full-body workouts, picked when the athlete chooses 2 days, in the Program menu as "Lift 2 days", and switchable by the coach. Every muscle is inside the new-lifter range and a 6-week block takes 6 weeks. (H1-21)
 
-3. **5 or more days run the 4-day program early.** **Do:** cap lifting workouts at 4 a week; extra chosen days become active days or an optional short arms-and-shoulders workout, and the block stays 6 calendar weeks. (H1-21)
+3. **5 or more days run the 4-day program early.** **Do:** lift on 4 of the chosen days; the others are active days, and the block stays 6 calendar weeks. (H1-21)
 
 4. **Experience doesn't change the program.** **Do:** give intermediate and experienced lifters more weekly sets. The smallest change: base sets go from 3 to 4 on their main exercises, and an extra exercise for side shoulders, rear shoulders and calves, inside 60 minutes. Or write an intermediate layout. Either way, the program and the muscle screen then agree. (H1-22)
 
 5. **The block never moves on.** **Do:** after a completed block, offer the next one: the same program with one more set on the muscles that fell short, or changed exercises for variety, or a move to the intermediate layout once the lifter's estimated maxes reach the intermediate standards (`kilgoreStandards.ts`). The coach and Program tell the athlete what changed and why. (H1-22)
 
-6. **Full-body weeks are uneven.** **Do:** put a rear-shoulder and an arm exercise in both full-body workouts, or plan the weekly dose over an A + B pair, so each muscle gets about the same sets every week. (H1-21)
+6. **Full-body weeks alternate.** The 3-day A B A / B A B pattern is standard and evens out over two weeks. No change.
 
 7. **Imported programs lose effort and percentage targets.** The parser reads sets, reps, weight, tempo and rest only. **Do:** read RPE, RIR and %1RM columns (RPE 8 = 2 reps in the tank; a percentage becomes a weight from the estimated max), keep them as the targets, and say which columns were used in the import summary. Remove the rule that gives an imported plan's "phase 2" 1 rep in the tank (`savedPlanToTrainingPlan`), because sheet phases mean different things. (H1-23)
 
-8. **An imported program isn't fitted to the athlete's week.** Onboarding skips the days question when a program is imported, and a 5-workout sheet run on 3 days spreads each sheet week over 1.7 calendar weeks, without the athlete being told. **Do:** after importing, ask for days (or read them from the sheet) and say what follows: "Your program has 5 workouts a week. On 3 days, each of its weeks takes about 12 days." (H1-23)
+8. **An imported program isn't fitted to the athlete's week.** Onboarding skips the days question when a program is imported. **Do:** ask for days after an import too; the queue then lays the sheet's workouts onto them as it does for Treise's programs. (H1-23)
 
-9. **Imported programs are never checked.** Built-in programs are tested against the weekly ranges and the 45–60 minute rule; imports aren't. **Do:** after importing, show a short fit report from the same functions: muscles with no direct work, muscles below or far above range, workouts over 75 minutes. It informs and changes nothing. (H1-23)
-
-10. **One-week sheets repeat flat for 6 weeks.** **Do:** ask once: "Follow it exactly" (today's behaviour) or "Add Treise's block" (easier week 1, a heavier week 5, a deload week 6, with the sheet's exercises and sets as the base). (H1-23)
+9. **Imported programs are never checked, and one-week sheets repeat flat.** An imported program is the athlete's or their coach's method; Treise follows it. Not planned.
 
 ## Decisions for you
 
-- **2 days:** a 2-day layout (recommended), or keep the 3-day program on 2 days and say it takes 9 weeks.
+- **2 days:** decided: two full-body workouts (done).
 - **Experience:** raise sets inside the starter program (smaller change, recommended for launch), or write a separate intermediate program.
-- **After 6 weeks:** which next block to offer first. Recommended: the same program with sets added where the lifter fell short, because it reuses everything already built.
-- **Imported one-week sheets:** whether "Add Treise's block" is offered at all.
 - **The owner spreadsheet and program:** remove from the bundle now (recommended), and whether to rewrite git history.
