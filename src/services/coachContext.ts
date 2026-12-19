@@ -7,7 +7,7 @@ import type { AthleteKnowledgeGraph } from '../engine/knowledgeGraph';
  * athlete to finish ("Set a goal of …").
  */
 import { ActivityLog } from '../engine/activeDays';
-import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_OPTION_LABEL } from '../engine/recovery';
+import { evaluateSessionRecovery, formatReadyTime, getWorkoutCompletedAt, MUSCLE_FRIENDLY_NAMES, LOW_RECOVERY_ADVICE_SHORT, LOW_RECOVERY_COACH_PROMPT, LOW_RECOVERY_OPTION_LABEL } from '../engine/recovery';
 import { isTimedExercise, usesOneDumbbell } from '../engine/e1rm';
 import { BiometricLog, ExerciseDefinition, ExerciseSession, ReadinessState, UserProfile, WorkoutSession, WorkoutSet, isWhoopConfigured } from '../engine/types';
 import { calculateSessionTonnage } from '../engine/wci';
@@ -23,7 +23,7 @@ import { BODY_MEASUREMENT_SITES } from './renphoBluetooth';
 import { detectCoachInterventions } from './coachInterventions';
 import { isWorkingSet as isWorking } from '../engine/sets';
 import { describePlanWeek, planWorkoutLabel } from '../engine/muscleBuildingProgram';
-import { formatSentenceCase, sentenceCaseNamesInProse } from '../utils/typography';
+import { formatSentenceCase, listAnd, sentenceCaseNamesInProse } from '../utils/typography';
 
 /** Where the coach was opened. */
 export interface CoachPlace {
@@ -289,7 +289,10 @@ function workoutOpening(input: CoachOpeningInput, unit: WeightUnit): CoachOpenin
   if (!gate.isReady && !activeWorkout.recoveryOverride) {
     return composeCoachOpening({
       id: 'workout-resting',
-      context: `${activeWorkout.name} is still recovering and will be ready ${when}.`,
+      // Muscles recover, not workouts: the same muscles the Workout tab's advisory names.
+      context: `${activeWorkout.name} works muscles still recovering from your last workout${
+        gate.limitingMuscles.length > 0 ? ` (${listAnd(gate.limitingMuscles.slice(0, 2).map((m) => MUSCLE_FRIENDLY_NAMES[m.muscle].toLowerCase()))})` : ''
+      }, with full recovery ${when}. You can still train today.`,
       hooks: [
         { label: 'Should I train today?', text: 'Should I train today?' },
         { label: 'Can I do cardio?', text: 'Should I do cardio today?' },

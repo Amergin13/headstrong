@@ -7593,6 +7593,25 @@ const usual = sessionMinutesLeft(active);
           return { ...active, exercises: active.exercises.map((ex) => ({ ...ex, sets: ex.sets.map((st) => (left > 0 && !st.isWarmup ? (left--, { ...st, completed: true, actualReps: st.targetReps, actualWeightKg: st.targetWeightKg }) : st)) })) };
         };
         const inSession = tick(4);
+        // Muscles recover, not workouts: a resting opening names the muscles, never "<workout> is still recovering".
+        {
+          const restNow = Date.now();
+          const yesterday = new Date(restNow - 20 * 3600_000);
+          const doneYesterday: WorkoutSession = {
+            ...tick(999),
+            id: 'rest-opening-yesterday',
+            completed: true,
+            date: localDateString(yesterday),
+            completedAt: yesterday.toISOString(),
+          };
+          const resting = ctx.buildCoachOpening({ ...base, workouts: [...workouts, doneYesterday], activeWorkout: { ...active, recoveryOverride: false }, place: { tab: 'train' }, now: restNow });
+          {
+            assert(
+              resting.id === 'workout-resting' && !/is still recovering/.test(resting.line) && /works muscles still recovering from your last workout/.test(resting.line) && /You can still train today/.test(resting.line),
+              `A resting opening names the recovering muscles and leaves training open (${resting.line})`
+            );
+          }
+        }
         const current = inSession.exercises.find((ex) => ex.sets.some((st) => !st.isWarmup && !st.completed))!;
         const openActive = ctx.buildCoachOpening({ ...base, activeWorkout: inSession, place: { tab: 'train' } });
         assert(
