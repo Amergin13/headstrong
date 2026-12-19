@@ -107,6 +107,9 @@ The scenario lists live in `scripts/qaScreens.mjs` (`USE_CASES`); keep the two i
 | H1-18 | Illustrations in Forged Bronze | Should | Next | UC1, UC2, UC5, UC7 |
 | H1-19 | Training days anchor the week | Must | Review | UC1, UC6 |
 | H1-20 | Every use case meets a gold standard | Must | Review | all |
+| H1-21 | The program fits the athlete's week | Must | Next | UC1, UC2, UC6 |
+| H1-22 | The program grows with the lifter | Must | Next | UC1, UC4, UC6 |
+| H1-23 | Imported programs keep their method | Should | Next | UC1, UC6 |
 | H3-01 | Nutrition on one phone | Trial | Review | UC10 |
 
 **Order:** H1-01 → H1-02 (the numbers are what a tracker is judged on) → H1-11 (decides which cards exist before they migrate) → H1-03 → H1-04 (both touch the same components, so one after the other) → H1-05 → H1-06 and H1-09. Start H1-07 and H1-08 now; they wait on people, not code.
@@ -507,6 +510,7 @@ Was C2. Update the Play Console data-safety form (and App Store privacy answers)
   - Bundle ID `app.treise.ios`, build 2, sharp icon, App Store answers and review notes in `ios/APP_STORE.md`.
 - [ ] Merge the support page (`https://treise.app/support`) on the website: the listing links to it (needs you).
 - [ ] Play Console data-safety form and the installed app name in the manifests (needs you).
+- [ ] Take the owner's own spreadsheet (training log, bodyweight, body measurements) and the owner-only program out of the repository and the bundle: both ship to every visitor today (`docs/PROGRAM_REVIEW.md`, finding 1). The owner imports their own files on their phone; tests use an invented sheet. Whether to rewrite git history is your call.
 
 **Done when:** the form, `public/privacy.html` and the cloud prompt agree, checked at the release candidate.
 
@@ -552,6 +556,38 @@ Screens that render are not proof that the app works. Using the app end to end o
 
 **Done when:** `npm run qa:gold` meets every standard and the phone walk-through finds nothing new.
 - [x] Strength before anything is logged (2026-12-17, UC7.2): Log weight on Strength standards opened Body and left the athlete there; it now saves and stays on Strength, where the standards appear. Exercises lists the whole library, not only exercises already finished. A workout card shows no empty "No history yet" chart, since its first line already says today's sets set the starting point.
+
+### H1-21 The program fits the athlete's week
+
+**Outcome:** 2, 3, 4 and 5 training days each get a program that fills a 6-week block in 6 calendar weeks, with every major muscle inside the new-lifter weekly range every week. From `docs/PROGRAM_REVIEW.md` (findings 2, 3 and 6); `npm run audit:programs` measures it.
+
+- [ ] A 2-day layout: two full-body workouts, every major muscle in both, 3–4 sets on the main lifts, 50–60 minutes. Onboarding and Program say plainly that 2 days builds more slowly; active days count toward the weekly habit.
+- [ ] 5 or more days: at most 4 lifting workouts a week; the other chosen days are active days, and the block stays 6 calendar weeks.
+- [ ] Full-body weeks give each muscle about the same sets every week (rear shoulders 4.5 and 11 sets in alternate weeks today).
+- [ ] Suite 85 checks every layout on its days against the weekly ranges and the 45–60 minute rule.
+
+**Done when:** the program audit shows no muscle below the new-lifter range on any number of days, and every block takes 6 calendar weeks.
+
+### H1-22 The program grows with the lifter
+
+**Outcome:** intermediate and experienced lifters get a weekly dose inside the app's own range, and a finished block leads to a next one that says what changed. From `docs/PROGRAM_REVIEW.md` (findings 4 and 5).
+
+- [ ] Experience changes the program: more sets on the main exercises, and extra side-shoulder, rear-shoulder and calf work, inside 60 minutes (or an intermediate layout: your decision).
+- [ ] After a finished block the athlete is offered the next one: sets added where they fell short, changed exercises, or the intermediate layout once their estimated maxes reach the intermediate standards. Program and the coach say what changed and why.
+- [ ] The muscle screen never says a lifter following the program is below their usual range.
+
+**Done when:** the program audit shows an intermediate lifter inside range on 3 and 4 days, and a second block differs from the first in the way the athlete was told.
+
+### H1-23 Imported programs keep their method
+
+**Outcome:** an imported program keeps its own effort targets, is fitted to the athlete's days, and the athlete sees how it compares with the weekly ranges. From `docs/PROGRAM_REVIEW.md` (findings 7–10).
+
+- [ ] Read RPE, RIR and %1RM columns, keep them as targets, and name the columns used in the import summary. An imported "phase 2" no longer becomes 1 rep in the tank.
+- [ ] After importing, ask for the athlete's days (or read them from the sheet) and say how the sheet's weeks fit them.
+- [ ] A fit report after importing, from the same functions as the built-in checks: muscles with no direct work, below or far above range, workouts over 75 minutes. It changes nothing.
+- [ ] A one-week sheet asks once: follow it exactly, or add Treise's block (easier week 1, heavier week 5, deload week 6).
+
+**Done when:** a sheet written with RPE or percentages imports with those targets, and every import ends with the fit report.
 
 ### H3-01 Nutrition on one phone
 
