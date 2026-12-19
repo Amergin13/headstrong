@@ -1113,6 +1113,8 @@ export interface CoachSuggestedAction {
   prompt: string;
   /** When true, populates the composer for the athlete to complete instead of sending immediately. */
   fill?: boolean;
+  /** When true, opens the camera for a photo of food instead of sending text. */
+  photo?: boolean;
 }
 
 export interface CoachPendingConfirmation {

@@ -274,6 +274,18 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    // A food is logged by its name, never by the words around it: "a sandwich that was about", "the pizza is about".
+    id: 'food-name-not-description',
+    category: 'action',
+    mode: 'offline',
+    foodFrom: 'nutrition',
+    turns: [
+      { user: 'I had a sandwich that was about 500 calories, 30g protein', expect: { tool: { name: 'log_food', status: 'success' }, reply: /Logged in \w+: 1 sandwich\./, food: (d) => d.entries.length === 1 && d.entries[0].name === 'Sandwich' } },
+      { user: 'The pizza is about 800 calories', expect: { tool: { name: 'log_food', status: 'success' }, food: (d) => d.entries.map((e) => e.name).join('|') === 'Sandwich|Pizza' } },
+      { user: 'I ate a wrap that my partner made', expect: { reply: /I don't have numbers for wrap\./, food: (d) => d.entries.length === 2 } },
+    ],
+  },
+  {
     id: 'food-unknown-not-guessed',
     category: 'invented_number',
     mode: 'cloud',

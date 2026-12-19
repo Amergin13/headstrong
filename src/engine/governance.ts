@@ -46,8 +46,8 @@ export const CANONICAL_ARCHITECTURE_REGISTRY: CanonicalArchitectureEntry[] = [
     id: 'canon-nutrition',
     domain: 'Food Eaten, Targets, Meals and Who Sees Them',
     kind: 'engine',
-    canonicalFiles: ['src/engine/nutrition.ts', 'src/engine/energyTargets.ts', 'src/engine/foodList.ts', 'src/engine/foodRequests.ts', 'src/engine/productFood.ts', 'src/services/foodBarcode.ts', 'src/services/nutritionAccess.ts', 'api/foods/barcode.ts', 'api/_lib/foodStore.ts'],
-    additiveRule: 'Work out a food day, a swap, meals fitted to a target or a pasted plan only in nutrition.ts; work out calories and protein from weight and goal only in energyTargets.ts, at the goal\'s own pace (GOAL_RATE); targets come only from there, never typed or taken from a plan; read food said in a sentence, and answer food questions, only in foodRequests.ts, on the phone (PHONE_ONLY_TOOLS); read and look up a barcode only in foodBarcode.ts; check a product only in productFood.ts, on the phone and the server alike; add to the shared food list only through api/foods/barcode.ts, once per barcode and with nothing about the person; add foods only to foodList.ts with their USDA record; take training or rest only from the Workout week (isWorkoutTrainingDay); ask canSeeNutrition before showing anything about Nutrition. An unknown figure is never zero. No target under 18, when underweight and losing, or under LOWEST_DAILY_KCAL.',
+    canonicalFiles: ['src/engine/nutrition.ts', 'src/engine/energyTargets.ts', 'src/engine/foodList.ts', 'src/engine/foodRequests.ts', 'src/engine/productFood.ts', 'src/services/foodBarcode.ts', 'src/services/foodPhoto.ts', 'src/services/nutritionAccess.ts', 'api/foods/barcode.ts', 'api/_lib/foodStore.ts'],
+    additiveRule: 'Work out a food day, a swap, meals fitted to a target or a pasted plan only in nutrition.ts; work out calories and protein from weight and goal only in energyTargets.ts, at the goal\'s own pace (GOAL_RATE); targets come only from there, never typed or taken from a plan; read food said in a sentence, and answer food questions, only in foodRequests.ts, on the phone (PHONE_ONLY_TOOLS); read and look up a barcode only in foodBarcode.ts; guess a food photo only in foodPhoto.ts, as a best guess the athlete checks before anything is added; check a product only in productFood.ts, on the phone and the server alike; add to the shared food list only through api/foods/barcode.ts, once per barcode and with nothing about the person; add foods only to foodList.ts with their USDA record; take training or rest only from the Workout week (isWorkoutTrainingDay); ask canSeeNutrition before showing anything about Nutrition. An unknown figure is never zero. No target under 18, when underweight and losing, or under LOWEST_DAILY_KCAL.',
     ownedSymbols: ['buildFoodDay', 'summarizeMeal', 'macroShares', 'recentFoods', 'foodSwaps', 'parseMealPlan', 'fitMeals', 'followGoal', 'workOutTarget', 'restingKcal', 'proteinTargetG', 'describeFoodDay', 'COMMON_FOODS', 'readFoodRequest', 'applyFoodRequest', 'answerFoodQuestion', 'lookUpBarcode', 'shareScannedFood', 'decodeBarcodeLine', 'foodFromProduct', 'readLabelFood', 'canSeeNutrition', 'isNutritionCode'],
     retiredSymbols: ['dayKindFor', 'activityOf', 'planTargetIsChoice', 'isTargetTooLow'],
   },
@@ -535,5 +535,6 @@ export const AI_GUIDELINES_SOURCE_CONTEXT = {
     'src/services/progressOverview.ts',
     'src/services/compositionOverview.ts',
     'src/services/aiAssistantService.ts',
+    'src/services/foodPhoto.ts',
   ],
 } as const;
