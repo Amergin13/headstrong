@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Info, Plus, ScanBarcode, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Info, Plus, ScanBarcode, SlidersHorizontal } from 'lucide-react';
 import {
   buildFoodDay,
   currentTarget,
@@ -20,6 +20,8 @@ import {
   type NutritionData,
 } from '../../engine/nutrition';
 import type { KnownBasis } from '../../engine/energyTargets';
+import { mealFor } from '../../engine/foodRequests';
+import { shrinkFoodPhoto } from '../../services/foodPhoto';
 import type { StripDay } from '../../services/sessionSchedule';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { useUnits } from '../../utils/unitsContext';
@@ -53,6 +55,9 @@ interface NutritionTabProps {
   /** A meal plan that arrived in the private link, to check before saving. */
   planText?: string;
   onPlanTextUsed: () => void;
+  /** A food photo taken in the coach chat: it opens on the meal for this time of day, to check before adding. */
+  photo?: string;
+  onPhotoUsed?: () => void;
 }
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -104,7 +109,7 @@ const MacrosCard: React.FC<{ day: FoodDay; view: MacroView; onView: (v: MacroVie
   );
 };
 
-export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week, isTrainingDay, known, stepsPerDay, onDetails, planText, onPlanTextUsed }) => {
+export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week, isTrainingDay, known, stepsPerDay, onDetails, planText, onPlanTextUsed, photo, onPhotoUsed }) => {
   const units = useUnits();
   const today = localDateString();
   const [date, setDate] = useState(today);
@@ -116,6 +121,18 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week
   useEffect(() => {
     if (planText) setSheets([{ kind: 'adjust', section: 'plan' }]);
   }, [planText]);
+
+  useEffect(() => {
+    if (!photo) return;
+    const meal = mealFor('', data.meals, new Date().getHours()) ?? data.meals[0];
+    setDate(today);
+    if (meal) setSheets([{ kind: 'photo', mealId: meal.id, photo }]);
+    onPhotoUsed?.();
+  }, [photo]);
+
+  // The meal a photo taken from a meal's menu goes to.
+  const photoMeal = useRef<string>();
+  const photoInput = useRef<HTMLInputElement>(null);
 
   const kind = isTrainingDay(date) ? 'training' : 'rest';
   const day = useMemo(() => buildFoodDay(data, date, kind), [data, date, kind]);
@@ -172,6 +189,15 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week
                 { id: 'details', label: 'Meal details', icon: <Info className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'meal', mealId: id }) },
                 { id: 'log', label: 'Log food', icon: <Plus className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'pick', mealId: id }) },
                 { id: 'scan', label: 'Scan a barcode', icon: <ScanBarcode className="w-4 h-4 stroke-[2]" aria-hidden="true" />, onSelect: () => open({ kind: 'scan', mealId: id }) },
+                {
+                  id: 'photo',
+                  label: 'Photo of food',
+                  icon: <Camera className="w-4 h-4 stroke-[2]" aria-hidden="true" />,
+                  onSelect: () => {
+                    photoMeal.current = id;
+                    photoInput.current?.click();
+                  },
+                },
               ]}
             />
           )}
@@ -312,6 +338,20 @@ export const NutritionTab: React.FC<NutritionTabProps> = ({ data, onChange, week
         )}
       </section>
 
+      <input
+        ref={photoInput}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          const mealId = photoMeal.current;
+          e.target.value = '';
+          if (file && mealId) void shrinkFoodPhoto(file).then(({ dataUrl }) => setSheets([{ kind: 'photo', mealId, photo: dataUrl }]), () => undefined);
+        }}
+      />
       <NutritionSheets
         sheets={sheets}
         setSheets={setSheets}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Camera, Plus, ScanBarcode, Trash2, X } from 'lucide-react';
 import {
   addEntry,
   allFoods,
@@ -48,20 +48,23 @@ import {
 import type { Gender } from '../../engine/types';
 import { productFoodId, readBarcodeNumber } from '../../engine/productFood';
 import { createFrameReader, lookUpBarcode, shareScannedFood } from '../../services/foodBarcode';
+import { guessFoodPhoto, shrinkFoodPhoto, type FoodPhotoGuess } from '../../services/foodPhoto';
 import { GOAL_DISPLAY_NAME } from '../../utils/goalNames';
 import { triggerHaptic } from '../../utils/haptics';
 import { useUnits } from '../../utils/unitsContext';
-import { HeaderActionButton } from '../common/Header';
+import { HeaderActionButton, PhotoInputButton } from '../common/Header';
 import { ObjectRow, ObjectRowList, ToggleRow } from '../common/ObjectRow';
 import { StatRow } from '../analytics/ProgressOverviewCards';
 
-/** Nutrition's sheets: a meal, one food, the food list, the barcode scanner, a food typed from its label, and Adjust. The last one shows. */
+/** Nutrition's sheets: a meal, one food, the food list, the barcode scanner, a food photo, a food typed from its label, and Adjust. The last one shows. */
 export type AdjustSection = 'targets' | 'meals' | 'plan';
 export type NutritionSheet =
   | { kind: 'meal'; mealId: string }
   | { kind: 'food'; mealId: string; entryId?: string; suggestionId?: string; foodId?: string }
   | { kind: 'pick'; mealId: string }
   | { kind: 'scan'; mealId: string }
+  /** A photo of the food (a small JPEG data URL): the model's best guess, checked by the athlete before anything is added. */
+  | { kind: 'photo'; mealId: string; photo: string }
   | { kind: 'new-food'; mealId: string; name: string; barcode?: string }
   | { kind: 'adjust'; section?: AdjustSection };
 
@@ -204,6 +207,7 @@ export const NutritionSheets: React.FC<SheetsProps> = (props) => {
   if (sheet.kind === 'pick') return <PickSheet {...shared} />;
   if (sheet.kind === 'new-food') return <NewFoodSheet {...shared} name={sheet.name} barcode={sheet.barcode} />;
   if (sheet.kind === 'scan') return <ScanSheet {...shared} />;
+  if (sheet.kind === 'photo') return <PhotoSheet key={sheet.photo.slice(-32)} {...shared} photo={sheet.photo} />;
   const entry = data.entries.find((e) => e.id === sheet.entryId);
   const suggestion = meal.meal.suggestions.find((s) => s.id === sheet.suggestionId);
   const food = allFoods(data).find((f) => f.id === sheet.foodId);
@@ -316,6 +320,7 @@ const PickSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, day, b
       <div className="flex items-center gap-2">
         <input type="search" className="wk-field min-w-0 flex-1" placeholder="Search foods" aria-label="Search foods" value={query} onChange={(e) => setQuery(e.target.value)} />
         <HeaderActionButton icon={ScanBarcode} label="Scan a barcode" onClick={() => open({ kind: 'scan', mealId: meal.id })} />
+        <PhotoInputButton icon={Camera} label="Photo of food" onFile={(file) => void shrinkFoodPhoto(file).then(({ dataUrl }) => open({ kind: 'photo', mealId: meal.id, photo: dataUrl }), () => undefined)} />
       </div>
       {!searching && recent.length > 0 && (
         <section aria-labelledby="foods-recent">
@@ -478,6 +483,87 @@ const ScanSheet: React.FC<MealSheetProps> = ({ mealOnDay, data, onChange, back, 
 };
 
 const KIND_LABEL: Record<FoodKind, string> = { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', greens: 'Veg', other: 'Other' };
+
+type PhotoDraft = { key: string; name: string; grams: string; draft: NumberDraft };
+
+/** The model's best guess at a food photo. Each food can be fixed or taken off; nothing is logged until Add. */
+const PhotoSheet: React.FC<MealSheetProps & { photo: string }> = ({ mealOnDay, onChange, day, back, setSheets, photo }) => {
+  const { meal } = mealOnDay;
+  const [state, setState] = useState<FoodPhotoGuess['status'] | 'looking'>('looking');
+  const [items, setItems] = useState<PhotoDraft[]>([]);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState('looking');
+    void guessFoodPhoto(photo.slice(photo.indexOf(',') + 1)).then((guess) => {
+      if (!live) return;
+      if (guess.status === 'guessed') setItems(guess.items.map((it, i) => ({ key: `${tries}-${i}`, name: it.name, grams: String(it.grams), draft: draftOf(it.numbers) })));
+      setState(guess.status);
+    });
+    return () => {
+      live = false;
+    };
+  }, [photo, tries]);
+  const change = (key: string, next: Partial<PhotoDraft>) => setItems((list) => list.map((it) => (it.key === key ? { ...it, ...next } : it)));
+  // A new weight scales that food's numbers with it.
+  const changeGrams = (it: PhotoDraft, text: string) => {
+    const before = readNumber(it.grams);
+    const after = readNumber(text);
+    change(it.key, { grams: text, ...(before && after ? { draft: draftOf(scaleNumbers(numbersOf(it.draft), after / before)) } : {}) });
+  };
+  const ready = items.filter((it) => it.name.trim().length > 1 && readNumber(it.grams));
+  const add = () => {
+    if (!ready.length) return;
+    triggerHaptic('medium');
+    onChange((d) =>
+      ready.reduce(
+        (next, it) => addEntry(next, { id: newNutritionId(), date: day.date, mealId: meal.id, mealName: meal.name, name: it.name.trim(), amount: readNumber(it.grams) as number, unit: 'g', numbers: numbersOf(it.draft) }),
+        d
+      )
+    );
+    setSheets([{ kind: 'meal', mealId: meal.id }]);
+  };
+  return (
+    <Sheet
+      title="Food photo"
+      onClose={back}
+      footer={
+        state === 'guessed' ? (
+          <PrimaryButton disabled={!ready.length} onClick={add}>
+            {`Add to ${meal.name}`}
+          </PrimaryButton>
+        ) : state === 'unavailable' ? (
+          <button type="button" className="wk-btn-secondary w-full" onClick={() => setTries((t) => t + 1)}>
+            Try again
+          </button>
+        ) : undefined
+      }
+    >
+      <img src={photo} alt="Your food photo" className="w-full rounded-2xl object-cover" style={{ maxHeight: 200 }} />
+      <p className="wk-body" aria-live="polite">
+        {state === 'looking' && 'Looking at your food…'}
+        {state === 'guessed' && (items.length ? 'A best guess from the photo. Check each food and fix anything that\'s off before you add it.' : 'Every food is off the list. Go back to search for the food instead.')}
+        {state === 'no_food' && 'No food found in this photo. Take another, or go back and search for the food.'}
+        {state === 'unavailable' &&
+          "Treise couldn't read the photo. Photo guesses need a connection and the cloud coach turned on in Settings. You can also go back and search for the food."}
+      </p>
+      {state === 'guessed' &&
+        items.map((it) => (
+          <section key={it.key} aria-label={it.name || 'Food'} className="flex flex-col gap-3">
+            <div className="flex items-end gap-2">
+              <label className="flex flex-col gap-2 min-w-0 flex-1">
+                <span className="wk-meta-title">Name</span>
+                <input type="text" className="wk-field" value={it.name} onChange={(e) => change(it.key, { name: e.target.value })} />
+              </label>
+              <HeaderActionButton icon={Trash2} label={`Take ${it.name || 'this food'} off`} onClick={() => setItems((list) => list.filter((x) => x.key !== it.key))} />
+            </div>
+            <NumberField label="Amount" unit="g" value={it.grams} onChange={(v) => changeGrams(it, v)} />
+            <NumberGrid draft={it.draft} onChange={(draft) => change(it.key, { draft })} />
+          </section>
+        ))}
+    </Sheet>
+  );
+};
 
 const NewFoodSheet: React.FC<MealSheetProps & { name: string; barcode?: string }> = ({ mealOnDay, onChange, back, setSheets, name: startName, barcode }) => {
   const [name, setName] = useState(startName);

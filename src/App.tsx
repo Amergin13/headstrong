@@ -350,6 +350,8 @@ export const App: React.FC = () => {
   const activeDates = activeDayDates(activities);
 
   // Nutrition, on a phone that opened its private link (nutritionAccess.ts). Before useLaunchLinks, which clears the link.
+  /** A food photo taken in the coach chat, on its way to Nutrition to be checked. */
+  const [foodPhoto, setFoodPhoto] = useState<string | null>(null);
   const nutrition = useNutrition(authUser?.id, () => {
     setAiCoachOpen(false);
     setActiveTab('nutrition');
@@ -2277,6 +2279,8 @@ export const App: React.FC = () => {
             onDetails={handleSaveMeasurements}
             planText={nutrition.planText}
             onPlanTextUsed={nutrition.clearPlanText}
+            photo={foodPhoto ?? undefined}
+            onPhotoUsed={() => setFoodPhoto(null)}
           />
         )}
 
@@ -2407,6 +2411,12 @@ export const App: React.FC = () => {
           onClose={() => {
             setAiCoachOpen(false);
             setCoachLaunchRequest(null);
+          }}
+          onFoodPhoto={(photo) => {
+            setAiCoachOpen(false);
+            setCoachLaunchRequest(null);
+            setFoodPhoto(photo);
+            setActiveTab('nutrition');
           }}
           onSetCloudConsent={(allowed) => commit('set_coach_cloud', 'profile', (p) => ({ ...p, coachCloudConsent: allowed ? 'granted' : 'declined' }))}
           onApplyAction={handleApplyAssistantAction}
