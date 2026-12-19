@@ -1,6 +1,6 @@
 import { GoalPhase, PlanId, ProgramExerciseOverride, ProgramSplitType, SavedTrainingPlan, UserProfile, WorkoutSession } from './types';
 import { MUSCLE_BUILDING_PLAN, TrainingPlan, getSessionPlanId } from './muscleBuildingProgram';
-import { STARTER_SESSIONS_PER_WEEK, STARTER_WORKOUT_COUNT, buildStarterPlan } from './starterPlan';
+import { buildStarterPlan, starterLayoutFor } from './starterPlan';
 import { applyProgramOverridesToPlan } from './programOverrides';
 
 /**
@@ -42,6 +42,7 @@ export function isCustomPlanId(id?: string): id is `custom:${string}` {
 export function isPlanProgram(programType?: ProgramSplitType): boolean {
   return (
     programType === 'muscle_building_6wk' ||
+    programType === 'starter_2day' ||
     programType === 'starter_6wk' ||
     programType === 'starter_4day' ||
     isCustomPlanId(programType)
@@ -78,7 +79,7 @@ export function resolveActivePlan(
   if (profile.programType === 'muscle_building_6wk' && canUseMusclePlan(profile.email)) {
     basePlan = MUSCLE_BUILDING_PLAN;
   } else {
-    basePlan = buildStarterPlan(profile.goalPhase || 'Lean Bulk', profile.programType === 'starter_4day' ? 'lift4' : 'lift3_active1');
+    basePlan = buildStarterPlan(profile.goalPhase || 'Lean Bulk', starterLayoutFor(profile.programType));
   }
   return applyProgramOverridesToPlan(basePlan, profile.programOverrides);
 }
@@ -100,7 +101,7 @@ export function getPlanById(
   if (id === 'muscle_building_6wk') {
     basePlan = MUSCLE_BUILDING_PLAN;
   } else {
-    basePlan = buildStarterPlan(goal, id === 'starter_4day' ? 'lift4' : 'lift3_active1');
+    basePlan = buildStarterPlan(goal, starterLayoutFor(id));
   }
   return applyProgramOverridesToPlan(basePlan, programOverrides);
 }
@@ -117,7 +118,6 @@ export function getSessionPlanShape(
     if (custom) return { total: custom.templates.length, perWeek: custom.workoutsPerWeek };
     return undefined;
   }
-  return id === 'muscle_building_6wk'
-    ? { total: MUSCLE_BUILDING_PLAN.templates.length, perWeek: MUSCLE_BUILDING_PLAN.workoutsPerWeek }
-    : { total: STARTER_WORKOUT_COUNT, perWeek: STARTER_SESSIONS_PER_WEEK };
+  const plan = id === 'muscle_building_6wk' ? MUSCLE_BUILDING_PLAN : buildStarterPlan('Lean Bulk', starterLayoutFor(id));
+  return { total: plan.templates.length, perWeek: plan.workoutsPerWeek };
 }

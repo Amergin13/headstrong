@@ -1071,6 +1071,7 @@ export function loadProfile(): UserProfile {
 export function normalizeProgramType(programType?: ProgramSplitType): ProgramSplitType {
   if (
     programType === 'muscle_building_6wk' ||
+    programType === 'starter_2day' ||
     programType === 'starter_4day' ||
     (typeof programType === 'string' && programType.startsWith('custom:'))
   ) {

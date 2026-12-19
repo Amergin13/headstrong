@@ -227,7 +227,7 @@ export function runWorkoutBriefingSuite(assert: AssertFn) {
   assert(doneRow.minutes === 47 && doneRow.hardSets.done === planned - 1 && doneRow.hardSets.planned === planned, `A finished workout shows its logged time and hard sets done of planned (${JSON.stringify(doneRow)})`);
 
   // Every full week of the built-in plans takes 45–60 minutes, for every goal; weeks 1 and 6 have fewer sets, so less time.
-  for (const id of ['starter_6wk', 'starter_4day'] as const) {
+  for (const id of ['starter_2day', 'starter_6wk', 'starter_4day'] as const) {
     for (const goal of ['Lean Bulk', 'Cut / Recomp', 'Maingain'] as const) {
       const plan = getPlanById(id, goal);
       for (const t of plan.templates.filter((x) => !isActiveSlot(x))) {
